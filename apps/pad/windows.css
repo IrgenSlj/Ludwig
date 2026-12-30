@@ -43,7 +43,7 @@ body:is([data-ground=blueprint],[data-ground=blackboard]) .panel button:is(.does
 .w::after{content:attr(data-w);height:0;overflow:hidden;visibility:hidden;font-weight:700;pointer-events:none}
 #play{right:calc(var(--key) + 24px);bottom:calc(18px + env(safe-area-inset-bottom));width:min(340px,calc(100vw - 2*var(--key) - 48px));gap:6px}
 #play .line{display:flex;justify-content:space-between;gap:12px}
-#play .count,#play .said{color:var(--pad-graphite)}
+#play .count,#play .said{color:var(--win-quiet)}
 #play .said{height:2lh;overflow:hidden}
 #play progress{width:100%;height:3px;border:0;appearance:none;background:var(--pad-rule)}
 #play progress::-webkit-progress-bar{background:var(--pad-rule)}
@@ -468,14 +468,14 @@ body:is([data-ground=blueprint],[data-ground=blackboard]) :is(#grid,#layers) .ib
 body:has(#touch) .popup{opacity:.15;pointer-events:none}
 .panel .row .stock.own{outline:1.5px dashed #fff;outline-offset:-4px}
 .sheet .fade{width:56px;margin:0 2px;accent-color:var(--pad-graphite)}
-.sheet .edit{font-size:12px;padding:4px 8px!important;color:var(--pad-graphite)}
+.sheet .edit{font-size:12px;padding:4px 8px!important;color:var(--win-quiet)}
 .sheet.on{background:rgba(255,255,255,.65);box-shadow:inset 0 0 0 1px var(--pad-rule)}
 .sheet .name{justify-content:flex-start;min-width:0;padding:4px 6px}
 .sheet .name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sheet.hidden .name{opacity:.5}
 .sheet input:is([type=text],[type=number]){min-width:0;font:inherit;padding:3px 6px;border:1px solid var(--pad-ink);border-radius:6px;background:#fff;-webkit-user-select:text;user-select:text}
 .screen-layer{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 6px;padding:5px 8px;border-block-start:1px solid var(--pad-rule)}
-.screen-status{display:block;color:var(--pad-graphite);padding:3px 8px 0}
+.screen-status{display:block;color:var(--win-quiet);padding:3px 8px 0}
 .panel .row .screen-share.sharing{background:var(--pad-ink);color:white;box-shadow:none}
 #screen-stop{position:fixed;top:10px;right:10px;z-index:5;padding:4px 10px;border:0;border-radius:8px;
   color:#fff;background:var(--pad-ink);font-size:12px;cursor:pointer}

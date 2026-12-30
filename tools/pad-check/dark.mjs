@@ -29,6 +29,22 @@ const shares = async (png, places) => {
   });
 };
 
+const at = (selector) => {
+  const b = document.querySelector(selector)?.getBoundingClientRect();
+  return b?.width ? [b.x + b.width / 2, b.y + b.height / 2] : null;
+};
+/** The words in the window of the lists that stand out from the paper less than 4.5 to 1. */
+const faintWords = () => {
+  const rgb = (c) => { const g = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d'); g.fillStyle = c; g.fillRect(0, 0, 1, 1); return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+  const light = (c) => rgb(c).map((v) => ((v /= 255), v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((n, v, i) => n + v * [0.2126, 0.7152, 0.0722][i], 0);
+  // The one in hand stands on a ground of its own.
+  const filled = (b) => !['rgba(0, 0, 0, 0)', 'transparent'].includes(getComputedStyle(b).backgroundColor) || b.closest('[aria-pressed=true], [aria-current=true]');
+  const paper = light(getComputedStyle(document.body).getPropertyValue('--sheet'));
+  const seen = [...document.querySelectorAll('#layers button')].filter((b) => b.checkVisibility() && !b.disabled && b.textContent.trim() && !filled(b));
+  const faint = seen.filter((b) => { const l = light(getComputedStyle(b).color); return (Math.max(l, paper) + 0.05) / (Math.min(l, paper) + 0.05) < 4.5; });
+  return { seen: seen.map((b) => b.textContent.trim()), faint: faint.map((b) => b.textContent.trim()) };
+};
+
 try {
   const tab = await browser.tab();
   await tab.still();
@@ -44,6 +60,12 @@ try {
     if (process.env.SHOT) writeFileSync(`${process.env.SHOT}-${paper}.png`, Buffer.from(png, 'base64'));
     const faint = (await on(tab, shares, png, places)).filter(([, share]) => share < 25);
     check(!faint.length, `dark: signs that can't be read on ${paper}: ${faint.map((f) => f.join(' ')).join(', ')}`);
+    // The words of the lists, by their own colours: "Edit" is the way to the paper itself (V381).
+    await tab.click(...(await on(tab, at, '#layers-key')));
+    await tab.click(...(await until(tab, at, Boolean, 'dark: the lists are open', '#layers [aria-label=Drawings]')));
+    const words = await until(tab, faintWords, (w) => w.seen.includes('Edit'), `dark: Edit is there on ${paper}`);
+    check(!words.faint.length, `dark: words that can't be read on ${paper}: ${words.faint.join(', ')}`);
+    await tab.click(...(await on(tab, at, '#layers-key')));
   }
 } finally {
   await close();

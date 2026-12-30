@@ -99,7 +99,7 @@ kbd u{text-underline-offset:2px}
 #modes button{max-width:11em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #modes .more{position:absolute;left:calc(100% + 5px);top:0;bottom:0;display:grid}
 #modes .more[hidden]{display:none}
-#modes .more button{padding:0 8px;color:var(--pad-graphite)}
+#modes .more button{padding:0 8px;color:var(--win-quiet)}
 #mode-sets{width:min(460px,calc(100vw - 28px));max-height:calc(100vh - 32px - var(--key-mark));overflow:auto}
 .mode-tools{display:flex;flex-wrap:wrap;gap:4px;position:relative;padding-left:70px;min-height:24px}
 .mode-tools .label{position:absolute;left:0;top:4px}
