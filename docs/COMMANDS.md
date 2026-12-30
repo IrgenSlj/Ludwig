@@ -85,8 +85,10 @@ more than one thing, else from all. Things on locked layers are not counted, and
 **Materials** (`MAT`, V291) lists what the project is made of, each with its colour and how many solids are of it. A tap gives it to what is picked; with nothing picked it shows where it is. **+ Library** has 25 to take from. Opened, a row has the name, the colour and how clear it is, and all that is of it follows. By call
 `describe` gives one by its name and `material` makes or changes one.
 
-**Scenes** (`V`, V368) are the views of 3D that are kept, each a camera with its look and the layers it leaves out, in the order of the show. A tap goes there; a drag, or Alt with an arrow key, sorts. **+ Keep view** makes a new one.
+**Scenes** (`V`, V368) are the views of 3D that are kept, each a camera with its look and the layers it leaves out, in the order of the show. A tap goes there; a drag, or Alt with an arrow key, sorts. **+ View** makes a new one.
 Moving the view changes no scene: Save, beside the one it came from, does, as one step. **Show** presents, and the arrow keys, Page Up and Down and the space bar go from one to the next. By call `view` keeps, changes, sorts (`nth`) and removes them.
+**+ Walk** (4.5) makes a scene that goes along: on the line that is picked, at the height of an eye, or without one through the kept views in their order. A tap on it goes there and then along, at one speed, soft at both ends; a touch stops it. Its row says how long it
+takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it has its pace, the height of the eye and which end it starts from, or the views it goes through. The line changed, the walk follows. By call `view` takes `walk`.
 
 **Layer commands** go by pointing or by name: alone (`LI`, again to bring back), others faded (`LF`), hide (`LH`), lock (`LK`), work on (`LW`), put on layer (`LP`), show and unlock all (`LS`). Each is one step.
 

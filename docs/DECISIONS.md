@@ -83,6 +83,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - A way in space is kept as it is said, from the solid's own place (6.3, V320, 2026-12-29)
 - A kept view is a camera (4.3, CAM2, 2026-12-30)
 - A scene is a kept view, and their order is the show (4.4, CAM3, 2026-12-30)
+- A walk is a kept view that goes along (4.5, CAM4, 2026-12-30)
 - A 3D view has a look of its own (V153, V164, VC2, 2026-12-24)
 - Views lay themselves out on a page (V161, G1, 2026-12-24)
 - A placed view says its name and its scale (V160, G1, 2026-12-24)

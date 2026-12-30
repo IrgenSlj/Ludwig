@@ -33,11 +33,10 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 - A step that waits for the owner never holds the next one. New fields in a file are optional: an older file is written back unchanged.
 - A step's number is its name. It stays when the order changes and is not given twice. In brackets: its name in older notes, or the owner's comment (V).
 
-**Order:** 35 steps, and 19 more under Later. The owner's findings go first whenever they come (V366).
+**Order:** 34 steps, and 19 more under Later. The owner's findings go first whenever they come (V366).
 
 | Round | Steps | Why here |
 |---|---|---|
-| F | 4.5 | Cameras and scenes are what a client sees (V358); their saved records first, as a round of their own |
 | G | 4.1, 4.2, 4.7, 4.10 | The rest of the picture in 3D |
 | H | 2.2 to 2.8, 2.9 with 3.7, 2.10 | Hand aids, then the settings that hold their switches, then the groups (V368) |
 | I | The rest of 5.2, then 5.1, 5.3, 5.4, 5.5 | Saved records first in each |
@@ -83,7 +82,6 @@ Code: `engine` (view, trip, sight), `solid-web`, `apps/pad` (solid, brush3d, pic
 |---|---|---|
 | 4.1 | Batch repeated placements of a part by mesh and pass (V291) | All five looks within 1 of 255 of today. Steel house in fewer than 10 calls. Measure frame time and check picking in split views |
 | 4.2 | White with shadows: light belongs to a look (soft, drawing, sun) and a kept view keeps its own, and the picture grows finer while the view stands (V291, V314). Gloss and metal of a material show then, so its window gets their two controls | A post's shadow is as long as the formula says; nothing runs once it rests; seconds read on the owner's tablet and phone |
-| 4.5 | Walks: along a drawn line, then through cameras; at one speed, soft at both ends; it says where it meets a wall (CAM4) | A walk through the steel house by hand and in one call; the line changed, the walk follows |
 | 4.7 | A section cut in the 3D picture, with the room in perspective behind it and hatches on the cut | The cut is the same as the drawing's |
 | 4.10 | The drawing shown to others in a clean window; a link that plays in a view (OC16 b, c) | The window follows the drawing |
 

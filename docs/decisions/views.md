@@ -121,6 +121,20 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Rejected:** saving a scene as the view leaves it, which changes a scene by looking around; times on each scene, which a walk says better (4.5).
 - **Would reverse:** two shows of one project in different orders; then a show is a record that names scenes.
 
+## A walk is a kept view that goes along (4.5, CAM4, 2026-12-30)
+
+- **Status:** built 2026-12-30, by hand and by call.
+- **Decision.** A walk is a scene like any other: it has a name, a look, the layers it leaves out and a place in the show. What it has more is one optional field, what it goes
+  along: a drawn line with the height of the eye, or other kept views in an order; and its pace. A file without walks is written as before.
+- **The line stays the drawing's.** The walk names its sheet and its item and copies nothing, so a line that is changed changes the walk, and one that is deleted leaves a walk that says so.
+- **One speed** by the length of the way, 1.4 m a second unless said, with one second to start and one to stop. Along a line the look is the way's own direction over 2 m behind and ahead, so a corner
+  is turned and not snapped. Through views the place, the turn and the tilt go on one smooth curve.
+- **What it goes through is worked out, not seen:** the way of the eye against the checked solids, those on layers it leaves out aside. A door that is drawn shut counts. It is told in the row and in an agent's note, and stops nothing.
+- **Shown is gone.** A scene that is a walk goes when it is shown, by a tap, an arrow key or a call; with a system set to less motion it is at its end at once.
+- **Evidence:** `crates/engine/tests/engine/walk.rs`, `crates/book/tests/book/walks.rs`, `tools/pad-check/walks.mjs` (a block, then into the steel house in one call).
+- **Rejected:** a record of its own beside the views (two lists to sort and two shows), a time for each scene (the pace gives it), and a walk that steers round walls (the person draws the way).
+- **Would reverse:** one walk with a different pace on its parts.
+
 ## A 3D view has a look of its own (V153, V164, VC2, 2026-12-24)
 
 - **Decision.** Five looks: paper, as 3D was from the start and as a project opens; white; see-through; lines alone; and by element. By
