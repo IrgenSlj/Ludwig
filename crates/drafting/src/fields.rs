@@ -140,7 +140,7 @@ pub(crate) const GRID: Field = (
 );
 pub(crate) const ITEM: Field = (
     "item",
-    r#"{"type":"string","minLength":1,"for":{"break equal_parts offset":"The id of the path.","sweep":"The id of the path it goes along, of lines and arcs.","loft":"The id of the closed path it goes up to, drawn in the same figure, with as many corners.","scissors":"The id of the paper to cut, where another lies over it.","laser neon leds":"The id of the item it works on.","hatch":"The id of the one whose material changes.","dimension text":"The id of the one whose text changes.","take_apart":"The id of the copy of a block to take apart."}}"#,
+    r#"{"type":"string","minLength":1,"for":{"break equal_parts offset":"The id of the path.","sweep":"The id of the path it goes along.","loft":"The id of the closed path it goes up to, drawn in the same figure, with as many corners.","scissors":"The id of the paper to cut, where another lies over it.","laser neon leds":"The id of the item it works on.","hatch":"The id of the one whose material changes.","dimension text":"The id of the one whose text changes.","take_apart":"The id of the copy of a block to take apart."}}"#,
 );
 pub(crate) const ITEMS: Field = (
     "items",

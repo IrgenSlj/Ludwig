@@ -267,7 +267,7 @@ impl Definition {
         if let How::Along(a) = &self.how {
             let path = figure.item(&a.path).filter(|i| !i.meta.deleted);
             if !carries(path.ok_or_else(|| EditError::NoItem(a.path.clone()))?) || self.paths().any(|p| *p == a.path) {
-                return bad("a part goes along another path of its figure, of lines and arcs");
+                return bad("a part goes along another path of its figure");
             }
         }
         if let How::Loft(l) = &self.how

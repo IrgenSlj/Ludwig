@@ -11,7 +11,7 @@ use ludwig_plane::place::Motion;
 /// How a region goes along a path.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Along {
-    /// A path of the figure, of lines and arcs, open or closed.
+    /// A path of the figure, open or closed.
     pub path: ItemId,
     /// Which way on the drawing of the region is up: the figure's own, unless the region was turned with its path.
     pub up: Vec2,

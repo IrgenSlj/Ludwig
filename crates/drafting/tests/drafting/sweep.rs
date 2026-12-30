@@ -163,7 +163,7 @@ fn what_cannot_be_carried_says_why() {
     for (args, why) in [
         (r#"{"outline":"rail"}"#, "`item`"),
         (r#"{"outline":"rail","item":"rail"}"#, "another path of its figure"),
-        (r#"{"outline":"rail","item":"nothing"}"#, "lines and arcs"),
+        (r#"{"outline":"rail","item":"nothing"}"#, "pick the path it goes along"),
         (r#"{"outline":"rail","item":"way","rise":10,"at":[0,0]}"#, "one of the two"),
         (r#"{"outline":"way","item":"ring"}"#, "no closed path"),
     ] {

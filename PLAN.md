@@ -2,13 +2,13 @@
 
 The one list of open work. A finished step leaves this file: git has its commit, and [the decisions](docs/DECISIONS.md) say why it is as it is.
 
-## Where it stands (2026-12-29)
+## Where it stands (2026-12-30)
 
 Ludwig is one program on one page, with an agent beside the hand if one wants it.
 
 - **Sketch:** pens, pencils, markers and instruments on paper, over a drawing or over the model.
 - **2D:** exact lines, arcs, ellipses and smooth curves, snapped, cut, dimensioned, hatched, placed on pages; SVG, PDF and DXF out, DXF in.
-- **3D:** solids drawn up, turned, swept, joined, cut, hollowed and rounded by our own kernel; plans, sections and elevations of them; STEP out.
+- **3D:** solids drawn up, turned, swept, joined, cut, hollowed, rounded, scaled and stretched by our own kernel; plans, sections and elevations of them; STEP out.
 - **Agents:** the same checked commands over MCP, in a saved file or in the open window, where a step waits for a yes.
 
 Check Rust, advice and site publication separately at the pushed commit. A failed publish leaves an older site online. `crates/cli/tests/cli/odd_input.rs` feeds the program random calls and damaged files, 400,000 of them each night; what it finds comes before all else.
@@ -28,16 +28,15 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 3. At the end `tools/check.sh`, one push, one round of CI and one look by the owner.
 4. Then `lab/NEXT.md` says where it stands, and the next round starts in a new session.
 
-- Groups 1, 2, 4 and 5 want the owner's eyes; 3 and 6 want none, so they run when nobody is there.
+- Groups 2, 4 and 5 want the owner's eyes; 3 and 6 want none, so they run when nobody is there.
 - A comment is mended at once when that takes minutes or a test stands still. Else it gets its row here, in the group whose code it touches.
 - A step that waits for the owner never holds the next one. New fields in a file are optional: an older file is written back unchanged.
 - A step's number is its name. It stays when the order changes and is not given twice. In brackets: its name in older notes, or the owner's comment (V).
 
-**Order:** 40 steps, and 19 more under Later. The owner's findings go first whenever they come (V366).
+**Order:** 39 steps, and 19 more under Later. The owner's findings go first whenever they come (V366).
 
 | Round | Steps | Why here |
 |---|---|---|
-| E | 1.3a | Scaled circles are ellipses, which a solid takes now |
 | F | 4.3, 4.6, 4.4, 4.5 | Cameras, scenes and materials are what a client sees (V358); their saved records first, as a round of their own |
 | G | 4.1, 4.2, 4.7, 4.10 | The rest of the picture in 3D |
 | H | 2.2 to 2.8, 2.9 with 3.7, 2.10 | Hand aids, then the settings that hold their switches, then the groups (V368) |
@@ -45,15 +44,6 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 | J | 6.2, 6.4, 6.5, 6.9, 6.7 | The hard part of the kernel |
 | K | 3.4, 3.1, 3.2, 3.3, 3.5, 3.6, then 6.8 | Agents, once the commands are settled |
 | | 5.7 | It waits for the owner |
-
-## 1. Commands in 3D
-
-Code: `ops` (table, modes), `drafting`, `sketchbook/src/pad` (gather, fitting, sight), `engine/src/sight.rs`. Check: those crates and the page's 3D parts; the OCCT tests when `engine` changes.
-Contract: [COMMANDS](docs/COMMANDS.md).
-
-| Step | Work | Done when |
-|---|---|---|
-| 1.3a | Scale uniformly, then along selected axes on figures and supported solids. Stretch (T11) | Decide which copies change. Preserve unaffected sizes and holes. A circle becomes an ellipse. Refuse unsupported results before writing |
 
 ## 2. Hand aids and windows
 

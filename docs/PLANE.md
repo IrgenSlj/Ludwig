@@ -15,6 +15,7 @@ It is no second numeric model: points, predicates and tolerances are those of `m
 | `hit`, `gap` | Where two curves cross, touch or run together; how far apart they are |
 | `snap`, `guide` | The point a pick means, with its construction; tracking lines at whole degrees |
 | `place`, `array`, `spiral` | Moves, turns, mirrors and scales; the places of a row, a ring, a climb; a spiral of arcs |
+| `scale` | A path so many times as wide one way and the other: a circle to an ellipse, and back |
 | `build`, `tangent`, `smooth` | Circles, arcs, rectangles and polygons from points; circles that touch two or three curves; a smooth curve through points |
 | `cut`, `corner`, `edge` | Trim and extend; fillet and chamfer; an edge moved with its neighbours following |
 | `offset`, `biarc` | A path at a distance; two arcs in place of a piece that no arc or line can be, for an offset and for a solid's side |

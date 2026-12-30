@@ -95,6 +95,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 
 ## Interaction [decisions/interaction.md](decisions/interaction.md)
 
+- A solid is scaled and stretched by the lines it is made from (T11, V252, 2026-12-30)
 - Keep the two drawing choices and the hand settings independent (V297, V347, 2026-12-29)
 
 ## Both programs and the test site: [decisions/application.md](decisions/application.md)

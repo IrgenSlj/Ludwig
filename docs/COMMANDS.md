@@ -93,7 +93,7 @@ more than one thing, else from all. Things on locked layers are not counted, and
 - Fillet and Chamfer keep the corner sharp with Shift at the second pick. On a round corner they change its arc.
 - Offset goes a distance to the side picked, or `through` a point; a pick inside a region takes its islands too.
 - Move edge moves straight edges of one path, and those beside them follow on their own lines; Tab moves the opposite edge the other way.
-- Break cuts at a point or takes out what lies between two; Join makes one of lines whose ends meet; Equal parts sets a corner at each; Stretch moves the corners in a window. Combine makes one of closed paths, the first without the others, or what they share (Tab).
+- Break cuts at a point or takes out what lies between two; Join makes one of lines whose ends meet; Equal parts sets a corner at each; Stretch moves the corners in a window, or one end of solids (Moving). Combine makes one of closed paths, the first without the others, or what they share (Tab).
 - Spiral goes round in whole turns from its centre and two ends, or by its last radius or its `pitch`. It is made of arcs and says how far they lie from the true one.
 - A construction line has no end, or one with Tab. It is snapped to and never printed.
 - Hatch, Boundary and Area close a gap too small to see and say so (`gap`).
@@ -104,7 +104,15 @@ more than one thing, else from all. Things on locked layers are not counted, and
 - Measure keeps nothing: the hint says what was read until the next pick. Two places give a length with its share along each axis, in 3D from corner to corner; Tab gives the angle at the second of three places, and then whole things: a line's length, a closed one's area less its holes, a solid's volume and surface. What was selected is read at once. A call names `refs` on the sheet, `positions` in the project, `items` or a `part`, all of its places or one `place`. What shapes another solid is no solid of its own.
 
 **Moving**
-- Copy keeps its first point: each pick makes one more until Enter, and `copies 5` a row. Rotate and Scale keep the original with `C` or `copy`. Scale takes a factor, or a point and where it goes; `R` in either takes a reference.
+- Copy keeps its first point: each pick makes one more until Enter, and `copies 5` a row. Rotate and Scale keep the original with `C` or `copy`; `R` in either takes a reference.
+- Scale takes a factor, or a point and where it goes. Tab goes from all ways to along x, along y and, for solids, up; a call gives `[x, y]` or `[x, y, z]`.
+  Then a circle becomes an ellipse, and back to round a circle again. Letters, notes and blocks keep one size all ways.
+- **A solid that is scaled** gets new lines and a new depth, so all its places change, and `C` or `alone` makes the picked one a solid of its own. What it is
+  made with goes along; a wall or rim keeps its thickness unless all ways grow alike. What can't have such sizes is refused by name: a cone wider one way only,
+  a slab that leans and would lean over.
+- **A solid that is stretched** (3D, or `parts` and two `positions`): pick a place near the end that goes, then where to, or type a length. What lies beyond the
+  middle of all that is picked goes, what runs through it gets longer or shorter. So a frame gets wider with its posts as they are. Holes, windows and cuts
+  keep their size and stay by their end; one that runs out at that end gets longer too. A pull goes along the figure or square to it, whichever is more.
 - Select moves by a drag: Alt copies, Shift holds level, upright or diagonal.
 - **Solids** move, copy and turn too, by a pick in 3D or by `parts`. A solid's own lines go along unless another solid stands on them or they are locked; an outline that is moved, copied or deleted takes its solid along. An outline that is moved, turned or mirrored by itself also takes its window along, be it a hole or a solid that cuts the wall; one that shapes another solid too stays. Of a solid in many places the picked one goes alone (`place`).
 - In 3D, Array repeats the picked places. Tab switches between a grid and a ring. A call names the solid with `part` and optionally one `place`. Array goes in rows, round a point, or onto every crossing of the grid (`crossings`); with `rise` each place stands higher than the one before.

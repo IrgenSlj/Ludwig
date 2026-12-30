@@ -1,5 +1,5 @@
 //! Sweep by two picks and by call (OC15d): a closed path of a figure, with the closed paths in it as holes, is carried along
-//! another path of the figure, of lines and arcs: a handrail, a gutter, a frame. It stands upright on that and square to it,
+//! another path of the figure: a handrail, a gutter, a frame. It stands upright on that and square to it,
 //! and two lines that meet in a corner end in one mitre. The part only names the paths, so the solid follows the drawing.
 
 use crate::Command;
@@ -42,7 +42,7 @@ pub(crate) const COMMAND: Command = Command::new(
     ],
 );
 
-const NO_PATH: &str = "pick the path it goes along: lines and arcs, no ellipse and no smooth curve";
+const NO_PATH: &str = "pick the path it goes along";
 const ITSELF: &str = "that is the outline itself: pick the path it goes along";
 
 /// A path of the figure that an outline can go along, where it lies.
