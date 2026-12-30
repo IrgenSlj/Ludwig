@@ -105,10 +105,11 @@ pub enum Command {
     OnName(Option<(GridId, u32)>),
     /// An arrow key with lines of a grid chosen: one step right or up, or with less than none left or down.
     Arrow([f64; 2]),
-    /// A click of the right button in a 3D view, screen px, over this solid; with no place, the keys it opened go.
+    /// A click of the right button in a 3D view, screen px, over this solid, or of the wheel in any; with no place, the keys it opened go.
     Aside {
         at: Option<Point2>,
         on: Option<Solid>,
+        wheel: bool,
     },
     /// The last command, on what is chosen; with something in progress that goes on.
     Again,
@@ -628,7 +629,7 @@ impl Pad {
             }
             Command::Parts { parts, by } => self.pick_solids(parts, by),
             Command::Again => self.last_again(),
-            Command::Aside { at, on } => self.aside_at(at, on)?,
+            Command::Aside { at, on, wheel } => self.aside_at(at, on, wheel)?,
             Command::Sift(steps) => self.sift(steps)?,
             Command::Preview(steps) => self.preview(steps),
             Command::LightOn { layers } => self.light_on(&layers),

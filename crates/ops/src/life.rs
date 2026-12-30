@@ -109,6 +109,9 @@ impl IntoIterator for Steps {
     }
 }
 
+/// How many of the commands started are remembered.
+const LATEST: usize = 6;
+
 /// The state of one program's commands.
 #[derive(Clone, Debug)]
 pub struct Lifecycle {
@@ -118,6 +121,8 @@ pub struct Lifecycle {
     last: Option<Cmd>,
     /// The last command started that was not [`REST`], for a program at rest.
     again: Option<Cmd>,
+    /// Those started, the last one first, each once.
+    latest: Vec<Cmd>,
     /// The aid on the desk.
     out: Option<Cmd>,
 }
@@ -129,7 +134,7 @@ impl Lifecycle {
     /// If `tool` is not a tool.
     pub fn new(tool: Cmd) -> Self {
         assert!(tool.life == Life::Tool, "a lifecycle starts with a tool in hand");
-        Self { tool, current: tool, last: None, again: (tool != REST).then_some(tool), out: None }
+        Self { tool, current: tool, last: None, again: (tool != REST).then_some(tool), latest: Vec::new(), out: None }
     }
 
     /// The tool in hand.
@@ -145,6 +150,11 @@ impl Lifecycle {
     /// The command that a program at rest starts again: the last tool, aid or operator started.
     pub fn again(&self) -> Option<Cmd> {
         self.again
+    }
+
+    /// The commands started, the last one first, each once.
+    pub fn latest(&self) -> &[Cmd] {
+        &self.latest
     }
 
     /// The aid on the desk.
@@ -196,6 +206,9 @@ impl Lifecycle {
         let running = self.current.life == Life::Operator;
         if c.life != Life::Instant && c != REST {
             self.again = Some(c);
+            self.latest.retain(|l| *l != c);
+            self.latest.insert(0, c);
+            self.latest.truncate(LATEST);
         }
         match c.life {
             Life::Instant => Steps::one(Step::Run(c)),

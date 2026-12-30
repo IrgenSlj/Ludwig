@@ -182,7 +182,7 @@ impl FromJson for Command {
             Verb::Parts => Command::Parts { parts: f.req("parts")?, by: By::read(v)? },
             Verb::Again => Command::Again,
             Verb::Aside => {
-                Command::Aside { at: f.opt::<[f64; 2]>("at")?.map(|[x, y]| Point2::new(x, y)), on: f.opt("on")? }
+                Command::Aside { at: f.opt::<[f64; 2]>("at")?.map(|[x, y]| Point2::new(x, y)), on: f.opt("on")?, wheel: f.or("wheel", false)? }
             }
             Verb::Sift => Command::Sift(f.req("steps")?),
             Verb::Preview => Command::Preview(f.opt("steps")?),

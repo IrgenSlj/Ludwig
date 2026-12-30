@@ -6,7 +6,8 @@ Typed commands are the table's own (V150, T1): there is no second list. A word i
 variant a key offers; case, spaces and signs don't count, so Title block is typed `titleblock`. A test refuses a word that means two
 commands in one mode.
 
-- **Enter or the space bar** runs the word. With nothing typed they finish the command and leave it, and at rest
+- **Enter or the space bar** runs the word; after the first word of a longer name that is no command itself, `new` of New figure, the space goes on with it, and
+  after one that is, `move`, the next word makes it the longer one, `edge` (V393). With nothing typed they finish the command and leave it, and at rest
   they do the last one again, whatever kind it is: a line, or a zoom or a save that was typed.
 - **Assist** opens the window. `ortho`, `polar` and `osnap` switch each aid. Add `on` or `off` to
   set one explicitly. `polar 30` enables 30° steps. See [Assist](SKETCHBOOK.md#assist).

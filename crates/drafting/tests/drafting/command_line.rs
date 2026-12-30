@@ -464,3 +464,26 @@ fn the_solid_rail_opens_drawing_tools_on_the_drawing() {
         assert_eq!(r.pad.chrome().prefs.mode.as_deref(), Some("design"), "{id}");
     }
 }
+
+/// `new figure` typed as it is said made a sheet: the space ran `new` (V393).
+#[test]
+fn a_space_goes_on_with_a_name_of_two_words_and_ends_a_whole_one() {
+    let mut r = ludwig("design");
+    for (text, goes_on) in [("new", true), ("title", true), ("move", false), ("box", false), ("l", false), ("500", false)] {
+        r.cmd(&format!(r#"{{"do":"typing","text":"{text}"}}"#));
+        assert_eq!(r.pad.chrome().line.goes_on, goes_on, "{text:?}");
+    }
+    let sheets = r.pad.chrome().sheets.len();
+    typed(&mut r, "new figure");
+    assert_eq!(r.pad.chrome().sheets.len(), sheets + 1);
+    assert!(answer(&r).starts_with("New figure"), "{}", answer(&r));
+}
+
+/// A first word that is a command itself has run by the space: the second one makes it the longer one.
+#[test]
+fn the_second_word_of_a_name_takes_the_longer_command() {
+    let mut r = ludwig("design");
+    typed(&mut r, "move");
+    typed(&mut r, "edge");
+    assert_eq!(r.pad.chrome().current, "move_edge", "{}", answer(&r));
+}

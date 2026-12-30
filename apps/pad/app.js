@@ -10,6 +10,7 @@ import { ScreenLayer, DISPLAY } from './screen.js';
 import { picture } from './picture3d.js';
 import { Pictures } from './pictures.js';
 import { Beside, token } from './beside.js';
+import { wheelClicks } from './fits.js';
 import { Solids } from './solid.js';
 import { Windows } from './windows.js';
 import * as shown from './shown.js';
@@ -434,6 +435,11 @@ async function main() {
   attach(canvas, pad, fx, (e) => chrome.rest.place(e));
   // A phone is in a hand before its first touch: its hints name keys to tap from the start, and no mouse.
   if (matchMedia('(pointer: coarse)').matches) fx(pad.input(1, 2, 0, 0, 0, 0, 0, 0, performance.now(), 0, 0, 0) & ~FX.BOOK);
+  wheelClicks(document.body, (e) => {
+    if (!e.target.closest('canvas, .eye')) return;
+    const zero = canvas.getBoundingClientRect();
+    send({ do: 'aside', at: [e.clientX - zero.left, e.clientY - zero.top], wheel: true });
+  });
   canvas.addEventListener('auxclick', (e) => e.button === 1 && e.detail === 2 && send({ do: 'run', id: 'zoom_all' })); // the wheel pressed twice
   // Keys come from the command table (`chrome.keys`); `act` says which the page runs. While the command line is open a
   // letter typed on the sheet, or on a key just pressed, goes to it.

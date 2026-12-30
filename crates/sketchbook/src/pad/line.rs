@@ -91,6 +91,8 @@ pub struct LineView {
     pub tab: Option<char>,
     /// What the letters typed so far may become.
     pub offers: Vec<Offer>,
+    /// Whether they are the first word of a longer name and no name themselves: a space goes on with it.
+    pub goes_on: bool,
     /// The latest lines, the oldest first.
     pub said: Vec<Spoken>,
     /// How many lines there have been: the number of the last one.
@@ -113,6 +115,7 @@ impl ToJson for LineView {
             .field("said", &self.said)
             .field("told", &self.told);
         o.field_if(self.lends, "lends", &true);
+        o.field_if(self.goes_on, "goesOn", &true);
         if let Some(sign) = self.tab {
             o.field("tab", &sign.to_string());
         }
@@ -286,6 +289,7 @@ impl Pad {
             takes: if turning { DEGREES.into() } else { self.takes(&talk) },
             tab: self.goes_on(&talk),
             offers: self.offers(),
+            goes_on: self.half_named(),
             said: self.line.said.clone(),
             told: self.line.told,
             wrong: self.line.wrong.clone(),
@@ -321,6 +325,24 @@ impl Pad {
             }
         }
         offers
+    }
+
+    /// Whether the letters are the first word or words of a command's name and no word for one alone: `new` of New figure.
+    fn half_named(&self) -> bool {
+        let word = plain(&self.line.typing);
+        if word.is_empty() || Self::is_place(&self.line.typing) || self.talk().begins(&word) {
+            return false;
+        }
+        let half = |n: &Named| n.name.match_indices(' ').any(|(i, _)| plain(&n.name[..i]) == word);
+        let mode = if self.drawn(&self.line.typing).is_some() { Mode::Design } else { self.mode };
+        let all = self.typeable(mode);
+        all.iter().any(half) && !all.iter().any(|n| n.means(&word))
+    }
+
+    /// The command whose name goes on from the one in hand with this word: Move, then `edge`.
+    fn named_on(&self, word: &str, here: &[Named]) -> Option<Named> {
+        let whole = plain(self.current().name) + word;
+        here.iter().find(|n| !word.is_empty() && plain(n.name) == whole).copied()
     }
 
     /// The command that Enter takes for these letters, and that the line shows in black: the one of that name, one that drawing
@@ -513,7 +535,7 @@ impl Pad {
             return Ok(true);
         }
         let here = self.typeable(self.mode);
-        if let Some(found) = self.taken(text, &here) {
+        if let Some(found) = self.named_on(&word, &here).or_else(|| self.taken(text, &here)) {
             self.line.asks = None;
             self.line.say(true, text);
             if !found.is(&word) {

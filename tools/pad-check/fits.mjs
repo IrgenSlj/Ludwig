@@ -97,11 +97,35 @@ try {
   await tab.click(...(await on(tab, row, 'delete')));
   await until(tab, things, (n) => n === 0, 'fits: Delete takes the group away');
 
+  // The wheel clicked: the usual commands and the latest ones, whatever is chosen; dragged it moves the sheet, twice it shows all (V393).
+  const tiles = () => [...document.querySelectorAll('#fits .tile')].map((b) => b.dataset.run).join(' ');
+  const shown = () => document.getElementById('fits').checkVisibility();
+  const view = () => window.pad.pad.view().join();
+  await press(free, 'middle', 4);
+  await until(tab, tiles, (t) => t.startsWith('line rectangle circle'), 'fits: the wheel brings the usual commands');
+  await shot('SHOTW');
+  const corner = await on(tab, () => ((r) => [r.left, r.top, r.right, r.bottom])(document.getElementById('fits').getBoundingClientRect()));
+  check(free[0] < corner[0] || free[0] > corner[2] || free[1] < corner[1] || free[1] > corner[3], 'fits: beside the pointer, not under it');
+  await tab.click(...(await on(tab, () => ((r) => [r.left + r.width / 2, r.top + r.height / 2])(document.querySelector('#fits [data-run="rectangle"]').getBoundingClientRect()))));
+  await until(tab, tool, (t) => t === 'rectangle', 'fits: a picture of a command takes it');
+  check(!(await on(tab, shown)), 'fits: and the window goes');
+  const was = await on(tab, view);
+  await tab.mouse('mousePressed', ...free, { button: 'middle', buttons: 4, clickCount: 1 });
+  await tab.mouse('mouseMoved', free[0] + 60, free[1] + 40, { button: 'middle', buttons: 4 });
+  await tab.mouse('mouseReleased', free[0] + 60, free[1] + 40, { button: 'middle', clickCount: 1 });
+  await wait(100);
+  check(!(await on(tab, shown)) && (await on(tab, view)) !== was, 'fits: the wheel dragged moves the sheet and opens nothing');
+  await tab.key('Escape');
+  await tab.key('Escape');
+
   // In 3D, over a solid.
   await on(tab, call, 'rectangle', { corners: [[0, 0], [2000, 2000]] });
   await on(tab, call, 'extrude', { outline: await on(tab, last), depth: 1000, holes: [], name: 'Block' });
   await on(tab, send, { do: 'mode', mode: '3d' });
   const px = await until(tab, solid, Boolean, 'fits: a solid is in sight');
+  await press([px[0] + 1, px[1] + 1], 'middle', 4);
+  await until(tab, tiles, (t) => t.startsWith('box cylinder'), 'fits: the wheel in 3D brings the solids');
+  await tab.key('Escape');
   await right(px);
   await until(tab, reads, (t) => t?.startsWith('1 chosen') && t.includes('Delete'), 'fits: in 3D over a solid');
   await shot('SHOT3');

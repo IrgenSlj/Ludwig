@@ -22,6 +22,8 @@ pub(super) struct Fitting {
     at: Point2,
     chosen: usize,
     keys: Vec<&'static CommandSpec>,
+    /// With the usual commands of the mode over them, and the latest ones below (V393).
+    whole: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -33,6 +35,10 @@ pub struct FitsView {
     /// The command taken last.
     pub again: Option<EntryView>,
     pub keys: Vec<EntryView>,
+    /// The usual commands of the mode, as pictures.
+    pub usual: Vec<EntryView>,
+    /// The commands started before the last one.
+    pub latest: Vec<EntryView>,
 }
 
 impl ToJson for FitsView {
@@ -41,7 +47,9 @@ impl ToJson for FitsView {
             .field("at", &self.at)
             .field("chosen", &self.chosen)
             .field("again", &self.again)
-            .field("keys", &self.keys);
+            .field("keys", &self.keys)
+            .field("usual", &self.usual)
+            .field("latest", &self.latest);
     }
 }
 
@@ -58,10 +66,23 @@ impl Pad {
             return self.aside();
         }
         self.choose_under(at, on);
-        let keys = self.fitting_keys();
+        let whole = self.at_hand().len() == 0;
+        self.keys_at(at, whole);
+    }
+
+    /// The wheel clicked at `at`: the same window with the usual commands and the latest ones, whatever is chosen or in hand, which
+    /// both stay (V393). Where the commands are out of sight it does nothing.
+    fn wheel_clicked(&mut self, at: Point2) {
+        if std::ptr::eq(self.program, &modes::LUDWIG) && !self.presenting {
+            self.keys_at(at, true);
+        }
+    }
+
+    fn keys_at(&mut self, at: Point2, whole: bool) {
+        let keys = if self.life.current() == REST { self.fitting_keys() } else { Vec::new() };
         let chosen = self.at_hand().len();
-        let some = !keys.is_empty() || self.life.again().is_some();
-        self.fitting = some.then_some(Fitting { at, chosen, keys });
+        let some = !keys.is_empty() || self.life.again().is_some() || whole && !modes::usual(self.mode).is_empty();
+        self.fitting = some.then_some(Fitting { at, chosen, keys, whole });
         self.changed.chrome = true;
     }
 
@@ -160,26 +181,41 @@ impl Pad {
     }
 
     pub(super) fn fits_view(&self) -> Option<FitsView> {
-        let Fitting { at, chosen, keys } = self.fitting.as_ref()?;
+        let Fitting { at, chosen, keys, whole } = self.fitting.as_ref()?;
         let bound = self.keys();
         let view = |c: &'static CommandSpec| {
             let (by, alone) = self.reach(c, &bound);
             EntryView { id: c.id, name: c.name, by, alone }
         };
+        // One maker of all three lists, as each closure of its own costs the page bytes.
+        let views = |of: &[&'static CommandSpec], but: &[&[&'static CommandSpec]]| {
+            let mut made = Vec::new();
+            for c in of {
+                if !but.iter().any(|b| b.contains(c)) && self.runs(c) {
+                    made.push(view(c));
+                }
+            }
+            made
+        };
+        let usual = if *whole { modes::usual(self.mode) } else { &[] };
+        let latest = if *whole { self.life.latest().get(1..).unwrap_or_default() } else { &[] };
         Some(FitsView {
             at: [at.x, at.y],
             chosen: *chosen,
             again: self.life.again().map(view),
-            keys: keys.iter().copied().map(view).collect(),
+            keys: views(keys, &[]),
+            usual: views(usual, &[]),
+            latest: views(latest, &[usual, keys]),
         })
     }
 
-    /// The page's word: a click of the right button at `at`, in a 3D view, or with no place, that the keys go.
-    pub(super) fn aside_at(&mut self, at: Option<Point2>, on: Option<Solid>) -> Result<(), PadError> {
+    /// The page's word: a click of the right button at `at`, in a 3D view, or of the `wheel`, or with no place, that the keys go.
+    pub(super) fn aside_at(&mut self, at: Option<Point2>, on: Option<Solid>, wheel: bool) -> Result<(), PadError> {
         match at {
             Some(at) if !(at.x.is_finite() && at.y.is_finite()) => {
                 return Err(PadError::Invalid("a click needs a place"));
             }
+            Some(at) if wheel => self.wheel_clicked(at),
             Some(at) => self.secondary(at, on),
             None => drop(self.fits_end()),
         }

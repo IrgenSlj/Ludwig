@@ -12,7 +12,7 @@ export const MOVE = { ORBIT: 0, PAN: 1, ZOOM: 2, RESIZE: 3, FIT: 4, STAND: 5, KE
 /** Px a press may wander and still be a tap. */
 export const TAP = 4;
 /** Ms a press of the right button, or of two fingers, may last and still be a quick one. */
-const QUICK = 350;
+export const QUICK = 350;
 
 /** What a press does once it is dragged: it `picks`, `turns` the view or `moves` it. */
 const does = ({ pointerType, button, shiftKey }) => {

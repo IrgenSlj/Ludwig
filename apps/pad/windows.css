@@ -459,6 +459,8 @@ body:is([data-ground=blueprint],[data-ground=blackboard]) :is(#grid,#layers) .ib
 #fits .fit span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #fits .fit kbd{font:10px system-ui,sans-serif}
 @media (pointer:coarse){#fits kbd{display:none}}
+#fits .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding-bottom:6px}
+#fits .tile{display:grid;place-items:center;height:44px;padding:0}
 #fits .fit:focus-visible{outline-offset:-2px}
 #fits .last:not(:last-child){height:36px;margin-bottom:4px;padding-bottom:4px;border-bottom:1px solid color-mix(in srgb,var(--win-ink) 38%,transparent);border-radius:3px 3px 0 0}
 .popup .row .ink{width:14px;height:14px;border-radius:50%;background:var(--c,conic-gradient(#C0392B,#D4A017,#2E8B57,#2F6FB0,#C0392B));box-shadow:inset 0 0 0 1px rgba(30,32,38,.22)}

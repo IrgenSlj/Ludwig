@@ -176,7 +176,7 @@ export function draw(g, parts, px, pictures, outline) {
       case KIND.PATH:
         g.save();
         g.strokeStyle = p.colour;
-        g.lineWidth = p.width;
+        g.lineWidth = Math.max(p.width, HAIRLINE * px); // a drawn line is seen at any zoom; only a hatch fades (V392)
         g.lineCap = 'round';
         g.lineJoin = 'round';
         g.setLineDash(pattern(p, px));

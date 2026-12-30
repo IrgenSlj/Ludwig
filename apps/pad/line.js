@@ -71,10 +71,10 @@ export class CommandLine {
     this.field = h('input', {
       type: 'text', 'aria-label': 'Command', spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', enterkeyhint: 'go',
     });
-    // A space ends a word as Enter does; read here, as a phone's keyboard names no key.
+    // A space ends a word as Enter does, but in a name of two words (New figure); read here, as a phone's keyboard names no key.
     // What the arrows brought back may have one in it, which ends nothing.
     this.field.addEventListener('input', (e) => {
-      const ends = !e.inputType?.startsWith('delete') && (e.data ?? this.field.value).includes(' ');
+      const ends = !e.inputType?.startsWith('delete') && (e.data ?? this.field.value).includes(' ') && !(e.data === ' ' && this.latest().goesOn);
       ends ? this.enter() : this.letters();
     });
     this.field.addEventListener('paste', (e) => {

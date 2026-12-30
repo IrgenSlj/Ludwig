@@ -214,7 +214,8 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
   and fainter by the same ratio, so the ink per length stays its own (owner's screenshot, 2026-12-12: a hatch laid
   at 400% went dark grey at 43%, its lines held at the hairline while they closed up). Measured on a 45° hatch:
   grey 220 from 400% to 43%, where it had fallen to 135. Dot tones still darken slightly below 20% (226 to 206);
-  exact cover for dots comes with the WebGL2 sheets (S6.4).
+  exact cover for dots comes with the WebGL2 sheets (S6.4). A drawn line is no hatch: it stays at the hairline in its full ink, or an outline of
+  5 m on a page seen at 3% was all but gone (V392, 2026-12-30).
 - The sketchbook clips its own hatch (even-odd, holes, dashes, dots) and keeps no workspace dependency but the base
   maths, so it can be lifted into another project (reversed 2026-12-16: "One hatch clip"). Drawing hatches with material tables, scales, pens and pattern
   files belong to a separate materials crate; the sketch catalogue is not a material table.

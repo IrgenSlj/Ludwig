@@ -448,6 +448,45 @@ pub static ON_DRAWN: Offers = Offers {
 };
 pub static ON_SOLIDS: Offers = Offers { works: &[&l::UNION], delete: &l::DELETE_SOLID };
 
+static USUAL_DRAWN: [&C; 12] = [
+    &s::LINE,
+    &l::RECTANGLE,
+    &l::CIRCLE,
+    &l::ARC,
+    &l::MOVE,
+    &l::COPY,
+    &l::ROTATE,
+    &l::MIRROR,
+    &l::OFFSET,
+    &l::TRIM,
+    &s::DIMENSION,
+    &l::EXTRUDE,
+];
+static USUAL_SOLIDS: [&C; 12] = [
+    &l::BOX,
+    &l::CYLINDER,
+    &l::BAR,
+    &l::PANEL,
+    &l::MOVE,
+    &l::COPY,
+    &l::ROTATE,
+    &l::MIRROR,
+    &l::UNION,
+    &l::SUBTRACT,
+    &l::SHELL,
+    &l::MEASURE,
+];
+
+/// What a click of the wheel brings to the pointer in a mode, whatever is chosen (V393): what one takes most. Sketch has its latest
+/// alone.
+pub fn usual(mode: Mode) -> &'static [&'static C] {
+    match mode {
+        Mode::Sketch => &[],
+        Mode::Design => &USUAL_DRAWN,
+        Mode::Solid => &USUAL_SOLIDS,
+    }
+}
+
 /// The modes that show a row.
 pub fn modes(row: &C) -> impl Iterator<Item = Mode> + '_ {
     Mode::ALL.into_iter().filter(move |m| m.profile().group_of(row).is_some())

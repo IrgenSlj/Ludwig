@@ -199,3 +199,38 @@ fn two_fingers_open_them_too() {
     assert_eq!(r.pad.chrome().fits.unwrap().chosen, 2);
     assert_eq!(r.pad.chrome().values_at, None);
 }
+
+/// The wheel clicked at a place: the usual commands of the mode and the latest ones, whatever is in hand, and that stays (V393).
+#[test]
+fn the_wheel_brings_the_usual_commands_and_the_latest_ones() {
+    let ids = |v: &[ludwig_sketchbook::pad::EntryView]| v.iter().map(|e| e.id).collect::<Vec<_>>();
+    let wheel = |r: &mut Rig| {
+        r.cmd(r#"{"do":"aside","at":[300,200],"wheel":true}"#);
+        r.pad.chrome().fits.expect("the wheel opens it")
+    };
+    let mut r = rig();
+    for tool in ["hatch", "text", "hatch", "circle", "measure"] {
+        r.cmd(&format!(r#"{{"do":"pick","tool":"{tool}"}}"#));
+    }
+    let shown = wheel(&mut r);
+    assert_eq!(shown.at, [300.0, 200.0]);
+    assert!(ids(&shown.usual).starts_with(&["line", "rectangle", "circle"]), "{:?}", ids(&shown.usual));
+    assert_eq!(shown.usual.len(), 12);
+    assert_eq!(shown.again.map(|e| e.id), Some("measure"));
+    assert_eq!(ids(&shown.latest), ["hatch", "text"], "each once, and none that stands above");
+    assert_eq!(r.pad.chrome().current, "measure", "what is in hand stays");
+    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    let solid = wheel(&mut r);
+    assert!(ids(&solid.usual).starts_with(&["box", "cylinder"]), "{:?}", ids(&solid.usual));
+}
+
+/// The right button, and two fingers, beside everything bring the same; over what is chosen they bring what fits that alone.
+#[test]
+fn with_nothing_chosen_the_right_button_brings_the_same_as_the_wheel() {
+    let mut r = rig();
+    let beside = click(&mut r, BESIDE).expect("the usual commands");
+    assert_eq!((beside.chosen, beside.usual.len()), (0, 12));
+    choose(&mut r, &[A]);
+    let on = click(&mut r, A).expect("the keys that fit");
+    assert_eq!((on.chosen, on.usual.len(), on.latest.len()), (1, 0, 0));
+}
