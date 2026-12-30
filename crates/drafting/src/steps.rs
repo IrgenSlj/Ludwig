@@ -176,9 +176,9 @@ pub(crate) trait Steps {
         false
     }
 
-    /// Whether its next step is a place in a 3D view too.
+    /// Whether its next step is a place in a 3D view too: with solids in hand it is.
     fn aims(&self) -> bool {
-        self.plane_pick().is_some()
+        self.plane_pick().is_some() || self.solids().is_some_and(|all| !all.is_empty())
     }
 
     fn plane_pick(&self) -> Option<PlanePick> {

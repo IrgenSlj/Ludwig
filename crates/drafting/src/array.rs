@@ -356,9 +356,6 @@ impl Steps for ArrayTool {
         self.items.clone()
     }
 
-    fn aims(&self) -> bool {
-        !self.parts.is_empty()
-    }
     fn solids(&self) -> Option<Vec<(PartId, Option<PlaceId>)>> {
         Some(self.parts.clone())
     }

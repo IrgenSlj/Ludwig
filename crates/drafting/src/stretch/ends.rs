@@ -156,12 +156,12 @@ impl Steps for Ends {
         true
     }
 
-    fn closes(&self) -> bool {
-        self.one()
-    }
-
     fn selection(&self) -> Vec<ItemId> {
         self.items.clone()
+    }
+
+    fn status(&self) -> Status {
+        Status { selected: self.parts.len(), ..Status::default() }
     }
 
     fn solids(&self) -> Option<Vec<(PartId, Option<PlaceId>)>> {
@@ -170,15 +170,11 @@ impl Steps for Ends {
 
     /// The first place says which end goes, so without it there is nothing to go so far.
     fn locks(&self) -> bool {
-        self.from.is_some()
+        self.begun()
     }
 
-    fn aims(&self) -> bool {
-        !self.parts.is_empty()
-    }
-
-    fn status(&self) -> Status {
-        Status { selected: self.parts.len(), ..Status::default() }
+    fn closes(&self) -> bool {
+        self.one()
     }
 
     fn talk(&self, _at: &Where) -> Talk {
