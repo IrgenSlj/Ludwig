@@ -41,7 +41,17 @@ impl Coil {
         let up = (Vec3::new(0.0, 0.0, 1.0) * self.out - round * self.climb) * (1.0 / self.long());
         Point3::new(0.0, 0.0, self.climb * angle) + out * (self.out + x) + up * y
     }
+
+    /// The view from a way round and up, so far from the middle of the coil.
+    fn eye(&self, way: f64, up: f64, from: f64) -> Frame {
+        let z = Dir3::new(Vec3::new(up.cos() * way.cos(), up.cos() * way.sin(), up.sin())).unwrap();
+        let middle = Point3::new(0.0, 0.0, 0.5 * self.climb * self.angle);
+        Frame::new(middle + z * from, z, Dir3::new(Vec3::new(-way.sin(), way.cos(), 0.0)))
+    }
 }
+
+/// How finely a coil is drawn for the rays that look at it.
+const SEEN: Fineness = Fineness { bow: 2e-3, turn: 0.1 };
 
 /// Outlines about a unit wide each way of the coil's middle.
 fn bar() -> impl Strategy<Value = Round> {
@@ -73,6 +83,21 @@ fn a_spot_on_the_rim_of_a_thin_cut_is_no_fault_of_the_cut() {
     let b = body.bounds();
     let p = Plane::new(b.min.lerp(b.max, 0.02), Dir3::Z);
     told_alike(&body, &p, [b.min, b.max], &[(0.0, 0.0), (0.4009914989831656, 0.11587992413902716)]).unwrap();
+}
+
+/// The edge between the end of a coil and its twisted under side: that side looks away from the eye at the edge's middle and
+/// towards it farther out, so there the edge shows (found by chance, 2026-12-30).
+#[test]
+fn an_edge_of_a_twisted_side_shows_from_where_the_side_turns_to_the_eye() {
+    let r = straight(&vec![
+        (-1.066089833617708, -1.1955524765656338),
+        (0.6196237345476695, -0.6603183414755485),
+        (-0.05466169271848145, 0.5885613070679843),
+    ]);
+    let c = Coil { out: 4.782280573557998, angle: 3.7062710790653886, climb: -1.2439697714117726 };
+    let own = c.eye(1.8860934201746993, -0.3516159030288788, 30.0);
+    let told = || format!("{c:?}");
+    sees(&c.made(&[r]).unwrap(), &Transform::IDENTITY, &own, &own, SEEN, &|_| false, &told).unwrap();
 }
 
 proptest! {
@@ -132,12 +157,10 @@ proptest! {
         place in place(), from in prop_oneof![Just(30.0), -2.0..2.0_f64],
     ) {
         let made = c.made(std::slice::from_ref(&r)).unwrap();
-        let z = Dir3::new(Vec3::new(up.cos() * way.cos(), up.cos() * way.sin(), up.sin())).unwrap();
-        let middle = Point3::new(0.0, 0.0, 0.5 * c.climb * c.angle);
-        let own = Frame::new(middle + z * from, z, Dir3::new(Vec3::new(-way.sin(), way.cos(), 0.0)));
+        let own = c.eye(way, up, from);
         let there = Frame::new(place.apply_point(own.origin), place.apply_dir(own.z()), Some(place.apply_dir(own.x())));
         let told = || format!("{r:?} as {c:?} way {way} up {up} from {from}");
-        sees(&made, &place, &own, &there, Fineness { bow: 2e-3, turn: 0.1 }, &|_| false, &told)?;
+        sees(&made, &place, &own, &there, SEEN, &|_| false, &told)?;
     }
 }
 

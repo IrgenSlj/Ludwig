@@ -593,7 +593,9 @@ impl Placed {
             }
             match course {
                 Course::Straight(ends) => {
-                    let buried = [f, g].iter().all(|n| n.dot(eye) < -EDGE_ON);
+                    // Along an edge of a twisted face the way it looks changes evenly: what holds at both ends holds between them.
+                    let looks_away = |p: &Point3| j.faces.iter().all(|f| front(*f, *p).dot(eye) < -EDGE_ON);
+                    let buried = ends.iter().all(looks_away);
                     all.push(Strand { buried, ..Strand::line(j.faces, ends.map(|p| to.apply_point(p))) });
                 }
                 Course::Round(arc) => {
