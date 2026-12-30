@@ -432,6 +432,8 @@ async function main() {
     }
   }
   attach(canvas, pad, fx, (e) => chrome.rest.place(e));
+  // A phone is in a hand before its first touch: its hints name keys to tap from the start, and no mouse.
+  if (matchMedia('(pointer: coarse)').matches) fx(pad.input(1, 2, 0, 0, 0, 0, 0, 0, performance.now(), 0, 0, 0) & ~FX.BOOK);
   canvas.addEventListener('auxclick', (e) => e.button === 1 && e.detail === 2 && send({ do: 'run', id: 'zoom_all' })); // the wheel pressed twice
   // Keys come from the command table (`chrome.keys`); `act` says which the page runs. While the command line is open a
   // letter typed on the sheet, or on a key just pressed, goes to it.

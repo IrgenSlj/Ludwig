@@ -31,6 +31,7 @@ try {
     await tab.handheld(width, height);
     await tab.open(url());
     await ready(tab);
+    if (name === 'phone') await until(tab, () => document.querySelector('#hint span').textContent, (t) => t === 'Pick two points', `${name}: before the first touch no hint names a mouse`);
     await on(tab, send, { do: 'new_figure', name: 'Ground' });
     const before = await on(tab, paths); // the browser keeps the phone's book for the tablet
     await on(tab, call, 'rectangle', { corners: [[2000, 0], [4000, 3000]] });
