@@ -49,7 +49,7 @@ export class Scenes {
     document.body.append(this.key, this.el);
     this.frame = new PanelFrame(side, this.el, {
       id: 'scenes', name: 'Scenes', sign: keyIcon('scenes'), key: this.key, toggle: () => this.toggle(), busy: () => this.drag.moves,
-      at: () => 3, // over the one that chooses
+      at: () => 3, // over the one of Assist
     });
     holds(this);
     this.drag = new Drag(this.frame.rows, {

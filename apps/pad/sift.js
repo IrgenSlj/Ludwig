@@ -23,7 +23,7 @@ export class Sift {
     document.body.append(this.key, el);
     this.frame = new PanelFrame(side, el, {
       id: 'choose', name: 'Choose by', sign: keyIcon('choose'), key: this.key, toggle: () => this.toggle(),
-      at: () => 2, // over the AI window's
+      at: () => 6, // over the one of Properties
     });
     this.clear = h('button', { class: 'does', onclick: () => this.go({}) }, 'Clear');
     this.chosen = h('span', { class: 'f-about', role: 'status' });

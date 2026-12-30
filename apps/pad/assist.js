@@ -1,4 +1,4 @@
-// What helps the hand to be exact (V297), in one window over the one of Properties: ortho, the angle steps and what a place
+// What helps the hand to be exact (V297), in one window over the AI's: ortho, the angle steps and what a place
 // snaps to. The pad holds the settings and draws the signs (crates/sketchbook/src/pad/assist.rs); this file paints them.
 
 import { h, esc } from './dom.js';
@@ -22,7 +22,7 @@ export class Assist {
     document.body.append(this.key, el);
     this.frame = new PanelFrame(side, el, {
       id: 'assist', name: 'Assist', sign: keyIcon('assist'), key: this.key, toggle: () => this.toggle(),
-      at: () => 6, // over the one of Properties
+      at: () => 2, // over the AI window's
     });
     this.now = h('span', { class: 'f-about', role: 'status' });
     this.frame.last.append(this.now);

@@ -51,8 +51,9 @@ try {
   await on(tab, send, { do: 'mode', mode: '3d' });
   await until(tab, () => window.pad.solids.rows.length, (n) => n === 1, 'scenes: the block stands');
 
-  const tops = await on(tab, () => ['props', 'materials', 'scenes', 'choose', 'ai'].map((k) => document.getElementById(`${k}-key`).getBoundingClientRect().top));
-  check(tops.every((y, i) => !i || y > tops[i - 1] + 20), `scenes: its key stands between the materials and the one that chooses: ${tops}`);
+  // From the top, the owner's order (V396).
+  const tops = await on(tab, () => ['choose', 'props', 'materials', 'scenes', 'assist', 'ai', 'line'].map((k) => document.getElementById(`${k}-key`).getBoundingClientRect().top));
+  check(tops.every((y, i) => !i || y > tops[i - 1] + 20), `scenes: the keys at the right stand in their order: ${tops}`);
   await tab.key('6', 2);
   await shows('Street,Garden,Court,Roof', 'Ctrl 6 opens them');
   await until(tab, painted, (n) => n.length === 4 && n.every((c) => c > 3), 'scenes: each has a small picture');

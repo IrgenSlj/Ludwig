@@ -56,9 +56,9 @@ try {
   await until(tab, () => !window.pad.solids.stale && window.pad.solids.rows.filter((r) => r.places?.length).length, (n) => n === 2, 'materials: two solids stand in 3D');
   const parts = (await on(tab, book)).parts.map((p) => p.meta.id);
 
-  // Its key stands between the one that chooses and the one of Properties.
-  const boxes = await on(tab, () => ['props-key', 'materials-key', 'choose-key'].map((id) => document.getElementById(id).getBoundingClientRect().top));
-  check(boxes[0] < boxes[1] && boxes[1] < boxes[2], `materials: its key is over the one that chooses: ${boxes}`);
+  // Its key stands between the one of the scenes and the one of Properties.
+  const boxes = await on(tab, () => ['props-key', 'materials-key', 'scenes-key'].map((id) => document.getElementById(id).getBoundingClientRect().top));
+  check(boxes[0] < boxes[1] && boxes[1] < boxes[2], `materials: its key is over the one of the scenes: ${boxes}`);
   await tab.click(...(await middle('#materials-key')));
   await until(tab, reads, (t) => t === '', 'materials: it opens, and nothing has a material yet');
 
