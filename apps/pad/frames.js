@@ -32,6 +32,8 @@ export class Frames {
     this.hand = null; // the same, until the sheet is pressed: the one at work
     this.count = null; // how many the right ones are as wide as, while the one at work must stay as it is
     for (const it of ['resize', 'views']) addEventListener(it, () => this.lay());
+    this.low = [...document.querySelectorAll('#bar, #solid-facts, #confirm')]; // what stands at the foot, over the windows
+    addEventListener('words', () => this.lift()); // they come after the windows are laid
     // A press on the sheet folds a window that is not kept open.
     document.addEventListener('pointerdown', (e) => {
       if (!(e.target instanceof Element) || !e.target.closest('canvas, .eye')) return;
@@ -159,15 +161,19 @@ export class Frames {
       const [x, y] = [Math.min(w.moved[0], innerWidth - w.el.offsetWidth), Math.min(w.moved[1], innerHeight - m.row)].map((n) => Math.max(0, n));
       this.put(w, { below: y, tall: w.open ? w.tall : m.row }, { left: `${x}px`, right: '' });
     }
-    // What they would cover at the foot, the scale, the line about the parts and the key of a finger's Enter, stands over them.
     const low = phone ? shown : right;
-    const top = Math.max(0, ...low.map((w) => parseFloat(w.el.style.bottom) + parseFloat(w.el.style.height)));
-    const from = phone ? 0 : innerWidth - edge - Math.max(0, ...right.map((w) => parseFloat(w.el.style.width)));
-    for (const el of document.querySelectorAll('#bar, #solid-facts, #confirm')) el.style.setProperty('--lift', top && el.getBoundingClientRect().right > from ? `${top + 12}px` : '0px');
+    this.top = Math.max(0, ...low.map((w) => parseFloat(w.el.style.bottom) + parseFloat(w.el.style.height)));
+    this.from = phone ? 0 : innerWidth - edge - Math.max(0, ...right.map((w) => parseFloat(w.el.style.width)));
+    this.lift();
     // The words about a solid are higher than the room under the windows at the left, so they stand beside those.
     const till = phone ? 0 : Math.max(0, ...left.map((w) => parseFloat(w.el.style.left) + parseFloat(w.el.style.width) + m.gap));
     document.getElementById('solid-facts')?.style.setProperty('--beside', `${till}px`);
     document.body.classList.toggle('has-window', shown.length > 0);
+  }
+
+  /** What the windows would cover at the foot, the scale, the line about the parts and the key of a finger's Enter, stands over them. */
+  lift() {
+    for (const el of this.low) el.style.setProperty('--lift', this.top && el.getBoundingClientRect().right > this.from ? `${this.top + 12}px` : '0px');
   }
 
   /** As high as its rows ask for, `most` at most; one that the person made higher is as high as they made it. */

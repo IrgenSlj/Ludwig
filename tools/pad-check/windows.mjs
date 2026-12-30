@@ -301,6 +301,14 @@ try {
     windows.start();
   });
   await until(tab, parts, (p) => /^(?!Empty)[^*|]+\* 80,0,560,800 \| Perspective/.test(p), 'windows: a new project beside 3D begins with a drawing');
+  // The words at the foot of 3D stand over the command line's window, also where they come after it.
+  if (!(await on(tab, () => document.getElementById('line').classList.contains('on')))) await press(tab, '#line-key');
+  await tab.open(url());
+  await ready(tab);
+  await until(tab, () => {
+    const [words, line] = ['solid-facts', 'line'].map((id) => document.getElementById(id).getBoundingClientRect());
+    return [document.getElementById('solid-facts').textContent, line.width > 0 && words.right > line.left, words.bottom <= line.top].join();
+  }, (t) => /^No parts yet.*,true,true$/.test(t), 'windows: no words lie under the command line');
 } finally {
   await close();
 }

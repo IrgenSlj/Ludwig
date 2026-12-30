@@ -73,6 +73,7 @@ export class Facts {
 
   /** How far a phone's keys at the foot move up for it, px. */
   room() {
+    dispatchEvent(new Event('words')); // they stand over the windows at the foot (frames.js)
     const there = !this.el.hidden && !this.el.classList.contains('gone');
     this.el.ownerDocument.body.style.setProperty('--told', `${there ? this.el.offsetHeight + 10 : 0}px`);
   }
