@@ -9,6 +9,7 @@
 
 mod camera;
 mod host;
+mod walk;
 
 pub use host::{Host, Move};
 use ludwig_book::json::from_str;
@@ -157,6 +158,13 @@ pub extern "C" fn solid_name(n: u32) -> u32 {
         Ok(to) => put(HOST.with(|h| h.borrow_mut().name(&to)).to_string()),
         Err(why) => REFUSED | put(why),
     }
+}
+
+/// What there is to say of the walk at `i` in the list of kept views ([`Host::walk`]); its length.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn solid_walk(i: u32) -> u32 {
+    put(HOST.with(|h| h.borrow().walk(i as usize)))
 }
 
 /// Where the view stands ([`Host::stand`]); its length.

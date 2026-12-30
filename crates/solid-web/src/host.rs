@@ -21,6 +21,7 @@ use ludwig_engine::sight::{Catch, Caught};
 use ludwig_engine::solids::{Face, Placed, Solids};
 use ludwig_engine::trip::Trip;
 use ludwig_engine::view::{Corners, From, View, corners, stands};
+use ludwig_engine::walk::Way;
 use ludwig_kernel::SolidKernel;
 
 use crate::camera::{Camera, Told, left};
@@ -37,7 +38,7 @@ impl ToJson for FaceGuide {
 }
 
 pub struct Host {
-    solids: Solids,
+    pub(crate) solids: Solids,
     /// The parts built anew that no report has told of yet: a cut follows the book too.
     anew: HashSet<PartId>,
     /// The last question [`Host::cut`] was asked, and its answer.
@@ -45,9 +46,9 @@ pub struct Host {
     /// The corners of what was named last, for [`Move::Near`] and [`Move::About`].
     named: Vec<Corners>,
     /// The least of the book that was followed last.
-    book: Book,
+    pub(crate) book: Book,
     /// Indices in that book, including tools consumed by a cut. Never used for iteration.
-    positions: HashMap<PartId, usize>,
+    pub(crate) positions: HashMap<PartId, usize>,
     /// A view for each 3D part of the window, by the number the page gives it, and the one that is moved and read now.
     views: Vec<Sight>,
     at: usize,
@@ -179,6 +180,8 @@ pub enum Move {
     About {
         right: f64,
     },
+    /// It sets out on the walk at a place in the report's list of kept views.
+    Walk(usize),
 }
 
 impl Move {
@@ -203,6 +206,7 @@ impl Move {
             13 => Move::Along { gone: a, even: b != 0.0 },
             14 => Move::Near,
             15 => Move::About { right: a },
+            16 => Move::Walk(nth(a)?),
             _ => return None,
         })
     }
@@ -346,11 +350,11 @@ impl Host {
         Ok(())
     }
 
-    fn part(&self, id: &PartId) -> Option<&Part> {
+    pub(crate) fn part(&self, id: &PartId) -> Option<&Part> {
         self.book.parts.get(*self.positions.get(id)?)
     }
 
-    fn called<'a>(&'a self, id: &'a PartId) -> &'a str {
+    pub(crate) fn called<'a>(&'a self, id: &'a PartId) -> &'a str {
         self.part(id).map_or(&id.0, |part| &part.def.name)
     }
 
@@ -437,10 +441,18 @@ impl Host {
             }
             Move::Near => view.come_near(&self.named),
             Move::About { right } => *trip = view.about(&self.named, right),
+            Move::Walk(i) => {
+                let way = self.book.live_eyes().nth(i).and_then(|eye| Way::of(&self.book, &eye.def));
+                *trip = way.map(Trip::Walk);
+            }
             Move::Kept(i) => {
                 let kept = self.book.live_eyes().nth(i).map(|eye| eye.def.clone());
                 if let Some(eye) = kept {
                     view.look_from(&eye.stand);
+                    // One that goes along stands where it begins.
+                    if let Some(way) = Way::of(&self.book, &eye) {
+                        Trip::Walk(way).at(view, 0.0, false);
+                    }
                     sight.without = eye.without;
                     self.dress(Some(eye.dress));
                 }

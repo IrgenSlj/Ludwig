@@ -12,6 +12,7 @@ use ludwig_book::model::{
 };
 use ludwig_book::placed::Seen;
 use ludwig_book::section::{Built, Shows};
+use ludwig_book::walk::{Rail, Walk};
 use ludwig_book::{Point2, Point3};
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::Circle;
@@ -247,7 +248,7 @@ fn the_view_moves_and_the_face_under_the_pointer_is_named() {
     assert_ne!(host.looks(), was, "turned by degrees, as typed");
     host.turn(Move::of(7, -30.0, -15.0, 0.0).unwrap());
     assert_eq!(host.looks(), was, "and back");
-    assert_eq!(Move::of(16, 0.0, 0.0, 0.0), None);
+    assert_eq!(Move::of(17, 0.0, 0.0, 0.0), None);
 }
 
 /// Four views of a split window: each is moved on its own, over one set of solids.
@@ -277,6 +278,7 @@ fn each_view_keeps_its_own_place_over_the_same_solids() {
                 stand: json::from_str(&host.stand()).ok().unwrap(),
                 dress: Dress::default(),
                 without: Vec::new(),
+                walk: None,
             },
         }],
     );
@@ -295,7 +297,7 @@ fn a_view_is_kept_and_looked_from_again() {
     host.dress(Some(Dress { style: Style::Lines, ..Dress::default() }));
     let looks = host.looks();
     let dress = Dress { style: Style::Lines, ..Dress::default() };
-    let def = EyeDef { name: "Street".into(), stand, dress, without: Vec::new() };
+    let def = EyeDef { name: "Street".into(), stand, dress, without: Vec::new(), walk: None };
     edit(&mut book, vec![Edit::AddEye { id: EyeId("e".into()), def }]);
     host.turn(Move::of(5, 0.0, 0.0, 0.0).unwrap());
     host.dress(Some(Dress::default()));
@@ -360,6 +362,53 @@ fn a_view_looks_through_a_camera_and_leaves_layers_out() {
     assert_eq!(ask(&mut host, "").unwrap()["without"], json!(["roof"]), "a fit is no other camera");
     host.turn(Move::of(5, 4.0, 0.0, 0.0).unwrap());
     assert_eq!(ask(&mut host, "").unwrap(), usual, "a place to look from is always alike");
+}
+
+/// A scene that goes along (4.5) stands where it begins until it is sent on its way, and says how long that takes and what it meets.
+#[test]
+fn a_walk_is_told_and_gone() {
+    let (mut host, mut book) = opened();
+    let way = [Span::Line { to: Point2::new(3000.0, 700.0) }];
+    let way = path::Path::new(Point2::new(-3000.0, 700.0), &way, Tol::RESOLUTION).unwrap();
+    let stand = Stand::new(Point3::new(0.0, 0.0, 0.0), [180.0, 0.0], 3000.0, true);
+    let by = Rail::Line { on: plan(), line: ItemId("way".into()), eye: 45.0, back: false };
+    let walk = EyeDef { walk: Some(Walk { by, pace: 2.0 }), ..EyeDef::new("In", stand) };
+    let eye = |id: &str, def| Edit::AddEye { id: EyeId(id.into()), def };
+    edit(&mut book, vec![add("plan", "way", way), eye("a", EyeDef::new("Still", stand)), eye("b", walk)]);
+    follow(&mut host, &book);
+    let told = |host: &Host, i: usize| serde_json::from_str::<Value>(&host.walk(i)).unwrap();
+    assert_eq!((told(&host, 0), told(&host, 9)), (Value::Null, Value::Null), "it stands still, or there is none");
+    let said = told(&host, 1);
+    assert_eq!((&said["seconds"], &said["far"]), (&json!(4.0), &json!(6000.0)));
+    assert_eq!((said["meets"][0]["name"].as_str(), said["meets"][0]["far"].as_f64()), (Some("Frame"), Some(3000.0)));
+
+    // The middle of the view is 3 m before the eye, which looks ahead.
+    let eye = |host: &Host| {
+        let Stand { middle, turn, .. } = json::from_str(&host.stand()).ok().unwrap();
+        assert_eq!(turn, 180.0);
+        [(middle.x - 3000.0).round(), middle.y.round(), middle.z.round()]
+    };
+    host.turn(Move::of(6, 1.0, 0.0, 0.0).unwrap());
+    assert_eq!(eye(&host), [-3000.0, 700.0, 45.0], "where it begins");
+    host.turn(Move::of(16, 1.0, 0.0, 0.0).unwrap());
+    host.turn(Move::of(13, 0.5, 0.0, 0.0).unwrap());
+    assert_eq!(eye(&host), [0.0, 700.0, 45.0]);
+    // The layer of what is in the way is left out: it is in no way any more.
+    let roof = LayerId("roof".into());
+    let mut def = book.parts[0].def.clone();
+    let places: Vec<PlaceId> = def.places.iter().map(|p| p.id).collect();
+    places.into_iter().for_each(|place| def.lay(Some(place), Some(&roof)));
+    let mut open = book.eye(&EyeId("b".into())).unwrap().def.clone();
+    open.without = vec![roof.clone()];
+    let new = Edit::AddLayer { id: roof, def: LayerDef::new("Roof".into()) };
+    let id = book.parts[0].id();
+    edit(&mut book, vec![new, Edit::SetPart { id, def }, Edit::SetEye { id: EyeId("b".into()), def: open }]);
+    follow(&mut host, &book);
+    assert_eq!(told(&host, 1)["meets"], json!([]));
+    edit(&mut book, vec![Edit::Delete { sheet: plan(), id: ItemId("way".into()) }]);
+    follow(&mut host, &book);
+    assert_eq!(told(&host, 1), json!({}), "its line is gone");
+    host.turn(Move::of(6, 1.0, 0.0, 0.0).unwrap());
 }
 
 /// A circle is one curve of the drawing, though its side is made in halves: no line shows where they join, and a tap
