@@ -1,7 +1,7 @@
 // The window of the scenes (4.4, V368) and its key, under the one of the materials: the views of 3D that a person kept, each with a
 // small picture, in the order of the show. A tap goes there. A view that was moved is no scene any more, until Save or a
 // new name keeps it: so keeping is one step to undo, and moving is none. While the pad presents, the arrow keys go
-// from one to the next. The pad says their names (crates/sketchbook/src/pad/scenes.rs) and the row `view` changes them.
+// from one to the next. A scene can be a walk (walks.js): then it goes along. The pad says their names (crates/sketchbook/src/pad/scenes.rs) and the row `view` changes them.
 
 import { h, esc, rename } from './dom.js';
 import { Drag } from './drag.js';
@@ -10,6 +10,7 @@ import { key } from './keys.js';
 import { PanelFrame } from './panelframe.js';
 import { actions, holds, note, typed } from './popup.js';
 import { inSpace } from './setup.js';
+import { walkFields, warns } from './walks.js';
 
 const TITLE = 'Scenes (V, Ctrl 6)';
 /** The pictures wait so long after the model changed, ms. */
@@ -29,20 +30,20 @@ export function keepScene({ solids, s, row }, at, name) {
 }
 
 /** Has `button` ask for the name of a new one, with a free one already typed: `as(name)` gets it, `done()` comes after either way. */
-export function askName(button, names, as, done) {
+export function askName(button, names, as, done, kind = 'View') {
   let n = 1;
-  while (names.some((name) => name.toLowerCase() === `view ${n}`)) n++;
+  while (names.some((name) => name.toLowerCase() === `${kind} ${n}`.toLowerCase())) n++;
   const at = button.parentElement;
-  rename(button, '', 'Name of the view', as, done);
+  rename(button, '', `Name of the ${kind.toLowerCase()}`, as, done);
   const input = at.querySelector('input');
-  input.value = `View ${n}`;
+  input.value = `${kind} ${n}`;
   input.select();
 }
 
 export class Scenes {
   /** `side` holds the window; `send(cmd)` runs a pad command; `views()` are the parts of the page's window (windows.js). */
   constructor(side, send, views) {
-    Object.assign(this, { send, views, names: null, presenting: false, shown: '', opened: null, turn: 0, due: 0 });
+    Object.assign(this, { send, views, names: null, all: [], line: undefined, told: new Map(), presenting: false, shown: '', opened: null, turn: 0, due: 0 });
     this.key = key(false, { id: 'scenes-key', title: TITLE, 'aria-label': TITLE, 'aria-controls': 'scenes', onclick: () => this.toggle() }, keyIcon('scenes'));
     this.el = h('div', { id: 'scenes', class: 'panel', role: 'dialog', 'aria-label': 'Scenes' });
     document.body.append(this.key, this.el);
@@ -69,9 +70,10 @@ export class Scenes {
   }
 
   foot() {
-    this.keeps = h('button', { class: 'does', title: 'Keep the view as it stands, as a new scene', onclick: () => this.keep() }, '+ Keep view');
+    this.keeps = h('button', { class: 'does', title: 'Keep the view as it stands, as a new scene', onclick: () => this.keep() }, '+ View');
     this.shows = h('button', { class: 'does', title: 'Show them full screen: the arrow keys go from one to the next, Escape ends it', onclick: () => this.show() }, 'Show');
-    this.frame.last.replaceChildren(this.keeps, h('span', { class: 'f-about' }), this.shows);
+    this.goes = h('button', { class: 'does', onclick: () => this.along() }, '+ Walk');
+    this.frame.last.replaceChildren(this.keeps, this.goes, h('span', { class: 'f-about' }), this.shows);
   }
 
   pressed(e) {
@@ -94,6 +96,22 @@ export class Scenes {
 
   keep() {
     askName(this.keeps, this.names, (name) => this.save(name), () => (this.foot(), this.fill()));
+  }
+
+  /** The scenes a walk can go through. */
+  get still() {
+    return this.all.filter((one) => one.still).map((one) => one.name);
+  }
+
+  /** Makes a walk along the line that is picked, or else through the views as they stand in the list, and goes it. */
+  along() {
+    const { line, still, at } = this;
+    const as = (name) => {
+      if (!this.row({ kept: name, walk: line ? { line } : { through: still }, dress: at.dress })) return;
+      this.opened = name;
+      this.fresh = name;
+    };
+    askName(this.goes, this.names, as, () => (this.foot(), this.fill()), 'Walk');
   }
 
   save(name) {
@@ -153,7 +171,9 @@ export class Scenes {
 
   render(s) {
     this.key.disabled = s.modes.some((m) => m.on && m.id === 'sketch'); // a sketch has no 3D
-    this.names = s.scenes ?? null;
+    this.all = s.scenes?.all ?? [];
+    this.line = s.scenes?.line;
+    this.names = s.scenes ? this.all.map((one) => one.name) : null;
     this.presenting = s.presenting;
     if (!this.names) Object.assign(this, { shown: '', opened: null });
     this.frame.show(Boolean(this.names));
@@ -163,14 +183,21 @@ export class Scenes {
   /** 3D read the book again: the pictures are painted anew once it rests. */
   came() {
     clearTimeout(this.due);
-    if (this.names) this.due = setTimeout(() => (this.turn++, this.fill()), SETTLES);
+    if (this.names) this.due = setTimeout(() => (this.turn++, this.told.clear(), this.fill(), this.first()), SETTLES);
+  }
+
+  /** A walk that was just made is gone once, when 3D has it. */
+  first() {
+    const { fresh } = this;
+    delete this.fresh;
+    if (this.names?.includes(fresh) && inSpace(this.at)) this.go(fresh);
   }
 
   fill() {
     const { names, at } = this;
     if (!names || !at || this.held || this.drag.moves) return;
     const seen = this.views().solids.on;
-    const now = JSON.stringify([names, at.kept, at.scene, inSpace(at), seen, this.opened, this.turn]);
+    const now = JSON.stringify([this.all, this.line, at.kept, at.scene, inSpace(at), seen, this.opened, this.turn]);
     if (now === this.shown) return;
     this.shown = now;
     const { rows, sub } = this.frame;
@@ -179,6 +206,8 @@ export class Scenes {
     sub.textContent = names.length ? String(names.length) : '';
     this.keeps.disabled = !(seen && inSpace(at));
     this.shows.disabled = !names.length;
+    this.goes.disabled = !this.line && this.still.length < 2;
+    this.goes.title = this.line ? 'A walk along the line that is picked' : this.goes.disabled ? 'A walk goes along a line: pick one of a plan, or keep two views in perspective' : 'A walk through the views, in their order';
     if (names.length) rows.replaceChildren(...names.map((name, i) => this.one(name, i, at, seen)));
     else rows.replaceChildren(note('Nothing is kept yet.'), note('Look at the model in 3D, and keep the view.'));
     rows.scrollTop = scrollTop;
@@ -189,28 +218,39 @@ export class Scenes {
     const box = h('div', { 'data-is': name });
     const row = h('div', { class: 'both' });
     const held = at.kept === name;
-    const go = h('button', { class: 'one', title: `Go to ${name}; drag it to sort`, 'aria-pressed': String(held), onclick: () => this.go(name) }, `<b>${i + 1}</b><span>${esc(name)}</span>`);
+    const { walk } = this.all[i];
+    const told = walk && this.tells(name);
+    const go = h('button', { class: 'one', title: `Go to ${name}; drag it to sort`, 'aria-pressed': String(held), onclick: () => this.go(name) }, `<b>${i + 1}</b><span>${esc(name)}</span>${told?.seconds ? `<small>${Math.round(told.seconds)} s</small>` : ''}`);
     if (seen) {
       const picture = h('canvas');
       go.prepend(picture);
       this.views().solids.portrait(picture, name);
     }
     row.append(go);
-    if (!held && at.scene === name) row.append(h('button', { class: 'does', title: `${name} is from now on as the view stands`, onclick: () => this.save(name) }, 'Save'));
+    if (!held && !walk && at.scene === name) row.append(h('button', { class: 'does', title: `${name} is from now on as the view stands`, onclick: () => this.save(name) }, 'Save'));
     const open = this.opened === name;
     const says = `Change ${name}`;
     row.append(h('button', { class: 'ib', title: says, 'aria-label': says, 'aria-expanded': String(open), onclick: () => ((this.opened = open ? null : name), this.fill()) }, icon('settings', 14)));
     box.append(row);
+    const wrong = walk && warns(walk, told);
+    if (wrong) box.append(wrong);
     if (open) box.append(this.change(name, i));
     return box;
   }
 
-  /** What can be changed of it: its name, its place, and whether it is there. */
+  /** What 3D says of a walk, asked once for each change of the model. */
+  tells(name) {
+    if (!this.told.get(name)) this.told.set(name, this.views().solids.walk(name));
+    return this.told.get(name);
+  }
+
+  /** What can be changed of it: how it goes along, its name, its place, and whether it is there. */
   change(name, i) {
     const box = h('div', { class: 'change', role: 'group', 'aria-label': name });
     const named = h('label', { class: 'field' }, '<span>Name</span>');
     named.append(typed({ value: name, label: 'Name' }, (to) => this.called(name, to)));
-    box.append(named, actions([
+    const { walk } = this.all[i];
+    box.append(named, ...(walk ? walkFields(walk, this.still, (walk) => this.row({ kept: name, walk })) : []), actions([
       { text: 'Up', title: 'Earlier in the show (Alt and the arrow up)', disabled: i === 0, run: () => this.move(name, -1) },
       { text: 'Down', title: 'Later in the show (Alt and the arrow down)', disabled: i === this.names.length - 1, run: () => this.move(name, 1) },
       { text: 'Remove', title: `Remove ${name}`, danger: true, run: () => this.row({ kept: name, remove: true }) },

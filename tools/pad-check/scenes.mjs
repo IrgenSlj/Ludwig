@@ -75,7 +75,7 @@ try {
   await until(tab, kept, (k) => k === 'Street 10,Garden 60,Court 110,Roof 160', 'scenes: one undo takes the save back');
 
   // A new one, by the name that is typed.
-  await press('#scenes .f-last .does', '+ Keep view');
+  await press('#scenes .f-last .does', '+ View');
   await tab.type('Corner');
   await tab.key('Enter');
   await shows('Street,Garden,Court,Roof,Corner*', 'a new one is the last');

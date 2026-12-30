@@ -348,6 +348,7 @@ body:has(#column.on) #bar{visibility:hidden}
 #scenes .one b{position:absolute;left:10px;bottom:5px;padding:0 3px;border-radius:3px;font-size:11px;line-height:14px;color:#1c1b19;background:rgba(255,255,255,.8)}
 #scenes .one:not(:has(canvas)) b{position:static}
 #scenes canvas{flex:none;width:64px;height:44px;border-radius:4px;background:var(--pad-paper,#fff)}
+#scenes .through{display:flex;flex-wrap:wrap;gap:4px}
 #scenes .held{opacity:.6}
 #scenes .lands{box-shadow:0 2px 0 var(--pad-focus)}
 #scenes .lands.above{box-shadow:0 -2px 0 var(--pad-focus)}

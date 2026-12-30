@@ -412,8 +412,9 @@ export class Solids {
   }
 
   /** Looks from somewhere else in this view: a place's number, or the name of a kept view. It goes there softly, in `seconds` where
-   *  they are given, and `then()` is called there. */
+   *  they are given, and `then()` is called there. A scene that is a walk goes on from there, in those seconds. */
   go(v, at, seconds, then) {
+    const walks = typeof at === 'string' && Boolean(this.walk(at)?.seconds);
     if (v.by === this.x && this.x) this.view(v, MOVE.KEEP);
     delete v.kept;
     delete v.place;
@@ -423,8 +424,25 @@ export class Solids {
     const seen = v.stood !== null && v.stood !== undefined && v.by === this.x; // else there is nothing to set out from
     v.stood = null;
     this.eye = v;
-    if (this.gl && this.x && this.views.includes(v)) this.trips.go(v, () => this.stand(v), seen ? seconds : 0, then);
+    if (this.gl && this.x && this.views.includes(v)) this.trips.go(v, () => this.stand(v), !seen ? 0 : walks ? undefined : seconds, walks ? () => this.walks(v, seconds, then) : then);
     else then?.();
+    this.again();
+  }
+
+  /** What there is to say of the scene of a name that is a walk (`Host::walk`): how many `seconds` it takes, how `far` it goes and what it
+   * `meets`; nothing in it where what it goes along is gone. Null for one that stands still. */
+  walk(name) {
+    const i = this.x ? this.names.indexOf(name) : -1;
+    return i < 0 ? null : this.json(this.x.solid_walk(i));
+  }
+
+  /** Has a view that is at a walk go along, in its own time or in `seconds`; `then()` comes after it, or at once where it stands still. */
+  walks(v, seconds, then) {
+    if (this.waiting(v, () => this.walks(v, seconds, then))) return;
+    const { kept } = v;
+    const told = this.walk(kept);
+    if (!told?.seconds) return then?.();
+    this.trips.walk(v, () => this.view(v, MOVE.WALK, this.names.indexOf(kept)), seconds ?? told.seconds, then);
     this.again();
   }
 

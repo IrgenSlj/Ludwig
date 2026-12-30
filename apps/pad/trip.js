@@ -22,8 +22,9 @@ export class Trips {
     const was = this.on.get(v);
     this.on.delete(v);
     if (STILL?.matches || !(seconds > 0)) return act(), then?.();
-    // One that comes while another is under way goes on from the end of that one, so three quick turns are three turns.
-    this.solids.view(v, MOVE.LEAVE, was && !was.round ? 1 : 0);
+    // One that comes while another is under way goes on from the end of that one, so three quick turns are three turns; a walk is left
+    // where it is.
+    this.solids.view(v, MOVE.LEAVE, was && !was.round && !was.walk ? 1 : 0);
     act();
     this.start(v, { seconds, then });
   }
@@ -35,6 +36,14 @@ export class Trips {
     act();
     if (STILL?.matches || !(seconds > 0)) return this.solids.view(v, MOVE.ALONG, 1), this.over(v, { round: true, degrees }, true);
     this.start(v, { seconds, round: true, degrees, forever });
+  }
+
+  /** Goes the way that `act` has the view set out on (4.5), in `seconds`. */
+  walk(v, act, seconds, then) {
+    this.on.delete(v);
+    act();
+    if (STILL?.matches || !(seconds > 0)) return this.solids.view(v, MOVE.ALONG, 1), this.over(v, { then }, true);
+    this.start(v, { seconds, walk: true, then });
   }
 
   start(v, trip) {

@@ -17,6 +17,7 @@ import { DISPLAY } from './screen.js';
 import { Beneath } from './under3d.js';
 import { FREE, PLACES, SHAPES, SHAPE_FOR, besides, boxes, dragged, edges, flat, free, inSpace, named, plain, read, same, shaped, straightened, titled } from './setup.js';
 import { ViewKeys } from './viewkey.js';
+import { walkNote } from './walks.js';
 
 const STORE = 'ludwig.window/1';
 /** A window narrower than this, px, shows the part worked on alone. */
@@ -348,6 +349,12 @@ export class Windows {
       const v = this.now.parts.find(inSpace);
       const turns = orbit !== undefined;
       const then = () => v && (turns ? this.solids.round(v, { degrees: orbit, seconds, to: to ?? null }) : to !== undefined && this.solids.comes(v, to, seconds));
+      // A walk that is named goes, also where the view is at it already or comes into sight with it.
+      for (const p of turns || to !== undefined ? [] : parts) {
+        if (p.kept === undefined || goes.some(([part]) => part === p)) continue;
+        if (!now.parts.includes(p)) this.solids.walks(p, seconds);
+        else if (this.solids.walk(p.kept)) this.solids.go(p, p.kept, seconds);
+      }
       for (const [part, at] of goes) this.solids.go(part, at.kept ?? at.place, turns || to !== undefined ? undefined : seconds, part === v ? then : undefined);
       if (!goes.some(([part]) => part === v)) then();
       this.keep();
@@ -363,7 +370,7 @@ export class Windows {
       if (said.refused) return said;
     }
     const alone = this.parts.length < this.now.parts.length && 'the window is narrow and shows one view at a time';
-    const note = said.waiting ? 'the person is drawing, so the window stays: your views come when they go along with you' : alone || undefined;
+    const note = said.waiting ? 'the person is drawing, so the window stays: your views come when they go along with you' : alone || tos.flatMap((to) => walkNote(this.solids, to?.kept) ?? []).join('; ') || undefined;
     return { shape: this.now.shape, show: this.now.parts.map((p) => p.sheet ?? this.name(p)), note };
   }
 
@@ -497,6 +504,7 @@ export class Windows {
     const next = this.worked && flat(this.worked) ? this.now.worked : this.now.parts.findIndex(flat);
     if (next !== this.now.worked && next >= 0) this.work(next);
     else this.set({ ...this.now, worked: next });
+    if (to.kept !== undefined) this.solids.walks(to);
   }
 
   /** Shares a tab or a window in a part, or beside the only one there is; where another part shows it, the two change places. */
