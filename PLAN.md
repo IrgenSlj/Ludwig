@@ -33,15 +33,19 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 - A step that waits for the owner never holds the next one. New fields in a file are optional: an older file is written back unchanged.
 - A step's number is its name. It stays when the order changes and is not given twice. In brackets: its name in older notes, or the owner's comment (V).
 
-**Order:** 34 steps, and 19 more under Later. The owner's findings go first whenever they come (V366).
+**Order:** 36 steps, and 19 more under Later (sharpened 2026-12-30, V380). The owner's findings go first whenever they come (V366).
+Rounds A to F are built and not yet tried by the owner. So what follows now changes nothing they would have to look at, until their sitting of 31 December.
 
 | Round | Steps | Why here |
 |---|---|---|
-| G | 4.1, 4.2, 4.7, 4.10 | The rest of the picture in 3D |
-| H | 2.2 to 2.8, 2.9 with 3.7, 2.10 | Hand aids, then the settings that hold their switches, then the groups (V368) |
+| G1 | 3.4, 2.11, 4.1 | Known faults, and the same picture made faster: none of it waits for the owner's eyes |
+| | The sitting | What the owner finds goes first. While it is awaited, 6.2 of round J goes on |
+| G2 | 4.2, 4.11, 4.7 | Light on what 4.1 has made cheap: a shadow draws every part once more |
+| H1 | 2.2 to 2.6 | Aids for the hand, at the pointer and the keys |
+| H2 | 2.7, 2.8, 2.9 with 3.7, 2.10, 4.10 | Windows: the settings hold the switches of H1; then the groups (V368); the clean window goes with them |
 | I | The rest of 5.2, then 5.1, 5.3, 5.4, 5.5 | Saved records first in each |
 | J | 6.2 with 6.5, 6.4, 6.11, 6.7, 6.9 | The hard part of the kernel, split by what each part needs (V373); 6.9 changes the saved file, so it is a round of its own |
-| K | 3.4, 3.1, 3.2, 3.3, 3.5, 3.6, then 6.8 | Agents, once the commands are settled |
+| K | 3.1, 3.2, 3.3, 3.5, 3.6, then 6.8 | Agents, once the commands are settled |
 | | 5.7 | It waits for the owner's own designs |
 
 ## 2. Hand aids and windows
@@ -59,6 +63,7 @@ Code: `plane/src/snap.rs`, `sketchbook` (tool, instrument, pad), `apps/pad`. Che
 | 2.8 | One sees what the agent does: its proposal in 3D too; what it reads lights up; its last steps are a list; it points at things; after a step everyone hears the same short record. With it the command Ask (N3.7g, N3.7h, OC17) | A person asks, sees and answers in one place; no module keeps a list of changes of its own |
 | 2.9 | Settings: one table, read by one window, the search, the command line and agents (V259, DS12) | No kept value without a row; an agent never changes its own limits, keys or models |
 | 2.10 | Groups above the layers, as tabs of their window: structure, facade, interior, services from the start, and one's own (V237, V250, V368). A layer is in one group; what a new part is suggests it. A tab hides, fades, locks or picks all in it | Hiding the facade leaves the rest; an old file looks the same |
+| 2.11 | Faults found while trying: Stretch by hand takes all solids that are picked, as its call does, and says so in the words of 3D; an issue is named after its drawing | Each by a test that fails first |
 
 ## 3. Agents
 
@@ -69,7 +74,7 @@ Code: `agent`, `mcp`, `llm`, `cli/src/draft`. Check: those crates and `fixtures/
 | 3.1 | One table, two sizes. Small, for a local model: few tools, one thing a step, commands found by a word, sheet and revision remembered. Full, for a strong one: many rows a step, wide answers, pictures. The host chooses (V312) | A local model does more of the bench's jobs than before; a strong one needs fewer calls; tried with two programs at once |
 | 3.2 | What is new: the version is worked out from the table, and a program is told which commands came since it last looked (V312) | A new row changes the version by itself |
 | 3.3 | Recipes: a named series of commands with values, tried dry, kept in the project, run by one call at a place. A few come with Ludwig; the steel house's chapters are the worked examples. A name from a stranger's file is data (V314, FH6) | A strong model saves one, a small one runs it; each that comes with Ludwig is run by a test |
-| 3.4 | Faults found by use: one name for a solid in every answer; longer pages of `inspect`; the pen on a figure that is not open; a row of bars as one thing (OC11b) | Each by a test that fails first |
+| 3.4 | Faults found by use: one name for a solid in every answer; longer pages of `inspect`; lines of a call as wide as the figure's own scale asks, where no window shows it (a house drawn from the command line has hairs); a row of bars as one thing (OC11b) | Each by a test that fails first |
 | 3.5 | Our own loop minds small models: a thought without end is cut short, the request's words choose the commands, time by the computer, quick or thorough by a key. Solids told in words, how they stand to each other: branch `relations` (OC11c, OC11g) | On the bench 4B, 9B and 12B models are right more often than on 2026-12-24 |
 | 3.6 | Diagnosis: an agent goes through a project, or through Ludwig, in named steps and lists what is wrong and where, each shown by a measure (V295) | A fault put in on purpose is on the list, and nothing that is not one |
 | 3.7 | An installed Ludwig fits its user: recipes, key sets and defaults as data, never code, by hand or by an agent's proposal (V295). With 2.9 | One file takes it to another computer |
@@ -80,8 +85,9 @@ Code: `engine` (view, trip, sight), `solid-web`, `apps/pad` (solid, brush3d, pic
 
 | Step | Work | Done when |
 |---|---|---|
-| 4.1 | Batch repeated placements of a part by mesh and pass (V291) | All five looks within 1 of 255 of today. Steel house in fewer than 10 calls. Measure frame time and check picking in split views |
-| 4.2 | White with shadows: light belongs to a look (soft, drawing, sun) and a kept view keeps its own, and the picture grows finer while the view stands (V291, V314). Gloss and metal of a material show then, so its window gets their two controls | A post's shadow is as long as the formula says; nothing runs once it rests; seconds read on the owner's tablet and phone |
+| 4.1 | Batch repeated placements of a part by mesh and pass (V291). Today one frame of the steel house is 2,264 calls | All five looks within 1 of 255 of today. Steel house in fewer than 10 calls a pass. Measure frame time and check picking in split views |
+| 4.2 | White with shadows that fall while the view moves: light belongs to a look (soft, drawing, sun) and a kept view keeps its own (V291, V314) | A post's shadow is as long as the formula says, by hand and by call; no frame is slower than before 4.1 |
+| 4.11 | The picture grows finer while the view stands, then rests. Gloss and metal of a material show, so its window gets their two controls (V291) | The same view twice is the same to the bit; nothing runs once it rests; seconds read on the owner's tablet and phone |
 | 4.7 | A section cut in the 3D picture, with the room in perspective behind it and hatches on the cut | The cut is the same as the drawing's |
 | 4.10 | The drawing shown to others in a clean window; a link that plays in a view (OC16 b, c) | The window follows the drawing |
 
