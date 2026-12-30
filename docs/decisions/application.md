@@ -29,8 +29,8 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 
 ## Sketch, 2D and 3D are modes of one program (V267–V276, 2026-12-27)
 
-- **Status:** accepted by the owner in words, and merged after their first test (2026-12-27). It takes the place of the
-  decision below.
+- **Status:** accepted by the owner in words, and merged after their first test (2026-12-27). It takes the place of
+  "Ludwig is one program; the pad is its sketch supermode" (V39 to V46, 2026-12-16), where the pad ran in a frame in front.
 - **Decision:**
   - The pad is no program in front of Ludwig any more: Sketch is a mode, Art is in it, and all work on one project.
   - Three modes, Sketch, 2D and 3D. A mode is a way of working: which keys are there and which list shows first. It never
@@ -42,41 +42,11 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   - Each mode remembers the tool it was left with.
 - **Why:** the owner's direction. Two programs meant two documents, two sets of keys and a copy of the drawing to trace on.
   The sketch pad's marks and Ludwig's lines are kept in the same book already, so one document needs no new format.
-- **Rejected:** the pad in a frame (the decision below); a key order per mode (the same command moved); one tool in hand for
+- **Still holds from before:** a pad shipped alone is exported from this repository by a build step, never forked.
+- **Rejected:** the pad in a frame, as it was from 2026-12-16; a key order per mode (the same command moved); one tool in hand for
   all modes (2D's line came along into Sketch).
 - **Would reverse it:** Sketch becoming slower to open or to draw in than the pad was.
 - **Tests:** `crates/ops/tests/ops/modes.rs`; `tools/pad-check/modes.mjs`.
-
-## Ludwig is one program; the pad is its sketch supermode (V39–V46, 2026-12-16)
-
-- **Status:** replaced on 2026-12-27 by the decision above. Was accepted (owner, 2026-12-16: "Ludwig is one (includes 2D, 3D and the pad)"; "try to avoid double
-  code at all costs"). Building as N6b and N6c.
-- **Decision:**
-  - Ludwig is one program: 2D, 3D and the pad. The pad is Ludwig's sketch supermode and Ludwig is its own; each has
-    what the other lacks, and they share the 2D section (the pad's Design mode is Ludwig 2D's tools, one module).
-  - One codebase, no code twice, until the 2D and 3D kernels and views are done. The document and the pad
-    are two crates of it ("The document is a crate of its own").
-  - One public site. It opens in Ludwig 2D, with the pad's launch key at the bottom left. The pad opens in front of
-    Ludwig on its own blank infinite sheet, in Sketch. On the web it is the same page in a same-origin frame
-    (`?program=pad&host=Ludwig`), so each keeps its own module, book and settings. The one in front runs; the one
-    behind sleeps (no frames, no timers).
-  - The pad can trace Ludwig: Share Ludwig, in the pad's layers beside Share screen, shows Ludwig's drawing.
-    Stopping either share keeps the last frame as an image on a layer, placed where it showed, to trace on. Later
-    the pad picks Ludwig's sheets and views to trace (V45).
-  - A standalone pad, when it ships alone, is exported from this repository by a build step, never forked, so every
-    pad release comes from the maintained source.
-  - A key that does nothing in a mode does not show; nothing is greyed out. A key shared by modes looks the same in
-    each, because icons are keyed by command and entry, never by mode.
-- **Why:** the owner's direction. One page in a frame keeps one code, isolates the two documents without a
-  refactor, matches the host protocol the pad already speaks, and is the standalone pad as it
-  is. Sharpen pass: `lab/research/plan-review-2026-12-16/sharpen-one-ludwig.md`.
-- **Rejected:** two instances in one document (every id, listener and storage key scoped: a large refactor that
-  shows nothing); navigating between pages (not in front, no share); one session holding both documents (breaks the
-  standalone export and the single writer); a media stream for Share Ludwig (Ludwig sleeps while covered, so a
-  frame taken when the pad comes to the front shows the same).
-- **Would reverse it:** a device that cannot hold both modules at once, or the frame failing pen or focus on a
-  tablet (then: the pad replaces Ludwig in the page, the drawing kept).
-- **Tests:** N6c's Rust tests place the kept image; pad-check runs both programs; the site is checked by hand.
 
 ## A mode is a profile of the table's rows, and says whose gesture a shared row takes (N6, V11–V17, 2026-12-16)
 
@@ -85,7 +55,7 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - **Decision:** a mode is data in `ludwig_ops::modes`: named groups of rows in rail order, one key per group, ids
   unique across modes so a program keeps one last used command for each. A program lists its modes (the pad:
   Sketch, Design; Ludwig: Design, 3D asleep). An asleep mode does not show, and the switch shows only with two
-  modes or more. Ludwig opens the pad from its launch key ("Ludwig is one program"). The split itself is in
+  modes or more. The split itself is in
   COMMANDS "Modes".
   - A row hosted by both programs is one command whose host decides hand mark or exact (`ops::table`). On a page
     that runs both, the mode is that host: Sketch takes the pad's entries, Design takes Ludwig's where it has one

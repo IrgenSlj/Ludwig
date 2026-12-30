@@ -107,7 +107,6 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - A typed place is a tap exactly there (V150, T3, 2026-12-24)
 - A key belongs to its command and works where the command does (V150, T4, 2026-12-24)
 - Sketch, 2D and 3D are modes of one program (V267–V276, 2026-12-27)
-- Ludwig is one program; the pad is its sketch supermode (V39–V46, 2026-12-16)
 - A mode is a profile of the table's rows, and says whose gesture a shared row takes (N6, V11–V17, 2026-12-16)
 - The page may time showing keys; only a press on a resting key wakes it on touch (T2, B20, 2026-12-16)
 - A person makes modes; ours are presets (V134, 2026-12-23)
