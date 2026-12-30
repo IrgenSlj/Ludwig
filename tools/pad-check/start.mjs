@@ -32,6 +32,18 @@ try {
   await wait(400);
   check((await beside()) === 0 && !(await on(tab, () => document.body.classList.contains('opening'))), 'what stands beside the keys shows with them');
 
+  // The words beside the tool begin after the keys of what one draws with, and cover none of them (S4 of the test of 30 December).
+  const covered = () => {
+    const [a, b] = ['#hint', '#values'].map((q) => document.querySelector(q).getBoundingClientRect());
+    return { said: a.width > 0 && b.width > 0, over: a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top };
+  };
+  for (const tool of ['rectangle', 'circle', 'line']) {
+    await on(tab, (tool) => window.pad.send({ do: 'pick', tool }), tool);
+    await wait(100);
+    const { said, over } = await on(tab, covered);
+    check(said && !over, `the hint of ${tool} covers no key: said ${said}, over ${over}`);
+  }
+
   // The shortest times there are.
   const usual = await on(tab, () => window.pad.pad.chrome().display.rest);
   const rest = { idle_s: 3, group_s: 2, plain_s: 2 };

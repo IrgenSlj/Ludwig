@@ -178,7 +178,8 @@ line and text aliases. A drag on a selection moves it, Alt copies, and Shift hel
   hold with ease, turns 3D with two fingers and comes closer with a pinch.
 - **A menu after all, at the wheel (V393, V394, 2026-12-30):** the owner asked for commands at the pointer. A click of the wheel opens the window of the
   keys that fit with twelve usual commands of the mode over them and the latest ones below; dragged the wheel moves the view and twice it shows all, as
-  before. On glass one tap of two fingers brings it: a double tap would make the single one wait. Rejected: a round menu (more to learn, and
+  before. On glass one tap of two fingers brings it: a double tap would make the single one wait. It is low and wide, and has groups, blocks and layers whether
+  or not something is chosen (V396). Rejected: a round menu (more to learn, and
   the signs need names at first); commands of one's own there, until this one was used.
 - **Rejected:** a menu at the right click (never a menu of commands, C7); the value keys coming up by themselves when the
   tool starts again.

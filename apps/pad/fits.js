@@ -13,8 +13,10 @@ const row = (e, last, run) =>
   h('button', { class: last ? 'fit last' : 'fit', 'data-run': last ? 'again' : e.id, title: last ? `${e.name}: the last command again` : null, onclick: run },
     `${icon(LIKE[e.id] ?? e.id, 20) || '<svg width="20" height="20"></svg>'}<span>${esc(e.name)}</span>${letters(last ? { by: 'Space' } : e)}`);
 
+/** The layer commands stand in a row of words: no sign tells them apart. */
+const WORDS = { put_on_layer: 'Put on', work_on_layer: 'Work on', hide_layer: 'Hide', lock_layer: 'Lock', layer_alone: 'Alone', show_layers: 'Show all' };
 const tile = (e, run) =>
-  h('button', { class: 'tile', 'data-run': e.id, title: e.by ? `${e.name} (${e.by})` : e.name, 'aria-label': e.name, onclick: run }, icon(LIKE[e.id] ?? e.id, 24));
+  h('button', { class: WORDS[e.id] ? 'tile word' : 'tile', 'data-run': e.id, title: e.by ? `${e.name} (${e.by})` : e.name, 'aria-label': e.name, onclick: run }, WORDS[e.id] ?? icon(e.id, 24));
 
 /** Tells of the wheel clicked on `el`: let go where it was pressed, at once, and not twice. `tell` has the event. */
 export function wheelClicks(el, tell) {
@@ -66,7 +68,10 @@ export class Fits extends Popup {
     const [x, y] = [zero.left + at[0], zero.top + at[1]];
     this.title = () => (chosen ? `${chosen} chosen` : 'Nothing chosen');
     const tiles = h('div', { class: 'tiles', role: 'group', 'aria-label': 'Usual commands' });
-    tiles.append(...usual.map((k) => tile(k, () => (this.close(), this.act(k.id)))));
+    const all = usual.map((k) => tile(k, () => (this.close(), this.act(k.id))));
+    const words = all.findIndex((t) => t.classList.contains('word'));
+    if (words >= 0) all.splice(words, 0, h('span', { class: 'of' }, 'Layers'));
+    tiles.append(...all);
     this.rows = () => [
       usual.length > 0 && tiles,
       again && row(again, true, () => (this.close(), this.send({ do: 'again' }))),
@@ -74,6 +79,7 @@ export class Fits extends Popup {
     ];
     this.at = { left: x + 4, right: x - 4, top: y - 8 };
     this.el.classList.add('on');
+    this.el.classList.toggle('wide', usual.length > 0);
     this.held = false;
     super.fill();
     this.body.querySelector('.fit')?.focus({ preventScroll: true, focusVisible: false });

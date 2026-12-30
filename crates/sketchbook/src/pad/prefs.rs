@@ -17,7 +17,7 @@ use crate::tool::{Assist, Style};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::layer::LayerId;
-use ludwig_book::model::{Anchor, DEFAULT_VEIL, Edge, EdgeAlignment, MAX_VEIL, SheetId, SheetKind};
+use ludwig_book::model::{Anchor, Body, DEFAULT_VEIL, Edge, EdgeAlignment, MAX_VEIL, Sheet, SheetId, SheetKind};
 use ludwig_book::paper::{Format, Stock};
 use ludwig_book::placed::is_figure;
 use ludwig_book::view::CSS_PX_PER_MM;
@@ -249,8 +249,9 @@ impl Pad {
                 self.scene.sync(&self.book, &self.sheet, &mut self.cache);
             }
         }
-        // A sheet of the pad shows at its actual size, a drawing or a page of a set with all that is on it.
-        if self.book.sheet(&self.sheet).is_some_and(|s| is_figure(s) || s.head.in_set()) {
+        // A sheet of the pad shows at its actual size, a drawing or a page of a set or with a view placed on it with all of it.
+        let views = |s: &Sheet| s.live().any(|i| matches!(i.body, Body::View(_)));
+        if self.book.sheet(&self.sheet).is_some_and(|s| is_figure(s) || s.head.in_set() || views(s)) {
             self.open_view();
         } else {
             self.go_home();

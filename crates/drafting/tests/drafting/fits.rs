@@ -215,7 +215,8 @@ fn the_wheel_brings_the_usual_commands_and_the_latest_ones() {
     let shown = wheel(&mut r);
     assert_eq!(shown.at, [300.0, 200.0]);
     assert!(ids(&shown.usual).starts_with(&["line", "rectangle", "circle"]), "{:?}", ids(&shown.usual));
-    assert_eq!(shown.usual.len(), 12);
+    assert_eq!(shown.usual.len(), 24);
+    assert!(ids(&shown.usual).ends_with(&["layer_alone", "show_layers"]), "groups, blocks and layers too (V396)");
     assert_eq!(shown.again.map(|e| e.id), Some("measure"));
     assert_eq!(ids(&shown.latest), ["hatch", "text"], "each once, and none that stands above");
     assert_eq!(r.pad.chrome().current, "measure", "what is in hand stays");
@@ -229,7 +230,7 @@ fn the_wheel_brings_the_usual_commands_and_the_latest_ones() {
 fn with_nothing_chosen_the_right_button_brings_the_same_as_the_wheel() {
     let mut r = rig();
     let beside = click(&mut r, BESIDE).expect("the usual commands");
-    assert_eq!((beside.chosen, beside.usual.len()), (0, 12));
+    assert_eq!((beside.chosen, beside.usual.len()), (0, 24));
     choose(&mut r, &[A]);
     let on = click(&mut r, A).expect("the keys that fit");
     assert_eq!((on.chosen, on.usual.len(), on.latest.len()), (1, 0, 0));

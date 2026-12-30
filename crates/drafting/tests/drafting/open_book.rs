@@ -84,3 +84,23 @@ fn a_book_that_does_not_open_leaves_what_was_there() {
     assert!(r.pad.command(Command::Open { book: "{".into() }).is_err());
     assert_eq!((r.pad.book().to_json(), r.pad.view()), (book, view));
 }
+
+/// S1 of the test of 30 December: what is kept of the settings comes after the drawing is open, and sent a page without a size back
+/// to actual size, on an empty part of it.
+#[test]
+fn a_page_with_a_view_on_it_opens_with_all_of_it_when_the_settings_come_after() {
+    let mut r = ludwig();
+    r.cmd(r#"{"do":"new_sheet","kind":"paper","name":"Page"}"#);
+    let page = r.pad.active_sheet().clone();
+    r.cmd(r#"{"do":"pick","tool":"place_view"}"#);
+    r.pick(Point2::new(4000.0, -6000.0));
+    let mut book = Book::from_json(&r.pad.book().to_json()).unwrap();
+    book.sheets.iter_mut().find(|s| s.id() == page).unwrap().head.rect = None;
+    let mut again = opened(book.to_json());
+    let sheet = json::to_string(&page.0);
+    again.cmd(&format!(r#"{{"do":"select","sheet":{sheet}}}"#));
+    let prefs = json::to_string(&again.pad.chrome().prefs);
+    again.cmd(&format!(r#"{{"do":"prefs","prefs":{prefs}}}"#));
+    let view = again.pad.viewport().centre;
+    assert!(view.distance(Point2::new(4000.0, -6000.0)) < 1000.0, "{view:?}");
+}

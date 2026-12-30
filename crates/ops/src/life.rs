@@ -110,7 +110,7 @@ impl IntoIterator for Steps {
 }
 
 /// How many of the commands started are remembered.
-const LATEST: usize = 6;
+const LATEST: usize = 4;
 
 /// The state of one program's commands.
 #[derive(Clone, Debug)]

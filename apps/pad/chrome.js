@@ -74,7 +74,7 @@ export class Chrome {
     const take = (m) => send({ do: 'mode', mode: m.id });
     this.modeSets = new ModeSets(pad, send, take);
     this.modes = new Modes($('#modes'), take, (el) => this.modeSets.show(el));
-    this.el = { rail: $('#rail'), foot: $('#foot'), hint: $('#hint'), toastBox: $('#toast') };
+    this.el = { rail: $('#rail'), foot: $('#foot'), hint: $('#hint'), values: $('#values'), toastBox: $('#toast') };
     this.toolMode = $('#tool-mode');
     this.toolMode.addEventListener('click', () => send({ do: 'cycle' }));
     this.taps = $('#taps');
@@ -324,9 +324,13 @@ export class Chrome {
       box.style.top = '12px';
       return;
     }
-    box.style.left = `${k.right + 12}px`;
-    box.style.maxWidth = `${innerWidth - k.right - 24}px`;
-    box.style.top = `${k.top + k.height / 2 - box.offsetHeight / 2}px`;
+    const top = k.top + k.height / 2 - box.offsetHeight / 2;
+    // Where what one draws with stands beside the tools, the words begin after it, not over it.
+    const own = this.el.values.getBoundingClientRect();
+    const right = own.width && own.top < top + box.offsetHeight && own.bottom > top ? Math.max(k.right, own.right) : k.right;
+    box.style.left = `${right + 12}px`;
+    box.style.maxWidth = `${innerWidth - right - 24}px`;
+    box.style.top = `${top}px`;
   }
 
   toast(text) {

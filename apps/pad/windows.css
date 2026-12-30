@@ -64,11 +64,11 @@ body.presenting #play{display:none}
 /* The keys at the bottom right, one over the other, and the windows beside them (panelframe.js, frames.js says where). */
 :is(#line-key,#ai-key,#choose-key,#scenes-key,#materials-key,#props-key,#assist-key){--key-small:var(--window-row);--n:0;position:fixed;right:var(--window-edge);bottom:calc(var(--window-edge) + var(--n)*(var(--window-row) + var(--window-gap)));z-index:2}
 #ai-key{--n:1}
-#choose-key{--n:2}
+#choose-key{--n:6}
 #scenes-key{--n:3}
 #materials-key{--n:4}
 #props-key{--n:5}
-#assist-key{--n:6}
+#assist-key{--n:2}
 #assist .snaps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
 #assist .snaps button{display:flex;align-items:center;gap:4px;padding:3px 1px;font-size:11px}
 #assist .snaps svg{flex:none;stroke:currentColor;fill:none;stroke-width:1.5}
@@ -459,8 +459,13 @@ body:is([data-ground=blueprint],[data-ground=blackboard]) :is(#grid,#layers) .ib
 #fits .fit span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #fits .fit kbd{font:10px system-ui,sans-serif}
 @media (pointer:coarse){#fits kbd{display:none}}
-#fits .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding-bottom:6px}
-#fits .tile{display:grid;place-items:center;height:44px;padding:0}
+#fits.wide{width:300px}
+#fits .tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;padding-bottom:6px}
+#fits .tiles .of{grid-column:1/-1;padding:4px 4px 0;font-size:11px;opacity:.7}
+#fits .word{grid-column:span 2;font-size:12px}
+#fits .tile{display:grid;place-items:center;height:40px;padding:0}
+#fits .tile.word{height:28px}
+@media (pointer:coarse){#fits .tile,#fits .tile.word{height:44px}}
 #fits .fit:focus-visible{outline-offset:-2px}
 #fits .last:not(:last-child){height:36px;margin-bottom:4px;padding-bottom:4px;border-bottom:1px solid color-mix(in srgb,var(--win-ink) 38%,transparent);border-radius:3px 3px 0 0}
 .popup .row .ink{width:14px;height:14px;border-radius:50%;background:var(--c,conic-gradient(#C0392B,#D4A017,#2E8B57,#2F6FB0,#C0392B));box-shadow:inset 0 0 0 1px rgba(30,32,38,.22)}

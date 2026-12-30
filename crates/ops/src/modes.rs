@@ -448,7 +448,7 @@ pub static ON_DRAWN: Offers = Offers {
 };
 pub static ON_SOLIDS: Offers = Offers { works: &[&l::UNION], delete: &l::DELETE_SOLID };
 
-static USUAL_DRAWN: [&C; 12] = [
+static USUAL_DRAWN: [&C; 24] = [
     &s::LINE,
     &l::RECTANGLE,
     &l::CIRCLE,
@@ -461,8 +461,20 @@ static USUAL_DRAWN: [&C; 12] = [
     &l::TRIM,
     &s::DIMENSION,
     &l::EXTRUDE,
+    &s::GROUP,
+    &s::UNGROUP,
+    &l::MAKE_BLOCK,
+    &l::PLACE_BLOCK,
+    &l::TAKE_APART,
+    &l::CHOOSE,
+    &l::PUT_ON_LAYER,
+    &l::WORK_ON_LAYER,
+    &l::HIDE_LAYER,
+    &l::LOCK_LAYER,
+    &l::LAYER_ALONE,
+    &l::SHOW_LAYERS,
 ];
-static USUAL_SOLIDS: [&C; 12] = [
+static USUAL_SOLIDS: [&C; 24] = [
     &l::BOX,
     &l::CYLINDER,
     &l::BAR,
@@ -475,9 +487,21 @@ static USUAL_SOLIDS: [&C; 12] = [
     &l::SUBTRACT,
     &l::SHELL,
     &l::MEASURE,
+    &s::GROUP,
+    &s::UNGROUP,
+    &l::MAKE_BLOCK,
+    &l::PLACE_BLOCK,
+    &l::TAKE_APART,
+    &l::CHOOSE,
+    &l::PUT_ON_LAYER,
+    &l::WORK_ON_LAYER,
+    &l::HIDE_LAYER,
+    &l::LOCK_LAYER,
+    &l::LAYER_ALONE,
+    &l::SHOW_LAYERS,
 ];
 
-/// What a click of the wheel brings to the pointer in a mode, whatever is chosen (V393): what one takes most. Sketch has its latest
+/// What a click of the wheel brings to the pointer in a mode, whatever is chosen (V393): what one takes most, then groups, blocks and layers (V396). Sketch has its latest
 /// alone.
 pub fn usual(mode: Mode) -> &'static [&'static C] {
     match mode {

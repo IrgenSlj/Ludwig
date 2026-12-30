@@ -33,7 +33,7 @@ is a value. A key, a menu, a typed word and a tool call bind an id; none gives i
   with Shift it scrolls up and down, with Alt sideways (V287, V288, V318).
 - **The wheel clicked,** not dragged, opens that same window whatever is chosen or in hand, which both stay (V393).
 - **A trackpad** slides the drawing, turns 3D, and zooms with a pinch. **A finger** picks and, held, turns; two move and zoom.
-- **A quick right click** finishes what is in progress and puts the tool down. At rest it opens the keys that fit what is chosen: the last command on top, then only what would change something. Two fingers tapped do the same. With nothing chosen the usual commands of the mode stand over them as pictures, and the latest ones below (V393, V394). In Sketch, with nothing chosen, it starts the last command.
+- **A quick right click** finishes what is in progress and puts the tool down. At rest it opens the keys that fit what is chosen: the last command on top, then only what would change something. Two fingers tapped do the same. With nothing chosen the usual commands of the mode stand over them as pictures, then groups and blocks, and the layer commands as words, with the latest ones below (V393, V394, V396). In Sketch, with nothing chosen, it starts the last command.
 - **The sign at the pointer says what a click does:** an arrow selects, blue over a thing it would take; an arrow with a command's sign picks for that command; a cross with the sign takes a place; a hand holds the view.
 
 ## Modes
