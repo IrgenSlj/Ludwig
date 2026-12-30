@@ -156,7 +156,11 @@ async function main() {
   const autosave = program
     ? new FileBook({
         call: (method, body) =>
-          fetch(`/page/book?page=${page}`, { method, body, headers: { 'X-Ludwig-Session': program } }),
+          fetch(`/page/book?page=${page}`, { method, body, headers: { 'X-Ludwig-Session': program } }).then((reply) => {
+            const name = decodeURIComponent(reply.headers.get('X-Ludwig-Name') ?? '');
+            if (name) (chrome.file.named = name), (document.title = `${name} · Ludwig`);
+            return reply;
+          }),
         pack: () => chrome.file.mies.pack(pad.book()),
         unpack: async (bytes) => {
           const { book, beside } = await chrome.file.mies.read(bytes);

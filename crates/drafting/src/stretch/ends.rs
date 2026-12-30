@@ -58,6 +58,18 @@ impl Ends {
         Heard::Instead(Box::new(steps), out)
     }
 
+    /// These steps with all of these in hand, as they were picked before it.
+    pub fn all(parts: &[(PartId, Option<PlaceId>)], cx: &Cx) -> Heard {
+        let mut steps = Self::default();
+        for (id, place) in parts {
+            if let Some(part) = cx.book.part(id).filter(|p| !p.meta.deleted) {
+                steps.items = solids::pick(&mut steps.parts, part, *place, cx.book);
+            }
+        }
+        let space = steps.space(None, cx);
+        Heard::Instead(Box::new(steps), Outcome::clear().in_space(space))
+    }
+
     fn pick(&mut self, part: &Part, place: Option<PlaceId>, cx: &Cx) -> Outcome {
         self.items = solids::pick(&mut self.parts, part, place, cx.book);
         Outcome::clear().in_space(self.space(None, cx))

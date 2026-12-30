@@ -152,6 +152,7 @@ impl Steps for Stretch {
                 Some(part) => Ends::with(part, *place, cx),
                 None => Heard::Not,
             },
+            Act::Parts(parts) if self.0.is_empty() && !parts.is_empty() => Ends::all(parts, cx),
             _ => Heard::Not,
         }
     }
@@ -185,7 +186,10 @@ impl Steps for Stretch {
         Status { choice: Some([self.0.len(), 4]), ..Status::default() }
     }
 
-    fn talk(&self, _at: &Where) -> Talk {
+    fn talk(&self, at: &Where) -> Talk {
+        if at.solids && self.0.is_empty() {
+            return Talk::new("Pick the solid to stretch");
+        }
         let wants = [
             "Drag a window over the corners to move",
             "Pick the window\u{2019}s other corner",

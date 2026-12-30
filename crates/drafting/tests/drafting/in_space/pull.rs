@@ -103,3 +103,22 @@ fn an_end_is_held_to_an_axis_once_it_is_picked() {
     typed(&mut r, "400");
     assert_eq!(sizes(&r), [block([1000, 200, 700], &[ONE, TWO])], "{}", notice(&mut r));
 }
+
+#[test]
+fn all_that_is_picked_before_it_gets_longer_together() {
+    let mut r = blocks();
+    call(&mut r, "box", r#"{"corners":[[3000,1000],[4000,1200]],"height":300,"name":"Other"}"#);
+    let [block_id, other] = ["Block", "Other"].map(|name| part(&r, name).id().0);
+    run(&mut r, "stretch");
+    assert_eq!(wants(&r), "Pick the solid to stretch", "in 3D no window is drawn");
+    run(&mut r, "select");
+    r.cmd(&format!(
+        r#"{{"do":"parts","parts":[{{"part":"{block_id}","place":1}},{{"part":"{other}","place":0}}],"more":false}}"#
+    ));
+    run(&mut r, "stretch");
+    assert!(r.pad.chrome().aims, "{}", wants(&r));
+    corner(&mut r, [4000.0, 0.0, 0.0]);
+    corner(&mut r, [4500.0, 0.0, 0.0]);
+    let long: Vec<_> = sizes(&r).into_iter().map(|(name, size, _)| (name, size[0])).collect();
+    assert_eq!(long, [("Block".into(), 1500), ("Other".into(), 1500)], "{}", notice(&mut r));
+}

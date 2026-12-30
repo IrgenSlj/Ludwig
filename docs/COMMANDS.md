@@ -103,7 +103,8 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
 - Trim and Extend take one line at a click or all that a drag crosses; Shift turns one into the other. Tab reckons with every edge as if drawn on (`drawn_on`). A number runs an end on by so much (`longer_by`).
 - Fillet and Chamfer keep the corner sharp with Shift at the second pick. On a round corner they change its arc.
 - Offset goes a distance to the side picked, or `through` a point; a pick inside a region takes its islands too.
-- Move edge moves straight edges of one path, and those beside them follow on their own lines; Tab moves the opposite edge the other way.
+- Move edge moves straight edges of one path, and those beside them follow on their own lines; Tab moves the opposite edge the other way. A wall that gets another width
+  stays of its type, and the answer says that they differ.
 - Break cuts at a point or takes out what lies between two; Join makes one of lines whose ends meet; Equal parts sets a corner at each; Stretch moves the corners in a window, or one end of solids (Moving). Combine makes one of closed paths, the first without the others, or what they share (Tab).
 - Spiral goes round in whole turns from its centre and two ends, or by its last radius or its `pitch`. It is made of arcs and says how far they lie from the true one.
 - A construction line has no end, or one with Tab. It is snapped to and never printed.
@@ -121,7 +122,7 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
 - **A solid that is scaled** gets new lines and a new depth, so all its places change, and `C` or `alone` makes the picked one a solid of its own. What it is
   made with goes along; a wall or rim keeps its thickness unless all ways grow alike. What can't have such sizes is refused by name: a cone wider one way only,
   a slab that leans and would lean over.
-- **A solid that is stretched** (3D, or `parts` and two `positions`): pick a place near the end that goes, then where to, or type a length. What lies beyond the
+- **A solid that is stretched** (3D, or `parts` and two `positions`), or all that were picked before: pick a place near the end that goes, then where to, or type a length. What lies beyond the
   middle of all that is picked goes, what runs through it gets longer or shorter. So a frame gets wider with its posts as they are. Holes, windows and cuts
   keep their size and stay by their end; one that runs out at that end gets longer too. A pull goes along the figure or square to it, whichever is more.
 - Select moves by a drag: Alt copies, Shift holds level, upright or diagonal.
@@ -167,7 +168,7 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
 - A level that moves takes along what stands on it. Walls and columns that reach it grow, those that begin there shrink, slabs, beams and windows keep their size. `storey` changes a floor's height and all over it goes along; `alone` moves the level alone.
 - **Grid** (`GR`, V228): 1 2 3 across, A B C up, laid by its steps (`3x6000 4500`). A building may have several, each with name, corner, turn and look. A click on a line or its name takes that line, the next one all of the grid; it goes by a drag, a number or an arrow key, and what is centred on it goes along where it has a role in the
   building (`alone` and `loose` say no, `binds` says who). Its window lists every line with its distance and a lock; a step that changes pushes the lines behind it, up to the first locked one. Explode makes plain lines of it, Restore a grid again of those lines as they lie now.
-- **Blocks:** a block is a drawing, and each copy shows it. With named values it is a family whose copies differ by numbers.
+- **Blocks:** a block is a drawing, and each copy shows it. Lines that solids are made of stay where they are, for the solids would go with them. With named values it is a family whose copies differ by numbers.
 
 **On the page**
 - Place view shows a figure or the model at 1:N. Dimension and Move edge reach through a view to the figure's own lines. A list of parts counts a role, or all.

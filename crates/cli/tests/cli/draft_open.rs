@@ -386,6 +386,14 @@ fn an_agent_waits_for_the_yes_in_the_window() {
     });
 }
 
+/// An issue, a picture and the browser's tab are called after the file, which only the program knows (2.11).
+#[test]
+fn the_page_is_told_what_its_file_is_called() {
+    let program = Program::open("named", BOOK);
+    let got = program.page("GET", "/page/book?page=a", "");
+    assert!(got.head.contains("\r\nx-ludwig-name: b\r\n"), "{}", got.head);
+}
+
 #[test]
 fn the_file_is_written_only_as_a_book_and_only_over_what_was_read() {
     let program = Program::open("saves", BOOK);

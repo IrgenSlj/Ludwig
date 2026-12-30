@@ -19,9 +19,9 @@ use ludwig_book::frame::Frame;
 use ludwig_book::grid::GridId;
 use ludwig_book::model::{Anchor, ItemId, Sheet, SheetKind};
 use ludwig_book::pen::{Change, Opacity, Outline};
-use ludwig_book::placed::{figures, stands};
+use ludwig_book::placed::{figures, is_figure, stands};
 use ludwig_ops::table::{ludwig as l, pad as p, shared as s};
-use ludwig_ops::{CommandSpec, Input, Life, REST, Step, Steps, modes};
+use ludwig_ops::{CommandSpec, Family, Input, Life, REST, Step, Steps, modes};
 
 /// What an instant command does on the pad, given the chord that ran it (empty when run by id); `None` where the
 /// client does it.
@@ -226,6 +226,12 @@ impl Pad {
             if !self.profile().on_drawing() && g.id != modes::PICK.id {
                 self.finds_a_drawing();
             }
+        }
+        // In 2D too for what makes a solid: a page has no figure to make it from (V385).
+        if matches!(entry.cmd.family, Family::Solid | Family::Building)
+            && !self.book.sheet(&self.sheet).is_some_and(is_figure)
+        {
+            self.finds_a_drawing();
         }
         if entry.cmd != REST {
             self.line.at_once = None;

@@ -15,7 +15,7 @@ The same tests run on both.
 | Call | What it does |
 |---|---|
 | `rows` | The commands: all in one line each, or some whole (by `ids`, or by everyday words in `find`), with their schema, an example and the tool that runs them |
-| `inspect` | Sheets, items, one item, parts, layers. A page ends at 64 rows or 10 KiB; a record over 16 KiB is refused. `solids` tells the solids in short; `again` says nothing changed since the same look; `since` names what the hand did since the agent last read, never the agent's own work |
+| `inspect` | Sheets, items, one item, parts, layers. A page ends at 200 rows or 24 KiB; a record over 32 KiB is refused, a proposal over 16. `solids` tells the solids in short, each by `id` and `name` as in every answer; `again` says nothing changed since the same look; `since` names what the hand did since the agent last read, never the agent's own work |
 | `measure` | A reading, `area` or `measure`, kept nowhere: each value with its name, units and method |
 | `propose` | A call run dry on what was inspected, with a verdict for each check, and in `reach` the edges it moves and the solids and sheets that follow |
 | `commit` | That proposal, on its revision |
@@ -78,7 +78,7 @@ file was replaced, `save_uncertain` when the folder could not be synced after. T
 restart gets its first answer.
 
 **An open drawing** (`ludwig draft open`, `crates/cli/src/draft/{open,relay}.rs`): a window and an agent on one drawing. The program never holds a second one that can be edited.
-- *The file.* `GET /page/book` gives a window the file, and that window has the drawing from then on; the one before saves first and is told `taken`. The window sends the book back
+- *The file.* `GET /page/book` gives a window the file and its name (the tab and what is issued are called so), and that window has the drawing from then on; the one before saves first and is told `taken`. The window sends the book back
   after each change. The program checks that it reads as a book and replaces the file under the lock, unless it changed meanwhile: then the window stops
   saving and says so.
 - *The relay.* The page keeps one request waiting (`POST /page/next`) and answers the question before in the next. One question at a time waits up to 15 s.

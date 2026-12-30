@@ -355,7 +355,9 @@ impl Host<'_> {
         }
         self.relay.claim(page);
         let body = self.file.bytes().expect("checked when opened").to_vec();
-        Reply { status: 200, headers: vec![("Content-Type", file::TYPE.into())], body }
+        // What the page calls the files it hands out (PLAN 2.11).
+        let name = self.path.file_stem().map(|stem| in_header(&stem.to_string_lossy())).unwrap_or_default();
+        Reply { status: 200, headers: vec![("Content-Type", file::TYPE.into()), ("X-Ludwig-Name", name)], body }
     }
 
     /// Writes the window's book to the file, unless the file is no longer the one this window read or wrote.
@@ -377,6 +379,12 @@ impl Host<'_> {
             Err(SaveError::Io(e) | SaveError::Uncertain(e)) => Reply::error(500, "io", &e.to_string()),
         }
     }
+}
+
+/// A name as a header can carry it: what is no plain letter or digit goes as `%` and its byte, as in an address.
+fn in_header(name: &str) -> String {
+    let plain = |b: u8| b.is_ascii_alphanumeric() || b"-_.".contains(&b);
+    name.bytes().map(|b| if plain(b) { char::from(b).to_string() } else { format!("%{b:02X}") }).collect()
 }
 
 fn window(query: &str) -> Option<&str> {

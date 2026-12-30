@@ -237,7 +237,7 @@ export class FileWindow extends Hanging {
 
   /** Asks what it is called and where it goes; `then` follows, and `without` goes on unsaved. */
   saveAs(then = null, without = null) {
-    const name = this.project?.name ?? (this.shown && typeof this.shown !== 'function' ? this.shown.name : 'New project');
+    const name = this.project?.name ?? this.named ?? (this.shown && typeof this.shown !== 'function' ? this.shown.name : 'New project');
     this.asks = { name, file: Boolean(this.beside), then, without };
     if (!this.open) this.toggle(), (this.asks = { name, file: Boolean(this.beside), then, without });
     this.again();
@@ -419,9 +419,9 @@ export class FileWindow extends Hanging {
     return kind === 'image' ? this.image() : kind === 'step' ? this.solids() : kind === 'text' ? this.copy() : kind === 'issue' ? this.issue() : this.page(kind);
   }
 
-  /** What the open one's files are called. */
+  /** What the open one's files are called: as its project, or as the file (`named`) that a program opened here. */
   get called() {
-    return this.project?.name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'sketch';
+    return (this.project?.name ?? this.named ?? '').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'sketch';
   }
 
   /** Hands the drawing's file to the device's own window for sharing (V255); a browser without one saves the file, and says so. */

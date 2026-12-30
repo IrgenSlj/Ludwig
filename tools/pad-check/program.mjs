@@ -22,7 +22,7 @@ if (!process.env.LUDWIG) {
 }
 
 const folder = mkdtempSync(join(tmpdir(), 'ludwig-program-'));
-const drawing = join(folder, 'house.mies');
+const drawing = join(folder, 'Küche 2.mies');
 // A home of its own: the check neither reads nor writes the settings of who runs it.
 const env = { ...process.env, HOME: folder, XDG_CONFIG_HOME: '' };
 check(spawnSync(PROGRAM, ['draft', 'new', drawing], { env }).status === 0, 'program: a new drawing');
@@ -152,6 +152,8 @@ try {
   await fresh.open(link);
   await ready(fresh);
   await until(fresh, window_, (w) => w.on === 'Plan', 'program: a window opens on the sheet on top');
+  const called = await on(fresh, () => [document.title, window.pad.chrome.file.called].join());
+  check(called === 'Küche 2 · Ludwig,Küche 2', `program: the tab and what goes out are called as the file: ${called}`);
   const [[left, bottom], [right, top]] = await on(fresh, (...points) => {
     const [a, b, c, d, e, f] = window.pad.pad.view();
     return points.map(([x, y]) => [a * x + c * y + e, b * x + d * y + f]);

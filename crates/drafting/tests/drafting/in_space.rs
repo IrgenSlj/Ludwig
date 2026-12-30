@@ -942,6 +942,18 @@ fn a_tool_taken_in_the_model_finds_a_drawing_where_a_page_is_open() {
     assert_eq!(stands(&r)[2], [2000, 3000, 0]);
 }
 
+/// The same in 2D (2.11), for the tools that make a solid; what draws lines stays on the page.
+#[test]
+fn a_tool_for_solids_finds_a_drawing_from_a_page_in_2d() {
+    let mut r = crate::rig::line::ludwig(ludwig_ops::modes::Mode::Design);
+    for (tool, goes) in [("box", true), ("extrude", true), ("bar", true), ("line", false), ("rectangle", false)] {
+        r.cmd(r#"{"do":"new_sheet","kind":"paper","name":"Page"}"#);
+        let page = r.pad.active_sheet().clone();
+        run(&mut r, tool);
+        assert_eq!(*r.pad.active_sheet() != page, goes, "{tool}: {}", wants(&r));
+    }
+}
+
 /// Beside 3D an empty page gives way to a drawing of the model, made if there is none, so that an outline becomes a solid at once
 /// (V390); a page with something on it stays.
 #[test]
