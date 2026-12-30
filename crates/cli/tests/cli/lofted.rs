@@ -136,19 +136,22 @@ fn another_outline_is_matched_anew_with_the_path_it_goes_up_to() {
     let id = last(&pad).0;
     call(&mut pad, "loft", &format!(r#"{{"part":"{id}","outline":"{other}"}}"#));
     close(volume(&pad), FRUSTUM);
-    let said = refused(&mut pad, "loft", &format!(r#"{{"part":"{id}","outline":"{three}"}}"#));
-    assert!(said.contains("as many corners"), "{said}");
+    // Three corners under four: each side goes up to the side or the corner that looks its way. How wide it is halfway up is by the
+    // mixed area of the two, 4.0e6.
+    call(&mut pad, "loft", &format!(r#"{{"part":"{id}","outline":"{three}"}}"#));
+    close(volume(&pad), 3000.0 / 3.0 * (4.0e6 + 4.0e6 + 2.0e6));
 }
 
 #[test]
 fn a_loft_that_cannot_be_says_why_before_it_is_made() {
     let (mut pad, [foot, top]) = two();
-    let three = drawn(&mut pad, "polyline", r#"{"refs":[[100,100],[500,100],[300,400]],"closed":true}"#);
+    let bent =
+        drawn(&mut pad, "polyline", r#"{"refs":[[100,100],[500,100],[300,200],[300,400],[200,300]],"closed":true}"#);
     let round = drawn(&mut pad, "circle", r#"{"center":[2000,1000],"radius":200}"#);
     let aslant =
         drawn(&mut pad, "polyline", r#"{"refs":[[2000,600],[2400,1000],[2000,1400],[1600,1000]],"closed":true}"#);
     for (args, why) in [
-        (format!(r#""item":"{three}""#), "as many corners"),
+        (format!(r#""item":"{bent}""#), "inward or a straight one"),
         (format!(r#""item":"{round}""#), "of lines alone"),
         (format!(r#""item":"{aslant}""#), "twisted"),
         (format!(r#""item":"{top}","shift":1"#), "twisted"),
