@@ -188,8 +188,9 @@ fn save_uncertain(error: io::Error) -> Refusal {
     refuse("save_uncertain", format!("the book was replaced but its directory could not be synced: {error}"))
 }
 
+/// Loads a book and goes to the top sheet's home: loading leaves the view as it was, and a line takes its width from it.
 fn load(pad: &mut Pad, book: String) -> Result<(), String> {
-    pad.command(Command::Load { book }).map(drop).map_err(|e| e.to_string())
+    pad.command(Command::Load { book }).and_then(|_| pad.command(Command::Home)).map(drop).map_err(|e| e.to_string())
 }
 
 /// Loads the book again and stays on the sheet worked on, or on the top one when that is gone.

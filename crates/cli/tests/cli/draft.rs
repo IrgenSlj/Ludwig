@@ -478,6 +478,33 @@ fn the_cli_makes_a_book_and_runs_one_command_on_it() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// With no window a figure's lines are as wide as its usual scale asks, 1:50, or the scale it has on a page. They were drawn
+/// for 1:1 before 2026-12-30, hairs on a house.
+#[test]
+fn a_figure_drawn_with_no_window_has_the_lines_of_its_scale() {
+    let dir = std::env::temp_dir().join(format!("ludwig-nib-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let book = dir.join("new.json").to_str().unwrap().to_owned();
+    assert!(run(&["new", &book], "").status.success());
+    let figure = |name: &str| {
+        let made = json(&["call", &book, "new_figure", &format!(r#"{{"name":"{name}"}}"#)], "");
+        made["figures"][0]["id"].as_str().unwrap_or_else(|| panic!("{made}")).to_owned()
+    };
+    let drawn_for = |on: &str| {
+        json(&["call", &book, "rectangle", r#"{"corners":[[0,0],[4000,3000]]}"#, "--sheet", on], "");
+        let saved: Value = serde_json::from_str(&std::fs::read_to_string(&book).unwrap()).unwrap();
+        let sheet = saved["sheets"].as_array().unwrap().iter().find(|s| s["head"]["meta"]["id"] == on).unwrap();
+        (sheet["items"][0]["body"]["scale"].as_f64().unwrap() / (25.4 / 96.0)).round()
+    };
+    let (under, top) = (figure("Under"), figure("Top"));
+    assert_eq!([&top, &under].map(|on| drawn_for(on)), [50.0, 50.0]);
+    let placed = figure("Placed");
+    let view = format!(r#"{{"figure":"{placed}","scale":20,"middle":[100,100]}}"#);
+    json(&["call", &book, "place_view", &view, "--sheet", "sheet-1"], "");
+    assert_eq!(drawn_for(&placed), 20.0);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// The command line takes a row's arguments as an agent's call does: a field the row does not know was passed over before
 /// 2026-12-25, so a line asked to be copied was moved.
 #[test]
