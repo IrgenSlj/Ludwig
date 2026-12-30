@@ -29,7 +29,7 @@ const rested = async () => {
 const chosen = () => ((s) => `${Boolean(s.grid)} ${s.grid_lines?.length ?? 0}`)(window.pad.pad.chrome().status);
 const place = () => JSON.parse(window.pad.pad.book()).grids[0].across.map((l) => Math.round(l.place)).join();
 // Where the eye puts things on the screen, but not how deep: that follows the solids, which come a moment after a step.
-const eyes = () => [...window.pad.solids.eye.looks.slice(-19, -3)].filter((_, i) => i % 4 !== 2).map((n) => n.toFixed(4)).join();
+const eyes = () => [...window.pad.solids.brush.seen(window.pad.solids.eye)].filter((_, i) => i % 4 !== 2).map((n) => n.toFixed(4)).join();
 const held = { button: 'left', buttons: 1, clickCount: 1 };
 try {
   const tab = await browser.tab();
