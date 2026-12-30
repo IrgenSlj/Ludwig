@@ -43,7 +43,7 @@ export class Hanging extends Popup {
     this.body.replaceChildren(...rows.filter(Boolean));
     this.foot.replaceChildren(...foot.filter(Boolean));
     this.body.scrollTop = scrollTop;
-    if (at >= 0) stops()[at]?.focus();
+    if (at >= 0) stops()[at]?.focus({ preventScroll: true });
     this.place();
   }
 

@@ -108,7 +108,7 @@ export class Materials {
     else if (m.own.length) rows.replaceChildren(...m.own.flatMap((one) => this.one(one)));
     else rows.replaceChildren(note('Nothing has a material yet.'), note('Take one from the library, or pick a solid first and it gets it.'));
     rows.scrollTop = scrollTop;
-    if (at) rows.querySelector(`[data-is="${CSS.escape(at)}"]`)?.focus();
+    if (at) rows.querySelector(`[data-is="${CSS.escape(at)}"]`)?.focus({ preventScroll: true });
   }
 
   shelves(library) {

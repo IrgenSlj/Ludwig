@@ -116,6 +116,12 @@ try {
   for (const [name, turn] of [['Street', 10], ['Garden', 60]]) await on(tab, call, 'view', { kept: name, stand: stand(turn) });
   await on(tab, call, 'view', { kept: 'Round', walk: { through: ['Street', 'Garden'], pace: 2 } });
   await row('Round', /Round \d+ s/, 'through two views');
+  // 3D reads the book again while the list is scrolled down: it stays there, and a press meets what stood under it.
+  await on(tab, middle, '#scenes [data-is="Round"] .one');
+  const down = () => document.querySelector('#scenes [data-is]').parentElement.scrollTop;
+  const [was, row1] = [await on(tab, down), await on(tab, () => ((window.row1 = document.querySelector('#scenes [data-is]')), window.pad.solids.followed(), true))];
+  await until(tab, () => window.row1.isConnected, (is) => !is, 'walks: the list is made anew');
+  check(row1 && was > 0 && (await on(tab, down)) === was, `walks: the list stays where it was scrolled to: ${was}, then ${await on(tab, down)}`);
   await press('#scenes [data-is="Round"] .one');
   await until(tab, eye, (e) => !e.on && e.kept === 'Round' && Math.round(e.turn) === 60, 'walks: it ends at the last of them');
   await press('#scenes [data-is="Round"] .ib');

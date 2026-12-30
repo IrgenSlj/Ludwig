@@ -211,7 +211,7 @@ export class Scenes {
     if (names.length) rows.replaceChildren(...names.map((name, i) => this.one(name, i, at, seen)));
     else rows.replaceChildren(note('Nothing is kept yet.'), note('Look at the model in 3D, and keep the view.'));
     rows.scrollTop = scrollTop;
-    if (on) rows.querySelector(`[data-is="${CSS.escape(on)}"] .one`)?.focus();
+    if (on) rows.querySelector(`[data-is="${CSS.escape(on)}"] .one`)?.focus({ preventScroll: true }); // else the list goes back to the one last touched
   }
 
   one(name, i, at, seen) {

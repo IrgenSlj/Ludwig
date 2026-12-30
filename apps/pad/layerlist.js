@@ -100,7 +100,7 @@ export class LayerList {
     ].filter(Boolean));
     box.scrollTop = scrollTop;
     this.frame.last.replaceChildren(...this.foot(inHand));
-    if (at >= 0) this.el.querySelectorAll('button')[at]?.focus();
+    if (at >= 0) this.el.querySelectorAll('button')[at]?.focus({ preventScroll: true });
     this.name();
   }
 
