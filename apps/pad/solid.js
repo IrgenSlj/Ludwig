@@ -98,7 +98,6 @@ export class Solids {
     this.told = '[]'; // the colours of elements that are told
     this.canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
     this.canvas.addEventListener('webglcontextrestored', () => {
-      this.meshes.clear();
       this.brush.start();
       this.changed();
     });
@@ -198,7 +197,7 @@ export class Solids {
     this.unpick();
     this.x = this.loading = null;
     this.rows = [];
-    for (const id of [...this.meshes.keys()]) this.brush.free(id);
+    this.meshes.clear();
     this.stale = true;
     this.facts.say(again ? '3D stopped on this drawing. It tries again after the next change.' : 'Opening 3D again…');
     this.say(again ? '3D stopped again; it tries again after the next change' : '3D stopped and opens again; the drawing is as it was');
@@ -303,10 +302,10 @@ export class Solids {
     this.rows.forEach((row, i) => {
       const kept = gone.delete(row.id);
       if (kept && !row.anew) return;
-      this.brush.free(row.id);
-      if (row.places?.length) this.brush.upload(row.id, this.bytes(this.x.solid_mesh(i)).slice().buffer);
+      this.meshes.delete(row.id);
+      if (row.places?.length) this.brush.batch.set(row.id, this.bytes(this.x.solid_mesh(i)).slice().buffer);
     });
-    for (const id of gone) this.brush.free(id);
+    for (const id of gone) this.meshes.delete(id);
     // A face is known by its triangles, which are the same while its solid is: one that is made anew stays picked without it.
     const of = this.rows.find((r) => r.id === (this.picked ?? this.lit.at(-1))?.part);
     if (!of) this.unpick();
@@ -582,7 +581,7 @@ export class Solids {
   }
 
   get meshes() {
-    return this.brush.meshes;
+    return this.brush.batch.meshes;
   }
 
   draw() {

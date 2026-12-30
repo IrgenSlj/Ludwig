@@ -38,8 +38,8 @@ typing comes before any new one (V398). What waits for their hand or eye is one 
 
 | Round | Steps | Why here |
 |---|---|---|
-| G1 | 4.1, then 6.2 of round J | The same picture made faster, and roofs: none of it waits for the owner's eyes |
-| G2 | 4.2, 4.11, 4.7 | Light on what 4.1 has made cheap: a shadow draws every part once more |
+| G1 | 6.2 of round J | Roofs: they change the saved file, so they are a round of their own |
+| G2 | 4.2, 4.11, 4.7 | Light: a shadow draws every part once more, which is cheap since all places go in a few calls |
 | H1 | 2.2 to 2.6 | Aids for the hand, at the pointer and the keys |
 | H2 | 2.7, 2.8, 2.9 with 3.7, 2.10, 4.10 | Windows: the settings hold the switches of H1; then the groups (V368); the clean window goes with them |
 | I | The rest of 5.2, then 5.1, 5.3, 5.4, 5.5 | Saved records first in each |
@@ -83,8 +83,7 @@ Code: `engine` (view, trip, sight), `solid-web`, `apps/pad` (solid, brush3d, pic
 
 | Step | Work | Done when |
 |---|---|---|
-| 4.1 | Batch repeated placements of a part by mesh and pass (V291). Today one frame of the steel house is 2,264 calls | All five looks within 1 of 255 of today. Steel house in fewer than 10 calls a pass. Measure frame time and check picking in split views |
-| 4.2 | White with shadows that fall while the view moves: light belongs to a look (soft, drawing, sun) and a kept view keeps its own (V291, V314) | A post's shadow is as long as the formula says, by hand and by call; no frame is slower than before 4.1 |
+| 4.2 | White with shadows that fall while the view moves: light belongs to a look (soft, drawing, sun) and a kept view keeps its own (V291, V314) | A post's shadow is as long as the formula says, by hand and by call; no frame of the steel house takes longer to send than 1 ms a view, as it did with a call a place |
 | 4.11 | The picture grows finer while the view stands, then rests. Gloss and metal of a material show, so its window gets their two controls (V291) | The same view twice is the same to the bit; nothing runs once it rests; seconds read on the owner's tablet and phone |
 | 4.7 | A section cut in the 3D picture, with the room in perspective behind it and hatches on the cut | The cut is the same as the drawing's |
 | 4.10 | The drawing shown to others in a clean window; a link that plays in a view (OC16 b, c) | The window follows the drawing |
