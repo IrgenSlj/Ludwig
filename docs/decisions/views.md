@@ -109,6 +109,18 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Rejected:** aperture and focus, which blur the picture and tell nothing about a building; a roll of the camera.
 - **Would reverse:** several cameras in one film with cuts between them; then a list of shots stands beside the views.
 
+## A scene is a kept view, and their order is the show (4.4, CAM3, 2026-12-30)
+
+- **Status:** built 2026-12-30, by hand and by call.
+- **Decision.** There is one list, of kept views, and no second record of scenes. Its order is the order key that each has had in the file from the start, so
+  sorting (`Edit::MoveEye`) leaves the format as it was. The window of the scenes has all that is done to them; the menu of a view only goes to one and keeps one.
+- **Moving is no change.** A view that is moved is no scene any more, but remembers which it came from: Save makes that one stand so, in one step, and in the show the next is the one after it.
+- **The show is presenting,** no mode of its own: with a view of 3D in sight the arrow keys go through the scenes, whichever way presenting began. At either end it stays.
+- **Two kept apart may have one key** after a merge. The call then puts those behind the place it asks for after it again, in their order.
+- **Evidence:** `crates/book/tests/book/eyes.rs`, `crates/drafting/tests/drafting/kept_view.rs`, `tools/pad-check/scenes.mjs` (a show of five; a save is one undo, a move none).
+- **Rejected:** saving a scene as the view leaves it, which changes a scene by looking around; times on each scene, which a walk says better (4.5).
+- **Would reverse:** two shows of one project in different orders; then a show is a record that names scenes.
+
 ## A 3D view has a look of its own (V153, V164, VC2, 2026-12-24)
 
 - **Decision.** Five looks: paper, as 3D was from the start and as a project opens; white; see-through; lines alone; and by element. By

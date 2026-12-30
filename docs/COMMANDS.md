@@ -49,9 +49,9 @@ Group and Ungroup under Select and the block commands under More also open 2D. T
 items. The Group and Ungroup keyboard shortcuts stay on the drawing. A drawing tool waits behind 3D
 without lighting its key.
 
-The corners are the same in all: left from the edge up zoom, layers, undo and redo; right the command line, AI, Choose by, Materials, Properties and Assist. A key with nothing to do is grey, so none ever moves. Each mode opens with the tool it was left with.
+The corners are the same in all: left from the edge up zoom, layers, undo and redo; right the command line, AI, Choose by, Scenes, Materials, Properties and Assist. A key with nothing to do is grey, so none ever moves. Each mode opens with the tool it was left with.
 
-**Windows by key** (V289): Ctrl 1 Properties, 2 Choose by, 3 Layers, 4 Assist, 5 Materials, 8 AI, 9 the command line. On a Mac that is Control, as the browser keeps Cmd with a number.
+**Windows by key** (V289): Ctrl 1 Properties, 2 Choose by, 3 Layers, 4 Assist, 5 Materials, 6 Scenes, 8 AI, 9 the command line. On a Mac that is Control, as the browser keeps Cmd with a number.
 
 ## Shortcuts
 
@@ -84,6 +84,9 @@ more than one thing, else from all. Things on locked layers are not counted, and
 
 **Materials** (`MAT`, V291) lists what the project is made of, each with its colour and how many solids are of it. A tap gives it to what is picked; with nothing picked it shows where it is. **+ Library** has 25 to take from. Opened, a row has the name, the colour and how clear it is, and all that is of it follows. By call
 `describe` gives one by its name and `material` makes or changes one.
+
+**Scenes** (`V`, V368) are the views of 3D that are kept, each a camera with its look and the layers it leaves out, in the order of the show. A tap goes there; a drag, or Alt with an arrow key, sorts. **+ Keep view** makes a new one.
+Moving the view changes no scene: Save, beside the one it came from, does, as one step. **Show** presents, and the arrow keys, Page Up and Down and the space bar go from one to the next. By call `view` keeps, changes, sorts (`nth`) and removes them.
 
 **Layer commands** go by pointing or by name: alone (`LI`, again to bring back), others faded (`LF`), hide (`LH`), lock (`LK`), work on (`LW`), put on layer (`LP`), show and unlock all (`LS`). Each is one step.
 
