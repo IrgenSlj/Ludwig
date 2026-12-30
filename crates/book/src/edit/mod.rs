@@ -70,6 +70,11 @@ pub enum Edit {
         frame: crate::frame::Frame,
         shows: crate::section::Shows,
     },
+    /// The view is one that every project has: it goes with the solids, seen from that side ([`crate::section::standing`]).
+    StandView {
+        sheet: SheetId,
+        side: crate::section::Side,
+    },
     /// What a view of the solids draws beside its cut: what lies beyond it, and the lines hidden there.
     SetShows {
         sheet: SheetId,

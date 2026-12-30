@@ -156,6 +156,8 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
 - Union, Subtract, Intersect: the part to change first, then the others; `remove` lets one go. Split keeps the name on the side picked. Shell and Rim: the size, Tab for the way, then the parts; zero takes it off.
 - Stair: from the figure's level to the next, or between two `levels`; steps as near 175 mm as the height allows, each as deep as walks well. `turn` makes two flights with a landing or `winders`. A level that moves counts the steps anew.
 - Section, Elevation and Floor plan draw the solids along a line, from a line, and cut level at a height. They follow every change.
+- Every project has four elevations and four sections beside 3D's perspective and axonometric. They stand in the menu of a view, show what is
+  visible, whole, and are hidden but never deleted. A call to `view` opens one by `standing`: `front`, or `section_front`. Once drawn on, one stays where it is.
 
 **What a part is**
 - Describe gives a name, number, role, material, layer, level and properties, to all places of a part or to one. By hand it is the panel beside a picked part.

@@ -21,8 +21,8 @@ pub struct Tool {
 pub const ROWS: Tool = Tool {
     name: "rows",
     title: "Drawing rows",
-    description: "The rows you can draw with. Without arguments: every row's id and what it does. With ids: those \
-                  whole, each with the tool that runs it, its args, an example, and how to write a point. With find: the two rows that everyday words mean most, whole, and what others near do. \
+    description: "The rows you can draw with. Without arguments: each id and what it does. With ids: those \
+                  whole, each with its tool, its args, an example, and how to write a point. With find: the two rows your words fit best, whole, and what others near do. \
                   Ask for a row before you first call it.",
     input: r#"{"type":"object","properties":{"ids":{"type":"array","items":{"type":"string"},"description":"Row ids."},"find":{"type":"string","description":"What to do, in everyday words."}},"additionalProperties":false}"#,
     output: None,

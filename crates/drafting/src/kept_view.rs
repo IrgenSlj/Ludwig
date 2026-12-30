@@ -47,6 +47,10 @@ pub(crate) const COMMAND: Command = Command::new(
             "walk",
             r#"{"type":"object","properties":{"line":{"type":"string","minLength":1,"description":"The id of a line, an arc or a curve on a plan: the eye goes along it, and follows when it is changed."},"through":{"type":"array","items":{"type":"string","minLength":1},"minItems":2,"maxItems":200,"description":"In place of line, the names of the kept views it goes through, in order."},"eye":{"type":"number","minimum":0,"maximum":1000000,"description":"How many mm the eye is above the line. Omit for 1600."},"back":{"type":"boolean","description":"Whether it goes from the line's end to its start. Omit for false."},"pace":{"type":"number","minimum":0.05,"maximum":100,"description":"Metres a second. Omit for 1.4."}},"additionalProperties":false,"description":"Has the kept view go along instead of standing still: a walk, with line or through. Its stand, if given, says only the lens, the tilt and the format. To stand still again, give stand without it."}"#,
         ),
+        (
+            "standing",
+            r#"{"enum":["front","back","left","right","section_front","section_back","section_left","section_right"],"description":"Alone: opens that elevation, or section through the middle, which every project has."}"#,
+        ),
         fields::NAME,
         ("nth", r#"{"type":"integer","minimum":1,"description":"Its place in the order of the kept views, from 1."}"#),
         fields::REMOVE,
@@ -66,10 +70,14 @@ pub(crate) const COMMAND: Command = Command::new(
 /// the solids look like in it, `"without": ["Roof"]` which layers it leaves out, and
 /// `"nth": 1` where it comes among them. `"walk": {"line": "i7", "eye", "back", "pace"}` or `{"through": ["Street", "Hall"]}` has it go
 /// along ([`ludwig_book::walk`]). `{"kept", "remove": true}` removes it.
+/// `{"standing": "section_front"}` opens a view that every project has ([`ludwig_book::section::standing`]).
 /// `{"beyond": true, "hidden_lines": false}`, one or both, is for the section, elevation or floor plan in hand.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     if !cx.layered {
         return Err("a sketch has no 3D".into());
+    }
+    if let Some(name) = args.get("standing") {
+        return section_line::standing(cx, name.as_str().unwrap_or_default());
     }
     let switches = || {
         let f = Fields::of(args)?;

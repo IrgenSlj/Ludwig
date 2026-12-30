@@ -127,9 +127,10 @@ fn cut(book: &Book) -> Vec<Cut> {
     let bar = [p(wide, 0.0), p(wide, 90.0), p(0.0, 90.0), p(0.0, 0.0)].map(|to| Span::Line { to });
     let path = Path::new(p(0.0, 0.0), &bar, TOL).unwrap();
     let of = |sheet: &Sheet| match wide > 2000.0 {
-        true => Cut { sheet: sheet.id(), loops: vec![], lines: vec![], why: Some("too wide".into()) },
+        true => Cut { sheet: sheet.id(), frame: None, loops: vec![], lines: vec![], why: Some("too wide".into()) },
         false => Cut {
             sheet: sheet.id(),
+            frame: None,
             loops: vec![Loop { part: PartId("frame".into()), place: PlaceId(0), path: path.clone() }],
             lines: vec![],
             why: (wide == 1500.0).then(|| "too far".into()),
@@ -290,4 +291,48 @@ fn an_elevation_is_the_same_three_picks_and_its_switch_brings_the_layer_of_hidde
 fn no_drafting_tool_latches_the_pen() {
     let latching = ENTRIES.iter().filter(|e| matches!(&e.kind, Kind::Plug(p) if (p.make)().latching()));
     assert_eq!(latching.map(|e| e.id).collect::<Vec<_>>(), Vec::<&str>::new());
+}
+
+/// The views that every project has (V395): each made when it is first asked for, once, and by no hand deleted; one shows all of
+/// the solids again when they have grown, until a hand has moved it.
+#[test]
+fn a_view_that_every_project_has_is_made_once_and_stays_whole() {
+    let mut r = rig();
+    r.pad.follow_with(follower(|book: &Book, _: Option<&[[f64; 3]]>| {
+        Some(section::Built { cuts: cut(book), ..Default::default() })
+    }));
+    r.cmd(r#"{"do":"rename_sheet","sheet":"frame","name":"Section, left"}"#);
+    run(&mut r, "view", r#"{"standing":"section_left"}"#).unwrap();
+    run(&mut r, "view", r#"{"standing":"back"}"#).unwrap();
+    let names = |r: &Rig| made(r).into_iter().map(|(name, _)| name).collect::<Vec<_>>();
+    assert_eq!(names(&r).len(), 2);
+    assert!(
+        names(&r).contains(&"Section, left (view)".into()) && names(&r).contains(&"Back".into()),
+        "{:?}",
+        names(&r)
+    );
+    assert!(run(&mut r, "view", r#"{"standing":"back"}"#).unwrap_err().contains("there already: Back"));
+    assert!(run(&mut r, "view", r#"{"standing":"up"}"#).unwrap_err().contains("front, back, left or right"));
+
+    let back = views(r.pad.book()).find(|(s, ..)| s.head.name == "Back").unwrap().0.id();
+    let delete = json::from_str(&format!(r#"{{"do":"delete_sheet","sheet":"{}"}}"#, back.0)).unwrap();
+    assert!(r.pad.command(delete).unwrap_err().to_string().contains("every project has this view"));
+    assert_eq!(names(&r).len(), 2);
+
+    // Its middle is that of what it shows, here a bar as long as the outline is wide.
+    let select = |r: &mut Rig, id: &str| r.cmd(&format!(r#"{{"do":"select","sheet":"{id}"}}"#));
+    let middle = |r: &Rig| r.pad.viewport().centre.x.round();
+    select(&mut r, &back.0);
+    assert_eq!(middle(&r), 600.0);
+    select(&mut r, "frame");
+    widen(&mut r, 1100.0);
+    widen(&mut r, 1000.0);
+    select(&mut r, &back.0);
+    assert_eq!(middle(&r), 500.0, "opened again, it shows what there is now");
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!((r.pad.active_sheet(), middle(&r)), (&back, 550.0), "and in hand it goes with the model");
+    r.pad.wheel(p(10.0, 10.0), p(40.0, 0.0), Default::default(), 0.0);
+    let moved = middle(&r);
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(middle(&r), moved, "a hand has moved it");
 }

@@ -36,6 +36,12 @@ export const titled = (sh) => (sh?.outlines ? `Outlines · ${sh.name}` : sh?.nam
 /** What the lists of views offer of the project's sheets: the views of the building and the pages, no trace and no block. */
 export const drawings = (sheets) => sheets.filter((sh) => sh.seen || (sh.page && sh.kind === 'paper'));
 
+/** The views of a kind that every project has (V395), a sheet each once it was asked for. */
+export const standing = (sheets, seen) => (seen === 'elevation' || seen === 'section' ? ['Front', 'Back', 'Left', 'Right'] : []).map((side) => {
+  const stands = side.toLowerCase();
+  return sheets.find((sh) => sh.stands === stands && sh.seen === seen) ?? { stands, seen, name: seen === 'section' ? `Section, ${stands}` : side };
+});
+
 const within = (px, all) => Math.max(Math.min(LEAST, all / 2), Math.min(Math.max(all - LEAST, all / 2), px));
 
 /** Where the lines lie in a window of `w` by `h`, px; a line in one piece lies the same on both sides of the other. */

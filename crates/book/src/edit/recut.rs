@@ -6,7 +6,7 @@ use crate::facts;
 use crate::hatch::{self, PX_PER_MM};
 use crate::hit::{Bounds, path_bounds};
 use crate::layer::{LayerDef, LayerId, Layered, Own};
-use crate::model::{Body, Book, Hatch, Item, Path, Pen, Place, Sheet, SheetId};
+use crate::model::{Body, Book, Hatch, Item, Path, Pen, Place, Sheet, SheetHead, SheetId};
 use crate::pen::{Dash, Medium, Size};
 use crate::placed::PAPER;
 use crate::scale::STOPS;
@@ -141,6 +141,14 @@ fn changes(book: &Book, sheet: &Sheet, cut: &Cut, stamp: Stamp) -> Vec<Change> {
     let lines =
         cut.lines.iter().map(|l| (section::line_id(l), Drawn::Line(&l.path), if l.hidden { &hidden } else { &seen }));
     let mut out = Vec::new();
+    // Where it stands follows too, unless it has come to stay meanwhile.
+    if let Some(frame) = cut.frame.filter(|_| section::standing(book, sheet).is_some()) {
+        let mut head = SheetHead { anchor: section::anchor(&sheet.id(), frame), ..sheet.head.clone() };
+        if head != sheet.head {
+            bump(&mut head.meta, stamp);
+            out.push(Change { before: Some(State::Head(sheet.head.clone())), after: State::Head(head) });
+        }
+    }
     let mut now = HashSet::new();
     let there: HashMap<&str, &Item> = sheet.items.iter().map(|i| (i.meta.id.as_str(), i)).collect();
     for (of, drawn, look) in fills.chain(loops).chain(lines) {

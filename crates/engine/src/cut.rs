@@ -3,7 +3,8 @@
 use ludwig_book::edit::{self, Follower};
 use ludwig_book::frame::Frame;
 use ludwig_book::model::{Book, PartId};
-use ludwig_book::section::{Built, Bulk, Cut, Left, Loop, views};
+use ludwig_book::placed::Seen;
+use ludwig_book::section::{self, Built, Bulk, Cut, Left, Loop, Side, views};
 use ludwig_book::{Point2, Vec2};
 use ludwig_geometry::kernel::{CurveKind, KernelAdapter, SectionPlane};
 use ludwig_geometry::placement::Placement;
@@ -44,7 +45,8 @@ impl Solids {
     /// Every live view of `book`, drawn from the solids as of the last [`Solids::follow`].
     pub fn cuts(&mut self, book: &Book) -> Vec<Cut> {
         let all = views(book).map(|(sheet, frame, shows)| {
-            let sheet = sheet.id();
+            let stood = section::standing(book, sheet).and_then(|side| self.stands(side, shows.seen));
+            let (sheet, frame) = (sheet.id(), stood.as_ref().unwrap_or(frame));
             let none = |why: Refusal| (Vec::new(), Some(why.detail));
             let (loops, uncut) = self.cut(frame, shows.beyond).map_or_else(none, |loops| (loops, None));
             // What lies beyond may be refused where the cut is not: then the cut is there, and why the rest is not.
@@ -55,11 +57,28 @@ impl Solids {
                 _ => (Vec::new(), None),
             };
             lines.retain(|l| shows.hidden || !l.hidden);
-            Cut { sheet, loops, lines, why: uncut.or(unseen) }
+            Cut { sheet, frame: stood, loops, lines, why: uncut.or(unseen) }
         });
         let all = all.collect();
         self.elevations.retain(|id, _| book.sheet(id).is_some_and(|s| !s.head.meta.deleted));
         all
+    }
+
+    /// Where a view that every project has stands: by the box round all that is seen, on the project's axes. `None` with nothing to see.
+    fn stands(&self, side: Side, seen: Seen) -> Option<Frame> {
+        let (mut min, mut max) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+        for placed in self.parts().iter().filter_map(|(_, made)| made.as_ref().ok()) {
+            let (low, high) = (placed.shape.measures.min, placed.shape.measures.max);
+            for (stood, corner) in placed.seen().flat_map(|s| (0..8).map(move |c| (s, c))) {
+                let own = std::array::from_fn(|i| if corner >> i & 1 == 0 { low[i] } else { high[i] });
+                let p = stood.at.transform_point(<[f64; 3]>::into(own)).to_array();
+                for i in 0..3 {
+                    (min[i], max[i]) = (min[i].min(p[i]), max[i].max(p[i]));
+                }
+            }
+        }
+        let all = [min, max].map(|[x, y, z]| ludwig_book::Point3::new(x, y, z));
+        (min[0] <= max[0]).then(|| side.plane(seen, all))
     }
 
     /// A view that shows what lies `through` its plane is cut where a part reaches through; one that begins there is only seen.

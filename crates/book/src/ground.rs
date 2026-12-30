@@ -239,6 +239,7 @@ mod tests {
             lists: Vec::new(),
             family: None,
             shows: None,
+            stands: None,
         }
     }
 

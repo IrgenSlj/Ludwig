@@ -517,6 +517,17 @@ export class Windows {
     if (to.kept !== undefined) this.solids.walks(to);
   }
 
+  /** Shows a view that every project has; its sheet is made when it is first asked for. */
+  showStanding(part, { stands, seen }) {
+    let id = this.s.sheets.find((sh) => sh.stands === stands && sh.seen === seen)?.id;
+    if (!id) {
+      const made = this.pad.call({ id: 'view', args: { standing: seen === 'section' ? `section_${stands}` : stands } });
+      this.fx(this.pad.commit(made));
+      ({ id } = made.figures[0]);
+    }
+    this.show(part, { sheet: id });
+  }
+
   /** Shares a tab or a window in a part, or beside the only one there is; where another part shows it, the two change places. */
   share(part) {
     const { parts, worked } = this.now;
@@ -739,7 +750,7 @@ export class Windows {
     this.panes.forEach(({ painter, part }, at) => {
       if (!part) return;
       const scene = this.pad.paneScene(at);
-      if (scene.byteLength) painter.apply(scene), this.named(painter, at, part);
+      if (scene.byteLength) painter.apply(scene), painter.setView(this.pad.paneView(at)), this.named(painter, at, part);
       painter.frame();
     });
   }

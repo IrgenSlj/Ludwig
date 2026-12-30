@@ -2,7 +2,7 @@
 //! and nothing that writes: no tool, no draft, no desk. It reads the book when it is painted, so the pad knows nothing of
 //! it, and an input on the worked view costs no more with four panes than with none.
 
-use super::zoom::{Fitted, extent, fitted, opening};
+use super::zoom::{Fitted, extent, fitted, opening, standing};
 use super::{Effects, Pad};
 use crate::gesture::{Mods, ViewMove};
 use crate::scene::{Delta, Scene};
@@ -96,6 +96,11 @@ impl Pane {
         if other || self.seen != Some(pad.revision) {
             self.seen = Some(pad.revision);
             self.scene.sync(&pad.book, &self.sheet, &mut self.cache);
+            if (self.fitted.is_none() || Fitted::again(self.fitted, &self.view).is_some())
+                && let Some(b) = standing(&pad.book, &self.sheet, &mut self.cache)
+            {
+                self.fit(b);
+            }
         }
         self.scene.thin(&pad.book, &self.sheet, pad.shows_thin());
         self.scene.take()

@@ -7,7 +7,7 @@ import { h, esc, joined, word } from './dom.js';
 import { Hanging, pictured } from './hanging.js';
 import { askName, keepScene } from './scenes.js';
 import { DISPLAY } from './screen.js';
-import { PLACES, SHAPES, drawings, flat, inSpace } from './setup.js';
+import { PLACES, SHAPES, drawings, flat, inSpace, standing } from './setup.js';
 import { ViewSets, picture } from './viewsets.js';
 
 const KINDS = [['plan', 'Plans'], ['section', 'Sections'], ['elevation', 'Elevations'], [undefined, 'Sheets']];
@@ -233,8 +233,8 @@ export class ViewKeys {
   drawn() {
     const { at, windows } = this;
     const held = drawings(windows.s.sheets);
-    const kinds = KINDS.map(([kind, label]) => [label, held.filter((sh) => sh.seen === kind)]).filter(([, of]) => of.length);
-    const shows = (sh) => this.away((at) => windows.show(at, { sheet: sh.id }));
+    const kinds = KINDS.map(([kind, label]) => [label, [...standing(held, kind), ...held.filter((sh) => sh.seen === kind && !sh.stands)]]).filter(([, of]) => of.length);
+    const shows = (sh) => this.away((at) => (sh.id ? windows.show(at, { sheet: sh.id }) : windows.showStanding(at, sh)));
     const live = DISPLAY.available();
     const own = at.live ? 'Live' : kinds.find(([, of]) => of.some((sh) => sh.id === at.sheet))?.[0];
     const chosen = this.kind ?? own ?? kinds.find(([, of]) => of.length > 1)?.[0];

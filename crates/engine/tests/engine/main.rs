@@ -15,6 +15,7 @@ mod lofted;
 mod piped;
 mod section;
 mod sight;
+mod standing;
 mod trip;
 mod turned;
 mod view;

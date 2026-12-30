@@ -16,6 +16,9 @@ pub fn made_on<'a>(book: &'a Book, sheet: &'a SheetId) -> impl Iterator<Item = &
 
 /// `sheet` goes, and all solids stay as they are.
 pub fn drawing(book: &Book, sheet: &SheetId) -> Result<Vec<Edit>, &'static str> {
+    if book.sheet(sheet).is_some_and(|s| s.head.stands.is_some()) {
+        return Err("every project has this view: it can only be hidden");
+    }
     let whole = || Edit::DeleteSheet { sheet: sheet.clone() };
     let Some(on) = book.sheet(sheet).filter(|_| made_on(book, sheet).next().is_some()) else {
         return Ok(vec![whole()]);

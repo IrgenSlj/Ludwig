@@ -3,6 +3,22 @@
 Sections, elevations and floor plans, which the engine draws from the solids, and what a view shows and how it opens.
 The index is [DECISIONS.md](../DECISIONS.md).
 
+## Every project has ten views (2.14, V395, 2026-12-30)
+
+- **Decision.** Perspective, axonometric, four elevations and four sections are in the menu of a view from the start. The first two are places of 3D
+  as before. The other eight are listed always; the sheet of one is made when it is first opened, so one that nobody looks at costs nothing.
+- **Where they stand.** The engine puts the plane by the box round all visible solids: an elevation 1 m before it, a section through its middle. The
+  four sections are two cuts, lengthwise and across, each seen from both sides. The coordinates are the model's own; only the depth moves.
+- **They fit the window** when they are opened, and after a change of the solids for as long as no hand has moved the view.
+- **Drawn on, one stays.** A line, a dimension or tracing paper over it keeps its plane; with that gone it follows again. One that is put on
+  another plane by hand is an ordinary drawing from then on, and the menu offers a new one.
+- **Never deleted:** the edit is refused with the reason, for hand and agent alike. The eye hides it.
+- **The file** has one new field on a sheet, `stands`: the side it is seen from. A project without it reads as before.
+- **Evidence:** `crates/engine/tests/engine/standing.rs`, `a_view_that_every_project_has_is_made_once_and_stays_whole` (drafting),
+  `tools/pad-check/standing.mjs`.
+- **Rejected:** eight sheets in every new file (they would be computed and listed to agents unseen), and views without a sheet (nothing could be drawn on them).
+- **Would reverse:** the owner wants four different cuts.
+
 ## A drawing goes to another plane by a command of its own (V169, OC10, 2026-12-29)
 
 - **Decision.** Move drawing puts the drawing in hand on another plane. Work plane stays as V348 has it and moves nothing. Both take a plane the same

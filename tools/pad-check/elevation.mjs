@@ -72,7 +72,7 @@ try {
 
   // The project's views list it by kind, and one tap opens it.
   await on(tab, () => document.querySelector('.view-key').click());
-  await until(tab, listed, (v) => /Elevations 1(,|$)/.test(v), 'the views list it');
+  await until(tab, listed, (v) => /Elevations 5(,|$)/.test(v), 'the views list it');
   await on(tab, drawing, 'Elevation 1');
   await until(tab, () => document.querySelector('.view-key').textContent, (v) => v === 'Elevation 1', 'one tap opens it');
   await on(tab, () => document.querySelector('.view-key').click());

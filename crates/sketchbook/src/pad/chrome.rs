@@ -30,7 +30,7 @@ use ludwig_book::paper::{FORMATS, Stock};
 use ludwig_book::pen::{Colour, Size};
 use ludwig_book::placed::{Seen, eye_under, is_block, is_figure, is_outlines, listed, seen_as};
 use ludwig_book::scale::{Bar, STOPS};
-use ludwig_book::section::Shows;
+use ludwig_book::section::{Shows, Side};
 use ludwig_book::title::{self, Title};
 
 use super::display::Stored;
@@ -91,6 +91,8 @@ pub struct SheetView {
     pub seen: Option<Seen>,
     /// What of the solids it shows, when an engine draws it from them.
     pub shows: Option<Shows>,
+    /// The side it is seen from, if it is one of the views that every project has.
+    pub stands: Option<Side>,
     /// Whether that drawing is a block, made to be placed as copies.
     pub block: bool,
     /// Whether it is no drawing, but holds the outlines of solids.
@@ -161,6 +163,7 @@ impl SheetView {
             figure: is_figure(sheet),
             seen: seen_as(sheet),
             shows: h.shows,
+            stands: h.stands,
             block: is_block(sheet),
             outlines: is_outlines(sheet),
             under: Under::of(sheet),
@@ -398,6 +401,7 @@ impl ToJson for SheetView {
             .field_if(!self.lists.is_empty(), "lists", &self.lists)
             .field_if(self.seen.is_some(), "seen", &self.seen)
             .field_if(self.shows.is_some(), "shows", &self.shows.map(Switches))
+            .field_if(self.stands.is_some(), "stands", &self.stands)
             .field_if(self.block, "block", &self.block)
             .field_if(self.outlines, "outlines", &self.outlines)
             .field_if(self.under.is_some(), "under", &self.under)

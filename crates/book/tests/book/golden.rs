@@ -71,6 +71,7 @@ fn head(id: &str, order: &str, kind: SheetKind, anchor: Anchor) -> SheetHead {
         lists: Vec::new(),
         family: None,
         shows: None,
+        stands: None,
     }
 }
 

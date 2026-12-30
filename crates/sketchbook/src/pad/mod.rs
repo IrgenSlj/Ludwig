@@ -500,6 +500,7 @@ impl Pad {
         }
         self.show_looked();
         self.line.read();
+        self.fit_again();
         self.scene.thin(&self.book, &self.sheet, self.shows_thin());
         let mut fx = std::mem::take(&mut self.changed);
         fx.scene = self.scene.dirty();

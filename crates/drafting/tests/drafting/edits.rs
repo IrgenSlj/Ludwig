@@ -36,6 +36,7 @@ macro_rules! page {
 const WAYS: &[(&str, Hand, &str)] = &[
     ("AddSheet", Drawings("do: 'new_sheet'"), "new_figure"),
     ("AddView", Run("section"), "section"),
+    ("StandView", Views("windows.showStanding(at, sh)"), "view"),
     ("SetShows", Views("'beyond'"), "section"),
     ("RenameSheet", Drawings("do: 'rename_sheet'"), "title_block"),
     ("SetHome", Run("set_home"), "none: it is how a person's screen stands, and a program has no screen"),

@@ -717,6 +717,7 @@ fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         | Edit::StyleSheet { sheet, .. }
         | Edit::ScaleSheet { sheet, .. }
         | Edit::SetShows { sheet, .. }
+        | Edit::StandView { sheet, .. }
         | Edit::RenameSheet { sheet, .. }
         | Edit::TitleSheet { sheet, .. }
         | Edit::Lay { sheet, .. }

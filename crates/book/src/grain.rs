@@ -456,6 +456,7 @@ mod tests {
             lists: Vec::new(),
             family: None,
             shows: None,
+            stands: None,
         };
         let a = of(&head).expect("a page is paper");
         assert_eq!(a.cell, CELL_MM);

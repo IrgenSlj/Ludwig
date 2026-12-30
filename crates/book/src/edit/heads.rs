@@ -15,7 +15,7 @@ use crate::order::OrderKey;
 use crate::paper::Stock;
 use crate::placed;
 use crate::prints::PrintId;
-use crate::section::{self, Shows};
+use crate::section::{self, Shows, Side};
 use crate::title::Title;
 use crate::view::Home;
 
@@ -48,6 +48,7 @@ impl Writer<'_> {
             lists: Vec::new(),
             family: None,
             shows: None,
+            stands: None,
         }
     }
 
@@ -109,7 +110,12 @@ impl Writer<'_> {
         };
         let anchor = Anchor::View { view: view.clone(), frame };
         anchor.check().map_err(EditError::Invalid)?;
-        Ok(self.head(&was.head, |h| h.anchor = anchor))
+        // Where someone puts it, it stays.
+        Ok(self.head(&was.head, |h| (h.anchor, h.stands) = (anchor, None)))
+    }
+
+    pub fn stand_view(&self, sheet: &SheetId, side: Side) -> Changed {
+        Ok(self.head(self.live_head(sheet)?, |h| h.stands = Some(side)))
     }
 
     pub fn sheet_state(&self, sheet: &SheetId, hidden: bool, locked: bool, opacity: f64) -> Changed {

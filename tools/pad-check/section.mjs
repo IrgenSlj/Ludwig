@@ -83,10 +83,12 @@ try {
     return [r.left + r.width / 2, r.top + r.height / 2];
   };
   await open();
-  await until(tab, listed, (v) => v === 'Plans 2*, Sections 1, Plan, Frame*', 'the views are listed by kind');
-  await tab.click(...(await on(tab, viewKey, 'Sections 1')));
+  await until(tab, listed, (v) => v === 'Plans 2*, Sections 5, Elevations 4, Plan, Frame*', 'the views are listed by kind');
+  await tab.click(...(await on(tab, viewKey, 'Sections 5')));
+  await until(tab, listed, (v) => v.endsWith('Section, right, Section 1'), 'its own stands after those that every project has');
+  await tab.click(...(await on(tab, viewKey, 'Section 1')));
   await open();
-  await until(tab, listed, (v) => v === 'Plans 2, Sections 1*, Section 1*', 'one tap opens the section');
+  await until(tab, listed, (v) => v === 'Plans 2, Sections 5*, Elevations 4, Section, front, Section, back, Section, left, Section, right, Section 1*', 'one tap opens the section');
   // What it shows is switched there.
   const switches = () => [...document.querySelectorAll('#views [aria-label=Shows] button')]
     .map((b) => b.textContent + (b.ariaPressed === 'true' ? '*' : '')).join();
@@ -99,7 +101,7 @@ try {
   await until(tab, seen, (n) => n === 2, 'section: and one brings back what lies beyond');
   await on(tab, drawing, 'Frame');
   await open();
-  await until(tab, listed, (v) => v === 'Plans 2*, Sections 1, Plan, Frame*', 'and one goes back');
+  await until(tab, listed, (v) => v === 'Plans 2*, Sections 5, Elevations 4, Plan, Frame*', 'and one goes back');
   await open();
 
   // On a page at 1:10 the cut is 145 mm wide.

@@ -14,7 +14,7 @@ use crate::inspect::Short;
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value, names};
 use crate::model::{self, Anchor, Body, Book, Item, PartId, PlaceId, Sheet, SheetId};
 use crate::placed::{self, Seen};
-use crate::{Point2, Vec2};
+use crate::{Point2, Point3, Vec2, Vec3};
 use ludwig_math::tol::Tol;
 use ludwig_plane::path::Path;
 
@@ -49,6 +49,49 @@ impl Shows {
     }
 }
 
+/// How far outside the solids an elevation that every project has stands, mm.
+const BEFORE: f64 = 1000.0;
+
+/// The side of the model that a view which every project has is seen from (V395): four elevations, and four sections through the
+/// middle. Such a view has no place of its own: it stands by the solids that are seen, until something is drawn on it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    Front,
+    Back,
+    Left,
+    Right,
+}
+
+names!(Side { Front: "front", Back: "back", Left: "left", Right: "right" });
+
+impl Side {
+    /// Its plane, by the box round the solids. What is drawn has the model's own numbers, so only its depth follows them.
+    pub fn plane(self, seen: Seen, [min, max]: [Point3; 2]) -> Frame {
+        let (u, [near, far]) = match self {
+            Side::Front => (Vec3::new(1.0, 0.0, 0.0), [min.y, max.y]),
+            Side::Back => (Vec3::new(-1.0, 0.0, 0.0), [max.y, min.y]),
+            Side::Left => (Vec3::new(0.0, -1.0, 0.0), [min.x, max.x]),
+            Side::Right => (Vec3::new(0.0, 1.0, 0.0), [max.x, min.x]),
+        };
+        let deep = if seen == Seen::Section { (near + far) / 2.0 } else { near - BEFORE.copysign(far - near) };
+        let across = matches!(self, Side::Left | Side::Right);
+        let origin = if across { Point3::new(deep, 0.0, 0.0) } else { Point3::new(0.0, deep, 0.0) };
+        Frame::Plane { origin, u, v: Vec3::new(0.0, 0.0, 1.0) }
+    }
+}
+
+/// The side `sheet` stands on while it goes with the solids: nothing is drawn on it, and no sheet lies over it. Else it stays where it is.
+pub fn standing(book: &Book, sheet: &Sheet) -> Option<Side> {
+    let Anchor::View { view, .. } = &sheet.head.anchor else { return None };
+    let over = |s: &Sheet| {
+        !s.head.meta.deleted
+            && s.head.meta.id != sheet.head.meta.id
+            && matches!(&s.head.anchor, Anchor::View { view: other, .. } if other == view)
+    };
+    let bare = || sheet.live().all(|i| is_cut(sheet, i)) && !book.sheets.iter().any(over);
+    sheet.head.stands.filter(|_| bare())
+}
+
 /// One closed line of a cut, in the section's own x and y.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Loop {
@@ -73,6 +116,8 @@ pub struct Line {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Cut {
     pub sheet: SheetId,
+    /// Where the view stands now, if it goes with the solids ([`standing`]).
+    pub frame: Option<Frame>,
     pub loops: Vec<Loop>,
     pub lines: Vec<Line>,
     /// Why the engine could not cut it. The section is empty then: an old line would look like a true one.
@@ -179,12 +224,13 @@ impl FromJson for Shows {
     }
 }
 
-/// `{"sheet", "loops": [{"part", "place", "line"}], "lines": [{"part", "place", "faces", "hidden", "line"}], "why"}`, each
+/// `{"sheet", "frame", "loops": [{"part", "place", "line"}], "lines": [{"part", "place", "faces", "hidden", "line"}], "why"}`, each
 /// line as a book writes it, so nothing is rounded between the engine's module and the session's.
 impl ToJson for Cut {
     fn write(&self, out: &mut Out) {
         out.obj()
             .field("sheet", &self.sheet.0)
+            .field_if(self.frame.is_some(), "frame", &self.frame)
             .field_if(!self.loops.is_empty(), "loops", &self.loops)
             .field_if(!self.lines.is_empty(), "lines", &self.lines)
             .field_if(self.why.is_some(), "why", &self.why);
@@ -195,7 +241,7 @@ impl FromJson for Cut {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
         let (loops, lines) = (f.or("loops", Vec::new())?, f.or("lines", Vec::new())?);
-        Ok(Self { sheet: SheetId(f.req("sheet")?), loops, lines, why: f.opt("why")? })
+        Ok(Self { sheet: SheetId(f.req("sheet")?), frame: f.opt("frame")?, loops, lines, why: f.opt("why")? })
     }
 }
 

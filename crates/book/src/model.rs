@@ -776,6 +776,8 @@ pub struct SheetHead {
     pub family: Option<crate::family::Family>,
     /// What an engine draws on it from the solids; `None` for a sheet that is drawn by hand.
     pub shows: Option<crate::section::Shows>,
+    /// The side it is seen from, if it is one of the views that every project has.
+    pub stands: Option<crate::section::Side>,
 }
 
 impl SheetHead {

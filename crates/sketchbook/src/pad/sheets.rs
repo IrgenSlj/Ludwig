@@ -174,8 +174,11 @@ impl Pad {
         self.away.push((was, self.view));
         match self.away.iter().find(|(on, _)| on.is(&now)) {
             // The window may have another size by now.
-            Some((_, view)) => self.view = Viewport { at: self.view.at, ..*view },
-            None => self.open_view(),
+            // One that goes with the solids shows all of them each time.
+            Some((_, view)) if self.book.sheet(&self.sheet).is_none_or(|s| s.head.stands.is_none()) => {
+                self.view = Viewport { at: self.view.at, ..*view }
+            }
+            _ => self.open_view(),
         }
         self.changed.view = true;
         self.scene.sync(&self.book, &self.sheet, &mut self.cache);
