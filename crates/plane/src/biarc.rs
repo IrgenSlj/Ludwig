@@ -156,17 +156,15 @@ fn quartered(piece: &Free) -> Vec<f64> {
         let part = [start - round, start - round + much];
         out.extend(knots(&whole, [from, from + 0.25], part, HALVINGS).into_iter().map(|t| (t + round - start) / much));
     }
-    // A short end goes with the piece beside it: it would have no direction to hold.
+    // A short end goes with the piece beside it: it would have no direction to hold. Both ends are judged before either goes, so that
+    // the piece is parted alike the other way along it.
     let short = |ends: [f64; 3]| (ends[1] - ends[0]).abs() < (ends[2] - ends[1]).abs() / 4.0;
-    if let [a, b, c, ..] = out[..]
-        && short([a, b, c])
-    {
-        out.remove(1);
-    }
-    if let [.., c, b, a] = out[..]
-        && short([a, b, c])
-    {
+    let first = matches!(out[..], [a, b, c, ..] if short([a, b, c]));
+    if matches!(out[..], [.., c, b, a] if short([a, b, c])) {
         out.remove(out.len() - 2);
+    }
+    if first {
+        out.remove(1);
     }
     out
 }
