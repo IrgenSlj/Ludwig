@@ -42,7 +42,7 @@ try {
   await on(tab, send, { do: 'pick', tool: 'subtract' });
   await until(tab, hint, (t) => t.includes('the part to change'), 'combine: the hint asks for the wall');
   await tab.click(...(await on(tab, place, 3000, 200)));
-  await until(tab, hint, (t) => t.includes('take out of it'), 'combine: then for the door');
+  await until(tab, hint, (t) => t.includes('take out of Wall'), 'combine: then for the door');
   await tab.click(...(await on(tab, place, 1450, 250)));
 
   await on(tab, send, { do: 'mode', mode: '3d' });
@@ -77,7 +77,7 @@ try {
     return null;
   };
   await tab.click(...(await on(tab, seen, 'Wall')));
-  await until(tab, hint, (t) => t.includes('take out of it'), 'combine: the wall is picked by a face');
+  await until(tab, hint, (t) => t.includes('take out of Wall'), 'combine: the wall is picked by a face');
   await tab.click(...(await on(tab, seen, 'Door')));
   await until(tab, facts, (t) => t.includes('1.782 m³') && t.includes('Cut by Door'), 'combine: and the door out of it');
   await on(tab, (key) => dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })), 'Escape');
