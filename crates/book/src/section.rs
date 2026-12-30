@@ -11,7 +11,7 @@
 use crate::card::joined;
 use crate::frame::Frame;
 use crate::inspect::Short;
-use crate::json::{Error, Fields, FromJson, Out, ToJson, Value, names};
+use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::model::{self, Anchor, Body, Book, Item, PartId, PlaceId, Sheet, SheetId};
 use crate::placed::{self, Seen};
 use crate::{Point2, Point3, Vec2, Vec3};
@@ -359,14 +359,19 @@ impl FromJson for Left {
     }
 }
 
-impl ToJson for Bulk {
-    fn write(&self, out: &mut Out) {
-        out.obj()
-            .field("part", &self.part.0)
-            .field("volume", &Short(self.volume))
+impl Bulk {
+    /// What was measured, in an object that says whose it is.
+    pub fn told(&self, o: &mut Obj) {
+        o.field("volume", &Short(self.volume))
             .field_if(self.surface.is_some(), "surface", &self.surface.map(Short))
             .field_if(self.room.is_some(), "box", &self.room.map(|r| r.map(Short)))
             .field_if(self.pieces > 1, "pieces", &self.pieces);
+    }
+}
+
+impl ToJson for Bulk {
+    fn write(&self, out: &mut Out) {
+        self.told(out.obj().field("part", &self.part.0));
     }
 }
 

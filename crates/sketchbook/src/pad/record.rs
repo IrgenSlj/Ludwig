@@ -6,7 +6,7 @@ use super::call::length;
 use ludwig_book::inspect::{Shape, Short};
 use ludwig_book::json::{self, Out, ToJson};
 use ludwig_book::model::{Body, Book, Definition, ItemId, PartId, Place, SheetId};
-use ludwig_book::section::Apart;
+use ludwig_book::section::{Apart, Bulk};
 use std::collections::HashMap;
 
 /// How many new solids are told one by one, as many as the places of one that are, and in short how many items.
@@ -92,6 +92,16 @@ impl ToJson for Solid<'_> {
     }
 }
 
+/// A solid as it was built, called as every list of solids calls one: by `id` and `name` (PLAN 3.4).
+struct Built<'a>(&'a (String, Bulk));
+
+impl ToJson for Built<'_> {
+    fn write(&self, out: &mut Out) {
+        let (name, bulk) = self.0;
+        bulk.told(out.obj().field("id", &bulk.part.0).field_if(!name.is_empty(), "name", name));
+    }
+}
+
 struct Figure<'a>(&'a SheetId, &'a str, usize);
 
 impl ToJson for Figure<'_> {
@@ -133,6 +143,7 @@ impl Proposal {
         let part_count = self.parts().count();
         let reset: Vec<Solid> = self.reset().map(|(id, def)| Solid(id, def)).take(TOLD).collect();
         let reset_count = self.reset().count();
+        let built: Vec<Built> = self.solids.iter().map(Built).take(TOLD).collect();
         let removed: Vec<_> = self.removed().map(|id| &id.0).collect();
         let mut o = out.obj();
         o.field("base", &self.base)
@@ -151,7 +162,7 @@ impl Proposal {
             .field_if(self.deletes(), "deletes", &true)
             .field_if(self.paper.is_some(), "paper", &self.paper)
             .field_if(!self.reach.is_empty(), "reach", &self.reach)
-            .field_if(!self.solids.is_empty(), "solids", &&self.solids[..self.solids.len().min(TOLD)])
+            .field_if(!built.is_empty(), "solids", &built)
             .field_if(self.solids.len() > TOLD, "solid_count", &self.solids.len())
             .field_if(self.layer.is_some(), "layer", &self.layer)
             .field_if(!self.notes.is_empty(), "notes", &self.notes)

@@ -122,13 +122,14 @@ fn a_long_list_comes_in_pieces_and_is_never_refused() {
     let (mut offset, mut seen, mut pages) = (json!(0), Vec::new(), 0);
     while !offset.is_null() {
         let page = call(&mut t, &mut doc, "inspect", json!({"what": "parts", "offset": offset}));
-        assert!(page.to_string().len() < 16 * 1024);
+        assert!(page.to_string().len() < 32 * 1024);
         seen.extend(page["record"]["rows"].as_array().unwrap().iter().map(|r| r["id"].as_str().unwrap().to_owned()));
         offset = page["record"]["next_offset"].clone();
         pages += 1;
     }
     let all: Vec<String> = doc.pad().book().parts.iter().map(|p| p.meta.id.clone()).collect();
-    assert_eq!(seen, all, "in {pages} pages");
+    assert_eq!(seen, all);
+    assert!(pages <= 3, "a large building is read in a few calls: {pages}");
     let look = call(&mut t, &mut doc, "inspect", json!({"what": "items"}));
     assert_eq!(look["record"]["solids"][0]["count"], 300);
     assert!(look.to_string().len() < 6_000, "too many ids to read are left to the list");

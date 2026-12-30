@@ -344,7 +344,7 @@ fn a_scope_cannot_move_to_another_connection_with_the_same_pad_seed() {
 fn oversized_live_inspection_refuses_the_record() {
     on_both(|doc| {
         let base = scope(doc);
-        doc.pad().command(Command::RenameSheet { sheet: base.sheet, name: "wide".repeat(5000) }).unwrap();
+        doc.pad().command(Command::RenameSheet { sheet: base.sheet, name: "wide".repeat(9000) }).unwrap();
         assert_eq!(doc.inspect(Query::Items { offset: 0 }).unwrap_err().code, "record_too_large");
     });
 }

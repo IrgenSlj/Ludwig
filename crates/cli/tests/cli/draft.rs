@@ -74,10 +74,10 @@ fn inspection_pages_live_items_and_discovery_lists_only_callable_rows() {
     let mut book = Book::from_json(BOOK).unwrap();
     let sheet = book.sheets.iter_mut().find(|s| !s.head.meta.deleted && s.live().next().is_some()).unwrap();
     let template = sheet.live().next().unwrap().clone();
-    sheet.items = (0..67)
+    sheet.items = (0..203)
         .map(|n| {
             let mut item = template.clone();
-            item.meta.id = format!("item-{n:02}");
+            item.meta.id = format!("item-{n:03}");
             item.meta.deleted = n == 30;
             item
         })
@@ -85,14 +85,14 @@ fn inspection_pages_live_items_and_discovery_lists_only_callable_rows() {
     let sheet = sheet.head.meta.id.clone();
     let input = book.to_json();
     let first = json(&["items", "-", &sheet], &input);
-    let tail = json(&["items", "-", &sheet, "64"], &input);
-    assert_eq!(first["rows"].as_array().unwrap().len(), 64);
-    assert_eq!(first["next_offset"], 64);
-    assert_eq!(first["rows"][63]["id"], "item-64");
+    let tail = json(&["items", "-", &sheet, "200"], &input);
+    assert_eq!(first["rows"].as_array().unwrap().len(), 200);
+    assert_eq!(first["next_offset"], 200);
+    assert_eq!(first["rows"][199]["id"], "item-200");
     assert_eq!(tail["rows"].as_array().unwrap().len(), 2);
-    assert_eq!(tail["rows"][0]["id"], "item-65");
+    assert_eq!(tail["rows"][0]["id"], "item-201");
     assert!(tail["next_offset"].is_null());
-    let deleted = run(&["item", "-", &sheet, "item-30"], &input);
+    let deleted = run(&["item", "-", &sheet, "item-030"], &input);
     assert_eq!(deleted.status.code(), Some(1));
     assert!(deleted.stdout.is_empty());
 

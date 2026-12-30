@@ -19,9 +19,11 @@ use ludwig_math::tol::Tol;
 use ludwig_plane::place::Motion;
 use std::collections::BTreeMap;
 
-const PAGE_SIZE: usize = 64;
+const PAGE_SIZE: usize = 200;
 /// A page ends sooner than that where its rows are long: a reader has room for so many bytes, and is never refused a list.
-const PAGE_BYTES: usize = 10 * 1024;
+const PAGE_BYTES: usize = 24 * 1024;
+/// How many a list of what changed names.
+const NAMED: usize = 64;
 /// The most of a note's text a list tells.
 const WORDS: usize = 60;
 
@@ -433,7 +435,7 @@ impl Changes {
     }
 }
 
-/// Each list that is not empty, cut at a page; `more` says that one was.
+/// Each list that is not empty, cut short; `more` says that one was.
 impl ToJson for Changes {
     fn write(&self, out: &mut Out) {
         let mut o = out.obj();
@@ -449,9 +451,9 @@ impl ToJson for Changes {
             ("grid", &self.grid),
         ];
         for (name, ids) in lists {
-            o.field_if(!ids.is_empty(), name, &&ids[..ids.len().min(PAGE_SIZE)]);
+            o.field_if(!ids.is_empty(), name, &&ids[..ids.len().min(NAMED)]);
         }
-        o.field_if(lists.iter().any(|(_, ids)| ids.len() > PAGE_SIZE), "more", &true);
+        o.field_if(lists.iter().any(|(_, ids)| ids.len() > NAMED), "more", &true);
     }
 }
 

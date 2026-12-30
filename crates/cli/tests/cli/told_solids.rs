@@ -7,8 +7,11 @@ use serde_json::{Value, json};
 /// What the answer tells of one solid.
 fn told(answer: &Value, part: &str) -> Value {
     let all = answer["solids"].as_array().unwrap_or_else(|| panic!("no solids: {answer}"));
-    let mut own = all.iter().find(|s| s["part"] == part).unwrap_or_else(|| panic!("not told: {answer}")).clone();
-    own.as_object_mut().unwrap().remove("part");
+    let mut own = all.iter().find(|s| s["id"] == part).unwrap_or_else(|| panic!("not told: {answer}")).clone();
+    // It is called as in the list of parts: by its id and its name.
+    let own_fields = own.as_object_mut().unwrap();
+    assert!(own_fields.remove("name").is_some_and(|name| name.as_str().is_some_and(|n| !n.is_empty())), "{answer}");
+    own_fields.remove("id");
     own
 }
 
@@ -99,5 +102,5 @@ fn a_house_grows_by_a_floor_that_is_made_higher() {
     assert_eq!(told(&grown, &roof), json!({"volume": 8_400_000_000_i64, "box": [-500, -500, 3100, 6500, 5500, 3300]}));
     let said = grown.to_string();
     assert!(said.contains("nothing binds it") && said.contains("Store"), "{said}");
-    assert!(grown["solids"].as_array().unwrap().iter().all(|s| s["part"] != *store), "{said}");
+    assert!(grown["solids"].as_array().unwrap().iter().all(|s| s["id"] != *store), "{said}");
 }

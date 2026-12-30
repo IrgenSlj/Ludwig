@@ -117,8 +117,8 @@ pub struct Proposal {
     pub verdicts: Vec<Verdict>,
     /// The edges it moves, and the parts and other sheets that follow.
     pub reach: Reach,
-    /// The solids it makes or changes, where an engine built them.
-    pub solids: Vec<Bulk>,
+    /// The solids it makes or changes, each with its name, where an engine built them.
+    pub solids: Vec<(String, Bulk)>,
     /// The layer its new marks go on, by name.
     pub layer: Option<String>,
     /// What the row says beside its edits: what of a file it could not read.
@@ -443,6 +443,8 @@ impl Pad {
         solids.retain(|s| new(s) || reach.parts.iter().any(|p| p.id == s.part));
         // An answer is kept short: Measure tells the surface.
         solids.iter_mut().for_each(|s| s.surface = None);
+        let named = |s: Bulk| (copy.part(&s.part).map_or_else(String::new, |p| p.def.name.clone()), s);
+        let solids = solids.into_iter().map(named).collect();
         let figure = edits.iter().any(|e| match e {
             Edit::AddSheet { id, .. } => copy.sheet(id).is_none_or(|s| !is_block(s)),
             _ => false,

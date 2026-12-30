@@ -213,7 +213,7 @@ pub(crate) fn inspected(pad: &Pad, query: Query<'_>, scope: &Scope, told: &mut T
     if let Some(since) = told.since(scope, book) {
         record["since"] = since;
     }
-    check_size(&record.to_string())?;
+    check_size(&record.to_string(), MAX_RECORD)?;
     told.knows(scope, book);
     Ok(record)
 }
@@ -278,7 +278,7 @@ pub(crate) fn measured(pad: &mut Pad, scope: &Scope, row: &str, args: &Value) ->
 /// The pad's own record of a proposal, as the port gives it.
 pub(crate) fn proposed(scope: &Scope, mut record: Value, summary: String) -> Result<Proposed, Refusal> {
     record["sheet"] = json!(scope.sheet);
-    check_size(&record.to_string())?;
+    check_size(&record.to_string(), InShort::MAX_BYTES)?;
     let id = record["proposal"].as_str().ok_or_else(|| refuse("bad_record", "a proposal without an id"))?.to_owned();
     Ok(Proposed {
         id,
@@ -290,16 +290,19 @@ pub(crate) fn proposed(scope: &Scope, mut record: Value, summary: String) -> Res
     })
 }
 
-fn check_size(text: &str) -> Result<(), Refusal> {
-    if text.len() > InShort::MAX_BYTES {
-        return Err(refuse("record_too_large", "the document record exceeds 16 KiB"));
+fn check_size(text: &str, most: usize) -> Result<(), Refusal> {
+    if text.len() > most {
+        return Err(refuse("record_too_large", format!("the document record exceeds {} KiB", most / 1024)));
     }
     Ok(())
 }
 
+/// The longest part of an answer: a page of a list (`ludwig_book::inspect`) and what stands beside it.
+const MAX_RECORD: usize = 32 * 1024;
+
 pub(crate) fn decode_record(record: &impl ToJson) -> Result<Value, Refusal> {
     let text = json::to_string(record);
-    check_size(&text)?;
+    check_size(&text, MAX_RECORD)?;
     serde_json::from_str(&text).map_err(|e| refuse("bad_record", e.to_string()))
 }
 
