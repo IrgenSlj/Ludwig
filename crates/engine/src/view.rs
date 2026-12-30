@@ -40,6 +40,9 @@ const FILM: f64 = 24.0;
 /// In perspective nothing nearer the eye than this share of its way to the middle is painted or picked.
 const NEAR: f64 = 0.01;
 
+/// On a walk, how far before the eye the middle of the view is, mm.
+const AHEAD: f64 = 3000.0;
+
 pub(crate) type Parts = [(PartId, Result<Placed, Refusal>)];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -316,6 +319,26 @@ impl View {
         (self.turn, self.tilt, self.perspective) = (at.turn, at.tilt, at.perspective);
         (self.lens, self.lean, self.format) = (at.lens, if at.upright { 0.0 } else { 1.0 }, at.format);
         self.px_per_mm = (self.picture()[1] / at.height).clamp(SCALES[0], SCALES[1]);
+    }
+
+    /// Where the eye of a kept view stands; a parallel one has none.
+    pub(crate) fn stood(at: &Stand) -> Option<DVec3> {
+        let mut view = Self::new(1.0, 1.0);
+        view.look_from(at);
+        // The scale of a screen has bounds, and an eye has none.
+        view.px_per_mm = view.picture()[1] / at.height;
+        view.eye()
+    }
+
+    /// Stands with its eye there, turned and tilted so, on a walk that looks as `look` does. The point it would turn about is
+    /// [`AHEAD`] of it, so it walks close by things and still sees them.
+    pub(crate) fn walks(&mut self, eye: DVec3, [turn, tilt]: [f64; 2], look: &Stand) {
+        let most = if look.upright { STEEPEST } else { 90.0 };
+        let (turn, tilt) = (turn.rem_euclid(360.0), tilt.clamp(-most, most));
+        self.look_from(&Stand { turn, tilt, height: AHEAD * FILM / look.lens, perspective: true, ..*look });
+        if let Some(away) = self.away() {
+            self.middle = eye - self.axes().out * away;
+        }
     }
 
     /// Where it looks from, as a sheet over it has it, and how many units of the sheet half the height of the screen is.
@@ -654,7 +677,7 @@ pub fn stands(placed: &Placed, at: &Stood) -> Corners {
 }
 
 /// Those of a solid's box, in its own coordinates.
-fn boxed(shape: &Shape) -> Corners {
+pub(crate) fn boxed(shape: &Shape) -> Corners {
     corners([shape.measures.min, shape.measures.max])
 }
 

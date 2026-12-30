@@ -22,6 +22,7 @@ pub mod sight;
 pub mod solids;
 pub mod trip;
 pub mod view;
+pub mod walk;
 mod window;
 
 pub use region::Refusal;

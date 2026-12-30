@@ -7,11 +7,12 @@ use ludwig_book::eye::Stand;
 use ludwig_geometry::DVec3;
 
 use crate::view::View;
+use crate::walk::Way;
 
-/// The share of a turn's time in which it gets going, and again in which it comes to rest.
+/// The share of a round's time in which it gets going, and again in which it comes to rest.
 const RAMP: f64 = 0.1;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Trip {
     To {
         from: Stand,
@@ -23,6 +24,8 @@ pub enum Trip {
         about: DVec3,
         right: f64,
     },
+    /// Along a line or through kept views.
+    Walk(Way),
 }
 
 impl Trip {
@@ -41,22 +44,23 @@ impl Trip {
             }
             Self::Round { from, about, right } => {
                 view.look_from(from);
-                let turn = right * if even { t } else { ramped(t) };
+                let turn = right * if even { t } else { ramped(t, RAMP) };
                 if turn % 360.0 != 0.0 {
                     view.turned_about(*about, turn, 0.0);
                 }
             }
+            Self::Walk(way) => way.put(view, if even { t } else { ramped(t, way.ramp()) }),
         }
     }
 }
 
 /// As fast all along but at the ends, where it gains and loses its speed evenly.
-fn ramped(t: f64) -> f64 {
-    let half = 0.5 / (1.0 - RAMP);
+fn ramped(t: f64, ramp: f64) -> f64 {
+    let half = 0.5 / (1.0 - ramp);
     match t {
-        t if t < RAMP => half * t * t / RAMP,
-        t if t > 1.0 - RAMP => 1.0 - half * (1.0 - t) * (1.0 - t) / RAMP,
-        t => half * (2.0 * t - RAMP),
+        t if t < ramp => half * t * t / ramp,
+        t if t > 1.0 - ramp => 1.0 - half * (1.0 - t) * (1.0 - t) / ramp,
+        t => half * (2.0 * t - ramp),
     }
 }
 

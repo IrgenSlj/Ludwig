@@ -18,4 +18,5 @@ mod sight;
 mod trip;
 mod turned;
 mod view;
+mod walk;
 mod window;
