@@ -12,6 +12,7 @@ use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
 use crate::transform::carried_item;
 use ludwig_book::edit::Edit;
 use ludwig_book::family::Fit;
+use ludwig_book::gone;
 use ludwig_book::group;
 use ludwig_book::json::{self, Fields, Value};
 use ludwig_book::layer::{Ink, LayerId};
@@ -61,6 +62,8 @@ pub(crate) const PLACE_BLOCK_COMMAND: Command = Command::new(
 
 const NOT_A_FIGURE: &str = "a block is made and placed on a figure, in model mm; on paper, Place view shows one";
 const NO_BLOCK: &str = "the book has no block to place here yet: Make block makes one from what is selected";
+const OF_SOLIDS: &str =
+    "solids are made of these lines and would go with them: copy the lines, then make the block of the copy";
 const NOTHING: &str = "select the lines, hatches or copies the block is made of";
 
 fn figure<'a>(cx: &Cx<'a>) -> Result<&'a Sheet, &'static str> {
@@ -130,10 +133,13 @@ fn make(cx: &mut Cx, items: &[ItemId], base: Point2, name: Option<String>) -> Re
     if let Some(id) = items.iter().find(|id| sheet.item(id).is_none_or(|i| i.meta.deleted)) {
         return Err(format!("{} is not on this sheet", id.0));
     }
-    let (goes, stays): (Vec<&Item>, Vec<&Item>) = (sheet.live().filter(picked))
+    // Without its outline a solid would go too, so what solids are made of stays with them.
+    let solid = |i: &&Item| gone::made_on(cx.book, cx.sheet).any(|p| p.def.drawn().any(|id| id.0 == i.meta.id));
+    let (makes, free): (Vec<&Item>, Vec<&Item>) = sheet.live().filter(picked).partition(solid);
+    let (goes, stays): (Vec<&Item>, Vec<&Item>) = (free.into_iter())
         .partition(|i| matches!(&i.body, Body::Path(_) | Body::Hatch(_)) || placed::onto(i).is_some());
     if goes.is_empty() {
-        return Err(NOTHING.into());
+        return Err(if makes.is_empty() { NOTHING } else { OF_SOLIDS }.into());
     }
     let name = named(cx, "Block", name)?;
     let (block, copy) = (SheetId(format!("sheet-{}", cx.ids.item(None).0)), cx.ids.item(Some(sheet)));
@@ -155,6 +161,9 @@ fn make(cx: &mut Cx, items: &[ItemId], base: Point2, name: Option<String>) -> Re
     }
     let moved = |c: &CurveRef| goes.iter().any(|i| i.meta.id == c.item.0).then(|| c.clone());
     edits.extend(again(cx, sheet, None, Some(&copy), moved));
+    if !makes.is_empty() {
+        cx.notes.push(format!("{} stays on the sheet: solids are made of it", makes.len()));
+    }
     if !stays.is_empty() {
         cx.notes.push(format!("{} stays on the sheet: a block holds lines, hatches and copies", stays.len()));
     }

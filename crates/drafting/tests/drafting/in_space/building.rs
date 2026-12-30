@@ -126,3 +126,18 @@ fn a_type_keeps_its_layer_until_that_layer_is_deleted() {
     assert_eq!(book.parts[3].def.about.layer.as_ref(), Some(&inside));
     assert_eq!(book.parts[3].def.about.material, book.part_types[0].def.material);
 }
+
+/// A type's size is for the next wall: one made thinner stays of its type, and the answer says that they differ.
+#[test]
+fn a_wall_made_thinner_says_that_it_is_not_as_its_type() {
+    let mut r = posts();
+    call(&mut r, "types", r#"{"base":[0,1000],"target":[4000,1000]}"#);
+    let of = part(&r, "Wall").def.outline.0.clone();
+    let notes = |r: &mut Rig, span: usize| {
+        let ask = format!(r#"{{"edges":[{{"item":"{of}","span":{span}}}],"by":-50}}"#);
+        let proposal = r.pad.call("move_edge", &json::parse(&ask).unwrap(), vec![]).unwrap();
+        proposal.notes.clone()
+    };
+    assert_eq!(notes(&mut r, 2), ["Wall is no longer 200 mm wide, as its type Wall is"]);
+    assert!(notes(&mut r, 1).is_empty(), "shorter, it is as wide as before");
+}

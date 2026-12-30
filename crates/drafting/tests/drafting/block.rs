@@ -184,3 +184,19 @@ fn what_a_block_cannot_do_is_said() {
     r.cmd(r#"{"do":"new_sheet","kind":"paper","name":"Page"}"#);
     assert!(call(&mut r, "place_block", r#"{"block":"Door","at":[0,0]}"#).unwrap_err().contains("Place view"));
 }
+
+/// A solid without its outline is gone, so a block leaves the lines that solids are made of where they are, and says so.
+#[test]
+fn a_block_takes_no_solid_away() {
+    let mut r = rig();
+    let free = ids(r.sheet()).join(r#"",""#);
+    call(&mut r, "rectangle", r#"{"corners":[[0,3000],[4000,3200]]}"#).unwrap();
+    let outline = r.sheet().live().last().unwrap().meta.id.clone();
+    call(&mut r, "extrude", &format!(r#"{{"outline":"{outline}","depth":2700}}"#)).unwrap();
+    let why = call(&mut r, "make_block", &format!(r#"{{"items":["{outline}"],"base":[0,3000]}}"#)).unwrap_err();
+    assert!(why.contains("solids are made of these lines"), "{why}");
+    let notes = call(&mut r, "make_block", &format!(r#"{{"items":["{free}","{outline}"],"base":[1000,0]}}"#)).unwrap();
+    assert!(notes.iter().any(|n| n == "1 stays on the sheet: solids are made of it"), "{notes:?}");
+    assert!(!r.pad.book().parts[0].meta.deleted);
+    assert_eq!(block(&r).live().count(), 2);
+}

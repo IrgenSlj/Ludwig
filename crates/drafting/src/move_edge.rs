@@ -9,9 +9,10 @@ use crate::look::{Look, find_edge};
 use crate::refs::{CurveRef, TOL};
 use crate::steps::{Found, Heard, Steps, Takes, hand, unused};
 use ludwig_book::edit::Edit;
-use ludwig_book::family::why;
+use ludwig_book::family::{mm, why};
 use ludwig_book::json::{self, Fields, Value};
 use ludwig_book::model::{self, Body, Item, ItemId, Sheet, SheetId};
+use ludwig_book::types::Size;
 use ludwig_book::{paint, placed};
 use ludwig_ops::table::ludwig;
 use ludwig_plane::curve::Curve;
@@ -121,7 +122,36 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         let (what, span) = why(fault);
         format!("edge {}: {what}", source.body.names.name(span))
     })?;
+    let notes = other_width(cx, &source, &path);
+    cx.notes.extend(notes);
     Ok(vec![source.edit(path)])
+}
+
+/// The solids whose type gives them a width that this outline had and no longer has. A type's size is for the next one
+/// drawn, so the solid stays of its type and the answer says that it differs.
+fn other_width(cx: &Cx, source: &Source, now: &Path) -> Vec<String> {
+    let id = &source.item.meta.id;
+    let made = cx.book.parts.iter().filter(|p| !p.meta.deleted && p.def.outline.0 == *id);
+    let typed = made.filter_map(|p| Some((p, &cx.book.part_type(p.def.about.part_type.as_ref()?)?.def)));
+    let differs = typed.filter_map(|(p, of)| {
+        let wide = match of.size {
+            Size::Wall { thickness, .. } => thickness,
+            Size::Beam { width, .. } => width,
+            _ => return None,
+        };
+        let had = |path: &Path| {
+            (0..path.curves().len()).any(|k| across(path, k).is_some_and(|w| (w - wide).abs() <= TOL.mm()))
+        };
+        (had(&source.path) && !had(now))
+            .then(|| format!("{} is no longer {} mm wide, as its type {} is", p.def.name, mm(wide), of.name))
+    });
+    differs.collect()
+}
+
+/// How far the edge opposite this one lies from it.
+fn across(path: &Path, span: usize) -> Option<f64> {
+    let (a, b) = (&path.curves()[span], &path.curves()[edge::opposite(path, span)?]);
+    Some((b.at(0.0) - a.at(0.0)).cross(a.tangent(0.0).vec()).abs())
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {

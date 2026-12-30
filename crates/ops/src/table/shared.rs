@@ -93,7 +93,9 @@ pub static UNDO: C =
     C::new("undo", "Undo", F::Document, T::File, L::Instant).alias("U").keys(&[Key::primary("z"), Key::canvas("u")]);
 pub static REDO: C =
     C::new("redo", "Redo", F::Document, T::File, L::Instant).keys(&[Key::primary_shift("z"), Key::primary("y")]);
-pub static SAVE: C = C::new("save", "Save", F::Document, T::File, L::Instant).keys(&[Key::primary("s")]);
+pub static SAVE: C = C::new("save", "Save", F::Document, T::File, L::Instant)
+    .words("keep store write file project backup")
+    .keys(&[Key::primary("s")]);
 pub static OPEN: C = C::new("open", "Open", F::Document, T::File, L::Instant).keys(&[Key::primary("o")]);
 pub static IMPORT: C = C::new("import", "Import", F::Document, T::File, L::Operator).alias("IM");
 pub static EXPORT: C = C::new("export", "Export", F::Document, T::File, L::Instant)
