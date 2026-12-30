@@ -62,12 +62,13 @@ pub static ORBIT: C = C::new("orbit", "Orbit", F::View, T::Look, L::Instant)
     .alias("O")
     .keys(&[Key::canvas("o")])
     .words("turn rotate view look around");
-/// Keeps a view of the solids by its name, or switches what the section, elevation or floor plan in hand shows. By hand it is
-/// in the list of views, and no key.
-pub static VIEW: C = C::new("view", "View", F::View, T::Look, L::Instant)
+/// Keeps a view of the solids by its name, as a scene, or switches what the section, elevation or floor plan in hand shows. By
+/// hand it opens the window of the scenes.
+pub static VIEW: C = C::new("view", "Scenes", F::View, T::Look, L::Instant)
     .alias("V")
+    .keys(&[Key::primary("6")])
     .needs(Needs::WRITE)
-    .words("camera perspective 3d look hidden beyond saved");
+    .words("view camera perspective 3d look hidden beyond saved show");
 pub static WORK_PLANE: C = C::new("work_plane", "Work plane", F::View, T::Make, L::Operator)
     .alias("WP")
     .keys(&[Key::canvas("w")])

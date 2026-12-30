@@ -21,7 +21,7 @@ export class Materials {
     document.body.append(this.key, this.el);
     this.frame = new PanelFrame(side, this.el, {
       id: 'materials', name: 'Materials', sign: keyIcon('materials'), key: this.key, toggle: () => this.toggle(),
-      at: () => 3, // over the one that chooses
+      at: () => 4, // over the one of the scenes
     });
     holds(this);
     this.says = h('span', { class: 'f-about', role: 'status' });

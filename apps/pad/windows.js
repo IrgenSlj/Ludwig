@@ -593,6 +593,7 @@ export class Windows {
   keep() {
     this.save();
     this.keys.render();
+    this.told?.();
   }
 
   save() {

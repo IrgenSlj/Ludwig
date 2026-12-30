@@ -89,10 +89,11 @@ fn instants() -> impl Iterator<Item = &'static Instant> {
 type Bare = fn(&mut Pad) -> Result<(), PadError>;
 
 /// The rows that a panel has a key for too, or a window, run by their name.
-static BARE: [(&CommandSpec, Bare); 3] = [
+static BARE: [(&CommandSpec, Bare); 4] = [
     (&l::MATERIAL, Pad::show_materials),
     (&l::NEW_FIGURE, |p| p.new_figure(String::new())),
     (&l::NEW_SHEET, |p| p.new_sheet(SheetKind::Paper, String::new())),
+    (&l::VIEW, Pad::show_scenes),
 ];
 
 /// Every command a session with `catalogue` hosts: its rail's and those it runs at once. Variants share their

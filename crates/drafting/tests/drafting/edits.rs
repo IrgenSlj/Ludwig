@@ -19,11 +19,12 @@ enum Hand {
     Layers(&'static str),
     Family(&'static str),
     Views(&'static str),
+    Scenes(&'static str),
     Materials(&'static str),
     /// Nowhere yet; the row of the plan that brings it.
     Not(&'static str),
 }
-use Hand::{Drawings, Family, Layers, Materials, Not, Run, Sheet, Views};
+use Hand::{Drawings, Family, Layers, Materials, Not, Run, Scenes, Sheet, Views};
 
 macro_rules! page {
     ($file:literal) => {
@@ -73,10 +74,10 @@ const WAYS: &[(&str, Hand, &str)] = &[
     ("AddPrint", Sheet("id: 'print_look'"), "print_look"),
     ("SetPrint", Sheet("set({ rest: value })"), "print_look"),
     ("DeletePrint", Sheet("set({ look, remove: true })"), "print_look"),
-    ("AddEye", Views("stand: windows.solids.stands()"), "view"),
-    ("SetEye", Views("windows.row({ kept: name, name: to })"), "view"),
-    ("DeleteEye", Views("windows.row({ kept: name, remove: true })"), "view"),
-    ("MoveEye", Not("4.4: with the list of scenes"), "view"),
+    ("AddEye", Scenes("stand: solids.stands()"), "view"),
+    ("SetEye", Scenes("row({ kept: name, name: to })"), "view"),
+    ("DeleteEye", Scenes("row({ kept: name, remove: true })"), "view"),
+    ("MoveEye", Scenes("row({ kept: name, nth })"), "view"),
     ("AddMaterial", Materials("this.row('material', { material: name })"), "material"),
     ("SetMaterial", Materials("set({ colour: e.target.value })"), "material"),
     ("DeleteMaterial", Materials("set({ remove: true })"), "material"),
@@ -120,6 +121,7 @@ fn every_kind_of_edit_is_made_by_hand_and_by_a_program() {
             Layers(words) => page(page!("layerlist.js"), words) || page(page!("layersettings.js"), words),
             Family(words) => page(page!("family.js"), words),
             Views(words) => page(page!("viewkey.js"), words),
+            Scenes(words) => page(page!("scenes.js"), words),
             Materials(words) => page(page!("materials.js"), words),
             Not(plan) => !plan.is_empty(),
         };

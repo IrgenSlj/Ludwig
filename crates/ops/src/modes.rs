@@ -426,6 +426,7 @@ pub static SOLID: Profile = Profile {
         &l::PUT_ON_LAYER,
         &l::SHOW_LAYERS,
         &l::PROPERTIES,
+        &l::VIEW,
         &l::MATERIAL,
         &l::ORTHO,
         &l::POLAR,

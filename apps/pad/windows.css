@@ -62,12 +62,13 @@ body.presenting #play{display:none}
 .key.mark{width:var(--key-mark);height:var(--key-mark)}
 .key.mark svg{width:80%;height:80%}
 /* The keys at the bottom right, one over the other, and the windows beside them (panelframe.js, frames.js says where). */
-:is(#line-key,#ai-key,#choose-key,#materials-key,#props-key,#assist-key){--key-small:var(--window-row);--n:0;position:fixed;right:var(--window-edge);bottom:calc(var(--window-edge) + var(--n)*(var(--window-row) + var(--window-gap)));z-index:2}
+:is(#line-key,#ai-key,#choose-key,#scenes-key,#materials-key,#props-key,#assist-key){--key-small:var(--window-row);--n:0;position:fixed;right:var(--window-edge);bottom:calc(var(--window-edge) + var(--n)*(var(--window-row) + var(--window-gap)));z-index:2}
 #ai-key{--n:1}
 #choose-key{--n:2}
-#materials-key{--n:3}
-#props-key{--n:4}
-#assist-key{--n:5}
+#scenes-key{--n:3}
+#materials-key{--n:4}
+#props-key{--n:5}
+#assist-key{--n:6}
 #assist .snaps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
 #assist .snaps button{display:flex;align-items:center;gap:4px;padding:3px 1px;font-size:11px}
 #assist .snaps svg{flex:none;stroke:currentColor;fill:none;stroke-width:1.5}
@@ -333,14 +334,23 @@ body:has(#column.on) #bar{visibility:hidden}
 #sift.two .f-rows>:not(.note){flex:1 1 0;min-width:0}
 #sift.two .values{border:0;margin:0;padding:0}
 /* The materials (materials.js): a patch of each, its name and how many solids are of it. */
-#materials .one{display:flex;align-items:center;gap:8px;flex:1;min-width:0;width:100%;height:30px;text-align:left}
-#materials .one span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#materials .one b{font-weight:inherit;font-variant-numeric:tabular-nums}
-#materials .both{display:flex;align-items:center;gap:2px}
+:is(#materials,#scenes) .one{display:flex;align-items:center;gap:8px;flex:1;min-width:0;width:100%;height:30px;text-align:left}
+:is(#materials,#scenes) .one span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:is(#materials,#scenes) .one b{font-weight:inherit;font-variant-numeric:tabular-nums}
+:is(#materials,#scenes) .both{display:flex;align-items:center;gap:2px}
 #materials .patch{flex:none;position:relative;overflow:hidden;width:20px;height:20px;border-radius:4px;background:repeating-conic-gradient(#fff 0 25%,#b9bcc2 0 50%) 0 0/10px 10px;box-shadow:inset 0 0 0 1px rgba(30,32,38,.22)}
 #materials .patch::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--c);opacity:calc(1 - var(--clear));box-shadow:inherit}
-#materials .change{display:flex;flex-direction:column;gap:4px;padding:2px 0 8px 28px}
+:is(#materials,#scenes) .change{display:flex;flex-direction:column;gap:4px;padding:2px 0 8px 28px}
 #materials input[type=color]{margin-left:8px;width:44px;height:26px;padding:2px}
+/* The scenes (scenes.js): a small picture of each, its place in the show and its name. */
+#scenes .one{position:relative;height:50px;padding-left:3px;touch-action:manipulation}
+#scenes [data-is]+[data-is]{margin-top:4px}
+#scenes .one b{position:absolute;left:10px;bottom:5px;padding:0 3px;border-radius:3px;font-size:11px;line-height:14px;color:#1c1b19;background:rgba(255,255,255,.8)}
+#scenes .one:not(:has(canvas)) b{position:static}
+#scenes canvas{flex:none;width:64px;height:44px;border-radius:4px;background:var(--pad-paper,#fff)}
+#scenes .held{opacity:.6}
+#scenes .lands{box-shadow:0 2px 0 var(--pad-focus)}
+#scenes .lands.above{box-shadow:0 -2px 0 var(--pad-focus)}
 /* The grid (gridwindow.js): a row for a line, or for those that stand equally far apart; the floors; the look. */
 #grid :is(.tabs,.f-rows>.row){margin:0 -6px}
 #grid .f-rows>.row .label{padding-left:6px}

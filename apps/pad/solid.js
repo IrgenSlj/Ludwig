@@ -317,6 +317,7 @@ export class Solids {
     for (const v of this.views) this.stand(v);
     this.tell(true);
     if (names) this.named();
+    this.followed?.();
   }
 
   /** Moves a view and reads what to paint it with. */
@@ -350,6 +351,7 @@ export class Solids {
     // Until there is a solid there is nothing to bring into sight: it is looked at again then.
     const at = this.rows.some((r) => r.places?.length) && (v.kept ?? v.place);
     const eye = at !== v.stood && v.kept !== undefined;
+    if (v.kept !== undefined) v.scene = v.kept; // the one it came from, once it is moved
     if (eye) this.view(v, MOVE.KEPT, this.names.indexOf(v.kept));
     this.wear(v, !eye);
     if (at === v.stood) return this.view(v, MOVE.PAN);
@@ -416,6 +418,7 @@ export class Solids {
     delete v.kept;
     delete v.place;
     delete v.turned;
+    delete v.scene;
     v[typeof at === 'string' ? 'kept' : 'place'] = at;
     const seen = v.stood !== null && v.stood !== undefined && v.by === this.x; // else there is nothing to set out from
     v.stood = null;
@@ -573,7 +576,7 @@ export class Solids {
     this.grid?.draw(this.views);
   }
 
-  /** Paints the solids small into `canvas`, seen from a place in a dress, at the next frame: first where they were not yet so. */
+  /** Paints the solids small into `canvas`, seen from a place in a dress or as the scene of a name, at the next frame: first where they were not yet so. */
   portrait(canvas, place, dress) {
     const [w, h] = PORTRAIT;
     Object.assign(canvas, { width: w, height: h });
@@ -594,11 +597,14 @@ export class Solids {
     const [w, h] = PORTRAIT;
     const v = { n: SPARE, box: [0, 0, w / dpr, h / dpr] };
     for (const [canvas, known, place, dress] of sitters) {
+      const scene = typeof place === 'string';
+      if (scene && !this.names.includes(place)) continue;
       v.dress = dress;
       this.x.solid_look(v.n);
-      this.wear(v);
       this.view(v, MOVE.RESIZE, ...v.box.slice(2));
-      this.view(v, MOVE.STAND, place);
+      if (scene) this.view(v, MOVE.KEPT, this.names.indexOf(place));
+      this.wear(v, !scene);
+      scene ? this.view(v, MOVE.PAN) : this.view(v, MOVE.STAND, place);
       this.brush.clear();
       this.brush.view(v, Object.create(this, { grid: { value: null } })); // nothing of the grid stands out in it
       const done = Object.assign(document.createElement('canvas'), { width: w, height: h });

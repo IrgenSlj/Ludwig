@@ -29,6 +29,7 @@ import { CommandLine } from './line.js';
 import { Frames } from './frames.js';
 import { FileWindow } from './file.js';
 import { ScaleBar } from './scalebar.js';
+import { Scenes } from './scenes.js';
 import { Settings } from './settings.js';
 import { Calibrate } from './calibrate.js';
 import { Writer } from './writer.js';
@@ -112,6 +113,7 @@ export class Chrome {
     this.properties = new Properties(side, send, (...asked) => pad.chosen(...asked), on.solids, () => this.el.toastBox.textContent);
     this.assist = new Assist(side, send);
     this.materials = new Materials(side, send, on.solids, () => this.properties.alone);
+    this.scenes = new Scenes(side, send, on.views);
     this.sift = new Sift(side, send);
     this.grid = new GridWindow(side, send, (which) => pad.grid(which), () => this.el.toastBox.textContent);
     this.lists = new Lists(side, send, { held: () => pad.onLayers(), grid: () => this.grid.toggle(), draw: on.draw, over: on.over, behind: on.behind, screen });
@@ -132,7 +134,7 @@ export class Chrome {
     const file = key(true, { title, 'aria-label': title, 'aria-haspopup': 'dialog' });
     file.classList.add('mark');
     file.innerHTML = document.getElementById('mark').innerHTML;
-    this.full = new Full(file, this.send, (t) => this.toast(t));
+    this.full = new Full(file, this.send, (t) => this.toast(t), () => this.scenes.names?.length);
     file.onclick = () => this.full.took() || this.file.toggle(file);
     this.el.rail.prepend(file, Object.assign(document.createElement('span'), { className: 'gap' }));
   }
@@ -200,6 +202,7 @@ export class Chrome {
     this.sift.render(s);
     this.assist.render(s);
     this.materials.render(s);
+    this.scenes.render(s);
     this.fits.render(s);
     this.ask.render(s);
     this.calibrate.render(s);

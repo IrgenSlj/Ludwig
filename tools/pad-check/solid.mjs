@@ -94,7 +94,7 @@ try {
   const whole = () => ['solid', 'pad'].map((id) => document.getElementById(id)).map((e) => [e.clientWidth, e.clientHeight].join());
   check((await on(tab, whole)).join(' ') === '1200,800 1200,800', '3D: it has the whole window, and the drawing keeps its size behind it');
   const shown = await on(tab, inSight);
-  const stray = shown.filter((n) => !/^(File|Undo|Redo|Zoom|Sketch|2D|3D|solid|line-key|ai-key|choose-key|materials-key|assist-key|props-key|layers-key|Top|Front|Side|Perspective|Select: Select|Draw: Bar|Transform: Move|Edit: Union|Tools: Work plane|More: Place block)/.test(n));
+  const stray = shown.filter((n) => !/^(File|Undo|Redo|Zoom|Sketch|2D|3D|solid|line-key|ai-key|choose-key|scenes-key|materials-key|assist-key|props-key|layers-key|Top|Front|Side|Perspective|Select: Select|Draw: Bar|Transform: Move|Edit: Union|Tools: Work plane|More: Place block)/.test(n));
   check(!stray.length && shown.length >= 5, `3D: only what works there is in sight: ${shown}`);
   await go(tab, 'design');
   check((await on(tab, place2d)) === flat, '3D: the drawing is where it was');
@@ -172,8 +172,8 @@ try {
   check((await on(tab, eye)) !== street, '3D: a place is looked from after it');
   await tab.click(...(await on(tab, middle, '#views [aria-label=Kept] button')));
   check((await on(tab, eye)) === street, '3D: the kept view is looked from again, exactly');
-  await until(tab, () => document.querySelectorAll('#views [aria-label=Kept] .does').length, (n) => n === 2, '3D: the one in sight can be renamed and removed');
-  await tab.click(...(await on(tab, middle, '#views [aria-label=Kept] .does:nth-of-type(3)')));
+  // Its name and its place are changed in the window of the scenes (scenes.mjs); the menu goes along.
+  await on(tab, () => window.pad.windows.row({ kept: 'Street', remove: true }));
   await until(tab, keptNames, (n) => n === '', '3D: a kept view is removed');
   await tab.click(...(await on(tab, middle, '[title^=Undo]')));
   await list(tab);

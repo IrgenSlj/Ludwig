@@ -1,10 +1,11 @@
 // The view key (W3b, V133): at the top right of each part of the window, the name of the view it shows. A tap opens the menu
 // of that view (design system, `ViewMenu`): how the window is split, what the solids look like and from where they are seen, as
-// small pictures of the person's own model, and the project's drawings by their kinds; at its foot the views a person kept. Two taps give
+// small pictures of the person's own model, and the project's drawings by their kinds; at its foot the scenes. Two taps give
 // the part the whole window, and two more bring back the set-up before.
 
-import { h, esc, joined, rename, word } from './dom.js';
+import { h, esc, joined, word } from './dom.js';
 import { Hanging, pictured } from './hanging.js';
+import { askName, keepScene } from './scenes.js';
 import { DISPLAY } from './screen.js';
 import { PLACES, SHAPES, drawings, flat, inSpace } from './setup.js';
 import { ViewSets, picture } from './viewsets.js';
@@ -271,47 +272,16 @@ export class ViewKeys {
     });
   }
 
-  /** The views a person kept, with rename and remove for the one in sight, and the key that keeps one. */
+  /** The scenes by name, and the key that keeps the view as one; the rest of them is in their window (scenes.js). */
   foot(seen) {
     const { at, windows } = this;
     const { solids } = windows;
     const names = solids.on ? solids.names : this.kept;
     const kept = h('div', { role: 'group', 'aria-label': 'Kept', class: 'kept' });
-    for (const name of names) {
-      const own = key(name, () => windows.show(at, { kept: name }), { 'aria-pressed': String(at.kept === name), title: name });
-      kept.append(own);
-      if (at.kept !== name) continue;
-      const again = (to) => {
-        if (!windows.row({ kept: name, name: to })) return;
-        for (const p of [...windows.now.parts, ...(windows.last?.parts ?? [])]) if (p.kept === name) p.kept = p.stood = to;
-        windows.keep();
-      };
-      kept.append(
-        key('Rename', () => rename(own, name, 'Name of the view', again, () => this.menu.fill()), { class: 'does' }),
-        key('Remove', () => windows.row({ kept: name, remove: true }), { class: 'does' }),
-      );
-    }
-    const keep = seen && h('button', { class: 'does keep', title: 'Keep this view by a name', onclick: () => this.keep(names) }, `Keep this<span class="wide"> view</span>`);
+    kept.append(...names.map((name) => key(name, () => windows.show(at, { kept: name }), { 'aria-pressed': String(at.kept === name), title: name })));
+    const as = (name) => keepScene(windows, at, name) && windows.keep();
+    const asks = (e) => askName(e.currentTarget, names, as, () => this.menu.fill());
+    const keep = seen && h('button', { class: 'does keep', title: 'Keep this view as a scene', onclick: asks }, `Keep this<span class="wide"> view</span>`);
     return [kept, keep, h('span', { class: 'gap' }), seen && this.figures('wide')];
-  }
-
-  /** Asks for a name, a free one already typed, and keeps the view as it stands. */
-  keep(names) {
-    const { at, windows } = this;
-    let n = 1;
-    while (names.some((name) => name.toLowerCase() === `view ${n}`)) n++;
-    windows.solids.eye = at;
-    const as = (name) => {
-      const without = (windows.solids.camera(at)?.without ?? []).map((id) => windows.s.layers?.list.find((l) => l.id === id)?.name).filter(Boolean);
-      if (!windows.row({ kept: name, stand: windows.solids.stands(), dress: at.dress, ...(without.length && { without }) })) return;
-      delete at.place;
-      at.kept = at.stood = name;
-      windows.keep();
-    };
-    const { foot } = this.menu;
-    rename(foot.querySelector('.keep'), '', 'Name of the view', as, () => this.menu.fill());
-    const input = foot.querySelector('input');
-    input.value = `View ${n}`;
-    input.select();
   }
 }

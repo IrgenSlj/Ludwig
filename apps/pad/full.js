@@ -7,10 +7,9 @@
 import { HOLD_MS } from './keys.js';
 
 export class Full {
-  /** `mark` is the file key; `send(cmd)` runs a pad command; `toast(text)` says something briefly. */
-  constructor(mark, send, toast) {
-    this.send = send;
-    this.toast = toast;
+  /** `mark` is the file key; `send(cmd)` runs a pad command; `toast(text)` says something briefly; `scenes()`: there are some to go through. */
+  constructor(mark, send, toast, scenes) {
+    Object.assign(this, { send, toast, scenes });
     this.full = false; // both as the pad last said
     this.presenting = false;
     this.mine = false; // the browser's full screen is ours to leave
@@ -74,7 +73,7 @@ export class Full {
     document.body.classList.toggle('presenting', s.presenting);
     if (s.presenting && !hid) {
       document.activeElement?.blur?.(); // a hidden key keeps no focus: the keyboard reaches the sheet
-      if (!this.told) this.toast('Presenting: Esc, Shift F or three taps where the mark was bring the keys back');
+      if (!this.told) this.toast(`Presenting: ${this.scenes() ? 'the arrow keys go through the scenes; ' : ''}Esc, Shift F or three taps where the mark was bring the keys back`);
       this.told = true;
     }
     if (s.full || s.presenting) {

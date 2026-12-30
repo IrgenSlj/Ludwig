@@ -264,7 +264,7 @@ async function main() {
     return cutOut(seen, box, seen.width / canvas.clientWidth);
   };
   const chrome = new Chrome(document, send, pad, canvas, screen, plot, {
-    solids: () => Boolean(solids?.on), act, steer, files, fx, beyond: () => changed(), step: () => solids.step(), built: () => solids.built(), pictures: painter.pictures, book: program ? null : STORE, shown: SHOWN && !SHOWN.given ? SHOWN : shown.show, beside: program && shown.beside, view, draw: (sheet) => windows.draw(sheet), over: () => windows.solid && windows.sketch(true), behind: keepBehind, sized: () => Boolean(solids?.near), slot: STORE,
+    solids: () => Boolean(solids?.on), views: () => windows, act, steer, files, fx, beyond: () => changed(), step: () => solids.step(), built: () => solids.built(), pictures: painter.pictures, book: program ? null : STORE, shown: SHOWN && !SHOWN.given ? SHOWN : shown.show, beside: program && shown.beside, view, draw: (sheet) => windows.draw(sheet), over: () => windows.solid && windows.sketch(true), behind: keepBehind, sized: () => Boolean(solids?.near), slot: STORE,
   });
 
   solids = new Solids(document, {
@@ -275,6 +275,8 @@ async function main() {
   solids.sight.confirms = (place) => chrome.confirm.has({ place });
   windows = new Windows(document, { pad, painter, solids, send, fx, row, apart: APART, lines: (lines) => chrome.grid.lit(lines) });
   chrome.grid.points = (...at) => windows.litBy(...at);
+  windows.told = () => chrome.scenes.fill();
+  solids.followed = () => chrome.scenes.came();
 
   /** The project's steps, played on an empty drawing: 3D above the figure drawn on, or 3D alone in a narrow window. */
   async function build(left) {
@@ -444,6 +446,7 @@ async function main() {
     if (at.closest(TYPED) && !passed) return;
     const onSheet = passed || !at.closest('button, label, select, input');
     const k = chord(e);
+    if (chrome.scenes.steps(k)) return e.preventDefault();
     const way = { arrowright: [1, 0], arrowleft: [-1, 0], arrowup: [0, 1], arrowdown: [0, -1] }[k];
     if (way && onSheet && !passed && !e.altKey && pad.chrome().status.grid_lines?.length) return e.preventDefault(), send({ do: 'arrow', way });
     if (!passed && !at.closest('select') && chrome.line.takes(e, onSheet)) return;

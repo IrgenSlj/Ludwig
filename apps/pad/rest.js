@@ -20,7 +20,7 @@ const GROUPS = {
   tools: () => document.querySelectorAll('#tools > *'),
   values: () => document.querySelectorAll('#values > *'),
   foot: () => document.querySelectorAll('#foot > *'),
-  line: () => document.querySelectorAll('#line-key, #ai-key:not(.waits), #choose-key, #materials-key, #props-key, #assist-key'), // a corner of its own
+  line: () => document.querySelectorAll('#line-key, #ai-key:not(.waits), #choose-key, #scenes-key, #materials-key, #props-key, #assist-key'), // a corner of its own
 };
 const OTHERS = ['modes', 'tools', 'values', 'foot', 'line'];
 const OPEN_MS = 900; // the file key alone, then each group this long after the one before:

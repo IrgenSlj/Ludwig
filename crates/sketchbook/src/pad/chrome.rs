@@ -320,6 +320,8 @@ pub struct Chrome {
     pub properties: bool,
     /// The window that chooses by what things are; `None` while it is shut.
     pub choose: Option<ChooseView>,
+    /// The names of the scenes, in order, for their window; `None` while it is shut.
+    pub scenes: Option<Vec<String>>,
     /// The window of the materials; `None` while it is shut.
     pub materials: Option<MaterialsView>,
     /// What helps the hand to be exact, and its window.
@@ -497,6 +499,7 @@ impl ToJson for Chrome {
             .field("ai", &self.ai)
             .field("properties", &self.properties)
             .field_if(self.choose.is_some(), "choose", &self.choose)
+            .field_if(self.scenes.is_some(), "scenes", &self.scenes)
             .field_if(self.materials.is_some(), "materials", &self.materials)
             .field("assist", &self.assist)
             .field_if(!self.looked.is_empty(), "looked", &self.looked)
@@ -740,6 +743,7 @@ impl Pad {
             ai: self.ai_view(),
             properties: self.properties,
             choose: self.choose_view(),
+            scenes: self.scenes_view(),
             materials: self.materials_view(),
             assist: self.assist_view(),
             looked: self.looked(),

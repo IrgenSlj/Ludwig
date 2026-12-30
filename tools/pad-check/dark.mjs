@@ -5,7 +5,7 @@ import { check } from './common.mjs';
 import { on, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
-const KEYS = ':is(#rail, #foot) .key:not(.mark, .swatch, .outline, [aria-pressed=true], :disabled), #line-key, #ai-key, #choose-key, #materials-key, #props-key:not(:disabled)';
+const KEYS = ':is(#rail, #foot) .key:not(.mark, .swatch, .outline, [aria-pressed=true], :disabled), #line-key, #ai-key, #choose-key, #scenes-key, #materials-key, #props-key:not(:disabled)';
 /** Where each key at rest stands, by its name. */
 const keys = (selector) => [...document.querySelectorAll(selector)].filter((k) => k.checkVisibility() && getComputedStyle(k).opacity === '1').map((k) => {
   const { x, y, width, height } = k.getBoundingClientRect();

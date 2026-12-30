@@ -31,7 +31,7 @@ const PARTS = [
   'play', 'beside', 'agent', 'back', 'ai', 'talks', 'program', 'stopped', 'solid', 'section', 'elevation', 'floor-plan', 'list', 'construction', 'pointed', 'pieces', 'curves',
   'shapes', 'stretch', 'touch', 'label', 'title', 'import', 'mies', 'file', 'model', 'layers', 'prints', 'blocks', 'families',
   'present', 'start', 'windows', 'modes', 'still', 'combine', 'collage', 'press', 'laser', 'light', 'typewriter',
-  'notes', 'colours', 'ask', 'about', 'props', 'sift', 'materials', 'assist', 'fits', 'looks', 'camera', 'clash', 'lost', 'grid', 'grid-names', 'grid-space', 'revolve', 'bar', 'finish', 'open', 'line', 'frames', 'shortcuts', 'wheel', 'live',
+  'notes', 'colours', 'ask', 'about', 'props', 'sift', 'materials', 'assist', 'fits', 'looks', 'camera', 'scenes', 'clash', 'lost', 'grid', 'grid-names', 'grid-space', 'revolve', 'bar', 'finish', 'open', 'line', 'frames', 'shortcuts', 'wheel', 'live',
   'move-solid', 'in-space', 'measure', 'issue', 'work-plane', 'pointer', 'names', 'soft', 'picture', 'over3d', 'follows', 'dark', 'behind', 'scale-bar', 'mouse', 'loads',
 ];
 // Start the long house playback first. The house's opening, which is timed, and the large book in the database come alone at the end.

@@ -135,6 +135,26 @@ fn a_name_that_is_not_kept_is_said_with_those_that_are() {
     assert!(taken.contains("another kept view has that name"), "{taken}");
 }
 
+/// Its key opens the window of the scenes where there is 3D, which has their names in order.
+#[test]
+fn its_key_opens_the_window_of_the_scenes() {
+    let mut r = framed();
+    for name in ["A", "B"] {
+        call(&mut r, &format!(r#"{{"kept":"{name}","nth":1,{STAND}}}"#));
+    }
+    r.cmd(r#"{"do":"program","program":"ludwig"}"#);
+    for (mode, there) in [("sketch", false), ("design", true), ("3d", true)] {
+        r.cmd(&format!(r#"{{"do":"mode","mode":"{mode}"}}"#));
+        assert!(!there || r.pad.chrome().keys.iter().any(|k| k.chord == "primary+6" && k.id == "view"), "{mode}");
+        r.cmd(r#"{"do":"run","id":"view"}"#);
+        assert_eq!(r.pad.chrome().scenes, there.then(|| vec!["B".into(), "A".into()]), "{mode}");
+        if there {
+            r.cmd(r#"{"do":"run","id":"view"}"#);
+        }
+        assert_eq!(r.pad.chrome().scenes, None);
+    }
+}
+
 /// By hand in 3D: the key sends the row, and one undo takes it back.
 #[test]
 fn by_hand_a_view_is_kept_in_3d_and_undone() {

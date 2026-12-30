@@ -7,11 +7,12 @@ use std::path::{Path, PathBuf};
 
 /// The rows that the session names beside a drafting module, in order, each with the reason. A new one is a command that has
 /// begun to spread.
-const TWICE: [(&str, &str); 8] = [
+const TWICE: [(&str, &str); 9] = [
     ("ludwig::MATERIAL", "typed, it opens the window of the materials as its key does"),
     ("ludwig::MOVE", "Enter, an arrow key or a drag on a chosen line of the grid begins it"),
     ("ludwig::NEW_FIGURE", "typed, it runs as its key in the sheets does"),
     ("ludwig::NEW_SHEET", "typed, it runs as its key in the sheets does"),
+    ("ludwig::VIEW", "typed, it opens the window of the scenes as its key does"),
     ("shared::DIMENSION", "the pad has a dimension of its own"),
     ("shared::HATCH", "the pad has a hatch of its own"),
     ("shared::LINE", "the pad has a line of its own"),

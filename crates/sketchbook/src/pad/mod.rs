@@ -72,6 +72,7 @@ mod play;
 mod prefs;
 mod prints;
 mod record;
+mod scenes;
 mod settings;
 mod sheets;
 mod sight;
@@ -252,6 +253,8 @@ pub struct Pad {
     properties: bool,
     /// The window that chooses by what things are.
     choosing: choose::Choosing,
+    /// The window of the scenes is open.
+    scenes: bool,
     /// The window of the materials is open.
     materials: bool,
     /// The material whose solids are lit, by its id.
@@ -358,6 +361,7 @@ impl Pad {
             asking: None,
             properties: false,
             choosing: Default::default(),
+            scenes: false,
             materials: false,
             lit_material: None,
             assist: Default::default(),
