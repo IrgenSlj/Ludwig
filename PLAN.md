@@ -38,7 +38,6 @@ typing comes before any new one (V398). What waits for their hand or eye is one 
 
 | Round | Steps | Why here |
 |---|---|---|
-| G1 | 6.2 of round J | Roofs: they change the saved file, so they are a round of their own |
 | G2 | 4.2, 4.11, 4.7 | Light: a shadow draws every part once more, which is cheap since all places go in a few calls |
 | H1 | 2.2 to 2.6 | Aids for the hand, at the pointer and the keys |
 | H2 | 2.7, 2.8, 2.9 with 3.7, 2.10, 4.10 | Windows: the settings hold the switches of H1; then the groups (V368); the clean window goes with them |
@@ -107,7 +106,6 @@ Code: `kernel`, `geometry`, `math`, `plane`. Check: native and wasm, and the com
 
 | Step | Work | Done when |
 |---|---|---|
-| 6.2 | A loft between unlike outlines; a roof with a slope for each side: what is drawn is the edge of the roof, and a side at 90° is a gable (OC15g c, OC15h b, V373) | A roof over an L and over a court, hipped and with gables, one face a side, without a gap; a twisted face is refused by name |
 | 6.4 | A round face with any outline: a flat face cuts a ball or a cone where today's edges can say it; then one edge between flat faces rounded or cut, also where it ends at a slant (B4, OC15j) | A dome over a square room; a rounded edge that ends on a slanting face |
 | 6.5 | Two equal round bodies that cross at an angle (B5) | Equal pipes and crossing vaults against their integrals |
 | 6.11 | One new kind of edge, a fitted curve that tells how far off it is: unequal pipes, a cone cut along its side, a ramp between two paths that widens on a turn (B4, B5, OC15h c) | A tapered column in a wall; no gap wider than the bound it tells |

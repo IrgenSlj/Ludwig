@@ -58,7 +58,7 @@ z = 45 mm, the opening from (110, 200) to (1090, 1380) mm. The edit moves the ja
 | `wind` | A turn that climbs evenly, up to 100 times round | One turn must clear the next; the outline keeps off the axis. Rise 0 is `turn`, to the bit |
 | `along` | An upright outline carried along lines and arcs, open or closed, level or climbing | A corner is mitred where both pieces lie level. Refused: a corner that climbs, one at an arc, a path that turns back or crosses itself, a round outline on a line that climbs |
 | `piped` | An outline carried along lines, arcs and a helix in space, square to the way all along | Lines meet in a mitre; an arc or a helix goes on smoothly from what is before it. Refused by name: an outline that reaches the middle of an arc, a coil that meets itself, pieces that cross |
-| `loft` | An outline to a like one, or to a point; a taper | Flat faces only: an arc, a twisted side and a side used up before the top are refused |
+| `loft` | An outline to another, or to a point; a taper | Flat faces only: an arc, a twisted side and a side used up before the top are refused. With another number of corners neither outline may have an inward one, and some faces have three corners (`math::between`) |
 | `roof` | An outline and courts in it, a slope for each side | Straight sides; the plan's own method (`plane::roof`) says the corners, one flat face a side |
 | `boolean` | Union, cut, common | Flat faces with everything, a cylinder at any slant; round ones about one axis or along each other. Not yet: what crosses a cone, ball or ring at a slant or beside its axis, two round faces at an angle, a rising face |
 | `section` | The closed loops of any plane, each piece with its face | Exact; a ring, a rising face and a hyperbola as cubics, within 0.002 mm |
@@ -102,7 +102,6 @@ A yes names a part of a building that needs it. What is only usual in such kerne
 
 | To be built | For | Plan |
 |---|---|---|
-| Between unlike outlines; a slope for each side, a gable where it is upright | Roof, hopper | 6.2 |
 | A round face with any outline; then one edge between flat faces, also where it ends at a slant | A dome over a square room; a worktop, a step's nose | 6.4 |
 | Two equal round bodies at an angle | Equal pipes, crossing vaults | 6.5 |
 | An edge that is a fitted curve and tells how far off it is | A tapered column in a wall, unequal pipes, a round dormer, a ramp that widens on a turn | 6.11 |
@@ -127,7 +126,7 @@ Later, when a use asks: a sheet laid flat for the workshop, triangles as a file 
 
 - **Between two paths.** The outline's two ends run on an inner and an outer path of as many pieces, so a ramp may widen on a line. Arcs in pairs round one centre keep to the faces above.
   One that widens on a turn needs an edge we lack, and waits for 6.11.
-- **Unlike outlines.** First corners are matched the shortest way, and one key turns the match. Sides parallel in pairs give flat faces, two arcs round one axis a cylinder or a cone; a twisted face is refused.
+- **Arcs between two outlines.** Two arcs round one axis would give a cylinder or a cone; today a loft takes straight sides alone.
 - **Free surfaces** are fitted: they need a tolerance that is told, and a body that carries it.
 
 ## Doors kept open
@@ -149,7 +148,7 @@ The 2D and the 3D kernel never edit each other: both follow the book. An outline
 The product runs on our kernel alone. OCCT stays behind the feature `occt` of the command line, for tests. It goes when:
 
 1. every comparison left has a test of our own: a closed form, an integral, or a bound we can prove (6.8);
-2. 6.2, 6.4, 6.5, 6.6 and 6.11 are built, each with such a test, and STEP is read back by our own reader (6.7);
+2. 6.4, 6.5, 6.6 and 6.11 are built, each with such a test, and STEP is read back by our own reader (6.7);
 3. a clean copy builds, runs its workflows and opens older files without the library installed or linked, natively and on wasm;
 4. the fixture runner stays, and names no kernel.
 

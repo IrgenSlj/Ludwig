@@ -433,7 +433,8 @@ const CUTTER_OVERSHOOT_MM: f64 = 1.0;
 /// Where a region goes that goes straight up.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Top {
-    /// To a corner for each corner of its outline, in the same order.
+    /// To a corner for each corner of its outline, in the same order; or to another number of them, either way round, where neither
+    /// outline has an inward one. A face that a side of the upper one alone makes is the side of profile 1 then.
     Corners(Vec<DVec2>),
     /// All to this point.
     Point(DVec2),

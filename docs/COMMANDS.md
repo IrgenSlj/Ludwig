@@ -155,6 +155,7 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
   much higher it ends than it starts, evenly along the path: a ramp along a spiral. Such a path is open and has no corners.
 - Loft: a closed path of straight lines goes up to another one drawn over it, to a point, or with every side leaning; Tab goes through the
   three. Each corner goes to the nearest, and `shift` turns that match on. A side that would be twisted is refused.
+  An outline with more or fewer corners goes too, by flat faces of three and four corners, where neither has an inward corner.
 - Roof: the outline is the edge of the roof, and every side leans in by one slope until it meets the others in hips, valleys and ridges, which show
   in the plan and in 3D before it is made. A click on a side makes it a gable and a second one slopes it again; with a number for "A picked side" it
   takes that slope instead of 90°. Enter, or a click beside the sides, makes it. Closed paths inside are courts. Of straight sides only, 256 at most.

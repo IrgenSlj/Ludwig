@@ -26,6 +26,7 @@
 
 pub mod angle;
 pub mod area;
+pub mod between;
 pub mod cubics;
 pub mod curve;
 pub mod flat;

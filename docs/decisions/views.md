@@ -88,11 +88,13 @@ The index is [DECISIONS.md](../DECISIONS.md).
   corners are, so a thickness is a depth and everything that works on a solid works on it.
 - **The match of the corners is kept, not found again:** the hand and the call take the nearest, and the record says which corner that is,
   so a top that is moved later does not turn the match over.
-- **What cannot be is said before it is made:** unlike corners, an arc, a side that would be twisted, a climb at a corner or on a closed path,
+- **What cannot be is said before it is made:** unlike corners (since 6.2 only with an inward one), an arc, a side that would be twisted, a climb at a corner or on a closed path,
   corners off their plane with how far. The kernel refuses the same by itself.
 - **The plane of corners in space** is found in `math` (`flat`), as commands need it too; the kernel's own `panel` is gone with it.
 - **Evidence:** `crates/cli/tests/cli/lofted.rs` (a ramp of three turns cut by a plan, a glazed roof), `crates/engine/tests/engine/lofted.rs`,
   `crates/drafting/tests/drafting/in_space/panel.rs`.
+- **Unlike corners (6.2, 2026-12-31):** two outlines without an inward corner have one flat way between them, the outside of the least body that holds both, so
+  nothing is asked and nothing can twist. With as many corners as each other the match above holds, and a twisted side stays refused by name.
 - **Rejected:** a command of its own for a taper; the corners of a panel kept in space beside its outline (a second truth).
 - **Would reverse:** panels whose corners must follow other solids.
 

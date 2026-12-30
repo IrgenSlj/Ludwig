@@ -108,14 +108,37 @@ fn it_follows_both_its_outlines() {
     assert!(refused(&r).contains("path top is gone"));
 }
 
+/// A foot of four corners under three, drawn either way: each side has its own face, named after it, the upper ones too.
+#[test]
+fn unlike_outlines_have_flat_faces_named_after_the_sides_of_both() {
+    let mut three = [p(1000.0, 500.0), p(3000.0, 500.0), p(2000.0, 1500.0), p(1000.0, 500.0)];
+    for spans in [[1, 2], [0, 1]] {
+        let mut r = rig(vec![foot(), add("top", polyline(&three))], up(3000.0, to("top", 0)));
+        let shape = made(&r).unwrap();
+        let named: Vec<_> = shape.faces.iter().flatten().cloned().collect();
+        let mut wanted: Vec<Face> = (0..4).map(|i| side("foot", i)).collect();
+        wanted.extend(spans.map(|i| side("top", i)));
+        wanted.extend([Face::Start, Face::End]);
+        assert_eq!(named.len(), 8, "{named:?}");
+        assert!(wanted.iter().all(|f| named.contains(f)), "{named:?}");
+        // The foot, the top, and half of (the foot's width by the top's height and the other way round) between them.
+        close(volume(&r), 1000.0 * (8e6 + 1e6 + 0.5 * (4000.0 * 1000.0 + 2000.0 * 2000.0)));
+        assert_eq!(reaches(&r), Some([0.0, 3000.0]));
+        r.edit(vec![Edit::Delete { sheet: frame().of, id: iid("top") }]);
+        assert!(refused(&r).contains("path top is gone"));
+        three.reverse();
+    }
+}
+
 #[test]
 fn what_would_be_twisted_or_is_unlike_is_told() {
     let turned = [p(2000.0, 300.0), p(3000.0, 1000.0), p(2000.0, 1700.0), p(1000.0, 1000.0), p(2000.0, 300.0)];
-    let three = [p(1000.0, 500.0), p(3000.0, 500.0), p(2000.0, 1500.0), p(1000.0, 500.0)];
+    let dent = [(1000.0, 500.0), (3000.0, 500.0), (3000.0, 1500.0), (2000.0, 900.0), (1000.0, 1500.0), (1000.0, 500.0)];
+    let dent = dent.map(|(x, y)| p(x, y));
     let round = ludwig_plane::curve::Circle::new(p(2000.0, 1000.0), 500.0, Tol::RESOLUTION).unwrap();
     for (top, why) in [
         (polyline(&turned), "would be twisted by"),
-        (polyline(&three), "not as many corners"),
+        (polyline(&dent), "not as many corners"),
         (path::Path::from_circle(round, Tol::RESOLUTION).unwrap(), "path top has an arc or a curve"),
     ] {
         let said = refused(&rig(vec![foot(), add("top", top)], up(3000.0, to("top", 0))));

@@ -13,6 +13,7 @@ use ludwig_book::json::{self, Fields, Value};
 use ludwig_book::loft::{self, Loft, Top};
 use ludwig_book::model::{How, ItemId, Sheet};
 use ludwig_book::paint::{Geom, Part as Drawn};
+use ludwig_math::between::facets;
 use ludwig_math::num::{cos, sin};
 use ludwig_ops::table::ludwig;
 use ludwig_plane::path::Path as Laid;
@@ -48,7 +49,7 @@ pub(crate) const COMMAND: Command = Command::new(
 );
 
 const ROUND: &str = "a loft goes along straight sides: draw the outline and the one it goes up to of lines alone";
-const UNLIKE: &str = "the two outlines have not as many corners as each other";
+const UNLIKE: &str = "the two outlines have not as many corners as each other: that goes only where neither has an inward or a straight one";
 const ITSELF: &str = "that is the outline itself: pick the one it goes up to";
 const TWISTED: &str = "a side does not run beside the one it goes up to, so its face would be twisted: turn the match, or draw the two alike";
 const TALL: &str = "a height is a number above zero";
@@ -90,18 +91,36 @@ pub(crate) fn fits(sheet: &Sheet, outline: &Laid, holes: &[ItemId], how: &How) -
     leans(std::iter::once(outline).chain(&holes), *height, *by)
 }
 
-/// The corners of the outline and what each goes up to, when the match is turned `on` by so many from the nearest; and that
-/// turn as the record counts it.
-fn matched(outline: &Laid, top: &Laid, on: u32) -> Result<(u32, [Vec<Point2>; 2]), &'static str> {
+/// The corners of the outline and of what it goes up to, and from which to which there is an edge.
+struct Match {
+    ends: [Vec<Point2>; 2],
+    pairs: Vec<[Point2; 2]>,
+}
+
+impl Match {
+    /// Each corner to its own.
+    fn each(foot: Vec<Point2>, over: Vec<Point2>) -> Self {
+        Self { pairs: foot.iter().zip(&over).map(|(a, b)| [*a, *b]).collect(), ends: [foot, over] }
+    }
+}
+
+/// How the outline goes up, when the match is turned `on` by so many from the nearest; and that turn as the record counts it.
+/// With another number of corners there is one way alone.
+fn matched(outline: &Laid, top: &Laid, on: u32) -> Result<(u32, Match), &'static str> {
     let [foot, over] = [outline, top].map(loft::corners);
     let (foot, over) = (foot.ok_or(ROUND)?, over.ok_or(ROUND)?);
     if foot.len() != over.len() {
-        return Err(UNLIKE);
+        let pairs = facets(&foot, &over, TOL).ok_or(UNLIKE)?;
+        let pairs = pairs.iter().map(|f| [foot[f.foot[0]], over[f.top[0]]]).collect();
+        return Ok((0, Match { ends: [foot, over], pairs }));
     }
     let n = over.len() as u32;
     let shift = (loft::nearest(&foot, &over) + on % n) % n;
     let over = loft::matched(&foot, &over, shift);
-    if beside(&foot, &over) { Ok((shift, [foot, over])) } else { Err(TWISTED) }
+    if !beside(&foot, &over) {
+        return Err(TWISTED);
+    }
+    Ok((shift, Match::each(foot, over)))
 }
 
 fn to_path(sheet: &Sheet, outline: &Laid, id: ItemId, on: u32) -> Result<Top, &'static str> {
@@ -227,7 +246,7 @@ impl Lofting {
         let mut pairs: Vec<[Point2; 2]> = Vec::new();
         let mut edges = Vec::new();
         for outline in self.of.iter().filter_map(|id| sheet.item(id).and_then(closed)) {
-            let [foot, over] = match goal {
+            let Match { ends: [foot, over], pairs: up } = match goal {
                 Some(Goal::Path(id)) => {
                     let Some(top) = sheet.item(id).and_then(closed) else { continue };
                     paths.push(drawn(cx, top.clone()));
@@ -236,11 +255,11 @@ impl Lofting {
                 }
                 Some(Goal::Point(at)) => {
                     let Some(foot) = loft::corners(&outline) else { continue };
-                    [foot.clone(), vec![*at; foot.len()]]
+                    let over = vec![*at; foot.len()];
+                    Match::each(foot, over)
                 }
                 None => continue,
             };
-            pairs.extend(foot.iter().zip(&over).map(|(a, b)| [*a, *b]));
             let height = self.height.or(self.high).unwrap_or(0.0);
             let place = |p: Point2, high: f64| extrude::stood(frame, p, high);
             let round = |all: &[Point2], high| -> Vec<_> {
@@ -248,7 +267,8 @@ impl Lofting {
             };
             edges.extend(round(&foot, 0.0));
             edges.extend(round(&over, height));
-            edges.extend(foot.iter().zip(&over).map(|(a, b)| [place(*a, 0.0), place(*b, height)]));
+            edges.extend(up.iter().map(|[a, b]| [place(*a, 0.0), place(*b, height)]));
+            pairs.extend(up);
         }
         edges.retain(|[a, b]| a != b);
         let lines = Geom::Lines { segs: pairs, width: 1.5 * cx.units_per_px };

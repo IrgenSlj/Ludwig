@@ -9,6 +9,7 @@ use ludwig_math::tol::Tol;
 use ludwig_math::transform::Frame;
 use ludwig_math::vec::{Dir3, Point2, Point3};
 use proptest::prelude::*;
+use std::collections::BTreeSet;
 use std::f64::consts::TAU;
 
 const T: Tol = Tol::RESOLUTION;
@@ -106,6 +107,66 @@ fn a_hole_leans_the_other_way_and_leaves_an_even_wall() {
     close(volume(&thin), full(400.0, 340.0) - full(200.0, 260.0), 1e-12);
 }
 
+/// Two outlines with no inward corner, however many each has: a face for each side, two that run beside each other share one, and
+/// the volume that the two areas and the one halfway give.
+#[test]
+fn unlike_outlines_make_the_least_body_that_holds_both() {
+    let eight: Vec<(f64, f64)> =
+        (0..8).map(|k| f64::from(k) * TAU / 8.0).map(|a| (90.0 * a.cos(), 90.0 * a.sin())).collect();
+    let turned: Vec<_> =
+        (0..8).map(|k| (f64::from(k) + 0.5) * TAU / 8.0).map(|a| (90.0 * a.cos(), 90.0 * a.sin())).collect();
+    let (square, back) = (rect(-200.0, -150.0, 200.0, 150.0), |mut all: Vec<_>| {
+        all.reverse();
+        all
+    });
+    let three = vec![(-50.0, -40.0), (60.0, -40.0), (0.0, 70.0)];
+    for (foot, top, faces) in [
+        (square.clone(), eight.clone(), 12),
+        (square.clone(), turned.clone(), 8),
+        (square.clone(), back(turned.clone()), 8),
+        (back(square.clone()), three.clone(), 6),
+        (three, square, 6),
+    ] {
+        let s = lofted(&[straight(&foot)], Top::Rings(&[flat(&top)]), 500.0).unwrap();
+        assert_eq!(s.sources.len(), faces + 2, "{:?}", s.sources);
+        let own: BTreeSet<_> = s.sources.iter().collect();
+        assert_eq!(own.len(), faces + 2);
+        close(volume(&s), between(&foot, &top, 500.0), 1e-12);
+    }
+}
+
+/// By the areas and the mixed area, which is half of what each side of the one is long times how far the other reaches out from it.
+fn between(foot: &[(f64, f64)], top: &[(f64, f64)], height: f64) -> f64 {
+    let sign = area(top).signum();
+    let mixed: f64 = (0..top.len())
+        .map(|i| {
+            let (a, b) = (top[i], top[(i + 1) % top.len()]);
+            let out = (sign * (b.1 - a.1), sign * (a.0 - b.0));
+            foot.iter().map(|p| p.0 * out.0 + p.1 * out.1).fold(f64::MIN, f64::max)
+        })
+        .sum();
+    height / 3.0 * (area(foot).abs() + 0.5 * mixed + area(top).abs())
+}
+
+proptest! {
+    #[test]
+    fn any_two_outlines_without_an_inward_corner_go_together(
+        foot in prop::collection::vec(0.15..1.0f64, 3..12), top in prop::collection::vec(0.15..1.0f64, 3..12),
+        turn in 0.0..6.0f64, off in (-400.0..400.0f64, -400.0..400.0f64), wide in 20.0..900.0f64,
+    ) {
+        // Corners on a circle, each on from the last by its share of the round.
+        let ring = |shares: &[f64], turn: f64, r: f64, at: (f64, f64)| -> Vec<(f64, f64)> {
+            let all: f64 = shares.iter().sum();
+            let mut a = turn;
+            shares.iter().map(|s| { a += s / all * TAU; (at.0 + r * a.cos(), at.1 + r * a.sin()) }).collect()
+        };
+        let (foot, top) = (ring(&foot, 0.0, 300.0, (0.0, 0.0)), ring(&top, turn, wide, off));
+        prop_assume!(foot.len() != top.len());
+        let s = lofted(&[straight(&foot)], Top::Rings(&[flat(&top)]), 500.0).unwrap();
+        close(volume(&s), between(&foot, &top, 500.0), 1e-9);
+    }
+}
+
 #[test]
 fn what_has_no_flat_sides_is_refused_by_name() {
     let foot = straight(&rect(0.0, 0.0, 400.0, 300.0));
@@ -113,8 +174,8 @@ fn what_has_no_flat_sides_is_refused_by_name() {
     // Turned by a little on its way up.
     let turned = [flat(&[(0.0, 0.0), (400.0, 30.0), (400.0, 330.0), (0.0, 300.0)])];
     assert!(matches!(no(std::slice::from_ref(&foot), Top::Rings(&turned)), Unlofted::Twisted { ring: 0, span: 0, .. }));
-    let three = [flat(&[(0.0, 0.0), (400.0, 0.0), (0.0, 300.0)])];
-    assert_eq!(no(std::slice::from_ref(&foot), Top::Rings(&three)), Unlofted::Unlike { ring: 0 });
+    let dent = [flat(&[(0.0, 0.0), (400.0, 0.0), (400.0, 300.0), (200.0, 100.0), (0.0, 300.0)])];
+    assert_eq!(no(std::slice::from_ref(&foot), Top::Rings(&dent)), Unlofted::Inward);
     assert_eq!(no(std::slice::from_ref(&foot), Top::Rings(&[])), Unlofted::Unlike { ring: 0 });
     assert_eq!(no(&[circle(0.0, 0.0, 100.0)], Top::Point(Point2::ORIGIN)), Unlofted::Round { ring: 0, span: 0 });
     let hole = straight(&rect(100.0, 100.0, 200.0, 200.0));

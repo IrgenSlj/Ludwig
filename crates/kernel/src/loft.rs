@@ -1,11 +1,13 @@
 //! Straight from a flat region to another above it, corner to corner, or to a point: the body, and what each of its faces was
-//! made from. Every side is flat: a side of the region runs beside its like above, or up to the point.
+//! made from. Every side is flat: a side of the region runs beside its like above, or up to the point. An outline with another
+//! number of corners above it has faces of three corners too (`math::between`).
 
 use crate::body::Body;
 use crate::draft::{Draft, DraftFace, Step, Surface, Vertex};
 use crate::fault::Fault;
 use crate::sweep::{Source, Sweep, sweep};
 use ludwig_math::area::{Span, loop_area};
+use ludwig_math::between::{self, facets};
 use ludwig_math::curve::Plane;
 use ludwig_math::tol::{MAX_TOL, Tol};
 use ludwig_math::transform::Frame;
@@ -15,7 +17,8 @@ use std::fmt;
 /// Where the sides go.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Top<'a> {
-    /// To a corner for each corner of each ring, in the same order.
+    /// To a corner for each corner of each ring, in the same order. A single ring may have another number of corners, and run
+    /// either way, where neither of the two has an inward one.
     Rings(&'a [Vec<Point2>]),
     /// All to this point, over the region or beside it.
     Point(Point2),
@@ -24,8 +27,10 @@ pub enum Top<'a> {
 /// Why nothing stands between the two. Rings, sides and corners are counted from 0, and told from 1.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Unlofted {
-    /// Not as many rings above, or not as many corners in this one.
+    /// Not as many rings above, or not as many corners in this one of several.
     Unlike { ring: usize },
+    /// Not as many corners above, and an inward or a straight one in one of the two.
+    Inward,
     /// An arc, which would lean.
     Round { ring: usize, span: usize },
     /// The side above does not run beside its like, so that the face between them would be twisted: by this much, mm.
@@ -46,6 +51,9 @@ impl fmt::Display for Unlofted {
         };
         match self {
             Unlofted::Unlike { .. } => write!(f, "the two outlines have not as many corners as each other"),
+            Unlofted::Inward => {
+                write!(f, "the two outlines have not as many corners as each other, and one has an inward one")
+            }
             Unlofted::Round { ring, span } => write!(f, "{} is an arc, which cannot lean yet", side(*ring, *span)),
             Unlofted::Twisted { ring, span, off } => {
                 write!(
@@ -111,6 +119,11 @@ pub fn loft(rings: &[Ring], top: Top, frame: &Frame, height: f64, tol: Tol) -> R
     match top {
         Top::Point(_) if rings.len() > 1 => return Err(Unlofted::Holed),
         Top::Rings(tops) => {
+            if let ([ring], [top]) = (rings, tops)
+                && ring.len() != top.len()
+            {
+                return unlike(ring, top, frame, height, tol);
+            }
             let alike = |ring: usize| rings.get(ring).map(Vec::len) == tops.get(ring).map(Vec::len);
             if let Some(ring) = (0..rings.len().max(tops.len())).find(|r| !alike(*r)) {
                 return Err(Unlofted::Unlike { ring });
@@ -169,6 +182,42 @@ pub fn loft(rings: &[Ring], top: Top, frame: &Frame, height: f64, tol: Tol) -> R
         draft.faces.push(DraftFace { surface: Surface::Plane(Plane::new(o + rise, frame.z())), loops: end });
         sources.push(Source::End);
     }
+    Ok(Sweep { body: Body::new(draft).map_err(Unlofted::Unsound)?, sources })
+}
+
+/// Between two outlines that have not as many corners as each other. A face from a side of the upper one is named as ring 1's.
+fn unlike(ring: &Ring, top: &[Point2], frame: &Frame, height: f64, tol: Tol) -> Result<Sweep, Unlofted> {
+    if let Some(span) = ring.iter().position(|(_, s)| !matches!(s, Span::Line)) {
+        return Err(Unlofted::Round { ring: 0, span });
+    }
+    let foot: Vec<Point2> = ring.iter().map(|(p, _)| *p).collect();
+    let (n, rise) = (foot.len(), frame.z() * height);
+    let facets = facets(&foot, top, tol).ok_or(Unlofted::Inward)?;
+    let (mut draft, mut sources) = (Draft::default(), vec![]);
+    let low = foot.iter().map(|p| frame.at_uv(*p));
+    draft.vertices.extend(low.chain(top.iter().map(|p| frame.at_uv(*p) + rise)).map(|at| Vertex { at, tol }));
+    let step = |from: usize| Step { from, arc: None };
+    let (mut start, mut end) = (vec![], vec![]);
+    for f in &facets {
+        let ([a, b], [c, d]) = (f.foot, f.top.map(|k| n + k));
+        let mut round = vec![a, b, d, c];
+        round.dedup();
+        let at: Vec<Point3> = round.iter().map(|v| draft.vertices[*v].at).collect();
+        let surface = Surface::Plane(side(&at, frame));
+        draft.faces.push(DraftFace { surface, loops: vec![round.into_iter().map(step).collect()] });
+        let (foot, over) = (between::side(f.foot, n), between::side(f.top, top.len()));
+        sources.push(match foot {
+            Some(span) => Source::Side { ring: 0, span },
+            None => Source::Side { ring: 1, span: over.unwrap_or(0) },
+        });
+        start.extend(foot.map(|_| step(b)));
+        end.extend(over.map(|_| step(c)));
+    }
+    start.reverse();
+    let o = frame.at_uv(Point2::ORIGIN);
+    draft.faces.push(DraftFace { surface: Surface::Plane(Plane::new(o, -frame.z())), loops: vec![start] });
+    draft.faces.push(DraftFace { surface: Surface::Plane(Plane::new(o + rise, frame.z())), loops: vec![end] });
+    sources.extend([Source::Start, Source::End]);
     Ok(Sweep { body: Body::new(draft).map_err(Unlofted::Unsound)?, sources })
 }
 

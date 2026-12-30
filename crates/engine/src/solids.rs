@@ -600,7 +600,14 @@ fn make(kernel: &mut dyn KernelAdapter, from: &Inputs, policy: Policy) -> Made {
         How::Along(along) => way(along, from.way.as_ref().unwrap_or(&Input::Gone))?,
         How::Loft(up) => {
             let height = PositiveDepthMm::from_mm(up.height).map_err(|e| refused(e.code(), e.to_string()))?;
-            region::How::Loft { height, top: top(up, &from.paths[0], from.way.as_ref().unwrap_or(&Input::Gone))? }
+            let over = from.way.as_ref().unwrap_or(&Input::Gone);
+            let top = top(up, &from.paths[0], over)?;
+            if let (Top::Corners(all), Some(to), []) = (&top, up.path(), &openings[..])
+                && all.len() != outer.segments().len()
+            {
+                curves.push(read(to, over, None, policy)?.1);
+            }
+            region::How::Loft { height, top }
         }
         How::Roof(up) => roof(up, &from.paths)?,
         How::Pipe(pipe) => region::How::Pipe(pipe.way().map_err(|why| refused("way_unusable", why))?),
@@ -705,7 +712,10 @@ fn top(up: &Loft, (id, outline): &(ItemId, Input), input: &Input) -> Result<Top,
                 bad(id, "curve_unsupported", "has an arc or a curve, and a loft goes along straight lines alone yet")
             };
             let ends = |id: &ItemId, input| loft::corners(&path(id, input)?).ok_or_else(|| round(id));
-            Top::Corners(loft::matched(&ends(id, outline)?, &ends(to, input)?, *shift).into_iter().map(place).collect())
+            let (foot, over) = (ends(id, outline)?, ends(to, input)?);
+            let like = foot.len() == over.len();
+            let over = if like { loft::matched(&foot, &over, *shift) } else { over };
+            Top::Corners(over.into_iter().map(place).collect())
         }
     })
 }

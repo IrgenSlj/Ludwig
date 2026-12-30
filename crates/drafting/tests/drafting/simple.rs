@@ -101,6 +101,29 @@ fn a_call_that_makes_no_shape_says_why() {
     }
 }
 
+/// Four corners go up to three, both ways round; with an inward corner in one of the two it is refused, and so is a twisted side.
+#[test]
+fn a_loft_goes_to_an_outline_with_another_number_of_corners() {
+    let mut r = rig();
+    call(&mut r, "rectangle", r#"{"corners":[[0,0],[4000,2000]]}"#).unwrap();
+    for all in [
+        "[[1000,500],[3000,500],[2000,1500]]",
+        "[[2000,1500],[3000,500],[1000,500]]",
+        "[[1000,500],[3000,500],[3000,1500],[2000,900],[1000,1500]]",
+        "[[2000,300],[3000,1000],[2000,1700],[1000,1000]]",
+    ] {
+        call(&mut r, "polyline", &format!(r#"{{"refs":{all},"closed":true}}"#)).unwrap();
+    }
+    let drawn: Vec<String> = r.sheet().live().map(|i| i.meta.id.clone()).collect();
+    let [foot, three, back, dent, turned] = &drawn[..] else { panic!("{drawn:?}") };
+    let to =
+        |r: &mut Rig, top: &str| call(r, "loft", &format!(r#"{{"outline":"{foot}","height":500,"item":"{top}"}}"#));
+    assert!(to(&mut r, three).unwrap().contains("500 mm up to another outline"));
+    to(&mut r, back).unwrap();
+    assert!(to(&mut r, dent).unwrap_err().contains("only where neither has an inward"));
+    assert!(to(&mut r, turned).unwrap_err().contains("would be twisted"));
+}
+
 /// The one slope that all sides share is a row; a side with its own is told and changed by the command.
 #[test]
 fn a_roof_shows_its_slope() {

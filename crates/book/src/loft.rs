@@ -19,8 +19,9 @@ pub struct Loft {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Top {
-    /// Another closed path of the figure, as many corners as the outline has. The outline's first corner goes to the one
-    /// this many after that path's first, and the others follow the same way round.
+    /// Another closed path of the figure. With as many corners as the outline, the outline's first goes to the one this many
+    /// after that path's first, and the others follow the same way round. With another number, neither path has an inward
+    /// corner, and which goes where follows from the two (`math::between`).
     Path { path: ItemId, shift: u32 },
     /// This point of the figure.
     Point(Point2),
