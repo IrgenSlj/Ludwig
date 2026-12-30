@@ -103,7 +103,8 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
             ),
             None => None,
         };
-        let (a, b, c, at) = (f.req("a")?, f.req("b")?, f.opt("c")?, f.req("line")?);
+        let (a, b, c, at) = (f.req("a")?, f.req("b")?, f.opt("c")?, f.opt("line")?);
+        let at = at.ok_or_else(|| Error::new("a point that the dimension's line passes through").in_field("line"))?;
         let view = f.opt::<String>("view")?.map(ItemId);
         Ok::<_, Error>((view, Args { measures, a, b, c, at, along: f.opt("along")?, text }))
     };

@@ -102,7 +102,7 @@ fn write(args: &Value, cx: &mut Cx, typed: bool) -> Result<Vec<Edit>, String> {
     let height = height
         .or(paper.filter(|_| typed).map(|k| HIGH / k))
         .filter(|h| h.is_finite() && *h > 0.0)
-        .ok_or("a label needs a height above zero")?;
+        .ok_or("a label needs a height above zero: `height`, that of its capitals")?;
     let em = height / CAPITAL;
     let note = if typed { Note::typed } else { Note::label }(text, Point2::ORIGIN, em);
     let resolve = |r: &Ref, name: &str| {

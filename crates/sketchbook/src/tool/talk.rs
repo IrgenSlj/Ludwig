@@ -38,7 +38,7 @@ pub struct Tap {
 
 /// How words name what only a keyboard or a mouse has, and what a finger taps instead. Tab changes the tool's mode, which
 /// has a key beside the words already, and so has the number of copies; what Alt copies the command Copy does.
-const KEYS: [(&str, Option<Tap>); 27] = [
+const KEYS: [(&str, Option<Tap>); 28] = [
     (MORE, Some(Tap { name: CONFIRM, sends: "finish" })),
     ("or type a length", Some(Tap { name: "Cancel", sends: "cancel" })),
     ("A all", Some(Tap { name: "All", sends: "zoom_all" })),
@@ -66,6 +66,8 @@ const KEYS: [(&str, Option<Tap>); 27] = [
     ("Tab for the next", Some(Tap { name: "Next", sends: "cycle" })),
     ("Tab ", None),
     ("Alt ", None),
+    // Undo has its key.
+    ("Backspace ", None),
 ];
 
 /// What a command says while more things can be picked for it, and the key a finger has for Enter then, which the page shows at
