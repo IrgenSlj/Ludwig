@@ -343,6 +343,16 @@ fn a_view_looks_through_a_camera_and_leaves_layers_out() {
     let kept = json::from_str::<Stand>(&host.stand()).ok().unwrap();
     assert_eq!((kept.lens, kept.upright, kept.format), (50.0, true, Some([1.0, 1.0])));
 
+    // The model changes: the view shows what it is now, and leaves the layer out still.
+    let mesh = host.mesh(0);
+    let mut thicker = book.parts[0].def.clone();
+    thicker.how = How::Depth(120.0);
+    let id = book.parts[0].id();
+    edit(&mut book, vec![Edit::SetPart { id, def: thicker }]);
+    follow(&mut host, &book);
+    assert_ne!(host.mesh(0), mesh);
+    assert_eq!(cover(&numbers(&host.looks())), [true, false]);
+    let looks = numbers(&host.looks());
     let why = ask(&mut host, r#"{"lens":2}"#).unwrap_err();
     assert!(why.contains("8 to 1200"), "{why}");
     assert_eq!(numbers(&host.looks()), looks, "refused, nothing changes");
