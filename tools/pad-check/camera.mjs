@@ -1,0 +1,99 @@
+// A view of 3D as a camera (4.3), by hand in its list: the lens, upright lines, the format with its frame, and the layers it leaves
+// out; and all of it kept with the view.
+
+import { check } from './common.mjs';
+import { on, ready, served, until } from './page.mjs';
+
+const { url, browser, close } = await served();
+const send = (cmd) => window.pad.send(cmd);
+const call = (id, args) => window.pad.pad.commit(window.pad.pad.call({ id, args }));
+const last = () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Room').items.at(-1).meta.id;
+const middle = (selector, text) => {
+  const b = [...document.querySelectorAll(selector)].find((b) => !text || b.textContent === text)?.getBoundingClientRect();
+  return b && [b.x + b.width / 2, b.y + b.height / 2];
+};
+const press = async (tab, selector, text) => tab.click(...(await until(tab, middle, Boolean, `camera: ${selector} ${text ?? ''} is there`, selector, text)));
+/** The keys of one row of the view's list, the ones that are on with a star. */
+const row = (label) => [...document.querySelectorAll(`#views [aria-label="${label}"] button`)].map((b) => b.textContent + (b.ariaPressed === 'true' ? '*' : '')).join();
+const reads = (tab, label, want) => until(tab, row, (is) => is === want, `camera: ${label} reads ${want}`, label);
+const camera = () => window.pad.solids.camera(window.pad.solids.eye);
+/** Where the frame of the picture is painted along the middle line of the view, as shares of its width, and how much is covered at all. */
+const painted = () => {
+  const { solids } = window.pad;
+  const { gl } = solids;
+  solids.draw();
+  const [w, h] = [gl.drawingBufferWidth, gl.drawingBufferHeight];
+  const px = new Uint8Array(w * h * 4);
+  gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  const frame = [];
+  let all = 0;
+  for (let i = 0; i < w * h; i++) if (px[4 * i + 3] === 255) all++;
+  for (let x = 0; x < w; x++) {
+    let high = 0;
+    for (let y = 0; y < h; y++) if (Math.abs(px[4 * (y * w + x) + 3] - 127.5) < 2) high++;
+    if (high >= h - 2) frame.push(x);
+  }
+  return { w, h, frame, all, error: gl.getError() };
+};
+
+try {
+  const tab = await browser.tab();
+  await tab.size(1200, 800);
+  await tab.still();
+  await tab.open(url());
+  await ready(tab);
+  await on(tab, send, { do: 'new_figure', name: 'Room' });
+  for (const [name, corners] of [['Wall', [[0, 2000], [4000, 2300]]], ['Roof', [[0, 0], [4000, 1500]]]]) {
+    await on(tab, call, 'rectangle', { corners });
+    await on(tab, call, 'extrude', { outline: await on(tab, last), depth: 2700, holes: [], name });
+    const part = await on(tab, () => JSON.parse(window.pad.pad.book()).parts.at(-1).meta.id);
+    await on(tab, call, 'describe', { part, layer: name });
+  }
+  await on(tab, send, { do: 'mode', mode: '3d' });
+  await until(tab, () => window.pad.solids.rows.length, (n) => n === 2, 'camera: both stand');
+  await press(tab, '.view-key');
+  await press(tab, '#views [aria-label=From] button', 'Perspective');
+  await reads(tab, 'Lens', '18,24,28*,35,50,85,Upright');
+  await reads(tab, 'Format', 'Window*,3:2,16:9,Square');
+  await reads(tab, 'Layers', 'Wall*,Roof*');
+  const usual = await on(tab, painted);
+  check(usual.error === 0 && usual.frame.length === 0, `camera: as wide as the window it has no frame: ${JSON.stringify(usual)}`);
+
+  await press(tab, '#views [aria-label=Lens] button', '50');
+  await reads(tab, 'Lens', '18,24,28,35,50*,85,Upright');
+  const long = await on(tab, painted);
+  check(long.all > 1.5 * usual.all, `camera: from the same place a long lens shows things larger: ${long.all} after ${usual.all}`);
+  check((await on(tab, () => document.querySelector('.view-key').textContent)) === 'Perspective, changed', 'camera: its name says that it is another');
+  await press(tab, '#views [aria-label=Lens] button', 'Upright');
+  await reads(tab, 'Lens', '18,24,28,35,50*,85,Upright*');
+  await press(tab, '#views [aria-label=Format] button', 'Square');
+  await reads(tab, 'Format', 'Window,3:2,16:9,Square*');
+  const square = await on(tab, painted);
+  const [left, right] = [square.frame[0], square.frame.at(-1)];
+  check(square.error === 0 && Math.abs(right - left + 1 - square.h) <= 2 && Math.abs(left + right + 1 - square.w) <= 2, `camera: a square frame in the middle: ${JSON.stringify(square)}`);
+  await press(tab, '#views [aria-label=Layers] button', 'Roof');
+  await reads(tab, 'Layers', 'Wall*,Roof');
+  check((await on(tab, painted)).all < square.all, 'camera: what lies on a layer left out is not painted');
+  if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}.png`, Buffer.from(await tab.shot(), 'base64'));
+
+  // Kept, it has all of it; a place to look from has none of it, and the kept view brings it back.
+  await press(tab, '#views .keep');
+  await tab.type('Garden');
+  await on(tab, () => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
+  const kept = await until(tab, () => JSON.parse(window.pad.pad.book()).eyes?.[0], Boolean, 'camera: it is kept');
+  check(kept.stand.lens === 50 && kept.stand.upright && kept.stand.format?.join() === '1,1' && kept.without?.length === 1, `camera: with its lens, format and layers: ${JSON.stringify(kept)}`);
+  await press(tab, '#views [aria-label=From] button', 'Perspective');
+  await reads(tab, 'Layers', 'Wall*,Roof*');
+  await reads(tab, 'Lens', '18,24,28*,35,50,85,Upright');
+  await press(tab, '#views [aria-label=Kept] button', 'Garden');
+  await reads(tab, 'Layers', 'Wall*,Roof');
+  await reads(tab, 'Format', 'Window,3:2,16:9,Square*');
+  check((await on(tab, camera)).lens === 50, 'camera: the kept view has its lens again');
+  await press(tab, '#views [aria-label=Lens] button', '35');
+  await until(tab, () => document.querySelector('.view-key').textContent, (t) => t === 'Perspective, changed', 'camera: through another lens it is not the kept view');
+  await press(tab, '#views [aria-label=From] button', 'Top');
+  await reads(tab, 'Lens', '18,24,28,35,50,85,Upright');
+  check((await on(tab, () => [...document.querySelectorAll('#views [aria-label=Lens] button')].at(-1).disabled)) === true, 'camera: a parallel view has no upright lines to keep');
+} finally {
+  await close();
+}

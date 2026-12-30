@@ -36,6 +36,7 @@ export function picture(solids, { view, place, through, near, size: shown, dress
       solids.view(v, MOVE.RESIZE, ...size);
     } else if (through) {
       solids.view(v, MOVE.RESIZE, ...size);
+      solids.view(v, MOVE.STAND, 0); // whatever camera it had before
       solids.wear(v);
       solids.through(v, through);
     } else {

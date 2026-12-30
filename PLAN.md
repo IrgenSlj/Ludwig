@@ -33,11 +33,11 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 - A step that waits for the owner never holds the next one. New fields in a file are optional: an older file is written back unchanged.
 - A step's number is its name. It stays when the order changes and is not given twice. In brackets: its name in older notes, or the owner's comment (V).
 
-**Order:** 37 steps, and 19 more under Later. The owner's findings go first whenever they come (V366).
+**Order:** 36 steps, and 19 more under Later. The owner's findings go first whenever they come (V366).
 
 | Round | Steps | Why here |
 |---|---|---|
-| F | 4.3, 4.6, 4.4, 4.5 | Cameras, scenes and materials are what a client sees (V358); their saved records first, as a round of their own |
+| F | 4.6, 4.4, 4.5 | Cameras, scenes and materials are what a client sees (V358); their saved records first, as a round of their own |
 | G | 4.1, 4.2, 4.7, 4.10 | The rest of the picture in 3D |
 | H | 2.2 to 2.8, 2.9 with 3.7, 2.10 | Hand aids, then the settings that hold their switches, then the groups (V368) |
 | I | The rest of 5.2, then 5.1, 5.3, 5.4, 5.5 | Saved records first in each |
@@ -82,8 +82,7 @@ Code: `engine` (view, trip, sight), `solid-web`, `apps/pad` (solid, brush3d, pic
 | Step | Work | Done when |
 |---|---|---|
 | 4.1 | Batch repeated placements of a part by mesh and pass (V291) | All five looks within 1 of 255 of today. Steel house in fewer than 10 calls. Measure frame time and check picking in split views |
-| 4.2 | White with shadows: light belongs to a look (soft, drawing, sun), and the picture grows finer while the view stands (V291, V314) | A post's shadow is as long as the formula says; nothing runs once it rests; seconds read on the owner's tablet and phone |
-| 4.3 | A kept view is a camera: lens, format, upright lines that stay upright, its light, the layers it leaves out (CAM2) | A 24 mm view shows what the formula says, and picking holds |
+| 4.2 | White with shadows: light belongs to a look (soft, drawing, sun) and a kept view keeps its own, and the picture grows finer while the view stands (V291, V314) | A post's shadow is as long as the formula says; nothing runs once it rests; seconds read on the owner's tablet and phone |
 | 4.4 | Scenes: cameras and scenes in one list behind its own key, to go to, set, sort and show (V368). Moved, a view is kept by Save alone (CAM3) | A show of five by the arrow keys; a save is one undo, a move is none |
 | 4.5 | Walks: along a drawn line, then through cameras; at one speed, soft at both ends; it says where it meets a wall (CAM4) | A walk through the steel house by hand and in one call; the line changed, the walk follows |
 | 4.6 | Materials: one record by name (kind, colour, gloss, metal, clear), a window, a library of about 25 (V291) | Given to a picked part in two taps; the lists of quantities go by name |

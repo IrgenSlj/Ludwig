@@ -17,6 +17,9 @@ const LOOKS = [
   ['paper', 'Paper', 'Paper and ink'], ['white', 'White', 'White, with thin edges'], ['see-through', 'See-through', 'All seen through, the edges behind faint'],
   ['lines', 'Lines', 'Edges alone, those behind faint'], ['element', 'By element', 'Coloured by what each part says'],
 ];
+/** Lenses in mm, from a whole room to a far detail; and formats, how wide to how high. */
+const LENSES = [18, 24, 28, 35, 50, 85];
+const FORMATS = [['Window', undefined], ['3:2', [3, 2]], ['16:9', [16, 9]], ['Square', [1, 1]]];
 /** Ms between the two taps of a double one. */
 const TWICE = 400;
 /** From the right and the top of its view, px. */
@@ -117,7 +120,7 @@ export class ViewKeys {
     const seen = inSpace(at);
     return {
       sub: windows.name(at),
-      rows: [this.split(), ...(seen ? [this.looks(), this.colours(), this.places()] : []), ...this.drawn(), this.shows()],
+      rows: [this.split(), ...(seen ? [this.looks(), this.colours(), this.places(), ...this.camera()] : []), ...this.drawn(), this.shows()],
       foot: this.foot(seen),
     };
   }
@@ -196,6 +199,24 @@ export class ViewKeys {
       this.look(place, this.dress, { name, title: TITLES[place], on: at.place === place && !at.turned, run: () => windows.show(at, { place }) })), true);
     from.append(this.round());
     return from;
+  }
+
+  /** The camera the view looks through, and which layers it leaves out. */
+  camera() {
+    const { at, windows } = this;
+    const has = windows.solids.camera(at);
+    if (!has) return [];
+    const { lens, upright, format, without, layers } = has;
+    const set = (change) => () => (windows.solids.camera(at, change), windows.keep(), this.menu.again());
+    const names = new Map((windows.s.layers?.list ?? []).map((l) => [l.id, l.name]));
+    return [
+      row('Lens', [
+        joined(LENSES.map((mm) => key(String(mm), set({ lens: mm }), { 'aria-pressed': String(lens === mm), title: `A lens of ${mm} mm: ${mm < 35 ? 'wide' : mm < 70 ? 'as the eye sees' : 'a detail from afar'}` }))),
+        key('Upright', set({ upright: !upright }), { 'aria-pressed': String(upright && lens !== undefined), disabled: lens === undefined || null, title: 'Upright lines stay upright, looking up or down' }),
+      ]),
+      row('Format', [joined(FORMATS.map(([name, to]) => key(name, set({ format: to }), { 'aria-pressed': String(String(format) === String(to)), title: to ? `A picture ${name === 'Square' ? 'as wide as it is high' : name}` : 'As wide as the window' })))]),
+      layers.length ? row('Layers', layers.map((id) => key(names.get(id) ?? id, set({ without: without.includes(id) ? without.filter((l) => l !== id) : [...without, id] }), { 'aria-pressed': String(!without.includes(id)), title: 'Whether this view shows what lies on it' }))) : null,
+    ];
   }
 
   /** Goes round slowly, until the view is touched or the key is pressed again. */
@@ -281,7 +302,8 @@ export class ViewKeys {
     while (names.some((name) => name.toLowerCase() === `view ${n}`)) n++;
     windows.solids.eye = at;
     const as = (name) => {
-      if (!windows.row({ kept: name, stand: windows.solids.stands(), dress: at.dress })) return;
+      const without = (windows.solids.camera(at)?.without ?? []).map((id) => windows.s.layers?.list.find((l) => l.id === id)?.name).filter(Boolean);
+      if (!windows.row({ kept: name, stand: windows.solids.stands(), dress: at.dress, ...(without.length && { without }) })) return;
       delete at.place;
       at.kept = at.stood = name;
       windows.keep();

@@ -96,6 +96,19 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Evidence:** `crates/book/tests/book/piped.rs`, `crates/engine/tests/engine/piped.rs`, `crates/cli/tests/cli/bent.rs`: handrail and spring, round, flat and hollow, to a billionth of their volume.
 - **Would reverse:** a way that has to follow lines of a drawing, such as a handrail that goes where its stair goes.
 
+## A kept view is a camera (4.3, CAM2, 2026-12-30)
+
+- **Decision.** The kept view (`ludwig_book::eye`) gets a camera's fields, each left out of the file while it is the usual one: the lens in mm, whether upright
+  lines stay upright, the format of the picture, and the layers it leaves out. There is no second record beside it, so older files open the same and are written back the same.
+- **A lens is told before a picture 24 mm high,** as on a full-frame camera; the usual one is 28 mm, which is what 3D showed before. Changed, the eye stays where it stands.
+- **Upright lines stay upright by a shift, not by a trick of the picture:** the picture's plane stands upright and the eye looks at it aslant. That is one more number in the same
+  formulas, so painting, picking, snapping and a sketch laid over the view agree (`engine::view`). It holds to 60 degrees up or down; beyond that the picture is all stretched.
+- **The format is a thin frame in the view,** and what lies round it stays in sight and can be picked. A place to look from (Top, Perspective) is always alike: usual lens, no frame, all layers.
+- **A view changed so is no longer the kept one,** as when it is dressed otherwise or turned; keeping it is the person's own step.
+- **Evidence:** `crates/engine/tests/engine/camera.rs` (what a lens shows is what the formula says; what is painted is what is picked, whatever the camera), `tools/pad-check/camera.mjs`.
+- **Rejected:** aperture and focus, which blur the picture and tell nothing about a building; a roll of the camera.
+- **Would reverse:** several cameras in one film with cuts between them; then a list of shots stands beside the views.
+
 ## A 3D view has a look of its own (V153, V164, VC2, 2026-12-24)
 
 - **Decision.** Five looks: paper, as 3D was from the start and as a project opens; white; see-through; lines alone; and by element. By

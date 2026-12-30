@@ -390,6 +390,25 @@ export class Solids {
     this.again();
   }
 
+  /** The camera that a view looks through (`Host::camera`): its lens in mm, or none in a parallel view, `upright`, `format`, the layers `without`, and those that could be.
+   * With a `change` it is set, the eye staying where it is; the view is not the kept one then. */
+  camera(v, change) {
+    if (!this.x || v.by !== this.x) return null;
+    const ask = (to) => JSON.parse(new TextDecoder().decode(served(this.x, 'solid_camera', new TextEncoder().encode(to ? JSON.stringify(to) : ''))));
+    if (change) this.trips.stop(v), this.view(v, MOVE.KEEP);
+    this.x.solid_look(v.n);
+    const has = ask();
+    if (!change) return has;
+    const now = ask({ ...has, ...change });
+    this.view(v, MOVE.PAN);
+    const { perspective } = this.stands(v);
+    if (v.kept !== undefined || perspective !== v.place >= PERSPECTIVE) this.call(v, perspective ? PERSPECTIVE : AXONOMETRIC);
+    v.turned ||= 'changed';
+    this.named();
+    this.again();
+    return now;
+  }
+
   /** Looks from somewhere else in this view: a place's number, or the name of a kept view. It goes there softly, in `seconds` where
    *  they are given, and `then()` is called there. */
   go(v, at, seconds, then) {
