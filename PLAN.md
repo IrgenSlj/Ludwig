@@ -46,6 +46,7 @@ shows after one round and not after three.
 | T2c | 2.42, 2.41, 2.33 | The points of what is picked (V442); then the rest of one model: what a solid hides, hatches and texts in 3D | yes |
 | F | 6.13, 5.9, 6.12 | Faults: an answer that is wrong, late or refused | no |
 | T3 | 2.30 | The shadows (V426). They stop no hand. They share no code with T2, so a second session builds them beside it, after 2.39 | yes |
+| L | 7.1, then 7.4 | Art tools, the first of the later steps (V446): chalk, pastel and charcoal, then ink wash and watercolour | yes |
 | H2 | 2.20, 2.10, 2.9 with 3.7, 2.12 | What shows, and the settings: a layer in one drawing, groups of layers, the window of settings, dark | yes |
 | H3 | 2.7, 2.19, 2.8, 4.10 | The sketch and what belongs to it; then what the agent does is seen, and shown to others | yes |
 | I | 5.1, the rest of 5.2, then 5.3, 5.4, 5.5 | Pages, on the views of T2 and the shade of T3; saved records first in each | yes |
@@ -59,11 +60,10 @@ What the plan leaves open. No step waits: what stands in the second column is bu
 
 | Question | Unless you say otherwise | For |
 |---|---|---|
-| Points on what is picked: on up to 100 things, or on one alone? | Up to 100, one number to change | 2.42 |
 | How strong are the shadows, and how warm? | You choose from three pictures | 2.30 |
 | How do the window of settings and the dark windows look? | Two pictures of each before they are built | 2.9, 2.12 |
 | Which houses come with Ludwig? | The steel house as it is, until your designs are here | 5.7 |
-| Which of the 19 later steps comes first, and what after them? | None is begun | Later |
+| Which of the later steps come after the art tools? | None is begun | Later |
 
 ## 2. Hand aids and windows
 
@@ -82,7 +82,7 @@ Code: `plane/src/snap.rs`, `sketchbook` (tool, instrument, pad), `apps/pad`. Che
 | 2.35 | Nine default views, always there: Top, Front, Back, Left, Right, Section front, Section right, Perspective and Axonometric (V434). None is renamed, moved, deleted or turned; only its look is one's own. Top joins them: solids by their own lines, seen from above, and not the outline that made them, as in 3D. A new project opens on Top and has no drawing called Plan. Sections back and left go: a window that shows one gets the other side of the same cut | The nine are in the menu of a view in a new project and in an old one; a rename, a move and a deletion by hand, typed and by call are refused with one sentence; an old file keeps its own drawings |
 | 2.36 | One model in all nine, live (V413, V436). A line that was drawn on a view that looks another way stands there as a line that follows, as those of solids do now: made by the book without the engine, never saved, and what is picked of it is the line itself. Exact: the nine planes are parallel or square to each other, so a curve stays itself or becomes a straight line | A line, an arc and a box, made in each of the nine, are in all the others and are picked, moved and deleted there; a saved file has each line once; four views in sight follow a dragged part of the steel house in 100 ms |
 | 2.37 | How deep a line lies that is drawn on a flat view: as deep as what its first point snaps to, else on the plane through 0,0,0; on Top depth is height (the owner's choice, V438). After 2.43 | From the front, a line begun on the corner of a box lies on that box, one begun beside it on the plane through 0,0,0, by hand, typed and by call; the line at the pointer says the depth when it is not 0 |
-| 2.42 | **Points on what is picked** (V442). (a) On a flat view it shows its points: ends, corners, the middle of each straight piece, the centre of a circle or an arc, the points a smooth curve was drawn by, and of a solid the corners of its outline there. They are small squares of one size on the screen, in the blue of picking, and never print. A sketch and 3D show none, unless switched on: in the Properties of the view (on, off), of what is picked (as the view, always, never), or by one key for all. None show over 100 picked things, nor where two would touch. (b) A point that shows can be dragged: the same edit as Stretch; the middle of a line moves the line. The note is `points-on-picked` in the research folder | (a) A line, a path, a circle, an arc, a smooth curve and a box, picked on Top: the points are where the list says; none in a sketch, in 3D and in a PDF; each switch by hand, typed and by call; 101 things show none; the time of a frame is measured before and after. (b) An end that is dragged gives what Stretch gives, in one Undo |
+| 2.42 | **Points on what is picked** (V442). (a) On a flat view it shows its points: ends, corners, the middle of each straight piece, the centre of a circle or an arc, the points a smooth curve was drawn by, and of a solid the corners of its outline there. They are small squares of one size on the screen, in the blue of picking, and never print. A sketch and 3D show none, unless switched on: in the Properties of the view (on, off), of what is picked (as the view, always, never), or by one key for all. They show where one thing alone is picked (V446), a solid being one, and not where two would touch. (b) A point that shows can be dragged: the same edit as Stretch; the middle of a line moves the line. The note is `points-on-picked` in the research folder | (a) A line, a path, a circle, an arc, a smooth curve and a box, picked on Top: the points are where the list says; none in a sketch, in 3D and in a PDF; each switch by hand, typed and by call; two picked things show none; the time of a frame is measured before and after. (b) An end that is dragged gives what Stretch gives, in one Undo |
 | 2.41 | A line that lies behind a solid is hidden on a flat view, as in 3D, and dashed where hidden lines are on | A line before, in and behind a box, seen from the front: whole, in part, not at all |
 | 2.33 | 3D shows hatches and texts where they lie, and picks them like a line (V410, V413); picked, they have the one blue of all views, from one place in the code (V433) | A hatch and a text made on Top show in 3D, are picked, moved and deleted there, and lie behind a solid that hides them; two lines close together are told apart; the time of a frame is measured before and after |
 | 2.7 | A sketch holds what belongs to it: layers, files, pictures, links; a sketch is copied with them (V284, ON11) | A sketch is hidden, locked, copied and deleted with all that is in it |
@@ -152,7 +152,7 @@ A round leaves five numbers no higher than it found them: files over 1,000 lines
 
 ## Later (V350)
 
-19 steps that nobody builds until the owner says so. They keep their numbers and their "done when".
+Steps that nobody builds until the owner says so; 7.1 and 7.4 have that word (round L, V446). They keep their numbers and their "done when".
 
 | Step | Work | Done when |
 |---|---|---|
