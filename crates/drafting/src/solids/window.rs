@@ -4,6 +4,7 @@
 use super::places::settled;
 use super::{Carry, of, whole};
 use crate::combine::live;
+use crate::stair::well::stair_of;
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::model::{ItemId, Part, PartId};
@@ -39,7 +40,8 @@ pub(crate) fn torn<'a, T>(
 ) -> Vec<(&'a Part, &'a Part)> {
     let other = |goes: &[T], tool: &Part| {
         let there = |p: &Part| among(walls, p) || goes.iter().any(|g| part(g).meta.id == p.meta.id);
-        live(cx).find(|p| !there(p) && p.def.with.iter().any(|w| w.part.0 == tool.meta.id))
+        let shapes = |p: &&Part| !there(p) && p.def.with.iter().any(|w| w.part.0 == tool.meta.id);
+        stair_of(cx, tool).filter(|stair| !there(stair)).or_else(|| live(cx).find(shapes))
     };
     let mut stays = Vec::new();
     while let Some((at, by)) = goes.iter().enumerate().find_map(|(i, g)| Some((i, other(goes, part(g))?))) {

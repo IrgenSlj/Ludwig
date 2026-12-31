@@ -38,7 +38,6 @@ typing comes before any new one (V398). What waits for their hand or eye is one 
 
 | Round | Steps | Why here |
 |---|---|---|
-| H1 | 2.15, 2.16, 2.17, 6.12 | What the owner decided on 31 December (V402), all of it met by the hand |
 | G2 | 4.7 | The section cut in 3D |
 | H1b | 2.3, 2.4, 2.5 | The other aids for the hand |
 | H2 | 2.7, 2.8, 2.9 with 3.7, 2.10, 4.10 | Windows: the settings hold the switches of H1; then the groups (V368); the clean window goes with them |
@@ -106,7 +105,6 @@ Code: `kernel`, `geometry`, `math`, `plane`. Check: native and wasm, and the com
 | 6.4 | A round face with any outline: a flat face cuts a ball or a cone where today's edges can say it; then one edge between flat faces rounded or cut, also where it ends at a slant (B4, OC15j) | A dome over a square room; a rounded edge that ends on a slanting face |
 | 6.5 | Two equal round bodies that cross at an angle (B5) | Equal pipes and crossing vaults against their integrals |
 | 6.11 | One new kind of edge, a fitted curve that tells how far off it is: unequal pipes, a cone cut along its side, a ramp between two paths that widens on a turn (B4, B5, OC15h c) | A tapered column in a wall; no gap wider than the bound it tells |
-| 6.12 | A stair cuts its opening in the floor above, and takes it along when it moves or changes (V402) | One undo; the floor's volume is less by the opening, to the bit of a cut made by hand |
 | 6.7 | Reading STEP: what we write, then what others write, if it passes our check (B3) | What was written comes back the same |
 | 6.8 | A test of our own for each comparison; then the comparison kernel goes (C1, C2) | [KERNEL's gates](docs/KERNEL.md#retiring-the-comparison-backends) are met; a clean copy builds and runs without it |
 | 6.9 | Names that last through a cut or a join; then a drawing on a face (X13) | A figure stays on its face when the solid changes; a name that stands for two stops the write and says so |

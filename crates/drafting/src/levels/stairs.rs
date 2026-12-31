@@ -4,16 +4,21 @@
 
 use super::leads::{Rise, lies};
 use crate::combine::live;
+use crate::extrude::closed;
 use crate::refs::TOL;
 use crate::solids::Fault;
+use crate::solids::places::level;
 use crate::solids::shift::{locked, normal};
 use crate::stair::steps;
+use crate::stair::well::{self, Step};
 use ludwig_book::about::Role;
+use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::level::Level;
-use ludwig_book::model::{Book, Part};
+use ludwig_book::model::{Anchor, Book, Part};
 use ludwig_book::part::How;
 use ludwig_book::places::{PartPlace, PlaceId, Places, Pose};
+use ludwig_math::sorted::sort_by;
 use ludwig_sketchbook::tool::Cx;
 
 /// A stair as it stands: the height of its foot, that of a step, and how far the levels at its two ends go.
@@ -100,6 +105,16 @@ impl<'a> Climb<'a> {
         self.by != [0.0; 2]
     }
 
+    /// Its opening in the floor over it, as these new places of its steps need it.
+    pub(super) fn well(&self, cx: &Cx, part: &Part, treads: &Places, corner: &[Places]) -> Option<Edit> {
+        let mut all = on_figure(cx, part, treads, false)?;
+        for (own, places) in self.corner.iter().zip(corner) {
+            all.extend(on_figure(cx, own, places, true)?);
+        }
+        sort_by(&mut all, |a, b| a.top.total_cmp(&b.top));
+        well::again(cx, part, &all, self.by[1])
+    }
+
     /// Its treads between the levels where they go, and the steps of its corner: as many as climb like those it has. New ones go on
     /// at the top as the last ones do, and what is too many goes from there; the corner stays the steps it is, with a tread over it.
     pub(super) fn laid(&self, part: &Part, notes: &mut Vec<String>) -> Result<(Places, Vec<Places>), Fault> {
@@ -134,6 +149,19 @@ impl<'a> Climb<'a> {
         notes.push(format!("{} has {count} steps of {} mm{before}", part.def.name, mm(rise)));
         Ok((raised(part, &places, top)?, turned))
     }
+}
+
+/// The steps that a part is at these places, on the figure it is drawn on.
+fn on_figure(cx: &Cx, part: &Part, places: &Places, corner: bool) -> Option<Vec<Step>> {
+    let How::Depth(thick) = part.def.how else { return None };
+    let sheet = cx.book.sheet(&part.def.of)?;
+    let Anchor::View { frame, .. } = sheet.head.anchor else { return None };
+    let outline = closed(sheet.item(&part.def.outline)?)?;
+    let step = |p: &PartPlace| {
+        let outline = level(&p.pose.frame, &frame)?.path(&outline, TOL).ok()?;
+        Some(Step { outline, top: height(&p.pose.frame)? + thick, corner })
+    };
+    places.iter().map(step).collect()
 }
 
 /// Two treads of one flight, the one after the other: the last two, or where only one lies over the `lower` ones, two of those.

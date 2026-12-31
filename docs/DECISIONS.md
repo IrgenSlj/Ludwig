@@ -70,6 +70,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - A part's record is small, and a place says only what differs (G2, V156, 2026-12-24)
 - A project names its levels (G2, X14, 2026-12-24)
 - A part says what it is, and has properties by name (K2e, V135, 2026-12-23)
+- A stair's opening is a solid of its own (6.12, V402, 2026-12-31)
 - A place of a part keeps its number (G2, V156, 2026-12-24)
 - A page lists the parts, and keeps none of the rows (K2g, 2026-12-23)
 

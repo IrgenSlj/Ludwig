@@ -21,6 +21,7 @@ mod pulled;
 mod refusals;
 mod scaled;
 mod simple;
+mod stair_opening;
 mod step_occt;
 mod told_solids;
 mod turns_occt;

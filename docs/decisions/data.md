@@ -167,6 +167,14 @@ An ordinary solid can still be drawn and counted without a type.
 - **Would reverse:** a list that must sum a property across units. **Turned in part (G2, V156, 2026-12-24):** a number may carry its
   unit, `30 min` or `0.18 W/m²K`, kept as it was given and compared across units; one without a unit stays as it is.
 
+## A stair's opening is a solid of its own (6.12, V402, 2026-12-31)
+
+- **Decision:** the floor is cut by a part with the role opening, drawn dashed in the stair's group on its figure. So the cut that exists already does the work, the plan shows
+  the line of the opening, and a move, a turn or a delete of the stair takes it along as one of its things. A level that moves draws it anew.
+- **Which steps:** those with less than 2000 mm between their top and the floor's underside, from the first of them up. Beside a flight that comes back it is one rectangle.
+- **Rejected:** a hole in the floor's own outline: it would stay behind when the stair goes, and a floor made by a loft or a sweep has none.
+- **Not cut:** a floor on a locked layer, and one solid standing in several places, where the cut would show in all of them. Both are named when the stair is made.
+
 ## A place of a part keeps its number (G2, V156, 2026-12-24)
 
 - **Decision.** A part's places are a list, and each has a number of its own, from 0 in the order they were made. It keeps the number when

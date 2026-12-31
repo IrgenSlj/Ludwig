@@ -6,7 +6,7 @@
 //! (OC11d). Where solids stand is in [`places`].
 
 pub(crate) mod change;
-mod places;
+pub(crate) mod places;
 pub(crate) mod pull;
 pub(crate) mod scale;
 pub(crate) mod shift;
@@ -16,6 +16,7 @@ pub(crate) mod window;
 use crate::combine::live;
 use crate::extrude;
 use crate::sizes::By;
+use crate::stair::well::stair_of;
 use crate::transform::Operation;
 use ludwig_book::edit::Edit;
 use ludwig_book::loft::Top;
@@ -143,7 +144,10 @@ pub(crate) fn whole<'a>(cx: &Cx<'a>, parts: &[&'a Part]) -> Vec<&'a Part> {
 
 /// What goes with `parts`, for they are made with it: nothing that shapes a solid that stays.
 fn with_tools<'a>(cx: &Cx<'a>, parts: &[&'a Part]) -> Result<Vec<&'a Part>, Fault> {
-    let all = whole(cx, parts);
+    let mut all = whole(cx, parts);
+    // The opening of a stair stays with that, whatever becomes of the floor.
+    let own = |p: &Part| parts.iter().any(|q| q.meta.id == p.meta.id);
+    all.retain(|p| own(p) || stair_of(cx, p).is_none_or(own));
     let tools: Vec<&Part> = all.iter().filter(|p| parts.iter().all(|q| q.meta.id != p.meta.id)).copied().collect();
     free(cx, &tools, &all)?;
     Ok(all)

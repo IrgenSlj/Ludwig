@@ -4,6 +4,7 @@ use super::places::settled;
 use super::{Fault, with_tools};
 use crate::combine::live;
 use crate::refs::TOL;
+use crate::stair::well::stair_of;
 use ludwig_book::edit::Edit;
 use ludwig_book::extent;
 use ludwig_book::frame::Frame;
@@ -48,7 +49,9 @@ impl Going<'_> {
 pub(crate) fn going<'a>(cx: &Cx<'a>, to: To, deep: Deep) -> Going<'a> {
     let shapes: Vec<&str> = live(cx).flat_map(|p| p.def.with.iter().map(|w| &*w.part.0)).collect();
     let mut all = Going::default();
-    for part in live(cx).filter(|p| !shapes.contains(&&*p.meta.id)) {
+    // But for the opening of a stair, which goes as that does and not as the floor.
+    let own = |p: &&Part| !shapes.contains(&&*p.meta.id) || stair_of(cx, p).is_some();
+    for part in live(cx).filter(own) {
         let goes = |p: &&PartPlace| to(part, p).is_some_and(|frame| frame != p.pose.frame);
         let mut going = part.def.places.iter().filter(goes).peekable();
         if going.peek().is_none() && deep(part).is_none() {

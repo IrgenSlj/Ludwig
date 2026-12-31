@@ -62,13 +62,15 @@ pub(super) fn moved(cx: &mut Cx, to: &[(LevelId, f64)]) -> Result<Vec<Edit>, Fau
         return Err(Fault::Figure("a solid between two levels would have no height left"));
     }
     let mut edits = shifted(cx, &|part, place| rise.goes(part, place).filter(|_| other(part)), &deep)?;
-    let mut anew = Vec::new();
+    let (mut anew, mut wells) = (Vec::new(), Vec::new());
     for (part, climb) in stairs.iter().filter(|(_, climb)| climb.goes()) {
         let (treads, corner) = climb.laid(part, &mut cx.notes)?;
+        wells.extend(climb.well(cx, part, &treads, &corner));
         anew.push((*part, treads, None));
         anew.extend(climb.corner().iter().zip(corner).map(|(part, places)| (*part, places, None)));
     }
     edits.extend(given(cx, anew)?);
+    edits.extend(wells);
     Ok(edits)
 }
 

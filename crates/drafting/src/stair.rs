@@ -1,9 +1,10 @@
 //! Stair by picks and by call (OC15c): from one level up to another, straight, round a point, or in two flights with a landing
 //! or winders between them (`corner.rs`). The height tells how many steps there are; the last one is the floor it leads to. Its treads are one part in many places, so
 //! a list counts them; a landing or a winder takes the place of one of them and is a part of its own. `levels/stairs.rs` lays them anew
-//! when a level moves.
+//! when a level moves. The floor it leads to gets its opening in the same step (`well.rs`).
 
 mod corner;
+pub(crate) mod well;
 
 use crate::Command;
 use crate::extrude::{IN_3D, NO_FIGURE, edit, figure, on_figure, part};
@@ -18,9 +19,12 @@ use ludwig_book::frame::Frame;
 use ludwig_book::group;
 use ludwig_book::json::{self, Error, Fields, Value};
 use ludwig_book::level::Level;
-use ludwig_book::model::{Anchor, Book, How, ItemId};
+use ludwig_book::model::{Anchor, Book, How, ItemId, Part, Sheet};
 use ludwig_book::paint::{Geom, Part as Drawn};
+use ludwig_book::part::{By, Definition, With};
+use ludwig_book::pen::{Dash, Pen};
 use ludwig_math::angle;
+use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::EXTENT;
 use ludwig_math::vec::{Dir2, Point2, Vec2};
 use ludwig_ops::table::ludwig;
@@ -31,6 +35,7 @@ use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, GUIDE, Outcome, Status, Tool};
 
 use corner::{Corner, Laid, On, Steps as Between, Turn};
+use well::{Floors, PAST, Step, outline};
 
 pub(crate) const COMMAND: Command = Command::new(
     "A stair: straight, round a point, or turning a corner.",
@@ -210,7 +215,35 @@ fn wedge(center: Point2, [way, next]: [Vec2; 2], [eye, out]: [f64; 2], ccw: bool
     }
 }
 
+/// The line of the opening on the figure, and the solid that is taken out of the floor: past both of its faces.
+fn opening(
+    cx: &mut Cx,
+    (sheet, frame): (&Sheet, Frame),
+    path: Path,
+    [under, top]: [f64; 2],
+) -> Result<(Edit, Definition), &'static str> {
+    let Frame::Plane { origin, u, v } = frame else { return Err(NOT_FLAT) };
+    let stands = Frame::Plane { origin: origin + u.cross(v) * (under - PAST), u, v };
+    let pen = Pen { dash: Dash::Dashed, ..cx.style.pen };
+    let drawn = add(cx, pen, cx.nib(), path);
+    let Edit::Add { id, .. } = &drawn else { return Err(OUTSIDE) };
+    let def = part(cx, (sheet, frame), id.clone(), Vec::new(), How::Depth(top - under + 2.0 * PAST));
+    Ok((drawn, Definition { places: vec![stands].into(), ..def }))
+}
+
 impl Treads {
+    /// Its steps from the lowest up, where they lie on the figure; `up` is what their tops are higher than their planes over it.
+    fn steps(&self, up: f64) -> Vec<Step> {
+        let of = |outline: &Path, by: &Carry, corner: bool| {
+            Some(Step { outline: by.motion.path(outline, TOL).ok()?, top: by.rise + up, corner })
+        };
+        let flights = self.lie.iter().filter_map(|by| of(&self.first, by, false));
+        let corner = self.corner.iter().flat_map(|c| &c.steps).filter_map(|(outline, by)| of(outline, by, true));
+        let mut all: Vec<Step> = flights.chain(corner).collect();
+        sort_by(&mut all, |a, b| a.top.total_cmp(&b.top));
+        all
+    }
+
     /// What it is, and what does not walk well: told, as a ladder or a garden's steps may be meant.
     fn told(&self, to: Option<&Level>, thick: f64) -> Vec<String> {
         let whole = |n: f64| n.round() as i64;
@@ -280,8 +313,12 @@ fn made(
     let foot = from.map_or(zero, |l| l.def.height);
     let high = storey.or(to.map(|l| l.def.height - foot)).ok_or(NO_HEIGHT)?;
     let laid = treads(ends, foot - zero, high, wants)?;
+    let up = laid.steps(zero + wants.thick);
+    let floors = Floors::over(cx, frame, foot + high, &up);
+    let well = floors.ends().and_then(|ends| Some((outline(&up, ends[0])?, ends)));
+    let goes_to = to.map(Level::id);
     let to = if storey.is_none() { to } else { None };
-    let told = laid.told(to, wants.thick);
+    let mut told = laid.told(to, wants.thick);
     let mut stands = |outline: Path, lie: &[Carry], name: String| {
         let places: Option<Vec<Frame>> = lie.iter().map(|by| by.of(&frame, &frame)).collect();
         let within = |f: &Frame| matches!(f, Frame::Plane { origin: o, .. } if [o.x, o.y, o.z].iter().all(|n| n.abs() <= EXTENT));
@@ -298,6 +335,7 @@ fn made(
         Ok(edits)
     };
     let name = name.unwrap_or_else(|| "Stair".into());
+    let called = name.clone();
     let corner = laid.corner.map_or(Vec::new(), |c| {
         let called =
             |k: usize| if c.going.is_none() { format!("{name} landing") } else { format!("{name} winder {k}") };
@@ -307,7 +345,23 @@ fn made(
     for (outline, lie, name) in corner {
         edits.extend(stands(outline, &[lie], name)?);
     }
-    // The flights and what lies between them are one thing.
+    if let Some((path, [under, top])) = well {
+        let (drawn, def) = opening(cx, (sheet, frame), path, [under - zero, top - zero])?;
+        let about = About { role: Some(Role::Opening), level: goes_to, ..def.about.clone() };
+        let made = edit(cx, Definition { name: format!("{called} opening"), about, ..def });
+        let tool = made.iter().find_map(|e| if let Edit::AddPart { id, .. } = e { Some(id.clone()) } else { None });
+        edits.push(drawn);
+        edits.extend(made);
+        for (floor, _) in &floors.cut {
+            let mut def = floor.def.clone();
+            def.with.extend(tool.iter().map(|part| With { by: By::Cut, part: part.clone() }));
+            edits.push(Edit::SetPart { id: floor.id(), def });
+            told.push(format!("{} gets its opening", floor.def.name));
+        }
+    }
+    let whole = |p: &&Part| format!("{} stays whole: it is locked, or stands in several places alike", p.def.name);
+    told.extend(floors.kept.iter().map(whole));
+    // The flights, what lies between them and the opening over them are one thing.
     let drawn: Vec<ItemId> =
         edits.iter().filter_map(|e| if let Edit::Add { id, .. } = e { Some(id.clone()) } else { None }).collect();
     if let [first, _, ..] = &drawn[..] {

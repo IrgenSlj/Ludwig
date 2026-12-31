@@ -171,7 +171,8 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
 - Panel: a flat pane by its corners in the model, picked in 3D on what stands there, and its thickness. A corner off the plane of the others by
   more than 0.01 mm is refused, with how far; Tab puts the thickness on the other side.
 - Union, Subtract, Intersect: the part to change first, then the others; `remove` lets one go. Split keeps the name on the side picked. Shell and Rim: the size, Tab for the way, then the parts; zero takes it off.
-- Stair: from the figure's level to the next, or between two `levels`; steps as near 175 mm as the height allows, each as deep as walks well. `turn` makes two flights with a landing or `winders`. A level that moves counts the steps anew.
+- Stair: from the figure's level to the next, or between two `levels`; steps as near 175 mm as the height allows, each as deep as walks well. `turn` makes two flights with a landing or `winders`. A level that moves counts the steps anew. It cuts its opening in the floor of the level it leads to, over every step with
+  less than 2000 mm to the floor's underside: a solid of its own, drawn dashed in the stair's group, so it goes where the stair goes and is drawn anew when a level moves. A floor on a locked layer, or one solid standing in several places, stays whole and is named (V402).
   In 3D a click takes the whole stair, with its landing or winders; one more click takes the step alone.
 - Delete and Backspace in 3D take away the solids that are picked; with none picked they do nothing. Delete solid asks which.
 - Section, Elevation and Floor plan draw the solids along a line, from a line, and cut level at a height. They follow every change. By hand a floor plan can be asked for from a page, a section or an elevation: it is cut over the plan the parts are drawn on, and it opens.

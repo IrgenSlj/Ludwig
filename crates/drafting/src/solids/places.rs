@@ -67,7 +67,7 @@ pub(crate) fn outlines(cx: &Cx, (part, only): Taken) -> Vec<Path> {
 }
 
 /// The motion in `figure`'s plane that lays what is drawn on it where `at` has it; `None` where the two are not level.
-pub(super) fn level(at: &Frame, figure: &Frame) -> Option<Motion> {
+pub(crate) fn level(at: &Frame, figure: &Frame) -> Option<Motion> {
     let (Frame::Plane { origin, u, v }, Frame::Plane { origin: zero, u: x, v: y }) = (*at, *figure) else {
         return None;
     };

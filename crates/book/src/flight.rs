@@ -42,5 +42,9 @@ pub fn whole(book: &Book, id: &PartId, place: PlaceId) -> Vec<(PartId, PlaceId)>
         let steps = flights(of).into_iter().nth(nth).unwrap_or_default();
         all.extend(steps.into_iter().map(|step| (of.id(), step)));
     }
+    // Its opening in the floor over it goes along: it is drawn in the same group (V402).
+    let opening = Question::from(Some(Role::Opening));
+    let own = |p: &&Part| nth == 0 && !p.meta.deleted && opening.holds(book, p, None) && one(p);
+    all.extend(book.parts.iter().filter(own).filter_map(|p| Some((p.id(), p.def.places.first()?.id))));
     all
 }

@@ -113,6 +113,7 @@ mod smooth_curve;
 mod spiral;
 mod split;
 mod stair;
+mod stair_opening;
 mod stair_whole;
 mod step_back;
 mod steps;
