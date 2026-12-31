@@ -155,7 +155,7 @@ impl Pad {
     pub(super) fn lifts(&self) -> bool {
         self.locks()
             && self.places.along().is_some_and(|axis| {
-                let from_none = self.base().is_none() && !self.tool.selection().is_empty();
+                let from_none = self.base().is_none() && !self.holds_none();
                 from_none || axis == Axis::Up && self.in_space && self.base().is_some()
             })
     }

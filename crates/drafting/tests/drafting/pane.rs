@@ -152,9 +152,8 @@ fn a_command_begun_in_3d_goes_on_in_the_drawing_beside_it() {
         r.in_3d();
         r.cmd(&format!(r#"{{"do":"pick","tool":"{tool}"}}"#));
         r.cmd(&format!(r#"{{"do":"part","part":"{}"}}"#, leaf));
-        if tool != "select" {
-            r.cmd(r#"{"do":"finish"}"#); // at rest it would start the last command again
-        }
+        // At rest Enter would start the last command again, and the solid that is picked would stay in hand on the drawing.
+        r.cmd(if tool == "select" { r#"{"do":"cancel"}"# } else { r#"{"do":"finish"}"# });
         r.pad.work_in(beside);
         r.in_2d();
         r.pad.chrome()
@@ -176,4 +175,24 @@ fn a_command_begun_in_3d_goes_on_in_the_drawing_beside_it() {
     r.cmd(r#"{"do":"pick","tool":"polyline"}"#);
     let now = there_and_back(&mut r, &mut beside, "select");
     assert_eq!(now.tool, "polyline");
+}
+
+/// What is picked is of no view: it is in hand on the drawing beside 3D too, and the tool for it with it (V430).
+#[test]
+fn a_solid_picked_in_3d_stays_in_hand_on_the_drawing_beside_it() {
+    let mut r = rig();
+    r.cmd(r#"{"do":"select","sheet":"frame"}"#);
+    r.cmd(r#"{"do":"row","id":"extrude","sheet":"frame","args":{"outline":"outline","depth":10,"holes":[],"name":"Leaf"}}"#);
+    let leaf = r.pad.book().parts.last().unwrap().meta.id.clone();
+    r.cmd(r#"{"do":"program","program":"ludwig"}"#);
+    r.in_2d();
+    r.cmd(r#"{"do":"pick","tool":"polyline"}"#);
+    let mut beside = pane(&r, "frame");
+    r.pad.work_in(&mut beside);
+    r.in_3d();
+    r.cmd(r#"{"do":"pick","tool":"select"}"#);
+    r.cmd(&format!(r#"{{"do":"part","part":"{leaf}"}}"#));
+    r.pad.work_in(&mut beside);
+    r.in_2d();
+    assert_eq!((r.pad.chrome().tool, r.pad.chrome().solids.len()), ("select", 1));
 }

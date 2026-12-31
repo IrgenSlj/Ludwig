@@ -73,6 +73,22 @@ fn solids_picked_before_are_read_together() {
     assert!(wants(&pad).starts_with("What was selected: volume 4.320 m³ · surface 48.56 m² · "), "{}", wants(&pad));
 }
 
+/// So does a line that is picked with them, in one selection (2.23).
+#[test]
+fn a_line_and_a_solid_picked_together_are_both_read() {
+    let mut pad = pad(true);
+    let wall = wall(&mut pad);
+    call(&mut pad, "line", r#"{"refs":[[0,5000],[3000,5000]]}"#);
+    act(&mut pad, r#"{"do":"program","program":"ludwig"}"#);
+    act(&mut pad, r#"{"do":"mode","mode":"design"}"#);
+    act(&mut pad, r#"{"do":"run","id":"select"}"#);
+    click(&mut pad, Point2::new(1000.0, 5000.0));
+    act(&mut pad, &format!(r#"{{"do":"part","part":"{wall}","more":true}}"#));
+    act(&mut pad, r#"{"do":"run","id":"measure"}"#);
+    let said = "What was selected: length 3\u{2009}000 mm · volume 2.160 m³ · surface 24.28 m² · ";
+    assert!(wants(&pad).starts_with(said), "{}", wants(&pad));
+}
+
 /// A part that stands three times is three times as much, by its name, by its outline and picked whole; one place is one.
 #[test]
 fn a_part_in_several_places_reads_the_same_by_hand_and_by_call() {

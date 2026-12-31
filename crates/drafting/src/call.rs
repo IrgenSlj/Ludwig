@@ -65,16 +65,12 @@ fn transform(args: &Value, cx: &mut Cx, op: Operation) -> Result<Vec<Edit>, Stri
         (true, false) => {}
         (false, true) if op == Operation::Scale => return scale_parts(args, cx),
         (false, true) => return transform_parts(args, cx, op),
-        (true, true) => return Err("give `items` or `parts`, not both: solids go by `parts` alone".into()),
+        (true, true) => return transform_both(args, cx, op),
         (false, false) => return Err("give `items`, or `parts` for solids".into()),
     }
     let (by, items, copy) = read_transform(args, cx, op).map_err(|e| e.to_string())?;
-    let count = Fields::of(args).map_err(|e| e.to_string()).and_then(|f| count(&f, op))?;
-    let edits = carry_row(cx, &items, by, copy, count).map_err(|fault| match fault {
-        Fault::Missing(i) if i < items.len() => format!("`{}` is not on this sheet", items[i].0),
-        Fault::Uneven(i) if i < items.len() => format!("`{}` {UNEVEN}", items[i].0),
-        fault => why(fault),
-    })?;
+    let by = by.ok_or(FACTOR)?;
+    let edits = carry_items(args, cx, op, (&items, by, copy))?;
     if copy {
         solids::tell(cx, &items, "copy takes `parts` for solids");
     }
@@ -88,6 +84,34 @@ fn transform(args: &Value, cx: &mut Cx, op: Operation) -> Result<Vec<Edit>, Stri
     Ok(edits)
 }
 
+fn carry_items(args: &Value, cx: &mut Cx, op: Operation, what: (&[ItemId], By, bool)) -> Result<Vec<Edit>, String> {
+    let (items, by, copy) = what;
+    let count = Fields::of(args).map_err(|e| e.to_string()).and_then(|f| count(&f, op))?;
+    carry_row(cx, items, by, copy, count).map_err(|fault| match fault {
+        Fault::Missing(i) if i < items.len() => format!("`{}` is not on this sheet", items[i].0),
+        Fault::Uneven(i) if i < items.len() => format!("`{}` {UNEVEN}", items[i].0),
+        fault => why(fault),
+    })
+}
+
+/// `items` and `parts` together: one step carries the lines and the solids, by the same points and numbers. A line that one of
+/// the solids is drawn by goes as that does.
+fn transform_both(args: &Value, cx: &mut Cx, op: Operation) -> Result<Vec<Edit>, String> {
+    let f = Fields::of(args).map_err(|e| e.to_string())?;
+    if matches!(f.get("axis_points"), Ok(Some(_))) {
+        return Err("only solids turn about an axis in space: leave `items` out".into());
+    }
+    let (by, mut items, copy) = read_transform(args, cx, op).map_err(|e| e.to_string())?;
+    let names: Vec<String> = f.req("parts").map_err(|e| e.to_string())?;
+    let parts = solids::named(cx, &names)?;
+    solids::own_lines(&parts, &mut items, cx.sheet);
+    let made = if op == Operation::Scale { scale_parts(args, cx)? } else { transform_parts(args, cx, op)? };
+    match by {
+        Some(by) if !items.is_empty() => Ok(solids::beside(made, carry_items(args, cx, op, (&items, by, copy))?)),
+        _ => Ok(made),
+    }
+}
+
 /// The two points a field names.
 pub(crate) fn two(f: &Fields, curves: &Curves, key: &str) -> Result<[Point2; 2], Error> {
     let refs: Vec<Ref> = f.req(key)?;
@@ -96,17 +120,18 @@ pub(crate) fn two(f: &Fields, curves: &Curves, key: &str) -> Result<[Point2; 2],
     Ok([at(a)?, at(b)?])
 }
 
-fn read_transform(args: &Value, cx: &Cx, op: Operation) -> Result<(By, Vec<ItemId>, bool), Error> {
+/// What carries the items, which these are, and whether they are copied. No motion is a size that lines have not.
+fn read_transform(args: &Value, cx: &Cx, op: Operation) -> Result<(Option<By>, Vec<ItemId>, bool), Error> {
     let f = Fields::of(args)?;
     let items = f.req::<Vec<String>>("items")?.into_iter().map(ItemId).collect();
     if op != Operation::Scale {
         let (motion, copy) = motion(&f, &curves(cx), op)?;
-        return Ok((motion.into(), items, copy));
+        return Ok((Some(motion.into()), items, copy));
     }
     let base = curves(cx).resolve(&f.req("base")?, TOL);
     let base = base.ok_or_else(|| Error::new("reference does not resolve").in_field("base"))?;
-    let by = Sizes::new(base, 0.0, Sizes::read(&f, false)?).and_then(|s| s.lines());
-    let by = by.ok_or_else(|| Error::new(FACTOR))?;
+    let solids = matches!(f.get("parts"), Ok(Some(_)));
+    let by = Sizes::new(base, 0.0, Sizes::read(&f, solids)?).and_then(|s| s.lines());
     Ok((by, items, f.or("copy", false)?))
 }
 

@@ -53,7 +53,7 @@ pub(crate) const OUTLINE: Field = (
 pub(crate) const PART: Field = ("part", r#"{"type":"string","minLength":1,"description":"The id of the solid."}"#);
 pub(crate) const PARTS: Field = (
     "parts",
-    r#"{"type":"array","items":{"type":"string","minLength":1},"minItems":1,"description":"In place of items or part: the ids of solids, or a name for all called so.","for":{"move copy":"Their lines go along.","rotate":"Their lines go along; turned without base, about their middle.","scale":"What they are made with goes along; without base, from the middle of their foot.","stretch":"What lies beyond their middle goes, what runs through it gets longer or shorter, holes and cuts keep their size. Give positions, and no corners."}}"#,
+    r#"{"type":"array","items":{"type":"string","minLength":1},"minItems":1,"description":"The ids of solids, or a name for all called so; not with part.","for":{"move copy":"Their lines go along.","rotate":"Their lines go along; turned without base, about their middle.","scale":"What they are made with goes along; without base, from the middle of their foot.","stretch":"What lies beyond their middle goes, what runs through it gets longer or shorter, holes and cuts keep their size. Give positions, and no corners."}}"#,
 );
 pub(crate) const PLACE: Field = (
     "place",

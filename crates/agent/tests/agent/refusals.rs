@@ -58,9 +58,10 @@ fn a_refusal_says_the_way_on() {
     let laid = json!({"refs": [[0, 0], [5, 0]], "layer": "Posts"});
     said(desk.draw(&figure, "line", laid), &["`layer` stands beside `args`, not in it"]);
 
-    // Solids and items at once; an item that is not there, by its name.
-    let both = json!({"items": [outline], "parts": [solid], "base": [0, 0], "target": [5, 0]});
-    said(desk.draw(&figure, "copy", both), &["not both", "solids go by `parts` alone"]);
+    // Solids and items go together, but not about an axis in space; an item that is not there, by its name.
+    let axis = [[0, 0, 0], [0, 0, 1]];
+    let both = json!({"items": [outline], "parts": [solid], "axis_points": axis, "degrees": 90});
+    said(desk.draw(&figure, "rotate", both), &["only solids turn about an axis", "leave `items` out"]);
     let gone = json!({"items": [outline, on_paper], "base": [0, 0], "target": [5, 0]});
     said(desk.draw(&figure, "move", gone), &[&format!("`{on_paper}` is not on this sheet")]);
 

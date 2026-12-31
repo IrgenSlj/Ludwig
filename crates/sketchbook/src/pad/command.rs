@@ -810,9 +810,8 @@ impl Pad {
             self.changed.chrome = true;
             return self.apply(out);
         }
-        if back && self.lets_last_go() {
-            return;
-        }
+        // At rest what is picked stays so, less what the step takes away.
+        let picked = (self.entry.cmd == ludwig_ops::REST).then(|| self.held_things());
         if !(back && self.tool.stays()) {
             self.put_down();
         }
@@ -827,6 +826,12 @@ impl Pad {
             self.book_changed();
             self.scene.sync(&self.book, &self.sheet, &mut self.cache);
             self.stay(drawing);
+        }
+        if let Some(mut things) = picked {
+            things.prune(&self.book, &self.sheet);
+            if !things.is_empty() {
+                self.hold(things);
+            }
         }
         self.changed.chrome = true;
     }

@@ -300,9 +300,9 @@ fn commands() -> Vec<(Mode, &'static str, Seen)> {
 /// What picks a face or an edge of a solid, which a drawing does not have.
 const OF_SOLIDS: [&str; 2] = ["work_plane", "move_drawing"];
 
-/// A click on a solid takes its outline on the drawing and the solid in 3D, until there is one selection (PLAN 2.23).
-const PARTED: [&str; 10] =
-    ["stretch", "move", "copy", "rotate", "mirror", "scale", "align", "array", "make_block", "restore"];
+/// What changes the line itself on a drawing, where a click takes the outline, and how the solid stands in 3D, where a click takes the
+/// solid. Both leave the solid at the same place, and `in_space/both.rs` has the two picked together.
+const PARTED: [&str; 6] = ["stretch", "move", "copy", "mirror", "scale", "array"];
 
 /// What asks how high it goes: seen aslant that goes up with the pointer, where a drawing takes how far away it is (PLAN 2.28). So there
 /// the hand ends before that click; `in_space/height.rs` says what the click does.

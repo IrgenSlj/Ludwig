@@ -598,8 +598,8 @@ impl Pad {
             let letter = |name: &str| name.chars().take(1).collect();
             keys.extend(WAYS.iter().map(|(name, (c, _))| KeyView { chord: letter(name), id: c.id, canvas: true }));
         }
-        // 3D runs no Delete, whose lines are not in sight; its keys are there for the solids that are picked.
-        if self.solids_rest() && self.has_solids() {
+        // The keys of Delete are there for the solids that are picked, too.
+        if self.solids_rest() && self.holds_solids() {
             let words = s::DELETE.keys.iter().filter(|k| k.key.len() > 1);
             keys.extend(words.map(|k| KeyView { chord: k.chord(), id: s::DELETE.id, canvas: true }));
         }
@@ -800,9 +800,7 @@ impl Pad {
                 .map(|e| e.id)
                 .collect(),
             keys,
-            can_undo: self.history.can_undo()
-                || self.tool.backs()
-                || self.tool.busy() && self.tool.selection().is_empty(),
+            can_undo: self.history.can_undo() || self.tool.backs() || self.tool.busy() && self.holds_none(),
             can_redo: self.history.can_redo(),
             sheet: self.sheet.0.clone(),
             sheets,

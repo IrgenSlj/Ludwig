@@ -11,9 +11,10 @@ use crate::solids::scale;
 use crate::solids::window::{self, follow};
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand};
 use crate::transform::{MOST, Operation, carried_item, rotation};
-use crate::{call, fields, solids};
+use crate::{call, extrude, fields, solids};
 use ludwig_book::cache::Derived;
 use ludwig_book::edit::Edit;
+use ludwig_book::figures;
 use ludwig_book::model::{ItemId, PartId};
 use ludwig_book::places::PlaceId;
 use ludwig_book::scale::{length, whole_mm};
@@ -141,10 +142,12 @@ const NOTHING: &str = "that changes nothing";
 
 struct Transform {
     op: Operation,
+    /// The lines that go, and no line that one of the solids is drawn by.
     items: Vec<ItemId>,
-    /// Move, Copy and Rotate: the solids that go in place of the items, which are then their outlines. None are the items.
-    /// Of a solid that stands in several places, one that was picked goes alone.
+    /// The solids that go with them. Of one that stands in several places, one that was picked goes alone.
     parts: Vec<(PartId, Option<PlaceId>)>,
+    /// The lines of those solids that were picked too: Tab has the lines go in place of the solids.
+    under: Vec<ItemId>,
     /// A solid taken by hand in the model can also turn about a picked line.
     model: bool,
     axis: Option<Vec<Point3>>,
@@ -171,6 +174,7 @@ impl Transform {
             op,
             items: Vec::new(),
             parts: Vec::new(),
+            under: Vec::new(),
             model: false,
             axis: None,
             base: None,
@@ -327,10 +331,24 @@ impl Transform {
         self.op == Operation::Scale && self.parts.iter().any(|(_, place)| place.is_some())
     }
 
-    /// The solids of the lines that are selected in place of those lines, or the lines again.
+    /// The solids of the lines that are selected in place of those lines, or the lines again. A line of no solid goes either way.
     fn other_way(&mut self, cx: &Cx) {
-        let solids = if self.parts.is_empty() { solids::of(cx.book, cx.sheet, &self.items) } else { Vec::new() };
-        self.parts = solids.into_iter().map(|p| (p.id(), None)).collect();
+        if self.parts.is_empty() {
+            let solids: Vec<_> =
+                solids::of(cx.book, cx.sheet, &self.items).into_iter().map(|p| (p.id(), None)).collect();
+            self.under = solids::join(&mut self.parts, &solids, &mut self.items, cx);
+            return;
+        }
+        let mut lines = std::mem::take(&mut self.under);
+        for (part, _) in solids::picked(&self.parts, cx.book) {
+            if part.def.of == *cx.sheet && !lines.contains(&part.def.outline) {
+                lines.push(part.def.outline.clone());
+            }
+        }
+        if !lines.is_empty() {
+            self.items.extend(lines);
+            self.parts.clear();
+        }
     }
 
     fn keep(&mut self, by: &Go, cx: &mut Cx) -> Outcome {
@@ -339,28 +357,54 @@ impl Transform {
             Go::Scaled(sizes) => return self.scale(sizes, cx),
         };
         let count = self.count.unwrap_or(1);
-        if !self.parts.is_empty() {
-            let parts = solids::picked(&self.parts, cx.book);
-            let made = solids::carry(cx, &parts, &solids::row(motion, rise, count), self.op, self.copies());
-            let said = self.told(&Carry { motion, rise }, cx);
-            let made = made.map(|edits| Outcome { said, ..self.made(edits) });
-            return made.unwrap_or_else(|fault| Outcome::refusal(fault.short()));
+        if self.parts.is_empty() {
+            return match carry_row(cx, &self.items, motion.into(), self.copies(), count) {
+                Ok(edits) => self.made(edits),
+                Err(_) => Outcome::clear(),
+            };
         }
-        match carry_row(cx, &self.items, motion.into(), self.copies(), count) {
-            Ok(edits) => self.made(edits),
-            Err(_) => Outcome::clear(),
+        let parts = solids::picked(&self.parts, cx.book);
+        let made = match solids::carry(cx, &parts, &solids::row(motion, rise, count), self.op, self.copies()) {
+            Ok(made) => made,
+            Err(fault) => return Outcome::refusal(fault.short()),
+        };
+        let mut said = self.told(&Carry { motion, rise }, cx);
+        if rise != 0.0 && !self.items.is_empty() {
+            let stay = solids::lines_stay(self.items.len());
+            said = Some(said.map_or_else(|| stay.to_owned(), |said| format!("{said}, {stay}")));
+        }
+        match self.beside(made, motion.into(), self.copies(), count, cx) {
+            Ok(edits) => Outcome { said, ..self.made(edits) },
+            Err(_) => Outcome::refusal("a line cannot stand there"),
         }
     }
 
+    /// What carries the solids, and the lines that go with them.
+    fn beside(&self, made: Vec<Edit>, by: By, copy: bool, count: u32, cx: &mut Cx) -> Result<Vec<Edit>, Fault> {
+        if self.items.is_empty() || by.rests() {
+            return Ok(made);
+        }
+        Ok(solids::beside(made, carry_row(cx, &self.items, by, copy, count)?))
+    }
+
     fn scale(&mut self, sizes: &Sizes, cx: &mut Cx) -> Outcome {
+        const UNEVEN: &str = "text and symbols keep their shape: scale them all ways";
         if !self.parts.is_empty() {
-            let made = scale::scaled(cx, &solids::picked(&self.parts, cx.book), sizes, self.which());
-            return made.map_or_else(|fault| Outcome::refusal(fault.short()), |edits| self.made(edits));
+            let made = match scale::scaled(cx, &solids::picked(&self.parts, cx.book), sizes, self.which()) {
+                Ok(made) => made,
+                Err(fault) => return Outcome::refusal(fault.short()),
+            };
+            let Some(by) = sizes.lines() else { return self.made(made) };
+            return match self.beside(made, by, self.copies(), 1, cx) {
+                Ok(edits) => self.made(edits),
+                Err(Fault::Uneven(_)) => Outcome::refusal(UNEVEN),
+                Err(_) => Outcome::refusal("a line cannot get that size"),
+            };
         }
         let Some(by) = sizes.lines() else { return Outcome::refusal(NOTHING) };
         match carry_row(cx, &self.items, by, self.copies(), 1) {
             Ok(edits) => self.made(edits),
-            Err(Fault::Uneven(_)) => Outcome::refusal("text and symbols keep their shape: scale them all ways"),
+            Err(Fault::Uneven(_)) => Outcome::refusal(UNEVEN),
             Err(_) => Outcome::clear(),
         }
     }
@@ -391,11 +435,17 @@ impl Transform {
     fn space(&self, by: Option<&Go>, cx: &Cx) -> InSpace {
         let mut space = InSpace { copies: self.copies(), ..InSpace::default() };
         let (Some(by), parts) = (by, solids::picked(&self.parts, cx.book)) else { return space };
+        if !parts.is_empty() && !self.items.is_empty() {
+            // The lines show with the solids, as they lie on their drawing.
+            if let Ok((_, figure)) = extrude::figure(cx) {
+                space.edges = figures::shown(&figure, &self.lines_go(&self.by(Some(by)), cx).parts);
+            }
+        }
         let edges = |by| parts.iter().flat_map(|p| solids::edges(cx, *p, by)).collect();
         let by = match by {
             Go::Carried(by) => by,
             Go::Scaled(sizes) => {
-                space.edges = scale::edges(cx, &parts, sizes, self.which());
+                space.edges.extend(scale::edges(cx, &parts, sizes, self.which()));
                 space.was = if space.copies { Vec::new() } else { edges(None) };
                 return space;
             }
@@ -407,7 +457,8 @@ impl Transform {
                 space.went.extend(stand.map(|(part, place)| (part, place, [by.x, by.y, by.z])));
             }
         } else {
-            space.edges = edges(Some(by));
+            let turned: Vec<_> = edges(Some(by));
+            space.edges.extend(turned);
         }
         let solids = parts.iter().map(|p| solids::places(*p).count()).sum::<usize>();
         if !space.copies && solids <= DASHED {
@@ -417,32 +468,40 @@ impl Transform {
     }
 
     fn copies(&self) -> bool {
-        self.op == Operation::Copy || (self.spins() || self.op == Operation::Mirror) && self.other
+        self.op == Operation::Copy || (self.spins() || self.op == Operation::Mirror) && self.other && !self.one()
     }
 
-    fn draft(&self, by: Option<&Go>, cx: &Cx) -> Draft {
-        let mut draft = Draft::default();
-        let count = self.count.unwrap_or(1).min(SHOWN);
-        let all: Vec<By> = match by {
+    /// What the lines go by, once for each copy in a row.
+    fn by(&self, go: Option<&Go>) -> Vec<By> {
+        match go {
             Some(Go::Carried(by)) => {
+                let count = self.count.unwrap_or(1).min(SHOWN);
                 solids::row(by.motion, 0.0, count).into_iter().map(|by| by.motion.into()).collect()
             }
             Some(Go::Scaled(sizes)) => sizes.lines().into_iter().collect(),
             None => Vec::new(),
-        };
-        if !self.parts.is_empty() {
-            // Where each stands, and where it goes.
-            for path in solids::picked(&self.parts, cx.book).into_iter().flat_map(|p| solids::outlines(cx, p)) {
-                let moved = all.iter().filter_map(|by| by.path(&path, TOL).ok());
-                draft.parts.extend(moved.map(|moved| drawn(cx, moved)));
-                draft.parts.push(drawn(cx, path));
-            }
-            return draft;
         }
-        let Some(sheet) = cx.active() else { return draft };
+    }
+
+    fn draft(&self, by: Option<&Go>, cx: &Cx) -> Draft {
+        let all = self.by(by);
+        let mut draft = self.lines_go(&all, cx);
+        // Where each solid stands, and where it goes.
+        for path in solids::picked(&self.parts, cx.book).into_iter().flat_map(|p| solids::outlines(cx, p)) {
+            let moved = all.iter().filter_map(|by| by.path(&path, TOL).ok());
+            draft.parts.extend(moved.map(|moved| drawn(cx, moved)));
+            draft.parts.push(drawn(cx, path));
+        }
+        draft
+    }
+
+    /// The lines where they go.
+    fn lines_go(&self, all: &[By], cx: &Cx) -> Draft {
+        let mut draft = Draft::default();
+        let Some(sheet) = cx.active().filter(|_| !self.items.is_empty()) else { return draft };
         let along =
             if self.copies() || !all.iter().all(By::rigid) { Vec::new() } else { window::along(cx, &self.items).lines };
-        for &by in &all {
+        for &by in all {
             for (index, id) in self.items.iter().chain(&along).enumerate() {
                 let Some(item) = sheet.item(id).filter(|i| !i.meta.deleted) else { return Draft::default() };
                 let Ok(placed) = carried_item(item, by, index, TOL) else { return Draft::default() };
@@ -531,7 +590,10 @@ impl Steps for Transform {
                 };
                 let edits = solids::around(cx, &solids::picked(&self.parts, cx.book), [a, b], *n, self.copies());
                 match edits {
-                    Ok(edits) => Heard::Done(self.made(edits)),
+                    Ok(edits) => {
+                        let stay = (!self.items.is_empty()).then(|| solids::lines_stay(self.items.len()).to_owned());
+                        Heard::Done(Outcome { said: stay, ..self.made(edits) })
+                    }
                     Err(f) => self.show_axis(Outcome::refusal(f.short())),
                 }
             }
@@ -552,11 +614,17 @@ impl Steps for Transform {
             Act::Part(id, place) => match cx.book.part(id).filter(|p| !p.meta.deleted) {
                 Some(part) => {
                     self.model = true;
-                    self.items = solids::pick(&mut self.parts, part, *place, cx.book);
+                    solids::pick(&mut self.parts, part, *place, cx.book);
                     Heard::Done(Outcome::draft(self.draft(None, cx)).in_space(self.space(None, cx)))
                 }
                 None => Heard::Not,
             },
+            Act::Parts(parts) => {
+                self.model = true;
+                let own = solids::join(&mut self.parts, parts, &mut self.items, cx);
+                self.under.extend(own);
+                Heard::Done(Outcome::draft(self.draft(None, cx)).in_space(self.space(None, cx)))
+            }
             Act::Grid(grid, keys) if self.op == Operation::Move && !keys.is_empty() => slide::lines(grid, keys, cx),
             Act::Close if self.spins() => {
                 self.other = !self.other;
@@ -582,6 +650,7 @@ impl Steps for Transform {
 
     fn given(&mut self, items: Vec<ItemId>, _cx: &mut Cx) -> Outcome {
         self.items = items;
+        (self.parts, self.under) = (Vec::new(), Vec::new());
         Outcome::clear()
     }
 
@@ -656,7 +725,7 @@ impl Steps for Transform {
 
     fn status(&self) -> Status {
         Status {
-            selected: self.items.len().max(self.parts.len()),
+            selected: self.items.len(),
             choice: (self.op == Operation::Mirror || self.op == Operation::Align && self.parts.is_empty())
                 .then_some([usize::from(self.other), 2]),
             ..Status::default()

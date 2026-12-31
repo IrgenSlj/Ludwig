@@ -113,7 +113,7 @@ impl Pad {
 
     /// Whether the command in hand has something begun: a line its first point, or Move what was selected.
     pub(super) fn begun(&self) -> bool {
-        self.life.current() != REST && (self.tool.busy() || !self.tool.selection().is_empty())
+        self.life.current() != REST && (self.tool.busy() || !self.holds_none())
     }
 
     /// The id of the mode it is in.
@@ -301,9 +301,7 @@ impl Pad {
             self.leaves_the_sketch();
         }
         // Between 2D and 3D what is begun, waits for its things or is selected is the hand's and no mode's.
-        if ![mode, was].contains(&Mode::Sketch)
-            && (self.gathering || self.tool.busy() || !self.tool.selection().is_empty())
-        {
+        if ![mode, was].contains(&Mode::Sketch) && (self.gathering || self.tool.busy() || !self.holds_none()) {
             return Ok(());
         }
         let left = self.left[mode as usize].filter(|e| self.group_of(e).is_some());

@@ -81,7 +81,7 @@ export class Solids {
       zoom_all: fit,
       zoom_extents: fit,
       zoom_selection: () => {
-        const at = this.rows.findIndex((r) => r.id === (this.picked ?? this.lit.at(-1))?.part);
+        const at = this.rows.findIndex((r) => r.id === this.lit.at(-1)?.part);
         at < 0 ? fit() : this.move(MOVE.PART, at);
       },
       zoom_home: () => (this.names.includes(HOME) ? this.go(this.eye, HOME) : fit()),
@@ -98,7 +98,7 @@ export class Solids {
     this.brush = new Brush(this.canvas);
     this.settle = new Settle(this);
     [this.portraits, this.sitters] = [new Map(), []]; // the small pictures of the views' menu, and those still to be painted
-    this.picked = null;
+    this.met = null; // the face that a click met last, for the words about it: what is picked is the session's alone ([`lit`])
     this.found = null; // what was measured beside the picked one: `{ of, words }`
     this.told = '[]'; // the colours of elements that are told
     this.canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
@@ -200,7 +200,7 @@ export class Solids {
   stopped() {
     const again = this.broke;
     this.broke = true;
-    this.unpick();
+    this.met = null;
     this.x = this.loading = null;
     this.rows = [];
     this.meshes.clear();
@@ -314,9 +314,7 @@ export class Solids {
     });
     for (const id of gone) this.meshes.delete(id);
     // A face is known by its triangles, which are the same while its solid is: one that is made anew stays picked without it.
-    const of = this.rows.find((r) => r.id === (this.picked ?? this.lit.at(-1))?.part);
-    if (!of) this.unpick();
-    else if (of.anew) this.picked = null;
+    if (this.rows.find((r) => r.id === this.met?.part)?.anew) this.met = null;
     const home = this.anew && this.eye && views.find((n) => n.toLowerCase() === 'home');
     if (this.eye) this.anew = false;
     if (home) this.go(this.eye, home);
@@ -467,7 +465,7 @@ export class Solids {
   /** Goes round what is picked, or what `to` names ([`Solid.name`]), or all of them, as with null; `forever` until it is stopped. */
   round(v, { degrees = 360, seconds = (ROUND * Math.abs(degrees)) / 360, to, forever } = {}) {
     if (this.waiting(v, () => this.round(v, { degrees, seconds, to, forever }))) return;
-    const id = to === undefined ? (this.picked ?? this.lit.at(-1))?.part : null;
+    const id = to === undefined ? this.lit.at(-1)?.part : null;
     const about = to ? () => (this.name(to), this.view(v, MOVE.ABOUT, degrees)) : () => this.view(v, MOVE.ROUND, this.rows.findIndex((r) => r.id === id), degrees);
     this.view(v, MOVE.KEEP);
     this.trips.round(v, about, degrees, seconds, forever);
@@ -724,8 +722,8 @@ export class Solids {
    * comes anew when they were checked just now (`fresh`). */
   tell(fresh = false) {
     this.told = JSON.stringify(this.eye?.key ?? []);
-    const p = this.picked;
-    const lit = new Set(p ? [p.part] : this.lit.map((s) => s.part));
+    const p = this.face;
+    const lit = new Set(this.lit.map((s) => s.part));
     const bad = this.rows.filter(faulty);
     const key = (this.eye?.key ?? []).map(({ name, colour }) => `<span class="element"><i style="background:${esc(colour)}"></i>${esc(name)}</span>`).join('');
     if (!lit.size && !key) return this.facts.parts(this.rows.length, bad.length, fresh);
@@ -742,10 +740,14 @@ export class Solids {
     this.keys.zoom_selection();
   }
 
-  /** Nothing is picked any more, and whoever works beside the person is told so. */
+  /** The face that the last click met, while its solid is picked. */
+  get face() {
+    const { part, place } = this.met ?? {};
+    return this.lit.some((s) => s.part === part && (s.place ?? place) === place) ? this.met : null;
+  }
+
+  /** Nothing is picked any more: the session lets go what it holds. */
   unpick() {
-    if (!this.picked && !this.lit.length) return;
-    this.picked = null;
     this.pick(null);
   }
 
@@ -757,8 +759,6 @@ export class Solids {
     this.looked = looked;
     if (JSON.stringify(lit) === JSON.stringify(this.lit)) return void (same || this.again());
     this.lit = lit;
-    const { part, place } = this.picked ?? {};
-    if (!lit.some((s) => s.part === part && (s.place ?? place) === place)) this.picked = null;
     this.tell();
     this.again();
   }
@@ -769,7 +769,7 @@ export class Solids {
     if (this.found?.of === of) return this.found.words;
     clearTimeout(this.measures);
     this.measures = setTimeout(() => {
-      if (!this.on || this.picked?.part !== p.part || this.picked.place !== p.place) return;
+      if (!this.on || this.face?.part !== p.part || this.face.place !== p.place) return;
       if (performance.now() - this.settle.hand >= QUIET) this.found = { of, words: this.beside(p) };
       this.tell();
     }, QUIET);

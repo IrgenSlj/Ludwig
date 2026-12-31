@@ -101,7 +101,7 @@ try {
   const depth = () => JSON.parse(window.pad.pad.book()).parts[0].depth;
   await on(tab, type, 'Depth', '3000');
   await until(tab, depth, (n) => n === 3000, 'about: a wall is made higher');
-  await until(tab, () => window.pad.solids.picked, (p) => p === null, 'about: its solid is made anew, and the face that was picked is no more');
+  await until(tab, () => window.pad.solids.face, (p) => p === null, 'about: its solid is made anew, and the face that was picked is no more');
   await on(tab, () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))));
   check((await on(tab, panel)) === 'North wall|Wall|EI 30|0.18 W/m²K', 'about: the wall itself stays picked, and its window open');
   await on(tab, type, 'Depth', '0');

@@ -92,7 +92,7 @@ impl Pad {
         if self.in_space {
             return true;
         }
-        let items = self.tool.selection();
+        let items = self.drawn_things();
         let Some(sheet) = self.book.sheet(&self.sheet).filter(|_| !items.is_empty()) else { return false };
         match of {
             0 => !group::tie(sheet, &GroupId(String::new()), &items).is_empty(),
@@ -115,7 +115,7 @@ impl Pad {
 
     /// What is selected and may change, and what is said of the rest ([`Cx::free`]).
     pub(super) fn free(&mut self) -> (Vec<ItemId>, Option<String>) {
-        let mut items = self.laid();
+        let mut items = self.drawn_things();
         let said = self.call_cx(self.entry).free(&mut items);
         (items, said)
     }

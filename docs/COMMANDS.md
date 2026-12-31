@@ -22,7 +22,9 @@ is a value. A key, a menu, a typed word and a tool call bind an id; none gives i
 - **Esc goes back one thing at a time:** the line in progress, then the aid, then the tool.
 - **Undo while something is in progress** takes back its last point or the last thing picked; when none is left, what was done before.
 - **What is chosen first is worked on.** Extrude, Hatch, Area, Combine and the commands on solids take all of it, Offset and Break one path. A command that must be shown a side, an edge or a point says so. With nothing chosen a command has it picked: each click and window
-  adds, Enter or a right click goes on.
+  adds, Enter or a right click goes on. Lines and solids are picked together: Move, Copy, Rotate, Mirror, Scale, Align, Array, Delete, a layer and
+  the properties take both, in one step for undo. A call names `items` and `parts` side by side; about an axis in space only solids turn.
+  A command that works on lines alone takes the outline of a solid for it, and says which solids it leaves out.
 - **Locked layers** can be picked and looked at. A command by hand works on the rest and says how many stay; a group with a locked thing in it stays whole. A call that names a locked thing is refused.
 - **A command that can't start says why,** the same to the hand, the search and the agent (`ludwig_ops::Needs`).
 - **Only the command in hand is lit.** An aid that is out has a small mark on its key. A value key shows only while a command that reads it is in hand; with something chosen it changes that, as one step.

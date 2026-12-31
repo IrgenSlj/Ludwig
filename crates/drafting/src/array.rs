@@ -11,6 +11,7 @@ use crate::transform::carried_item;
 use crate::{Command, extrude, fields, solids};
 use ludwig_book::cache::Derived;
 use ludwig_book::edit::Edit;
+use ludwig_book::figures;
 use ludwig_book::json::{self, Error, Fields, Value};
 use ludwig_book::model::{Book, ItemId, PartId, SheetId};
 use ludwig_book::paint::{self, Geom};
@@ -188,6 +189,7 @@ pub(crate) fn tool() -> Box<dyn Tool> {
 /// In rows and columns, pick a base point, then where the nearest copy across and up puts it. Round a centre, pick
 /// the centre.
 struct ArrayTool {
+    /// What is selected: with solids picked, the lines that none of them is drawn by.
     items: Vec<ItemId>,
     parts: Vec<(PartId, Option<PlaceId>)>,
     /// Which of [`WAYS`].
@@ -199,7 +201,7 @@ struct ArrayTool {
     base: Option<Point2>,
 }
 
-/// From the third on the solids made from what is selected stand again, and no line is copied.
+/// From the third on the solids made from what is selected stand again, and only the lines of no solid are copied.
 const WAYS: &[&str] = &["Grid", "Ring", "Solids in a grid", "Solids in a ring", "Solids on every crossing"];
 const SOLIDS: usize = 2;
 const ON_CROSSINGS: usize = 4;
@@ -238,14 +240,29 @@ impl ArrayTool {
 
     /// The copies stand where the motions put them, and the tool is done.
     fn stand(&self, motions: Result<Vec<Motion>, Fault>, cx: &mut Cx) -> Outcome {
-        let items = self.items.clone();
+        let mut items = self.items.clone();
         if self.way >= SOLIDS {
-            let all = if self.parts.is_empty() {
+            let all: Vec<solids::Taken> = if self.parts.is_empty() {
                 solids::of(cx.book, cx.sheet, &items).into_iter().map(|p| (p, None)).collect()
             } else {
                 solids::picked(&self.parts, cx.book)
             };
-            return stood(cx, &all, motions, self.rising()).map_or_else(Outcome::refusal, Outcome::done);
+            solids::own_lines(&all.iter().map(|(p, _)| *p).collect::<Vec<_>>(), &mut items, cx.sheet);
+            let lines = if items.is_empty() { Ok(Vec::new()) } else { copies(cx, &items, motions.clone()) };
+            let mut edits = match stood(cx, &all, motions, self.rising()) {
+                Ok(edits) => edits,
+                Err(why) => return Outcome::refusal(why),
+            };
+            return match lines {
+                Ok(lines) => {
+                    edits.extend(lines);
+                    let said =
+                        (self.rising() != 0.0 && !items.is_empty()).then(|| solids::lines_stay(items.len()).to_owned());
+                    Outcome { said, ..Outcome::done(edits) }
+                }
+                Err(Refused::Numbers(fault)) => Outcome::refusal(refusal(fault)),
+                Err(Refused::Item(_)) => Outcome::refusal("a copy leaves model space"),
+            };
         }
         match copies(cx, &items, motions) {
             Ok(edits) => Outcome::done(edits),
@@ -270,6 +287,11 @@ impl ArrayTool {
                         return Outcome::clear().in_space(space);
                     }
                 }
+            }
+            if !self.items.is_empty()
+                && let Ok((_, figure)) = extrude::figure(cx)
+            {
+                space.edges.extend(figures::shown(&figure, &self.draft(at, cx).parts));
             }
         }
         Outcome::clear().in_space(space)
@@ -337,7 +359,11 @@ impl Steps for ArrayTool {
             }
             Act::Part(id, place) => {
                 let Some(part) = cx.book.part(id).filter(|p| !p.meta.deleted) else { return Heard::Not };
-                self.items = solids::pick(&mut self.parts, part, *place, cx.book);
+                solids::pick(&mut self.parts, part, *place, cx.book);
+                self.way = SOLIDS + usize::from(self.round());
+            }
+            Act::Parts(parts) => {
+                solids::join(&mut self.parts, parts, &mut self.items, cx);
                 self.way = SOLIDS + usize::from(self.round());
             }
             Act::Measure(n) if let (Some(base), Some(way)) = (self.base, self.row()) => {
@@ -359,6 +385,7 @@ impl Steps for ArrayTool {
 
     fn given(&mut self, items: Vec<ItemId>, _cx: &mut Cx) -> Outcome {
         self.items = items;
+        self.parts.clear();
         Outcome::clear()
     }
 
@@ -379,11 +406,7 @@ impl Steps for ArrayTool {
     }
 
     fn status(&self) -> Status {
-        Status {
-            selected: self.items.len().max(self.parts.len()),
-            choice: Some([usize::from(self.round()), 2]),
-            ..Status::default()
-        }
+        Status { selected: self.items.len(), choice: Some([usize::from(self.round()), 2]), ..Status::default() }
     }
 
     fn talk(&self, at: &Where) -> Talk {

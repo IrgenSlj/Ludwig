@@ -3,10 +3,10 @@
 //! lies there is found here, among the pieces that 3D paints ([`figures::drawn`]).
 
 use super::Pad;
-use super::gather::{By, Solid};
+use super::gather::{By, Solid, solid_things};
 use super::sight::Sighted;
 use crate::taps::Pointer;
-use crate::tool::{Act, InSpace, Seeks};
+use crate::tool::{InSpace, Seeks, Things};
 use crate::{Point3, Vec3};
 use ludwig_book::figures::{self, Drawn, Eye, Met, Pyramid};
 use ludwig_book::group;
@@ -91,12 +91,6 @@ impl Pad {
         &self.lines.drawn
     }
 
-    /// Whether a line is an answer to a click in 3D now: with nothing in hand, or for a command that asks for its things and holds
-    /// no solids yet.
-    fn takes_lines(&self) -> bool {
-        self.windows() && !self.holds_solids() && !self.layer_waits()
-    }
-
     /// The lines at a point of the view, but for those behind the face that is met there.
     pub(super) fn lines_at(&mut self, seen: &Seen, hand: Pointer) -> Vec<Met> {
         self.lines(seen.all);
@@ -112,7 +106,7 @@ impl Pad {
 
     /// Whether a click there would pick a line.
     pub fn meets(&mut self, seen: &Seen) -> bool {
-        (self.takes_lines() || self.wants_line() && !self.aims()) && !self.lines_at(seen, self.places.hand()).is_empty()
+        (self.windows() || self.wants_line() && !self.aims()) && !self.lines_at(seen, self.places.hand()).is_empty()
     }
 
     /// A click in a 3D view, where this solid lies or none: it picks the line that shows there before the face behind it. Once more
@@ -126,7 +120,7 @@ impl Pad {
             }
             return self.pick_solid(solid, by);
         }
-        let met = if self.takes_lines() { self.lines_at(seen, hand) } else { Vec::new() };
+        let met = if self.windows() { self.lines_at(seen, hand) } else { Vec::new() };
         let mut all = Vec::new();
         for Met { sheet, item, .. } in met {
             let Some(on) = self.book.sheet(&sheet) else { continue };
@@ -158,52 +152,59 @@ impl Pad {
 
     /// Tab: the next of what lay under the last click in 3D, in place of the one that was picked; whether there is one.
     pub(super) fn next_there(&mut self) -> bool {
-        let Some(mut stack) = self.under.take().filter(|_| self.in_space && self.takes_lines()) else { return false };
-        if self.gathering
-            && let Under::Things(_, items) = &stack.all[stack.now]
-        {
+        let Some(mut stack) = self.under.take().filter(|_| self.windows()) else { return false };
+        let next = (stack.now + 1) % stack.all.len();
+        if self.adds(By::default()) {
             // It was put beside the others: it goes, and they stay.
-            let out = self.tell(&Act::Things(items.clone(), true));
-            self.apply(out);
+            self.pick_under(stack.all[stack.now].clone());
         }
-        stack.now = (stack.now + 1) % stack.all.len();
-        match stack.all[stack.now].clone() {
-            Under::Things(sheet, items) => self.pick_things(&sheet, items, By::default()),
-            Under::Solid(solid) => self.pick_solid(Some(solid), By::default()),
-        }
+        stack.now = next;
+        self.pick_under(stack.all[next].clone());
         self.under = Some(stack);
         true
     }
 
+    fn pick_under(&mut self, one: Under) {
+        match one {
+            Under::Things(sheet, items) => self.pick_things(&sheet, items, By::default()),
+            Under::Solid(solid) => self.pick_solid(Some(solid), By::default()),
+        }
+    }
+
     /// The things picked in 3D on this sheet, which comes in hand with them. With `more`, or for a command that asks for its things,
-    /// beside those that are picked, and once more lets them go.
+    /// beside what is picked, and once more lets them go.
     fn pick_things(&mut self, sheet: &SheetId, items: Vec<ItemId>, by: By) {
         self.pointed(by);
         self.changed.chrome = true;
-        let more = by.more || self.gathering;
-        if *sheet != self.sheet {
-            if more && !self.tool.selection().is_empty() {
-                let name = self.book.sheet(&self.sheet).map(|s| s.head.name.clone()).unwrap_or_default();
-                return self.refuse(format!("That line lies on another drawing: what is picked is on {name}"));
-            }
-            self.turn_to(sheet.clone());
+        let more = self.adds(by);
+        if self.comes_in_hand(sheet, more) {
+            self.takes_things(Things { items, solids: Vec::new() }, more);
         }
-        if !more {
-            self.picked.clear();
+    }
+
+    /// Has the sheet in hand, for lines that are picked on it; beside lines of another one it says why not.
+    fn comes_in_hand(&mut self, sheet: &SheetId, more: bool) -> bool {
+        if *sheet == self.sheet {
+            return true;
         }
-        let out = self.tell(&Act::Things(items, more));
-        self.apply(out);
+        if more && !self.tool.selection().is_empty() {
+            let name = self.book.sheet(&self.sheet).map(|s| s.head.name.clone()).unwrap_or_default();
+            self.refuse(format!("That line lies on another drawing: what is picked is on {name}"));
+            return false;
+        }
+        self.turn_to(sheet.clone());
+        true
     }
 
     /// What a window over a 3D view takes: the solids that the page found in it, and the lines. Of lines on several drawings those of
     /// the one in hand are taken, or else of the one that has most.
     pub(super) fn pick_window(&mut self, solids: Vec<Solid>, by: By, framed: &Framed) {
         self.under = None;
-        let some = !solids.is_empty();
-        self.pick_solids(solids, by);
-        if !self.takes_lines() || self.gathering && some {
+        if !self.windows() {
             return;
         }
+        self.pointed(by);
+        self.changed.chrome = true;
         let mut sheets: Vec<(SheetId, Vec<ItemId>)> = Vec::new();
         if let Some(window) = Pyramid::new(&framed.corners, framed.window.take()) {
             for line in figures::within(self.lines(framed.all), &window) {
@@ -213,34 +214,18 @@ impl Pad {
                 }
             }
         }
-        let (more, left) = (by.more || self.gathering, sheets.len().saturating_sub(1));
+        let (more, left) = (self.adds(by), sheets.len().saturating_sub(1));
+        let mut things = solid_things(solids);
         let most = sheets.into_iter().max_by_key(|(on, items)| (*on == self.sheet, items.len()));
-        let Some((sheet, mut items)) = most else {
-            if !more && !self.tool.selection().is_empty() {
-                self.lets_things_go();
-            }
-            return;
-        };
-        if let Some(on) = self.book.sheet(&sheet) {
-            items = group::whole(on, &items);
+        if let Some((sheet, items)) = most
+            && self.comes_in_hand(&sheet, more)
+        {
+            things.items = self.book.sheet(&sheet).map(|on| group::whole(on, &items)).unwrap_or_default();
         }
-        if more && sheet == self.sheet {
-            // A window adds; it takes nothing away.
-            let held = self.tool.selection();
-            items.retain(|id| !held.contains(id));
-        }
-        let picked = std::mem::take(&mut self.picked);
-        self.pick_things(&sheet, items, by);
-        self.picked = picked;
+        self.adds_things(things, more);
         if left > 0 {
             self.refuse("Lines on other drawings lie there too: they are not picked".into());
         }
-    }
-
-    /// The things that are selected are so no more.
-    pub(super) fn lets_things_go(&mut self) {
-        let out = self.tool.hand(Vec::new(), &mut cx!(self, self.entry));
-        self.apply(out);
     }
 
     /// What a tool shows in the model: what it says itself, and where that is no line, its draft on the drawing as it lies there.
@@ -265,10 +250,5 @@ impl Pad {
         let items = sheet.live().filter(|i| ids.iter().any(|id| id.0 == i.meta.id));
         let edges: Vec<_> = items.flat_map(|item| figures::edges(&self.book, sheet, item)).collect();
         (!edges.is_empty()).then(|| InSpace { edges, ..InSpace::default() })
-    }
-
-    /// Whether lines are what is picked in 3D, and no solid is.
-    pub(super) fn has_things_alone(&self) -> bool {
-        self.picked.is_empty() && !self.tool.selection().is_empty()
     }
 }

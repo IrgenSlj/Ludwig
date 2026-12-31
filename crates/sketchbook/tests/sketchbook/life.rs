@@ -132,7 +132,9 @@ fn a_picked_thing_shows_its_own_values_and_they_change_it_alone() {
     assert_eq!((shown(&r).1, r.pad.style().pen), (0.9, pen));
     r.cmd(r#"{"do":"undo"}"#);
     r.cmd(r#"{"do":"undo"}"#);
-    assert_eq!((shown(&r), r.pad.style().pen), (blue, pen), "an undo lets it go, and the pen is as it was");
+    assert_eq!((shown(&r), r.pad.style().pen), (red, pen), "an undo gives it its own look back, and it stays picked");
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert_eq!((shown(&r), r.pad.style().pen), (blue, pen), "let go, the pen is as it was");
     r.click(150.0, 100.0);
     r.settle();
     assert_eq!(shown(&r), red);

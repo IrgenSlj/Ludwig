@@ -290,7 +290,11 @@ fn a_solid_keeps_every_place_and_its_height() {
 fn what_cannot_be_is_refused_and_says_what_to_do() {
     let mut r = rig();
     for (row, args, why) in [
-        ("move", r#"{"parts":["Leaf"],"items":["outline"],"base":[0,0],"target":[1,0]}"#, "not both"),
+        (
+            "rotate",
+            r#"{"parts":["Leaf"],"items":["outline"],"axis_points":[[0,0,0],[0,0,1]],"degrees":90}"#,
+            "leave `items` out",
+        ),
         ("move", r#"{"base":[0,0],"target":[1,0]}"#, "`items`, or `parts`"),
         ("move", r#"{"parts":["Wall"],"base":[0,0],"target":[1,0]}"#, "there are Leaf, Hole, Post (2)"),
         ("copy", r#"{"parts":[],"base":[0,0],"target":[1,0]}"#, "name a solid"),
@@ -357,6 +361,7 @@ fn by_hand_a_solid_picked_in_3d_is_copied_and_turned() {
     for post in &posts {
         r.cmd(&format!(r#"{{"do":"part","part":"{post}"}}"#));
     }
+    r.cmd(r#"{"do":"finish"}"#);
     r.pick(Point2::new(5000.0, 5000.0));
     r.pick(Point2::new(5000.0, 6000.0));
     assert_eq!(names(&r)[4..], ["Post copy", "Post copy"]);
@@ -365,6 +370,7 @@ fn by_hand_a_solid_picked_in_3d_is_copied_and_turned() {
     r.cmd(&format!(r#"{{"do":"part","part":"{}"}}"#, posts[0]));
     r.cmd(&format!(r#"{{"do":"part","part":"{}"}}"#, posts[1]));
     r.cmd(&format!(r#"{{"do":"part","part":"{}"}}"#, posts[1]));
+    r.cmd(r#"{"do":"finish"}"#);
     r.pick(Point2::new(5000.0, 5000.0));
     r.cmd(r#"{"do":"typed","text":"180"}"#);
     // The place picked is the pixel's, a few mm off in this view.

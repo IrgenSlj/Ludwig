@@ -243,8 +243,10 @@ pub struct Pad {
     program: &'static Program,
     /// What new marks are made with where no layer says otherwise ([`Pad::style`]).
     style: Style,
-    /// The solids picked in 3D, the last one last.
-    picked: Vec<gather::Solid>,
+    /// The solids that the tool in hand was given last, for one that does not say itself which it works on: they stay lit.
+    lit: Vec<gather::Solid>,
+    /// The command in hand has changed the solids it works on: it lets them go.
+    spent: bool,
     /// The layer picked for what is drawn.
     layer: Option<LayerId>,
     /// The layer last touched to ask how it prints, and the page.
@@ -418,7 +420,8 @@ impl Pad {
             offering: false,
             program: &ludwig_ops::modes::PAD,
             style: entry.preset(Style::default()),
-            picked: Vec::new(),
+            lit: Vec::new(),
+            spent: false,
             layer: None,
             touched: None,
             own: Default::default(),
@@ -727,11 +730,6 @@ impl Pad {
     }
 
     fn run(&mut self, ev: Option<&Event>, aim: Aim) -> Outcome {
-        // On a drawing a click says where the solids in hand go: no more of them are asked for.
-        if self.gathering && self.holds_solids() && matches!(ev, Some(Event::Begin { .. })) {
-            self.gathering = false;
-            self.changed.chrome = true;
-        }
         match ev {
             Some(Event::Begin { .. }) => self.hands[1] = self.hands[0],
             // A command that ended with the press gave the hand back: the release is no pick of the tool that is there now.
@@ -771,15 +769,7 @@ impl Pad {
         if let Some(why) = self.blocked() {
             return self.refuse(why);
         }
-        let picks = matches!(act, Act::Part(..));
-        if picks && self.takes_solid(act) {
-            return;
-        }
-        let first = picks && !self.holds_solids();
         let out = self.tell(act);
-        if first {
-            self.asks_more();
-        }
         self.apply(out);
         if matches!(act, Act::Cycle) {
             self.recall_numbers();
@@ -794,10 +784,7 @@ impl Pad {
         self.scene.frame(&self.book, &self.sheet, self.tool.framing());
         let kept = !out.edits.is_empty();
         if !kept || self.commit(out.edits) {
-            // A command that goes on holds its solids itself; the next one starts with none.
-            if kept && self.holds_solids() {
-                self.picked.clear();
-            }
+            self.spent |= kept;
             if let Some(said) = out.said {
                 if out.read {
                     self.line.reads = Some(said.clone());
@@ -842,9 +829,7 @@ impl Pad {
         // Only the operator whose turn it is ends itself: one put down as another starts leaves the turn as it is.
         if out.done && self.entry.cmd.life == ludwig_ops::Life::Operator && self.life.current() == self.entry.cmd {
             self.life.step(ludwig_ops::Input::Done);
-            if self.holds_solids() {
-                self.picked.clear();
-            }
+            self.spent = true;
             self.surface();
         }
     }

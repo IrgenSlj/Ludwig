@@ -24,6 +24,7 @@ pub(crate) mod select;
 mod space;
 mod sweeper;
 pub mod talk;
+mod things;
 pub(crate) mod writer;
 
 pub(crate) use aim::along;
@@ -44,6 +45,7 @@ pub use region::{Region, sliver};
 pub use select::Select;
 pub use space::{Edge, InSpace};
 pub use sweeper::{Sweep, Sweeper};
+pub use things::{Spot, Things};
 pub use writer::{Writer, Writes};
 
 use crate::gesture::Point;
@@ -147,10 +149,10 @@ pub enum Act {
     Dress(Pen),
     /// A part picked where it is seen as a solid, at one of its places; without one, all of it.
     Part(PartId, Option<PlaceId>),
-    /// The parts that were picked before the command, for one that does not ask for its things itself.
-    Parts(Vec<(PartId, Option<PlaceId>)>),
+    /// The parts that were picked before the command: they come beside the items it was handed.
+    Parts(Vec<Spot>),
     /// Things picked where they are seen in the model: in place of what is selected, or beside it, and once more they are let go.
-    Things(Vec<ItemId>, bool),
+    Things(Things, bool),
     /// The grid that was chosen before the command, and the keys of its lines where only some of them were.
     Grid(GridId, Vec<u32>),
     /// The pointer is on the name of this line of a grid, which the page draws; on none.
@@ -641,7 +643,7 @@ pub trait Tool {
     }
 
     /// The solids in hand, each whole or one of its places; none where it takes no solids.
-    fn solids(&self) -> Option<Vec<(PartId, Option<PlaceId>)>> {
+    fn solids(&self) -> Option<Vec<Spot>> {
         None
     }
 

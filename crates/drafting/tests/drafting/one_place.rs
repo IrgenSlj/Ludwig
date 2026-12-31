@@ -67,6 +67,11 @@ fn up(r: &mut Rig) {
     r.pick(Point2::new(5000.0, 5500.0));
 }
 
+/// No more solids are picked: the next click is a place.
+fn enough(r: &mut Rig) {
+    r.cmd(r#"{"do":"finish"}"#);
+}
+
 fn run(r: &mut Rig, id: &str) {
     r.cmd(&format!(r#"{{"do":"run","id":"{id}"}}"#));
 }
@@ -76,6 +81,7 @@ fn the_post_that_was_picked_moves_alone() {
     let mut r = posts();
     run(&mut r, "move");
     pick(&mut r, 2);
+    enough(&mut r);
     up(&mut r);
     assert_eq!(stands(&r, "Post"), [(0, 0, 0), (1, 1000, 0), (2, 2000, 500), (3, 3000, 0)]);
     assert_eq!(stands(&r, "Notch"), [(0, 0, 0)], "it shapes them where the first stands");
@@ -90,6 +96,7 @@ fn two_go_together_and_one_picked_again_stays() {
     for place in [1, 2, 3, 2] {
         pick(&mut r, place);
     }
+    enough(&mut r);
     up(&mut r);
     assert_eq!(stands(&r, "Post"), [(0, 0, 0), (1, 1000, 500), (2, 2000, 0), (3, 3000, 500)]);
 }
@@ -99,6 +106,7 @@ fn the_first_one_takes_along_what_all_of_them_are_cut_by() {
     let mut r = posts();
     run(&mut r, "move");
     pick(&mut r, 0);
+    enough(&mut r);
     up(&mut r);
     assert_eq!(stands(&r, "Post"), [(0, 0, 500), (1, 1000, 0), (2, 2000, 0), (3, 3000, 0)]);
     assert_eq!(stands(&r, "Notch"), [(0, 0, 500)]);
@@ -109,6 +117,7 @@ fn a_copy_of_one_is_one_more_of_the_same() {
     let mut r = posts();
     run(&mut r, "copy");
     pick(&mut r, 1);
+    enough(&mut r);
     up(&mut r);
     assert_eq!(stands(&r, "Post"), [(0, 0, 0), (1, 1000, 0), (2, 2000, 0), (3, 3000, 0), (4, 1000, 500)]);
     assert_eq!(r.pad.book().parts.iter().filter(|p| !p.meta.deleted).count(), 2);
@@ -121,6 +130,7 @@ fn a_solid_that_was_in_hand_whole_narrows_to_the_place_picked() {
     run(&mut r, "move");
     r.cmd(&format!(r#"{{"do":"part","part":"{post}"}}"#));
     pick(&mut r, 3);
+    enough(&mut r);
     up(&mut r);
     assert_eq!(stands(&r, "Post"), [(0, 0, 0), (1, 1000, 0), (2, 2000, 0), (3, 3000, 500)]);
 }

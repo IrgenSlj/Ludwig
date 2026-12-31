@@ -301,7 +301,7 @@ fn without_a_base_a_solid_grows_from_the_middle_of_its_foot() {
         (r#"{"parts":["Block"],"factor":[1,2,3,4]}"#, "[x, y, z]"),
         (r#"{"parts":["Block"],"factor":2,"alone":true}"#, "`place`"),
         (r#"{"parts":["Block"],"factor":2,"factor_y":3}"#, "uniform scale"),
-        (r#"{"parts":["Block"],"items":["a"],"factor":2}"#, "not both"),
+        (r#"{"parts":["Block"],"items":["a"],"factor":2}"#, "`base`"),
     ];
     for (args, why) in not {
         let said = refused(&mut p, "scale", args);

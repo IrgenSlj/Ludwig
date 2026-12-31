@@ -134,7 +134,7 @@ impl Pad {
             return;
         }
         let p = self.view.to_sheet(at);
-        let had = self.tool.selection();
+        let had = self.drawn_things();
         let mut cx = cx!(self, self.entry);
         let Some(there) = choices(&mut cx, p).into_iter().next() else { return };
         if !there.iter().any(|id| had.contains(id)) {
@@ -144,19 +144,19 @@ impl Pad {
     }
 
     fn fitting_keys(&mut self) -> Vec<&'static CommandSpec> {
-        let on_drawing = !self.in_space;
-        let held = self.at_hand();
-        if held.len() == 0 {
+        let picked = self.held_things();
+        if picked.is_empty() {
             return Vec::new();
         }
-        let offers = if on_drawing { &ON_DRAWN } else { &ON_SOLIDS };
+        let lines = picked.solids.is_empty();
+        let offers = if lines { &ON_DRAWN } else { &ON_SOLIDS };
         let mut keys = Vec::new();
         let mut may_go = true;
-        if on_drawing {
+        if lines {
             let (items, _) = self.free();
             may_go = !items.is_empty();
             keys.extend(offers.works.iter().copied().filter(|row| self.changes(row, &items)));
-        } else if held.len() > 1 {
+        } else if picked.solids.len() > 1 {
             keys.extend(offers.works);
         }
         if self.mode != Mode::Sketch {
@@ -170,7 +170,7 @@ impl Pad {
         let shut = [(&l::PROPERTIES, !self.properties), (&l::CHOOSE, !self.choosing.open)];
         keys.extend(shut.into_iter().filter(|(row, shut)| *shut && self.runs(row)).map(|(row, _)| row));
         if may_go {
-            keys.push(offers.delete);
+            keys.push(if lines || picked.items.is_empty() { offers.delete } else { ON_DRAWN.delete });
         }
         keys
     }

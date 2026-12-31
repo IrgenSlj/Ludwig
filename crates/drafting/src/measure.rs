@@ -161,6 +161,9 @@ const LENGTH: usize = 0;
 const ANGLE: usize = 1;
 const WHOLE: usize = 2;
 
+/// What was read is of what was selected before the command.
+const BEFORE: &str = "What was selected: ";
+
 /// Two places, three, or a whole line or solid; what was read last stays in the hint.
 #[derive(Default)]
 struct Measuring {
@@ -175,7 +178,7 @@ impl Measuring {
         let words: Vec<String> = all.iter().map(|m| format!("{} {}", m.name, said(m.value, per_unit(cx)))).collect();
         let mut words = words.join(" · ");
         if before {
-            words.insert_str(0, "What was selected: ");
+            words.insert_str(0, BEFORE);
         } else if let Some(first) = words.get_mut(..1) {
             first.make_ascii_uppercase();
         }
@@ -289,7 +292,14 @@ impl Steps for Measuring {
             Act::Part(id, place) => Heard::Done(self.built(&[(id.clone(), *place)], false, cx)),
             Act::Parts(picks) => {
                 self.way = WHOLE;
-                Heard::Done(self.built(picks, true, cx))
+                // The lines that were selected with them were read just before.
+                let lines = self.told.take();
+                let out = self.built(picks, true, cx);
+                self.told = match (lines, self.told.take()) {
+                    (Some(lines), Some(told)) => Some(format!("{lines} · {}", told.trim_start_matches(BEFORE))),
+                    (lines, told) => told.or(lines),
+                };
+                Heard::Done(out)
             }
             _ => Heard::Not,
         }

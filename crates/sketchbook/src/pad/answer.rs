@@ -71,14 +71,13 @@ const TOLD: usize = 24;
 /// What the person has selected and in hand: what they mean by "this".
 struct Hand<'a> {
     items: Vec<ItemId>,
-    solids: Vec<&'a Solid>,
+    solids: Vec<Solid>,
     holds: &'a str,
 }
 
 impl<'a> Hand<'a> {
     fn of(pad: &'a Pad) -> Self {
-        let live = |s: &&Solid| pad.book.part(&s.part).is_some_and(|p| !p.meta.deleted);
-        Self { items: pad.tool.selection(), solids: pad.picked.iter().filter(live).collect(), holds: pad.entry.cmd.id }
+        Self { items: pad.tool.selection(), solids: pad.lit(), holds: pad.entry.cmd.id }
     }
 }
 

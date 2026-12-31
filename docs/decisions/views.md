@@ -273,6 +273,10 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Sketch is the exception:** it is a flat sheet laid over a view, so its keys come with it and go with it, and the view from before is in hand again.
 - **A view keeps what it shows** while another is in hand: a drawing goes on a canvas of its own with the view it had (`pane_show`, `pane_work`).
 - **Rejected:** keys that follow the view (V271): the owner used it for four days and it was in the way.
+- **One selection** (V408, V430). The session holds lines and solids in one set, and each command takes from it what it works on. Before, a
+  line let the solids go and a solid the lines, and the page had a third list; a Move took one kind. On a drawing a click still takes
+  the line that is there: the outline of a solid moves with its solid. An undo keeps what is picked, for both kinds; it kept solids
+  and let lines go.
 - **Every command works in the view in hand** (V428). A tool says what its step looks for, a place, a line or a side (`Tool::seeks`), and the
   session finds it by the line of sight (`pad/sight.rs`), so no tool says of itself whether it works in 3D: 60 of 92 had not, and left for
   the plan. What stays flat stands in the command table with its reason (`Needs.seen`). `every_view.rs` runs the same hands over every

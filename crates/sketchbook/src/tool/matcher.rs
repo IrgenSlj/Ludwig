@@ -8,15 +8,14 @@
 //! stands in several is given it alone.
 
 use super::talk::{Talk, Where};
-use super::{Act, Cx, Draft, Event, Outcome, Seeks, Tool, under};
+use super::{Act, Cx, Draft, Event, Outcome, Seeks, Spot, Tool, under};
 use crate::Point2;
 use ludwig_book::edit::Edit;
 use ludwig_book::facts::Worn;
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::layer::{Ink, Own};
-use ludwig_book::model::{Body, Book, Fill, Item, ItemId, PartId};
+use ludwig_book::model::{Body, Book, Fill, Item, ItemId};
 use ludwig_book::paint::{Geom, Part, SELECT};
-use ludwig_book::places::PlaceId;
 
 /// The style taken, and the item it came from.
 #[derive(Clone, Debug, PartialEq)]
@@ -33,9 +32,6 @@ pub struct Matcher {
     /// The solid the look came from, and that look.
     solid: Option<(Spot, Worn)>,
 }
-
-/// A solid, at one of its places.
-type Spot = (PartId, Option<PlaceId>);
 
 impl Matcher {
     pub fn new() -> Self {

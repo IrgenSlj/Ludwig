@@ -13,10 +13,10 @@ use super::zooming::WAYS;
 use super::{Pad, PadError};
 use crate::gesture::Point;
 use crate::tool::catalogue::{Catalogue, Entry, Kind};
-use crate::tool::{Act, Aim, Event, Outcome, Tool};
+use crate::tool::{Act, Aim, Event, Outcome, Things, Tool};
 use ludwig_book::Point2;
 use ludwig_book::grid::GridId;
-use ludwig_book::model::{Anchor, ItemId, Sheet, SheetKind};
+use ludwig_book::model::{Anchor, Sheet, SheetKind};
 use ludwig_book::pen::{Change, Opacity, Outline};
 use ludwig_book::placed::{figures, is_figure, stands};
 use ludwig_ops::table::{ludwig as l, pad as p, shared as s};
@@ -163,7 +163,7 @@ impl Pad {
         let for_home = self.home_waits();
         self.zoom_ends();
         let row = self.catalogue.of(self.mode).find(|e| e.cmd.id == id);
-        if id == s::DELETE.id && self.solids_rest() && !self.has_things_alone() {
+        if id == s::DELETE.id && self.idle() && (self.holds_solids() || self.in_space && self.holds_none()) {
             return self.erase_solids(key);
         }
         // The chord says whether it asks for its things.
@@ -277,7 +277,7 @@ impl Pad {
         if self.layer_goes()
             || self.go_on()
             || self.moves_lines()
-            || self.life.current() == REST && !self.tool.busy() && self.again()
+            || self.life.current() == REST && (!self.tool.busy() || self.holds_solids()) && self.again()
         {
             return;
         }
@@ -393,7 +393,7 @@ impl Pad {
             self.full &= keys;
             return;
         }
-        if self.lets_go() {
+        if self.leaves_grid() {
             return;
         }
         let busy = self.tool.busy();
@@ -413,9 +413,7 @@ impl Pad {
     /// ran an instant.
     pub(super) fn carry(&mut self, steps: Steps, entry: Option<&'static Entry>, key: &str) -> Result<(), PadError> {
         // Taken before the tool in hand is put down: putting it down may let its selection go.
-        // The outlines of the solids in hand were never selected.
-        let solids = self.in_space && self.holds_solids();
-        let mut handed = if solids { Vec::new() } else { self.tool.selection() };
+        let mut handed = self.leaves();
         let mut grid = self.of_grid();
         for step in steps {
             match step {
@@ -429,9 +427,6 @@ impl Pad {
                         self.beneath = None;
                         self.swap(e, tool, std::mem::take(&mut handed));
                         self.recall();
-                        if matches!(e.kind, Kind::Match) && self.in_space {
-                            self.gives_picked();
-                        }
                         self.gives_grid(grid.take());
                     }
                 }
@@ -471,8 +466,8 @@ impl Pad {
         Ok(())
     }
 
-    /// Puts `tool` in hand for `entry` with the selection `items`, and returns the tool it replaces.
-    pub(super) fn swap(&mut self, entry: &'static Entry, tool: Box<dyn Tool>, items: Vec<ItemId>) -> Box<dyn Tool> {
+    /// Puts `tool` in hand for `entry` with these things picked, and returns the tool it replaces.
+    pub(super) fn swap(&mut self, entry: &'static Entry, tool: Box<dyn Tool>, things: Things) -> Box<dyn Tool> {
         self.keep_things();
         // What the tool going down drew goes with it (edit paper's handles after Esc).
         self.apply(Outcome::clear());
@@ -480,14 +475,13 @@ impl Pad {
         (self.line.asks, self.line.counted) = (None, None);
         self.line.lent = false;
         self.places.renew();
-        self.gathering = false;
+        (self.gathering, self.spent) = (false, false);
+        self.lit.clear();
         self.asking = None;
         self.entry = entry;
         self.hands[0] = self.hands[0].wrapping_add(1);
         let old = std::mem::replace(&mut self.tool, tool);
-        let mut cx = cx!(self, self.entry);
-        let out = self.tool.hand(items, &mut cx);
-        self.apply(out);
+        self.hold(things);
         self.changed.chrome = true;
         old
     }
@@ -498,10 +492,8 @@ impl Pad {
             return;
         }
         if let Some((entry, tool)) = self.beneath.take() {
-            // The outlines of solids were never selected.
-            let items = if self.holds_solids() { Vec::new() } else { self.tool.selection() };
-            let grid = self.of_grid();
-            self.swap(entry, tool, items);
+            let (left, grid) = (self.leaves(), self.of_grid());
+            self.swap(entry, tool, left);
             self.gives_grid(grid);
         }
     }

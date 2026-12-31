@@ -5,8 +5,9 @@
 
 use super::Pad;
 use super::command::PadError;
-use super::gather::{By, Solid};
+use super::gather::{By, Solid, solid_things};
 use super::life::Instant;
+use crate::tool::Things;
 use ludwig_book::chosen;
 use ludwig_book::json::{Out, ToJson};
 use ludwig_book::model::{Item, ItemId, PartId, PlaceId};
@@ -77,11 +78,7 @@ impl Pad {
     }
 
     pub(super) fn at_hand(&self) -> Held {
-        if !self.in_space {
-            Held { items: self.laid(), solids: Vec::new() }
-        } else {
-            Held { items: Vec::new(), solids: self.lit() }
-        }
+        Held { items: self.laid(), solids: self.lit() }
     }
 
     /// The steps that still hold, and what they narrow.
@@ -91,17 +88,19 @@ impl Pad {
             return (self.choosing.among.clone(), self.choosing.steps.clone());
         }
         // One thing alone is nothing to narrow.
-        let several = now.items.len().max(now.solids.len()) > 1;
+        let several = now.len() > 1;
         (several.then_some(now), Kept::default())
     }
 
     /// What there is to choose from, and what of it lies on locked layers.
     fn among<'a>(&'a self, held: Option<&Held>) -> (Vec<Thing<'a>>, Vec<Thing<'a>>) {
-        let mut all = match self.book.sheet(&self.sheet) {
-            _ if self.in_space => sift::solids(&self.book),
-            Some(sheet) => sift::on(&self.book, sheet),
-            None => Vec::new(),
-        };
+        // All there is, is what the view in hand works on; what is held may be both.
+        let (solids, items) =
+            held.map_or((self.in_space, !self.in_space), |h| (!h.solids.is_empty(), !h.items.is_empty()));
+        let mut all = if solids { sift::solids(&self.book) } else { Vec::new() };
+        if let Some(sheet) = self.book.sheet(&self.sheet).filter(|_| items) {
+            all.extend(sift::on(&self.book, sheet));
+        }
         if let Some(held) = held {
             all.retain(|t| match t {
                 Thing::Item(item) => held.items.iter().any(|id| id.0 == item.meta.id),
@@ -192,20 +191,11 @@ impl Pad {
 
     /// Has these chosen, in what is worked on.
     fn gets(&mut self, gives: Held) -> Result<(), PadError> {
-        if !self.in_space {
-            // A command that asks what it works on is given it; any other tool gives way.
-            if !self.gathering && self.entry.cmd != REST {
-                self.pick(REST.id)?;
-            }
-            let mut cx = cx!(self, self.entry);
-            let out = self.tool.hand(gives.items, &mut cx);
-            self.apply(out);
-        } else {
-            if self.life.current() != REST {
-                self.pick(REST.id)?;
-            }
-            self.picked = gives.solids;
+        // A command that asks what it works on is given it; any other tool gives way.
+        if !self.gathering && self.entry.cmd != REST {
+            self.pick(REST.id)?;
         }
+        self.hold(Things { items: gives.items, ..solid_things(gives.solids) });
         self.changed.chrome = true;
         Ok(())
     }

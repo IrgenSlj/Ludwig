@@ -2,15 +2,13 @@
 //! work at once; else they ask for it, and Enter goes on. Layer alone is a look for a while: the same key again brings
 //! back what it changed, but for what was changed since, and that is kept for the session, not in the file.
 
-use super::gather::Solid;
 use super::life::Instant;
 use super::{Pad, PadError};
-use crate::tool::{Act, Select};
+use crate::tool::{Act, Outcome, Select, Things};
 use ludwig_book::edit::Edit;
 use ludwig_book::group;
 use ludwig_book::layer::{Layer, LayerDef, LayerId, Own};
 use ludwig_book::model::{Body, ItemId, SheetId};
-use ludwig_book::places::PlaceId;
 use ludwig_ops::modes::{Mode, ON_SOLIDS};
 use ludwig_ops::table::{ludwig as l, shared as s};
 use ludwig_ops::{CommandSpec, Family, Input, REST};
@@ -62,18 +60,11 @@ pub(super) fn is_by_layer(row: &CommandSpec) -> bool {
     BY_LAYER.iter().any(|(c, _)| *c == row)
 }
 
-/// What was picked: items of a sheet, or solids in 3D.
+/// What was picked, and the sheet its items lie on.
 #[derive(Clone, Debug)]
 struct Picked {
     sheet: SheetId,
-    items: Vec<ItemId>,
-    solids: Vec<Solid>,
-}
-
-impl Picked {
-    fn len(&self) -> usize {
-        self.items.len() + self.solids.len()
-    }
+    things: Things,
 }
 
 /// A command waits for what tells its layer.
@@ -156,13 +147,31 @@ impl Pad {
         self.by_layer(Way::Erase);
     }
 
-    /// Delete in 3D, where solids are picked and lines are not in sight. With none picked a word asks which; the key does nothing.
+    /// Deletes the solids that are picked, and the lines with them, as one step. With none picked, in 3D, a word asks which; the key
+    /// does nothing.
     pub(super) fn erase_solids(&mut self, key: &str) -> Result<(), PadError> {
-        let some = self.has_solids();
-        let own = self.catalogue.find_in(self.mode, ON_SOLIDS.delete.id);
-        let Some(own) = own.filter(|_| some || key.len() <= 1) else { return Ok(()) };
-        self.start(own);
-        if some { self.rests() } else { Ok(()) }
+        let Some(own) = self.catalogue.find_in(self.mode, ON_SOLIDS.delete.id) else { return Ok(()) };
+        let Things { mut items, solids } = self.held_things();
+        if solids.is_empty() {
+            if key.len() <= 1 {
+                self.start(own);
+            }
+            return Ok(());
+        }
+        let Some(mut tool) = own.make() else { return Ok(()) };
+        let mut out = tool.act(&Act::Parts(solids), &mut self.call_cx(own));
+        let gone = |id: &ItemId| out.edits.iter().any(|e| matches!(e, Edit::Delete { id: of, .. } if of == id));
+        items.retain(|id| !gone(id));
+        if out.refusal.is_none() && !items.is_empty() {
+            let said = self.call_cx(self.entry).free(&mut items);
+            out.said = out.said.into_iter().chain(said).reduce(|a, b| format!("{a}, {b}"));
+            out.edits.extend(items.into_iter().map(|id| Edit::Delete { sheet: self.sheet.clone(), id }));
+        }
+        if !out.edits.is_empty() {
+            self.hold(Things::default());
+        }
+        self.apply(Outcome { draft: None, ..out });
+        Ok(())
     }
 
     /// The command in hand goes down, and nothing is.
@@ -181,11 +190,11 @@ impl Pad {
         }
         let picked = self.picked_now();
         self.layer_ends();
-        if !self.in_space && self.life.current() != REST {
+        if self.life.current() != REST {
             // The tool in hand keeps what it has in progress, and goes down.
             let _ = self.rests();
         }
-        match (picked.len(), way) {
+        match (picked.things.len(), way) {
             (0, _) => self.layer_asks(way, None),
             (_, Way::PutOn) => self.layer_asks(way, Some(picked)),
             _ => {
@@ -195,22 +204,11 @@ impl Pad {
     }
 
     fn picked_now(&self) -> Picked {
-        let on_drawing = !self.in_space;
-        let waits = self.asking.is_some() || self.gathering;
-        let items = match on_drawing {
-            true if waits => self.tool.selection(),
-            true => self.laid(),
-            false => Vec::new(),
-        };
-        let solids = if on_drawing { Vec::new() } else { self.lit() };
-        Picked { sheet: self.sheet.clone(), items, solids }
+        Picked { sheet: self.sheet.clone(), things: self.held_things() }
     }
 
     fn layer_asks(&mut self, way: Way, goes: Option<Picked>) {
-        if !self.in_space {
-            self.swap(self.entry, Box::new(Select::for_command()), Vec::new());
-        }
-        self.picked.clear();
+        self.swap(self.entry, Box::new(Select::for_command()), Things::default());
         self.asking = Some(Asking { way, goes });
         self.changed.chrome = true;
     }
@@ -231,11 +229,8 @@ impl Pad {
             return false;
         }
         self.asking = None;
-        if !self.in_space
-            && let Some(tool) = self.entry.make()
-        {
-            let items = self.tool.selection();
-            self.swap(self.entry, tool, items);
+        if let Some(tool) = self.entry.make() {
+            self.swap(self.entry, tool, self.held_things());
         }
         self.changed.chrome = true;
         true
@@ -245,7 +240,7 @@ impl Pad {
     pub(super) fn layer_goes(&mut self) -> bool {
         let Some(asking) = self.asking.clone() else { return false };
         let picked = self.picked_now();
-        if picked.len() == 0 {
+        if picked.things.is_empty() {
             self.refuse("nothing is picked".into());
         } else if asking.way == Way::PutOn && asking.goes.is_none() {
             self.layer_asks(Way::PutOn, Some(picked));
@@ -277,6 +272,9 @@ impl Pad {
         if way == Way::Erase {
             // The things are the hand's again, and go as they do by the Delete key.
             self.layer_ends();
+            if self.holds_solids() {
+                return self.erase_solids("").is_ok();
+            }
             self.act(&Act::Delete);
             return true;
         }
@@ -298,12 +296,12 @@ impl Pad {
             }
         };
         let sheet = self.book.sheet(&picked.sheet);
-        for item in picked.items.iter().filter_map(|id| sheet?.item(id)) {
+        for item in picked.things.items.iter().filter_map(|id| sheet?.item(id)) {
             put(self.book.layer_of(item).map(|l| l.id()));
         }
-        for Solid { part, place } in &picked.solids {
+        for (part, place) in &picked.things.solids {
             let Some(part) = self.book.part(part) else { continue };
-            let places = part.def.places.iter().filter(|p| place.is_none_or(|n| p.id == PlaceId(n)));
+            let places = part.def.places.iter().filter(|p| place.is_none_or(|id| p.id == id));
             places.for_each(|p| put(part.on_layer(&self.book, p).map(|l| l.id())));
         }
         all
@@ -424,12 +422,8 @@ impl Pad {
         let said = format!("{} {is} {how}", names(&defs));
         if hide {
             // Nothing that is out of sight stays picked.
-            self.picked.clear();
-            if !self.in_space {
-                let mut cx = cx!(self, self.entry);
-                let out = self.tool.hand(Vec::new(), &mut cx);
-                self.apply(out);
-            }
+            self.lit.clear();
+            self.hold(Things::default());
         }
         self.refuse(said);
         true
@@ -487,17 +481,17 @@ impl Pad {
             layer: layer.cloned(),
             own: Own::default(),
         };
-        let Picked { sheet: on, mut items, solids } = goes;
+        let Picked { sheet: on, things: Things { mut items, solids } } = goes;
         let sheet = self.book.sheet(&on);
         items.retain(|id| sheet.and_then(|s| s.item(id)).is_some_and(|i| !matches!(&i.body, Body::View(v) if !v.copy)));
         let left = sheet.and_then(|s| group::free(&self.book, s, &mut items));
         let mut count = items.len();
         let mut edits: Vec<Edit> = items.into_iter().map(|id| lay(&on, id)).collect();
-        for Solid { part, place } in solids {
+        for (part, place) in solids {
             let Some(part) = self.book.part(&part) else { continue };
             count += 1;
             let mut def = part.def.clone();
-            let one = place.map(PlaceId).filter(|_| def.places.len() > 1);
+            let one = place.filter(|_| def.places.len() > 1);
             def.lay(one, layer);
             if one.is_none() {
                 let lines = std::iter::once(&part.def.outline).chain(&part.def.holes);

@@ -11,7 +11,7 @@ fn seen([x, y, z]: [f64; 3], face: Option<[[f64; 3]; 2]>) -> String {
     format!(r#"{{"through":[{x},{y},{z}],"eye":[0,-0.6,0.8],"away":9000,"mm_per_px":2{face}}}"#)
 }
 
-fn click(r: &mut Rig, at: [f64; 3], solid: Option<(u32, [[f64; 3]; 2])>, more: bool) {
+pub(super) fn click(r: &mut Rig, at: [f64; 3], solid: Option<(u32, [[f64; 3]; 2])>, more: bool) {
     let post = part(r, "Post").id().0;
     let on = solid.map(|(place, _)| format!(r#""part":"{post}","place":{place},"#)).unwrap_or_default();
     let seen = seen(at, solid.map(|s| s.1));
@@ -19,7 +19,7 @@ fn click(r: &mut Rig, at: [f64; 3], solid: Option<(u32, [[f64; 3]; 2])>, more: b
 }
 
 /// A window from one corner to the other of the ground, seen from right above.
-fn window(r: &mut Rig, [x0, y0]: [f64; 2], [x1, y1]: [f64; 2], places: &[u32]) {
+pub(super) fn window(r: &mut Rig, [x0, y0]: [f64; 2], [x1, y1]: [f64; 2], places: &[u32]) {
     let post = part(r, "Post").id().0;
     let solids: Vec<_> = places.iter().map(|p| format!(r#"{{"part":"{post}","place":{p}}}"#)).collect();
     let corner = |[x, y]: [f64; 2]| format!(r#"{{"through":[{x},{y},0],"eye":[0,0,1],"mm_per_px":2}}"#);
@@ -33,13 +33,13 @@ fn window(r: &mut Rig, [x0, y0]: [f64; 2], [x1, y1]: [f64; 2], places: &[u32]) {
 }
 
 /// The things that are selected, by where they lie, and the solids that are picked, by their place.
-fn picked(r: &Rig) -> (usize, Vec<u32>) {
+pub(super) fn picked(r: &Rig) -> (usize, Vec<u32>) {
     let now = r.pad.chrome();
     (now.status.selected, now.solids.iter().filter_map(|s| s.place).collect())
 }
 
 /// The posts, and a line on the ground beside them from 0 to 4000, 2000 further back.
-fn with_a_line() -> Rig {
+pub(super) fn with_a_line() -> Rig {
     let mut r = posts();
     r.cmd(r#"{"do":"in_view","space":false}"#);
     super::call(&mut r, "line", r#"{"refs":[[0,2000],[4000,2000]]}"#);

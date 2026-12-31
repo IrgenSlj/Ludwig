@@ -1,14 +1,15 @@
-//! What a command works on, picked once it has started (V219): lines and shapes on the drawing, by a tool of its own
-//! ([`Select::for_command`]), or solids in 3D, which the command's own tool holds. Each click takes one more until Enter; what was
-//! picked before the command goes in at once, and P brings back the things of the last one.
+//! What a command works on: one set of lines and solids ([`Things`]), whichever view they were picked in (V219, V430). The select
+//! tool holds it, at rest and for a command that asks for its things ([`Select::for_command`]). Each click takes one more until
+//! Enter; what was picked before the command goes in at once, and P brings back the things of the last one.
 
 use super::Pad;
 use super::life::Instant;
 use crate::instrument::On;
 use crate::taps::Pointer;
+pub(super) use crate::tool::Things;
 use crate::tool::catalogue::{Entry, Kind};
 use crate::tool::talk::Talk;
-use crate::tool::{Act, Select, Shift, Tool, under};
+use crate::tool::{Act, Select, Shift, Spot, Tool, under};
 use ludwig_book::Point2;
 use ludwig_book::extent;
 use ludwig_book::flight;
@@ -72,11 +73,21 @@ impl FromJson for By {
     }
 }
 
-/// What a command worked on.
-#[derive(Clone, Debug, Default)]
-pub(super) struct Things {
-    items: Vec<ItemId>,
-    solids: Vec<(PartId, Option<PlaceId>)>,
+impl From<Solid> for Spot {
+    fn from(Solid { part, place }: Solid) -> Self {
+        (part, place.map(PlaceId))
+    }
+}
+
+impl From<Spot> for Solid {
+    fn from((part, place): Spot) -> Self {
+        Self { part, place: place.map(|p| p.0) }
+    }
+}
+
+/// These solids and no line.
+pub(super) fn solid_things(solids: impl IntoIterator<Item = Solid>) -> Things {
+    Things { items: Vec::new(), solids: solids.into_iter().map(Spot::from).collect() }
 }
 
 impl Pad {
@@ -85,59 +96,86 @@ impl Pad {
         entry.cmd.needs.selection && matches!(entry.kind, Kind::Plug(_))
     }
 
-    /// Puts the tool of a command in hand, with the lines that are selected, or in 3D the solids that are picked. With none it asks
-    /// for them first. Returns the tool it replaces.
-    pub(super) fn begin(&mut self, entry: &'static Entry, op: Box<dyn Tool>, handed: Vec<ItemId>) -> Box<dyn Tool> {
-        let of_solids = self.in_space && op.solids().is_some() && (handed.is_empty() || !self.picked.is_empty());
-        let handed = if Self::gathers(entry) && !of_solids { self.only_free(handed) } else { handed };
-        if !Self::gathers(entry) || !of_solids && !handed.is_empty() {
-            let under = self.swap(entry, op, handed);
-            if self.in_space {
-                self.gives_picked();
-            }
-            return under;
+    /// Puts the tool of a command in hand, with what is picked. With nothing it can work on it asks for that first. Returns the tool
+    /// it replaces.
+    pub(super) fn begin(&mut self, entry: &'static Entry, op: Box<dyn Tool>, mut handed: Things) -> Box<dyn Tool> {
+        if Self::gathers(entry) {
+            handed = self.usable(&*op, handed);
         }
-        let under = self.swap(entry, Box::new(Select::for_command()), Vec::new());
+        if !Self::gathers(entry) || !handed.is_empty() {
+            return self.swap(entry, op, handed);
+        }
+        let under = self.swap(entry, Box::new(Select::for_command()), Things::default());
         self.gathering = true;
-        if of_solids && !self.picked.is_empty() {
-            let mut picked = self.picked.clone();
-            picked.retain(|s| self.book.part(&s.part).is_some_and(|p| !p.meta.deleted));
-            self.hold_more(picked);
-            self.go_on();
-        }
         under
     }
 
-    /// Those of these items that a command can work on; what is said of the rest shows as a notice.
-    fn only_free(&mut self, mut items: Vec<ItemId>) -> Vec<ItemId> {
+    /// Those of these things that a command can work on; what is said of the rest shows as a notice. For one that knows no solids a
+    /// solid is its outline, where that lies on the drawing in hand.
+    fn usable(&mut self, op: &dyn Tool, mut things: Things) -> Things {
+        if op.solids().is_none() && !things.solids.is_empty() {
+            let left = things.not_whole(&self.book, &self.sheet);
+            let outlines = things.outlines(&self.book, &self.sheet);
+            things = Things { items: things.items, solids: Vec::new() };
+            things.add(Things { items: outlines, solids: Vec::new() });
+            if left > 0 {
+                let what = if left == 1 { "One solid is".to_owned() } else { format!("{left} solids are") };
+                self.refuse(format!("{what} left out: this works on lines of the drawing in hand"));
+            }
+        }
         let sheet = self.book.sheet(&self.sheet);
-        if let Some(said) = sheet.and_then(|s| group::free(&self.book, s, &mut items)) {
+        if let Some(said) = sheet.and_then(|s| group::free(&self.book, s, &mut things.items)) {
             self.refuse(said);
         }
-        items
+        things
     }
 
-    /// The solids picked at rest go to the command that starts, where it works on parts; what it changed is picked no more.
-    pub(super) fn gives_picked(&mut self) {
-        if self.picked.is_empty() {
-            return;
+    /// The tool in hand has these now, and nothing else.
+    pub(super) fn hold(&mut self, Things { items, solids }: Things) {
+        let mut out = self.tool.hand(items, &mut cx!(self, self.entry));
+        if solids.is_empty() {
+            return self.apply(out);
         }
-        let there = |s: &&Solid| self.book.part(&s.part).is_some_and(|p| !p.meta.deleted);
-        let parts = self.picked.iter().filter(there).map(|s| (s.part.clone(), s.place.map(PlaceId))).collect();
-        let out = self.tell(&Act::Parts(parts));
+        // What it cannot use of the lines is no matter where the solids are what it is for.
+        out.refusal = None;
+        self.apply(out);
+        self.lit = solids.iter().cloned().map(Solid::from).collect();
+        let out = self.tell(&Act::Parts(solids));
         if !out.edits.is_empty() {
-            self.picked.clear();
+            self.lit.clear();
         }
         self.apply(out);
     }
 
-    /// Escape at rest lets the solids go, and what is chosen of the grid; says whether there were any.
-    pub(super) fn lets_go(&mut self) -> bool {
-        self.idle() && (!std::mem::take(&mut self.picked).is_empty() | self.leaves_grid())
+    /// What is picked, or what the command in hand works on.
+    pub(super) fn held_things(&self) -> Things {
+        Things { items: self.tool.selection(), solids: self.lit().into_iter().map(Spot::from).collect() }
+    }
+
+    /// What stays picked as the tool in hand goes down: a command that is done lets its solids go, and the lines with them.
+    pub(super) fn leaves(&self) -> Things {
+        if self.spent && self.entry.cmd != REST && !self.lit().is_empty() {
+            Things::default()
+        } else {
+            self.held_things()
+        }
+    }
+
+    /// Whether there is nothing that a command could work on.
+    pub(super) fn holds_none(&self) -> bool {
+        self.tool.selection().is_empty() && !self.holds_solids()
+    }
+
+    /// The things of the drawing in hand that are picked, and the outlines of the solids that are.
+    pub(super) fn drawn_things(&self) -> Vec<ItemId> {
+        let picked = self.held_things();
+        let mut all = Things { items: self.laid(), solids: Vec::new() };
+        all.add(Things { items: picked.outlines(&self.book, &self.sheet), solids: Vec::new() });
+        all.items
     }
 
     /// Lets go what is chosen of the grid; whether there was any.
-    fn leaves_grid(&mut self) -> bool {
+    pub(super) fn leaves_grid(&mut self) -> bool {
         let some = self.life.current() == REST && self.status.grid.is_some();
         if some {
             let out = self.tool.hand(Vec::new(), &mut cx!(self, self.entry));
@@ -146,34 +184,8 @@ impl Pad {
         some
     }
 
-    /// Undo while a command asks for its solids lets the one picked last go; whether there was one.
-    pub(super) fn lets_last_go(&mut self) -> bool {
-        if !self.in_space {
-            return false;
-        }
-        self.changed.chrome = true;
-        if self.layer_waits() {
-            return self.picked.pop().is_some();
-        }
-        let held = self.tool.solids().filter(|_| self.gathering).unwrap_or_default();
-        let Some((part, place)) = held.last().cloned() else { return false };
-        let last = self.stair(&Solid { part, place: place.map(|p| p.0) });
-        let there = |s: &Solid| held.iter().any(|(part, place)| *part == s.part && place.map(|p| p.0) == s.place);
-        let last: Vec<Solid> = last.into_iter().filter(there).collect();
-        self.picked.clear();
-        if held.len() > last.len() {
-            // Once more on a solid that is held lets it go.
-            last.into_iter().for_each(|s| self.act(&Act::Part(s.part, s.place.map(PlaceId))));
-        } else {
-            // With none it asks as it did at first.
-            self.swap(self.entry, Box::new(Select::for_command()), Vec::new());
-            self.gathering = true;
-        }
-        true
-    }
-
     /// Whether nothing is in hand.
-    fn idle(&self) -> bool {
+    pub(super) fn idle(&self) -> bool {
         self.life.current() == REST
     }
 
@@ -182,55 +194,58 @@ impl Pad {
         self.in_space && self.idle()
     }
 
-    pub(super) fn has_solids(&self) -> bool {
-        !self.picked.is_empty()
-    }
-
     /// Whether a window over the solids picks now.
     pub(super) fn windows(&self) -> bool {
-        self.in_space && (self.gathering || self.idle())
+        self.in_space && self.picks()
     }
 
-    /// The solids that show as picked: those the command in hand works on, or those that wait for one.
+    /// The solids that show as picked: those the tool in hand says it works on, or else those it was given last.
     pub(super) fn lit(&self) -> Vec<Solid> {
-        if !self.holds_solids() {
-            return self.picked.clone();
+        match self.tool.solids() {
+            Some(held) => held.into_iter().map(Solid::from).collect(),
+            None if !self.tool.picks_solids() => Vec::new(),
+            None => {
+                let there = |s: &&Solid| self.book.part(&s.part).is_some_and(|p| !p.meta.deleted);
+                self.lit.iter().filter(there).cloned().collect()
+            }
         }
-        let held = self.tool.solids().unwrap_or_default();
-        held.into_iter().map(|(part, place)| Solid { part, place: place.map(|p| p.0) }).collect()
+    }
+
+    /// Whether a click puts what it takes beside what is picked.
+    pub(super) fn adds(&self, by: By) -> bool {
+        by.more || self.gathering || self.layer_waits()
     }
 
     /// A click on a solid, or on none. In hand of a command it goes to that; at rest it is picked in place of the others, or
     /// with `more` beside them, and once more lets it go. A step takes its whole stair, and one more click at rest the step alone.
     pub(super) fn pick_solid(&mut self, solid: Option<Solid>, by: By) {
         self.pointed(by);
-        let more = (by.more || self.layer_waits()) && self.idle();
         self.changed.chrome = true;
-        if !more && self.idle() && self.in_space && !self.tool.selection().is_empty() {
-            self.lets_things_go();
-        }
-        let Some(solid) = solid else {
-            if !more {
-                self.picked.clear();
+        let mut all = solid.as_ref().map(|s| self.stair(s)).unwrap_or_default();
+        if self.picks() {
+            let (more, now) = (self.adds(by), self.held_things());
+            let known =
+                now.items.is_empty() && now.len() == all.len() && solid_things(all.clone()).less(&now).is_empty();
+            if known && !more {
+                all = solid.into_iter().collect();
+            }
+            if !(all.is_empty() && more) {
+                self.takes_things(solid_things(all), more);
             }
             return;
-        };
-        let mut all = self.stair(&solid);
-        let known = all.iter().all(|s| self.picked.contains(s));
-        if !more {
-            if known && self.idle() && all.len() == self.picked.len() {
-                all = vec![solid.clone()];
-            }
-            self.picked.clear();
         }
-        self.picked.retain(|s| !all.contains(s));
-        if !(more && known) {
-            self.picked.extend(all.iter().cloned());
+        self.lit.clone_from(&all);
+        match &all[..] {
+            [] => {}
+            [one] => self.act(&Act::Part(one.part.clone(), one.place.map(PlaceId))),
+            _ => self.act(&Act::Parts(solid_things(all).solids)),
         }
-        if all.len() == 1 {
-            return self.act(&Act::Part(solid.part, solid.place.map(PlaceId)));
-        }
-        self.takes_stair(all);
+    }
+
+    /// The select tool has these in place of what is picked, or with `more` beside it; with that, once more lets them go.
+    pub(super) fn takes_things(&mut self, things: Things, more: bool) {
+        let out = self.tell(&Act::Things(things, more));
+        self.apply(out);
     }
 
     /// The solids that one click takes with this one: all of its stair.
@@ -240,39 +255,22 @@ impl Pad {
         whole.into_iter().map(|(part, place)| Solid { part, place: Some(place.0) }).collect()
     }
 
-    /// A stair goes to the command in hand: one that collects solids takes it beside the others or lets it go, any other has it
-    /// at once.
-    fn takes_stair(&mut self, all: Vec<Solid>) {
-        if !self.gathering && !self.holds_solids() {
-            let parts = all.into_iter().map(|s| (s.part, s.place.map(PlaceId))).collect();
-            return self.act(&Act::Parts(parts));
-        }
-        let held = if self.holds_solids() { self.lit() } else { Vec::new() };
-        if !held.is_empty() && all.iter().all(|s| held.contains(s)) {
-            // The one that is left is not let go.
-            if held.len() > all.len() {
-                all.into_iter().for_each(|s| self.act(&Act::Part(s.part, s.place.map(PlaceId))));
-            }
-            return;
-        }
-        self.hold_more(all);
-    }
-
-    /// The solids in a window: a command that asks for its solids holds them too, and at rest they are picked.
+    /// The solids in a window: a command that asks for its things holds them too, and at rest they are picked.
     pub(super) fn pick_solids(&mut self, solids: Vec<Solid>, by: By) {
         if !self.windows() {
             return;
         }
         self.pointed(by);
         self.changed.chrome = true;
-        if self.gathering {
-            return self.hold_more(solids);
+        self.adds_things(solid_things(solids), self.adds(by));
+    }
+
+    /// The same for all that a window takes: with `more` it adds, and takes nothing away.
+    pub(super) fn adds_things(&mut self, things: Things, more: bool) {
+        let new = if more { things.less(&self.held_things()) } else { things };
+        if !(more && new.is_empty()) {
+            self.takes_things(new, more);
         }
-        if !by.more && !self.layer_waits() {
-            self.picked.clear();
-        }
-        let new: Vec<_> = solids.into_iter().filter(|s| !self.picked.contains(s)).collect();
-        self.picked.extend(new);
     }
 
     /// A press in 3D that is on no line of the grid.
@@ -280,17 +278,6 @@ impl Pad {
         self.leaves_grid();
         if let Some(touch) = by.touch {
             self.places.picks(if touch { Pointer::Touch } else { Pointer::Mouse });
-        }
-    }
-
-    /// The command in hand takes these solids too, but for those it holds.
-    fn hold_more(&mut self, solids: Vec<Solid>) {
-        for Solid { part, place } in solids {
-            let place = place.map(PlaceId);
-            let held = self.tool.solids().unwrap_or_default();
-            if !held.iter().any(|(p, at)| *p == part && (at.is_none() || *at == place)) {
-                self.act(&Act::Part(part, place));
-            }
         }
     }
 
@@ -302,52 +289,20 @@ impl Pad {
     /// The command in hand goes on with what was picked for it, when it waits for that and something is.
     /// With nothing free among it the command says why and still waits.
     pub(super) fn go_on(&mut self) -> bool {
-        if !self.gathering || self.tool.selection().is_empty() {
+        if !self.gathering || self.holds_none() {
             return false;
         }
-        self.changed.chrome = true;
-        if self.holds_solids() {
-            self.gathering = false;
-            return true;
-        }
-        let items = self.tool.selection();
-        let items = self.only_free(items);
-        if items.is_empty() {
-            let mut cx = cx!(self, self.entry);
-            let out = self.tool.hand(items, &mut cx);
-            self.apply(out);
-            return true;
-        }
         let Some(tool) = self.entry.make() else { return false };
-        self.swap(self.entry, tool, items);
+        self.changed.chrome = true;
+        let things = self.usable(&*tool, self.held_things());
+        if things.is_empty() {
+            self.hold(things);
+            return true;
+        }
+        self.swap(self.entry, tool, things);
         self.recall();
         self.surface();
         true
-    }
-
-    /// The first solid picked in 3D for the command that waits, where it takes solids: its own tool holds it, and those after it.
-    pub(super) fn takes_solid(&mut self, act: &Act) -> bool {
-        if !self.gathering || self.holds_solids() {
-            return false;
-        }
-        let Some(tool) = self.entry.make() else { return false };
-        let waits = self.swap(self.entry, tool, Vec::new());
-        let out = self.tell(act);
-        let takes = !self.tool.selection().is_empty();
-        if takes {
-            self.gathering = self.holds_solids();
-            self.apply(out);
-            self.recall();
-        } else {
-            self.swap(self.entry, waits, Vec::new());
-            self.gathering = true;
-        }
-        takes
-    }
-
-    /// A solid was picked in place of the lines a command started with: more are asked for, as with none.
-    pub(super) fn asks_more(&mut self) {
-        self.gathering |= Self::gathers(self.entry) && self.holds_solids() && !self.tool.busy();
     }
 
     /// Whether a click on the drawing selects: with nothing in hand, or for the command that waits for its things.
@@ -380,23 +335,17 @@ impl Pad {
         self.tool.grid_now()
     }
 
-    /// Whether the tool in hand works on solids now, and not on lines.
+    /// Whether the tool in hand works on solids now.
     pub(super) fn holds_solids(&self) -> bool {
         self.tool.solids().is_some_and(|held| !held.is_empty())
     }
 
-    /// What a command says while its own tool holds the solids that are picked for it.
-    pub(super) fn gathers_solids(&self) -> Option<Talk> {
-        let held = self.tool.solids().filter(|_| self.gathering && self.holds_solids())?;
-        Some(Talk::picked(held.len(), true))
-    }
-
     /// The words of a command that asks for its things name P, once there was a command before.
     pub(super) fn offers_previous(&self, mut talk: Talk) -> Talk {
-        if self.gathering && self.in_space && self.tool.selection().is_empty() && !self.holds_solids() {
+        if self.gathering && self.in_space && self.holds_none() {
             talk.wants = "Pick what to work on, or click beside it for a window · Esc cancels".into();
         }
-        if self.gathering && !self.things.items.is_empty() {
+        if self.gathering && !self.things.is_empty() {
             talk.wants = format!("{} · P the last ones", talk.wants).into();
         }
         talk
@@ -404,11 +353,11 @@ impl Pad {
 
     /// Keeps what the command in hand works on, as its tool goes down.
     pub(super) fn keep_things(&mut self) {
-        if !Self::gathers(self.entry) || self.gathering && !self.holds_solids() {
+        if !Self::gathers(self.entry) || self.gathering {
             return;
         }
         let things = Things { items: self.tool.selection(), solids: self.tool.solids().unwrap_or_default() };
-        if !things.items.is_empty() {
+        if !things.is_empty() {
             self.things = things;
         }
     }
@@ -428,22 +377,22 @@ impl Pad {
         if picks {
             return Some(self.heard(|pad| pad.act(&Act::Part(part, Some(place)))));
         }
-        let held = self.tool.solids().map_or(0, |held| held.len());
-        self.hold_more(vec![Solid { part, place: Some(place.0) }]);
+        let one = (part, Some(place));
+        let new = !self.held_things().has(&one);
+        self.adds_things(Things { items: Vec::new(), solids: vec![one] }, true);
         self.changed.chrome = true;
-        self.tool.solids().is_some_and(|now| now.len() > held).then(String::new)
+        new.then(String::new)
     }
 
     /// A place typed where no line is, for the command that asks for its things: it takes the innermost closed path round it,
     /// and with that the solid that is made of it. Whether there was one.
     pub(super) fn takes_round(&mut self, at: Point2) -> bool {
         let Some(sheet) = self.book.sheet(&self.sheet).filter(|_| self.gathering) else { return false };
-        let mut all = self.tool.selection();
-        let free = |i: &&Item| !self.book.passes(i) && all.iter().all(|id| id.0 != i.meta.id);
+        let held = self.tool.selection();
+        let free = |i: &&Item| !self.book.passes(i) && held.iter().all(|id| id.0 != i.meta.id);
         let Some(item) = innermost(sheet.live().filter(free), at) else { return false };
-        all.extend(group::whole(sheet, &[ItemId(item.meta.id.clone())]));
-        let out = self.tool.hand(all, &mut cx!(self, self.entry));
-        self.apply(out);
+        let items = group::whole(sheet, &[ItemId(item.meta.id.clone())]);
+        self.adds_things(Things { items, solids: Vec::new() }, true);
         self.changed.chrome = true;
         true
     }
@@ -453,21 +402,8 @@ impl Pad {
         if !self.gathering {
             return self.refuse("P is for a command that asks what it works on".into());
         }
-        let Things { items, solids } = self.things.clone();
-        let held = self.tool.solids().unwrap_or_default();
-        let before = self.tool.selection().len().max(held.len());
-        if !solids.is_empty() {
-            for (part, place) in solids.into_iter().filter(|s| !held.contains(s)) {
-                self.act(&Act::Part(part, place));
-            }
-        } else if !self.holds_solids() {
-            let mut all = self.tool.selection();
-            all.extend(items.into_iter().filter(|id| !all.contains(id)).collect::<Vec<_>>());
-            let mut cx = cx!(self, self.entry);
-            let out = self.tool.hand(all, &mut cx);
-            self.apply(out);
-        }
-        if before == 0 && self.tool.selection().is_empty() {
+        self.adds_things(self.things.clone(), true);
+        if self.holds_none() {
             self.refuse("nothing was picked before".into());
         }
         self.changed.chrome = true;

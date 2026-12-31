@@ -1,6 +1,7 @@
 //! How big a part is as it is drawn, and how high it stands: from its outline, its depth and the lines it is split by, without making its solid.
 
 use crate::frame::{AXIS_TOL, Frame};
+use crate::hit::Bounds;
 use crate::loft::Top;
 use crate::model::{Body, Book, How, Item, ItemId, Part, PartId};
 use crate::part::{By, axis};
@@ -132,6 +133,14 @@ fn sides(book: &Book, part: &Part) -> Option<(Vec2, [f64; 2], f64)> {
 /// it is made with. `None` where its outline is gone, or where it is turned about a line that is not upright.
 pub fn heights(book: &Book, part: &Part, at: impl Into<Pose>) -> Option<[f64; 2]> {
     along(book, part, at, Vec3::new(0.0, 0.0, 1.0))
+}
+
+/// The box of a part at this place as a figure sees it, on the figure.
+pub fn on(book: &Book, part: &Part, at: Pose, figure: &Frame) -> Option<Bounds> {
+    let (zero, u, v, _) = Pose::from(figure).axes()?;
+    let reach = |way: Vec3| along(book, part, at, way).map(|ends| ends.map(|n| n - zero.to_vec().dot(way)));
+    let ([left, right], [low, high]) = (reach(u)?, reach(v)?);
+    Some(Bounds { min: Point2::new(left, low), max: Point2::new(right, high) })
 }
 
 /// The same along any unit vector of the model, from the model's zero.

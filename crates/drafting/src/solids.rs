@@ -61,6 +61,52 @@ pub(crate) fn pick(
     items
 }
 
+/// The solids that were picked before the command go too. The lines they are drawn by go as they do: they come out of `items` and
+/// are returned.
+pub(crate) fn join(
+    parts: &mut Vec<(PartId, Option<PlaceId>)>,
+    more: &[(PartId, Option<PlaceId>)],
+    items: &mut Vec<ItemId>,
+    cx: &Cx,
+) -> Vec<ItemId> {
+    for (id, place) in more {
+        let Some(part) = cx.book.part(id).filter(|p| !p.meta.deleted) else { continue };
+        let one = (id.clone(), one_of(part, *place));
+        if !parts.contains(&one) {
+            parts.push(one);
+        }
+    }
+    own_lines(&picked(parts, cx.book).iter().map(|(p, _)| *p).collect::<Vec<_>>(), items, cx.sheet)
+}
+
+/// Takes the lines that these solids are drawn by out of `items`, and returns them.
+pub(crate) fn own_lines(parts: &[&Part], items: &mut Vec<ItemId>, sheet: &SheetId) -> Vec<ItemId> {
+    let own = |id: &mut ItemId| parts.iter().any(|p| p.def.of == *sheet && p.def.drawn().any(|line| line == id));
+    items.extract_if(.., own).collect()
+}
+
+/// What carries lines, beside `made`, what carries the solids that were picked with them: no thing goes twice.
+pub(crate) fn beside(mut made: Vec<Edit>, lines: Vec<Edit>) -> Vec<Edit> {
+    let own: Vec<_> = made.iter().filter_map(of_edit).collect();
+    let more: Vec<Edit> = lines.into_iter().filter(|e| of_edit(e).is_none_or(|of| !own.contains(&of))).collect();
+    made.extend(more);
+    made
+}
+
+/// The thing that an edit carries.
+fn of_edit(edit: &Edit) -> Option<String> {
+    match edit {
+        Edit::Reshape { id, .. } | Edit::Place { id, .. } | Edit::TurnOver { id, .. } => Some(id.0.clone()),
+        Edit::SetPart { id, .. } => Some(id.0.clone()),
+        _ => None,
+    }
+}
+
+/// How lines are told of that do not do all that the solids do.
+pub(crate) fn lines_stay(n: usize) -> &'static str {
+    if n == 1 { "the line stays on its drawing" } else { "the lines stay on their drawing" }
+}
+
 /// Why solids are not carried.
 pub(crate) enum Fault {
     Figure(&'static str),

@@ -1,0 +1,122 @@
+//! What is picked: things of the drawing in hand and solids, in one set, whichever view they were picked in (V430).
+
+use ludwig_book::extent;
+use ludwig_book::hit::Bounds;
+use ludwig_book::model::{Anchor, Book, ItemId, PartId, SheetId};
+use ludwig_book::places::PlaceId;
+
+/// A solid, at one of its places or whole.
+pub type Spot = (PartId, Option<PlaceId>);
+
+/// The items lie on the sheet in hand; the solids are of the project, so they stay from sheet to sheet.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Things {
+    pub items: Vec<ItemId>,
+    pub solids: Vec<Spot>,
+}
+
+impl Things {
+    pub fn len(&self) -> usize {
+        self.items.len() + self.solids.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// Whether the solid goes with these, by itself or with all of its places.
+    pub fn has(&self, (part, place): &Spot) -> bool {
+        self.solids.iter().any(|(p, at)| p == part && (at.is_none() || at == place))
+    }
+
+    /// Without those that are in `other`.
+    pub(crate) fn less(mut self, other: &Self) -> Self {
+        self.items.retain(|id| !other.items.contains(id));
+        self.solids.retain(|spot| !other.has(spot));
+        self
+    }
+
+    pub(crate) fn add(&mut self, more: Self) {
+        for id in more.items {
+            if !self.items.contains(&id) {
+                self.items.push(id);
+            }
+        }
+        for spot in more.solids {
+            if !self.solids.contains(&spot) {
+                // One that was held whole narrows to the place that is picked.
+                self.solids.retain(|(part, at)| *part != spot.0 || at.is_some() && spot.1.is_some());
+                self.solids.push(spot);
+            }
+        }
+    }
+
+    /// These in place of what there is, or with `more` beside it; with that, all of them once more are let go.
+    pub(crate) fn takes(&mut self, those: Self, more: bool) {
+        let held = |own: &Self| {
+            those.items.iter().all(|id| own.items.contains(id)) && those.solids.iter().all(|s| own.solids.contains(s))
+        };
+        if !more {
+            *self = those;
+        } else if held(self) {
+            self.items.retain(|id| !those.items.contains(id));
+            self.solids.retain(|spot| !those.solids.contains(spot));
+        } else {
+            self.add(those);
+        }
+    }
+
+    /// Lets go what is not there any more.
+    pub(crate) fn prune(&mut self, book: &Book, sheet: &SheetId) {
+        let sheet = book.sheet(sheet);
+        self.items.retain(|id| sheet.and_then(|s| s.item(id)).is_some_and(|i| !i.meta.deleted));
+        self.solids.retain(|(part, place)| {
+            let part = book.part(part).filter(|p| !p.meta.deleted);
+            part.is_some_and(|p| place.is_none_or(|at| p.def.places.find(at).is_some()))
+        });
+    }
+
+    /// The outlines on this sheet of the solids that are held in all of their places: on the drawing such a solid is its outline.
+    pub(crate) fn outlines(&self, book: &Book, sheet: &SheetId) -> Vec<ItemId> {
+        let whole = self.solids.iter().filter_map(|(part, place)| {
+            let def = &book.part(part)?.def;
+            let all = def.places.iter().all(|p| self.has(&(part.clone(), Some(p.id))));
+            (def.of == *sheet && (place.is_none() || all)).then(|| def.outline.clone())
+        });
+        let mut all: Vec<ItemId> = Vec::new();
+        whole.for_each(|id| {
+            if !all.contains(&id) {
+                all.push(id);
+            }
+        });
+        all
+    }
+
+    /// How many of the solids are not held in all of their places, or are drawn on another sheet.
+    pub(crate) fn not_whole(&self, book: &Book, sheet: &SheetId) -> usize {
+        let whole = self.outlines(book, sheet);
+        let drawn =
+            |part: &PartId| book.part(part).is_some_and(|p| p.def.of == *sheet && whole.contains(&p.def.outline));
+        self.solids.iter().filter(|(part, _)| !drawn(part)).count()
+    }
+
+    /// Lets go the solids whose outlines on this sheet are among `ids`; whether there were any.
+    pub(crate) fn lets_go_by(&mut self, ids: &[ItemId], book: &Book, sheet: &SheetId) -> bool {
+        let had = self.solids.len();
+        let drawn = |part: &PartId| book.part(part).is_some_and(|p| p.def.of == *sheet && ids.contains(&p.def.outline));
+        self.solids.retain(|(part, _)| !drawn(part));
+        self.solids.len() < had
+    }
+
+    /// The box of each solid as the sheet sees it, where that is a view of the model.
+    pub(crate) fn boxes(&self, book: &Book, sheet: &SheetId) -> Vec<Bounds> {
+        let Some(Anchor::View { frame, .. }) = book.sheet(sheet).map(|s| &s.head.anchor) else { return Vec::new() };
+        let mut all = Vec::new();
+        for (part, only) in &self.solids {
+            let Some(part) = book.part(part) else { continue };
+            let places = part.def.places.iter().filter(|p| only.is_none_or(|id| id == p.id));
+            all.extend(places.filter_map(|place| extent::on(book, part, place.pose, frame)));
+        }
+        all
+    }
+}
