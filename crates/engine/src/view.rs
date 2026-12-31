@@ -35,8 +35,6 @@ use crate::trip::Trip;
 const SCALES: [f64; 2] = [1e-5, 1e4];
 /// How much of the screen the model fills when it is fitted.
 const FILL: f64 = 0.86;
-/// Half the width of the mark at the origin, px.
-const CROSS: f64 = 16.0;
 /// Degrees the view turns for each px dragged: half round for a drag across most of a window.
 const TURN: f64 = 0.25;
 /// The height of a standing person's eye over the ground, mm.
@@ -621,25 +619,6 @@ impl View {
         let (near, far) = depth.map_or((1.0, -1.0), |[low, high]| (high.x + 1.0, low.x - 1.0));
         let near = self.away().map_or(near, |away| near.min(away * (1.0 - NEAR)));
         [near, far.min(near - 1.0)]
-    }
-
-    /// The mark at 0,0,0 (M2): the ends of two lines on the ground, along x and along y, in clip space. It is as
-    /// large at every zoom. Before or behind all of the solids it stays at the edge of their depth, so it is not cut.
-    /// Behind an eye in perspective, or cut away, it lies off the screen.
-    pub fn cross(&self, parts: &Parts) -> [[f32; 3]; 4] {
-        let (axes, (lane, by, least)) = (self.axes(), self.rows(parts)[2]);
-        let origin = self.how_far(DVec3::ZERO);
-        if !self.in_front(DVec3::ZERO) {
-            return [[2.0; 3]; 4];
-        }
-        [DVec3::NEG_X, DVec3::X, DVec3::NEG_Y, DVec3::Y].map(|way| {
-            let end = way * (CROSS * origin / self.px_per_mm) - self.middle;
-            let at = axes.of(end);
-            let scale = 2.0 * self.px_per_mm / self.off(at.z);
-            let across = [at.x / self.size[0], at.y / self.size[1]].map(|n| n * scale);
-            let depth = ((lane.dot(end) * by + least) / self.off(at.z)).clamp(-1.0, 1.0);
-            [across[0] as f32, across[1] as f32, depth as f32]
-        })
     }
 
     /// Whether the eye stands above the ground, where the shade on it is seen.

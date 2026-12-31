@@ -76,7 +76,6 @@ async function main() {
   pad.command({ do: 'program', program: 'ludwig' });
   const canvas = document.getElementById('pad');
   const painter = new Painter(canvas);
-  const origin = document.getElementById('origin');
   const atPointer = new AtPointer(pad);
   const video = document.getElementById('screen-view');
   painter.pictures = new Pictures(() => {
@@ -322,7 +321,6 @@ async function main() {
     if (bits & FX.VIEW) {
       const m = pad.view();
       painter.setView(m);
-      origin.style.transform = `translate(${m[4]}px,${m[5]}px) rotate(${Math.atan2(m[1], m[0])}rad)`;
       chrome.view(m);
     }
     if (bits & FX.CHROME) {
@@ -343,7 +341,8 @@ async function main() {
         return flush();
       }
       chrome.render(s);
-      origin.classList.toggle('on', s.sheets.some((sh) => sh.id === s.sheet && sh.figure));
+      const zero = s.sheets.find((sh) => sh.id === s.sheet)?.zero;
+      if (JSON.stringify(zero) !== JSON.stringify(painter.zero)) (painter.zero = zero), painter.again();
       keep(s.prefs);
     }
     if (bits & FX.TICK && !ticking) {

@@ -2,13 +2,14 @@
 // canvas that all of them share. The module says what each place of a part looks like (`Host::looks`).
 
 import { Batch, CHOSEN, FALLEN, FEET, LOOK, OWN, SHADE as SHADED, TINTED, TONE } from './batch3d.js';
+import { standing } from './zerocross.js';
 
 export const FOOT = 19;
-/** Floats after them all: the origin's mark, four line ends; the matrix from the model to clip space, and from there to the light's (`View::falls`); whether a section cuts the view open; how far aside a
+/** Floats after them all: the matrix from the model to clip space, and from there to the light's (`View::falls`); whether a section cuts the view open; how far aside a
  * shade falls for each mm of height, and whether there is a light; how wide and high the picture is, px; how wide the edges are, how strong those behind, and whether
  * the shade on the ground is seen. */
-export const [CROSS, MODEL, LIGHT, REST] = [12, 16, 16, 9];
-export const TAIL = CROSS + MODEL + LIGHT + REST;
+export const [MODEL, LIGHT, REST] = [16, 16, 9];
+export const TAIL = MODEL + LIGHT + REST;
 /** What a mm of height counts in the depth of a shade on the ground (`view::UP`). */
 export const UP = 1e-6;
 /** Texels each way of what the light sees. */
@@ -238,6 +239,8 @@ void main() {
   colour = vec4(${GROUND} * a, a);
 }`;
 const INK = [0.118, 0.125, 0.149, 1];
+/** Of the cross at 0,0,0 (`--mark-red`). */
+const RED = [0.769, 0.251, 0.122, 1];
 /** The line round a picture of its own format: ink, half seen through. */
 const FRAME = [0.059, 0.0625, 0.0745, 0.5];
 /** Two triangles over all of the ground, 1 km each way. */
@@ -584,13 +587,14 @@ export class Brush {
     gl.disable(gl.BLEND);
     this.edges(line * dpr || (bare && dpr > 1 ? dpr / 2 : 0), INK, lies); // in a large picture the thinnest is as thin as on a fine screen
     if (marks.length && !works) this.edges(WIDE * dpr, PICKED, lies, (p) => !p.went && marked(p));
-    if (looks.length >= TAIL && !bare) {
+    const cross = clip && !bare && standing(clip, [w, h], open);
+    if (cross) {
       gl.useProgram(this.plain.program);
-      gl.uniform4fv(this.plain.ink, INK);
+      gl.uniform4fv(this.plain.ink, RED);
       gl.bindVertexArray(this.cross.lines);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.cross.ends);
-      gl.bufferData(gl.ARRAY_BUFFER, looks.subarray(-TAIL, CROSS - TAIL), gl.DYNAMIC_DRAW);
-      gl.drawArrays(gl.LINES, 0, 4);
+      gl.bufferData(gl.ARRAY_BUFFER, cross, gl.DYNAMIC_DRAW);
+      gl.drawArrays(gl.TRIANGLES, 0, cross.length / 3);
     }
     if (open && cut) this.opened(cut, section, clip);
     if (!bare && (wide < w - 1 || high < h - 1)) this.frames(lies, wide * dpr, high * dpr, Math.max(1, Math.round(dpr)));

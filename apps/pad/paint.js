@@ -7,6 +7,7 @@ import { KIND, decode } from './scene.js';
 import { DESK, Grounds } from './ground.js';
 import { build, draw } from './parts.js';
 import { Instruments } from './desk.js';
+import { zeroCross } from './zerocross.js';
 
 /** The box of a canvas, given in CSS px of which each is `k` of its own, on the paper's white. */
 export function cutOut(canvas, box, k) {
@@ -40,6 +41,7 @@ export class Painter {
     this.screenLive = false;
     this.pictures = null; // kept pictures' bitmaps (pictures.js), set by the page
     this.names = null; // those of the building's grid (gridnames.js), set by the page
+    this.zero = null; // where the drawing has 0,0,0 and its axes (zerocross.js), set by the page; a snapshot has none
     this.model = null; // what draws the model under a sketch over it (under3d.js), set by the page
   }
 
@@ -224,6 +226,7 @@ export class Painter {
       }
       return { layer, view, box, outline };
     });
+    if (this.zero) zeroCross(g, m, this.dpr, this.zero);
     if (passes.length === 0) return;
     if (passes.length === 1) {
       const { layer, view, box, outline } = passes[0];

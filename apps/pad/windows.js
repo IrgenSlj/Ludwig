@@ -260,6 +260,7 @@ export class Windows {
    * of a pane. */
   named(painter, at, part) {
     painter.model = this.beneath.of(part && this.s.sheets.find((sh) => sh.id === part.sheet)?.under);
+    if (at >= 0) painter.zero = this.s.sheets.find((sh) => sh.id === part?.sheet)?.zero;
     const names = (painter.names ??= new GridNames());
     names.next = () => {
       painter.again();

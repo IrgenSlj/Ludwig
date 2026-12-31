@@ -8,7 +8,7 @@
 //! Keep a frame's origin near the work: sheet coordinates then stay small, which keeps them exact enough for f32
 //! display buffers.
 
-use crate::{Point2, Point3, Vec3};
+use crate::{Point2, Point3, Vec2, Vec3};
 
 /// How far a stored axis may be from unit length or from square, so a frame written by any client reads back.
 pub(crate) const AXIS_TOL: f64 = 1e-9;
@@ -57,6 +57,18 @@ impl Frame {
             let out = u.cross(*v);
             out.x.abs() <= AXIS_TOL && out.y.abs() <= AXIS_TOL
         })
+    }
+
+    /// Where a drawing on this plane has the model's 0,0,0, and the ways that its x, y and upright run there: the two that are seen
+    /// longest, each with its number, one long. None for a camera.
+    pub fn zero(&self) -> Option<(Point2, [(usize, Vec2); 2])> {
+        let Frame::Plane { origin, u, v } = *self else { return None };
+        let from = Point3::new(0.0, 0.0, 0.0) - origin;
+        let axes = [(u.x, v.x), (u.y, v.y), (u.z, v.z)].map(|(x, y)| Vec2::new(x, y));
+        let least = (0..3).rev().min_by(|a, b| axes[*a].length().total_cmp(&axes[*b].length()))?;
+        let [first, second] = [usize::from(least == 0), if least == 2 { 1 } else { 2 }];
+        let one = |i: usize| (i, axes[i] * axes[i].length().max(AXIS_TOL).recip());
+        Some((Point2::new(from.dot(u), from.dot(v)), [one(first), one(second)]))
     }
 
     /// The same view, stepped along its normal to a plane that lies as its own does, whichever side that is seen from. `None`

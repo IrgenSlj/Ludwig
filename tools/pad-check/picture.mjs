@@ -11,25 +11,37 @@ const call = (id, args) => {
   return pad.commit(pad.call({ id, args }));
 };
 const last = () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.meta.id === window.pad.pad.chrome().sheet).items.at(-1).meta.id;
-/** What a PNG shows: its size, how much of it is not paper, how much is blue, and a sum of it all. */
+/** What a PNG shows: its size, how much of it is not paper, how much is blue or red, and a sum of it all. */
 const shown = async (png) => {
   const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
   const { width, height } = image;
   const g = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d');
   g.drawImage(image, 0, 0);
   const px = g.getImageData(0, 0, width, height).data;
-  let [all, blue, clear, sum] = [0, 0, 0, 0];
+  let [all, blue, red, clear, sum] = [0, 0, 0, 0, 0];
   for (let i = 0; i < px.length; i += 4) {
     if (Math.abs(px[i] - 0xfb) + Math.abs(px[i + 1] - 0xfc) + Math.abs(px[i + 2] - 0xfe) > 12) all++;
     if (px[i + 2] - px[i] > 40) blue++;
+    if (px[i] - px[i + 2] > 60) red++;
     if (px[i + 3] < 255) clear++;
     sum = (sum * 31 + px[i] + px[i + 1] * 3 + px[i + 2]) % 1000003;
   }
-  return { width, height, all: all / (width * height), blue, clear, sum };
+  return { width, height, all: all / (width * height), blue, red, clear, sum };
 };
 const taken = async (tab, name, size, within, about) => {
   const got = await on(tab, (name, size, within, about) => window.pad.windows.picture(name, size, within ?? undefined, about ?? undefined), name, size, within ?? null, about ?? null);
   return got.picture ? { ...(await on(tab, shown, got.picture)), bytes: got.picture.length } : got;
+};
+/** How much red the person sees of 3D: the cross at 0,0,0. */
+const crossed = () => {
+  const { solids } = window.pad;
+  const { gl } = solids;
+  solids.draw();
+  const px = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4);
+  gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  let red = 0;
+  for (let i = 0; i < px.length; i += 4) if (px[i] - px[i + 2] > 60) red++;
+  return red;
 };
 /** What the person sees of 3D. */
 const screen = () => {
@@ -68,6 +80,7 @@ try {
   const sheet = await on(tab, () => window.pad.pad.chrome().sheet);
   const whole = await taken(tab, sheet, [900, 600]);
   check(whole.width === 900 && whole.height === 600 && whole.clear === 0 && whole.sum !== top.sum, `picture: a sheet has one too: ${JSON.stringify(whole)}`);
+  check(first.red === 0 && top.red === 0 && whole.red === 0, `picture: none has the cross at 0,0,0: ${[first.red, top.red, whole.red]}`);
   check((await taken(tab, 'room', [900, 600])).sum === whole.sum, 'picture: by its name as well');
   const part = await taken(tab, sheet, [900, 600], [0, 0, 300, 200]);
   check(part.width === 900 && part.sum !== whole.sum, `picture: and a part of it: ${JSON.stringify(part)}`);
@@ -88,6 +101,8 @@ try {
   await until(tab, () => window.pad.solids.eye?.looks?.length, (n) => n > 0, 'picture: 3D is open');
   await on(tab, () => window.pad.solids.move(7, 40, 10));
   const plain = await taken(tab, 'Perspective', [900, 600]);
+  const red = await on(tab, crossed);
+  check(red > 20 && plain.red === 0, `picture: the cross at 0,0,0 is on the screen and not in it: ${red} ${plain.red}`);
   check(plain.sum !== first.sum, 'picture: turned by hand it is taken as it stands');
   await on(tab, () => window.pad.send({ do: 'parts', parts: [{ part: window.pad.solids.rows[0].id }], more: false }));
   await until(tab, () => window.pad.solids.lit.length, (n) => n === 1, 'picture: a wall is picked');

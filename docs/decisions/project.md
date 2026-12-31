@@ -13,11 +13,15 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Look.** Simple and grounded: a small ink cross at the origin and, in 3D, a soft shade on the ground under the solids. The
   ground has no colour or edge of its own, so the space is endless. No grid, no coloured axes and no coordinate readout that is
   always there. Chosen by the owner from a picture of three (2026-12-22).
+- **The cross at 0,0,0 (V417, 2026-12-31)** took the small ink cross's place: red, the two axes that are seen on a drawing and all
+  three in 3D, each a line with its letter on the one side and dashes on the other. It keeps its size on the screen. On a drawing it
+  lies on the paper under what is drawn, in 3D what stands before it hides it, and an axis seen from its end is left out. The page
+  paints both (`zerocross.js`). No picture, print or file has it.
 - **Built (M1, 2026-12-22):** a new book in Ludwig begins with a figure, Plan, with 0,0,0 in the middle of the window at
   1:50; the pad's begins on paper. A book begun in either stays as it is. The layers list Model and Sheets apart. A trace
   stands with what it is laid over.
 - **Built (M2, 2026-12-22):** the engine's view gives where each part's foot falls at height 0 and where the cross lies; the
-  page paints them. The cross is as large at every zoom. In 2D it lies over the drawing and is not in it, so no file or print
+  page paints them. The cross is as large at every zoom. In 2D it lay over the drawing until V417 and is not in it, so no file or print
   has it. From below there is no shade. 3D stands on the plan's white.
 - **The pad** always draws on sheets and traces, never in the empty space.
 - **Why:** one models a building in one place and issues it on paper; today both kinds stand mixed in one list.

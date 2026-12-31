@@ -34,6 +34,7 @@ use ludwig_book::placed::{Seen, eye_under, is_block, is_figure, is_outlines, lis
 use ludwig_book::scale::{Bar, STOPS};
 use ludwig_book::section::{Shows, Side};
 use ludwig_book::title::{self, Title};
+use ludwig_book::{Point2, Vec2};
 
 use super::display::Stored;
 use crate::tool::talk::Talk;
@@ -90,6 +91,8 @@ pub struct SheetView {
     pub scale: Option<f64>,
     /// Whether a view can show the sheet: a drawing on a plane, in model mm.
     pub figure: bool,
+    /// Where such a drawing has the cross at 0,0,0, and its two axes: which of x, y and the upright, and which way ([`ludwig_book::frame::Frame::zero`]).
+    pub zero: Option<(Point2, [(usize, Vec2); 2])>,
     /// What it is a view of the building as; none for a block or a trace.
     pub seen: Option<Seen>,
     /// What of the solids it shows, when an engine draws it from them.
@@ -164,6 +167,10 @@ impl SheetView {
             page,
             scale,
             figure: is_figure(sheet),
+            zero: match &h.anchor {
+                Anchor::View { frame, .. } if is_figure(sheet) => frame.zero(),
+                _ => None,
+            },
             seen: seen_as(sheet),
             shows: h.shows,
             stands: h.stands,
@@ -427,6 +434,7 @@ impl ToJson for SheetView {
             .field("opacity", &self.opacity)
             .field("title", &self.title)
             .field("print", &self.print)
+            .field_if(self.zero.is_some(), "zero", &self.zero.map(Zero))
             .field_if(self.legend, "legend", &self.legend)
             .field_if(!self.lists.is_empty(), "lists", &self.lists)
             .field_if(self.seen.is_some(), "seen", &self.seen)
@@ -437,6 +445,27 @@ impl ToJson for SheetView {
             .field_if(self.under.is_some(), "under", &self.under)
             .field_if(self.behind.is_some(), "behind", &self.behind)
             .field_if(self.family.is_some(), "family", &self.family);
+    }
+}
+
+/// The cross at 0,0,0 of a drawing, for the page to paint.
+struct Zero((Point2, [(usize, Vec2); 2]));
+
+impl ToJson for Zero {
+    fn write(&self, out: &mut Out) {
+        let (at, axes) = &self.0;
+        out.obj().field("at", at).field("axes", &axes.map(|(i, way)| Axis { name: ["X", "Y", "Z"][i], way }));
+    }
+}
+
+struct Axis {
+    name: &'static str,
+    way: Vec2,
+}
+
+impl ToJson for Axis {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("name", &self.name).field("way", &self.way);
     }
 }
 

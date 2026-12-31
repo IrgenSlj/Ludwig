@@ -6,9 +6,6 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--pad-paper);color
 #pad.over{cursor:var(--drawing-over)}
 #screen-view{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
 #plot{display:none}
-/* The mark at 0,0,0 of the modelling space (M2). It lies over the drawing, not in it: no file or print has it. */
-#origin{position:fixed;left:-16px;top:-16px;width:32px;height:32px;pointer-events:none;display:none;fill:none;stroke:var(--mark-red);stroke-width:1.6;stroke-linecap:round}
-#origin.on{display:block}
 #at-pointer{position:fixed;left:0;top:0;padding:1px 7px;border-radius:var(--radius-pill);background:var(--pill-ground);color:var(--pad-ink);font-size:12px;font-variant-numeric:tabular-nums;white-space:pre;pointer-events:none}
 /* The parts of Ludwig's window (windows.js). The drawing worked on keeps the whole canvas; the other drawings and what takes
    the pointer of each 3D view lie over it, then one canvas that paints every 3D view on the plan's own white, and then the
@@ -31,7 +28,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--pad-paper);color
 @media (hover:none){.live.on .live-keys{opacity:1}}
 :is(#solid,#solid-names){position:fixed;inset:0;width:100%;height:100%;pointer-events:none;display:block}
 /* With no drawing in sight every key and field that works on one is out of sight too. It waits behind at its own size, so it is where it was on the way back. */
-body.solid :is(#pad,#origin,#screen-view,#bar,#hint:not(.solids),#note,.flat){visibility:hidden}
+body.solid :is(#pad,#screen-view,#bar,#hint:not(.solids),#note,.flat){visibility:hidden}
 body.solid :is(#values,#at-pointer){display:none}
 .edge{position:fixed;z-index:1;touch-action:none}
 .edge::before{content:"";position:absolute;background:var(--view-line)}

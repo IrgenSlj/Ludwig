@@ -41,7 +41,7 @@ const go = async (tab, mode) => {
 };
 /** The keys and fields in sight, by what they are called. */
 const inSight = () =>
-  [...document.querySelectorAll('.key, #modes button, .view-key, #hint, #bar, #pad, #origin, #solid')]
+  [...document.querySelectorAll('.key, #modes button, .view-key, #hint, #bar, #pad, #solid')]
     .filter((e) => e.checkVisibility({ visibilityProperty: true }))
     .map((e) => e.id || e.getAttribute('aria-label') || e.title || e.textContent);
 const press = (key) => dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
@@ -239,7 +239,7 @@ try {
   check((await on(tab, keptNames)) === 'Street', '3D: a reload has the kept view');
   await go(tab, 'design');
   const two = await on(tab, inSight);
-  check(['pad', 'origin', 'bar'].every((id) => two.includes(id)) && !two.includes('solid'), `3D: 2D has the whole window again: ${two}`);
+  check(['pad', 'bar'].every((id) => two.includes(id)) && !two.includes('solid'), `3D: 2D has the whole window again: ${two}`);
   // A tall window is no other case: 3D has all of it too.
   await tab.size(500, 900);
   // The switch goes to its place with the next frame; a hand is slower than that, a check is not.

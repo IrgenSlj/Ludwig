@@ -175,39 +175,6 @@ fn a_foot_lies_on_the_ground_straight_under_its_part() {
     }
 }
 
-/// The mark at 0,0,0 lies on the ground, is as large at every zoom, and shows from wherever the view looks at it.
-#[test]
-fn the_origins_cross_lies_on_the_ground_and_keeps_its_size() {
-    let (r, mut view) = seen();
-    let ends = |view: &View| {
-        let on = |[x, y, _]: [f32; 3]| [f64::from(x + 1.0) / 2.0 * SIZE[0], f64::from(1.0 - y) / 2.0 * SIZE[1]];
-        view.cross(r.solids.parts()).map(on)
-    };
-    let across = |[a, b]: [[f64; 2]; 2]| (a[0] - b[0]).hypot(a[1] - b[1]);
-    let first = ends(&view);
-    let origin = view.screen(DVec3::ZERO);
-    for [a, b] in [[first[0], first[1]], [first[2], first[3]]] {
-        assert!(near([(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0], origin, 1e-2), "{a:?} {b:?} {origin:?}");
-    }
-    // Along x of the model, then along y.
-    let (x, y) = (view.screen(DVec3::new(1e3, 0.0, 0.0)), view.screen(DVec3::new(0.0, 1e3, 0.0)));
-    let along = |a: [f64; 2], b: [f64; 2], to: [f64; 2]| {
-        ((b[0] - a[0]) * (to[1] - origin[1]) - (b[1] - a[1]) * (to[0] - origin[0])).abs() < 0.1 * across([to, origin])
-    };
-    assert!(along(first[0], first[1], x) && along(first[2], first[3], y));
-    view.zoom(origin, 7.0);
-    let closer = ends(&view);
-    assert!((0..4).all(|i| near(first[i], closer[i], 1e-2)), "{first:?} {closer:?}");
-    // From straight above it is as wide as it is high.
-    let plan = ends(&above(&r));
-    assert!((across([plan[0], plan[1]]) - across([plan[2], plan[3]])).abs() < 1e-2);
-    // The solids set how deep the paint reaches; the mark is never cut off by it.
-    for p in [view, above(&r), View::new(SIZE[0], SIZE[1])].map(|v| v.cross(r.solids.parts())).iter().flatten() {
-        assert!(p[2].abs() <= 1.0, "{p:?}");
-    }
-    assert!(View::new(SIZE[0], SIZE[1]).cross(&[]).iter().flatten().all(|n| n.is_finite()), "with no solids too");
-}
-
 #[test]
 fn a_face_is_picked_by_the_name_of_the_curve_that_swept_it() {
     let (r, view) = seen();

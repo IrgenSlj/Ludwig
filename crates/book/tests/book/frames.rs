@@ -336,3 +336,20 @@ fn a_drawing_steps_to_a_plane_that_is_parallel() {
     };
     assert!(origin.distance(Point3::new(64.0, -48.0, 0.0)) < 1e-9, "{origin:?}");
 }
+
+/// The cross at 0,0,0 (V417) stands where the model has it, however far off the drawing begins, with the two axes seen there.
+#[test]
+fn a_drawing_has_the_models_zero_and_the_two_axes_seen_there() {
+    let zero = |frame: Frame| frame.zero().expect("a plane has one");
+    let (x, y) = (Vec2::new(1.0, 0.0), Vec2::new(0.0, 1.0));
+    let plan = Frame::plan(Point3::new(5_000.0, -200.0, 3_000.0));
+    assert_eq!(zero(plan), (Point2::new(-5_000.0, 200.0), [(0, x), (1, y)]));
+    assert_eq!(zero(section()), (Point2::new(-12_000.0, 0.0), [(0, x), (2, y)]));
+    // From the other side x runs to the left; from the east y is seen, and no x.
+    let from = |u| Frame::Plane { origin: Point3::new(0.0, 0.0, 900.0), u, v: Vec3::new(0.0, 0.0, 1.0) };
+    assert_eq!(zero(from(Vec3::new(-1.0, 0.0, 0.0))), (Point2::new(0.0, -900.0), [(0, x * -1.0), (2, y)]));
+    assert_eq!(zero(from(Vec3::new(0.0, 1.0, 0.0))).1, [(1, x), (2, y)]);
+    // Aslant the one of x and y that is seen longer counts, and is as long as the upright.
+    assert_eq!(zero(from(Vec3::new(0.6, 0.8, 0.0))).1, [(1, x), (2, y)]);
+    assert_eq!(camera().zero(), None);
+}

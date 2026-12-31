@@ -81,10 +81,6 @@ export function nudged(looks, x, y, disc) {
     leaned(now, model, by, place);
     move(place + FOOT);
   }
-  for (let c = end - TAIL; c < end - TAIL + 12; c += 3) {
-    now[c] += x;
-    now[c + 1] += y;
-  }
   move(end - MODEL - LIGHT - REST);
   // The light sees the model along its new way: what it sees is pushed aside by its depth.
   // That the view was moved needs nothing here: it is drawn and read through the same numbers.
