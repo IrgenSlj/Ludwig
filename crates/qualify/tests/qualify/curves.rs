@@ -7,8 +7,8 @@ use std::collections::BTreeSet;
 
 /// The types about a centre, each with what it is for. The kernel's own, behind the seam, are not asked.
 const KNOWN: [(&str, &str); 17] = [
-    ("book/model.rs Guide", "no curve: which instrument a line was drawn along"),
     ("book/pipe.rs Leg", "a turn round an axis in space as it is said: worked out as a `Run`"),
+    ("book/stroke.rs Guide", "no curve: which instrument a line was drawn along"),
     ("book/view.rs Home", "no curve: where a view stands"),
     ("book/view.rs Viewport", "no curve: where a view stands"),
     ("geometry/kernel.rs CurveKind", "what an edge of a solid follows, in space"),

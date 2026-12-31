@@ -4,7 +4,7 @@
 // on another drawing works on that one. This file holds what lies where, and the view key (viewkey.js) at the top right of
 // each part; what each view shows is the module's.
 
-import { picture } from './picture3d.js';
+import { Sitter } from './sitter.js';
 import { TAP, listen } from './pointer3d.js';
 import { Cursor } from './cursor.js';
 import { Painter } from './paint.js';
@@ -22,8 +22,6 @@ import { walkNote } from './walks.js';
 const STORE = 'ludwig.window/1';
 /** A window narrower than this, px, shows the part worked on alone. */
 const NARROW = 700;
-/** The number of the view that only makes pictures: the window shows three others at most. */
-const SITTER = 3;
 const PERSPECTIVE = 4;
 
 function stored(at) {
@@ -393,51 +391,10 @@ export class Windows {
     return { code: 'no_part', message: `no solid in sight has the id or the name \`${to}\`, and no layer of that name holds one` };
   }
 
-  /** A clean picture of a view of 3D by its name, `w` by `h` px, in base64: as the person has it where it is in sight, else all of the
-   * solids from there, or what is named (`about`, or the box `within`) alone; or of a drawing, all of it or its part `within`.
-   * Nothing of the window changes. */
-  async picture(name, [w, h], within, about) {
-    const { sheets } = this.s;
-    const to = named(name, sheets, () => this.keptNames()) ?? sheets.find((sh) => sh.name.toLowerCase() === name.toLowerCase());
-    const sheet = to?.sheet ?? to?.id;
-    if (sheet && (about !== undefined || within?.length === 6)) return { refused: { code: 'bad_arguments', message: 'a sheet has a part `within` four numbers: the lowest x and y, then the highest' } };
-    if (sheet) return (this.sitting = (this.sitting ?? Promise.resolve()).catch(() => {}).then(() => this.pictured(sheet, w, h, within)));
-    if (!to || !inSpace(to)) return { refused: { code: 'no_view', message: `a picture is of a sheet, by its id or name, or of a view of 3D: ${[...PLACES, ...this.keptNames()].join(', ')}` } };
-    if (within?.length === 4) return { refused: { code: 'bad_arguments', message: 'a view of 3D has a part `within` six numbers: the lowest x, y and z, then the highest' } };
-    const near = about ?? within;
-    try {
-      await this.solids.ready();
-      if (near !== undefined && !this.solids.name(near)) return { refused: this.nobody(near) };
-      const view = this.now.parts.find((p) => same(p, to) && this.solids.views.includes(p) && p.by === this.solids.x);
-      const dress = this.now.parts.find(inSpace)?.dress;
-      return { picture: picture(this.solids, { ...(view ? { view } : { place: to.kept ?? to.place, dress }), near }, w, h).toDataURL('image/png').split(',')[1] };
-    } catch (e) {
-      return { refused: { code: 'no_picture', message: e.message } };
-    }
-  }
-
-  /** A drawing's picture, painted on a canvas that nobody sees: one at a time. */
-  async pictured(sheet, width, height, within) {
-    if (!this.sitter) {
-      this.sitter = new Painter(h('canvas'));
-      this.sitter.pictures = this.painter.pictures;
-    }
-    const { pad, sitter } = this;
-    for (const canvas of [sitter.canvas, sitter.off]) Object.assign(canvas, { width, height });
-    if (!pad.paneShow(SITTER, sheet, width, height)) return { refused: { code: 'no_view', message: `no sheet ${sheet}` } };
-    pad.paneFrame(SITTER, within);
-    sitter.setView(pad.paneView(SITTER));
-    const scene = pad.paneScene(SITTER);
-    if (scene.byteLength) sitter.apply(scene);
-    this.named(sitter, SITTER, { sheet, box: [0, 0, width, height] });
-    sitter.frame();
-    if (sitter.pictures?.coming.size) {
-      await sitter.pictures.here();
-      sitter.again();
-      sitter.frame();
-    }
-    // The grain of the paper makes a PNG of it ten times as heavy.
-    return { picture: sitter.canvas.toDataURL('image/jpeg', 0.9).split(',')[1] };
+  /** A clean picture of a view of 3D or of a drawing, for a program (sitter.js). Nothing of the window changes. */
+  picture(name, size, within, about) {
+    this.sitter ??= new Sitter(this);
+    return this.sitter.picture(name, size, within, about);
   }
 
   /** Has the window show what a program asked for, once the pad says that the person goes along: it is not their hand that does it. */

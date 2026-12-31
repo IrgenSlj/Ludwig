@@ -43,10 +43,16 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - 2D and 3D each have the whole window (2026-12-23)
 - Layers hold kind, look and visibility (2026-12-22)
 - The project is a book, and a page shows a figure through a placed view (V93, 2026-12-22)
+- One transaction for a linked project (V53, V65, 2026-12-19)
+- A book is read whole or not at all (O11, 2026-12-24)
+- Ludwig's own file is `.mies` (O11, V147, 2026-12-24)
+- The inside of a `.mies` file is a zip of stored parts (O11, 2026-12-24)
+
+## Blocks, parts and edges: [decisions/items.md](decisions/items.md)
+
 - A block is a figure, and a copy is a view of it (R3, 2026-12-22)
 - A family is a block with named values, and its rules move its own edges (R5, 2026-12-22)
 - A group is a name its items share (R4, 2026-12-22)
-- One transaction for a linked project (V53, V65, 2026-12-19)
 - A part may be made with others (K2c, V135, 2026-12-23)
 - A part is split by a line of its figure (K2f, V135, 2026-12-23)
 - A picked part says what it stands beside (K5a, V136, 2026-12-23)
@@ -54,9 +60,6 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - What is kept on an edge follows the stretch of it (F2, 2026-12-23)
 - Closed shapes are combined by one rule on one arrangement (F2, 2026-12-23)
 - An inward offset can follow neighbouring sides (2026-12-29)
-- A book is read whole or not at all (O11, 2026-12-24)
-- Ludwig's own file is `.mies` (O11, V147, 2026-12-24)
-- The inside of a `.mies` file is a zip of stored parts (O11, 2026-12-24)
 
 ## What is known of a part: [decisions/data.md](decisions/data.md)
 
@@ -198,6 +201,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 ## How the checks are built and run: [decisions/checks.md](decisions/checks.md)
 
 - Every check in every round, at level 1, by one command (V350, 2026-12-29)
+- Two lints hold the code's own rules (V403, 2026-12-31)
 
 ## How big the pages' modules may grow: [decisions/size.md](decisions/size.md)
 

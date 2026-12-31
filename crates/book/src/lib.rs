@@ -22,6 +22,7 @@
 //! rewriting books. Results match on every target, wasm included: no platform maths.
 
 #![forbid(unsafe_code)]
+#![cfg_attr(not(test), warn(clippy::unwrap_used, clippy::too_many_lines))]
 
 pub mod about;
 pub mod along;
@@ -97,6 +98,7 @@ pub mod simple;
 pub mod solids;
 pub mod spans;
 pub mod starts;
+mod stroke;
 pub mod title;
 pub mod turned;
 pub mod typed;
