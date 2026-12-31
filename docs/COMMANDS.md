@@ -126,7 +126,8 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
 - Trim and Extend take one line at a click or all that a drag crosses; Shift turns one into the other. Tab reckons with every edge as if drawn on (`drawn_on`). A number runs an end on by so much (`longer_by`).
 - Fillet and Chamfer keep the corner sharp with Shift at the second pick. On a round corner they change its arc.
 - Offset goes a distance to the side picked, or `through` a point; a pick inside a region takes its islands too.
-- Move edge moves straight edges of one path, and those beside them follow on their own lines; Tab moves the opposite edge the other way. A wall that gets another width
+- Move edge moves straight edges of one path, and those beside them follow on their own lines; Tab moves the opposite edge the other way.
+  A distance typed for it goes outward, below zero inward (V444); a pick says the side. A wall that gets another width
   stays of its type, and the answer says that they differ.
 - Break cuts at a point or takes out what lies between two; Join makes one of lines whose ends meet; Equal parts sets a corner at each; Stretch moves the corners in a window, or one end of solids (Moving). Combine makes one of closed paths, the first without the others, or what they share (Tab).
 - Spiral goes round in whole turns from its centre and two ends, or by its last radius or its `pitch`. It is made of arcs and says how far they lie from the true one.
@@ -139,7 +140,7 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
 - Measure keeps nothing: the hint says what was read until the next pick. Two places give a length with its share along each axis, in 3D from corner to corner; Tab gives the angle at the second of three places, and then whole things: a line's length, a closed one's area less its holes, a solid's volume and surface. What was selected is read at once. A call names `refs` on the sheet, `positions` in the project, `items` or a `part`, all of its places or one `place`. What shapes another solid is no solid of its own.
 
 **Moving**
-- Copy keeps its first point: each pick makes one more until Enter, and `copies 5` a row. Rotate and Scale keep the original with `C` or `copy`; `R` in either takes a reference.
+- Copy keeps its first point: each pick makes one more until Enter, and `copies 5` a row. While it runs undo takes the last one back; once it is done all of them are one step (V444). Rotate and Scale keep the original with `C` or `copy`; `R` in either takes a reference.
 - Scale takes a factor, or a point and where it goes. Tab goes from all ways to along x, along y and, for solids, up; a call gives `[x, y]` or `[x, y, z]`.
   Then a circle becomes an ellipse, and back to round a circle again. Letters, notes and blocks keep one size all ways.
 - **A solid that is scaled** gets new lines and a new depth, so all its places change, and `C` or `alone` makes the picked one a solid of its own. What it is
@@ -187,7 +188,7 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
   takes that slope instead of 90°. Enter, or a click beside the sides, makes it. Closed paths inside are courts. Of straight sides only, 256 at most.
 - Panel: a flat pane by its corners in the model, picked in 3D on what stands there, and its thickness. A corner off the plane of the others by
   more than 0.01 mm is refused, with how far; Tab puts the thickness on the other side.
-- Union, Subtract, Intersect: the part to change first, then the others; `remove` lets one go. Split keeps the name on the side picked. Shell and Rim: the size, Tab for the way, then the parts; zero takes it off.
+- Union, Subtract, Intersect: the part to change first, then the others; `remove` lets one go. Split cuts along a line that is there, or through two places, whose line it draws; the name stays on the side picked. Shell and Rim: the size, Tab for the way, then the parts; zero takes it off.
 - Stair: from the figure's level to the next, or between two `levels`; steps as near 175 mm as the height allows, each as deep as walks well. `turn` makes two flights with a landing or `winders`. A level that moves counts the steps anew. It cuts its opening in the floor of the level it leads to, over every step with
   less than 2000 mm to the floor's underside: a solid of its own, drawn dashed in the stair's group, so it goes where the stair goes and is drawn anew when a level moves. A floor on a locked layer, or one solid standing in several places, stays whole and is named (V402).
   In 3D it starts at the height where its foot is picked, as on a platform. A click takes the whole stair, with its landing or winders; one more click takes the step alone.

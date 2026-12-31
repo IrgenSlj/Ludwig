@@ -21,18 +21,15 @@ use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Outcome, Status, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Cuts a solid in two along a line of its figure, or through two places.",
+    "Cuts a solid in two by a line or two places.",
     Entry::tool(&ludwig::SPLIT, tool, Call::new(call, r#"{"part":"part","by_line":"line"}"#)),
     &[
         fields::PART,
         (
             "by_line",
-            r#"{"type":"string","minLength":1,"description":"The id of one straight line on the figure the part is made from. It cuts upright and goes on past its ends; both halves follow it."}"#,
+            r#"{"type":"string","minLength":1,"description":"The id of one straight line on the figure the part is made from, or give two places on it as refs: their line is drawn. It cuts upright and goes on past its ends; both halves follow it."}"#,
         ),
-        (
-            "through",
-            r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"maxItems":2,"description":"In place of by_line: two places on the part's figure. The line through them is drawn there, and cuts."}"##,
-        ),
+        fields::REFS,
         (
             "keep",
             r#"{"enum":["left","right"],"description":"The side of the line, as it runs, that the part keeps: left when omitted. The other half is the new part, called name."}"#,
@@ -148,7 +145,7 @@ fn split(cx: &mut Cx, of: &Part, along: &Along, left: bool, name: Option<String>
     Ok(drawn.into_iter().chain(halves).collect())
 }
 
-/// `{"part": id, "by_line": item id}`, or `"through"` two places in place of the line: the part keeps the half on the line's left, as it runs, or the one `"keep"` says. The
+/// `{"part": id, "by_line": item id}`, or `"refs"` two places in place of the line: the part keeps the half on the line's left, as it runs, or the one `"keep"` says. The
 /// other is a new part, called `"name"`.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     if !cx.layered {
@@ -157,10 +154,10 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let fields = Fields::of(args).map_err(|e| e.to_string())?;
     let of: String = fields.req("part").map_err(|e| e.to_string())?;
     let line = fields.opt::<String>("by_line").map_err(|e| e.to_string())?;
-    let along = match (line, matches!(fields.get("through"), Ok(Some(_)))) {
+    let along = match (line, matches!(fields.get("refs"), Ok(Some(_)))) {
         (Some(line), false) => Along::Line(ItemId(line)),
-        (None, true) => Along::Places(two(&fields, &curves(cx), "through").map_err(|e| e.to_string())?),
-        _ => return Err("say one of `by_line` or `through`: a line of the figure, or two places".into()),
+        (None, true) => Along::Places(two(&fields, &curves(cx), "refs").map_err(|e| e.to_string())?),
+        _ => return Err("say one of `by_line` or `refs`: a line of the figure, or two places on it".into()),
     };
     let name = fields.opt::<String>("name").map_err(|e| e.to_string())?;
     let left = match fields.opt::<String>("keep").map_err(|e| e.to_string())?.as_deref() {

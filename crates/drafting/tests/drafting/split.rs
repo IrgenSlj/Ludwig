@@ -97,7 +97,7 @@ fn two_places_cut_as_a_line_through_them_does() {
     clicked.0.pick(p(600.0, 2000.0));
     typed(&mut told.0, "600,-200");
     typed(&mut told.0, "600,2000");
-    let places = format!(r#"{{"part":"{}","through":[[600,-200],[600,2000]],"keep":"right"}}"#, called.1);
+    let places = format!(r#"{{"part":"{}","refs":[[600,-200],[600,2000]],"keep":"right"}}"#, called.1);
     call(&mut called.0, "split", &places);
     // A click lands on a whole pixel, so only what is typed and called gives the same bits.
     assert_eq!(halves(&clicked.0), halves(&by_line.0), "{}", notice(&clicked.0));
@@ -114,10 +114,10 @@ fn places_that_cut_nothing_are_refused_and_draw_no_line() {
     let id = line(&mut r, 600.0);
     let had = r.sheet().live().count();
     for (more, why) in [
-        (r#""through":[[5000,0],[5000,900]]"#.to_owned(), "does not run through"),
-        (r#""through":[[600,0],[600,0]]"#.to_owned(), "two places"),
-        (format!(r#""through":[[600,0],[600,900]],"by_line":"{id}""#), "`by_line` or `through`"),
-        (r#""name":"Other""#.to_owned(), "`by_line` or `through`"),
+        (r#""refs":[[5000,0],[5000,900]]"#.to_owned(), "does not run through"),
+        (r#""refs":[[600,0],[600,0]]"#.to_owned(), "two places"),
+        (format!(r#""refs":[[600,0],[600,900]],"by_line":"{id}""#), "`by_line` or `refs`"),
+        (r#""name":"Other""#.to_owned(), "`by_line` or `refs`"),
     ] {
         let said = propose(&mut r, "split", &format!(r#"{{"part":"{leaf}",{more}}}"#)).unwrap_err();
         assert!(said.contains(why), "{more}: {said}");
