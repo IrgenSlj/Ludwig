@@ -6,6 +6,7 @@
 use super::agent::{Ask, Tab};
 use super::assist::Reassist;
 use super::dropper::Of;
+use super::fitting::Clicked;
 use super::gather::{By, Solid};
 use super::mode::{ModeState, OwnMode};
 use super::sight::Sighted;
@@ -110,11 +111,11 @@ pub enum Command {
     OnName(Option<(GridId, u32)>),
     /// An arrow key with lines of a grid chosen: one step right or up, or with less than none left or down.
     Arrow([f64; 2]),
-    /// A click of the right button in a 3D view, screen px, over this solid, or of the wheel in any; with no place, the keys it opened go.
+    /// A click of the right button, or two fingers, in a 3D view, screen px, over this solid, or the wheel in any; with no place, the keys go.
     Aside {
         at: Option<Point2>,
         on: Option<Solid>,
-        wheel: bool,
+        by: Clicked,
     },
     /// Puts a command in the window at the pointer, or takes it out; without one it has the usual ones again.
     OwnKey {
@@ -668,7 +669,7 @@ impl Pad {
             }
             Command::Parts { parts, by } => self.pick_solids(parts, by),
             Command::Again => self.last_again(),
-            Command::Aside { at, on, wheel } => self.aside_at(at, on, wheel)?,
+            Command::Aside { at, on, by } => self.aside_at(at, on, by)?,
             Command::Sift(steps) => self.sift(&steps)?,
             Command::Preview(steps) => self.preview(steps),
             Command::LightOn { layers } => self.light_on(&layers),

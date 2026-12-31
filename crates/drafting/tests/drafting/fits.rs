@@ -156,11 +156,35 @@ fn the_last_command_is_on_top_and_escape_puts_them_away() {
     let mut r = rig();
     r.cmd(r#"{"do":"pick","tool":"polyline"}"#);
     r.cmd(r#"{"do":"cancel"}"#);
+    choose(&mut r, &[A]);
     let fits = click(&mut r, BESIDE).unwrap();
     let again = fits.again.unwrap();
-    assert_eq!((again.id, again.by.as_str(), fits.keys.len()), ("polyline", "P", 0));
+    assert_eq!((again.id, again.by.as_str(), fits.chosen), ("polyline", "P", 1));
     r.cmd(r#"{"do":"cancel"}"#);
     assert_eq!((r.pad.chrome().fits, r.pad.chrome().tool), (None, "select"));
+}
+
+/// With nothing chosen a right click is the last command again, in 2D and in 3D and also over a thing (V418). Two fingers on glass, which
+/// has no wheel, bring the window there.
+#[test]
+fn with_nothing_chosen_a_right_click_takes_the_last_command() {
+    let mut r = rig();
+    r.cmd(r#"{"do":"pick","tool":"polyline"}"#);
+    for place in [BESIDE, A] {
+        r.cmd(r#"{"do":"pick","tool":"select"}"#);
+        assert_eq!(click(&mut r, place), None);
+        assert_eq!((r.pad.chrome().tool, r.pad.chrome().status.selected), ("polyline", 0));
+        assert_eq!(click(&mut r, place), None);
+        assert_eq!(r.pad.chrome().tool, "select", "and the next one leaves it");
+    }
+    r.in_3d();
+    r.cmd(r#"{"do":"pick","tool":"box"}"#);
+    r.cmd(r#"{"do":"pick","tool":"select"}"#);
+    r.cmd(r#"{"do":"aside","at":[300,200],"fingers":true}"#);
+    assert_eq!((r.pad.chrome().tool, r.pad.chrome().fits.map(|f| f.chosen)), ("select", Some(0)));
+    r.cmd(r#"{"do":"aside"}"#);
+    r.cmd(r#"{"do":"aside","at":[300,200]}"#);
+    assert_eq!((r.pad.chrome().tool, r.pad.chrome().fits), ("box", None));
 }
 
 #[test]
@@ -225,11 +249,13 @@ fn the_wheel_brings_the_usual_commands_and_the_latest_ones() {
     assert!(ids(&solid.usual).starts_with(&["box", "cylinder"]), "{:?}", ids(&solid.usual));
 }
 
-/// The right button, and two fingers, beside everything bring the same; over what is chosen they bring what fits that alone.
+/// Two fingers beside everything bring the same, as glass has no wheel; over what is chosen they bring what fits that alone, and so
+/// does the right button.
 #[test]
-fn with_nothing_chosen_the_right_button_brings_the_same_as_the_wheel() {
+fn with_nothing_chosen_two_fingers_bring_the_same_as_the_wheel() {
     let mut r = rig();
-    let beside = click(&mut r, BESIDE).expect("the usual commands");
+    r.two_fingers(r.pad.viewport().to_screen(p(450.0, -2000.0))); // out of a finger's reach of them all
+    let beside = r.pad.chrome().fits.expect("the usual commands");
     assert_eq!((beside.chosen, beside.usual.len()), (0, 24));
     choose(&mut r, &[A]);
     let on = click(&mut r, A).expect("the keys that fit");

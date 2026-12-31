@@ -93,7 +93,9 @@ try {
   await right();
   await until(tab, state, (s) => s === 'select true', 'a right click finishes the line and leaves it');
   await right();
-  await until(tab, () => Boolean(window.pad.pad.chrome().fits), Boolean, 'the next opens the keys that fit');
+  await until(tab, state, (s) => s === 'polyline true', 'the next starts it again (V418)');
+  await right();
+  await until(tab, state, (s) => s === 'select true', 'and the next leaves it');
   await tab.key(' ');
   await until(tab, state, (s) => s === 'polyline true', 'the space bar starts it again');
   const look = () => {

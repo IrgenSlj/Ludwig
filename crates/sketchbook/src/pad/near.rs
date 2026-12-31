@@ -12,7 +12,7 @@ impl Pad {
     /// the keys that fit what is chosen.
     pub(super) fn values_here(&mut self, at: Point2, fingers: bool) {
         if fingers && self.life.current() == REST {
-            return self.secondary(at, None);
+            return self.secondary(at, None, true);
         }
         if self.controls().is_empty() || self.tool.busy() || self.presenting {
             return;

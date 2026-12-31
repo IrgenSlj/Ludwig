@@ -191,6 +191,8 @@ line and text aliases. A drag on a selection moves it, Alt copies, and Shift hel
 - **One's own, and snaps (V402, 2026-12-31):** the owner wants favourites in it, and the snaps while a command runs. Change turns the window itself into its editor, so
   there is no second place to learn; each mode has its own set, as the commands differ. A snap taken there holds for one place and beats what is on in Assist: a press
   with none of that kind near is refused, for a place beside the wanted one is worse than none.
+- **The right click repeats again (V418, 2026-12-31):** since the window of what is chosen came (V246) a right click beside everything opened a window too, and since the wheel opens that
+  one (V393) both did the same. With nothing chosen it takes the last command at once; with something chosen it still opens what fits (V289).
 - **Rejected:** a menu at the right click (never a menu of commands, C7); the value keys coming up by themselves when the
   tool starts again.
 - **Would reverse:** people at the owner's tests who miss the value keys on a quick click.

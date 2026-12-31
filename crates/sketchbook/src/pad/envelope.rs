@@ -5,6 +5,7 @@
 use super::assist::Reassist;
 use super::command::{Command, Tint};
 use super::display::Stored;
+use super::fitting::Clicked;
 use super::gather::By;
 use super::sight::Sighted;
 use super::{Relayer, Restyle};
@@ -194,7 +195,11 @@ impl FromJson for Command {
             Verb::Aside => Command::Aside {
                 at: f.opt::<[f64; 2]>("at")?.map(|[x, y]| Point2::new(x, y)),
                 on: f.opt("on")?,
-                wheel: f.or("wheel", false)?,
+                by: match (f.or("wheel", false)?, f.or("fingers", false)?) {
+                    (true, _) => Clicked::Wheel,
+                    (_, true) => Clicked::Fingers,
+                    _ => Clicked::Right,
+                },
             },
             Verb::OwnKey => Command::OwnKey { id: f.opt("id")?, on: f.or("on", true)? },
             Verb::Once => Command::Once { kind: f.opt("kind")? },

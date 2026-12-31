@@ -1,5 +1,5 @@
-//! The keys that fit what is chosen (V246): a quick click of the right button at rest, or two fingers tapped on glass, opens them
-//! where it happened, the last command on top. On a drawing each command is tried on what is chosen, as a program's call, and
+//! The keys that fit what is chosen (V246): a quick click of the right button on it, or two fingers tapped on glass, opens them
+//! where it happened, the last command on top. With nothing chosen the right button takes that command at once (V418). On a drawing each command is tried on what is chosen, as a program's call, and
 //! has a key only where it would change something. Nothing of the trial is kept. The windows that say what is chosen and narrow it
 //! have theirs while they are shut (V289).
 
@@ -16,6 +16,15 @@ use ludwig_book::model::{Body, ItemId};
 use ludwig_ops::modes::{self, Mode, ON_DRAWN, ON_SOLIDS};
 use ludwig_ops::table::ludwig as l;
 use ludwig_ops::{CommandSpec, REST};
+
+/// What was clicked at a place, for the last command again or for the keys that fit.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Clicked {
+    Right,
+    Wheel,
+    /// Two fingers on glass, which has neither.
+    Fingers,
+}
 
 /// The keys while they are out.
 #[derive(Clone, Debug)]
@@ -61,16 +70,21 @@ impl ToJson for FitsView {
 }
 
 impl Pad {
-    /// A quick secondary click at `at`, screen px, over the solid `on` in a 3D view. At rest it opens the keys that fit; with
-    /// something in progress it finishes that ([`Pad::aside`]); in Sketch, with nothing chosen, it goes on with the last command.
-    pub(super) fn secondary(&mut self, at: Point2, on: Option<Solid>) {
+    /// A quick secondary click at `at`, screen px, over the solid `on` in a 3D view. With something in progress it finishes that
+    /// ([`Pad::aside`]); at rest with nothing chosen it is the last command again (V418), else it opens the keys that fit. Two
+    /// `fingers` open them with nothing chosen too, as glass has no wheel, but in Sketch.
+    pub(super) fn secondary(&mut self, at: Point2, on: Option<Solid>, fingers: bool) {
         let resting = self.life.current() == REST || !self.works();
         let waits = self.zoom_waiting() || self.layer_waits() || self.gathering || self.values_at.is_some();
         if !std::ptr::eq(self.program, &modes::LUDWIG) || !resting || waits || self.presenting {
             return self.aside();
         }
-        if self.mode == Mode::Sketch && self.at_hand().len() == 0 {
+        let none = self.at_hand().len() == 0;
+        if none && self.mode == Mode::Sketch {
             return self.aside();
+        }
+        if none && !fingers && self.again() {
+            return;
         }
         self.choose_under(at, on);
         let whole = self.at_hand().len() == 0;
@@ -221,14 +235,14 @@ impl Pad {
         })
     }
 
-    /// The page's word: a click of the right button at `at`, in a 3D view, or of the `wheel`, or with no place, that the keys go.
-    pub(super) fn aside_at(&mut self, at: Option<Point2>, on: Option<Solid>, wheel: bool) -> Result<(), PadError> {
+    /// The page's word: a click at `at` with this, over a solid in a 3D view, or with no place, that the keys go.
+    pub(super) fn aside_at(&mut self, at: Option<Point2>, on: Option<Solid>, by: Clicked) -> Result<(), PadError> {
         match at {
             Some(at) if !(at.x.is_finite() && at.y.is_finite()) => {
                 return Err(PadError::Invalid("a click needs a place"));
             }
-            Some(at) if wheel => self.wheel_clicked(at),
-            Some(at) => self.secondary(at, on),
+            Some(at) if by == Clicked::Wheel => self.wheel_clicked(at),
+            Some(at) => self.secondary(at, on, by == Clicked::Fingers),
             None => drop(self.fits_end()),
         }
         Ok(())

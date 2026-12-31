@@ -54,8 +54,17 @@ try {
   await on(tab, send, { do: 'run', id: 'zoom_fit' });
   const [up, over, apart, free] = [await on(tab, place, [0, 1000]), await on(tab, place, [1500, 2000]), await on(tab, place, [4000, 1000]), await on(tab, place, [1500, 2900])];
 
+  // With nothing chosen a right click is the last command again, over a thing as well (V418); the next one leaves it.
+  for (const at of [free, up]) {
+    await right(at);
+    await until(tab, tool, (t) => t === 'move', 'fits: a right click takes the last command');
+    check((await on(tab, reads)) === null && (await on(tab, chosen)) === 0, 'fits: with no window, and nothing chosen');
+    await right(at);
+    await until(tab, tool, (t) => t === 'select', 'fits: and the next one leaves it');
+  }
+  await press(over, 'left', 1);
   await right(up);
-  await until(tab, reads, (t) => t?.startsWith('1 chosen, Move Space'), 'fits: a right click chooses what lies there, the last command on top');
+  await until(tab, reads, (t) => t?.startsWith('1 chosen, Move Space'), 'fits: with something chosen it chooses what lies there, the last command on top');
   await press(free, 'left', 1);
   await until(tab, reads, (t) => t === null, 'fits: a press beside them puts them away');
   await wait(400);
@@ -153,6 +162,7 @@ try {
   await press([px[0] + 1, px[1] + 1], 'middle', 4);
   await until(tab, tiles, (t) => t.startsWith('box cylinder'), 'fits: the wheel in 3D brings the solids');
   await tab.key('Escape');
+  await press(px, 'left', 1);
   await right(px);
   await until(tab, reads, (t) => t?.startsWith('1 chosen') && t.includes('Delete'), 'fits: in 3D on a chosen solid');
   await shot('SHOT3');

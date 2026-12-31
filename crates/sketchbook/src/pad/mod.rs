@@ -636,7 +636,7 @@ impl Pad {
                     }
                     self.move_view(m);
                 }
-                Gesture::Aside { at } => self.secondary(at, None),
+                Gesture::Aside { at } => self.secondary(at, None, false),
                 Gesture::Values { at, fingers } => self.values_here(at, fingers),
                 _ => {}
             }

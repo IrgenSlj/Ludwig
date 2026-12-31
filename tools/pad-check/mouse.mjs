@@ -107,9 +107,10 @@ try {
     return [e + 2000 * a, f + 3000 * d]; // on the side of the rectangle
   });
   const open = () => document.getElementById('fits').classList.contains('on');
+  await tab.click(...line);
   await down(line);
   await up(line);
-  await until(tab, open, Boolean, 'mouse: a right click opens the keys that fit');
+  await until(tab, open, Boolean, 'mouse: a right click on what is chosen opens the keys that fit');
   await shot(tab, 'SHOT_FITS');
   const was = await on(tab, view);
   await drag([400, 500], [520, 440]);

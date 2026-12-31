@@ -550,13 +550,14 @@ export class Solids {
     this.frame = null;
   }
 
-  /** A quick click of the right button, or a tap of two fingers, at `at` of the view on `el`: the session has the keys that fit. */
-  aside(el, at) {
+  /** A quick click of the right button, or a tap of two `fingers`, at `at` of the view on `el`: the session has the last command, or the
+   * keys that fit. */
+  aside(el, at, fingers) {
     if (!this.x) return;
     this.x.solid_look(this.eye.n);
     const on = this.json(this.x.solid_pick(...at));
     const [r, zero] = [el.getBoundingClientRect(), document.getElementById('pad').getBoundingClientRect()];
-    this.sight.send({ do: 'aside', at: [r.left + at[0] - zero.left, r.top + at[1] - zero.top], on: on && { part: on.part, place: on.place } });
+    this.sight.send({ do: 'aside', at: [r.left + at[0] - zero.left, r.top + at[1] - zero.top], on: on && { part: on.part, place: on.place }, fingers });
   }
 
   /** The window that picks is drawn: the session takes what lies in it, `by` as `pick` has it. */
