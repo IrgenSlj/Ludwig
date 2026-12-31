@@ -151,6 +151,23 @@ fn a_cut_close_to_the_pole() {
     }
 }
 
+/// A side a few thousandths of a hair off the middle of a ball, and so off both its poles.
+#[test]
+fn a_cut_a_hair_off_the_middle() {
+    let r = 3.0;
+    for off in [0.0, 5e-7, 2e-6, 6.2e-6, 9e-6, 2e-5, 9e-5, 2e-4] {
+        for off in [off, -off] {
+            let half = block([-9.0, -9.0, -9.0], [9.0, off, 9.0], &Transform::IDENTITY);
+            let b = made(&ball(Point3::ORIGIN, r, &Transform::IDENTITY), &half, Join::Common);
+            // Within the resolution it is cut through its middle.
+            let slack = if off.abs() < 1e-6 { PI * r * r * off.abs() } else { 0.0 };
+            let v = b.measures().volume;
+            assert!((v - cap(r, r + off)[0]).abs() <= slack + 1e-8, "{v} for {off}");
+            drawn(&b, 0.01);
+        }
+    }
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(200))]
 

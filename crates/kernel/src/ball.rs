@@ -282,9 +282,20 @@ impl Body {
     /// Its shape and its faces' numbers stay: only the seam between its halves lies elsewhere.
     pub(crate) fn turned_clear(&self, other: &Body) -> Option<Body> {
         let [Face { surface: Surface::Turned(t), .. }, _] = &self.faces[..] else { return None };
-        let (middle, _) = t.ball()?;
+        let (middle, radius) = t.ball()?;
         let clear = |b: &Body| {
-            let pole = |f: &Face| matches!(Rim::of(&b.faces[0].surface, &f.surface, RESOLUTION), Shared::Pole);
+            let Surface::Turned(t) = b.faces[0].surface else { return false };
+            let axis = t.axis.z();
+            // A plane a hair off the axis is a meridian by its look, but its face lies too far off to be held as one.
+            let hair = |p: &Plane| {
+                let (n, off) = (p.normal(), p.signed_distance(middle));
+                let slack = n.dot(axis).abs() * radius + off.abs();
+                !parallel(n, axis) && t.lies(middle - n * off, n) == Lies::Straight && slack > RESOLUTION
+            };
+            let pole = |f: &Face| {
+                matches!(Rim::of(&b.faces[0].surface, &f.surface, RESOLUTION), Shared::Pole)
+                    || matches!(&f.surface, Surface::Plane(p) if hair(p))
+            };
             !other.faces.iter().any(pole)
         };
         if clear(self) {
