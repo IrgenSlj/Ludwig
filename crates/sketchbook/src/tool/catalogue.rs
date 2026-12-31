@@ -266,7 +266,7 @@ impl Kind {
                 &[Control::Pattern, Control::Size, Control::Opacity, Control::Colour, Control::Outline]
             }
             Kind::Sweep(Sweep::Circle) => {
-                &[Control::Pattern, Control::Radius, Control::Size, Control::Opacity, Control::Colour, Control::Outline]
+                &[Control::Pattern, Control::Radius, Control::Opacity, Control::Colour, Control::Outline]
             }
             Kind::Text | Kind::Label(_) | Kind::Typed(_) | Kind::Dimension => &[Control::Size, Control::Colour],
             Kind::Sticky => &[Control::Paper, Control::Size, Control::Colour],
@@ -609,6 +609,12 @@ impl Catalogue {
             let operator = e.cmd.life == Life::Operator && matches!(e.kind, Kind::Plug(_));
             if e.cmd.life != life && !operator {
                 faults.push(format!("{} runs as {:?}, its command as {:?}", e.id, life, e.cmd.life));
+            }
+            // The page has one wheel for a size, and threw for a second one (V440).
+            let sizes = e.kind.controls().iter().filter(|c| matches!(c, Control::Size | Control::Radius));
+            let wheel = e.kind.sized(&Style::default()).map(|(c, _)| c);
+            if !sizes.eq(&wheel) {
+                faults.push(format!("{} shows a size that its wheel, {wheel:?}, does not set", e.id));
             }
         }
         faults

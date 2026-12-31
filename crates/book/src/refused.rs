@@ -41,7 +41,7 @@ impl std::fmt::Display for EditError {
             EditError::NoGrid(g) => write!(f, "no grid `{}`", g.0),
             EditError::Locked(name) => write!(f, "{name} is locked"),
             EditError::Exists(id) => write!(f, "id `{id}` is taken"),
-            EditError::Invalid(why) => write!(f, "invalid edit: {why}"),
+            EditError::Invalid(why) => f.write_str(why),
             EditError::Breaks(why) => f.write_str(why),
             EditError::Order(e) => e.fmt(f),
         }
@@ -53,5 +53,16 @@ impl std::error::Error for EditError {}
 impl From<OrderError> for EditError {
     fn from(e: OrderError) -> Self {
         EditError::Order(e)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::EditError;
+
+    /// The reason is a sentence for a person: Fillet in a section answered with "invalid edit:" before it (V440).
+    #[test]
+    fn a_refusal_is_its_reason_alone() {
+        assert_eq!(EditError::Invalid("a line type needs a name").to_string(), "a line type needs a name");
     }
 }

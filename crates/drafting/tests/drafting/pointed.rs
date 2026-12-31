@@ -107,3 +107,20 @@ fn a_leader_takes_its_words_where_it_stands() {
         assert!(why.contains(says), "{why}");
     }
 }
+
+/// It asked for a number, and one undo left the arrow without its words (V440).
+#[test]
+fn a_leader_asks_for_words_and_one_undo_takes_all_of_it() {
+    let mut r = rig();
+    r.cmd(r#"{"do":"pick","tool":"leader"}"#);
+    r.pick(far(110.0, 1380.0));
+    r.pick(far(-300.0, 1700.0));
+    assert_eq!(r.pad.chrome().talk.wants, "Type the words · Enter keeps them");
+    r.cmd(r#"{"do":"text","text":"Oak, oiled"}"#);
+    r.cmd(r#"{"do":"finish"}"#);
+    assert_eq!(only(&r).text, "Oak, oiled");
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(dimensions(&r).len(), 0, "all of it goes");
+    r.cmd(r#"{"do":"redo"}"#);
+    assert_eq!(only(&r).text, "Oak, oiled");
+}

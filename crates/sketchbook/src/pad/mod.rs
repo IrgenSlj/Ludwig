@@ -119,7 +119,7 @@ pub use steps::{Step, Steps};
 use crate::aid::{AidCx, Aids};
 use crate::gesture::{Gesture, Mods, Phase, Point, PointerInput, Recognizer, Resting, SETTLE_GRACE_MS, ViewMove};
 use crate::scene::{Delta, Scene};
-use crate::taps::{LiftOn, Pointer};
+use crate::taps::{LiftOn, Pairs, Pointer};
 use crate::tool::catalogue::{Catalogue, Entry};
 use crate::tool::talk::Talk;
 use crate::tool::{Act, Aim, Cx, Event, Ids, InSpace, Outcome, Seeks, Status, Style, Tool};
@@ -256,6 +256,10 @@ pub struct Pad {
     apart: Option<Pen>,
     /// The revision that turning a size made last of what the tool in hand has made.
     turned: Option<u64>,
+    /// The revision that a tool made last: what ends it joins its step, if nothing changed in between ([`Outcome::ends`]).
+    made: Option<u64>,
+    /// The floor plan that was in hand last, for what is made on one alone.
+    plan: Option<SheetId>,
     /// Where the view was on the stacks of sheets left before.
     away: Vec<(sheets::Stack, Viewport)>,
     /// What the view was fitted to, while it stands so.
@@ -425,6 +429,8 @@ impl Pad {
             own: Default::default(),
             apart: None,
             turned: None,
+            made: None,
+            plan: None,
             px_per_mm: CSS_PX_PER_MM,
             blanks: [Blank::for_kind(SheetKind::Paper), Blank::for_kind(SheetKind::Trace)],
             display: ludwig_ops::Display::default(),
@@ -565,7 +571,9 @@ impl Pad {
     /// An event for the tool in hand, through the recognizer.
     fn contact(&mut self, input: &PointerInput) {
         // A press that sends the values home, and its series, never latches the pen.
-        self.recognizer.latching = self.tool.latching() && self.values_at.is_none() && !self.homing;
+        let homes = self.values_at.is_some() || self.homing;
+        self.recognizer.latching = self.tool.latching() && !homes;
+        self.recognizer.pairs = if homes { Pairs::Near } else { self.tool.pairs() };
         let was_latched = self.recognizer.latched();
         let mut gestures = std::mem::take(&mut self.gestures);
         self.recognizer.feed(input, &mut gestures);
@@ -781,7 +789,14 @@ impl Pad {
     fn apply(&mut self, out: Outcome) {
         self.scene.frame(&self.book, &self.sheet, self.tool.framing());
         let kept = !out.edits.is_empty();
+        let ends = out.ends && self.made == Some(self.revision);
         if !kept || self.commit(out.edits) {
+            if kept {
+                if ends {
+                    self.history.join();
+                }
+                self.made = Some(self.revision);
+            }
             self.spent |= kept;
             if let Some(said) = out.said {
                 if out.read {

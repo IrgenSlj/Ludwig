@@ -129,6 +129,7 @@ mod through;
 mod title_block;
 mod tools;
 mod transform;
+mod two_clicks;
 mod typed_places;
 mod typed_sizes;
 mod view_in_hand;

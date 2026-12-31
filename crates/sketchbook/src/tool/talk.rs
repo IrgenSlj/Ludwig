@@ -364,6 +364,13 @@ impl Talk {
         !word.is_empty() && self.words().any(|(_, name)| plain(name).starts_with(&word))
     }
 
+    /// Whether these letters are the first word or words of one of its names and none of its names whole: `opposite` of Opposite
+    /// corners.
+    pub(crate) fn half(&self, typed: &str) -> bool {
+        let word = plain(typed);
+        self.words().any(|(_, name)| half(name, &word)) && !self.words().any(|(_, name)| plain(name) == word)
+    }
+
     /// The fewest letters that mean `word`.
     pub fn short(&self, word: Word) -> String {
         let Some((_, name)) = self.words().find(|(w, _)| *w == word) else { return String::new() };
@@ -382,6 +389,12 @@ impl Talk {
 /// past ASCII stay as they are, as the tables of their cases are larger than the whole line.
 pub(crate) fn plain(name: &str) -> String {
     name.chars().filter(|c| c.is_ascii_alphanumeric() || !c.is_ascii()).map(|c| c.to_ascii_lowercase()).collect()
+}
+
+/// Whether the word is the first word or words of a name, and not all of it.
+pub(crate) fn half(name: &str, word: &str) -> bool {
+    // `get`, not `[..i]`: the message of a slice that fails brings 4 KB of letter tables into the page.
+    name.match_indices(' ').any(|(i, _)| name.get(..i).is_some_and(|w| plain(w) == word))
 }
 
 /// A setting with the letters it is typed by, as the page reads it.

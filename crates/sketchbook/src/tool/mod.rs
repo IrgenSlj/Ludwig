@@ -51,7 +51,7 @@ pub use writer::{Writer, Writes};
 
 use crate::gesture::Point;
 use crate::instrument::{Scope, Shown};
-use crate::taps::{NEAR_PX, Pointer};
+use crate::taps::{NEAR_PX, Pairs, Pointer};
 use crate::{Point2, Vec2};
 use ludwig_book::cache::Cache;
 use ludwig_book::collage::Craft;
@@ -503,6 +503,8 @@ impl Draft {
 pub struct Outcome {
     /// Committed by the pad as one undo step.
     pub edits: Vec<Edit>,
+    /// They finish what the tool made last, as the words of a leader do: one undo takes back both.
+    pub ends: bool,
     /// The new draft; `None` leaves the shown draft as it is.
     pub draft: Option<Draft>,
     /// What the draft shows in the model, for the 3D views.
@@ -626,6 +628,11 @@ pub trait Tool {
     /// Whether a double tap latches the pen for this tool. Tools that read double taps themselves say no.
     fn latching(&self) -> bool {
         true
+    }
+
+    /// When a second quick press is a double tap to it, and no place of its own.
+    fn pairs(&self) -> Pairs {
+        Pairs::Near
     }
 
     /// Whether aids constrain this tool's points.

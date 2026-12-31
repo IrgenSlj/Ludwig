@@ -9,6 +9,7 @@ use super::chosen::PROPERTIES;
 use super::gather::PREVIOUS;
 use super::group::{back, front};
 use super::lock::LOCK;
+use super::sheets::is_plan;
 use super::zooming::WAYS;
 use super::{Pad, PadError};
 use crate::gesture::Point;
@@ -16,7 +17,7 @@ use crate::tool::catalogue::{Catalogue, Entry, Kind};
 use crate::tool::{Act, Aim, Event, Outcome, Things, Tool};
 use ludwig_book::Point2;
 use ludwig_book::grid::GridId;
-use ludwig_book::model::{Anchor, Sheet, SheetKind};
+use ludwig_book::model::{Sheet, SheetKind};
 use ludwig_book::pen::{Change, Opacity, Outline};
 use ludwig_book::placed::{figures, is_figure, stands};
 use ludwig_ops::modes::DRAGS_SOLIDS;
@@ -353,15 +354,15 @@ impl Pad {
         self.refuse(format!("{} {why}: {name} is in hand now", cmd.name));
     }
 
-    /// What is made in the model stands on a drawing, some of it on a floor plan alone: where the sheet in hand is none, the first that
-    /// lies flat and is free is turned to, and with none one is begun. Whether it was turned to.
+    /// What is made in the model stands on a drawing, some of it on a floor plan alone: where the sheet in hand is none, the plan that was
+    /// in hand last is turned to, else the first that is free, and with none one is begun. Whether it was turned to.
     fn finds_a_drawing(&mut self, plan: bool) -> bool {
-        let up = |s: &Sheet| matches!(&s.head.anchor, Anchor::View { frame, .. } if frame.faces() == Some(true));
-        if self.book.sheet(&self.sheet).is_some_and(|s| stands(s) && (!plan || up(s))) {
+        if self.book.sheet(&self.sheet).is_some_and(if plan { is_plan } else { stands }) {
             return false;
         }
-        let flat = |s: &&Sheet| up(s) && stands(s) && !s.head.hidden && !s.head.locked;
-        let there = figures(&self.book).find(flat).map(Sheet::id);
+        let free = || figures(&self.book).filter(|s| is_plan(s) && !s.head.hidden && !s.head.locked);
+        let last = free().find(|s| self.plan.as_ref() == Some(&s.id()));
+        let there = last.or_else(|| free().next()).map(Sheet::id);
         self.put_down();
         self.drops_the_sketch(there.as_ref());
         match there {

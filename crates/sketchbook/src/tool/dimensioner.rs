@@ -1,7 +1,8 @@
 //! Dimension (G4): a drag between two points lays a plain dimension in the pen. Where the sheet is to scale its
 //! number is the length, shown as it is dragged. It is kept at once; where the sheet is not to scale its number is
 //! left empty and opens to be typed (the client's text field, as for a note). A tap on a dimension opens its
-//! number; Enter, a press elsewhere or another tool keeps what was typed as one more step, and Escape drops it.
+//! number; Enter, a press elsewhere or another tool keeps what was typed as one more step, but for the words of a new leader,
+//! which are one step with its arrow, and Escape drops it.
 
 use super::talk::{Talk, Where};
 use super::{Act, Cx, Draft, Editing, Event, Outcome, Status, Tool, under};
@@ -25,6 +26,8 @@ struct Open {
     pen: Pen,
     /// The number when opened, to keep nothing when it is unchanged.
     was: String,
+    /// It was laid just now: what is typed belongs to that step.
+    laid: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -51,9 +54,9 @@ impl Dimensioner {
         d
     }
 
-    /// Opens the number of the dimension `id`, as it lies, for typing.
+    /// Opens the number of the dimension `id`, which is laid with it, for typing.
     pub fn open(&mut self, id: ItemId, dim: Dimension, pen: Pen) -> Outcome {
-        self.open = Some(Open { id, was: dim.text.clone(), dim, pen });
+        self.open = Some(Open { id, was: dim.text.clone(), dim, pen, laid: true });
         self.draft()
     }
 
@@ -69,7 +72,11 @@ impl Dimensioner {
             let along = at.dot(side) / side.length();
             along >= -near && along <= side.length() + near
         };
-        (on(right) && on(base)).then(|| self.open(id.clone(), dim, cx.book.pen(item)))
+        (on(right) && on(base)).then(|| {
+            let (was, pen) = (dim.text.clone(), cx.book.pen(item));
+            self.open = Some(Open { id: id.clone(), was, dim, pen, laid: false });
+            self.draft()
+        })
     }
 
     fn drag(a: Point2, b: Point2, cx: &Cx) -> Outcome {
@@ -101,6 +108,7 @@ impl Dimensioner {
                 dim: d.placed(&item.place),
                 pen: cx.book.pen(item),
                 was: d.text.clone(),
+                laid: false,
             }),
             _ => None,
         });
@@ -109,14 +117,12 @@ impl Dimensioner {
 
     /// Keeps what was typed, trimmed.
     fn close(&mut self, cx: &mut Cx) -> Outcome {
-        let Some(Open { id, dim, was, .. }) = self.open.take() else { return Outcome::clear() };
+        let Some(Open { id, dim, was, laid, .. }) = self.open.take() else { return Outcome::clear() };
         let text = dim.text.trim().to_owned();
         let sheet = cx.sheet.clone();
-        Outcome::commit(if text == was {
-            Vec::new()
-        } else {
-            vec![Edit::Retext { sheet, id, text, extent: Vec2::ZERO }]
-        })
+        let edits = if text == was { Vec::new() } else { vec![Edit::Retext { sheet, id, text, extent: Vec2::ZERO }] };
+        // An arrow says nothing without its words; a dimension stands without a number, so that is a step of its own.
+        Outcome { ends: laid && dim.kind == DimensionKind::Leader, ..Outcome::commit(edits) }
     }
 
     /// The open dimension without its number (the client's field shows it) and a frame around the number's place;
@@ -176,7 +182,8 @@ impl Tool for Dimensioner {
     }
 
     fn talk(&self, _at: &Where) -> Talk {
-        Talk::new(match self.open {
+        Talk::new(match &self.open {
+            Some(o) if o.dim.kind == DimensionKind::Leader => "Type the words · Enter keeps them",
             Some(_) => "Type the number · Enter keeps it",
             None => "Drag from one point to the other · click a dimension to write its number",
         })

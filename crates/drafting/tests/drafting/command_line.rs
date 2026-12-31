@@ -2,7 +2,7 @@
 
 use crate::rig::Rig;
 use crate::rig::framed::framed;
-use crate::rig::line::{answer, typed};
+use crate::rig::line::{answer, keyed, tools, typed};
 use ludwig_book::json;
 use ludwig_ops::modes::Mode;
 use ludwig_ops::table::{self, pad as p, shared as s};
@@ -562,6 +562,38 @@ fn the_second_word_of_a_name_takes_the_longer_command() {
     typed(&mut r, "move");
     typed(&mut r, "edge");
     assert_eq!(r.pad.chrome().current, "move_edge", "{}", answer(&r));
+}
+
+/// Every command typed key by key with its spaces is the one of that name, whatever keys are there: `level mark` ran Level, which
+/// a hand has no use for, and `delete solid` Delete (V440).
+#[test]
+fn every_name_with_a_space_in_it_is_typed_as_it_is_said() {
+    let mut wrong = Vec::new();
+    let mut tried = 0;
+    for mode in ["design", "3d"] {
+        for (_, e) in tools().into_iter().filter(|(_, e)| e.name.contains(' ')) {
+            tried += 1;
+            let [spaced, joined] = [true, false].map(|spaces| {
+                let mut r = ludwig(mode);
+                if spaces {
+                    keyed(&mut r, e.name)
+                } else {
+                    typed(&mut r, &e.name.replace(' ', ""))
+                }
+                (r.pad.chrome().current, r.pad.chrome().tool)
+            });
+            // Here its words are commands themselves: Circle, then the Hatch of Design, which 3D has too, and not Sketch's Circle hatch.
+            let is_one = |w: &str| tools().iter().any(|(m, e)| m.id() != "sketch" && e.name.eq_ignore_ascii_case(w));
+            let two = e.name.split(' ').all(is_one);
+            // Delete takes lines and solids alike, and its space has run it.
+            let two = two || (mode, e.name) == ("design", "Delete solid");
+            if spaced != joined && !two {
+                wrong.push(format!("{mode} `{}`: {spaced:?}, not {joined:?}", e.name));
+            }
+        }
+    }
+    assert!(tried > 40, "{tried}");
+    assert!(wrong.is_empty(), "{} of {tried}\n{}", wrong.len(), wrong.join("\n"));
 }
 
 /// V322: what was typed lately stands before the others that begin so, also after a visit; what Enter takes stays as it was.

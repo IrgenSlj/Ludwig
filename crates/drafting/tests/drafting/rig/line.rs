@@ -51,6 +51,21 @@ pub fn typed(r: &mut Rig, text: &str) {
     r.cmd(&format!(r#"{{"do":"typed","text":"{text}"}}"#));
 }
 
+/// Types this key by key as the page does (`line.js`): a space ends what stands in the field, but where a longer name goes on
+/// with it, and Enter comes last.
+pub fn keyed(r: &mut Rig, text: &str) {
+    let mut field = String::new();
+    for c in text.chars() {
+        if c == ' ' && !r.pad.chrome().line.goes_on {
+            typed(r, &std::mem::take(&mut field));
+            continue;
+        }
+        field.push(c);
+        r.cmd(&format!(r#"{{"do":"typing","text":"{field}"}}"#));
+    }
+    typed(r, &field);
+}
+
 pub fn answer(r: &Rig) -> String {
     let said = r.pad.chrome().line.said;
     said.last().filter(|s| !s.typed).map(|s| s.text.clone()).unwrap_or_default()

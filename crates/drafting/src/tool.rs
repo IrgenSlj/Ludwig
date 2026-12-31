@@ -27,6 +27,7 @@ use ludwig_plane::path::{Path, Span};
 use ludwig_plane::smooth::smooth;
 use ludwig_plane::snap::{self, Ask, Kinds, Snap};
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::taps::Pairs;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Assist, Cx, Draft, Event, FEW_TO_CLOSE, Outcome, Status, Tool};
@@ -459,6 +460,10 @@ impl Tool for Drafter {
 
     fn latching(&self) -> bool {
         false
+    }
+
+    fn pairs(&self) -> Pairs {
+        Pairs::Same
     }
 
     fn aims(&self) -> bool {

@@ -79,6 +79,30 @@ impl TapRules {
     }
 }
 
+/// How near a quick press must lie to the one before to be the second tap of a double one: the active tool's choice.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Pairs {
+    /// As near as [`TapRules`] says.
+    #[default]
+    Near,
+    /// On the same place, for a tool that takes a place with each press and ends by a double tap: a mouse's second press
+    /// that strays farther than a tap may is another place. A finger and a pen stray more, and pair as near as ever.
+    Same,
+    /// Never: each press is a place of its own.
+    Never,
+}
+
+impl Pairs {
+    /// The rules of a press under it.
+    pub(crate) fn of(self, rules: TapRules, pointer: Pointer) -> TapRules {
+        match self {
+            Self::Same if pointer == Pointer::Mouse => TapRules { radius_px: rules.slop_px, ..rules },
+            Self::Near | Self::Same => rules,
+            Self::Never => TapRules { radius_px: -1.0, ..rules },
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 struct Press {
     pointer: Pointer,

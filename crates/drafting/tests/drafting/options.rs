@@ -3,7 +3,7 @@
 //! written here.
 
 use crate::rig::Rig;
-use crate::rig::line::{answer, ludwig, ludwig_with, not_a_place, said, start, talk, tools, typed, ways};
+use crate::rig::line::{answer, keyed, ludwig, ludwig_with, not_a_place, said, start, talk, tools, typed, ways};
 use ludwig_book::json;
 use ludwig_drafting::ARGUMENTS;
 use ludwig_ops::modes::Mode;
@@ -498,4 +498,46 @@ fn what_the_field_types_is_kept_and_an_empty_one_is_not() {
     assert_eq!(number(&r, "Setback"), Some(250.0), "each command has its own");
     start(&mut r, "fillet");
     assert_eq!(number(&r, "Radius"), Some(25.0));
+}
+
+/// The ways and settings of several words, typed key by key with their spaces: `opposite corners` started Panel, `centre and
+/// radius` Fillet, as the space ran the first word and the next one was a command (V440).
+#[test]
+fn a_name_of_several_words_is_typed_with_its_spaces() {
+    let mut wrong = Vec::new();
+    let mut tried = 0;
+    for (mode, e) in tools() {
+        let mut r = ludwig(mode);
+        start(&mut r, e.id);
+        let first = talk(&r);
+        for turn in 0..ways(&first) {
+            let names = |s: &Setting| match &s.value {
+                Val::Way(_, ways) => ways.iter().map(|w| w.to_string()).collect(),
+                Val::Of(_, names) => names.clone(),
+                Val::Does => vec![],
+                _ => vec![s.name.to_owned()],
+            };
+            let all = talk(&r).settings.iter().flat_map(names).filter(|n| n.contains(' ')).collect::<Vec<_>>();
+            for name in all {
+                tried += 1;
+                let [spaced, joined] = [true, false].map(|spaces| {
+                    let mut r = ludwig(mode);
+                    start(&mut r, e.id);
+                    (0..turn).for_each(|_| r.cmd(r#"{"do":"cycle"}"#));
+                    if spaces {
+                        keyed(&mut r, &name)
+                    } else {
+                        typed(&mut r, &name.replace(' ', ""))
+                    }
+                    (r.pad.chrome().tool, r.pad.chrome().line.asks, answer(&r), talk(&r))
+                });
+                if spaced != joined {
+                    wrong.push(format!("{} `{name}`: {} {:?}, not {:?}", e.id, spaced.0, spaced.2, joined.2));
+                }
+            }
+            r.cmd(r#"{"do":"cycle"}"#);
+        }
+    }
+    assert!(tried > 50, "{tried}");
+    assert!(wrong.is_empty(), "{} of {tried}\n{}", wrong.len(), wrong.join("\n"));
 }

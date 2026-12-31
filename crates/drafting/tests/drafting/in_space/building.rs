@@ -189,3 +189,29 @@ fn a_stair_begun_in_a_section_goes_on_in_the_plan() {
     r.tap(Point2::new(3000., 4000.));
     assert!(r.pad.book().parts.len() > had, "{}", notice(&mut r));
 }
+
+/// Of two plans it takes the one that was in hand last, and not the first of the book (V440).
+#[test]
+fn a_stair_begun_in_a_section_goes_to_the_plan_in_hand_last() {
+    for last in ["low", "high"] {
+        let mut r = posts();
+        let mut book = r.pad.book().clone();
+        let sill = book.sheets.iter_mut().find(|s| s.id().0 == "sill").unwrap();
+        let [u, v] = [Vec3::new(1., 0., 0.), Vec3::new(0., 0., 1.)];
+        let frame = Frame::Plane { origin: Point3::default(), u, v };
+        sill.head.anchor = Anchor::View { view: "front".into(), frame };
+        r.pad.command(Command::Load { book: book.to_json() }).unwrap();
+        r.cmd(r#"{"do":"in_view","space":false}"#);
+        r.cmd(r#"{"do":"select","sheet":"frame"}"#);
+        r.cmd(r#"{"do":"new_figure","name":"Upper"}"#);
+        let upper = r.pad.active_sheet().0.clone();
+        assert_ne!(upper, "frame");
+        let last = if last == "low" { "frame".to_owned() } else { upper };
+        for sheet in ["frame", &last, "sill"] {
+            r.cmd(&format!(r#"{{"do":"select","sheet":"{sheet}"}}"#));
+        }
+        run(&mut r, "stair");
+        let said = notice(&mut r);
+        assert_eq!(r.pad.active_sheet().0, last, "{said}");
+    }
+}

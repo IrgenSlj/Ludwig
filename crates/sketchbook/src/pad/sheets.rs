@@ -9,7 +9,7 @@ use crate::tool::writer::NOT_LETTERED;
 use ludwig_book::edit::Edit;
 use ludwig_book::gone;
 use ludwig_book::model::{Anchor, Sheet, SheetHead, SheetId};
-use ludwig_book::placed::{eye_under, listed};
+use ludwig_book::placed::{eye_under, listed, stands};
 use ludwig_book::title::{self, Title};
 use ludwig_book::view::Viewport;
 use ludwig_plane::letter;
@@ -34,6 +34,11 @@ impl Stack {
     fn is(&self, other: &Stack) -> bool {
         self.page == other.page && self.on.lies_with(&other.on)
     }
+}
+
+/// Whether it is a floor plan: a drawing in the model, seen from above.
+pub(super) fn is_plan(sheet: &Sheet) -> bool {
+    stands(sheet) && matches!(&sheet.head.anchor, Anchor::View { frame, .. } if frame.faces() == Some(true))
 }
 
 impl Pad {
@@ -179,6 +184,9 @@ impl Pad {
     /// this one; the first time, all that is on the sheet is in sight.
     pub(super) fn turn_to(&mut self, id: SheetId) {
         let was = self.stack();
+        if self.book.sheet(&self.sheet).is_some_and(is_plan) {
+            self.plan = Some(self.sheet.clone());
+        }
         self.sheet = id;
         self.places.forget();
         self.changed.chrome = true;

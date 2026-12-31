@@ -14,7 +14,7 @@
 //! - The middle button pans; a mouse's right button that is dragged scrolls, straight along one side of the screen at a
 //!   time (V318). While a pen is down, touches are ignored (the palm).
 
-use crate::taps::{Latch, LiftOn, PenStep, Pointer, TAP_GAP_MS, TapRules, Taps};
+use crate::taps::{Latch, LiftOn, Pairs, PenStep, Pointer, TAP_GAP_MS, TapRules, Taps};
 use crate::{Point2, Vec2};
 use ludwig_book::view::Viewport;
 use ludwig_book::within::Within;
@@ -273,6 +273,8 @@ pub struct Recognizer {
     latch: Latch,
     /// Whether a double tap latches the pen (the active tool's choice).
     pub latching: bool,
+    /// What makes a second press a double tap (the active tool's choice).
+    pub pairs: Pairs,
     /// The longest gap from a release to the next press of a tap series, ms.
     pub gap_ms: f64,
     /// The pen was just lifted: a press that pairs with the lifting press belongs to the stop.
@@ -377,7 +379,7 @@ impl Recognizer {
             return; // a second pointer while one draws
         }
         let p = Point::of(e);
-        let rules = TapRules::with_gap(e.pointer, self.gap_ms);
+        let rules = self.pairs.of(TapRules::with_gap(e.pointer, self.gap_ms), e.pointer);
         let count = self.taps.down_with(rules, e.pointer, e.t_ms, e.at, e.clicks);
         self.last_press = e.at;
         if std::mem::take(&mut self.stopping) && count > 1 {

@@ -6,13 +6,14 @@ use super::assist::is_assist;
 use super::by_layer::is_by_layer;
 use super::{Pad, PadError};
 use crate::tool::Act;
-use crate::tool::talk::plain;
+use crate::tool::talk::{half, plain};
 use ludwig_book::card::joined;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::measure::number;
 use ludwig_ops::modes::{Mode, ON_DRAWN, ON_SOLIDS};
 use ludwig_ops::table::{self, ludwig as l, pad as p, shared as s};
 use ludwig_ops::{CommandSpec, Family, REST, Seen};
+use std::iter;
 
 /// How many of its latest lines the client is told each time; it keeps the long list itself.
 const KEPT: usize = 50;
@@ -97,7 +98,7 @@ pub struct LineView {
     pub tab: Option<char>,
     /// What the letters typed so far may become.
     pub offers: Vec<Offer>,
-    /// Whether they are the first word of a longer name and no name themselves: a space goes on with it.
+    /// Whether they are the first word or words of a longer name and no name themselves: a space goes on with it.
     pub goes_on: bool,
     /// The latest lines, the oldest first.
     pub said: Vec<Spoken>,
@@ -268,8 +269,7 @@ impl Named {
 
     /// Whether the word is the first word or words of its name, and not all of it.
     fn half(&self, word: &str) -> bool {
-        // `get`, not `[..i]`: the message of a slice that fails brings 4 KB of letter tables into the page.
-        self.name.match_indices(' ').any(|(i, _)| self.name.get(..i).is_some_and(|w| plain(w) == word))
+        half(self.name, word)
     }
 
     /// Its name, and its short name after it.
@@ -381,15 +381,25 @@ impl Pad {
         offers
     }
 
-    /// Whether the letters are the first word or words of a command's name and no word for one alone: `new` of New figure.
+    /// Whether a space goes on with the letters, as they are the first word or words of a name: `new` of New figure, `technical` of another
+    /// mode's Technical pen, `cut` of Cut paper though it is another word for Trim. It ends what is a command's whole name, `move`, unless a
+    /// hand has no use for that one, `level` of Level mark. What can be set of the tool in hand comes first: `opposite` of Opposite corners.
     fn half_named(&self) -> bool {
-        let word = plain(&self.line.typing);
-        if word.is_empty() || Self::is_place(&self.line.typing) || self.talk().begins(&word) {
-            return false;
+        let (word, talk) = (plain(&self.line.typing), self.talk());
+        if word.is_empty() || Self::is_place(&self.line.typing) || talk.begins(&word) {
+            return talk.half(&word);
         }
-        let mode = self.elsewhere(&self.line.typing).map_or(self.mode, |(mode, _)| mode);
-        let all = self.typeable(mode);
-        all.iter().any(|n| n.half(&word)) && whole(&word, &all).is_none()
+        let whole = |n: &Named| !n.half(&word) && !super::life::is_called(&self.catalogue, n.row);
+        let own = |mode: Mode| named(&word, &self.typeable(mode)).filter(whole);
+        let goes_on = |mode: Mode| self.typeable(mode).iter().any(|n| n.half(&word));
+        let modes = || iter::once(self.mode).chain(self.others());
+        modes().any(goes_on) && modes().find_map(own).is_none()
+    }
+
+    /// The modes whose commands are typed here too, the likeliest first.
+    fn others(&self) -> impl Iterator<Item = Mode> + Clone + '_ {
+        let modes = [Mode::Design, Mode::Solid, Mode::Sketch].into_iter();
+        modes.filter(|m| *m != self.mode && m.profile().awake && self.program.modes.contains(m))
     }
 
     /// The command whose name goes on from the one in hand with this word: Move, then `edge`.
@@ -649,12 +659,18 @@ impl Pad {
     /// command is taken by its first letters too, where none of 3D's begins so.
     fn elsewhere(&self, text: &str) -> Option<(Mode, Named)> {
         let word = plain(text);
-        let here = self.typeable(self.mode);
+        let (here, there) = (self.typeable(self.mode), self.others());
+        // Delete, then `solid`: the longer name may be another mode's, but Circle, then `hatch`, is this one's Hatch.
+        if self.life.current() != REST
+            && self.named_on(&word, &here).is_none()
+            && !here.iter().any(|n| plain(n.name) == word)
+            && let Some(on) = there.clone().find_map(|m| Some((m, self.named_on(&word, &self.typeable(m))?)))
+        {
+            return Some(on);
+        }
         if named(&word, &here).is_some() {
             return None;
         }
-        let there = [Mode::Design, Mode::Solid, Mode::Sketch].into_iter();
-        let there = there.filter(|m| *m != self.mode && m.profile().awake && self.program.modes.contains(m));
         let of = |means: fn(&str, &[Named]) -> Option<Named>| {
             there.clone().find_map(|m| Some((m, means(&word, &self.typeable(m))?)))
         };
