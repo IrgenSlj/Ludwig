@@ -106,6 +106,66 @@ try {
   await tab.key('Backspace');
   await until(tab, reads, (t) => t.startsWith('Everything 4, Lines 3 |'), 'sift: Backspace takes the last away');
 
+  // The window makes room for what it lists: a tap goes where a key has come to rest.
+  const rests = (q) => new Promise((done) => {
+    let was, same = 0;
+    const look = () => {
+      const { x, y } = document.querySelector(q).getBoundingClientRect();
+      same = `${x} ${y}` === was && !document.getElementById('sift').getAnimations({ subtree: true }).length ? same + 1 : 0;
+      was = `${x} ${y}`;
+      same < 6 ? requestAnimationFrame(look) : done(true);
+    };
+    look();
+  });
+  const tap = async (q) => (await on(tab, rests, q), tab.click(...(await middle(q))));
+
+  // A tap on a step opens its own list, where another value joins it; what is taken out reads so, and a size has two ends (2.3).
+  const name = '#sift .step:nth-of-type(2) span';
+  await tap(name);
+  await until(tab, reads, (t) => t === 'Everything 4, Lines 3 | Kind: Lines 3, Circles 1', 'sift: a step opens its own list');
+  await on(tab, press, '.value', 'Circles');
+  await until(tab, reads, (t) => t === 'Everything 4, Lines or Circles 4 | Kind: Lines 3, Circles 1', 'sift: a second value joins the first');
+  await shot(tab, 'SHOT_TWO');
+  await on(tab, press, '.value', 'Lines');
+  await until(tab, reads, (t) => t.startsWith('Everything 4, Circles 1 |'), 'sift: and goes again');
+  await on(tab, press, '.values button', 'Take out');
+  await until(tab, reads, (t) => t.startsWith('Everything 4, Not Circles 3 | Kind:'), 'sift: the step takes out what it kept');
+  await on(tab, press, '.does', 'Clear');
+  await until(tab, reads, (t) => t.startsWith('Everything 4 | Kind:'), 'sift: cleared');
+  await on(tab, press, '.values button', 'Take out');
+  await on(tab, press, '.value', 'Lines');
+  await until(tab, reads, (t) => t.startsWith('Everything 4, Not Lines 1 |'), 'sift: a value is taken out at once');
+  await on(tab, press, '.does', 'Clear');
+  await until(tab, reads, (t) => t.startsWith('Everything 4 | Kind:'), 'sift: cleared again');
+  await on(tab, press, '.values button', 'Length');
+  await until(tab, reads, (t) => t === 'Everything 4 | Length: 3000 mm 3, 2513.3 mm 1', 'sift: the lengths');
+  await tap('#sift [name=choose-to]');
+  await tab.type('2.6 m');
+  await shot(tab, 'SHOT_SIZE');
+  await tab.key('Enter');
+  await until(tab, reads, (t) => t.startsWith('Everything 4, Length up to 2600 mm 1 | Length:'), 'sift: up to a length');
+
+  // One thing alone gives its steps: all that is like it.
+  await on(tab, send, { do: 'cancel' });
+  await on(tab, send, { do: 'sift', steps: { dash: 'dashed' } });
+  await until(tab, chosen, (n) => n === 1, 'sift: the dashed one');
+  await on(tab, press, '.does', 'Clear');
+  await tab.click(...(await on(tab, () => {
+    const m = window.pad.pad.view();
+    const r = document.getElementById('pad').getBoundingClientRect();
+    return [r.left + m[0] * 700 + m[4], r.top + m[1] * 700 + m[5]];
+  })));
+  await until(tab, chosen, (n) => n === 1, 'sift: a line is picked');
+  await until(tab, () => document.querySelector('#sift .values .actions')?.textContent, (t) => t === 'All that is like this line', 'sift: the key for what is like it');
+  await on(tab, press, '.actions button', 'All that is like this line');
+  await until(tab, reads, (t) => /^Everything 4, Lines 3, No layer 3, .+ 1, .+ 1, .+ 1 \|/.test(t), 'sift: the steps that it gives');
+  await on(tab, rests, '#sift .step');
+  await shot(tab, 'SHOT_LIKE');
+  await on(tab, press, '.does', 'Clear');
+  await on(tab, send, { do: 'sift', steps: { kind: 'line' } });
+  await until(tab, reads, (t) => t.startsWith('Everything 4, Lines 3 |'), 'sift: the lines once more');
+  await on(tab, () => document.querySelector('[aria-label="Close Properties"]').click()); // the click on the line had opened it
+
   // On a phone it is a window at the foot like the others, with a title.
   await tab.size(390, 780);
   await wait(400);

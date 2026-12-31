@@ -91,8 +91,9 @@ window of a colour takes that colour alone. A line in progress goes on, and is l
 
 **Select all** (`ALL`, Ctrl or Cmd `A`) chooses all that a click could: the lines of the drawing, or in 3D the solids. A command that asks what it works on takes them (V398).
 
-**Choose by** (`QS`, V234, V286) chooses by what things are: kind, layer, colour, line, thickness and fill on a sheet; role, material, level and layer in 3D. Each step keeps some of what the one before it left and says how many; the pointer on a value lights them first; any step can be taken away. It starts from what is chosen when that is
-more than one thing, else from all. Things on locked layers are not counted, and it says how many. A program says it in one call: `inspect` with `what` as `items` and `like` (`sift.rs`).
+**Choose by** (`QS`, V234, V286) chooses by what things are: kind, layer, colour, line, thickness, fill and length on a sheet; role, material, level, layer, length and height in 3D. Each step keeps some of what the one before it left and says how many; the pointer on a value lights them first; any step can be taken away. It starts from what is chosen when that is
+more than one thing, else from all. Things on locked layers are not counted, and it says how many. A tap on a step opens its own list, where more values join it, or are taken out
+of the choice; a size has a least and a most. With one thing chosen, one key chooses all that is like it, and any of its steps can go. A program says it in one call: `inspect` with `what` as `items` or `parts` and `like` (`sift.rs`).
 
 **Materials** (`MAT`, V291) lists what the project is made of, each with its colour and how many solids are of it. A tap gives it to what is picked; with nothing picked it shows where it is. **+ Library** has 25 to take from. Opened, a row has the name, the colour and how clear it is, and all that is of it follows. By call
 `describe` gives one by its name and `material` makes or changes one.
@@ -176,8 +177,8 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
   In 3D a click takes the whole stair, with its landing or winders; one more click takes the step alone.
 - Delete and Backspace in 3D take away the solids that are picked; with none picked they do nothing. Delete solid asks which.
 - Section, Elevation and Floor plan draw the solids along a line, from a line, and cut level at a height. They follow every change. By hand a floor plan can be asked for from a page, a section or an elevation: it is cut over the plan the parts are drawn on, and it opens.
-- Every project has four elevations and four sections beside 3D's perspective and axonometric. They stand in the menu of a view, show what is
 - `In 3D`, in the list of a section's or a floor plan's view, shows the solids cut open by its plane, in perspective, with the drawing's own faces and hatches on the cut. A place of 3D shows them whole again.
+- Every project has four elevations and four sections beside 3D's perspective and axonometric. They stand in the menu of a view, show what is
   visible, whole, and are hidden but never deleted. A call to `view` opens one by `standing`: `front`, or `section_front`. Once drawn on, one stays where it is.
 
 **What a part is**

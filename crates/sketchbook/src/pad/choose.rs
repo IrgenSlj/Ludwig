@@ -7,10 +7,11 @@ use super::Pad;
 use super::command::PadError;
 use super::gather::{By, Solid};
 use super::life::Instant;
+use ludwig_book::chosen;
 use ludwig_book::json::{Out, ToJson};
-use ludwig_book::model::{Item, ItemId, PartId};
+use ludwig_book::model::{Item, ItemId, PartId, PlaceId};
 use ludwig_book::paint::{Geom, Part, SELECT};
-use ludwig_book::sift::{self, Kept, Sifted, Thing};
+use ludwig_book::sift::{self, Asked, Kept, Sifted, Thing};
 use ludwig_ops::REST;
 use ludwig_ops::modes::Mode;
 use ludwig_ops::table::ludwig as l;
@@ -65,6 +66,8 @@ pub struct ChooseView {
     solids: bool,
     /// How many more lie on locked layers that say what every step wants.
     locked: usize,
+    /// The one thing that is chosen, and what a person calls it: the steps can be read off it.
+    one: Option<(String, String)>,
 }
 
 impl Pad {
@@ -117,8 +120,32 @@ impl Pad {
     }
 
     /// Lights what `steps` would choose; without any nothing is lit.
-    pub(super) fn preview(&mut self, steps: Option<Kept>) {
-        self.light(steps.map(|steps| self.gives(self.narrowing().0.as_ref(), &steps)).unwrap_or_default());
+    pub(super) fn preview(&mut self, steps: Option<Asked>) {
+        let gives = |asked: Asked| {
+            let among = self.narrowing().0;
+            Some(self.gives(among.as_ref(), &self.steps_of(&asked, among.as_ref()).ok()?))
+        };
+        self.light(steps.and_then(gives).unwrap_or_default());
+    }
+
+    /// What is asked for, as steps among what there is.
+    fn steps_of(&self, asked: &Asked, among: Option<&Held>) -> Result<Kept, PadError> {
+        asked.of(&self.book, &self.among(among).0).map_err(PadError::Question)
+    }
+
+    /// The one thing that is chosen, by its id and by what a person calls it.
+    fn one(&self) -> Option<(String, String)> {
+        match self.at_hand() {
+            Held { items, solids } if solids.is_empty() && items.len() == 1 => {
+                let item = self.book.sheet(&self.sheet)?.item(&items[0])?;
+                Some((item.meta.id.clone(), chosen::kind(item).to_owned()))
+            }
+            Held { items, solids } if items.is_empty() && solids.len() == 1 => {
+                let name = chosen::solid_kind(&self.book, &solids[0].part, solids[0].place.map(PlaceId))?;
+                Some((solids[0].part.0.clone(), name.to_owned()))
+            }
+            _ => None,
+        }
     }
 
     /// Lights all that lies on these layers, or nothing.
@@ -153,8 +180,9 @@ impl Pad {
     }
 
     /// Chooses what is left after `steps`; without a step what they started from.
-    pub(super) fn sift(&mut self, steps: Kept) -> Result<(), PadError> {
+    pub(super) fn sift(&mut self, asked: &Asked) -> Result<(), PadError> {
         let (among, _) = self.narrowing();
+        let steps = self.steps_of(asked, among.as_ref())?;
         let chooses = among.is_some() || !steps.0.is_empty();
         let gives = if chooses { self.gives(among.as_ref(), &steps) } else { Held::default() };
         self.gets(gives)?;
@@ -251,7 +279,8 @@ impl Pad {
         let (free, held) = self.among(among.as_ref());
         let locked = sift::left(&self.book, held, &steps).len();
         let sifted = Sifted::of(&self.book, free, &steps);
-        Some(ChooseView { sifted, chosen: among.is_some(), solids, locked })
+        let one = steps.0.is_empty().then(|| self.one()).flatten();
+        Some(ChooseView { sifted, chosen: among.is_some(), solids, locked, one })
     }
 }
 
@@ -261,5 +290,8 @@ impl ToJson for ChooseView {
         self.sifted.fields(&mut o);
         o.field("chosen", &self.chosen).field("solids", &self.solids);
         o.field("locked", &self.locked);
+        if let Some((id, said)) = &self.one {
+            o.field("one", id).field("like", said);
+        }
     }
 }

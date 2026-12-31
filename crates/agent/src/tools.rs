@@ -316,8 +316,8 @@ impl Table {
         if !matches!(what, Some("parts" | "item")) {
             a.absent("asks", "finds solids: send it with `what` as `parts`")?;
         }
-        if !matches!(what, Some("items" | "item")) {
-            a.absent("like", "finds items: send it with `what` as `items`")?;
+        if !matches!(what, Some("items" | "item" | "parts")) {
+            a.absent("like", "finds items or solids: send it with `what` as `items` or `parts`")?;
         }
         let query = match what {
             Some(what @ ("sheets" | "items" | "parts" | "layers" | "levels")) => {
@@ -326,10 +326,11 @@ impl Table {
                 let offset = usize::try_from(offset).map_err(|_| bad("`offset`: out of range"))?;
                 match what {
                     "sheets" => Query::Sheets { offset },
-                    "items" => match args.get("like") {
-                        Some(like) => Query::Like { offset, like },
-                        None => Query::Items { offset },
-                    },
+                    "items" | "parts" if args.get("like").is_some() => {
+                        a.absent("asks", "goes without `like`: put it all in one")?;
+                        Query::Like { offset, like: &args["like"], solids: what == "parts" }
+                    }
+                    "items" => Query::Items { offset },
                     "layers" => Query::Layers { offset },
                     "levels" => Query::Levels { offset },
                     _ => Query::Parts { offset, asks: args.get("asks") },

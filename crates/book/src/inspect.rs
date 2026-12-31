@@ -12,7 +12,7 @@ use crate::level::{Level, LevelDef};
 use crate::model::{Anchor, Body, Book, Fill, Hatch, Item, Meta, Part, Place, PlaceId, Sheet, View};
 use crate::placed;
 use crate::prints::Print;
-use crate::sift::{self, Kept, Sifted, Thing};
+use crate::sift::{self, Kept, Thing};
 use crate::solids;
 use ludwig_math::interval::Box2;
 use ludwig_math::tol::Tol;
@@ -77,6 +77,19 @@ pub fn parts<'a>(book: &'a Book, asks: Option<&Question>, offset: usize) -> Page
     };
     let found = book.asked(asks).into_iter();
     page(FORMAT, offset, found.filter_map(|(id, at)| Some(PartRow { part: book.part(&id)?, answers: Some(at) })))
+}
+
+/// The parts that say what each step wants, each with those of its places that do.
+pub fn parts_like<'a>(book: &'a Book, steps: &Kept, offset: usize) -> Page<PartRow<'a>> {
+    let mut found: Vec<PartRow> = Vec::new();
+    for thing in sift::left(book, sift::solids(book), steps) {
+        let Thing::Solid(part, place) = thing else { continue };
+        match found.last_mut() {
+            Some(PartRow { part: last, answers: Some(at) }) if std::ptr::eq(*last, part) => at.push(place.id),
+            _ => found.push(PartRow { part, answers: Some(vec![place.id]) }),
+        }
+    }
+    page("ludwig.draft-parts/1", offset, found.into_iter())
 }
 
 /// The project's levels, from the lowest.
@@ -195,9 +208,9 @@ impl SheetRow<'_> {
         page("ludwig.draft-items/1", offset, laid)
     }
 
-    /// How many each step leaves, and what is left to narrow them by.
-    pub fn narrowed(&self, book: &Book, steps: &Kept) -> Sifted {
-        Sifted::of(book, sift::on(book, self.0), steps).short()
+    /// Those that a step can choose from.
+    pub fn things<'a>(&'a self, book: &'a Book) -> Vec<Thing<'a>> {
+        sift::on(book, self.0)
     }
 }
 

@@ -484,9 +484,29 @@ fn a_program_asks_for_the_items_that_are_what_it_says() {
         assert_eq!(all["rows"].as_array().unwrap().len(), 4);
         let kinds = json!([{"is": "line", "said": "Lines", "of": 3}, {"is": "circle", "said": "Circles", "of": 1}]);
         assert_eq!(all["narrow"]["offers"][0], json!({"by": "kind", "label": "Kind", "choices": kinds}));
-        for wrong in [json!({"what": "items", "like": {"color": "red"}}), json!({"what": "parts", "like": {}})] {
+        for wrong in [json!({"what": "items", "like": {"color": "red"}}), json!({"what": "layers", "like": {}})] {
             let Err(CallError::Refused(refusal)) = ask(wrong) else { panic!() };
             assert_eq!(refusal.code, "bad_arguments");
         }
+
+        // Several values, some taken out, a size, and what is like one of them, each in one call (2.3).
+        let mut left = |like: Value| {
+            let rows = ask(json!({"what": "items", "like": like})).ok().unwrap()["record"]["rows"].take();
+            rows.as_array().unwrap().iter().map(|r| r["id"].clone()).collect::<Vec<_>>()
+        };
+        let but_dashed = left(json!({"kind": ["line", "circle"], "dash": {"not": "dashed"}}));
+        assert_eq!(but_dashed, [&ids[0], &ids[1], &ids[3]].map(Clone::clone));
+        assert_eq!(left(json!({"length": {"to": 2600}})), [ids[3].clone()]);
+        assert_eq!(left(json!({"as": ids[1]})), [ids[1].clone()]);
+        assert_eq!(left(json!({"as": ids[1], "dash": ["solid", "dashed"]})), ids[1..3]);
+        // The solids by the same words, each with the places that say it.
+        run(doc, "extrude", json!({"outline": ids[3], "depth": 700, "name": "Post"}));
+        let mut parts = |like: Value| {
+            let asked = json!({"what": "parts", "like": like});
+            table.call(&mut *doc, "inspect", &asked).ok().unwrap()["record"]["rows"].take()
+        };
+        let tall = parts(json!({"height": {"from": 600}}));
+        assert_eq!((&tall[0]["name"], tall.as_array().unwrap().len()), (&json!("Post"), 1));
+        assert_eq!(parts(json!({"height": {"from": 800}})), json!([]));
     });
 }

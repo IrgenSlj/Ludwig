@@ -9,7 +9,7 @@ use ludwig_book::inspect::{self, Laid, MeasureError};
 use ludwig_book::json::{self, ToJson};
 use ludwig_book::matter::MatterId;
 use ludwig_book::model::{Book, PartId, Sheet, SheetKind};
-use ludwig_book::sift::Kept;
+use ludwig_book::sift::{self, Asked, Sifted};
 use ludwig_book::solids;
 use ludwig_ops::modes::Mode;
 use ludwig_sketchbook::pad::{Command, InShort, Pad, PadError, ProposalRefusal, Steps};
@@ -154,11 +154,17 @@ pub(crate) fn inspected(pad: &Pad, query: Query<'_>, scope: &Scope, told: &mut T
     let mut record = match query {
         Query::Sheets { offset } => decode_record(&inspect::sheets(book, offset))?,
         Query::Items { offset } => decode_record(&active.items(book, offset))?,
-        Query::Like { offset, like } => {
-            let read = json::from_str::<Kept>(&like.to_string());
-            let steps = read.map_err(|e| refuse("bad_arguments", format!("`like`: {e}")))?;
-            let mut record = decode_record(&active.like(book, &steps, offset))?;
-            record["narrow"] = decode_record(&active.narrowed(book, &steps))?;
+        Query::Like { offset, like, solids } => {
+            let wrong = |e: String| refuse("bad_arguments", format!("`like`: {e}"));
+            let asked = json::from_str::<Asked>(&like.to_string()).map_err(|e| wrong(e.to_string()))?;
+            let among = if solids { sift::solids(book) } else { active.things(book) };
+            let steps = asked.of(book, &among).map_err(wrong)?;
+            let mut record = if solids {
+                decode_record(&inspect::parts_like(book, &steps, offset))?
+            } else {
+                decode_record(&active.like(book, &steps, offset))?
+            };
+            record["narrow"] = decode_record(&Sifted::of(book, among, &steps).short())?;
             record
         }
         Query::Parts { offset, asks } => {

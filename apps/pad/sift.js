@@ -1,23 +1,29 @@
 // The window that chooses by what things are (G7b, V234; design system, `ChooseBy`). Its key stands at the bottom right, under
 // the one of Properties (V286). Each step keeps some of what there is and stands one line lower, further in, like a stair;
-// under it the values that would still divide what is left, one list at a time. The pad says what there is
+// under it the values that would still divide what is left, one list at a time. A value is kept or taken out; a tap on a step opens its
+// own list again, where more values join it; a size has a least and a most; and one thing that is chosen gives all the steps at once (2.3). The pad says what there is
 // (crates/sketchbook/src/pad/choose.rs); this file paints it.
 
 import { h, esc } from './dom.js';
 import { icon, keyIcon } from './icons.js';
 import { key } from './keys.js';
 import { PanelFrame } from './panelframe.js';
-import { note, oneOf } from './popup.js';
+import { actions, note, oneOf, typed } from './popup.js';
 
 const TITLE = 'Choose by what things are (QS, Ctrl 2)';
 const DEEP = 5; // so many steps stand further in
+/** The values that a step names, and whether it takes them out. */
+const names = (is) => [is?.not ?? is ?? []].flat().filter((v) => typeof v === 'string');
+const outs = (is) => is?.not !== undefined;
+const sized = (is) => is?.from !== undefined || is?.to !== undefined;
 const count = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`;
 
 export class Sift {
   /** `side` holds the window; `send(cmd)` runs a pad command. */
   constructor(side, send) {
     this.send = send;
-    this.by = null; // the list that is looked at
+    this.by = null; // the list that is looked at, which may be a step's own
+    this.out = false; // a value that is pressed is taken out, not kept
     this.key = key(false, { id: 'choose-key', title: TITLE, 'aria-label': TITLE, 'aria-controls': 'sift', onclick: () => this.toggle() }, keyIcon('choose'));
     const el = h('div', { id: 'sift', class: 'panel', role: 'dialog', 'aria-label': 'Choose by' });
     document.body.append(this.key, el);
@@ -25,7 +31,7 @@ export class Sift {
       id: 'choose', name: 'Choose by', sign: keyIcon('choose'), key: this.key, toggle: () => this.toggle(),
       at: () => 5, // under the one of Properties (V402)
     });
-    this.clear = h('button', { class: 'does', onclick: () => this.go({}) }, 'Clear');
+    this.clear = h('button', { class: 'does', onclick: () => ((this.by = null), (this.out = false), this.go({})) }, 'Clear');
     this.chosen = h('span', { class: 'f-about', role: 'status' });
     this.frame.last.append(this.chosen, this.clear);
     el.addEventListener('keydown', (e) => {
@@ -109,8 +115,11 @@ export class Sift {
   /** A colour has its square and its name. */
   named(by, { is, said }) {
     if (by !== 'colour') return esc(said);
-    const name = this.state.palette.find((p) => p.colour.toLowerCase() === is.toLowerCase())?.name ?? said;
-    return `<i class="ink" style="--c:${esc(is === 'medium' ? this.state.own : is)}"></i>${esc(name)}`;
+    const all = names(is).map((is, _, { length }) => {
+      const name = this.state.palette.find((p) => p.colour.toLowerCase() === is.toLowerCase())?.name ?? (length > 1 || is === 'medium' ? is : said);
+      return `<i class="ink" style="--c:${esc(is === 'medium' ? this.state.own : is)}"></i>${esc(name === 'medium' ? 'The pen’s own' : name)}`;
+    });
+    return (outs(is) ? 'Not ' : '') + all.join(' or ');
   }
 
   stair({ whole, steps, locked }) {
@@ -119,6 +128,7 @@ export class Sift {
       const is = i ? `step ${steps[i - 1].by}` : 'all';
       const el = h('div', { class: `step${i === steps.length ? ' last' : ''}`, 'data-is': is, style: `--in:${Math.min(i, DEEP)}` }, `<span>${name}</span><b>${n}</b>`);
       el.append(...more);
+      if (i) this.opens(el.firstChild, steps[i - 1]);
       return el;
     };
     // The line keeps its room: the window stands at the bottom, and a line that came with the pointer pushed the steps up under it.
@@ -145,27 +155,89 @@ export class Sift {
     return all;
   }
 
-  values({ whole, steps }, offers) {
+  /** The name of a step is a key to its own list, where more values join it. */
+  opens(name, step) {
+    if (!step.offer) return;
+    const open = () => {
+      this.by = this.by === step.by ? null : step.by;
+      this.fill(this.state.choose);
+    };
+    for (const [k, v] of Object.entries({ role: 'button', tabindex: '0', 'aria-expanded': String(this.by === step.by), title: 'More values, or others' })) name.setAttribute(k, v);
+    name.addEventListener('click', open);
+    name.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), open()));
+  }
+
+  values({ whole, steps, one, like }, offers) {
     const box = h('div', { class: 'values', 'data-is': 'values' });
+    if (one) {
+      const row = actions([{ text: `All that is like this ${like}`, run: () => this.go({ as: one }, true) }]);
+      this.watch(row.firstChild, (is) => this.look(is ? { as: one } : null));
+      box.append(row);
+    }
     const left = steps.length ? steps.at(-1).left : whole;
-    const list = offers.find((o) => o.by === this.by) ?? offers[0];
+    const step = steps.find((s) => s.by === this.by);
+    const list = step?.offer ?? offers.find((o) => o.by === this.by) ?? offers[0];
     if (!list) {
       box.append(note(left === 1 ? 'This one is left.' : `These ${left} are alike.`));
       return box;
     }
-    const tabs = oneOf('', offers.map((o) => ({ value: o.by, text: o.label, pressed: o === list })), (by) => {
+    const lists = step ? [...offers, list] : offers;
+    const tabs = oneOf('', lists.map((o) => ({ value: o.by, text: o.label, pressed: o === list })), (by) => {
       this.by = by;
       this.fill(this.state.choose);
     });
-    tabs.setAttribute('aria-label', 'Keep only');
+    tabs.setAttribute('aria-label', 'By what');
+    const out = step && !sized(step.is) ? outs(step.is) : this.out;
+    const way = oneOf('', [{ value: false, text: 'Keep only', pressed: !out }, { value: true, text: 'Take out', pressed: out }], (value) => {
+      this.out = value;
+      const held = names(step?.is);
+      if (held.length) this.go(this.with(list.by, held, value));
+      else this.fill(this.state.choose);
+    });
+    way.setAttribute('aria-label', 'What a press on a value does');
+    const held = names(step?.is);
+    const is = (o) => held.some((v) => [o.is, o.said].some((own) => own.toLowerCase() === v.toLowerCase()));
     const most = Math.max(...list.choices.map((o) => o.of));
-    box.append(note('Keep only'), tabs, ...list.choices.map((o) => {
-      const steps = this.but(-1, { [list.by]: o.is });
-      const el = h('button', { class: 'value', style: `--much:${Math.max(3, (80 * o.of) / most)}%`, 'data-is': `${list.by} ${o.is}`, onclick: () => ((this.pressed = el.getBoundingClientRect().top), this.go(steps, true)) }, `<span>${this.named(list.by, o)}</span><b>${o.of}</b>`);
+    box.append(tabs, way, ...(list.least < list.most ? [this.sizes(list, step)] : []), ...list.choices.map((o) => {
+      const on = is(o);
+      const now = on ? held.filter((v) => ![o.is, o.said].some((own) => own.toLowerCase() === v.toLowerCase())) : [...held, o.is];
+      const steps = this.with(list.by, now, out);
+      const el = h('button', {
+        class: 'value', style: `--much:${Math.max(3, (80 * o.of) / most)}%`, 'data-is': `${list.by} ${o.is}`, 'aria-pressed': step ? String(on) : null,
+        onclick: () => {
+          if (!step) (this.pressed = el.getBoundingClientRect().top), (this.by = null), (this.out = false);
+          this.go(steps, !step);
+        },
+      }, `<span>${this.named(list.by, o)}</span><b>${o.of}</b>`);
       this.watch(el, (is) => this.look(is ? steps : null));
       return el;
     }));
     return box;
+  }
+
+  /** The steps with the one of `by` for these values, in its place, or last; without values it goes. */
+  with(by, values, out) {
+    const is = values.length > 1 ? values : values[0];
+    const all = this.steps.map((s) => [s.by, s.by === by ? (out ? { not: is } : is) : s.is]);
+    if (!all.some(([own]) => own === by)) all.push([by, out ? { not: is } : is]);
+    return Object.fromEntries(all.filter(([own]) => own !== by || values.length));
+  }
+
+  /** From how long to how long, or how thick: either may stay empty. */
+  sizes(list, step) {
+    const row = h('div', { class: 'row sizes', role: 'group', 'aria-label': `${list.label}, mm` });
+    const now = sized(step?.is) ? step.is : {};
+    const tenth = (n) => Math.round(n * 10) / 10;
+    const end = (key, name, hint) => typed({ value: now[key] ?? '', hint: String(tenth(hint)), name: `choose-${key}`, label: name }, (text) => {
+      if (text === String(now[key] ?? '')) return;
+      const both = { ...now, [key]: text || undefined };
+      const is = both.from === undefined && both.to === undefined ? undefined : both;
+      const steps = Object.fromEntries(this.steps.map((s) => [s.by, s.by === list.by ? is : s.is]));
+      this.by = list.by;
+      this.go({ ...steps, [list.by]: is });
+    });
+    row.append(h('span', {}, 'from'), end('from', 'From, mm', list.least), h('span', {}, 'to'), end('to', 'To, mm', list.most), h('span', {}, 'mm'));
+    return row;
   }
 
   /** `over(is)` hears of the pointer and of the focus. */

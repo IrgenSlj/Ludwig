@@ -24,7 +24,7 @@ use ludwig_book::json::Value;
 use ludwig_book::light::Glow;
 use ludwig_book::model::{Book, Image, PartId, Place, SheetId, SheetKind, Sticky};
 use ludwig_book::pen::{Change, Colour, Dash, Medium, Opacity, Outline, Size};
-use ludwig_book::sift::Kept;
+use ludwig_book::sift::Asked;
 use ludwig_book::title::Title;
 use ludwig_material::catalogue::Material;
 use ludwig_ops::modes::Mode;
@@ -91,9 +91,9 @@ pub enum Command {
         by: By,
     },
     /// Chooses the things that say what each step wants.
-    Sift(Kept),
+    Sift(Asked),
     /// Lights what a step would choose, for the pointer on it; without steps nothing.
-    Preview(Option<Kept>),
+    Preview(Option<Asked>),
     /// Lights what lies on these layers, for the pointer on their row.
     LightOn {
         layers: Vec<String>,
@@ -647,7 +647,7 @@ impl Pad {
             Command::Parts { parts, by } => self.pick_solids(parts, by),
             Command::Again => self.last_again(),
             Command::Aside { at, on, wheel } => self.aside_at(at, on, wheel)?,
-            Command::Sift(steps) => self.sift(steps)?,
+            Command::Sift(steps) => self.sift(&steps)?,
             Command::Preview(steps) => self.preview(steps),
             Command::LightOn { layers } => self.light_on(&layers),
             Command::LightOf { material } => self.light_of(material.as_deref()),

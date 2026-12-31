@@ -331,6 +331,12 @@ body:has(#column.on) :is(#bar,#solid-facts){visibility:hidden}
 #sift .values .row{margin:0 -6px}
 #sift .value{display:flex;width:100%;height:26px;margin-bottom:2px;text-align:left}
 #sift .value::before{content:"";position:absolute;inset:2px auto 2px 0;width:var(--much);z-index:-1;border-radius:3px;background:color-mix(in srgb,var(--win-ink) 13%,transparent)}
+#sift .step span[role=button]{cursor:pointer}
+#sift .step span[aria-expanded=true]{font-weight:700}
+#sift .value[aria-pressed=true]:not(.ib){color:var(--win-ink)}
+#sift .value[aria-pressed=true]:not(.ib)::before{inset:2px auto 2px 0;border:0;border-image:none;box-shadow:inset 0 0 0 1.25px var(--win-ink)}
+#sift .sizes{display:flex;align-items:center;gap:6px;margin:0 0 4px}
+#sift .sizes input{flex:1 1 0;min-width:0}
 #sift.two .f-rows{flex-direction:row;gap:24px}
 #sift.two .f-rows>:not(.note){flex:1 1 0;min-width:0}
 #sift.two .values{border:0;margin:0;padding:0}

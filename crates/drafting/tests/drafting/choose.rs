@@ -149,3 +149,29 @@ fn a_step_that_is_looked_at_lights_its_things_and_chooses_nothing() {
             && matches!(steps[1].get("without"), Some(Value::Uint(1)))
     );
 }
+
+/// One thing that is chosen gives the steps: what is like it is chosen by one word, and each step can go again (2.3).
+#[test]
+fn like_this_one_makes_the_steps_that_it_says() {
+    let mut r = three();
+    said(&mut r, "QS");
+    assert!(window(&r).get("one").is_none(), "nothing is chosen");
+    r.pick(p(200.0, 250.0));
+    let w = window(&r);
+    assert_eq!(w.get("one").and_then(Value::as_str), Some("b"));
+    assert_eq!(w.get("like").and_then(Value::as_str), Some("line"));
+
+    r.cmd(r#"{"do":"preview","steps":{"as":"b"}}"#);
+    assert_eq!(chosen(&r), 1, "a look chooses nothing");
+    sift(&mut r, r#"{"as":"b"}"#);
+    assert_eq!(chosen(&r), 1, "c is dashed");
+    let steps = window(&r).get("steps").and_then(Value::as_array).unwrap().len();
+    assert_eq!(steps, 5, "kind, layer, colour, line and size");
+    sift(&mut r, r#"{"as":"b","dash":["solid","dashed"]}"#);
+    assert_eq!(chosen(&r), 2, "b and c");
+
+    let was = chosen(&r);
+    let cmd = json::from_str(r#"{"do":"sift","steps":{"as":"nobody"}}"#).unwrap();
+    assert!(r.pad.command(cmd).unwrap_err().to_string().contains("nobody"));
+    assert_eq!(chosen(&r), was, "a refused one changes nothing");
+}
