@@ -41,16 +41,17 @@ export class Solids {
   /**
    * `parts()` gives the book's parts as the module takes them, `figures(all)` the lines that make no solid, or all that is drawn on its views, `section(id)` where that section cuts them; `say(text)` tells the person something; `came()` is called
    * when the module has come and a section waits to be cut; `named()` when the kept views or a view's name have changed;
-   * `pick(picked, { more, touch })` when a part is picked, `{ part, place }`, or null where nothing lies, with `more` beside the others, and by a finger or not;
+   * `pick(picked, { more, touch, seen })` at a click: the part that lies there, `{ part, place }`, or null, with `more` beside the others, by a finger or not, and the point itself, as a line may lie before the part;
+   * `meets(seen)` whether a line lies there;
    * `open(part)` when it is pressed twice;
    * `framed()` when the window that Zoom waits for is drawn; `send(command)` and `space()` as `Sight` takes them.
    */
-  constructor(doc, { parts, figures, section, say, wakes, came, named, pick, open, framed, send, space }) {
+  constructor(doc, { parts, figures, section, meets, say, wakes, came, named, pick, open, framed, send, space }) {
     this.canvas = doc.getElementById('solid');
     this.words = doc.getElementById('solid-facts');
     this.facts = new Facts(this.words, () => this.faults());
     this.body = doc.body;
-    Object.assign(this, { parts, figures, section, say, wakes, came, named, pick, open, framed });
+    Object.assign(this, { parts, figures, section, meets, say, wakes, came, named, pick, open, framed });
     this.views = []; // those in sight
     this.eye = null; // the one last touched
     this.alone = false; // no 2D view is in sight
@@ -564,7 +565,9 @@ export class Solids {
   /** The window that picks is drawn: the session takes what lies in it, `by` as `pick` has it. */
   within({ at, end }, by) {
     this.x.solid_look(this.eye.n);
-    this.sight.send({ do: 'parts', parts: this.json(this.x.solid_within(...at, ...end)), ...by });
+    const corners = [at, [end[0], at[1]], end, [at[0], end[1]]].map((p) => this.json(this.x.solid_sight(...p, 0, 0)));
+    const window = { from: at, to: end, corners, all: this.drawings(this.eye) };
+    this.sight.send({ do: 'parts', parts: this.json(this.x.solid_within(...at, ...end)), window, ...by });
   }
 
   /** The window is drawn: what is in it fills the view. */
@@ -666,7 +669,19 @@ export class Solids {
   takes(el, at) {
     const v = !this.aims && !this.waits && this.views.find((v) => v.el === el);
     if (!v || !this.x) return false;
-    return Boolean(this.grid?.hover(v, at)) || this.pointed(v, at);
+    return Boolean(this.grid?.hover(v, at)) || this.pointed(v, at) || this.meets(this.seen(v, at));
+  }
+
+  /** Whether the view shows all that is drawn, and not only the lines that make no solid. */
+  drawings(v) {
+    return Boolean(v.dress?.figures);
+  }
+
+  /** A point of the view as the session finds its lines by it (`pad/lined.rs`): the line of sight, and the face it meets first. */
+  seen(v, at, met) {
+    this.x.solid_look(v.n);
+    met ??= this.json(this.x.solid_pick(...at));
+    return { ...this.json(this.x.solid_sight(...at, 0, 0)), at: met?.at ?? null, out: met?.out ?? null, all: this.drawings(v) };
   }
 
   /** Whether a solid lies there. */

@@ -1,0 +1,140 @@
+//! Lines picked in a 3D view (2.22): by a click, before the face they lie on and never behind it; with the solids after them; and by a
+//! window. The view looks from the south, aslant, as in the tests beside this one.
+
+use super::{part, posts, stands};
+use crate::rig::Rig;
+
+/// What the page says of a point of the view, where a face lies there.
+fn seen([x, y, z]: [f64; 3], face: Option<[[f64; 3]; 2]>) -> String {
+    let point = |[x, y, z]: [f64; 3]| format!("[{x},{y},{z}]");
+    let face = face.map(|[at, out]| format!(r#","at":{},"out":{}"#, point(at), point(out))).unwrap_or_default();
+    format!(r#"{{"through":[{x},{y},{z}],"eye":[0,-0.6,0.8],"away":9000,"mm_per_px":2{face}}}"#)
+}
+
+fn click(r: &mut Rig, at: [f64; 3], solid: Option<(u32, [[f64; 3]; 2])>, more: bool) {
+    let post = part(r, "Post").id().0;
+    let on = solid.map(|(place, _)| format!(r#""part":"{post}","place":{place},"#)).unwrap_or_default();
+    let seen = seen(at, solid.map(|s| s.1));
+    r.cmd(&format!(r#"{{"do":"part",{on}"more":{more},"touch":false,"seen":{seen}}}"#));
+}
+
+/// A window from one corner to the other of the ground, seen from right above.
+fn window(r: &mut Rig, [x0, y0]: [f64; 2], [x1, y1]: [f64; 2], places: &[u32]) {
+    let post = part(r, "Post").id().0;
+    let solids: Vec<_> = places.iter().map(|p| format!(r#"{{"part":"{post}","place":{p}}}"#)).collect();
+    let corner = |[x, y]: [f64; 2]| format!(r#"{{"through":[{x},{y},0],"eye":[0,0,1],"mm_per_px":2}}"#);
+    let corners = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(corner).join(",");
+    // On the screen y runs down.
+    let [from, to] = [[x0, -y0], [x1, -y1]].map(|[x, y]| format!("[{x},{y}]"));
+    r.cmd(&format!(
+        r#"{{"do":"parts","parts":[{}],"window":{{"from":{from},"to":{to},"corners":[{corners}]}}}}"#,
+        solids.join(",")
+    ));
+}
+
+/// The things that are selected, by where they lie, and the solids that are picked, by their place.
+fn picked(r: &Rig) -> (usize, Vec<u32>) {
+    let now = r.pad.chrome();
+    (now.status.selected, now.solids.iter().filter_map(|s| s.place).collect())
+}
+
+/// The posts, and a line on the ground beside them from 0 to 4000, 2000 further back.
+fn with_a_line() -> Rig {
+    let mut r = posts();
+    r.cmd(r#"{"do":"in_view","space":false}"#);
+    super::call(&mut r, "line", r#"{"refs":[[0,2000],[4000,2000]]}"#);
+    r.in_3d();
+    r
+}
+
+/// How many lines lie there.
+fn lines(r: &Rig) -> usize {
+    let there = |edge: &[super::Point3; 2]| edge.iter().all(|p| p.y == 2000.0);
+    let drawn = ludwig_book::figures::drawn(r.pad.book(), false);
+    drawn.iter().filter(|line| line.edges.iter().any(there)).count()
+}
+
+#[test]
+fn a_line_is_picked_by_a_click_and_a_solid_takes_its_place() {
+    let mut r = with_a_line();
+    click(&mut r, [1000.0, 2010.0, 0.0], None, false);
+    assert_eq!(picked(&r), (1, vec![]), "10 mm aside is 5 px here");
+    let shows = r.pad.space().expect("it is marked in 3D");
+    assert!(shows.edges.iter().flatten().all(|p| p.y == 2000.0 && p.z == 0.0), "{:?}", shows.edges);
+    let face = [[3000.0, -40.0, 200.0], [0.0, -1.0, 0.0]];
+    click(&mut r, face[0], Some((0, face)), false);
+    assert_eq!(picked(&r), (0, vec![0]), "one selection: the line is let go");
+    click(&mut r, [1000.0, 2000.0, 0.0], None, false);
+    assert_eq!(picked(&r), (1, vec![]), "and the solid for the line");
+    click(&mut r, [1000.0, 5000.0, 0.0], None, false);
+    assert_eq!(picked(&r), (0, vec![]), "a click beside all lets it go");
+}
+
+#[test]
+fn a_line_behind_a_wall_is_not_picked_and_one_on_its_face_is_before_it() {
+    let mut r = with_a_line();
+    // A face stands before the line, looking south.
+    let before = [[1000.0, 1700.0, 400.0], [0.0, -1.0, 0.0]];
+    click(&mut r, before[0], Some((1, before)), false);
+    assert_eq!(picked(&r), (0, vec![1]), "the line of sight comes to the line behind it");
+    // The line lies on a floor that is met there.
+    let floor = [[1000.0, 2000.0, 0.0], [0.0, 0.0, 1.0]];
+    click(&mut r, floor[0], Some((1, floor)), false);
+    assert_eq!(picked(&r), (1, vec![]));
+    click(&mut r, floor[0], Some((1, floor)), false);
+    assert_eq!(picked(&r), (0, vec![1]), "once more takes what lies under it");
+    r.cmd(r#"{"do":"cycle"}"#);
+    assert_eq!(picked(&r), (1, vec![]), "and Tab goes round");
+}
+
+#[test]
+fn a_window_takes_the_lines_inside_it_or_those_it_touches() {
+    let mut r = with_a_line();
+    window(&mut r, [-100.0, 2100.0], [4100.0, 1900.0], &[]);
+    assert_eq!(picked(&r), (1, vec![]), "to the right: what lies wholly inside");
+    window(&mut r, [100.0, 2100.0], [4100.0, 1900.0], &[]);
+    assert_eq!(picked(&r), (0, vec![]), "an end of it lies outside");
+    window(&mut r, [600.0, 2100.0], [500.0, 1900.0], &[]);
+    assert_eq!(picked(&r), (1, vec![]), "to the left: what it touches");
+    window(&mut r, [-100.0, 2100.0], [4100.0, 1900.0], &[0, 1]);
+    assert_eq!(picked(&r), (1, vec![0, 1]), "lines and solids in one window");
+}
+
+#[test]
+fn delete_takes_a_line_that_was_picked_in_3d_and_undo_brings_it_back() {
+    let mut r = with_a_line();
+    let (before, posts) = (lines(&r), stands(&r).len());
+    assert_eq!(before, 1);
+    click(&mut r, [1000.0, 2000.0, 0.0], None, false);
+    r.cmd(r#"{"do":"run","id":"delete"}"#);
+    assert_eq!((lines(&r), stands(&r).len()), (0, posts));
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(lines(&r), 1);
+}
+
+#[test]
+fn a_command_that_asks_for_its_things_takes_lines_in_3d() {
+    let mut r = with_a_line();
+    super::run(&mut r, "move");
+    click(&mut r, [1000.0, 2000.0, 0.0], None, false);
+    click(&mut r, [1000.0, 5000.0, 0.0], None, false);
+    assert_eq!(picked(&r).0, 1, "a click beside lets nothing go");
+    super::enter(&mut r);
+    for place in ["0,0", "0,500"] {
+        r.cmd(&format!(r#"{{"do":"typed","text":"{place}"}}"#));
+    }
+    assert_eq!(lines(&r), 0, "it went 500 further back");
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(lines(&r), 1);
+}
+
+#[test]
+fn a_line_of_another_drawing_brings_that_drawing_in_hand() {
+    let mut r = with_a_line();
+    let was = r.pad.active_sheet().clone();
+    r.cmd(r#"{"do":"select","sheet":"sill"}"#);
+    r.in_3d();
+    click(&mut r, [1000.0, 2000.0, 0.0], None, false);
+    assert_eq!((r.pad.active_sheet().clone(), picked(&r)), (was, (1, vec![])));
+    assert!(r.pad.chrome().in_space, "and 3D stays the view in hand");
+}

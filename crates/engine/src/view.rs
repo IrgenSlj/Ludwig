@@ -157,6 +157,8 @@ pub struct Pick {
     pub face: usize,
     /// Where on it, in the model.
     pub at: DVec3,
+    /// The way out of the solid there, one long; on a cut, the way to the eye.
+    pub out: DVec3,
 }
 
 /// The points of the model under one point of the screen: from `through`, towards the eye.
@@ -658,10 +660,10 @@ impl View {
             for Stood { id: place, at: stands, .. } in placed.taken() {
                 let own = stands.basis().transpose();
                 let line = Line { from: own * (through - stands.origin()), eye: own * eye, reach, open: cut.is_some() };
-                let Some((height, face)) = line.meets(&placed.shape) else { continue };
+                let Some((height, face, out)) = line.meets(&placed.shape) else { continue };
                 if best.as_ref().is_none_or(|(most, _)| height > *most) {
-                    let at = through + eye * height;
-                    best = Some((height, Pick { part: id.clone(), place: *place, face, at }));
+                    let (at, out) = (through + eye * height, stands.basis() * out);
+                    best = Some((height, Pick { part: id.clone(), place: *place, face, at, out }));
                 }
             }
         }
@@ -680,8 +682,8 @@ struct Line {
 }
 
 impl Line {
-    /// How far towards the eye the solid's nearest face lies, and which it is.
-    fn meets(&self, shape: &Shape) -> Option<(f64, usize)> {
+    /// How far towards the eye the solid's nearest face lies, which it is, and the way out of the solid there.
+    fn meets(&self, shape: &Shape) -> Option<(f64, usize, DVec3)> {
         let mesh = &shape.mesh;
         let point = |i: u32| DVec3::from(mesh.positions[i as usize].map(f64::from)) - self.from;
         let height = |t: &[u32; 3]| {
@@ -697,7 +699,9 @@ impl Line {
         let met = mesh.triangles.iter().enumerate().filter_map(|(i, t)| Some((seen(t)?, i)));
         let ((height, away), triangle) = met.reduce(|a, b| if b.0.0 > a.0.0 { b } else { a })?;
         let height = if away { self.reach } else { height };
-        Some((height, mesh.face_starts.partition_point(|&start| start as usize <= triangle).checked_sub(1)?))
+        let [a, b, c] = mesh.triangles[triangle].map(point);
+        let out = if away { self.eye } else { (b - a).cross(c - a).normalize_or(self.eye) };
+        Some((height, mesh.face_starts.partition_point(|&start| start as usize <= triangle).checked_sub(1)?, out))
     }
 }
 

@@ -248,9 +248,19 @@ export class Pad {
 
   /** The drafting module only: where the section of this id cuts the solids, in the model (`figures::section`); nothing where it is none. */
   section(id) {
-    const said = enc.encode(id);
+    return this.bytes(this.x.pad_section(this.put(id))).slice();
+  }
+
+  /** The drafting module only: whether a click in a 3D view picks a line there (`Solids.seen`, `pad/lined.rs`). */
+  meets(seen) {
+    return Boolean(this.x.pad_meets?.(this.put(JSON.stringify(seen))));
+  }
+
+  /** Text for the module to read; returns how long it is. */
+  put(text) {
+    const said = enc.encode(text);
     this.bytes(said.length, this.x.io_reserve(said.length)).set(said);
-    return this.bytes(this.x.pad_section(said.length)).slice();
+    return said.length;
   }
 
   /** The drafting module only: what the tool in hand shows in the model (`tool/space.rs`), or null. */

@@ -206,6 +206,9 @@ impl Pad {
         self.pointed(by);
         let more = (by.more || self.layer_waits()) && self.idle();
         self.changed.chrome = true;
+        if !more && self.idle() && self.in_space && !self.tool.selection().is_empty() {
+            self.lets_things_go();
+        }
         let Some(solid) = solid else {
             if !more {
                 self.picked.clear();
@@ -273,7 +276,7 @@ impl Pad {
     }
 
     /// A press in 3D that is on no line of the grid.
-    fn pointed(&mut self, by: By) {
+    pub(super) fn pointed(&mut self, by: By) {
         self.leaves_grid();
         if let Some(touch) = by.touch {
             self.places.picks(if touch { Pointer::Touch } else { Pointer::Mouse });

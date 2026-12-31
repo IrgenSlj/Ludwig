@@ -637,7 +637,7 @@ impl Host {
         }
         let start = |face: usize| mesh.face_starts.get(face).map_or(mesh.triangles.len(), |t| *t as usize) * 3;
         let (from, to) = (start(first), start(last + 1));
-        json::to_string(&Picked { host: self, part: &pick.part, place: pick.place, from, to, faces })
+        json::to_string(&Picked { host: self, part: &pick.part, place: pick.place, from, to, faces, at: pick.at.to_array(), out: pick.out.to_array() })
     }
 
     /// The solids that a window from the first of these corners to the second takes, as a JSON list ([`View::within`]).
@@ -825,6 +825,9 @@ struct Picked<'a> {
     to: usize,
     /// One name is the face's own; none or several mean it has none.
     faces: &'a [Face],
+    /// Where the line of sight meets it, and the way out of the solid there.
+    at: [f64; 3],
+    out: [f64; 3],
 }
 
 impl Picked<'_> {
@@ -845,6 +848,7 @@ impl ToJson for Picked<'_> {
         let mut o = out.obj();
         o.field("part", &self.part.0).field("name", &self.host.called(self.part)).field("place", &self.place);
         o.field("from", &self.from).field("to", &self.to);
+        o.field("at", &self.at).field("out", &self.out);
         // A face that another part left is that part's.
         let face = match self.faces {
             [Face::Of(part, face)] => {

@@ -370,7 +370,12 @@ impl Select {
         let ids = choices[pick].clone();
         self.stack = Some(Stack { at: p, choices, pick });
         self.grid = pick.checked_sub(items).and_then(|i| grids.into_iter().nth(i));
-        if !shift {
+        self.takes(ids, shift);
+    }
+
+    /// These in place of what is selected, or with `more` beside it; with that, all of them once more are let go.
+    fn takes(&mut self, ids: Vec<ItemId>, more: bool) {
+        if !more {
             self.selected = ids;
         } else if ids.iter().all(|id| self.selected.contains(id)) {
             self.selected.retain(|s| !ids.contains(s));
@@ -645,6 +650,14 @@ impl Tool for Select {
             // Back from the command that moved them.
             Act::Grid(grid, lines) if !self.gathers => {
                 self.grid = Some(OfGrid { grid: grid.clone(), lines: lines.clone() });
+                self.prune(cx);
+                self.show(cx)
+            }
+            Act::Things(ids, more) => {
+                let was = self.selected.clone();
+                self.takes(ids.clone(), *more || self.gathers);
+                (self.grid, self.stack) = (None, None);
+                self.before.extend(Some(was).filter(|was| self.gathers && *was != self.selected));
                 self.prune(cx);
                 self.show(cx)
             }

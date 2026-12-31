@@ -179,6 +179,13 @@ pub extern "C" fn pad_space() -> u32 {
     with(|b| b.space())
 }
 
+/// Whether a click at this point of a 3D view would pick a line (`Bridge::meets`).
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pad_meets(n: u32) -> u32 {
+    with(|b| u32::from(b.meets(n as usize)))
+}
+
 /// What a click there would select or hold (`Bridge::takes_at`).
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]

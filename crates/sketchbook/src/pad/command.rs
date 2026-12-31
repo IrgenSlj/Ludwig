@@ -9,6 +9,7 @@ use super::dropper::Of;
 use super::fitting::Clicked;
 use super::gather::{By, Solid};
 use super::mode::{ModeState, OwnMode};
+use super::lined::{Framed, Seen};
 use super::sight::Sighted;
 use super::zoom::Fitted;
 use super::{Effects, Pad, Prefs, ProposalRefusal, Relayer, Restyle};
@@ -94,6 +95,7 @@ pub enum Command {
         part: Option<String>,
         place: Option<u32>,
         by: By,
+        seen: Option<Seen>,
     },
     /// Chooses the things that say what each step wants.
     Sift(Asked),
@@ -132,6 +134,7 @@ pub enum Command {
     Parts {
         parts: Vec<Solid>,
         by: By,
+        framed: Option<Framed>,
     },
     /// The pointer over a 3D view, or a tap there, for the tool in hand.
     Sight(Sighted),
@@ -537,7 +540,11 @@ impl Pad {
                 let style = self.wheeled(self.style(), to, fine);
                 self.wear(style);
             }
-            Command::Cycle => self.act(&Act::Cycle),
+            Command::Cycle => {
+                if !self.next_there() {
+                    self.act(&Act::Cycle);
+                }
+            }
             chosen @ (Command::Part { .. }
             | Command::Parts { .. }
             | Command::Again
@@ -664,10 +671,17 @@ impl Pad {
     /// What is chosen, in 3D and by what it is.
     fn exec_chosen(&mut self, cmd: Command) -> Result<(), PadError> {
         match cmd {
-            Command::Part { part, place, by } => {
-                self.pick_solid(part.map(|part| Solid { part: PartId(part), place }), by);
+            Command::Part { part, place, by, seen } => {
+                let solid = part.map(|part| Solid { part: PartId(part), place });
+                match seen {
+                    Some(seen) => self.pick_there(solid, by, &seen),
+                    None => self.pick_solid(solid, by),
+                }
             }
-            Command::Parts { parts, by } => self.pick_solids(parts, by),
+            Command::Parts { parts, by, framed } => match framed {
+                Some(framed) => self.pick_window(parts, by, &framed),
+                None => self.pick_solids(parts, by),
+            },
             Command::Again => self.last_again(),
             Command::Aside { at, on, by } => self.aside_at(at, on, by)?,
             Command::Sift(steps) => self.sift(&steps)?,

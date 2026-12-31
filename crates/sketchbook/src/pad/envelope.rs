@@ -189,8 +189,8 @@ impl FromJson for Command {
             Verb::Style => style(&f)?,
             Verb::Turn => Command::Turn { to: f.req("to")?, fine: f.or("fine", false)? },
             Verb::Cycle => Command::Cycle,
-            Verb::Part => Command::Part { part: f.opt("part")?, place: f.opt("place")?, by: By::read(v)? },
-            Verb::Parts => Command::Parts { parts: f.req("parts")?, by: By::read(v)? },
+            Verb::Part => Command::Part { part: f.opt("part")?, place: f.opt("place")?, by: By::read(v)?, seen: f.opt("seen")? },
+            Verb::Parts => Command::Parts { parts: f.req("parts")?, by: By::read(v)?, framed: f.opt("window")? },
             Verb::Again => Command::Again,
             Verb::Aside => Command::Aside {
                 at: f.opt::<[f64; 2]>("at")?.map(|[x, y]| Point2::new(x, y)),

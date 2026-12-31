@@ -514,8 +514,14 @@ impl Bridge {
 
     /// Writes what the tool in hand shows in the model as JSON ([`crate::tool::InSpace`]); returns the length, 0 where it shows nothing.
     pub fn space(&mut self) -> u32 {
-        let json = self.pad.space().map_or_else(String::new, json::to_string);
+        let json = self.pad.space().map_or_else(String::new, |space| json::to_string(&space));
         self.put(json.as_bytes())
+    }
+
+    /// Whether a click in a 3D view would pick a line there (`Pad::meets`): the point is the buffer's first `n` bytes, JSON.
+    pub fn meets(&mut self, n: usize) -> bool {
+        let seen = self.text(n).ok().and_then(|text| json::from_str(text).ok());
+        seen.is_some_and(|seen| self.pad.meets(&seen))
     }
 
     /// What a click at this point of the screen would select there (`Pad::takes_at`): 0 for nothing, 1 for things, and from 2 on

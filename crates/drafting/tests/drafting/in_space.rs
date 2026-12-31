@@ -213,7 +213,7 @@ fn what_goes_shows_in_the_model_before_it_is_kept() {
     let high = space.was.iter().flatten().fold((f64::MAX, f64::MIN), |(low, high), p| (low.min(p.z), high.max(p.z)));
     assert_eq!(high, (0.0, 500.0), "its edges stay where it stands");
     assert_eq!(space.run, Some([Point3::new(2000.0, 0.0, 0.0), Point3::new(5000.0, 0.0, 500.0)]));
-    let json = json::to_string(space);
+    let json = json::to_string(&space);
     assert!(json.contains(r#""run":[[2000.0,0.0,0.0],[5000.0,0.0,500.0]],"far":3041.38"#), "{json}");
     assert_eq!(stands(&r)[2], [2000, 0, 0], "nothing is kept yet");
     r.cmd(r#"{"do":"cancel"}"#);
@@ -912,6 +912,7 @@ fn work_plane_shows_the_face_only_in_the_scene_of_its_new_figure() {
 }
 
 mod building;
+mod lines;
 mod panel;
 mod pull;
 mod scale;

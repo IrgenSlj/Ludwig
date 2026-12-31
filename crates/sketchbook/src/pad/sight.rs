@@ -5,7 +5,7 @@
 use super::Pad;
 use super::lock::Axis;
 use crate::taps::Pointer;
-use crate::tool::{Aim, Event, InSpace};
+use crate::tool::{Aim, Event};
 use crate::{Point2, Vec3};
 use ludwig_book::Point3;
 use ludwig_book::frame::Frame;
@@ -275,11 +275,6 @@ impl Pad {
             let out = self.run(Some(&ev), aim());
             self.apply(out);
         }
-    }
-
-    /// What the tool in hand shows in the model.
-    pub fn space(&self) -> Option<&InSpace> {
-        self.space.as_deref()
     }
 
     /// The reference goes to the active tool. Open its new figure only after a successful edit.

@@ -149,6 +149,8 @@ pub enum Act {
     Part(PartId, Option<PlaceId>),
     /// The parts that were picked before the command, for one that does not ask for its things itself.
     Parts(Vec<(PartId, Option<PlaceId>)>),
+    /// Things picked where they are seen in the model: in place of what is selected, or beside it, and once more they are let go.
+    Things(Vec<ItemId>, bool),
     /// The grid that was chosen before the command, and the keys of its lines where only some of them were.
     Grid(GridId, Vec<u32>),
     /// The pointer is on the name of this line of a grid, which the page draws; on none.

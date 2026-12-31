@@ -2,7 +2,7 @@
 // dragged it draws the window that picks; the right one held turns the view; the wheel moves it while pressed, and rolled comes closer.
 // One finger or a pen turns the view, two fingers move it, and a tap is a click; while a tool asks for a place one finger slides to it.
 // On a trackpad two fingers turn the view, with Shift they move it, and a pinch comes closer.
-// A click beside the solids is the first corner of a window that picks, the next one closes it.
+// A click beside all that shows is the first corner of a window that picks, the next one closes it.
 
 import { Frame } from './frame.js';
 import { scrolled } from './scroll.js';
@@ -144,11 +144,14 @@ export function listen(solids, el) {
     if (e.type === 'pointerup' && (!press.moved || (mouse && place)) && solids.x) {
       if (place) return solids.sight.take(solids.eye, here(e), touch);
       solids.x.solid_look(solids.eye.n);
-      solids.picked = solids.json(solids.x.solid_pick(...here(e)));
+      const met = solids.json(solids.x.solid_pick(...here(e)));
+      const seen = solids.seen(solids.eye, here(e), met);
+      const line = solids.meets(seen);
+      solids.picked = line ? null : met;
       solids.tell();
       solids.again();
-      solids.pick(solids.picked, { more: press.more, touch });
-      if (!solids.picked && solids.framing) solids.frame = new Frame(el, here(e), { picks: true, more: press.more });
+      solids.pick(met, { more: press.more, touch, seen });
+      if (!met && !line && solids.framing) solids.frame = new Frame(el, here(e), { picks: true, more: press.more });
     }
   };
   el.addEventListener('pointerup', up);

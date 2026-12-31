@@ -167,7 +167,7 @@ impl Pad {
         let for_home = self.home_waits();
         self.zoom_ends();
         let row = self.catalogue.of(self.mode).find(|e| e.cmd.id == id);
-        if id == s::DELETE.id && self.solids_rest() {
+        if id == s::DELETE.id && self.solids_rest() && !self.has_things_alone() {
             return self.erase_solids(key);
         }
         // The chord says whether it asks for its things.
