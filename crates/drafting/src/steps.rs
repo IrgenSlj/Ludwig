@@ -61,7 +61,15 @@ impl Found {
                 let mark = on.map(|(t, at)| mark::mark(&Snap { at, on: On::Nearest { curve: (), t } }, px));
                 Self { at, of: Ref::At(at), curve, curves, mark }
             }
-            Takes::Side => Self { at, of: Ref::At(at), curve: Err(NO_CURVE), curves: Curves::default(), mark: None },
+            Takes::Side => {
+                let held = cx.hold(None, at, at);
+                // It looks at nothing, but for the line that a typed first side holds it to.
+                if held != at {
+                    cx.aim.saw(None, held);
+                }
+                let of = Ref::At(held);
+                Self { at: held, of, curve: Err(NO_CURVE), curves: Curves::default(), mark: None }
+            }
         }
     }
 }

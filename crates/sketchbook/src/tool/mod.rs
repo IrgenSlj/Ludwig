@@ -26,7 +26,8 @@ mod sweeper;
 pub mod talk;
 pub(crate) mod writer;
 
-pub use aim::{Aim, Sight, polar};
+pub(crate) use aim::along;
+pub use aim::{Aim, Hold, Sight, polar};
 pub use assist::{Assist, SIGNS, STEPS, Sign, strokes};
 pub use compass::Compass;
 pub use dimensioner::Dimensioner;
@@ -365,8 +366,8 @@ pub struct Cx<'a> {
     pub stabilization: Option<u32>,
     /// How high over the figure's plane the place is, where it is taken in a 3D view; a drawing says nothing of it.
     pub high: Option<f64>,
-    /// The one way the next place may lie from the one before, along the sheet; none at all while it is held upright in 3D.
-    pub lock: Option<Vec2>,
+    /// What the next place is held to: the lock, a typed angle or a typed first side.
+    pub held: Option<Hold>,
     /// What helps the hand to be exact, Shift reckoned with.
     pub assist: Assist,
     /// What a call has to say beside its edits, for whoever approves them.
@@ -411,11 +412,11 @@ impl Cx<'_> {
         self.follow.map_or_else(Default::default, |follow| follow(self, &free, by))
     }
 
-    /// The place taken for `at`, which is what is near the pointer at `hand`, from the one before it: on the line that the lock
-    /// holds it to, else under ortho level or upright. A 3D view has held it already.
+    /// The place taken for `at`, which is what is near the pointer at `hand`, from the one before it: where the lock or
+    /// what was typed holds it, else under ortho level or upright. A 3D view has held it already.
     pub fn hold(&self, from: Option<Point2>, hand: Point2, at: Point2) -> Point2 {
-        match (from, self.lock) {
-            (Some(from), Some(way)) => from + way * (at - from).dot(way),
+        match (from, self.held) {
+            (_, Some(held)) => held.of(from, at),
             (Some(from), None) if self.assist.ortho && !self.aim.exact && self.high.is_none() => {
                 Assist::square(from, hand, at)
             }

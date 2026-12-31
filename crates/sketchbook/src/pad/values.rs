@@ -24,7 +24,9 @@ impl Pad {
         let number = !typed.is_empty() && typed.bytes().all(|b| b.is_ascii_digit() || b == b'.');
         match (self.means(&self.talk()), by) {
             (Means::Corner, Some(by)) => {
-                let (first, second) = typed.split_once(',').unwrap_or((typed, ""));
+                // The first side may stand already; then what is typed is the second.
+                let sides = typed.split_once(',').unwrap_or((typed, ""));
+                let (first, second) = if self.places.sided() { ("", typed) } else { sides };
                 let or = |typed: &str, n: f64| if typed.is_empty() { short(n.abs()) } else { typed.into() };
                 or(first, by.x) + " × " + &or(second, by.y)
             }

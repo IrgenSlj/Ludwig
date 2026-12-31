@@ -8,7 +8,7 @@ use super::sight::Deep;
 use crate::gesture::{Gesture, Mods, Point, PointerInput};
 use crate::taps::Pointer;
 use crate::tool::talk::{Setting, Step, Talk, Unit, Val};
-use crate::tool::{Act, Aim, Event, Sight, polar};
+use crate::tool::{Act, Aim, Event, Hold, Sight, along, polar};
 use crate::{Point2, Vec2};
 use ludwig_book::measure::{Worked, length, sum};
 use ludwig_math::angle;
@@ -18,6 +18,7 @@ use ludwig_ops::modes::Mode;
 use ludwig_plane::guide::Guide;
 
 const HALF: &str = "A place has two numbers, such as 500,200.";
+const ANGLE: &str = "An angle alone holds a line from its first place: pick or type that one first.";
 const TOO_FAR: &str = "That is further off than a drawing reaches.";
 
 /// What was typed, by its form.
@@ -32,6 +33,8 @@ enum Form {
     Length(f64),
     /// `500,`: a space sent it before its second number.
     Half(Half),
+    /// `<45`: the angle alone; how far is still open.
+    Turn(f64),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -52,7 +55,12 @@ fn read(text: &str) -> Option<Form> {
         return Some(Form::By(Vec2::ZERO));
     }
     if let Some((n, degrees)) = rest.split_once('<') {
-        return Some(Form::Along(length(n)?, sum(degrees)?));
+        let degrees = sum(degrees)?;
+        return if n.trim().is_empty() {
+            Some(Form::Turn(degrees))
+        } else {
+            length(n).map(|n| Form::Along(n, degrees))
+        };
     }
     let Some((x, y)) = rest.split_once(',') else {
         return length(rest).filter(|_| from_last).map(Form::Length);
@@ -73,15 +81,6 @@ pub(super) fn absolute(text: &str) -> Option<Point2> {
         Form::At(at) if in_plane(at) => Some(at),
         _ => None,
     }
-}
-
-/// The place `n` from `base` at an angle. A whole degree is a guide, which keeps its x or its y where it is upright or
-/// level.
-fn along(base: Point2, n: f64, degrees: f64) -> Option<Point2> {
-    if degrees.fract() == 0.0 && degrees.abs() <= f64::from(i32::MAX) {
-        return Some(Guide { through: base, deg: degrees as i32 }.at(n));
-    }
-    Some(base + angle::direction(degrees)?.vec() * n)
 }
 
 /// The place `n` from `base` towards `at`; `None` where that is no direction.
@@ -128,14 +127,24 @@ pub(super) struct Places {
     pub(super) pointer: Option<Point>,
     /// What the hand last pointed with.
     hand: Option<Pointer>,
-    half: Option<Half>,
+    /// A place half typed, and the x that it says.
+    half: Option<(Half, f64)>,
+    /// The angle that was typed for the next place, degrees.
+    turned: Option<f64>,
     pub(super) axis: Option<Axis>,
 }
 
 impl Places {
-    /// The way along the sheet that the lock leaves; none at all for upright in 3D.
-    pub(super) fn lock(&self) -> Option<Vec2> {
-        self.axis.map(|axis| axis.way(self.deep.is_some()))
+    /// What the next place is held to: what was typed for it, else the lock.
+    pub(super) fn hold(&self) -> Option<Hold> {
+        let side = self.half.map(|(_, x)| Hold::Side(x));
+        let lock = || self.axis.map(|axis| Hold::Way(axis.way(self.deep.is_some())));
+        side.or(self.turned.map(Hold::Turn)).or_else(lock)
+    }
+
+    /// Whether a first side is typed already, and the second one is asked.
+    pub(super) fn sided(&self) -> bool {
+        self.half.is_some()
     }
 
     /// What a number goes along: the lock, or the way ortho holds the pointer to in 3D.
@@ -186,9 +195,9 @@ impl Places {
         (self.level != 0.0).then_some(self.level)
     }
 
-    /// Lets go of a place half typed; whether there was one.
+    /// Lets go of a place half typed, or of its angle; whether there was one.
     pub(super) fn let_half_go(&mut self) -> bool {
-        self.half.take().is_some()
+        self.half.take().is_some() | self.turned.take().is_some()
     }
 
     /// Another tool is in hand; the last place stays, and what points.
@@ -217,6 +226,11 @@ impl Places {
         (self.sight, self.looked) = (Some(last), aim.seen().is_some());
         if taken {
             (self.last, self.level) = (Some(first.at), self.high().unwrap_or(0.0));
+            // A finger's press only shows the place; its release takes it.
+            let shows = matches!(ev, Event::Begin { p, .. } if p.pointer == Pointer::Touch);
+            if self.looked && !shows {
+                self.let_half_go();
+            }
         }
     }
 }
@@ -248,7 +262,7 @@ impl Pad {
         if y.is_none() && text.contains(char::is_whitespace) {
             return None;
         }
-        let half = self.places.half.take()?;
+        let (half, _) = self.places.half.take()?;
         match y {
             Some(y) => Some(self.place(half.and(y), None)),
             None => text.is_empty().then(|| HALF.into()),
@@ -270,10 +284,15 @@ impl Pad {
             _ => high.map(|h| self.places.level + h).or(self.places.held()),
         };
         if let Form::Half(half) = form {
-            self.places.half = Some(half);
+            let from = if half.from_last { self.base().or(self.places.last).map_or(0.0, |from| from.x) } else { 0.0 };
+            self.places.half = Some((half, from + half.x));
+            self.see_again();
             return String::new();
         }
         self.look();
+        if let Form::Turn(degrees) = form {
+            return self.turns(degrees);
+        }
         // Before the first place it is measured from 0,0.
         let from = self.base().or(self.places.last).unwrap_or(Point2::ORIGIN);
         let at = match form {
@@ -281,7 +300,7 @@ impl Pad {
             Form::By(by) => Some(from + by),
             Form::Along(n, degrees) => along(from, n, degrees),
             Form::Length(n) => self.towards(from, n),
-            Form::Half(_) => return HALF.into(),
+            Form::Half(_) | Form::Turn(_) => return HALF.into(),
         };
         let Some(at) = at else { return TOO_FAR.into() };
         if let Some(said) = self.takes_standing(at, high) {
@@ -295,6 +314,17 @@ impl Pad {
             return said;
         }
         format!("{}: there is nothing to pick at that place.", self.current().name)
+    }
+
+    /// Holds the next place to an angle from the last one, until it is taken.
+    fn turns(&mut self, degrees: f64) -> String {
+        if !matches!(self.means(&self.talk()), Means::Length(..)) {
+            return ANGLE.into();
+        }
+        self.places.turned = Some(degrees);
+        self.changed.chrome = true;
+        self.see_again();
+        String::new()
     }
 
     /// Takes a number typed alone, for what it is to the tool in hand now.
@@ -396,6 +426,7 @@ impl Pad {
             Means::Own(name) | Means::Bare(name) | Means::First(name) => format!("{name}, or a place"),
             Means::Set(i) => format!("{}, or a place", talk.settings[i].name),
             Means::Corner => "Its first side, or @4000,3000".into(),
+            Means::Length(name, _) if self.places.turned.is_some() => format!("{name} at that angle, or a click"),
             Means::Length(name, _) => format!("{name}, @500,200 or 3000<45"),
             Means::Nothing => "A place, such as 500,200".into(),
         }
@@ -437,6 +468,11 @@ impl Pad {
     /// The place `n` from `base` to where the hand points; with nothing pointing it goes along the sheet's x.
     fn towards(&self, base: Point2, n: f64) -> Option<Point2> {
         let there = || self.places.sight.and_then(|s| towards(base, s.at, n));
+        if let Some(degrees) = self.places.turned {
+            let way = angle::direction(degrees)?.vec();
+            let back = self.places.sight.is_some_and(|s| (s.at - base).dot(way) < 0.0);
+            return along(base, if back { -n } else { n }, degrees);
+        }
         self.along_lock(base, n).or_else(there).or_else(|| along(base, n, 0.0))
     }
 
@@ -470,6 +506,7 @@ impl Pad {
         self.places.deep = high.map(|high| Deep { at, high, scale, square });
         // What is typed is exact: no lock draws it aside.
         let axis = self.places.axis.take();
+        self.places.let_half_go();
         let said = self.heard(|pad| {
             if let Some(why) = pad.barred_at(at) {
                 return pad.refuse(why);
@@ -529,7 +566,8 @@ mod tests {
         );
         assert_eq!(read("@3000"), Some(Form::Length(3000.0)));
         assert_eq!(read("500,"), Some(Form::Half(Half { from_last: false, x: 500.0 })));
-        assert_eq!(["3000", "5,6,7", "5<", "<45", "a,b", ",5", "@x", "1:50"].map(read), [None; 8]);
+        assert_eq!(["3000", "5,6,7", "5<", "<", "a,b", ",5", "@x", "1:50"].map(read), [None; 8]);
+        assert_eq!(read("<45"), Some(Form::Turn(45.0)));
     }
 
     #[test]

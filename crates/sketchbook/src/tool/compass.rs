@@ -291,7 +291,7 @@ mod tests {
             edge_ink: None,
             stabilization: None,
             high: None,
-            lock: None,
+            held: None,
             assist: Default::default(),
             notes: Vec::new(),
             layered: false,

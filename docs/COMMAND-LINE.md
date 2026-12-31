@@ -33,6 +33,7 @@ commands in one mode.
   | `500,200,900`, `@0,0,900` | the same with how high over the figure, or over the last place; one typed without lies on the figure (V398) |
   | `@500,200` | that far from the last place, and from 0,0 before there is one; `@` alone is the last place itself |
   | `3000<45` | that far from the last place, at that angle |
+  | `<45` | the next place lies at that angle: a click or a number says how far (V368). Esc lets it go |
   | `3000` | that far towards the pointer, to the right where nothing points, or back where it is negative |
   | `h3000`, `v2700` | with Move, Copy or Bar: that far level or upright, whatever it was held to before (V398) |
   | `3m`, `27.5cm`, `6000/7`, `2*(1m-90)` | a length with its unit, or a sum, wherever a length is typed |
@@ -42,6 +43,7 @@ commands in one mode.
   pointer gives, then a length, then the tool's first number. The empty line says which: "Radius, or a place".
   An angle, a count and a factor may be a sum too, and have no unit. After a length Tab puts the `<` for its angle.
   A number alone after the first corner of a box or a rectangle is its first side, along x, and the next one the other: `box 0,0 3000 2000 900`.
+  The first side stands while the second one follows the pointer, so a click takes both (V398).
   **Sizes alone make it** (V398): typed before any place they have the thing stand at 0,0, wherever the pointer is: `box 3000 2000 900`,
   `circle 500`, `rec 4m 3m`, `polygon 6 500`, each also one by one with Enter. A size typed by its name (`r500`) leaves the place to click.
   Once a place is taken a tool's words are of the next step. A command that takes no number there says so with what it wants, and one that

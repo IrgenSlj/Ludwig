@@ -614,7 +614,7 @@ impl Pad {
             pointer: Pointer::Mouse,
             units_per_px,
             high: None,
-            lock: None,
+            held: None,
             assist: Default::default(),
             ..cx!(self, entry)
         }

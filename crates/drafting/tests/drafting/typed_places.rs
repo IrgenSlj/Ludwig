@@ -452,7 +452,7 @@ fn a_length_takes_its_unit_and_a_sum() {
     assert_eq!(drawn(&r), before);
     let mut r = ready(Mode::Design, "line", 0);
     typed(&mut r, "0,0");
-    for text in ["3km", "1000/0", "(3+4", "3+", "3mm4", "<45", "()", "2**3", "3000<1m", &"(".repeat(3000)] {
+    for text in ["3km", "1000/0", "(3+4", "3+", "3mm4", "<", "()", "2**3", "3000<1m", &"(".repeat(3000)] {
         assert_eq!(said(&mut r, text), not_a_place(text), "{text}");
     }
 }
