@@ -36,6 +36,8 @@ export function launch() {
   // A CI runner has no graphics card: the 3D view is then drawn in software, which the browser wants said.
   const flags = ['--headless=new', '--remote-debugging-pipe', '--no-first-run', '--no-default-browser-check'];
   flags.push('--enable-unsafe-swiftshader');
+  // A page that is not in front would run on this Mac's two slow cores alone: beside its indexing one had no answer in 60 s (2026-12-31).
+  flags.push('--disable-renderer-backgrounding');
   if (process.env.CI) flags.push('--no-sandbox');
   const browser = spawn(path, [...flags, '--user-data-dir=' + profile, 'about:blank'], {
     stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'],
