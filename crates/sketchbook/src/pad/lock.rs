@@ -125,6 +125,12 @@ impl Pad {
         rows.find(|row| !word.is_empty() && self.owns(row) && plain(row.name).starts_with(&word))
     }
 
+    /// The line that H or V holds a place to.
+    pub(super) fn holds(row: &CommandSpec) -> Option<Axis> {
+        let of = [(&l::HORIZONTAL, Axis::X), (&l::VERTICAL, Axis::Up)];
+        of.into_iter().find(|(c, _)| *c == row).map(|(_, axis)| axis)
+    }
+
     /// The words of a command that asks for a place name H and V, and what the place is held to.
     pub(super) fn offers_lock(&self, talk: Talk) -> Talk {
         if !self.locks() {

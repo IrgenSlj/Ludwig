@@ -291,6 +291,11 @@ impl Pad {
         }
     }
 
+    /// What Enter says where the command in hand still waits for its things and so ends with nothing done.
+    pub(super) fn none_picked(&self) -> Option<String> {
+        self.gathering.then(|| format!("Nothing was picked for {}", self.current().name))
+    }
+
     /// The command in hand goes on with what was picked for it, when it waits for that and something is.
     /// With nothing free among it the command says why and still waits.
     pub(super) fn go_on(&mut self) -> bool {

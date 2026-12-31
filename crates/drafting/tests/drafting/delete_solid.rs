@@ -75,6 +75,22 @@ fn by_hand_each_pick_deletes_one_in_2d_and_in_3d() {
     gone_and_back(&mut r, &leaf, &post);
 }
 
+/// V398: a hand hears why nothing was done, where a tool of 3D went to, and nothing that it sees.
+#[test]
+fn in_3d_each_message_says_what_a_hand_does_not_see() {
+    let (mut r, ..) = rig();
+    r.cmd(r#"{"do":"program","program":"ludwig"}"#);
+    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    let said = |r: &Rig| r.pad.chrome().notice.map(|n| n.text).unwrap_or_default();
+    r.cmd(r#"{"do":"run","id":"move"}"#);
+    r.cmd(r#"{"do":"finish"}"#);
+    assert_eq!(said(&r), "Nothing was picked for Move");
+    r.cmd(r#"{"do":"typed","text":"box 9000,9000 1000 1000 1000"}"#);
+    assert!(said(&r).ends_with(" is made"), "{}", said(&r));
+    r.cmd(r#"{"do":"run","id":"stair"}"#);
+    assert_eq!(said(&r), "Stair is drawn in 2D");
+}
+
 /// V398: the key deletes the solid that is picked, as it does a line; with none it does nothing.
 #[test]
 fn the_delete_key_takes_the_solid_that_is_picked_in_3d() {

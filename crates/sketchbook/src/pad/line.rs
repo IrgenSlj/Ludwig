@@ -328,6 +328,9 @@ impl Pad {
         if let Some(drawn) = self.drawn(&self.line.typing) {
             (here, taken) = (self.typeable(Mode::Design), Some(drawn));
         }
+        // The one that Enter takes, H and V of a command that asks for a place among them, stands first.
+        let own = self.own_word(&self.line.typing).map(|c| Named { id: c.id, name: c.name, row: c });
+        let taken = own.or(taken);
         let begun = here.iter().filter(|n| n.begins(&word)).copied();
         let mut offers: Vec<Offer> = Vec::new();
         for n in taken.into_iter().chain(begun).chain(Self::meant(&self.line.typing, &here, OFFERS)) {
@@ -462,6 +465,18 @@ impl Pad {
         true
     }
 
+    /// `h3000` and `v2700`: the next place is that far along the line, whatever it was held to before (V398).
+    fn held_typed(&mut self, text: &str) -> Option<String> {
+        let (word, far) = text.split_at_checked(1).filter(|(_, far)| Self::is_place(far) && !far.starts_with('@'))?;
+        let axis = Self::holds(self.own_word(word)?)?;
+        let before = self.places.axis.replace(axis);
+        let answer = self.answered(far).or_else(|| self.placed(far));
+        if answer.is_none() {
+            self.places.axis = before;
+        }
+        answer
+    }
+
     /// The first of several words, and the rest: as many as are a command's name together, else one that is understood alone.
     fn first_of<'a>(&self, text: &'a str) -> Option<(&'a str, &'a str)> {
         let ends = text.char_indices().filter(|(_, c)| c.is_whitespace()).take(LONGEST);
@@ -492,6 +507,10 @@ impl Pad {
         }
         self.zoom_ends();
         if let Some(answer) = self.layer_typed(text) {
+            self.line.answer(text, answer);
+            return Ok(true);
+        }
+        if let Some(answer) = self.held_typed(text) {
             self.line.answer(text, answer);
             return Ok(true);
         }

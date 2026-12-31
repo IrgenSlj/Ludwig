@@ -34,6 +34,7 @@ commands in one mode.
   | `@500,200` | that far from the last place, and from 0,0 before there is one; `@` alone is the last place itself |
   | `3000<45` | that far from the last place, at that angle |
   | `3000` | that far towards the pointer, to the right where nothing points, or back where it is negative |
+  | `h3000`, `v2700` | with Move, Copy or Bar: that far level or upright, whatever it was held to before (V398) |
   | `3m`, `27.5cm`, `6000/7`, `2*(1m-90)` | a length with its unit, or a sum, wherever a length is typed |
 
   A typed place is taken as it is, whatever lies near it. The hand and the line take turns inside one command. A number alone is first

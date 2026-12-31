@@ -763,7 +763,7 @@ impl Pad {
                 if out.read {
                     self.line.reads = Some(said.clone());
                 }
-                self.refuse(said);
+                self.refuse(self.seen_here(said));
             }
         }
         if let Some(d) = out.draft {
@@ -803,6 +803,15 @@ impl Pad {
         let seq = self.notice.as_ref().map_or(1, |n| n.seq.wrapping_add(1));
         self.notice = Some(Notice { seq, text });
         self.changed.chrome = true;
+    }
+
+    /// What a tool says on a drawing of a solid it made; who is in 3D sees it.
+    fn seen_here(&self, mut said: String) -> String {
+        let end = [": it shows in 3D", ": they show in 3D"].iter().find_map(|w| said.strip_suffix(w)).map(str::len);
+        if let Some(end) = end.filter(|_| !self.profile().on_drawing()) {
+            said.truncate(end);
+        }
+        said
     }
 
     fn book_changed(&mut self) {

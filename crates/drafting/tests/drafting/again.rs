@@ -90,6 +90,22 @@ fn a_number_is_how_far_a_copy_goes_and_letters_are_the_rest() {
     assert_eq!(lines(&r), [(55, 50), (55, 60), (55, 70), (55, 80), (75, 50)]);
 }
 
+/// The way and how far in one word, whatever it was held to before; what the line offers first is what Enter takes (V398).
+#[test]
+fn h_and_v_take_their_length_in_the_same_word() {
+    let mut r = rig("copy");
+    points(&mut r, p(9000.0, 9000.0));
+    typed(&mut r, "v3000");
+    assert_eq!(lines(&r), [(55, 50), (55, 80)]);
+    typed(&mut r, "v1000");
+    assert_eq!(lines(&r), [(55, 50), (55, 60), (55, 80)], "V again holds it still");
+    typed(&mut r, "h2000");
+    assert_eq!(lines(&r), [(55, 50), (55, 60), (55, 80), (75, 50)]);
+    r.cmd(r#"{"do":"typing","text":"v"}"#);
+    let offers = r.pad.chrome().line.offers;
+    assert_eq!(offers.first().map(|o| (o.name, o.taken)), Some(("Vertical lock", true)));
+}
+
 /// The same with the command line closed: the keys are the letters.
 #[test]
 fn the_letters_of_copy_are_keys_while_it_asks_for_a_place() {

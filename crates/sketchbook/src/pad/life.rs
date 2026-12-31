@@ -200,6 +200,7 @@ impl Pad {
     fn start_on_drawing(&mut self, entry: &'static Entry) -> Result<(), PadError> {
         let take_part = self.profile().takes_part_to_drawing(entry.cmd);
         self.set_mode(modes::Mode::Design.id())?;
+        self.refuse(format!("{} is drawn in {}", entry.cmd.name, self.program.word(modes::Mode::Design)));
         self.start(entry);
         if take_part {
             self.gives_picked();
@@ -311,8 +312,10 @@ impl Pad {
         {
             return;
         }
+        let none = self.none_picked();
         let steps = self.life.step(Input::Enter { busy: self.tool.busy() });
         let _ = self.carry(steps, None, "");
+        none.into_iter().for_each(|said| self.refuse(said));
         self.changed.chrome = true;
     }
 
@@ -331,8 +334,10 @@ impl Pad {
         {
             return;
         }
+        let none = self.none_picked();
         let steps = self.life.step(Input::Finish { busy: self.tool.busy() });
         let _ = self.carry(steps, None, "");
+        none.into_iter().for_each(|said| self.refuse(said));
         self.changed.chrome = true;
     }
 
