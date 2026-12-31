@@ -158,7 +158,7 @@ body:is([data-ground=blueprint],[data-ground=blackboard]) .panel .pin[aria-press
 /* A finger's window is narrow: rows and buttons are larger, and the keys at the left make way for the line at the foot. */
 @media (max-width:640px){
   .panel{font-size:15px;line-height:21px}
-  .panel :is(.label,.note),.popup .field{font-size:14px}
+  .panel :is(.label,.note),:is(.popup,.change) .field{font-size:14px}
   .panel .row{gap:4px}
   .panel button{padding:0 11px}
   .panel .switch button{padding:0 7px}
@@ -266,19 +266,19 @@ body:not([data-ground=blueprint],[data-ground=blackboard]) :is(#agent .talks-key
 .popup .slider input{flex:1;accent-color:var(--pad-graphite)}
 /* A field is written on a line. The line is blue while one types, dashed where the things chosen differ, and heavy with the
    reason under it where the value was refused. */
-.popup .field{display:flex;align-items:center;min-height:32px;color:var(--win-quiet);font-size:12px}
-.popup .field span{flex:0 0 80px}
-.popup .field :is(input,select,output){flex:1;min-width:0;height:var(--button);padding:3px 0;border:0;border-radius:0;outline:0;background:none;font:13px/18px system-ui,sans-serif;color:var(--win-ink);user-select:text;-webkit-user-select:text}
-.popup .field :is(input,select){box-shadow:0 1px 0 color-mix(in srgb,var(--win-ink) 62%,transparent)}
-.popup .field :is(input,select):hover{background:color-mix(in srgb,var(--win-ink) 9%,transparent)}
-.popup .field input::placeholder{color:var(--win-quiet);opacity:1}
-.popup .field.several :is(input,select){box-shadow:none;border-bottom:1px dashed}
-.popup .field :is(input,select):focus{box-shadow:0 2px 0 var(--pad-focus);background:none;border-bottom:0}
-.popup .field small{font-size:12px}
-.popup .field>svg{flex:none;margin-left:6px}
-.popup .field .before{position:absolute;left:80px;display:flex;pointer-events:none}
-.popup .field.listed{position:relative}
-.popup .field .before:not(:empty)+input{padding-left:20px}
+:is(.popup,.change) .field{display:flex;align-items:center;min-height:32px;color:var(--win-quiet);font-size:12px}
+:is(.popup,.change) .field span{flex:0 0 80px}
+:is(.popup,.change) .field :is(input,select,output){flex:1;min-width:0;height:var(--button);padding:3px 0;border:0;border-radius:0;outline:0;background:none;font:13px/18px system-ui,sans-serif;color:var(--win-ink);user-select:text;-webkit-user-select:text}
+:is(.popup,.change) .field :is(input,select){box-shadow:0 1px 0 color-mix(in srgb,var(--win-ink) 62%,transparent)}
+:is(.popup,.change) .field :is(input,select):hover{background:color-mix(in srgb,var(--win-ink) 9%,transparent)}
+:is(.popup,.change) .field input::placeholder{color:var(--win-quiet);opacity:1}
+:is(.popup,.change) .field.several :is(input,select){box-shadow:none;border-bottom:1px dashed}
+:is(.popup,.change) .field :is(input,select):focus{box-shadow:0 2px 0 var(--pad-focus);background:none;border-bottom:0}
+:is(.popup,.change) .field small{font-size:12px}
+:is(.popup,.change) .field>svg{flex:none;margin-left:6px}
+:is(.popup,.change) .field .before{position:absolute;left:80px;display:flex;pointer-events:none}
+:is(.popup,.change) .field.listed{position:relative}
+:is(.popup,.change) .field .before:not(:empty)+input{padding-left:20px}
 .tone{display:inline-block;width:14px;height:14px;border-radius:3px;background:var(--c);box-shadow:inset 0 0 0 1px rgba(30,32,38,.22)}
 .list .tone{margin-right:6px;vertical-align:-2px}
 .popup .list{flex:none;max-height:166px;margin:0 0 4px;padding:0;overflow:auto;scrollbar-width:thin;list-style:none;position:relative;animation:lists var(--slide)}
@@ -287,7 +287,7 @@ body:not([data-ground=blueprint],[data-ground=blackboard]) :is(#agent .talks-key
 .popup .list li.at{outline:1px solid var(--pad-focus);outline-offset:-1px}
 .popup .list li[aria-selected=true]{background:var(--win-ink);color:var(--win-word);font-weight:700}
 @keyframes lists{from{max-height:0}}
-.popup .field.wrong input:not(:focus){box-shadow:0 2px 0 var(--clay)}
+:is(.popup,.change) .field.wrong input:not(:focus){box-shadow:0 2px 0 var(--clay)}
 .popup .why .note{margin:2px 0 4px 80px}
 .popup .asks{display:flex;flex-direction:column;gap:5px;max-height:30vh;overflow:auto}
 .popup .body .actions{border-top:1px solid color-mix(in srgb,var(--win-ink) 38%,transparent);padding-top:8px}
@@ -341,7 +341,7 @@ body:has(#column.on) #bar{visibility:hidden}
 #materials .patch{flex:none;position:relative;overflow:hidden;width:20px;height:20px;border-radius:4px;background:repeating-conic-gradient(#fff 0 25%,#b9bcc2 0 50%) 0 0/10px 10px;box-shadow:inset 0 0 0 1px rgba(30,32,38,.22)}
 #materials .patch::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--c);opacity:calc(1 - var(--clear));box-shadow:inherit}
 :is(#materials,#scenes) .change{display:flex;flex-direction:column;gap:4px;padding:2px 0 8px 28px}
-#materials input[type=color]{margin-left:8px;width:44px;height:26px;padding:2px}
+#materials .field input[type=color]{flex:0 0 44px;box-shadow:none}
 /* The scenes (scenes.js): a small picture of each, its place in the show and its name. */
 #scenes .one{position:relative;height:50px;padding-left:3px;touch-action:manipulation}
 #scenes [data-is]+[data-is]{margin-top:4px}

@@ -87,6 +87,12 @@ try {
   // Another colour: all that is of it follows, in 3D at once.
   await on(tab, press, 'Change Copper');
   await until(tab, () => document.querySelector('#materials input[type=color]')?.value, (v) => /^#/.test(v ?? ''), 'materials: what can be changed of it');
+  // Each name stands clear of its field, all fields in one line (V398).
+  const lefts = await on(tab, () => [...document.querySelectorAll('#materials .change .field')].map((f) => {
+    const [name, field] = [...f.children].map((c) => c.getBoundingClientRect());
+    return [Math.round(field.left), field.left - name.left >= 60];
+  }));
+  check(lefts.length > 1 && lefts.every(([x, clear]) => clear && x === lefts[0][0]), `materials: the fields stand in line: ${JSON.stringify(lefts)}`);
   await shot(tab, 'SHOT');
   check((await on(tab, blue, await tab.shot())) < 500, 'materials: nothing is blue before');
   await on(tab, () => {

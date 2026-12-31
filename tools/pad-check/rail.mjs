@@ -52,6 +52,13 @@ try {
       }
     }
   }
+  // No key of any mode is without its sign, those on a page too.
+  await on(tab, send, { do: 'new_sheet', kind: 'paper' });
+  const bare = await on(tab, async () => {
+    const { icon } = await import(new URL('icons.js', location));
+    return window.pad.pad.chrome().groups.flatMap((g) => g.entries.map((e) => e.id)).filter((id) => !icon(id, 24));
+  });
+  check(bare.length === 0, `rail: without a sign: ${bare}`);
   check(lists === 6, `rail: ${lists} lists open on resting`);
 } finally {
   await close();

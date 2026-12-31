@@ -371,6 +371,8 @@ DRAWN = {
     "measure": ('<path d="M3 17.5V9.5a5.5 5.5 0 0 1 11 0V17.5Z"/>' f'<path d="M14 17.5H22M17 17.5V14.5M20 17.5V14.5"{ACT}/><circle cx="8.5" cy="10" r="2"/>', OLIVE),
     # The issue group's key (board "Modes"): a sheet with its title block.
     "place_view": ('<path d="M4 3h16v18H4z"/>' f'<path d="M8 7h8v7H8z"{ACT}/>', INK),
+    # Edit paper: a sheet whose corner is pulled out.
+    "edit_paper": ('<path d="M4 3h11v14H4z"/>' f'<path d="M15 17l5.5 4.5M20.5 17.5v4h-4"{ACT}/>', INK),
     # A list of parts: a table, the words of its first column in the accent.
     "part_list": ('<path d="M3 4h18v16H3zM3 9h18M10 9v11"/>' f'<path d="M5.5 12.5h2.5M5.5 16.5h2.5"{ACT}/>', INK),
     # A section: the line across a part, its arrows to the side that is looked at.
@@ -480,5 +482,5 @@ TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brus
 TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "window_hatch", "text", "sticky"]
 TOOLS += ["dimension", "leader", "level_mark", "polyline", "move", "copy", "rotate", "mirror", "scale", "align", "array"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]
-TOOLS += ["rectangle", "polygon", "construction_line", "grid", "circle", "ellipse", "spiral", "smooth_curve", "trim", "extend", "break", "join", "equal_parts", "combine", "cut_paper", "scissors", "screen_print", "laser", "neon", "leds", "typewriter", "fillet", "chamfer", "offset", "move_edge", "stretch", "boundary", "area", "measure", "paper", "place_view", "part_list", "issue"]
+TOOLS += ["rectangle", "polygon", "construction_line", "grid", "circle", "ellipse", "spiral", "smooth_curve", "trim", "extend", "break", "join", "equal_parts", "combine", "cut_paper", "scissors", "screen_print", "laser", "neon", "leds", "typewriter", "fillet", "chamfer", "offset", "move_edge", "stretch", "boundary", "area", "measure", "paper", "edit_paper", "place_view", "part_list", "issue"]
 TOOLS += ["modify", "extrude", "revolve", "bar", "box", "cylinder", "cone", "sphere", "ring", "helix", "types", "stair", "loft", "roof", "panel", "sweep", "union", "subtract", "intersect", "split", "shell", "rim", "delete_solid", "make_block", "place_block", "named_value", "take_apart", "restore", "section", "elevation", "floor_plan", "group", "ungroup", "to_front", "to_back"]

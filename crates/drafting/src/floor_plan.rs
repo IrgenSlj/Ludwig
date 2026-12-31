@@ -9,6 +9,7 @@ use crate::steps::{Found, Heard, Steps, Takes, hand};
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{self, Fields, Value};
+use ludwig_book::model::Sheet;
 use ludwig_book::placed::{Seen, seen_as};
 use ludwig_book::section::{self, Shows};
 use ludwig_ops::table::ludwig;
@@ -32,15 +33,33 @@ static FLOOR_PLAN: Kind = Kind {
     no_plane: "the height is a number of mm over the plan",
 };
 
+/// A plan that is drawn: a cut over a cut, or level over a section, is none that was meant.
+fn is_drawn(sheet: &Sheet) -> bool {
+    !section::follows(sheet) && seen_as(sheet) == Some(Seen::Plan)
+}
+
 /// The plane that high over the drawing in hand.
 fn plane(cx: &Cx, height: f64) -> Result<Frame, &'static str> {
     let on = ready(cx, &FLOOR_PLAN)?;
-    // A cut over a cut, or level over a section, is none that was meant.
-    let sheet = cx.book.sheet(cx.sheet).filter(|s| !section::follows(s));
-    if sheet.and_then(seen_as) != Some(Seen::Plan) {
+    if !cx.book.sheet(cx.sheet).is_some_and(is_drawn) {
         return Err(FLOOR_PLAN.not_a_figure);
     }
     section::level(on, height).ok_or(FLOOR_PLAN.no_plane)
+}
+
+/// The same for a hand, which asks for it from a page or a section too (V398): there over the plan that the first part is drawn on.
+fn plane_by_hand(cx: &mut Cx, height: f64) -> Result<Frame, &'static str> {
+    let book = cx.book;
+    let plan = |id| book.sheet(id).filter(|s| is_drawn(s));
+    if plan(cx.sheet).is_some() {
+        return plane(cx, height);
+    }
+    let parts = book.parts.iter().filter(|p| !p.meta.deleted);
+    let Some(on) = parts.map(|p| &p.def.of).find(|of| plan(of).is_some()) else { return plane(cx, height) };
+    let here = std::mem::replace(&mut cx.sheet, on);
+    let cut = plane(cx, height);
+    cx.sheet = here;
+    cut
 }
 
 /// `{"level": mm, "name": text}`: the parts cut that high over the figure's plane, 1000 when left out, and what is seen below.
@@ -61,7 +80,7 @@ pub(crate) fn tool() -> Box<dyn Tool> {
 
 impl FloorPlan {
     fn done(&self, height: Option<f64>, cx: &mut Cx) -> Outcome {
-        let frame = match height.ok_or(FLOOR_PLAN.no_plane).and_then(|height| plane(cx, height)) {
+        let frame = match height.ok_or(FLOOR_PLAN.no_plane).and_then(|height| plane_by_hand(cx, height)) {
             Ok(frame) => frame,
             Err(why) => return Outcome::refusal(why),
         };

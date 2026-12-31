@@ -81,6 +81,22 @@ fn a_click_a_number_and_a_call_cut_the_same_plan() {
     assert_eq!(made(&called), [("Ground floor".into(), at(1200.0))]);
 }
 
+/// V398: a hand asks for one from the list of drawings, whatever is open: it is cut over the plan that the parts are drawn on.
+#[test]
+fn from_a_page_or_a_section_a_hand_cuts_over_the_parts_own_plan() {
+    let mut r = rig();
+    r.cmd(r#"{"do":"new_sheet","kind":"paper"}"#);
+    r.cmd(r#"{"do":"pick","tool":"floor_plan"}"#);
+    r.pick(Point2::new(100.0, 100.0));
+    assert_eq!(made(&r), [("Floor plan 1".into(), at(1000.0))], "{}", notice(&r));
+    let cut = views(r.pad.book()).next().unwrap().0.id();
+    r.cmd(&format!(r#"{{"do":"select","sheet":"{}"}}"#, cut.0));
+    r.cmd(r#"{"do":"pick","tool":"floor_plan"}"#);
+    r.pick(Point2::new(100.0, 100.0));
+    assert_eq!(made(&r).len(), 2, "{}", notice(&r));
+    assert!(made(&r).iter().all(|(_, frame)| *frame == at(1000.0)), "not over the cut");
+}
+
 #[test]
 fn it_says_why_there_is_no_plan() {
     let mut r = rig();
