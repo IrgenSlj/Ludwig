@@ -704,7 +704,7 @@ export class Solids {
     const p = this.picked;
     const lit = new Set(p ? [p.part] : this.lit.map((s) => s.part));
     const bad = this.rows.filter(faulty);
-    const key = (this.eye?.key ?? []).map(({ name, colour }) => `<span class="tone"><i style="background:${esc(colour)}"></i>${esc(name)}</span>`).join('');
+    const key = (this.eye?.key ?? []).map(({ name, colour }) => `<span class="element"><i style="background:${esc(colour)}"></i>${esc(name)}</span>`).join('');
     if (!lit.size && !key) return this.facts.parts(this.rows.length, bad.length, fresh);
     const told = lit.size > FEW ? bad.filter((r) => lit.has(r.id)).slice(0, FEW) : this.rows.filter((r) => lit.has(r.id));
     const several = this.lit.length > 1 ? `<p>${this.lit.length} picked</p>` : '';

@@ -80,8 +80,8 @@ body.solid :is(#values,#at-pointer){display:none}
 #solid-facts p{margin:0}
 #solid-facts.card span{display:block}
 #solid-facts .bad{color:var(--refusal)}
-#solid-facts.card .tone{display:inline-flex;align-items:center;gap:4px;margin-right:10px}
-#solid-facts .tone i{width:10px;height:10px;border-radius:50%}
+#solid-facts.card .element{display:inline-flex;align-items:center;gap:4px;margin-right:10px}
+#solid-facts .element i{width:10px;height:10px;border-radius:50%}
 @media (max-width:640px){#solid-facts{--view:0px;left:14px;max-width:calc(100vw - 80px)}
   body:is(.at-work,:has(.framed.open)) #solid-facts{display:none}
   /* The keys at the foot stand over it for as long as it is there (facts.js). */

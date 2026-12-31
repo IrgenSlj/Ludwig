@@ -19,6 +19,19 @@ const field = (name) => {
   const r = f.getBoundingClientRect();
   return [r.x + r.width / 2, r.y + r.height / 2];
 };
+/** The middle of a field once it stands still and nothing lies over it: beside its key it moves as long as the keys take their places. */
+const still = async (name) => {
+  const find = () => {
+    const f = [...document.querySelectorAll('#hint .number input')].find((i) => i.title.startsWith(name));
+    const r = f.getBoundingClientRect();
+    const at = [r.x + r.width / 2, r.y + r.height / 2];
+    return document.elementFromPoint(...at) === f && at;
+  };
+  const was = find();
+  await new Promise((done) => setTimeout(done, 120));
+  const now = find();
+  return was && now && was.join() === now.join() && now;
+};
 const facts = () => {
   const all = document.createElement('div');
   all.innerHTML = window.pad.solids.rows.map((r) => window.pad.solids.row(r)).join(' ');
@@ -51,11 +64,13 @@ try {
   const start = 'Radius, mm 50 · Wall, mm 0 · Start height, mm 0 · End height, mm 3000 · Bend, mm ';
   check((await on(tab, numbers)) === start, `bar: each number has its field: ${await on(tab, numbers)}`);
   for (const [name, n] of [['Radius', '100'], ['Wall', '10'], ['End height', '3000']]) {
-    await tab.click(...(await on(tab, field, name)));
+    await tab.click(...(await until(tab, still, Boolean, `bar: the field ${name} stands still under the pointer`, name)));
     await on(tab, field, name);
     await tab.type(n);
   }
   check((await on(tab, numbers)) === 'Radius, mm 100 · Wall, mm 10 · Start height, mm 0 · End height, mm 3000 · Bend, mm ', `bar: they are typed: ${await on(tab, numbers)}`);
+  const made = await on(tab, () => JSON.parse(window.pad.pad.book()).parts.length);
+  check(made === 1 && (await on(tab, hint)).includes('Pick where it starts'), `bar: a click on a field is none on the drawing: ${made} parts, ${await on(tab, hint)}`);
   await shot(tab, 'fields');
   // Both ends of the line, which the pick is drawn to.
   await tab.click(...(await on(tab, place, 0, 0)));

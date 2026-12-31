@@ -80,6 +80,8 @@ try {
   // By element: its colours go by any fact, and the key says which is which. What is of glass has none.
   check((await on(tab, row, 'Colours')).startsWith('Kind*,Material,Layer,Level'), `looks: by kind first: ${await on(tab, row, 'Colours')}`);
   check((await on(tab, facts)).startsWith('wall'), `looks: the key: ${await on(tab, facts)}`);
+  const cramped = () => [...document.querySelectorAll('#solid-facts.card span:has(>i)')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent);
+  check((await on(tab, cramped)).length === 0, `looks: each name in the key has room, none lies over the next: ${await on(tab, cramped)}`);
   const { hue } = await on(tab, painted);
   check(paper.hue < 0.001 && hue > 0.02, `looks: the wall has a colour: ${hue}`);
   // The name of the one chosen covers no other name, whichever it is.
