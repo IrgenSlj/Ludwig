@@ -36,7 +36,7 @@ const compare = async (style, picks) => {
   };
   const row = solids.rows.find((r) => r.places.length > 1);
   const state = picks ? { picked: { part: row.id, place: row.places[1], from: 6, to: 12 } } : {};
-  const paint = (b) => {
+  const paint = (b, as = state) => {
     const { gl } = b;
     let calls = 0;
     const counted = [gl, b.batch.many ?? {}].map((o) => {
@@ -45,15 +45,17 @@ const compare = async (style, picks) => {
       return () => names.forEach((k) => delete o[k]);
     });
     b.clear();
-    b.view(solids.eye, Object.create(solids, Object.getOwnPropertyDescriptors({ looked: [], ...state })), solids.canvas.width / solids.canvas.clientWidth);
+    b.view(solids.eye, Object.create(solids, Object.getOwnPropertyDescriptors({ looked: [], ...as })), solids.canvas.width / solids.canvas.clientWidth);
     counted.forEach((back) => back());
     const px = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4);
     gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, px);
     return { calls, px, error: gl.getError() };
   };
-  const [page, fresh, each] = [solids.brush, brush(true), brush(false)].map(paint);
+  const [page, fresh, each] = [solids.brush, brush(true), brush(false)].map((b) => paint(b));
   const off = (a) => a.px.reduce((n, x, i) => n + (x !== page.px[i]), 0);
-  return { many: Boolean(solids.brush.batch.many), calls: page.calls, each: each.calls, inked: page.px.reduce((n, x) => n + (x ? 1 : 0), 0), fresh: off(fresh), other: off(each), errors: [page, fresh, each].map((p) => p.error).join() };
+  // A click marks the whole solid, as a window does that picks it (V408).
+  const whole = picks ? { whole: off(paint(solids.brush, { lit: [{ part: row.id, place: row.places[1] }] })), marked: off(paint(solids.brush, {})) } : {};
+  return { ...whole, many: Boolean(solids.brush.batch.many), calls: page.calls, each: each.calls, inked: page.px.reduce((n, x) => n + (x ? 1 : 0), 0), fresh: off(fresh), other: off(each), errors: [page, fresh, each].map((p) => p.error).join() };
 };
 
 try {
@@ -73,8 +75,8 @@ try {
   await until(tab, facts, (t) => t.includes('3 parts · all passed'), 'batch: the hall stands');
   for (const [style, picks] of [['paper'], ['see-through'], ['lines'], ['paper', true]]) {
     const got = await on(tab, compare, style, picks);
-    const fine = got.errors === '0,0,0' && got.inked > 10000 && got.fresh === 0 && got.other === 0 && (!got.many || got.calls < 10) && got.calls <= got.each;
-    check(fine, `batch: ${style}${picks ? ' with a face picked' : ''} in few calls, the same each way: ${JSON.stringify(got)}`);
+    const fine = got.errors === '0,0,0' && got.inked > 10000 && got.fresh === 0 && got.other === 0 && (!got.many || got.calls < 10) && got.calls <= got.each && (!picks || (got.whole === 0 && got.marked > 0));
+    check(fine, `batch: ${style}${picks ? ' with a solid picked, marked all over,' : ''} in few calls, the same each way: ${JSON.stringify(got)}`);
   }
   // What changes goes behind the others in the buffers, again and again, until all are laid anew.
   for (let depth = 100; depth <= 3000; depth += 100) {

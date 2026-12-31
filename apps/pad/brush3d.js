@@ -1,7 +1,7 @@
 // Paints the solids of the 3D views (solid.js): the programs, the buffers of each part's mesh and one view at a time on the
 // canvas that all of them share. The module says what each place of a part looks like (`Host::looks`).
 
-import { Batch, CHOSEN, FALLEN, FEET, LOOK, OWN, SHADE as SHADED, TONE } from './batch3d.js';
+import { Batch, CHOSEN, FALLEN, FEET, LOOK, OWN, SHADE as SHADED, TINTED, TONE } from './batch3d.js';
 
 export const FOOT = 19;
 /** Floats after them all: the origin's mark, four line ends; the matrix from the model to clip space, and from there to the light's (`View::falls`); whether a section cuts the view open; how far aside a
@@ -18,8 +18,10 @@ const SEES = 2048;
 const GROUND = 'vec3(0.11, 0.106, 0.098)';
 /** A face that looks away has this share of its colour. */
 const AWAY = 'vec3(0.7308, 0.7175, 0.676)';
-/** What is picked, towards us and away. */
-const PICKED = 'vec3(0.663, 0.761, 0.941), vec3(0.361, 0.51, 0.78)';
+/** What a command has in hand, towards us and away. */
+const HELD = 'vec3(0.663, 0.761, 0.941), vec3(0.361, 0.51, 0.78)';
+/** What is picked at rest: blue edges, so many px wide, and this much blue over its own colour, which is still told (V408). */
+const [PICKED, WIDE, TINT] = [[0.12, 0.36, 0.86, 1], 2.5, 0.22];
 /** How much darker a face is that sees nothing of the sky. */
 const CLOSED = 0.25;
 /** Spots of the sky in one picture: what is seen from each fills a quarter of one map. */
@@ -41,8 +43,11 @@ void main() {
   float much = more.z;
   vec3 two[2] = vec3[](tone, tone * ${AWAY});
   if (colour == ${CHOSEN}) {
-    two = vec3[](${PICKED});
+    two = vec3[](${HELD});
     much = max(much, 0.6);
+  } else if (colour == ${TINTED}) {
+    for (int i = 0; i < 2; i++) two[i] = mix(two[i], vec3(${PICKED.slice(0, 3)}), ${TINT});
+    much = max(much, 0.3);
   } else if (colour == ${FEET}) {
     two = vec3[](vec3(1.0), vec3(1.0));
     much = 1.0;
@@ -549,14 +554,10 @@ export class Brush {
     if (open && ground) this.level(this.plot, 6, deeper(clip, -1e-4, -1 - 1e-4), [0, 0, 0, 0]);
     gl.enable(gl.DEPTH_TEST);
     const cover = (p) => p.look[TONE + 3];
-    const cuts = ({ row, place, went }, all) => {
-      const lit = went || [...chosen, ...looked].some((s) => s.part === row.id && (s.place ?? place) === place);
-      // What a command has in hand is lit all over; else the face that is picked.
-      if (lit && (went || works)) return [[0, all, CHOSEN]];
-      if (picked?.part !== row.id || picked.place !== place) return [[0, all, lit ? CHOSEN : OWN]];
-      const { from, to } = picked;
-      return [[0, from, OWN], [to, all, OWN], [from, to, CHOSEN]];
-    };
+    // The whole solid is marked, not the face that was pressed (V408); a click at once, before the session has it.
+    const marks = [...chosen, ...looked, ...(works || !picked ? [] : [picked])];
+    const marked = ({ row, place }) => marks.some((s) => s.part === row.id && (s.place ?? place) === place);
+    const cuts = (p, all) => [[0, all, p.went || (works && marked(p)) ? CHOSEN : marked(p) ? TINTED : OWN]];
     const faces = (takes) => batch.paint(lit, batch.runs('indices', takes, cuts), gl.TRIANGLES);
     // The solid ones, then what is seen through over them, which hides nothing yet; then how deep what hides edges lies.
     gl.enable(gl.POLYGON_OFFSET_FILL);
@@ -582,6 +583,7 @@ export class Brush {
     this.laying(grid?.lines() ?? [], clip, dpr, lies, open);
     gl.disable(gl.BLEND);
     this.edges(line * dpr || (bare && dpr > 1 ? dpr / 2 : 0), INK, lies); // in a large picture the thinnest is as thin as on a fine screen
+    if (marks.length && !works) this.edges(WIDE * dpr, PICKED, lies, (p) => !p.went && marked(p));
     if (looks.length >= TAIL && !bare) {
       gl.useProgram(this.plain.program);
       gl.uniform4fv(this.plain.ink, INK);
@@ -686,8 +688,8 @@ export class Brush {
     }
   }
 
-  /** The edges of each place in one colour, `px` of the screen wide; 0 is as thin as there is. */
-  edges(px, ink, [, , width, height]) {
+  /** The edges of each place that `takes` names, in one colour, `px` of the screen wide; 0 is as thin as there is. */
+  edges(px, ink, [, , width, height], takes = () => true) {
     const { gl, batch, strip } = this;
     const at = px ? strip : this.thin;
     gl.useProgram(at.program);
@@ -696,7 +698,7 @@ export class Brush {
       gl.uniform2f(strip.size, width, height);
       gl.uniform1f(strip.px, px);
     }
-    const runs = batch.runs('ends', () => true, (_, all) => [[0, all, OWN]]);
+    const runs = batch.runs('ends', takes, (_, all) => [[0, all, OWN]]);
     batch.paint(at, runs, px ? gl.TRIANGLES : gl.LINES, px ? 3 : 1);
   }
 }
