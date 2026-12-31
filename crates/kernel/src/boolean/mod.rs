@@ -16,8 +16,8 @@ use crate::fault::{Fault, Part};
 use crate::near::point_segment;
 use crate::oval::Turn;
 use crate::parts::{On, Parts};
-use crate::surface::{Chart, Flat};
-use contact::contacts;
+use crate::surface::{Chart, Flat, wide_open, widest};
+use contact::{Node, contacts};
 use ludwig_math::area::{Span, loop_crossings};
 use ludwig_math::free::Way;
 use ludwig_math::sorted::sort_by;
@@ -82,7 +82,7 @@ impl fmt::Display for Refusal {
             Refusal::Slanting { parts: [(a, p), (b, q)] } => {
                 write!(
                     f,
-                    "{p} of {} and {q} of {} slant: only a flat face cuts a round one at a slant, or its equal with an axis that meets its own, and not almost along it",
+                    "{p} of {} and {q} of {} slant: a flat face cuts a cylinder or a ball at any slant, but not almost along the axis or through the pole of a ball that is cut already; round ones cut each other so only as two balls, or as equal cylinders whose axes meet",
                     name(a),
                     name(b)
                 )
@@ -145,7 +145,11 @@ pub fn join(first: &Body, second: &Body, how: Join) -> Result<Joined, Refusal> {
             return Err(Refusal::Rising { operand, face });
         }
     }
-    let sides = [Parts::new(first), Parts::new(second)];
+    // Two whole balls may pass through each other's poles: the second is held against the first as that lies then.
+    let one = first.turned_clear(second);
+    let first = one.as_ref().unwrap_or(first);
+    let two = second.turned_clear(first);
+    let sides = [Parts::new(first), Parts::new(two.as_ref().unwrap_or(second))];
     joined_at(&sides, how, 0.0, false).or_else(|refusal| match refusal {
         Refusal::Lost { .. } => joined_at(&sides, how, HAIR, false).or_else(|again| match again {
             Refusal::Lost { .. } => joined_at(&sides, how, 0.0, true).map_err(|_| again),
@@ -270,16 +274,9 @@ fn strip(own: &Parts, f: usize, other: &Parts, p: Point3) -> Option<Place> {
 /// inside. With a half, the line passes as far as it can from every corner and from where an arc turns back, so it touches no other edge.
 fn inner(flat: &[Flat], share: f64) -> Option<Point2> {
     let outline = &flat[0];
-    let widest = |all: &mut dyn Iterator<Item = [f64; 2]>| all.max_by(|a, b| (a[1] - a[0]).total_cmp(&(b[1] - b[0])));
     let middle = |[a, b]: [f64; 2]| a + share * (b - a);
     if flat.iter().any(|l| !l.waves.is_empty()) {
-        // An upright line meets every wave once.
-        let mut stops: Vec<f64> = flat.iter().flat_map(|l| l.points.iter().map(|p| p.x)).collect();
-        sort_by(&mut stops, f64::total_cmp);
-        let x = middle(widest(&mut stops.windows(2).map(|w| [w[0], w[1]]))?);
-        let mut cross: Vec<f64> = flat.iter().flat_map(|l| l.heights(x)).collect();
-        sort_by(&mut cross, f64::total_cmp);
-        return Some(Point2::new(x, middle(widest(&mut cross.chunks_exact(2).map(|w| [w[0], w[1]]))?)));
+        return wide_open(flat, share);
     }
     let edge = |i: usize| (outline.points[i], outline.points[(i + 1) % outline.points.len()]);
     let long = |i: usize| edge(i).0.distance(edge(i).1);
@@ -302,13 +299,13 @@ fn inner(flat: &[Flat], share: f64) -> Option<Point2> {
     }
     stops.retain(|s| (low..=high).contains(s));
     sort_by(&mut stops, f64::total_cmp);
-    let at = middle(widest(&mut stops.windows(2).map(|w| [w[0], w[1]]))?);
+    let at = middle(widest(stops.windows(2).map(|w| [w[0], w[1]]))?);
     let mut cross = vec![];
     for l in flat {
         loop_crossings(&l.points, &l.spans, d, at, &mut cross);
     }
     sort_by(&mut cross, f64::total_cmp);
-    let along = middle(widest(&mut cross.chunks_exact(2).map(|w| [w[0], w[1]]))?);
+    let along = middle(widest(cross.chunks_exact(2).map(|w| [w[0], w[1]]))?);
     Some(Point2::ORIGIN + d.vec() * along + across * at)
 }
 
@@ -331,13 +328,13 @@ fn straighten(split: &mut Split, kept: &mut [Kept]) {
             }
         }
     }
-    // Two meridians that meet in a tip are one circle, but edges of two sides.
+    // Two meridians that meet in a tip are one circle, but edges of two sides. A ball's edge ends where its circle turns back.
     let mut tips = vec![false; joins.len()];
     for k in kept.iter() {
         let chart = Chart::new(&k.surface, &Flat::default());
         for h in k.loops.iter().flatten() {
             let node = &split.nodes[h.from];
-            tips[h.from] |= chart.tip(node.at, node.tol);
+            tips[h.from] |= chart.tip(node.at, node.tol) || turns_back(&k.surface, split.arc(*h), node);
         }
     }
     // What a strand has become a part of.
@@ -363,6 +360,13 @@ fn straighten(split: &mut Split, kept: &mut [Kept]) {
             l[i].to = l.get(i + 1).map(|h| h.from).or(first).expect("a loop has a first use");
         }
     }
+}
+
+/// Whether an edge of a ball's face starts where its circle turns back round the ball's axis.
+fn turns_back(surface: &Surface, arc: Option<(Course, bool)>, node: &Node) -> bool {
+    let (Surface::Turned(t), Some((Course::Round(arc), _))) = (surface, arc) else { return false };
+    let all = t.turns(arc.circle.frame.origin, arc.circle.frame.z());
+    all.is_some_and(|all| all.iter().any(|p| p.distance(node.at) <= 2.0 * node.tol + HAIR))
 }
 
 /// The one edge that two from the same node make, when they go on in line or round one circle.

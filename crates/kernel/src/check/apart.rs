@@ -7,10 +7,11 @@
 //! are the same face twice.
 //!
 //! A plane and a cylinder's face meet in such lines too: straight ones, or a curve that would have to go right round to
-//! close, and no face does. So do two cylinders whose axes are parallel, two equal ones whose axes meet ([`crossing`]), two surfaces turned about one axis, one with a
-//! plane square to its axis or through it, and two that rise together about one axis. Any two others with a round face
-//! may meet in a loop inside both faces that no edge finds, so those are refused by name unless they keep apart in
-//! height, in distance from an axis, or on either side of a plane ([`apart`]).
+//! close, and no face does. So do two cylinders whose axes are parallel, two equal ones whose axes meet ([`crossing`]),
+//! two surfaces turned about one axis, one with a plane square to its axis or through it, and two that rise together
+//! about one axis. A plane or a ball meets a ball in one circle, known whole ([`Rim`]), so a loop inside both faces is
+//! looked for there. Any two others with a round face may meet in a loop that no edge finds, so those are refused by
+//! name unless they keep apart in height, in distance from an axis, or on either side of a plane ([`apart`]).
 //!
 //! [`crossing`]: crate::crossing
 //!
@@ -18,6 +19,7 @@
 
 use super::shape::members;
 use super::through::{Way, leaves, meets};
+use crate::ball::{Rim, Shared};
 use crate::band::{apart, misses};
 use crate::body::{Body, Course, Joint};
 use crate::crossing::{Crossing, crossed};
@@ -183,15 +185,17 @@ impl Meetings<'_> {
         }
         let limit = self.parts.loose[f] + self.parts.loose[g];
         let crossing = Crossing::of(&one, &two, limit);
-        if crossing.is_none() && !ends(&one, &two, limit) {
+        let rim = if let Shared::Rim(rim) = Rim::of(&one, &two, limit) { Some(rim) } else { None };
+        if crossing.is_none() && rim.is_none() && !ends(&one, &two, limit) {
             if !apart(&self.parts, f, &self.parts, g, limit) {
                 self.faults.push(Fault::Unjudged { a: Part::Face(f), b: Part::Face(g) });
             }
             return;
         }
         let common = if shared.len() > 1 { self.common(f, g) } else { vec![] };
-        // Where two equal cylinders touch no edge need be.
-        for p in crossing.iter().flat_map(|x| x.touches) {
+        // Where two equal cylinders touch no edge need be, nor where the circle of a ball turns back.
+        let places = crossing.iter().flat_map(|x| x.touches).chain(rim.iter().flat_map(Rim::corners));
+        for p in places {
             let known = shared.iter().any(|v| self.at(*v).distance(p) <= limit);
             let inside = !known && common.iter().all(|e| e.distance(p) > limit);
             if inside && self.parts.covers(f, p) && self.parts.covers(g, p) {
@@ -201,8 +205,12 @@ impl Meetings<'_> {
         for (i, &v) in shared.iter().enumerate() {
             for &w in &shared[i + 1..] {
                 let (a, b) = (self.at(v), self.at(w));
-                let between =
-                    crossing.map_or_else(|| middles(&one, &two, a, b, limit), |x| x.middles(a, b)).into_iter();
+                let between = match (&crossing, &rim) {
+                    (Some(x), _) => x.middles(a, b),
+                    (_, Some(rim)) => rim.middles(a, b),
+                    _ => middles(&one, &two, a, b, limit),
+                }
+                .into_iter();
                 let met = between.filter(|p| one.off(*p) <= limit && two.off(*p) <= limit);
                 // Not on an edge they have in common, between these two vertices or others, nor at a third vertex: the
                 // stretches on either side of that are looked at too.

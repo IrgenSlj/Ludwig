@@ -117,7 +117,10 @@ impl fmt::Display for Fault {
             Fault::Pinched { vertex, fans } => write!(f, "{fans} parts of the body touch only in vertex {vertex}"),
             Fault::Off { part, face, by } => write!(f, "{part} is {by} mm off the surface of face {face}"),
             Fault::Round { face, ring } => write!(f, "loop {ring} of face {face} goes right round its cylinder"),
-            Fault::Patch { face } => write!(f, "the turned face {face} is not one patch with four sides"),
+            Fault::Patch { face } => write!(
+                f,
+                "the turned face {face} is not one patch with four sides, nor a ball's with an outline of circles"
+            ),
             Fault::Turned { face, ring } => write!(f, "loop {ring} of face {face} runs the wrong way round"),
             Fault::Astray { face, ring } => write!(f, "hole {ring} of face {face} is not a hole in its outline"),
             Fault::Meet { a, b } => write!(f, "{a} and {b} meet, or are nearer than their tolerances"),

@@ -2,6 +2,7 @@
 //! smallest parts first: a corner that meets a corner is not looked at again with the edges and faces that join there.
 
 use super::{Operand, Refusal};
+use crate::ball::{Rim, Shared};
 use crate::band::{apart, misses};
 use crate::body::Course;
 use crate::check::{Way, leaves, meets};
@@ -88,7 +89,10 @@ impl Finder<'_, '_> {
             [On::Face(f), On::Face(g)] => {
                 let [one, two] = [self.sides[0].body.faces[f].surface, self.sides[1].body.faces[g].surface];
                 if let Some(crossing) = Crossing::of(&one, &two, limit) {
-                    self.touches(&crossing, pair, limit);
+                    self.touches(crossing.touches, pair, limit);
+                    self.found.faces.push([f, g]);
+                } else if let Shared::Rim(rim) = Rim::of(&one, &two, limit) {
+                    self.touches(rim.corners(), pair, limit);
                     self.found.faces.push([f, g]);
                 } else if ends(&one, &two, limit) {
                     self.found.faces.push([f, g]);
@@ -101,9 +105,9 @@ impl Finder<'_, '_> {
         }
     }
 
-    /// Two equal cylinders touch inside both faces, where no edge is.
-    fn touches(&mut self, crossing: &Crossing, pair: [On; 2], limit: f64) {
-        for p in crossing.touches {
+    /// Places inside both faces, where no edge is: two equal cylinders touch there, and a circle on a ball turns back.
+    fn touches(&mut self, places: impl IntoIterator<Item = Point3>, pair: [On; 2], limit: f64) {
+        for p in places {
             let there = |s: usize| if let On::Face(f) = pair[s] { self.sides[s].covers(f, p) } else { false };
             let known = |n: &Node| {
                 let on = |s: usize| n.on[s].is_some_and(|on| self.sides[s].holds(pair[s], on));

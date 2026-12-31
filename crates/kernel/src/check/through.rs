@@ -1,5 +1,6 @@
 //! Where an edge goes through a surface: every place it reaches it, for the faces' check to ask whether the face is there.
 
+use crate::ball::pierced;
 use crate::body::Course;
 use crate::draft::{Cylinder, Surface, Turned};
 use crate::oval;
@@ -82,7 +83,12 @@ pub(crate) fn meets(edge: &Course, surface: &Surface, limit: f64) -> Way {
 }
 
 fn about(t: &Turned, edge: &Course, limit: f64, tol: Tol) -> Way {
-    match t.meets(edge, limit, tol) {
+    let found = t.meets(edge, limit, tol).or_else(|| match edge {
+        Course::Straight(ends) => Some(Some(pierced(t.ball()?, *ends, limit))),
+        Course::Round(arc) => t.ball().and_then(|_| oval::meets(&oval::rounded(arc), &Surface::Turned(*t), limit)),
+        Course::Oval(_) | Course::Helix(_) => None,
+    });
+    match found {
         None => Way::Unjudged,
         Some(None) => Way::On,
         Some(Some(all)) => Way::At(all.into_iter().filter(|p| edge.distance(*p) <= limit).collect()),

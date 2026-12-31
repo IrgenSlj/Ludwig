@@ -2,6 +2,7 @@
 
 use super::contact::Node;
 use super::{OPERANDS, Refusal};
+use crate::ball::{Rim, Shared};
 use crate::crossing::Crossing;
 use crate::draft::{Bend, Meridian, Surface, Turned};
 use crate::fault::Part;
@@ -69,6 +70,9 @@ pub(super) fn common(
     match (one, two) {
         (Surface::Rising(_), _) | (_, Surface::Rising(_)) => unreachable!("its body is refused"),
         (Surface::Turned(t), other) | (other, Surface::Turned(t)) => {
+            if let Shared::Rim(rim) = Rim::of(&one, &two, limit) {
+                return Ok(round(&rim, both, at));
+            }
             let s = usize::from(!matches!(one, Surface::Turned(_)));
             let chart = sides[s].chart(faces[s]);
             let along = |t: &Turned, rings: Vec<Point2>| Ok(circles(t, both.clone(), at, &chart, &rings));
@@ -148,6 +152,14 @@ fn ellipses(crossing: &Crossing, both: Vec<usize>, nodes: &[Node], chart: &Chart
     let round = |n: usize| chart.flat(nodes[n].at).x;
     sort_by(&mut order, |a, b| a.0.cmp(&b.0).then(round(a.1).total_cmp(&round(b.1))));
     Common { order, turns: crossing.turns.map(Some).to_vec() }
+}
+
+/// Nodes on one circle that may close within both faces: the first comes again at the end.
+fn round(rim: &Rim, both: Vec<usize>, at: impl Fn(usize) -> Point3) -> Common {
+    let mut order: Vec<(usize, usize)> = both.into_iter().map(|n| (0, n)).collect();
+    sort_by(&mut order, |a, b| rim.angle(at(a.1)).total_cmp(&rim.angle(at(b.1))));
+    order.extend(order.first().copied());
+    Common { order, turns: vec![Some(rim.turn)] }
 }
 
 fn wide(limit: f64) -> Tol {

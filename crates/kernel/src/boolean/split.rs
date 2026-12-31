@@ -351,16 +351,17 @@ impl Split<'_, '_> {
             };
         }
         // At a tip an edge has no angle of its own but its middle's, and the face is as wide there as elsewhere.
-        let mut points = vec![];
+        let (mut points, mut waves) = (vec![], vec![]);
         for h in l {
             let beside = chart.flat(self.middle(*h)).x;
             let end = |n: usize| if tip(n) { Point2::new(beside, place(n).y) } else { place(n) };
             points.push(end(h.from));
+            waves.extend(self.arc(*h).and_then(|(arc, _)| Some((points.len() - 1, chart.wave(&arc)?))));
             if tip(h.to) {
                 points.push(end(h.to));
             }
         }
-        Flat { spans: vec![Span::Line; points.len()], points, closed: true, waves: vec![] }
+        Flat { spans: vec![Span::Line; points.len()], points, closed: true, waves }
     }
 }
 

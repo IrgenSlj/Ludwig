@@ -1,5 +1,6 @@
 //! Each face by itself: its edges on its surface, its loops the right way round and its holes in its outline.
 
+use crate::ball::plain;
 use crate::body::{Body, Course, Face};
 use crate::draft::{Cylinder, Surface};
 use crate::fault::{Fault, Part};
@@ -46,7 +47,11 @@ pub(super) fn surfaces(body: &Body) -> Vec<Fault> {
             let far = low.x.min(-high.x) < -std::f64::consts::PI * RADIAN;
             let round =
                 high.x - low.x >= std::f64::consts::TAU * RADIAN || matches!(f.surface, Surface::Rising(_)) && far;
-            if flat.len() > 1 || flat[0].points.len() != 4 || !flat[0].closed || round {
+            let told = match &f.surface {
+                Surface::Turned(t) if t.ball().is_some() => flat.iter().all(|l| l.closed) && body.told(f, t),
+                _ => plain(&flat) && flat[0].closed,
+            };
+            if !told || round {
                 faults.push(Fault::Patch { face });
             }
         }
