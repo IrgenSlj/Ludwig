@@ -25,93 +25,104 @@ use std::collections::BTreeSet;
 /// Canonical curve pairs `(i, j)`, `i < j`, tangent at a vertex.
 pub(super) type Touches = BTreeSet<(usize, usize, usize)>;
 
-/// The bounded faces with their holes, and the outer boundaries that lie in no face.
-pub(super) fn trace(
-    vertices: &[Point2],
-    edges: &[Edge],
-    touches: &Touches,
-    tol: Tol,
-) -> Result<(Vec<Face>, Vec<Vec<usize>>), Refusal> {
-    let halves = 2 * edges.len();
-    let mut around: Vec<Vec<usize>> = vec![Vec::new(); vertices.len()];
-    for h in 0..halves {
-        around[origin(edges, h)].push(h);
-    }
-    for (v, leaving) in around.iter_mut().enumerate() {
-        *leaving = turn_order(v, vertices[v], leaving, edges, touches, tol)?;
-    }
-    let mut position = vec![0; halves];
-    for leaving in &around {
-        for (k, &h) in leaving.iter().enumerate() {
-            position[h] = k;
+/// The half-edges around each vertex in their order, and the cycles they make.
+struct Walk<'a> {
+    vertices: &'a [Point2],
+    edges: &'a [Edge],
+    /// The half-edges that leave each vertex, counter-clockwise, and each one's place among them.
+    around: Vec<Vec<usize>>,
+    position: Vec<usize>,
+    cycles: Vec<Vec<usize>>,
+    /// The cycle each half-edge is on.
+    on: Vec<usize>,
+    /// A loop's arc ends lie on its circle within the distance their vertices may have moved.
+    loose: Tol,
+}
+
+impl<'a> Walk<'a> {
+    fn new(vertices: &'a [Point2], edges: &'a [Edge], touches: &Touches, tol: Tol) -> Result<Self, Refusal> {
+        let halves = 2 * edges.len();
+        let mut around: Vec<Vec<usize>> = vec![Vec::new(); vertices.len()];
+        for h in 0..halves {
+            around[origin(edges, h)].push(h);
         }
-    }
-    let next = |h: usize| {
-        let twin = h ^ 1;
-        let leaving = &around[origin(edges, twin)];
-        leaving[(position[twin] + leaving.len() - 1) % leaving.len()]
-    };
-    let mut walk = vec![usize::MAX; halves];
-    let mut cycles = Vec::new();
-    for start in 0..halves {
-        if walk[start] != usize::MAX {
-            continue;
+        for (v, leaving) in around.iter_mut().enumerate() {
+            *leaving = turn_order(v, vertices[v], leaving, edges, touches, tol)?;
         }
-        let mut cycle = Vec::new();
-        let mut h = start;
-        while walk[h] == usize::MAX {
-            walk[h] = cycles.len();
-            cycle.push(h);
-            h = next(h);
+        let mut position = vec![0; halves];
+        for leaving in &around {
+            for (k, &h) in leaving.iter().enumerate() {
+                position[h] = k;
+            }
         }
-        cycles.push(cycle);
-    }
-    // A loop's arc ends lie on its circle within the distance their vertices may have moved.
-    let loose = Tol::new((4.0 * tol.mm()).min(MAX_TOL)).expect("a tolerance widened within the maximum");
-    let first = |c: &[usize]| vertices[origin(edges, c[0])];
-    let area_of = |c: &[usize]| {
-        let (points, spans) = outline(vertices, edges, c);
-        loop_area(&points, &spans, loose).map_err(|_| Refusal::Faces { at: first(c) })
-    };
-    let areas = cycles.iter().map(|c| area_of(c)).collect::<Result<Vec<_>, _>>()?;
-    let piece = pieces(vertices.len(), edges);
-    let home: Vec<usize> = cycles.iter().map(|c| piece[origin(edges, c[0])]).collect();
-    let count = piece.iter().max().map_or(0, |&p| p + 1);
-    // Per piece: vertices, edges, cycles, and the cycle of least area, its outer boundary.
-    let mut tally = vec![(0usize, 0usize, 0usize, usize::MAX); count];
-    for &p in &piece {
-        tally[p].0 += 1;
-    }
-    for e in edges {
-        tally[piece[e.from]].1 += 1;
-    }
-    for (k, &p) in home.iter().enumerate() {
-        let t = &mut tally[p];
-        t.2 += 1;
-        if t.3 == usize::MAX || areas[k] < areas[t.3] {
-            t.3 = k;
+        let loose = Tol::new((4.0 * tol.mm()).min(MAX_TOL)).expect("a tolerance widened within the maximum");
+        let (cycles, on) = (Vec::new(), vec![usize::MAX; halves]);
+        let mut walk = Self { vertices, edges, around, position, cycles, on, loose };
+        for start in 0..halves {
+            if walk.on[start] != usize::MAX {
+                continue;
+            }
+            let mut cycle = Vec::new();
+            let mut h = start;
+            while walk.on[h] == usize::MAX {
+                walk.on[h] = walk.cycles.len();
+                cycle.push(h);
+                h = walk.next(h);
+            }
+            walk.cycles.push(cycle);
         }
-    }
-    if let Some(p) = tally.iter().position(|&(v, e, f, _)| v + f != e + 2) {
-        return Err(Refusal::Faces { at: vertices[piece.iter().position(|&q| q == p).expect("a piece has vertices")] });
-    }
-    let outer: Vec<usize> = tally.iter().map(|t| t.3).collect();
-    let mut is_outer = vec![false; cycles.len()];
-    for &o in &outer {
-        is_outer[o] = true;
-    }
-    if let Some(k) = (0..cycles.len()).find(|&k| !is_outer[k] && areas[k] <= 0.0) {
-        return Err(Refusal::Faces { at: first(&cycles[k]) });
+        Ok(walk)
     }
 
-    let separates_faces = |h: usize| walk[h] != walk[h ^ 1];
-    let mut seen = vec![false; halves];
-    let mut rims = |c: &[usize], area: f64| -> Result<Vec<(Vec<usize>, f64)>, Refusal> {
-        if c.iter().all(|&h| separates_faces(h)) {
-            return Ok(vec![(c.to_vec(), area)]);
+    /// The half-edge just clockwise of this one's twin at its head.
+    fn next(&self, h: usize) -> usize {
+        let twin = h ^ 1;
+        let leaving = &self.around[origin(self.edges, twin)];
+        leaving[(self.position[twin] + leaving.len() - 1) % leaving.len()]
+    }
+
+    fn first(&self, cycle: &[usize]) -> Point2 {
+        self.vertices[origin(self.edges, cycle[0])]
+    }
+
+    fn area(&self, cycle: &[usize]) -> Result<f64, Refusal> {
+        let (points, spans) = outline(self.vertices, self.edges, cycle);
+        loop_area(&points, &spans, self.loose).map_err(|_| Refusal::Faces { at: self.first(cycle) })
+    }
+
+    /// The cycle of least area of each connected piece, its outer boundary. `piece` is each vertex's, `home` each cycle's.
+    fn outer(&self, areas: &[f64], piece: &[usize], home: &[usize]) -> Result<Vec<usize>, Refusal> {
+        let count = piece.iter().max().map_or(0, |&p| p + 1);
+        // Per piece: vertices, edges, cycles, and the cycle of least area.
+        let mut tally = vec![(0usize, 0usize, 0usize, usize::MAX); count];
+        for &p in piece {
+            tally[p].0 += 1;
+        }
+        for e in self.edges {
+            tally[piece[e.from]].1 += 1;
+        }
+        for (k, &p) in home.iter().enumerate() {
+            let t = &mut tally[p];
+            t.2 += 1;
+            if t.3 == usize::MAX || areas[k] < areas[t.3] {
+                t.3 = k;
+            }
+        }
+        if let Some(p) = tally.iter().position(|&(v, e, f, _)| v + f != e + 2) {
+            let v = piece.iter().position(|&q| q == p).expect("a piece has vertices");
+            return Err(Refusal::Faces { at: self.vertices[v] });
+        }
+        Ok(tally.iter().map(|t| t.3).collect())
+    }
+
+    /// The closed rims of a cycle with their areas, its wires left out. `seen` has the half-edges of all rims so far.
+    fn rims(&self, cycle: &[usize], area: f64, seen: &mut [bool]) -> Result<Vec<(Vec<usize>, f64)>, Refusal> {
+        let separates_faces = |h: usize| self.on[h] != self.on[h ^ 1];
+        if cycle.iter().all(|&h| separates_faces(h)) {
+            return Ok(vec![(cycle.to_vec(), area)]);
         }
         let mut rims = Vec::new();
-        for &start in c {
+        for &start in cycle {
             if seen[start] || !separates_faces(start) {
                 continue;
             }
@@ -120,45 +131,71 @@ pub(super) fn trace(
             while !seen[h] {
                 seen[h] = true;
                 rim.push(h);
-                h = next(h);
+                h = self.next(h);
                 while !separates_faces(h) {
                     // Skip a wire by continuing clockwise at the same vertex. The incoming edge's twin survives.
-                    h = next(h ^ 1);
+                    h = self.next(h ^ 1);
                 }
             }
             if h != start {
-                return Err(Refusal::Faces { at: first(&rim) });
+                return Err(Refusal::Faces { at: self.first(&rim) });
             }
-            let area = area_of(&rim)?;
+            let area = self.area(&rim)?;
             rims.push((rim, area));
         }
         Ok(rims)
-    };
-    let mut faces: Vec<Face> = Vec::new();
-    let mut face_of = vec![usize::MAX; cycles.len()];
-    for (k, c) in cycles.iter().enumerate().filter(|(k, _)| !is_outer[*k]) {
+    }
+
+    /// The face that a cycle bounds, with the holes that its own wires close.
+    fn face(&self, cycle: &[usize], area: f64, seen: &mut [bool]) -> Result<Face, Refusal> {
         let mut face = Face { boundary: Vec::new(), holes: Vec::new(), area: 0.0 };
-        for (rim, area) in rims(c, areas[k])? {
+        for (rim, area) in self.rims(cycle, area, seen)? {
             if area > 0.0 && face.boundary.is_empty() {
                 face.boundary = rim;
             } else if area < 0.0 {
                 face.holes.push(rim);
             } else {
-                return Err(Refusal::Faces { at: first(&rim) });
+                return Err(Refusal::Faces { at: self.first(&rim) });
             }
             face.area += area;
         }
-        if face.boundary.is_empty() {
-            return Err(Refusal::Faces { at: first(c) });
-        }
+        if face.boundary.is_empty() { Err(Refusal::Faces { at: self.first(cycle) }) } else { Ok(face) }
+    }
+}
+
+/// The bounded faces with their holes, and the outer boundaries that lie in no face.
+pub(super) fn trace(
+    vertices: &[Point2],
+    edges: &[Edge],
+    touches: &Touches,
+    tol: Tol,
+) -> Result<(Vec<Face>, Vec<Vec<usize>>), Refusal> {
+    let walk = Walk::new(vertices, edges, touches, tol)?;
+    let cycles = &walk.cycles;
+    let areas = cycles.iter().map(|c| walk.area(c)).collect::<Result<Vec<_>, _>>()?;
+    let piece = pieces(vertices.len(), edges);
+    let home: Vec<usize> = cycles.iter().map(|c| piece[origin(edges, c[0])]).collect();
+    let outer = walk.outer(&areas, &piece, &home)?;
+    let mut is_outer = vec![false; cycles.len()];
+    for &o in &outer {
+        is_outer[o] = true;
+    }
+    if let Some(k) = (0..cycles.len()).find(|&k| !is_outer[k] && areas[k] <= 0.0) {
+        return Err(Refusal::Faces { at: walk.first(&cycles[k]) });
+    }
+
+    let mut seen = vec![false; 2 * edges.len()];
+    let mut faces: Vec<Face> = Vec::new();
+    let mut face_of = vec![usize::MAX; cycles.len()];
+    for (k, c) in cycles.iter().enumerate().filter(|(k, _)| !is_outer[*k]) {
         face_of[k] = faces.len();
-        faces.push(face);
+        faces.push(walk.face(c, areas[k], &mut seen)?);
     }
     let inner = cycles.iter().enumerate().filter(|(k, _)| !is_outer[*k]);
     let around = Around::new(inner.map(|(k, cycle)| (k, bounds(vertices, edges, cycle))), tol);
     let mut outside = Vec::new();
     for (p, &o) in outer.iter().enumerate() {
-        let probe = vertices[origin(edges, cycles[o][0])];
+        let probe = walk.first(&cycles[o]);
         let mut holding: Vec<usize> = around.holding(probe).filter(|&k| home[k] != p).collect();
         sort_by(&mut holding, |&a, &b| areas[a].total_cmp(&areas[b]).then(a.cmp(&b)));
         let smallest = holding.into_iter().find(|&k| {
@@ -168,9 +205,9 @@ pub(super) fn trace(
         match smallest {
             Some(k) => {
                 let face = &mut faces[face_of[k]];
-                for (rim, area) in rims(&cycles[o], areas[o])? {
+                for (rim, area) in walk.rims(&cycles[o], areas[o], &mut seen)? {
                     if area >= 0.0 {
-                        return Err(Refusal::Faces { at: first(&rim) });
+                        return Err(Refusal::Faces { at: walk.first(&rim) });
                     }
                     face.holes.push(rim);
                     face.area += area;

@@ -13,6 +13,7 @@
 //! Results match on every target, wasm included: no platform maths.
 
 #![forbid(unsafe_code)]
+#![cfg_attr(not(test), warn(clippy::unwrap_used, clippy::too_many_lines))]
 
 pub mod aid;
 pub mod gesture;

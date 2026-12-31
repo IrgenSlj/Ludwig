@@ -14,6 +14,7 @@
 //! The crate depends on nothing, so the pad's wasm links only the rows it binds.
 
 #![forbid(unsafe_code)]
+#![cfg_attr(not(test), warn(clippy::unwrap_used, clippy::too_many_lines))]
 
 pub mod display;
 pub mod life;

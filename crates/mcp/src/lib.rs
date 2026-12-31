@@ -16,6 +16,7 @@
 //! Stateless, the call is answered with the question, and the client calls again with the person's answer.
 
 #![forbid(unsafe_code)]
+#![cfg_attr(not(test), warn(clippy::unwrap_used, clippy::too_many_lines))]
 
 mod ask;
 pub mod http;

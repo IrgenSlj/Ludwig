@@ -10,6 +10,7 @@
 //! input or I/O error, 3 backend unavailable; those of `draft`: `draft::fail`.
 
 #![forbid(unsafe_code)]
+#![cfg_attr(not(test), warn(clippy::unwrap_used, clippy::too_many_lines))]
 
 mod draft;
 mod qualify;

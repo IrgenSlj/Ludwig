@@ -5,6 +5,7 @@
 //! where they are seen and picked from. A part that cannot be built says why in a [`Refusal`].
 
 #![forbid(unsafe_code)]
+#![cfg_attr(not(test), warn(clippy::unwrap_used, clippy::too_many_lines))]
 
 pub mod beside;
 mod build;

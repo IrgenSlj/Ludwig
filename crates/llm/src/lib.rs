@@ -4,6 +4,7 @@
 //! holding the whole [`Message`]. A failure is a `Done` too, never a panic. Nothing here knows a drawing.
 
 #![forbid(unsafe_code)]
+#![cfg_attr(not(test), warn(clippy::unwrap_used, clippy::too_many_lines))]
 
 mod assembler;
 mod chat;

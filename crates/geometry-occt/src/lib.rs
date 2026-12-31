@@ -6,6 +6,7 @@
 //! `cpp/` links OCCT located by `build.rs`.
 
 #![deny(unsafe_code)]
+#![cfg_attr(not(test), warn(clippy::unwrap_used, clippy::too_many_lines))]
 
 use ludwig_geometry::kernel::{KernelAdapter, KernelError};
 

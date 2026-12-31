@@ -17,7 +17,7 @@
 //! each tap and each window adds, nothing moves, and Enter goes on.
 
 use super::talk::{Talk, Where};
-use super::{Act, Cx, Dimensioner, Draft, Event, Outcome, Status, Tool, matcher, region, under, within};
+use super::{Act, Cx, Dimensioner, Draft, Event, Outcome, Point, Status, Tool, matcher, region, under, within};
 use crate::taps::{NEAR_PX, Pointer};
 use crate::{Dir2, Point2, Vec2};
 use ludwig_book::card::joined;
@@ -453,6 +453,111 @@ impl Select {
             .collect();
         Outcome { edits, said, ..self.show(cx) }
     }
+
+    /// A press takes hold of what is selected, of what lies under it, of a line of the grid, or begins a window or a loop.
+    fn press(&mut self, p: Point, cx: &mut Cx) -> Outcome {
+        let line = if !p.mods.shift { self.grasped(p.at, cx) } else { None };
+        let stays = |of: &OfGrid| p.mods.shift || line.as_ref().is_some_and(|l| l.in_all(of));
+        self.grid = self.grid.take().filter(stays);
+        // What is selected is dragged from as far as a hand reaches, anything else only from right under it, so a finger
+        // still draws a window between lines; a tap picks from as far as it reaches.
+        let named = self.name.is_some();
+        let held = !named && under(cx, p.at).iter().any(|id| self.selected.contains(id));
+        let ids = if named { Vec::new() } else { within(cx, p.at, NEAR_PX * cx.units_per_px) };
+        self.grip = match held {
+            true => {
+                Some(Grip::Move { from: p.at, to: p.at, moved: false, copy: p.mods.alt, added: vec![], along: vec![] })
+            }
+            false => match ids.first() {
+                Some(top) => {
+                    if !p.mods.shift {
+                        self.selected.clear();
+                    }
+                    let all = cx.active().map(|s| group::whole(s, std::slice::from_ref(top)));
+                    let mut added = all.unwrap_or_default();
+                    added.retain(|id| !self.selected.contains(id));
+                    self.selected.extend(added.iter().cloned());
+                    Some(Grip::Move { from: p.at, to: p.at, moved: false, copy: p.mods.alt, added, along: vec![] })
+                }
+                None if p.mods.shift => Some(Grip::Lasso(vec![p.at])),
+                None if let Some(of) = line => Some(Grip::Line { from: p.at, of }),
+                None => Some(Grip::Window(Window { from: p.at, to: p.at })),
+            },
+        };
+        self.show(cx)
+    }
+
+    /// What is held goes with the pointer.
+    fn carry(&mut self, p: Point, cx: &mut Cx) -> Outcome {
+        let slop = cx.pointer.slop_px() * cx.units_per_px;
+        match &mut self.grip {
+            Some(Grip::Move { from, to, moved, copy, along, .. }) => {
+                *to = if p.mods.shift { *from + held(p.at - *from) } else { p.at };
+                if !*moved && p.at.distance(*from) > slop {
+                    *moved = true;
+                    *along = region::along(cx, &self.selected);
+                    if !*copy {
+                        along.extend(cx.along(&self.selected, Vec2::ZERO).0);
+                        along.retain(|id| !self.selected.contains(id));
+                    }
+                }
+            }
+            Some(Grip::Lasso(path)) => path.push(p.at),
+            Some(Grip::Window(w)) => w.to = p.at,
+            Some(Grip::Line { from, .. }) if p.at.distance(*from) <= slop => {}
+            Some(Grip::Line { from, of }) => {
+                (self.drags, self.grid) = (Some(*from), Some(of.clone()));
+                (self.selected, self.stack, self.grip) = (Vec::new(), None, None);
+            }
+            None => return Outcome::default(),
+        }
+        self.show(cx)
+    }
+
+    /// What was carried stays there, a window or a loop picks, and what never moved was a tap.
+    fn let_go(&mut self, p: Point, cx: &mut Cx) -> Outcome {
+        let shift = p.mods.shift || self.gathers;
+        let was = self.gathers.then(|| self.selected.clone());
+        match self.grip.take() {
+            Some(Grip::Move { from, moved: true, copy, along, .. }) => {
+                let d = if shift { held(p.at - from) } else { p.at - from };
+                let moved = self.moves(d, copy, &along, cx);
+                self.stack = None;
+                return Outcome { edits: moved.edits, said: moved.said, ..self.show(cx) };
+            }
+            Some(Grip::Move { added, .. }) => {
+                if added.is_empty()
+                    && !shift
+                    && let Some(opened) = self.opens(p.at, cx)
+                {
+                    return opened;
+                }
+                // A tap: undo what the press assumed, then pick as a tap does.
+                self.selected.retain(|s| !added.contains(s));
+                self.tap(p.at, shift, cx);
+            }
+            Some(Grip::Line { .. }) => self.tap(p.at, shift, cx),
+            Some(Grip::Lasso(path)) => {
+                let ink = path.windows(2).map(|w| w[1].distance(w[0])).sum::<f64>();
+                if ink <= cx.pointer.slop_px() * cx.units_per_px {
+                    self.tap(p.at, shift, cx);
+                } else if let Some(sheet) = cx.book.sheet(cx.sheet) {
+                    self.pick(hit::lasso(cx.book, sheet, &path, Take::Touch), shift, cx);
+                }
+            }
+            Some(Grip::Window(w)) => {
+                let b = w.bounds();
+                if (b.max - b.min).x.max((b.max - b.min).y) <= cx.pointer.slop_px() * cx.units_per_px {
+                    self.tap(p.at, shift, cx);
+                } else if let Some(sheet) = cx.book.sheet(cx.sheet) {
+                    self.pick(w.items(cx.book, sheet), shift, cx);
+                }
+            }
+            None => {}
+        }
+        self.before.extend(was.filter(|was| *was != self.selected));
+        self.show(cx)
+    }
 }
 
 impl Tool for Select {
@@ -470,117 +575,9 @@ impl Tool for Select {
                 self.grip = Some(Grip::Window(Window { from: p.at, to: p.at }));
                 self.show(cx)
             }
-            Event::Begin { p, .. } => {
-                let line = if !p.mods.shift { self.grasped(p.at, cx) } else { None };
-                let stays = |of: &OfGrid| p.mods.shift || line.as_ref().is_some_and(|l| l.in_all(of));
-                self.grid = self.grid.take().filter(stays);
-                // What is selected is dragged from as far as a hand reaches, anything else only from right under it, so a finger
-                // still draws a window between lines; a tap picks from as far as it reaches.
-                let named = self.name.is_some();
-                let held = !named && under(cx, p.at).iter().any(|id| self.selected.contains(id));
-                let ids = if named { Vec::new() } else { within(cx, p.at, NEAR_PX * cx.units_per_px) };
-                self.grip = match held {
-                    true => Some(Grip::Move {
-                        from: p.at,
-                        to: p.at,
-                        moved: false,
-                        copy: p.mods.alt,
-                        added: vec![],
-                        along: vec![],
-                    }),
-                    false => match ids.first() {
-                        Some(top) => {
-                            if !p.mods.shift {
-                                self.selected.clear();
-                            }
-                            let all = cx.active().map(|s| group::whole(s, std::slice::from_ref(top)));
-                            let mut added = all.unwrap_or_default();
-                            added.retain(|id| !self.selected.contains(id));
-                            self.selected.extend(added.iter().cloned());
-                            Some(Grip::Move {
-                                from: p.at,
-                                to: p.at,
-                                moved: false,
-                                copy: p.mods.alt,
-                                added,
-                                along: vec![],
-                            })
-                        }
-                        None if p.mods.shift => Some(Grip::Lasso(vec![p.at])),
-                        None if let Some(of) = line => Some(Grip::Line { from: p.at, of }),
-                        None => Some(Grip::Window(Window { from: p.at, to: p.at })),
-                    },
-                };
-                self.show(cx)
-            }
-            Event::Move { p } => {
-                let slop = cx.pointer.slop_px() * cx.units_per_px;
-                match &mut self.grip {
-                    Some(Grip::Move { from, to, moved, copy, along, .. }) => {
-                        *to = if p.mods.shift { *from + held(p.at - *from) } else { p.at };
-                        if !*moved && p.at.distance(*from) > slop {
-                            *moved = true;
-                            *along = region::along(cx, &self.selected);
-                            if !*copy {
-                                along.extend(cx.along(&self.selected, Vec2::ZERO).0);
-                                along.retain(|id| !self.selected.contains(id));
-                            }
-                        }
-                    }
-                    Some(Grip::Lasso(path)) => path.push(p.at),
-                    Some(Grip::Window(w)) => w.to = p.at,
-                    Some(Grip::Line { from, .. }) if p.at.distance(*from) <= slop => {}
-                    Some(Grip::Line { from, of }) => {
-                        (self.drags, self.grid) = (Some(*from), Some(of.clone()));
-                        (self.selected, self.stack, self.grip) = (Vec::new(), None, None);
-                    }
-                    None => return Outcome::default(),
-                }
-                self.show(cx)
-            }
-            Event::End { p, .. } => {
-                let shift = p.mods.shift || self.gathers;
-                let was = self.gathers.then(|| self.selected.clone());
-                match self.grip.take() {
-                    Some(Grip::Move { from, moved: true, copy, along, .. }) => {
-                        let d = if shift { held(p.at - from) } else { p.at - from };
-                        let moved = self.moves(d, copy, &along, cx);
-                        self.stack = None;
-                        return Outcome { edits: moved.edits, said: moved.said, ..self.show(cx) };
-                    }
-                    Some(Grip::Move { added, .. }) => {
-                        if added.is_empty()
-                            && !shift
-                            && let Some(opened) = self.opens(p.at, cx)
-                        {
-                            return opened;
-                        }
-                        // A tap: undo what the press assumed, then pick as a tap does.
-                        self.selected.retain(|s| !added.contains(s));
-                        self.tap(p.at, shift, cx);
-                    }
-                    Some(Grip::Line { .. }) => self.tap(p.at, shift, cx),
-                    Some(Grip::Lasso(path)) => {
-                        let ink = path.windows(2).map(|w| w[1].distance(w[0])).sum::<f64>();
-                        if ink <= cx.pointer.slop_px() * cx.units_per_px {
-                            self.tap(p.at, shift, cx);
-                        } else if let Some(sheet) = cx.book.sheet(cx.sheet) {
-                            self.pick(hit::lasso(cx.book, sheet, &path, Take::Touch), shift, cx);
-                        }
-                    }
-                    Some(Grip::Window(w)) => {
-                        let b = w.bounds();
-                        if (b.max - b.min).x.max((b.max - b.min).y) <= cx.pointer.slop_px() * cx.units_per_px {
-                            self.tap(p.at, shift, cx);
-                        } else if let Some(sheet) = cx.book.sheet(cx.sheet) {
-                            self.pick(w.items(cx.book, sheet), shift, cx);
-                        }
-                    }
-                    None => {}
-                }
-                self.before.extend(was.filter(|was| *was != self.selected));
-                self.show(cx)
-            }
+            Event::Begin { p, .. } => self.press(p, cx),
+            Event::Move { p } => self.carry(p, cx),
+            Event::End { p, .. } => self.let_go(p, cx),
             Event::Cancel => {
                 self.grip = None;
                 self.show(cx)

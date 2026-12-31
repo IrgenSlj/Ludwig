@@ -22,6 +22,7 @@
 //! corner is stored, a face keeps its plane"). The arenas' indices stay inside this crate.
 
 #![forbid(unsafe_code)]
+#![cfg_attr(not(test), warn(clippy::unwrap_used, clippy::too_many_lines))]
 
 mod adapter;
 mod along;

@@ -312,8 +312,8 @@ fn corners(b: &Bounds) -> [DVec3; 8] {
 }
 
 fn enclosing(points: &[DVec3]) -> Bounds {
-    let lo = points.iter().copied().reduce(DVec3::min).unwrap();
-    let hi = points.iter().copied().reduce(DVec3::max).unwrap();
+    let lo = points.iter().copied().reduce(DVec3::min).expect("a box has corners");
+    let hi = points.iter().copied().reduce(DVec3::max).expect("a box has corners");
     Bounds { min: lo.to_array(), max: hi.to_array() }
 }
 

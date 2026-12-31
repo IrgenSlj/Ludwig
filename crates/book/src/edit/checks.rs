@@ -5,7 +5,7 @@ use super::{EditError, MAX_NOTE};
 use crate::Point2;
 use crate::family::{Family, Fit};
 use crate::hatch;
-use crate::model::{Body, Book, DimensionKind, Measure, Place, Sheet, View};
+use crate::model::{Body, Book, Dimension, DimensionKind, Measure, Place, Sheet, Stroke, View};
 use crate::pen::Size;
 use crate::placed;
 
@@ -69,28 +69,7 @@ pub(super) fn check_fit(block: &Sheet, family: Option<&Family>, fit: &Fit) -> Re
 
 pub(super) fn check_body(body: &Body, size: Size) -> Result<(), EditError> {
     match body {
-        Body::Stroke(s) => {
-            if s.stabilization.is_some_and(|percent| percent > 100) {
-                return Err(EditError::Invalid("stabilization is 0 to 100 percent"));
-            }
-            if s.samples.is_empty() {
-                return Err(EditError::Invalid("a stroke needs a sample"));
-            }
-            // Each place no earlier than the one before it.
-            let mut at = 0.0;
-            if !s.kept.iter().flatten().all(|&to| to.is_finite() && std::mem::replace(&mut at, to) <= to) {
-                return Err(EditError::Invalid("the stretches of a stroke follow each other along it"));
-            }
-            let ordered = s.turns.windows(2).all(|w| w[0].from <= w[1].from);
-            if !ordered || s.turns.last().is_some_and(|t| t.from as usize >= s.samples.len()) {
-                return Err(EditError::Invalid("the corners of a stroke follow each other along its samples"));
-            }
-            check_scale(s.scale)?;
-            let ok = s.samples.iter().all(|x| {
-                x.at.is_finite() && (0.0..=1.0).contains(&x.pressure) && x.tilt_deg.is_finite() && x.t_ms.is_finite()
-            });
-            if ok { Ok(()) } else { Err(EditError::Invalid("samples must be finite, pressure within 0..=1")) }
-        }
+        Body::Stroke(s) => check_stroke(s),
         Body::Line(l) => {
             check_scale(l.scale)?;
             let least = if l.closed { 3 } else { 2 };
@@ -124,38 +103,7 @@ pub(super) fn check_body(body: &Body, size: Size) -> Result<(), EditError> {
             }
             Ok(())
         }
-        Body::Dimension(d) => {
-            check_scale(d.scale)?;
-            let level = matches!(d.kind, DimensionKind::Level(_));
-            let apart = d.a != d.b || level;
-            let ok = d.a.is_finite() && d.b.is_finite() && apart && d.em.is_finite() && d.em > 0.0;
-            let third = d.c.is_some() == d.kind.three() && d.c.is_none_or(|c| c.is_finite() && c != d.a);
-            let along = match d.kind {
-                DimensionKind::Linear(v) | DimensionKind::Level(v) => v.is_finite() && (v.length() - 1.0).abs() <= 1e-9,
-                _ => true,
-            };
-            let measures = match d.measure() {
-                Measure::Length(x) | Measure::Angle(x) => x > 0.0,
-                Measure::Height(x) => x.is_finite() && d.at.is_some(),
-            };
-            let kept = d.on.iter().flatten().all(|on| !on.curves().is_empty()) && (d.c.is_some() || d.on[2].is_none());
-            if ok
-                && third
-                && along
-                && measures
-                && kept
-                && d.at.is_none_or(|p| p.is_finite())
-                && d.text.len() <= MAX_NOTE
-            {
-                Ok(())
-            } else {
-                Err(EditError::Invalid(
-                    "a dimension's points must be finite and apart along it, a third only for an angle or an arc \
-                     length, each kept on a curve if kept at all, its direction a unit vector, its size positive, its \
-                     number at most 4000 bytes; a level mark has a place to stand",
-                ))
-            }
-        }
+        Body::Dimension(d) => check_dimension(d),
         Body::View(v) => match v.within {
             Some(r) if !r.is_open() || v.copy => Err(EditError::Invalid(NO_PART)),
             _ if !v.copy && !v.fit.is_drawn() => Err(EditError::Invalid(NO_TYPE)),
@@ -170,5 +118,55 @@ pub(super) fn check_body(body: &Body, size: Size) -> Result<(), EditError> {
                 Err(EditError::Invalid("an image is named by 64 lower-case hex digits, each side 1 to 16384 pixels"))
             }
         }
+    }
+}
+
+fn check_stroke(s: &Stroke) -> Result<(), EditError> {
+    if s.stabilization.is_some_and(|percent| percent > 100) {
+        return Err(EditError::Invalid("stabilization is 0 to 100 percent"));
+    }
+    if s.samples.is_empty() {
+        return Err(EditError::Invalid("a stroke needs a sample"));
+    }
+    // Each place no earlier than the one before it.
+    let mut at = 0.0;
+    if !s.kept.iter().flatten().all(|&to| to.is_finite() && std::mem::replace(&mut at, to) <= to) {
+        return Err(EditError::Invalid("the stretches of a stroke follow each other along it"));
+    }
+    let ordered = s.turns.windows(2).all(|w| w[0].from <= w[1].from);
+    if !ordered || s.turns.last().is_some_and(|t| t.from as usize >= s.samples.len()) {
+        return Err(EditError::Invalid("the corners of a stroke follow each other along its samples"));
+    }
+    check_scale(s.scale)?;
+    let ok = s
+        .samples
+        .iter()
+        .all(|x| x.at.is_finite() && (0.0..=1.0).contains(&x.pressure) && x.tilt_deg.is_finite() && x.t_ms.is_finite());
+    if ok { Ok(()) } else { Err(EditError::Invalid("samples must be finite, pressure within 0..=1")) }
+}
+
+fn check_dimension(d: &Dimension) -> Result<(), EditError> {
+    check_scale(d.scale)?;
+    let level = matches!(d.kind, DimensionKind::Level(_));
+    let apart = d.a != d.b || level;
+    let ok = d.a.is_finite() && d.b.is_finite() && apart && d.em.is_finite() && d.em > 0.0;
+    let third = d.c.is_some() == d.kind.three() && d.c.is_none_or(|c| c.is_finite() && c != d.a);
+    let along = match d.kind {
+        DimensionKind::Linear(v) | DimensionKind::Level(v) => v.is_finite() && (v.length() - 1.0).abs() <= 1e-9,
+        _ => true,
+    };
+    let measures = match d.measure() {
+        Measure::Length(x) | Measure::Angle(x) => x > 0.0,
+        Measure::Height(x) => x.is_finite() && d.at.is_some(),
+    };
+    let kept = d.on.iter().flatten().all(|on| !on.curves().is_empty()) && (d.c.is_some() || d.on[2].is_none());
+    if ok && third && along && measures && kept && d.at.is_none_or(|p| p.is_finite()) && d.text.len() <= MAX_NOTE {
+        Ok(())
+    } else {
+        Err(EditError::Invalid(
+            "a dimension's points must be finite and apart along it, a third only for an angle or an arc \
+             length, each kept on a curve if kept at all, its direction a unit vector, its size positive, its \
+             number at most 4000 bytes; a level mark has a place to stand",
+        ))
     }
 }

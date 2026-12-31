@@ -4,5 +4,7 @@
 //! The picture is worked out from the strokes, in their order, and never kept: a document holds the strokes. So it has to come out
 //! the same everywhere, and it does: whole numbers, and of the others only plus, minus, times, divided by and the square root.
 
+#![cfg_attr(not(test), warn(clippy::unwrap_used, clippy::too_many_lines))]
+
 pub mod stick;
 pub mod surface;

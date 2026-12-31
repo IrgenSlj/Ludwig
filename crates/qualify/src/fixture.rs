@@ -379,6 +379,79 @@ fn unit(field: &str, symbol: &str) -> Result<LengthUnit, FixtureError> {
     LengthUnit::from_symbol(symbol).ok_or_else(|| FixtureError(format!("{field}: unknown unit {symbol:?}")))
 }
 
+/// The part's outline and opening, and where it stands: in rows and columns, unturned.
+fn part(p: &PartDto, o: &OccurrencesDto) -> Result<PartInput, FixtureError> {
+    if o.count != o.columns * o.rows {
+        return err(format!("occurrences.count {} != columns {} × rows {}", o.count, o.columns, o.rows));
+    }
+    let pitch = [expected_value("pitch_mm.x", o.pitch_mm[0])?, expected_value("pitch_mm.y", o.pitch_mm[1])?];
+    let identity = [DVec3::X, DVec3::Y, DVec3::Z];
+    let occurrences = (0..o.rows)
+        .flat_map(|r| (0..o.columns).map(move |c| (c, r)))
+        .map(|(c, r)| (identity, DVec3::new(c as f64 * pitch[0], r as f64 * pitch[1], 0.0)))
+        .collect();
+
+    Ok(PartInput {
+        outer: segments(&p.outer)?,
+        base_z_mm: p.base_z_mm,
+        depth_mm: p.depth_mm,
+        opening_min: v2(p.opening.min),
+        opening_max: v2(p.opening.max),
+        cutter_z_mm: (p.cutter_z_mm[0], p.cutter_z_mm[1]),
+        occurrences,
+    })
+}
+
+/// The stated results; those of the profile must agree with the profile they describe.
+fn expected(e: &ExpectedDto, budget: &AcceptanceBudget, initial: &PartState) -> Result<Expected, FixtureError> {
+    let bbox = Bounds { min: e.bbox_mm.min, max: e.bbox_mm.max };
+    if bbox.min.iter().chain(&bbox.max).any(|v| !v.is_finite()) || (0..3).any(|i| bbox.max[i] <= bbox.min[i]) {
+        return err("expected.bbox_mm must be finite with max > min");
+    }
+    let expected = Expected {
+        outer_area_mm2: expected_value("outer_area_mm2", e.outer_area_mm2)?,
+        net_area_mm2: expected_value("net_area_mm2", e.net_area_mm2)?,
+        volume_mm3: expected_value("volume_mm3", e.volume_mm3)?,
+        bbox,
+        edited_net_area_mm2: expected_value("edited_net_area_mm2", e.edited_net_area_mm2)?,
+        edited_volume_mm3: expected_value("edited_volume_mm3", e.edited_volume_mm3)?,
+    };
+    // The stated oracle must agree with the profile it describes.
+    let oracle = budget.compare(Quantity::Area, expected.outer_area_mm2, initial.outer.area());
+    if !oracle.pass {
+        return err(format!(
+            "expected.outer_area_mm2 {} disagrees with the profile area {} beyond budget",
+            expected.outer_area_mm2, oracle.measured
+        ));
+    }
+    let net = initial.outer.area() - initial.opening.area();
+    let stated = budget.compare(Quantity::Area, expected.net_area_mm2, net);
+    if !stated.pass {
+        return err(format!("expected.net_area_mm2 {} disagrees with the profiles ({net})", expected.net_area_mm2));
+    }
+    Ok(expected)
+}
+
+fn georef(g: &GeorefDto) -> Result<GeorefSpec, FixtureError> {
+    let conversion = MapConversion::new(
+        g.crs.clone(),
+        unit("georef.local_unit", &g.local_unit)?,
+        unit("georef.map_unit", &g.map_unit)?,
+        g.eastings,
+        g.northings,
+        g.orthogonal_height,
+        g.x_axis_abscissa,
+        g.x_axis_ordinate,
+        g.scale,
+    )
+    .map_err(|e| FixtureError(format!("georef: {e}")))?;
+    Ok(GeorefSpec {
+        conversion,
+        local_point_mm: DVec3::from_array(g.local_point_mm),
+        expected_map: DVec3::from_array(g.expected_map),
+    })
+}
+
 impl FixtureDto {
     fn validate(self) -> Result<Fixture, FixtureError> {
         if self.schema != SCHEMA {
@@ -398,56 +471,9 @@ impl FixtureDto {
             )?,
         };
 
-        let o = &self.occurrences;
-        if o.count != o.columns * o.rows {
-            return err(format!("occurrences.count {} != columns {} × rows {}", o.count, o.columns, o.rows));
-        }
-        let pitch = [expected_value("pitch_mm.x", o.pitch_mm[0])?, expected_value("pitch_mm.y", o.pitch_mm[1])?];
-        let identity = [DVec3::X, DVec3::Y, DVec3::Z];
-        let occurrences = (0..o.rows)
-            .flat_map(|r| (0..o.columns).map(move |c| (c, r)))
-            .map(|(c, r)| (identity, DVec3::new(c as f64 * pitch[0], r as f64 * pitch[1], 0.0)))
-            .collect();
-
-        let p = &self.part;
-        let input = PartInput {
-            outer: segments(&p.outer)?,
-            base_z_mm: p.base_z_mm,
-            depth_mm: p.depth_mm,
-            opening_min: v2(p.opening.min),
-            opening_max: v2(p.opening.max),
-            cutter_z_mm: (p.cutter_z_mm[0], p.cutter_z_mm[1]),
-            occurrences,
-        };
+        let input = part(&self.part, &self.occurrences)?;
         let initial = PartState::build(input, &policy).map_err(|e| FixtureError(format!("part: {e}")))?;
-
-        let e = &self.expected;
-        let bbox = Bounds { min: e.bbox_mm.min, max: e.bbox_mm.max };
-        if bbox.min.iter().chain(&bbox.max).any(|v| !v.is_finite()) || (0..3).any(|i| bbox.max[i] <= bbox.min[i]) {
-            return err("expected.bbox_mm must be finite with max > min");
-        }
-        let expected = Expected {
-            outer_area_mm2: expected_value("outer_area_mm2", e.outer_area_mm2)?,
-            net_area_mm2: expected_value("net_area_mm2", e.net_area_mm2)?,
-            volume_mm3: expected_value("volume_mm3", e.volume_mm3)?,
-            bbox,
-            edited_net_area_mm2: expected_value("edited_net_area_mm2", e.edited_net_area_mm2)?,
-            edited_volume_mm3: expected_value("edited_volume_mm3", e.edited_volume_mm3)?,
-        };
-        // The stated oracle must agree with the profile it describes.
-        let oracle = budget.compare(Quantity::Area, expected.outer_area_mm2, initial.outer.area());
-        if !oracle.pass {
-            return err(format!(
-                "expected.outer_area_mm2 {} disagrees with the profile area {} beyond budget",
-                expected.outer_area_mm2, oracle.measured
-            ));
-        }
-        let net = initial.outer.area() - initial.opening.area();
-        let stated = budget.compare(Quantity::Area, expected.net_area_mm2, net);
-        if !stated.pass {
-            return err(format!("expected.net_area_mm2 {} disagrees with the profiles ({net})", expected.net_area_mm2));
-        }
-
+        let expected = expected(&self.expected, &budget, &initial)?;
         let s = &self.section;
         let section = SectionSpec {
             z_mm: s.z_mm,
@@ -465,25 +491,7 @@ impl FixtureDto {
         let step_write_units =
             x.write_units.iter().map(|u| unit("exchange.write_units", u)).collect::<Result<Vec<_>, _>>()?;
 
-        let g = &self.georef;
-        let conversion = MapConversion::new(
-            g.crs.clone(),
-            unit("georef.local_unit", &g.local_unit)?,
-            unit("georef.map_unit", &g.map_unit)?,
-            g.eastings,
-            g.northings,
-            g.orthogonal_height,
-            g.x_axis_abscissa,
-            g.x_axis_ordinate,
-            g.scale,
-        )
-        .map_err(|e| FixtureError(format!("georef: {e}")))?;
-        let georef = GeorefSpec {
-            conversion,
-            local_point_mm: DVec3::from_array(g.local_point_mm),
-            expected_map: DVec3::from_array(g.expected_map),
-        };
-
+        let georef = georef(&self.georef)?;
         if self.counts.failure_cases != self.failure_cases.len() || self.counts.valid_cases != self.valid_cases.len() {
             return err(format!(
                 "counts say {} failure and {} valid cases, fixture has {} and {}",

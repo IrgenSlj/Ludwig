@@ -24,3 +24,12 @@
 - **The browsers come last and alone,** as they measure times.
 - **Rejected:** running only the tests of the crates that changed (the whole native run is 20 s, and a missed neighbour costs a round);
   the wasm tests on CI alone (a difference found after the push costs more than the minute here).
+
+## Two lints hold the code's own rules (V403, 2026-12-31)
+
+- **Chosen:** each crate's root refuses, outside tests, an `unwrap()` and a function over 100 lines. A value that is always there says why
+  with `expect("…")`. A function that reads better whole, such as one table of verbs, says so beside it with
+  `#[expect(clippy::too_many_lines, reason = "…")]`, which the compiler refuses again once the function is short.
+- **Every edit is named** where a person is asked: `summary/edits.rs` for the line they read, `weight.rs` for whether they are asked at all. No
+  `_ =>` there, so a new kind of edit does not build until both know it. A removed material went by unasked until then.
+- **Rejected:** the lints for the whole workspace: the test programs in `tests/` would be held to them too, where an `unwrap()` is the check.

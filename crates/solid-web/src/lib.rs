@@ -7,6 +7,8 @@
 //!
 //! Build: `cargo build -p ludwig-solid-web --target wasm32-unknown-unknown --profile wasm`.
 
+#![cfg_attr(not(test), warn(clippy::unwrap_used, clippy::too_many_lines))]
+
 mod camera;
 mod host;
 mod walk;

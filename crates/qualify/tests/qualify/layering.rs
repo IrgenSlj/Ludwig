@@ -115,6 +115,21 @@ fn a_library_that_skips_its_unit_tests_has_none() {
     assert!(skipped > 0, "no library skips its unit tests: this test can go");
 }
 
+/// Outside tests an `unwrap()` is refused, since it says nothing of why it holds, and a function over 100 lines stands only
+/// with its reason beside it (V403). Tests may do both, so the line is each crate's own and not the workspace's.
+#[test]
+fn every_crate_has_the_two_lints_for_its_own_code() {
+    let (crates, _) = metadata();
+    for entry in std::fs::read_dir(&crates).unwrap() {
+        let source = entry.unwrap().path().join("src");
+        for root in ["lib.rs", "main.rs"].map(|f| source.join(f)).iter().filter(|f| f.is_file()) {
+            let text = std::fs::read_to_string(root).unwrap();
+            let line = "#![cfg_attr(not(test), warn(clippy::unwrap_used, clippy::too_many_lines))]";
+            assert!(text.contains(line), "{root:?} begins without {line}");
+        }
+    }
+}
+
 #[test]
 fn workspace_crates_depend_only_downward() {
     // Cargo reports original package names even for renamed, optional and target-specific dependencies.

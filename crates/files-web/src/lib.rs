@@ -8,6 +8,8 @@
 //!
 //! Build: `cargo build -p ludwig-files-web --target wasm32-unknown-unknown --profile wasm`.
 
+#![cfg_attr(not(test), warn(clippy::unwrap_used, clippy::too_many_lines))]
+
 pub mod file;
 mod read;
 mod write;

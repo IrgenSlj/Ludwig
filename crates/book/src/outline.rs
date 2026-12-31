@@ -480,15 +480,7 @@ pub fn outline(nodes: &[Node]) -> Vec<Point2> {
 mod tests {
     use super::*;
 
-    fn line(n: usize, pressure: Pressure) -> Stroke {
-        let samples = (0..n)
-            .map(|i| Sample {
-                at: Point2::new(i as f64 * 4.0, 0.0),
-                pressure: 0.5,
-                tilt_deg: 0.0,
-                t_ms: i as f64 * 8.0,
-            })
-            .collect();
+    fn drawn(pressure: Pressure, samples: Vec<Sample>) -> Stroke {
         Stroke {
             pressure,
             scale: 1.0,
@@ -499,6 +491,18 @@ mod tests {
             stabilization: None,
             kept: Vec::new(),
         }
+    }
+
+    fn line(n: usize, pressure: Pressure) -> Stroke {
+        let samples = (0..n)
+            .map(|i| Sample {
+                at: Point2::new(i as f64 * 4.0, 0.0),
+                pressure: 0.5,
+                tilt_deg: 0.0,
+                t_ms: i as f64 * 8.0,
+            })
+            .collect();
+        drawn(pressure, samples)
     }
 
     #[test]
@@ -605,16 +609,7 @@ mod tests {
                 }
             })
             .collect();
-        Stroke {
-            pressure,
-            scale: 1.0,
-            samples,
-            guide: Default::default(),
-            turns: Vec::new(),
-            edge_ink: None,
-            stabilization: None,
-            kept: Vec::new(),
-        }
+        drawn(pressure, samples)
     }
 
     /// The farthest a node of `a` lies off the centreline `b`, and how far its radius is from `b`'s there.

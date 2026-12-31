@@ -239,6 +239,11 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     if in_order {
         def.name_anew();
     }
+    set(cx, grid, def, alone)
+}
+
+/// The grid as it is to be, with what goes along with its lines; every other grid binds alike.
+fn set(cx: &mut Cx, grid: Option<&Grid>, def: GridDef, alone: bool) -> Result<Vec<Edit>, String> {
     match grid {
         Some(grid) => {
             let others = cx.book.live_grids().filter(|g| g.meta.id != grid.meta.id && g.def.binds != def.binds);

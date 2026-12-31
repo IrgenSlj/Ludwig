@@ -5,6 +5,8 @@
 //! [`refs::Ref`], and a program builds the same items from a typed list of them with no picks ([`refs::lines`],
 //! [`refs::polyline`]), or calls the row with the list as JSON ([`call`]).
 
+#![cfg_attr(not(test), warn(clippy::unwrap_used, clippy::too_many_lines))]
+
 mod arc;
 mod arguments;
 mod array;

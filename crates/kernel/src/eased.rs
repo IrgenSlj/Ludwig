@@ -532,25 +532,30 @@ impl Making<'_> {
         }
         for (v, corner) in corners {
             let Corner::Ball(at, convex) = *corner else { continue };
-            let out = body.coedges.iter().filter(|c| c.from == *v);
-            let mut pairs: Vec<[usize; 2]> =
-                out.map(|c| [body.coedges[c.twin].face, c.face].map(|f| self.place(*v, f))).collect();
-            let mut steps = vec![];
-            let mut from = pairs[0][0];
-            while let Some(i) = pairs.iter().position(|p| p[0] == from) {
-                let [a, b] = pairs.swap_remove(i);
-                steps.push(Step { from: a, arc: self.across(a, b, at) });
-                from = b;
-            }
-            let way = |v: usize| Dir3::new(self.vertices[v].at - at);
-            let (up, out) = (way(steps[0].from), way(steps[1].from));
-            let radius = self.vertices[steps[0].from].at.distance(at);
-            let meridian = Meridian::Arc { circle: Circle2 { center: Point2::ORIGIN, radius }, ccw: convex };
-            let axis = Frame::new(at, up.ok_or(Uneased::Size)?, out);
-            faces.push(DraftFace { surface: Surface::Turned(Turned { axis, meridian }), loops: vec![steps] });
+            faces.push(self.ball(*v, at, convex)?);
             sources.push(From::Corner(*v));
         }
         self.sound(faces, sources)
+    }
+
+    /// The piece of a ball at a corner where three rounded edges meet.
+    fn ball(&mut self, v: usize, at: Point3, convex: bool) -> Result<DraftFace, Uneased> {
+        let out = self.body.coedges.iter().filter(|c| c.from == v);
+        let mut pairs: Vec<[usize; 2]> =
+            out.map(|c| [self.body.coedges[c.twin].face, c.face].map(|f| self.place(v, f))).collect();
+        let mut steps = vec![];
+        let mut from = pairs[0][0];
+        while let Some(i) = pairs.iter().position(|p| p[0] == from) {
+            let [a, b] = pairs.swap_remove(i);
+            steps.push(Step { from: a, arc: self.across(a, b, at) });
+            from = b;
+        }
+        let way = |v: usize| Dir3::new(self.vertices[v].at - at);
+        let (up, out) = (way(steps[0].from), way(steps[1].from));
+        let radius = self.vertices[steps[0].from].at.distance(at);
+        let meridian = Meridian::Arc { circle: Circle2 { center: Point2::ORIGIN, radius }, ccw: convex };
+        let axis = Frame::new(at, up.ok_or(Uneased::Size)?, out);
+        Ok(DraftFace { surface: Surface::Turned(Turned { axis, meridian }), loops: vec![steps] })
     }
 
     /// Drops the vertices nobody uses, gives each the tolerance it needs, and has the body checked.

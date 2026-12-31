@@ -117,53 +117,68 @@ struct Reached<'a> {
     carry: Option<Place>,
 }
 
+/// What a batch changed that dimensions follow.
+struct Batch<'a> {
+    /// The sheets whose scale it changed.
+    rescaled: Vec<&'a str>,
+    /// The dimensions it changed itself, each with its sheet, in order.
+    laid: Vec<(&'a str, &'a str)>,
+    /// The views it changed, each with its sheet, as they lay before.
+    views: Vec<(&'a str, &'a Item)>,
+    /// The blocks whose copies may show other edges in other places: their values changed, or what they are measured on.
+    refitted: Vec<&'a str>,
+    moves: Moves<'a>,
+}
+
+impl<'a> Batch<'a> {
+    fn of(done: &'a [Change], handed: &'a [(usize, Vec<Went>)]) -> Self {
+        let (mut rescaled, mut laid, mut views, mut moved) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        let mut refitted: Vec<&str> = Vec::new();
+        let mut declared = handed.iter().peekable();
+        for (at, c) in done.iter().enumerate() {
+            let handed = declared.next_if(|(i, _)| *i == at).map_or(&[][..], |(_, spans)| spans);
+            match (&c.before, &c.after) {
+                (before, State::Item(sheet, item)) => {
+                    if matches!(item.body, Body::Dimension(_)) {
+                        laid.push((sheet.0.as_str(), item.meta.id.as_str()));
+                    }
+                    let Some(State::Item(_, b)) = before else { continue };
+                    if matches!(b.body, Body::View(_)) {
+                        views.push((sheet.0.as_str(), b));
+                    }
+                    if matches!(b.body, Body::Path(_) | Body::Construction(_))
+                        && (b.body != item.body || b.place != item.place || item.meta.deleted || !handed.is_empty())
+                    {
+                        refitted.push(&sheet.0);
+                        moved.push(Moved {
+                            sheet: &sheet.0,
+                            item: &item.meta.id,
+                            at,
+                            was: &b.body,
+                            now: (!item.meta.deleted).then_some(&item.body),
+                            handed,
+                        });
+                    }
+                }
+                (Some(State::Head(was)), State::Head(head)) => {
+                    if was.anchor != head.anchor {
+                        rescaled.push(head.meta.id.as_str());
+                    }
+                    if was.family != head.family {
+                        refitted.push(&head.meta.id);
+                    }
+                }
+                _ => {}
+            }
+        }
+        sort_by(&mut laid, |a, b| a.cmp(b));
+        Self { rescaled, laid, views, refitted, moves: Moves::new(moved) }
+    }
+}
+
 /// The changes that follow from `done`, against the book as `done` left it.
 pub(super) fn follow(book: &Book, done: &[Change], handed: &[(usize, Vec<Went>)], stamp: Stamp) -> Vec<Change> {
-    // The sheets whose scale the batch changed, the dimensions it changed itself, the views it changed with
-    // where each lay before, and the paths it changed.
-    let (mut rescaled, mut laid, mut views, mut moved) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-    // The blocks whose copies may show other edges in other places: their values changed, or what they are measured on.
-    let mut refitted: Vec<&str> = Vec::new();
-    let mut declared = handed.iter().peekable();
-    for (at, c) in done.iter().enumerate() {
-        let handed = declared.next_if(|(i, _)| *i == at).map_or(&[][..], |(_, spans)| spans);
-        match (&c.before, &c.after) {
-            (before, State::Item(sheet, item)) => {
-                if matches!(item.body, Body::Dimension(_)) {
-                    laid.push((sheet.0.as_str(), item.meta.id.as_str()));
-                }
-                let Some(State::Item(_, b)) = before else { continue };
-                if matches!(b.body, Body::View(_)) {
-                    views.push((sheet.0.as_str(), b));
-                }
-                if matches!(b.body, Body::Path(_) | Body::Construction(_))
-                    && (b.body != item.body || b.place != item.place || item.meta.deleted || !handed.is_empty())
-                {
-                    refitted.push(&sheet.0);
-                    moved.push(Moved {
-                        sheet: &sheet.0,
-                        item: &item.meta.id,
-                        at,
-                        was: &b.body,
-                        now: (!item.meta.deleted).then_some(&item.body),
-                        handed,
-                    });
-                }
-            }
-            (Some(State::Head(was)), State::Head(head)) => {
-                if was.anchor != head.anchor {
-                    rescaled.push(head.meta.id.as_str());
-                }
-                if was.family != head.family {
-                    refitted.push(&head.meta.id);
-                }
-            }
-            _ => {}
-        }
-    }
-    let moves = Moves::new(moved);
-    sort_by(&mut laid, |a, b| a.cmp(b));
-
+    let Batch { rescaled, laid, views, refitted, moves } = Batch::of(done, handed);
     let mut out = Vec::new();
     for sheet in &book.sheets {
         let id = sheet.head.meta.id.as_str();

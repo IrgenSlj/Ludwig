@@ -4,6 +4,7 @@
 //! except backend selection in the `ludwig` binary.
 
 #![forbid(unsafe_code)]
+#![cfg_attr(not(test), warn(clippy::unwrap_used, clippy::too_many_lines))]
 
 pub mod fixture;
 pub mod part;

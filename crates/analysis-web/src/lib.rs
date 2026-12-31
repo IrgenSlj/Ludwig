@@ -7,6 +7,8 @@
 //!
 //! Build: `cargo build -p ludwig-analysis-web --target wasm32-unknown-unknown --profile wasm`.
 
+#![cfg_attr(not(test), warn(clippy::unwrap_used, clippy::too_many_lines))]
+
 use ludwig_plane::{offset, shapes};
 use std::cell::RefCell;
 

@@ -9,6 +9,8 @@
 //! `modules.ask` and `modules.take`: the page passes a question about regions to `ludwig-analysis-web`, and one
 //! for the sections of the book to `ludwig-solid-web`.
 
+#![cfg_attr(not(test), warn(clippy::unwrap_used, clippy::too_many_lines))]
+
 use std::cell::RefCell;
 
 use ludwig_sketchbook::pad::Config;
