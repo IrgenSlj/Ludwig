@@ -100,8 +100,7 @@ export class Solids {
     this.told = '[]'; // the colours of elements that are told
     this.canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
     this.canvas.addEventListener('webglcontextrestored', () => {
-      this.settle.drop();
-      this.settle = new Settle(this);
+      this.settle.lost();
       this.brush.start();
       this.changed();
     });

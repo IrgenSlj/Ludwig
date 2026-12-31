@@ -174,6 +174,13 @@ pub extern "C" fn solid_stand() -> u32 {
     put(HOST.with(|h| h.borrow().stand()))
 }
 
+/// What is seen from spot `k` of `of` of the sky ([`Host::sky`]); its length.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn solid_sky(k: u32, of: u32) -> u32 {
+    put(HOST.with(|h| h.borrow().sky(k, of)))
+}
+
 /// Where the view looks from, for a sheet to lie over it ([`Host::frame`]); its length.
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]

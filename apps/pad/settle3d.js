@@ -1,20 +1,23 @@
 // A view of 3D with a light grows finer while it stands (4.11): the same picture is painted again and again, each time moved by a share of a px
-// and lit from another spot of the sun's disc, and all of them are added up in whole numbers. So edges and the ends of shadows grow smooth, the
-// same view twice is the same to the bit, and after the last pass nothing runs. Any change of what is shown drops it.
+// and lit from another spot of the sun's disc and of the sky, and all of them are added up in whole numbers. So edges and the ends of shadows grow
+// smooth, a corner is darker than what lies open, the same view twice is the same to the bit, and after the last pass nothing runs. Any change of
+// what is shown drops it.
 
-import { FOOT, LIGHT, MODEL, REST, TAIL, UP, WINDOW } from './brush3d.js';
+import { FOOT, LIGHT, leaned, MODEL, REST, SPOTS, TAIL, WINDOW } from './brush3d.js';
 import { LOOK } from './batch3d.js';
 
 /** Pictures that are added up; 8 bits each, so their sum stays within 16. */
 export const PASSES = 64;
 /** As many until it stands for the picture there was. */
 const OVER = 32;
-/** So long nothing changes before the first, ms: a hand that moves the view has the graphics for itself. */
+/** So long nothing changes and no hand moves before a pass, ms: whoever draws or moves the view has the computer for themselves. */
 const QUIET = 200;
 /** How far the edge of the sun's disc stands from its middle, as a tangent. */
 const DISC = 0.00465;
 /** A turn that never comes back to the same place, radians. */
 const GOLDEN = 2.399963229728653;
+/** The spots of the sky in all, and how many further from one to the next: no part of it comes late. */
+const [SKY, FURTHER] = [PASSES * SPOTS, 75];
 
 const ADDS = `#version 300 es
 precision highp float;
@@ -54,7 +57,7 @@ function leaning([east, north], [a, b]) {
   const side = flat ? [-north / flat, east / flat, 0] : [1, 0, 0];
   const up = [way[1] * side[2] - way[2] * side[1], way[2] * side[0] - way[0] * side[2], way[0] * side[1] - way[1] * side[0]];
   const [x, y, z] = way.map((n, i) => n + DISC * (a * side[i] + b * up[i]));
-  return z > 0 ? [x / z, y / z] : [east, north];
+  return z > 0 && long < 1e6 ? [x / z, y / z] : [east, north]; // a light that goes along the ground has no end there
 }
 
 /** What a view is painted with (`Host::looks`), all of it moved by `x` and `y` of the clip space, in the light of a spot of the disc. */
@@ -75,12 +78,8 @@ export function nudged(looks, x, y, disc) {
   };
   for (let place = 0; place < end - TAIL; place += LOOK) {
     move(place);
-    const foot = place + FOOT;
-    for (let c = foot; c < foot + 16; c += 4) {
-      const high = now[c + 2] / UP;
-      for (const i of [0, 1, 3]) now[c + i] -= (model[i] * by[0] + model[4 + i] * by[1]) * high;
-    }
-    move(foot);
+    leaned(now, model, by, place);
+    move(place + FOOT);
   }
   for (let c = end - TAIL; c < end - TAIL + 12; c += 3) {
     now[c] += x;
@@ -93,7 +92,7 @@ export function nudged(looks, x, y, disc) {
   const way = [-to[0], -to[1], -1];
   const along = (row) => way.reduce((sum, n, axis) => sum + n * [0, 1, 2, 3].reduce((all, i) => all + falls[i * 4 + row] * model[axis * 4 + i], 0), 0);
   const deep = along(2);
-  const push = [along(0) / deep, along(1) / deep];
+  const push = [along(0) / deep, along(1) / deep].map((n) => (Number.isFinite(n) ? n : 0));
   for (let c = 0; c < 16; c += 4) for (const i of [0, 1]) falls[c + i] = (falls[c + i] - push[i] * falls[c + 2]) / (1 + Math.abs(push[i]));
   return now;
 }
@@ -105,6 +104,14 @@ export class Settle {
     this.view = null; // the one they are of
     this.waits = this.due = 0;
     this.held = null; // what they are painted into, while the view stands
+    this.hand = -QUIET; // when one last moved or pressed
+    for (const kind of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventListener(kind, () => (this.hand = performance.now()), { capture: true, passive: true });
+  }
+
+  /** The graphics were lost, and all that was made with them. */
+  lost() {
+    this.drop();
+    this.adds = this.shows = null;
   }
 
   /** What is shown changed: the sum is of something else. It begins again once all is quiet, where there is a light. */
@@ -136,6 +143,7 @@ export class Settle {
       this.due = 0;
       const { solids } = this;
       if (!solids.views.includes(v) || solids.gl.isContextLost()) return this.drop();
+      if (performance.now() - this.hand < QUIET) return void (this.waits = setTimeout(() => this.next(v), QUIET));
       this.pass(v);
       solids.paint();
       if (this.count < PASSES) this.next(v);
@@ -174,9 +182,14 @@ export class Settle {
     this.view = v;
     const { sums, pass } = this.held;
     const { px, disc } = spot(this.count);
+    solids.x.solid_look(v.n);
+    const sky = Array.from({ length: SPOTS }, (_, i) => {
+      const seen = new Float32Array(solids.bytes(solids.x.solid_sky(((this.count * SPOTS + i) * FURTHER) % SKY, SKY)).slice().buffer);
+      return { way: seen.subarray(0, 3), falls: seen.subarray(3) };
+    });
     gl.bindFramebuffer(gl.FRAMEBUFFER, pass.frame);
     brush.clear();
-    brush.view({ ...v, looks: nudged(v.looks, (2 * px[0]) / width, (2 * px[1]) / height, disc) }, solids, undefined, { frame: pass.frame, lies: [0, 0, width, height] });
+    brush.view({ ...v, looks: nudged(v.looks, (2 * px[0]) / width, (2 * px[1]) / height, disc) }, solids, undefined, { frame: pass.frame, lies: [0, 0, width, height], sky });
     const [before, after] = this.count % 2 ? [sums[1], sums[0]] : sums;
     gl.disable(gl.SCISSOR_TEST);
     gl.disable(gl.DEPTH_TEST);

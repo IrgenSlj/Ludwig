@@ -15,6 +15,8 @@
 
 mod light;
 
+pub use light::spot;
+
 use self::light::leans;
 use ludwig_book::eye::{LENS, LENSES, STEEPEST, Stand};
 use ludwig_book::frame::Frame;

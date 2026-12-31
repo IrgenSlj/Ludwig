@@ -10,6 +10,19 @@ const LEAST: f64 = 0.017;
 /// Room round what the light sees, as a share of it.
 const ROOM: f64 = 1.01;
 
+/// Degrees from one pair of spots of the sky to the next round the upright axis: a turn that never comes back to the same place.
+const ROUND: f64 = 68.753_882_025_018_93;
+
+/// The way to spot `k` of `of` on a ball round everything, spread evenly from straight above to straight below: a face that sees all of those before
+/// it is in the open. Which of them it does not see is its shade. Two that follow each other stand opposite, so a wall takes half of them.
+pub fn spot(k: u32, of: u32) -> DVec3 {
+    let height = 1.0 - f64::from(2 * k + 1) / f64::from(of);
+    let deg = f64::from(k / 2) * ROUND + f64::from(k % 2) * 180.0;
+    let turn = direction(deg).map_or((1.0, 0.0), |d| (d.x(), d.y()));
+    let flat = (1.0 - height * height).max(0.0).sqrt();
+    DVec3::new(flat * turn.0, flat * turn.1, height)
+}
+
 /// How far aside the shade of a point falls on the ground for each mm of its height: against the way to the light, east and north.
 pub(super) fn leans(light: DVec3) -> [f64; 2] {
     [light.x / light.z, light.y / light.z]

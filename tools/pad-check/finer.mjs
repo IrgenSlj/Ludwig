@@ -1,5 +1,5 @@
 // A view of 3D with a light grows finer while it stands (4.11): 64 passes are added up and then nothing runs; the same view twice is the same to
-// the bit; what they add up to lies where the picture lay, with softer edges; a move drops it; and without a light there is none.
+// the bit; what they add up to lies where the picture lay, with softer edges and the shade of the sky; a move drops it; and without a light there is none.
 
 import { check } from './common.mjs';
 import { on, ready, served, until } from './page.mjs';
@@ -36,6 +36,8 @@ const shown = () => {
   return Array.from({ length: w }, (_, i) => px[i * 4 + 3]);
 };
 const TALL = 8000;
+/** How dark the ground is that sees nothing of the sky, of 255. */
+const CLOSED = 0.25 * 255;
 const view = (light) => ({ kept: 'Plan', stand: { middle: [0, 0, 0], turn: -90, tilt: 90, height: TALL }, dress: { style: 'white', light, sun: [180, 45] } });
 const go = async (tab, light) => {
   await on(tab, call, 'view', view(light));
@@ -72,6 +74,10 @@ try {
   const soft = one.line.filter((n, i) => Math.abs(i - says) < 12 && n > dark * 0.05 && n < dark * 0.95).length;
   check(soft >= 3 && soft <= 8, `finer: its end is soft over ${soft} px`);
 
+  // Far from the post the ground lies open, and is even.
+  const open = one.line.slice(0, 200);
+  check(Math.max(...open) < 0.01 * CLOSED, `finer: open ground is even to 1 %: ${Math.max(...open)}`);
+
   // What is on the canvas is the sum.
   const px = await on(tab, shown);
   const off = Math.max(...px.map((n, i) => Math.abs(n - one.line[i])));
@@ -92,6 +98,15 @@ try {
   // Drawn anew, it is dropped, and comes to the same again.
   const dropped = await on(tab, () => (window.pad.solids.draw(), [window.pad.solids.settle.count, window.pad.solids.settle.held]));
   check(dropped[0] === 0 && dropped[1] === null, `finer: a change drops it: ${dropped}`);
+  // While a hand moves, here or in another view, it waits.
+  const beside = await on(tab, async () => {
+    for (let i = 0; i < 25; i++) {
+      dispatchEvent(new PointerEvent('pointermove'));
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    return window.pad.solids.settle.count;
+  });
+  check(beside <= 1, `finer: it waits while a hand moves: ${beside}`);
   await rests(tab);
   const two = await on(tab, sum);
   check(two.hash === one.hash, `finer: the same view twice is the same to the bit: ${one.hash}, ${two.hash}`);
@@ -110,6 +125,15 @@ try {
   const mild = near(-20, 20).filter((n) => n > low + (full - low) * 0.05 && n < full - (full - low) * 0.05).length;
   check(full - low > 40 && Math.abs(over - stops) <= 1, `finer: on the slab the shadow ends at ${over}, and the formula says ${stops.toFixed(1)}: ${low} to ${full}`);
   check(mild >= 2 && mild <= 8, `finer: there its end is soft over ${mild} px`);
+
+  // At the foot of a long high wall the ground sees half of the sky, on the side of the sun.
+  await on(tab, call, 'rectangle', { corners: [[4000, -30000], [4200, 30000]] });
+  await on(tab, call, 'extrude', { outline: await on(tab, last), depth: 40000, name: 'Wall' });
+  await on(tab, () => window.pad.solids.changed());
+  await until(tab, () => document.getElementById('solid-facts').textContent, (t) => t.includes('3 parts'), 'finer: the wall stands');
+  await rests(tab);
+  const foot = (await on(tab, sum)).line[Math.floor(one.width / 2 + (4000 * one.high) / TALL) - 3];
+  check(Math.abs(foot - CLOSED / 2) <= 0.02 * CLOSED, `finer: at the foot of a wall the ground is ${foot} dark, and half of the sky is ${CLOSED / 2}`);
 
   // Without a light the picture is as it was.
   await go(tab, 'soft');

@@ -185,10 +185,12 @@ The index is [DECISIONS.md](../DECISIONS.md).
   another part it is read from what the light sees, 2,048 px wide over what the screen shows. A post's shadow ends within 0.01 px of the formula in Rust, and
   within 1.5 px as painted. What is seen through and what lies below the ground throw none; see-through and lines, which have no shade, keep the light and do not show it.
 - **While a view with a light stands, its picture grows finer (4.11):** after 200 ms of rest the same painter paints it 64 times more, one a frame, each
-  moved by a share of a px and lit from another spot of the sun's disc (`settle3d.js`). The passes are added up in whole numbers of 16 bits, so the same view
-  twice is the same to the bit; half-precision sums grow dark. It fades over in 32 passes, and after the last nothing runs. No program of the graphics
-  knows of it: the numbers that a view is painted with are moved. It costs 24 bytes for each px of the view, held only while it stands. A view
-  in soft light stays as it was. 64 passes took 1.2 s in the test browser at 1,200 by 800 px, 200 ms of them the wait.
+  moved by a share of a px and lit from another spot of the sun's disc and from four of the sky (`settle3d.js`). The passes are added up in whole
+  numbers of 16 bits, so the same view twice is the same to the bit; half-precision sums grow dark. It fades over in 32 passes, waits while a hand moves
+  anywhere, and after the last nothing runs. It costs 24 bytes for each px of the view, held only while it stands. A view in soft light stays as it was.
+  The 256 spots of the sky stand evenly on a whole ball (`light::spot`), so what lies open keeps its tone whichever way it looks, and only what
+  others hide grows darker, by a quarter at most: at the foot of a long high wall the ground is half as dark, within 1.1 % of the sky. With 64 spots their single
+  edges were seen. The sample house at 1,400 by 900 px was done in 1.2 s in the test browser, 4.8 ms a pass.
 - **What is of glass is seen through in every look,** and has no colour of an element (see `data.md`). A project that says no material looks as before.
 - **The drawing and 3D show one model (owner, V224, V227, 2026-12-25).** A solid that is moved or turned in 3D takes its lines along, so the drawing has
   it where it stands, as the same solid (`solids/places.rs`, `settled`). A place without lines of its own, such as a copy, is drawn there from the

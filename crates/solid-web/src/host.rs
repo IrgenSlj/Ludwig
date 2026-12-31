@@ -20,7 +20,7 @@ use ludwig_engine::exchange::Exchange;
 use ludwig_engine::sight::{Catch, Caught};
 use ludwig_engine::solids::{Face, Placed, Solids};
 use ludwig_engine::trip::Trip;
-use ludwig_engine::view::{Corners, From, View, corners, stands};
+use ludwig_engine::view::{Corners, From, View, corners, spot, stands};
 use ludwig_engine::walk::Way;
 use ludwig_kernel::SolidKernel;
 
@@ -518,6 +518,14 @@ impl Host {
         let ground = light.map_or(view.from_above(), |light| view.throws(light));
         numbers.extend([drawn.line, drawn.behind, one(drawn.shade && ground)]);
         numbers.iter().flat_map(|x| x.to_le_bytes()).collect()
+    }
+
+    /// For the shade that the solids give each other from the sky: the way to spot `k` of `of` ([`spot`]), three numbers, then the 16 from the view's clip
+    /// space to what is seen from there ([`View::falls`]); all `f32`.
+    pub fn sky(&self, k: u32, of: u32) -> Vec<u8> {
+        let way = spot(k, of.max(1));
+        let falls = self.view().falls(self.shown(), way);
+        way.to_array().iter().map(|n| *n as f32).chain(falls).flat_map(f32::to_le_bytes).collect()
     }
 
     /// The tool takes exact references. Only picking and the faint outline use the display mesh.

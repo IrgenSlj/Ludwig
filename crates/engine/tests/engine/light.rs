@@ -6,7 +6,7 @@ use ludwig_book::frame::Frame;
 use ludwig_book::model::Definition;
 use ludwig_book::shine::{Kind, Shine};
 use ludwig_book::{Point3, Vec3};
-use ludwig_engine::view::{From, View};
+use ludwig_engine::view::{From, View, spot};
 use ludwig_geometry::DVec3;
 
 const SIZE: [f64; 2] = [800.0, 600.0];
@@ -105,4 +105,29 @@ fn a_drawings_light_comes_over_the_left_shoulder() {
     }
     let (_, view) = standing(From::Axonometric);
     assert_eq!(view.light(&Shine::default()), None);
+}
+
+/// The spots of the sky are spread evenly: a face that looks any way has the same share of them before it, each by how straight it looks at it, and one at
+/// the foot of a high wall sees half of the sky.
+#[test]
+fn the_spots_of_the_sky_are_spread_evenly() {
+    let all: Vec<DVec3> = (0..64).map(|k| spot(k, 64)).collect();
+    assert!(all.iter().all(|d| (d.length() - 1.0).abs() < 1e-12));
+    let sees = |face: DVec3, open: &dyn Fn(&DVec3) -> bool| {
+        all.iter().filter(|d| open(d)).map(|d| face.dot(*d).max(0.0)).sum::<f64>() / 16.0
+    };
+    for turn in 0..12 {
+        for height in [-90.0, -40.0, 0.0, 25.0, 60.0, 90.0] {
+            let ((e, n), (flat, up)) = (way(f64::from(turn) * 30.0), way(height));
+            let share = sees(DVec3::new(flat * e, flat * n, up), &|_| true);
+            assert!((share - 1.0).abs() < 0.02, "a face {turn} x 30° round and {height}° up sees {share}");
+        }
+        let (e, n) = way(f64::from(turn) * 30.0 + 0.37); // no spot lies right on the wall
+        let half = sees(DVec3::Z, &|d| d.x * e + d.y * n > 0.0);
+        assert!((half - 0.5).abs() < 0.003, "with a wall {turn} x 30° round the ground sees {half}");
+    }
+}
+
+fn way(deg: f64) -> (f64, f64) {
+    ludwig_math::angle::direction(deg).map(|d| (d.x(), d.y())).unwrap()
 }
