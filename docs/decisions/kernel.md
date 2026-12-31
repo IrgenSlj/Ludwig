@@ -202,6 +202,7 @@ and holes wound as before. The wall with an off-centre door in `engine/tests/eng
 - **Rejected:** reading what can be read and leaving gaps; healing beyond the precision the file itself gives.
 - **Others' files:** a seam is taken out and a face that goes right round becomes two, for no face of ours meets itself; a ball gets an
   axis clear of its edges. Units come from the file. Checked on 4,000 random cuts against volumes from a formula or the other kernel.
+  A part more than 1 in 1,000 off the volume or area its file tells is refused.
 - **Left:** fitted curves, and the command (what an opened part is in a book).
 
 ## Edges are rounded on the body itself (K5b, 2026-12-23)

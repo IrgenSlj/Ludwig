@@ -34,6 +34,15 @@ pub enum Unread {
     Unknown { id: usize, kind: String },
     /// The part is no sound solid.
     Unsound { part: String, faults: Vec<Fault> },
+    /// The part is not what the file says of it, in mm2 or mm3.
+    Other { part: String, what: Quantity, is: f64, told: f64 },
+}
+
+/// What a file may tell of a part, so that a reader can check it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Quantity {
+    Volume,
+    Area,
 }
 
 impl fmt::Display for Unread {
@@ -47,6 +56,12 @@ impl fmt::Display for Unread {
                 write!(f, "{part} is no sound solid")?;
                 faults.first().map_or(Ok(()), |fault| write!(f, ": {fault}"))
             }
+            Unread::Other { part, what: Quantity::Volume, is, told } => {
+                write!(f, "{part} has a volume of {is:.0} mm3, and its file says {told:.0}")
+            }
+            Unread::Other { part, what: Quantity::Area, is, told } => {
+                write!(f, "{part} has an area of {is:.0} mm2, and its file says {told:.0}")
+            }
         }
     }
 }
@@ -54,6 +69,9 @@ impl fmt::Display for Unread {
 /// Places in places in places: a part in more is a file that goes round in a ring, or one made to be endless.
 const NESTED: usize = 32;
 const PLACES: usize = 100_000;
+
+/// A part may differ by this share from what its file says: other programs sum over a round face, some 3 in 10,000 off.
+const OFF: f64 = 1e-3;
 
 /// One part of a line: its number and its values.
 #[derive(Clone, Copy)]
@@ -131,6 +149,13 @@ pub fn read_step(text: &str) -> Result<Vec<Imported>, Unread> {
         let name = file.name(definition)?;
         let (draft, faces) = making.done()?;
         let body = Body::new(draft).map_err(|faults| Unread::Unsound { part: name.clone(), faults })?;
+        let holds = body.measures();
+        for (measure, told) in file.told_of(definition)? {
+            let is = if measure == Quantity::Volume { holds.volume } else { holds.area };
+            if (is - told).abs() > OFF * is {
+                return Err(Unread::Other { part: name, what: measure, is, told });
+            }
+        }
         parts.push(Imported { name, body, faces, places: file.places(shape, &stands, 0)? });
     }
     Ok(parts)
@@ -259,6 +284,46 @@ impl File<'_> {
         Ok(own.unwrap_or(told.text(0)).to_owned())
     }
 
+    /// What the file says that a product holds, in mm2 and mm3.
+    fn told_of(&self, definition: usize) -> Result<Vec<(Quantity, f64)>, Unread> {
+        let its = |id: usize| {
+            id == definition || self.of(id, "PRODUCT_DEFINITION_SHAPE").and_then(|t| t.to(2)) == Ok(definition)
+        };
+        let mut all = vec![];
+        for told in self.every("PROPERTY_DEFINITION_REPRESENTATION") {
+            let Ok(what) = self.of(told.to(0)?, "PROPERTY_DEFINITION") else { continue };
+            if what.text(0) != "geometric validation property" || !what.to(2).is_ok_and(its) {
+                continue;
+            }
+            // Areas of loose surfaces beside the solid are told as independent.
+            let (_, has) = self.kind(told.to(1)?)?;
+            if has.text(0).starts_with("independent") {
+                continue;
+            }
+            for item in has.all(1)? {
+                let Some((measure, told, at)) = self.line(item)?.measure() else { continue };
+                all.push((measure, told.number(at)? * self.power(told.to(at + 1)?)?));
+            }
+        }
+        Ok(all)
+    }
+
+    /// One of a unit that is made of others, as a square metre, in mm to that power.
+    fn power(&self, id: usize) -> Result<f64, Unread> {
+        let mut one = 1.0;
+        for part in self.of(id, "DERIVED_UNIT").map_err(|_| self.unknown(id))?.all(0)? {
+            let part = self.of(part, "DERIVED_UNIT_ELEMENT")?;
+            let unit = self.unit(part.to(0)?, "METRE", 0)?;
+            one *= match part.number(1)? {
+                1.0 => unit,
+                2.0 => unit * unit,
+                3.0 => unit * unit * unit,
+                _ => return Err(part.wanted("a length, an area or a volume")),
+            };
+        }
+        Ok(one)
+    }
+
     /// Every use of a shape in another: the one, the other, and the way it is put there.
     fn stands(&self) -> Result<Vec<(usize, usize, Transform)>, Unread> {
         let one = |told: Told| {
@@ -296,6 +361,19 @@ impl File<'_> {
 }
 
 impl Line<'_> {
+    /// The volume or the area it tells: which, and where in its values.
+    fn measure(&self) -> Option<(Quantity, Told<'_>, usize)> {
+        let one = |v: &Value| match v {
+            Value::Told("VOLUME_MEASURE", _) => Some(Quantity::Volume),
+            Value::Told("AREA_MEASURE", _) => Some(Quantity::Area),
+            _ => None,
+        };
+        self.parts.iter().find_map(|(_, values)| {
+            let (at, measure) = values.iter().enumerate().find_map(|(at, v)| Some((at, one(v)?)))?;
+            Some((measure, Told { id: self.id, values }, at))
+        })
+    }
+
     fn told(&self, kind: &str) -> Option<Told<'_>> {
         self.parts.iter().find(|p| p.0 == kind).map(|(_, values)| Told { id: self.id, values })
     }

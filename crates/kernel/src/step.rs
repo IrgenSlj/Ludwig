@@ -10,7 +10,7 @@ mod solid;
 mod text;
 mod whole;
 
-pub use read::{Imported, Unread, read_step};
+pub use read::{Imported, Quantity, Unread, read_step};
 
 use crate::body::{Body, Course, Face};
 use crate::check::goes_round;

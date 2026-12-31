@@ -98,7 +98,7 @@ Code: `kernel`, `geometry`, `math`, `plane`. Check: native and wasm, and the com
 | Step | Work | Done when |
 |---|---|---|
 | 6.11 | One new kind of edge, a fitted curve that tells how far off it is: unequal pipes, a cone cut along its side or steeper, a ramp between two paths that widens on a turn (B4, B5, OC15h c) | A tapered column in a wall; no gap wider than the bound it tells |
-| 6.7 | Reading STEP that others write, if it passes our check (B3); what we write comes back already. Then a command for it: what an opened part is in a book | A file from another program comes back as it says it is: its own volume and area, where it tells them |
+| 6.7 | Reading STEP: fitted curves and surfaces, after 6.11. Then a command for it: what an opened part is in a book (what we write, and what others write of flat, cylinder, cone, ball and ring faces, is read already) | A part with a fitted edge comes back with the volume its file tells |
 | 6.8 | A test of our own for each comparison; then the comparison kernel goes (C1, C2) | [KERNEL's gates](docs/KERNEL.md#retiring-the-comparison-backends) are met; a clean copy builds and runs without it |
 | 6.9 | Names that last through a cut or a join; then a drawing on a face (X13), and one picked edge to round or cut: the kernel does any between flat faces now (OC15j) | A figure stays on its face when the solid changes; a name that stands for two stops the write and says so |
 

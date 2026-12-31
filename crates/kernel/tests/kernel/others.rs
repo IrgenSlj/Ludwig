@@ -79,8 +79,8 @@ impl Text {
         self.add(&format!("ADVANCED_FACE('',(#{bound}),#{surface},{})", sign(same)))
     }
 
-    /// The solid of these faces, as the one part of a file, read.
-    fn read(mut self, faces: &[usize]) -> Imported {
+    /// The solid of these faces, as the one part of a file, which tells its volume and its area or does not.
+    fn file(mut self, faces: &[usize], told: Option<[f64; 2]>) -> String {
         let shell = self.add(&format!("CLOSED_SHELL('',({}))", list(faces.to_vec())));
         let solid = self.add(&format!("MANIFOLD_SOLID_BREP('',#{shell})"));
         let shape = self.add(&format!("ADVANCED_BREP_SHAPE_REPRESENTATION('',(#{solid}),#8)"));
@@ -92,10 +92,26 @@ impl Text {
         let part = self.add(&format!("PRODUCT_DEFINITION('design','',#{made},#{stage})"));
         let its = self.add(&format!("PRODUCT_DEFINITION_SHAPE('','',#{part})"));
         self.add(&format!("SHAPE_DEFINITION_REPRESENTATION(#{its},#{shape})"));
+        for (value, name, kind, power) in told
+            .into_iter()
+            .flat_map(|[volume, area]| [(volume, "volume", "VOLUME", 3), (area, "surface area", "AREA", 2)])
+        {
+            let power = self.add(&format!("DERIVED_UNIT_ELEMENT(#4,{power}.)"));
+            let unit = self.add(&format!("DERIVED_UNIT((#{power}))"));
+            let item = format!("MEASURE_REPRESENTATION_ITEM('{name} measure',{kind}_MEASURE({value:?}),#{unit})");
+            let item = self.add(&item);
+            let has = self.add(&format!("REPRESENTATION('{name}',(#{item}),#8)"));
+            let what = self.add(&format!("PROPERTY_DEFINITION('geometric validation property','{name}',#{part})"));
+            self.add(&format!("PROPERTY_DEFINITION_REPRESENTATION(#{what},#{has})"));
+        }
         let data: Vec<String> = self.0.iter().enumerate().map(|(i, l)| format!("#{}={l};\n", i + 1)).collect();
         let head = "HEADER;\nFILE_DESCRIPTION((''),'2;1');\nFILE_NAME('','',(''),(''),'','','');\n\
                     FILE_SCHEMA(('AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF'));\nENDSEC;";
-        let text = format!("ISO-10303-21;\n{head}\nDATA;\n{}ENDSEC;\nEND-ISO-10303-21;\n", data.concat());
+        format!("ISO-10303-21;\n{head}\nDATA;\n{}ENDSEC;\nEND-ISO-10303-21;\n", data.concat())
+    }
+
+    fn read(self, faces: &[usize]) -> Imported {
+        let text = self.file(faces, None);
         let mut all = read_step(&text).unwrap_or_else(|e| panic!("{e}\n{text}"));
         assert_eq!(all.len(), 1);
         all.remove(0)
@@ -166,6 +182,26 @@ fn a_ball_without_an_edge_is_read() {
     let point = t.add(&format!("VERTEX_LOOP('',#{pole})"));
     let face = t.outlined(ball, true, point);
     holds(&t.read(&[face]), 36.0 * PI * 25.4 * 25.4 * 25.4, 36.0 * PI * 25.4 * 25.4);
+}
+
+/// What the file says of itself is what the body holds, or the part is refused. Other programs sum up a ball's faces, so a few in ten
+/// thousand are no fault.
+#[test]
+fn a_part_is_what_its_file_says_it_is() {
+    let (volume, area) = (36.0 * PI, 36.0 * PI);
+    let ball = |told: [f64; 2]| {
+        let mut t = Text::new(INCH);
+        let at = t.frame([0.0; 3], UP);
+        let ball = t.add(&format!("SPHERICAL_SURFACE('',#{at},3.)"));
+        let pole = t.vertex([0.0, 0.0, -3.0]);
+        let point = t.add(&format!("VERTEX_LOOP('',#{pole})"));
+        let face = t.outlined(ball, true, point);
+        read_step(&t.file(&[face], Some(told)))
+    };
+    assert!(ball([volume, area]).is_ok() && ball([volume * 1.0004, area * 0.9996]).is_ok());
+    let told = |told: [f64; 2]| ball(told).unwrap_err().to_string();
+    assert_eq!(told([volume * 1.01, area]), "Turned has a volume of 1853333 mm3, and its file says 1871867");
+    assert_eq!(told([volume, area / 2.0]), "Turned has an area of 72966 mm2, and its file says 36483");
 }
 
 /// One face with one corner, which closes on itself both ways.
