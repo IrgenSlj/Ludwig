@@ -2,7 +2,7 @@
 
 use crate::body::Course;
 use crate::oval::crossings;
-use ludwig_math::curve::{Circle2, Line2};
+use ludwig_math::curve::{Arc3, Circle2, Line2};
 use ludwig_math::helix::Helix;
 use ludwig_math::intersect::{Hits2, PlaneCircle, circle_circle_2d, line_circle_2d, plane_circle};
 use ludwig_math::interval::Box3;
@@ -139,45 +139,90 @@ impl Course {
         }
     }
 
-    /// The angles of the whole of it; a straight edge has none.
-    fn whole(&self) -> [f64; 2] {
+    /// The point at an angle; a straight edge has none, and is never halved.
+    fn turned(&self, angle: f64) -> Point3 {
         match self {
-            Course::Straight(_) => [0.0; 2],
-            Course::Round(a) => [0.0, a.sweep],
-            Course::Oval(a) => [a.from, a.from + a.sweep],
-            Course::Helix(h) => [h.from, h.from + h.sweep],
+            Course::Straight([a, _]) => *a,
+            Course::Round(a) => a.at(angle),
+            Course::Oval(a) => a.at(angle),
+            Course::Helix(h) => h.at(angle),
         }
     }
 
-    /// The chord of the part between two angles, and how far the edge bows out from it.
-    fn chord(&self, [from, to]: [f64; 2]) -> ([Point3; 2], f64) {
+    /// How far a part of it that turns this far bows out from its chord.
+    fn bow(&self, turn: f64) -> f64 {
         match self {
-            Course::Straight(s) => (*s, 0.0),
-            Course::Round(a) => ([a.at(from), a.at(to)], a.bow(to - from)),
-            Course::Oval(a) => ([a.at(from), a.at(to)], a.bow(to - from)),
-            Course::Helix(h) => ([h.at(from), h.at(to)], h.bow(to - from)),
+            Course::Straight(_) => 0.0,
+            Course::Round(a) => a.bow(turn),
+            Course::Oval(a) => a.bow(turn),
+            Course::Helix(h) => h.bow(turn),
         }
     }
+
+    fn whole(&self) -> Piece {
+        let [from, to] = match self {
+            Course::Straight(chord) => return Piece { angles: [0.0; 2], chord: *chord, bow: 0.0 },
+            Course::Round(a) => [0.0, a.sweep],
+            Course::Oval(a) => [a.from, a.from + a.sweep],
+            Course::Helix(h) => [h.from, h.from + h.sweep],
+        };
+        Piece { angles: [from, to], chord: [self.turned(from), self.turned(to)], bow: self.bow(to - from) }
+    }
+
+    /// Both halves of a piece: only the point between them is new.
+    fn halves(&self, piece: &Piece) -> [Piece; 2] {
+        let ([from, to], [a, b]) = (piece.angles, piece.chord);
+        let middle = 0.5 * (from + to);
+        let at = self.turned(middle);
+        [([from, middle], [a, at]), ([middle, to], [at, b])].map(|(angles, chord)| Piece {
+            angles,
+            chord,
+            bow: self.bow(angles[1] - angles[0]),
+        })
+    }
+}
+
+/// A part of an edge between two angles: its chord, and how far the edge bows out from that.
+#[derive(Clone, Copy)]
+struct Piece {
+    angles: [f64; 2],
+    chord: [Point3; 2],
+    bow: f64,
+}
+
+/// Never more than the distance between two arcs. For arcs that turn about one axis, as those of a turned solid do, it is the
+/// distance between their whole circles.
+fn at_least(a: &Arc3, b: &Arc3) -> f64 {
+    let (f, g, r) = (&a.circle.frame, &b.circle.frame, b.circle.radius);
+    let way = g.origin - f.origin;
+    let rise = way.dot(f.z().vec());
+    // How far a point of the second may lie from where it were if it turned about the axis of the first.
+    let off = (way - f.z() * rise).length() + 2.0 * r * f.z().vec().cross(g.z().vec()).length();
+    Vec2::new(r - a.circle.radius, rise).length() - off
 }
 
 /// Whether two edges come within `limit` of each other. Curved ones are halved until their chords decide; it errs on the
 /// side of yes, by a hundredth of the limit.
 pub(crate) fn nears(a: &Course, b: &Course, limit: f64) -> bool {
-    let mut open = vec![(a.whole(), b.whole())];
-    while let Some((i, j)) = open.pop() {
-        let ((s, bow_a), (t, bow_b)) = (a.chord(i), b.chord(j));
-        let gap = segment_segment(s, t);
-        if gap > limit + bow_a + bow_b {
+    if let (Course::Round(a), Course::Round(b)) = (a, b)
+        && at_least(a, b) > 1.01 * limit
+    {
+        return false;
+    }
+    let mut open = vec![];
+    let mut next = Some((a.whole(), b.whole()));
+    while let Some((i, j)) = next.take().or_else(|| open.pop()) {
+        let bows = i.bow + j.bow;
+        if segment_segment(i.chord, j.chord) > limit + bows {
             continue;
         }
-        if bow_a + bow_b <= 0.01 * limit {
+        if bows <= 0.01 * limit {
             return true;
         }
-        let halves = |[from, to]: [f64; 2]| [[from, 0.5 * (from + to)], [0.5 * (from + to), to]];
-        if bow_a > bow_b {
-            open.extend(halves(i).map(|h| (h, j)));
+        if i.bow > j.bow {
+            open.extend(a.halves(&i).map(|half| (half, j)));
         } else {
-            open.extend(halves(j).map(|h| (i, h)));
+            open.extend(b.halves(&j).map(|half| (i, half)));
         }
     }
     false
@@ -348,6 +393,8 @@ fn step(arc: &OvalArc, far: f64, forward: bool) -> Vec3 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ludwig_math::curve::Circle3;
+    use ludwig_math::transform::Frame;
 
     const fn p(x: f64, y: f64, z: f64) -> Point3 {
         Point3::new(x, y, z)
@@ -385,6 +432,71 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Into how many parts the edges are cut to measure how far apart they are.
+    const POINTS: u32 = 100;
+
+    /// The same question asked of points close together on both edges, which no shortcut takes part in.
+    fn nearest(a: &Course, b: &Course) -> f64 {
+        let points =
+            |c: &Course| -> Vec<Point3> { (0..=POINTS).map(|k| c.at(f64::from(k) / f64::from(POINTS))).collect() };
+        let (one, two) = (points(a), points(b));
+        let gap = |s: &[Point3], t: &[Point3]| segment_segment([s[0], s[1]], [t[0], t[1]]);
+        one.windows(2).flat_map(|s| two.windows(2).map(move |t| gap(s, t))).fold(f64::INFINITY, f64::min)
+    }
+
+    /// Edges of every kind, near each other and far apart, some about one axis and some all but: `nears` agrees with their distance.
+    #[test]
+    fn edges_near_each_other_are_told_from_those_apart() {
+        let mut state = 7_u64;
+        let mut some = |from: f64, to: f64| {
+            state = state.wrapping_mul(0x5851_F42D_4C95_7F2D).wrapping_add(0x1405_7B7E_F767_814F);
+            from + (to - from) * ((state >> 33) as f64 / f64::from(1_u32 << 31))
+        };
+        let (mut yes, mut no) = (0, 0);
+        for turn in 0..480 {
+            let axis = Vec3::new(some(-1.0, 1.0), some(-1.0, 1.0), some(0.2, 1.0));
+            let mut one = |about: Option<Vec3>, k: u32| -> Course {
+                let near = if about.is_some() { [0.0, 1e-9, 0.3][(turn % 3) as usize] } else { 6.0 };
+                let way =
+                    about.unwrap_or(axis) + Vec3::new(some(-near, near), some(-near, near), some(-near, near)) * 0.1;
+                let z = Dir3::new(way).expect("a way");
+                let up = if about.is_some() { z * some(-4.0, 4.0) } else { Vec3::ZERO };
+                let origin = p(some(-near, near), some(-near, near), some(-near, near)) + up;
+                let frame = Frame::new(origin, z, None);
+                let (radius, sweep) = (some(1.0, 9.0), some(0.2, 6.2));
+                let round = Arc3 { circle: Circle3 { frame, radius }, sweep };
+                match k % 4 {
+                    0 | 1 => Course::Round(round),
+                    2 => Course::Straight([round.at(0.0), round.at(sweep) + z * some(-3.0, 3.0)]),
+                    _ => Course::Oval(OvalArc {
+                        center: origin,
+                        long: frame.x() * radius,
+                        short: frame.y() * (0.4 * radius),
+                        from: some(0.0, 3.0),
+                        sweep,
+                    }),
+                }
+            };
+            let a = one(None, turn);
+            let b = one((turn % 2 == 0).then_some(axis), turn / 2);
+            let gap = nearest(&a, &b);
+            // So far inside the edges lie the chords of those parts at most: an eighth of a part's angle squared, times the radius.
+            let blur = 2.0 * 9.0 * (6.2 / f64::from(POINTS)).powi(2) / 8.0;
+            for limit in [0.02, 0.4, 2.0, 0.5 * gap - blur, gap + 2.0 * blur].into_iter().filter(|l| *l > 1e-4) {
+                let near = nears(&a, &b, limit);
+                assert_eq!(near, nears(&b, &a, limit), "either way round: {a:?} {b:?} {limit}");
+                if gap > 1.01 * limit + blur {
+                    assert!(!near, "{gap} apart, asked {limit}: {a:?} {b:?}");
+                    no += 1;
+                } else if gap < limit - blur {
+                    assert!(near, "{gap} apart, asked {limit}: {a:?} {b:?}");
+                    yes += 1;
+                }
+            }
+        }
+        assert!(yes > 300 && no > 300, "both answers are asked for: {yes} and {no}");
     }
 
     #[test]
