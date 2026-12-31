@@ -114,3 +114,16 @@ pub const VIEWS: Tool = Tool {
     read_only: true,
     idempotent: true,
 };
+
+pub const SETTINGS: Tool = Tool {
+    name: "settings",
+    title: "The person's settings",
+    description: "How the program answers this person's hand: snaps, angle steps, when keys rest and the like. Without arguments, \
+                  read them all with what each takes. Set one only when the person asks for it. The drawing does not change.",
+    input: r#"{"type":"object","properties":{"id":{"type":"string"},"to":{"type":"string","description":"As `takes` says."},"reset":{"type":"boolean","description":"As it was at first."}},"additionalProperties":false}"#,
+    output: Some(
+        r#"{"type":"object","properties":{"settings":{"type":"array","items":{"type":"object"}}},"required":["settings"]}"#,
+    ),
+    read_only: false,
+    idempotent: true,
+};

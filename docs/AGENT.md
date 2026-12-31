@@ -21,6 +21,7 @@ The same tests run on both.
 | `commit` | That proposal, on its revision |
 | `draw` | `propose` and `commit` in one, with the same rules. It answers with what was made, changed (`was`, and now) and removed, and with the revision and sheet for the next call |
 | `views` | Beside a window only: what its one to four views show, soft moves, `orbit`, and a clean `picture` of a view of 3D or of a sheet |
+| `settings` | Beside a window only: the person's settings from the one table ([why](decisions/settings.md)), read, set or put back; never what is the person's alone |
 
 - **One call is one step and one undo.** `then` adds rows to it, all or none, each with its own `layer`, `look` and `sheet`; `step:0.1` names the second
   thing that the first row made. A row with nothing to change is passed over, and `notes` say so. The same call sent again never draws twice.

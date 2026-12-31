@@ -123,6 +123,10 @@ impl Refusal {
     }
 }
 
+fn no_window() -> Refusal {
+    Refusal { code: "no_window", message: "no window shows this drawing".into(), step: None }
+}
+
 /// The drawing port over a single writer.
 pub trait Document {
     fn rows(&self) -> Vec<Row>;
@@ -149,7 +153,12 @@ pub trait Document {
     /// Has the window that shows the drawing look as `asked`. Answers what is in sight, `{"shape", "show"}`, a `"note"` where
     /// that is not what was asked, and a `"picture"` as PNG or JPEG in base64 ([`picture`]).
     fn views(&mut self, _asked: &Views) -> Result<Value, Refusal> {
-        Err(Refusal { code: "no_window", message: "no window shows this drawing".into(), step: None })
+        Err(no_window())
+    }
+
+    /// The settings of the person whose window shows the drawing, all or the one named, which is set first to `to` or as at first.
+    fn settings(&mut self, _id: Option<&str>, _to: Option<&str>, _reset: bool) -> Result<Value, Refusal> {
+        Err(no_window())
     }
 
     /// Returns an already-published receipt when the host retains one for this proposal.

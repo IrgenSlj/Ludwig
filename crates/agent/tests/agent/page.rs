@@ -483,6 +483,29 @@ fn an_agent_sets_the_views_of_the_window() {
     assert_eq!(code(table.call(&mut doc, "views", &json!({"shape": "one"}))), "no_window");
 }
 
+/// The person's settings are the page's: an agent reads them, sets one, and is told which are not its own to set.
+#[test]
+fn an_agent_sets_what_the_person_asked_for() {
+    let mut doc = open();
+    let mut table = Table::new(&ludwig_drafting::ARGUMENTS).beside_window();
+    let code = |r: Result<Value, CallError>| match r {
+        Err(CallError::Refused(r)) => r.code,
+        other => panic!("not refused: {other:?}"),
+    };
+    let mut call = |doc: &mut PageDocument<Link>, args: Value| table.call(doc, "settings", &args);
+    let all = call(&mut doc, Value::Null).unwrap();
+    assert!(all["settings"].as_array().unwrap().iter().any(|s| s["id"] == "osnap" && s["is"] == "on"), "{all}");
+    let one = call(&mut doc, json!({"id": "osnap", "to": "off"})).unwrap();
+    assert_eq!((&one["settings"][0]["is"], &one["settings"][0]["changed"]), (&json!("off"), &json!(true)));
+    assert!(!live(&mut doc).chrome().assist.now.osnap, "the hand draws by it");
+    let one = call(&mut doc, json!({"id": "osnap", "reset": true})).unwrap();
+    assert_eq!(one["settings"][0]["is"], "on");
+    assert_eq!(code(call(&mut doc, json!({"id": "ask", "to": "never"}))), "refused");
+    assert_eq!(code(call(&mut doc, json!({"to": "off"}))), "bad_arguments");
+    let mut pad = pad();
+    assert_eq!(code(table.call(&mut PadDocument::new(&mut pad), "settings", &Value::Null)), "no_window");
+}
+
 /// A step that need not wait shows in the page for a moment all the same, and the person may answer it there. The program
 /// that commits it next hears their answer, not that the book has changed or that nothing was proposed.
 #[test]

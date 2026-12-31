@@ -53,7 +53,7 @@ fn line(revision: u64, checks: Value) -> Value {
 fn one_tool_draws_in_place_of_two() {
     let names = |t: &Table| t.tools().iter().map(|t| t.name).collect::<Vec<_>>();
     assert_eq!(names(&table()), ["rows", "inspect", "measure", "draw"]);
-    assert_eq!(names(&table().beside_window()), ["rows", "inspect", "measure", "draw", "views"]);
+    assert_eq!(names(&table().beside_window()), ["rows", "inspect", "measure", "draw", "views", "settings"]);
     assert_eq!(names(&table().read_only()), ["rows", "inspect", "measure", "propose"], "what draws nothing proposes");
 
     let (mut pad, mut t) = (pad(), table());

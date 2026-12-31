@@ -206,6 +206,8 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 
 ## Settings, one table for all of them: [decisions/settings.md](decisions/settings.md)
 
+- One table for every setting (V259, V260, 2.9, 2026-12-31)
+
 ## How big the pages' modules may grow: [decisions/size.md](decisions/size.md)
 
 - Ludwig Pad's module budget (V28, 2026-12-16)

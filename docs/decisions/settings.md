@@ -1,6 +1,8 @@
-# Settings
+# Decisions: settings
 
-- **One table** (V259, V260, 2.9): `ludwig_ops::settings` has one row for each value a person can set: its id, name and group, other words for
+## One table for every setting (V259, V260, 2.9, 2026-12-31)
+
+- **The table:** `ludwig_ops::settings` has one row for each value a person can set: its id, name and group, other words for
   it, one line on what it does, what it can be, who may change it, and where it stands in the record of what is kept. The line, the agents, and later
   the window and its search read these rows, so nothing can be set in one place and be unknown in another.
 - **What is kept and is no setting has its reason** in the same file (`KEPT`): where one was, what is set beside a tool, what is kept and not drawn yet.

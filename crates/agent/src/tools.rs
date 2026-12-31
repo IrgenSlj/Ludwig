@@ -19,7 +19,7 @@ mod schema;
 mod short;
 
 pub use ludwig_sketchbook::tool::catalogue::Arguments;
-pub use schema::{COMMIT, DRAW, INSPECT, MEASURE, PROPOSE, ROWS, Tool, VIEWS};
+pub use schema::{COMMIT, DRAW, INSPECT, MEASURE, PROPOSE, ROWS, SETTINGS, Tool, VIEWS};
 
 use crate::check;
 use crate::port::{Document, Query, Refusal, Scope, Views};
@@ -28,9 +28,9 @@ use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
-static TOOLS: [Tool; 6] = [ROWS, INSPECT, MEASURE, PROPOSE, COMMIT, VIEWS];
+static TOOLS: [Tool; 7] = [ROWS, INSPECT, MEASURE, PROPOSE, COMMIT, VIEWS, SETTINGS];
 /// The same with a step in one call.
-static IN_ONE: [Tool; 5] = [ROWS, INSPECT, MEASURE, DRAW, VIEWS];
+static IN_ONE: [Tool; 6] = [ROWS, INSPECT, MEASURE, DRAW, VIEWS, SETTINGS];
 /// The shapes of the window with how many views each has, as `apps/pad/setup.js` lays them out.
 const SHAPES: [(&str, usize); 5] = [("one", 1), ("beside", 2), ("above", 2), ("three", 3), ("four", 4)];
 
@@ -145,7 +145,7 @@ impl Table {
     /// The tools served, in the order a model meets them.
     pub fn tools(&self) -> &'static [Tool] {
         match (self.commit, self.window) {
-            (true, window) if self.one => &IN_ONE[..if window { 5 } else { 4 }],
+            (true, window) if self.one => &IN_ONE[..if window { 6 } else { 4 }],
             (false, _) => &TOOLS[..4],
             (true, false) => &TOOLS[..5],
             (true, true) => &TOOLS,
@@ -207,6 +207,7 @@ impl Table {
             "measure" => self.measure(doc, args)?,
             "propose" => self.propose(doc, args)?,
             "views" => views(doc, args)?,
+            "settings" => settings(doc, args)?,
             "draw" => self.draw(doc, args)?,
             _ => self.commit(doc, args)?,
         })
@@ -563,6 +564,17 @@ fn texts(list: &Value) -> Option<Vec<&str>> {
 
 /// The longest side of a picture for an agent, px: models take in no more of it.
 const LONGEST: u64 = 2048;
+
+/// Reads the person's settings, or sets the one named.
+fn settings(doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
+    let a = Args::of(args, &["id", "to", "reset"])?;
+    let (id, to) = (a.text("id")?, a.text("to")?);
+    let reset = args.get("reset").is_some_and(|v| *v == true);
+    if (to.is_some() || reset) && id.is_none() {
+        return Err(bad("`id`: which setting, from the list you get without arguments"));
+    }
+    doc.settings(id, to, reset)
+}
 
 fn views(doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
     let a = Args::of(args, &["shape", "show", "orbit", "about", "seconds", "picture", "size", "within"])?;

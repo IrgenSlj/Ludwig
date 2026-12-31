@@ -259,6 +259,11 @@ impl<P: Page> Document for PageDocument<P> {
         if seen["shape"].is_string() && seen["show"].is_array() { Ok(seen) } else { Err(garbled("views")) }
     }
 
+    fn settings(&mut self, id: Option<&str>, to: Option<&str>, reset: bool) -> Result<Value, Refusal> {
+        let said = self.ask(&json!({"ask": "settings", "id": id, "to": to, "reset": reset}))?;
+        if said["settings"].is_array() { Ok(said) } else { Err(garbled("settings")) }
+    }
+
     /// The page remembers what it committed, so an answer lost on the way is found again here.
     fn receipt(&mut self, id: &str) -> Result<Option<u64>, Refusal> {
         Ok(self.ask(&json!({"ask": "receipt", "proposal": id}))?["revision"].as_u64())
