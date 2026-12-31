@@ -47,11 +47,12 @@ fn plane(cx: &Cx, height: f64) -> Result<Frame, &'static str> {
     section::level(on, height).ok_or(FLOOR_PLAN.no_plane)
 }
 
-/// The same for a hand, which asks for it from a page or a section too (V398): there over the plan that the first part is drawn on.
+/// The same for a hand, which asks for it from a page, a section or an elevation too (V398): there over the plan that the first part
+/// is drawn on. A plan in hand says itself what the height is over, so a cut one is refused.
 fn plane_by_hand(cx: &mut Cx, height: f64) -> Result<Frame, &'static str> {
     let book = cx.book;
     let plan = |id| book.sheet(id).filter(|s| is_drawn(s));
-    if plan(cx.sheet).is_some() {
+    if book.sheet(cx.sheet).and_then(seen_as) == Some(Seen::Plan) {
         return plane(cx, height);
     }
     let parts = book.parts.iter().filter(|p| !p.meta.deleted);

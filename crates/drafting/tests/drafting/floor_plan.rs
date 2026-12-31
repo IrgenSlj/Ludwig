@@ -89,12 +89,22 @@ fn from_a_page_or_a_section_a_hand_cuts_over_the_parts_own_plan() {
     r.cmd(r#"{"do":"pick","tool":"floor_plan"}"#);
     r.pick(Point2::new(100.0, 100.0));
     assert_eq!(made(&r), [("Floor plan 1".into(), at(1000.0))], "{}", notice(&r));
+    let from = |r: &mut Rig, sheet: &str| {
+        r.cmd(&format!(r#"{{"do":"select","sheet":"{sheet}"}}"#));
+        r.cmd(r#"{"do":"pick","tool":"floor_plan"}"#);
+        r.pick(Point2::new(100.0, 100.0));
+    };
     let cut = views(r.pad.book()).next().unwrap().0.id();
-    r.cmd(&format!(r#"{{"do":"select","sheet":"{}"}}"#, cut.0));
-    r.cmd(r#"{"do":"pick","tool":"floor_plan"}"#);
-    r.pick(Point2::new(100.0, 100.0));
-    assert_eq!(made(&r).len(), 2, "{}", notice(&r));
-    assert!(made(&r).iter().all(|(_, frame)| *frame == at(1000.0)), "not over the cut");
+    from(&mut r, &cut.0);
+    assert_eq!(made(&r).len(), 1, "a cut plan is refused, as its height would be over its own plane");
+    assert!(notice(&r).contains("open the one the parts are drawn on"), "{}", notice(&r));
+    let front = r.pad.call("view", &json::parse(r#"{"standing":"section_front"}"#).unwrap(), vec![]).unwrap();
+    let (base, id) = (front.base, front.id.clone());
+    r.pad.commit_proposal(base, &id).unwrap();
+    let section = views(r.pad.book()).find(|(s, ..)| seen_as(s) == Some(Seen::Section)).unwrap().0.id();
+    from(&mut r, &section.0);
+    let plans = made(&r).into_iter().filter(|(_, frame)| *frame == at(1000.0)).count();
+    assert_eq!(plans, 2, "from a section: {}", notice(&r));
 }
 
 #[test]
