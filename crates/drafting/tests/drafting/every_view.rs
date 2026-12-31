@@ -445,7 +445,9 @@ fn a_command_stays_in_the_view_or_says_why_not() {
                     _ => None,
                 };
                 let typed = now.line.said.last().filter(|_| does.contains("typed")).map(|s| s.text.clone());
-                let said = now.notice.map(|n| n.text).or(typed.filter(|t| t != name));
+                // A name of another mode brings that mode's keys, and says so.
+                let more = |t: &String| t != name && !t.ends_with(&format!(" now: {name}"));
+                let said = now.notice.map(|n| n.text).or(typed.filter(more));
                 (now.current, now.in_space, faces, said)
             });
             let (current, space, faces, said) = &state[0];
@@ -455,9 +457,7 @@ fn a_command_stays_in_the_view_or_says_why_not() {
                 Seen::Flat(reason) => !space && why(reason),
                 Seen::Plan(reason) => *space && *faces == Some(true) && up == why(reason),
             };
-            // A name of another mode is answered with where it works.
-            let elsewhere = state[2].3.as_ref().is_some_and(|s| s.contains(" works in "));
-            let same = state[1] == state[0] && (elsewhere || state[2] == state[0]);
+            let same = state[1] == state[0] && state[2] == state[0];
             if !right || *current != id || !same {
                 wrong.push(format!("{id} up {up}: {state:?}"));
             }

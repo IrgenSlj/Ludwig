@@ -3,8 +3,12 @@
 Commands typed by name, in the table of [COMMANDS](COMMANDS.md); why it is so stands in the [decisions](DECISIONS.md).
 
 Typed commands are the table's own (V150, T1): there is no second list. A word is a row's short name, its id or its name, or the name of a
-variant a key offers; case, spaces and signs don't count, so Title block is typed `titleblock`. A test refuses a word that means two
+variant a key offers; case, spaces and signs don't count, so Title block is typed `titleblock`. A test refuses a name that means two
 commands in one mode.
+
+**Its other names** stand in its row too (`words`, V409): `distance` is Measure, `flip` Mirror, `pline` Polyline. One that a single command
+has runs it, and the answer gives our name with its short one. One that several have is answered with each of them: `divide` may mean Equal
+parts or Split. A name goes before another command's other name, and so does a name that begins with the word: `title` is Title block.
 
 - **Enter or the space bar** runs the word; after the first word of a longer name that is no command itself, `new` of New figure, the space goes on with it, and
   after one that is, `move`, the next word makes it the longer one, `edge` (V393). With nothing typed they finish the command and leave it, and at rest
@@ -14,7 +18,8 @@ commands in one mode.
   set one explicitly. `polar 30` enables 30° steps. See [Assist](SKETCHBOOK.md#assist).
 - **`set`** names any setting: `set double tap 800`, `set double tap` for how it stands and what it takes, `set double tap reset`; `set` alone lists what
   is no longer as at first.
-- **With the keys of 3D** a word of the drawing's own, such as `line`, brings the keys of 2D and starts; the view stays (V263, V411).
+- **A word for a command of another mode**, `line` with the keys of 3D or `scissors` with those of 2D, brings that mode's keys and starts it;
+  the view stays (V263, V409, V411). Orbit, which goes round the solids, says on a drawing that it needs a 3D view.
 - **As a terminal** (V191): the up and down arrows bring back what was typed, on this visit and before, to be changed or sent again; then
   what was being typed. What was typed and answered, a thousand lines of it, is read back with the wheel, a finger or the page keys, and stays
   where it is read while the drawing goes on; the next line typed shows the end again. This computer's browser keeps the last 200 lines
@@ -23,7 +28,7 @@ commands in one mode.
 - **While a word is typed** up to six commands it may become are offered, each a key: names that begin so, the ones typed last first, then what everyday words mean, as
   `window` means Subtract. The words are data of each row (`words`), and an agent's search reads the same ones. Tab and the down arrow go to
   the next one offered, Shift Tab and the up arrow to the one before, and Enter takes the one marked (V322).
-- **A wrong word** changes nothing and is answered with up to three names near it; a command of another mode, with that mode.
+- **A wrong word** changes nothing and is answered with up to three names near it.
 - **With a tool in hand** the window says what the tool wants next and what can be set of it, the letters that are enough underlined: `d`
   for Diameter, `r20` for a radius of 20, `1:50` for a scale. A press on it does the same, and Tab goes through the ways. A number's name
   alone asks for the number. A tool's own options come before the commands of the same letters.

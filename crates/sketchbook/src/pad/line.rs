@@ -12,7 +12,7 @@ use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::measure::number;
 use ludwig_ops::modes::{Mode, ON_DRAWN, ON_SOLIDS};
 use ludwig_ops::table::{self, ludwig as l, pad as p, shared as s};
-use ludwig_ops::{CommandSpec, Family, REST};
+use ludwig_ops::{CommandSpec, Family, REST, Seen};
 
 /// How many of its latest lines the client is told each time; it keeps the long list itself.
 const KEPT: usize = 50;
@@ -220,9 +220,35 @@ pub(super) struct Named {
     row: &'static CommandSpec,
 }
 
-/// Whether drawing hands know the command of this id by the word.
-fn known(word: &str, id: &str) -> bool {
-    table::KNOWN_AS.iter().any(|(known, of)| *known == word && *of == id)
+/// Those of `here` that have the word among their other names. A number is no name.
+fn known_as(word: &str, here: &[Named]) -> Vec<Named> {
+    if word.is_empty() || Pad::is_place(word) {
+        return Vec::new();
+    }
+    let rows: Vec<_> = here.iter().map(|n| n.row).collect();
+    table::known_as(word, &rows).iter().filter_map(|row| here.iter().find(|n| n.row == *row)).copied().collect()
+}
+
+/// The command that has the word for its own name: its id, its short name or its name.
+fn named(word: &str, here: &[Named]) -> Option<Named> {
+    here.iter().find(|n| n.is(word)).or_else(|| here.iter().find(|n| n.deletes_for(word))).copied()
+}
+
+/// The command that the word, typed whole, means here: the one of that name, else the only one that has it among its others. It
+/// means none where a longer name begins with it, `title` of Title block, though Text has it for another name.
+fn whole(word: &str, here: &[Named]) -> Option<Named> {
+    let own = named(word, here);
+    if own.is_some() || here.iter().any(|n| n.half(word)) {
+        return own;
+    }
+    let known = known_as(word, here);
+    if let [one] = known[..] {
+        return Some(one);
+    }
+    // What deletes lines and what deletes solids answer to the same words, and either takes whatever is chosen.
+    let deletes = known.iter().all(Named::takes_away) && !table::known_as(word, &[&s::DELETE]).is_empty();
+    let first = || known.iter().find(|n| n.id == s::DELETE.id).or_else(|| here.iter().find(|n| n.takes_away()));
+    if deletes { first().copied() } else { None }
 }
 
 impl Named {
@@ -230,25 +256,20 @@ impl Named {
         [self.row.alias, self.id, self.name].iter().any(|n| !n.is_empty() && plain(n) == word)
     }
 
-    /// Whether drawing hands know it by this word.
-    fn known_as(&self, word: &str) -> bool {
-        known(word, self.id)
-    }
-
-    /// Whether it deletes and the word is one for Delete, which means the solids where no drawing is worked on (V321).
+    /// Whether it deletes and the word names Delete, which means the solids where no drawing is worked on (V321).
     fn deletes_for(&self, word: &str) -> bool {
-        self.takes_away()
-            && ([s::DELETE.id, s::DELETE.alias].map(plain).contains(&word.to_owned()) || known(word, s::DELETE.id))
-    }
-
-    /// Whether the word is one for it, typed whole.
-    fn means(&self, word: &str) -> bool {
-        self.is(word) || self.known_as(word) || self.deletes_for(word)
+        self.takes_away() && [s::DELETE.id, s::DELETE.alias].map(plain).contains(&word.to_owned())
     }
 
     /// Whether it deletes what is chosen: never what a few letters may become, only a name typed whole.
     fn takes_away(&self) -> bool {
         [ON_DRAWN.delete, ON_SOLIDS.delete].contains(&self.row)
+    }
+
+    /// Whether the word is the first word or words of its name, and not all of it.
+    fn half(&self, word: &str) -> bool {
+        // `get`, not `[..i]`: the message of a slice that fails brings 4 KB of letter tables into the page.
+        self.name.match_indices(' ').any(|(i, _)| self.name.get(..i).is_some_and(|w| plain(w) == word))
     }
 
     /// Its name, and its short name after it.
@@ -338,17 +359,21 @@ impl Pad {
         }
         let mut here = self.typeable(self.mode);
         let mut taken = self.taken(&self.line.typing, &here);
-        if let Some(drawn) = self.drawn(&self.line.typing) {
-            (here, taken) = (self.typeable(Mode::Design), Some(drawn));
+        if let Some((mode, there)) = self.elsewhere(&self.line.typing) {
+            (here, taken) = (self.typeable(mode), Some(there));
         }
         // The one that Enter takes, H and V of a command that asks for a place among them, stands first.
         let own = self.own_word(&self.line.typing).map(|c| Named { id: c.id, name: c.name, row: c });
         let taken = own.or(taken);
+        let known = known_as(&word, &here);
         let begun = here.iter().filter(|n| n.begins(&word)).copied();
         let used = self.line.kept.used.iter().filter_map(|id| begun.clone().find(|n| n.id == id));
         let mut offers: Vec<Offer> = Vec::new();
-        for n in taken.into_iter().chain(used).chain(begun.clone()).chain(Self::meant(&self.line.typing, &here, OFFERS))
-        {
+        for n in taken.into_iter().chain(used).chain(begun.clone()).chain(known).chain(Self::meant(
+            &self.line.typing,
+            &here,
+            OFFERS,
+        )) {
             if offers.len() < OFFERS && !offers.iter().any(|o| o.name == n.name) {
                 offers.push(Offer { name: n.name, short: n.short(), taken: offers.is_empty() && taken.is_some() });
             }
@@ -362,12 +387,9 @@ impl Pad {
         if word.is_empty() || Self::is_place(&self.line.typing) || self.talk().begins(&word) {
             return false;
         }
-        // `get`, not `[..i]`: the message of a slice that fails brings 4 KB of letter tables into the page.
-        let half =
-            |n: &Named| n.name.match_indices(' ').any(|(i, _)| n.name.get(..i).is_some_and(|w| plain(w) == word));
-        let mode = if self.drawn(&self.line.typing).is_some() { Mode::Design } else { self.mode };
+        let mode = self.elsewhere(&self.line.typing).map_or(self.mode, |(mode, _)| mode);
         let all = self.typeable(mode);
-        all.iter().any(half) && !all.iter().any(|n| n.means(&word))
+        all.iter().any(|n| n.half(&word)) && whole(&word, &all).is_none()
     }
 
     /// The command whose name goes on from the one in hand with this word: Move, then `edge`.
@@ -376,15 +398,13 @@ impl Pad {
         here.iter().find(|n| !word.is_empty() && plain(n.name) == whole).copied()
     }
 
-    /// The command that Enter takes for these letters, and that the line shows in black: the one of that name, one that drawing
-    /// hands know by that word, or of those that begin so the one with the fewest letters left: Move before Move edge, and none that
+    /// The command that Enter takes for these letters, and that the line shows in black: the one that the word means, or of those that begin so the one with the fewest letters left: Move before Move edge, and none that
     /// deletes. No number or place begins a name, nor does a word of the tool in hand.
     fn taken(&self, text: &str, here: &[Named]) -> Option<Named> {
         let word = plain(text);
-        let first = |of: fn(&Named, &str) -> bool| here.iter().find(|n| of(n, &word));
-        let whole = first(Named::is).or_else(|| first(Named::known_as)).or_else(|| first(Named::deletes_for));
+        let whole = whole(&word, here);
         if whole.is_some() || word.is_empty() || Self::is_place(text) || self.talk().begins(&word) {
-            return whole.copied();
+            return whole;
         }
         let mut nearest: Option<(usize, &Named)> = None;
         for n in here.iter().filter(|n| !n.takes_away()) {
@@ -497,14 +517,18 @@ impl Pad {
         let ends = text.char_indices().filter(|(_, c)| c.is_whitespace()).take(LONGEST);
         let cuts: Vec<_> = ends.filter_map(|(i, _)| text.split_at_checked(i)).collect();
         let here = self.typeable(self.mode);
-        let command = |word: &str| self.drawn(word).or_else(|| self.taken(word, &here));
-        let named = cuts.iter().rev().find(|(word, _)| command(word).is_some_and(|n| n.means(&plain(word))));
+        let means = |word: &str| {
+            let there = |(mode, _)| whole(&plain(word), &self.typeable(mode)).is_some();
+            whole(&plain(word), &here).is_some() || self.elsewhere(word).is_some_and(there)
+        };
+        let named = cuts.iter().rev().find(|(word, _)| means(word));
         let alone = || {
             cuts.first().filter(|(word, _)| {
                 Self::is_place(word)
                     || self.talk().begins(&plain(word))
                     || self.own_word(word).is_some()
-                    || command(word).is_some()
+                    || self.elsewhere(word).is_some()
+                    || self.taken(word, &here).is_some()
             })
         };
         named.or_else(alone).map(|(word, rest)| (*word, rest.trim_start()))
@@ -576,17 +600,28 @@ impl Pad {
             return Ok(true);
         }
         let word = plain(text);
-        if let Some(drawn) = self.drawn(text) {
-            // What draws has no drawing to work on in 3D: the way back to it is taken along (V263).
+        if let Some((mode, there)) = self.elsewhere(text) {
+            // Its keys come along (V263, V411).
             self.line.asks = None;
             self.line.say(true, text);
-            self.set_mode(Mode::Design.id())?;
-            self.run_named(drawn)?;
-            if !drawn.is(&word) {
-                self.line.teach(&drawn);
+            let (was, solids) = (self.mode, self.in_space);
+            if there.id != l::ORBIT.id || self.in_space {
+                self.set_mode(mode.id())?;
             }
-            if let Some(last) = self.line.said.last_mut() {
-                last.text = format!("In {} now: {}", self.program.word(Mode::Design), last.text);
+            self.run_named(there)?;
+            if let Seen::Flat(why) = there.row.needs.seen
+                && solids
+                && !self.in_space
+            {
+                self.brought(there.row, why);
+            }
+            if !there.is(&word) {
+                self.line.teach(&there);
+            }
+            if self.mode != was
+                && let Some(last) = self.line.said.last_mut()
+            {
+                last.text = format!("In {} now: {}", self.program.word(mode), last.text);
             }
             return Ok(true);
         }
@@ -604,20 +639,29 @@ impl Pad {
         Ok(false)
     }
 
-    /// The drawing's command that a word means in 3D: one known by the whole word comes before one of 3D's that only begins so.
-    fn drawn(&self, text: &str) -> Option<Named> {
-        if self.profile().on_drawing() || !self.program.modes.contains(&Mode::Design) {
+    /// The command of another mode that a word means, and that mode: a mode is only its keys (V411). One of that name comes before
+    /// another name of this mode's, and one known by the whole word before one of this mode that only begins so. In 3D a drawing's
+    /// command is taken by its first letters too, where none of 3D's begins so.
+    fn elsewhere(&self, text: &str) -> Option<(Mode, Named)> {
+        let word = plain(text);
+        let here = self.typeable(self.mode);
+        if named(&word, &here).is_some() {
             return None;
         }
-        let word = plain(text);
-        let whole = |n: &Named| n.means(&word);
-        let there = self.taken(text, &self.typeable(Mode::Design))?;
-        let here = self.taken(text, &self.typeable(self.mode));
-        match here {
-            None => Some(there),
-            Some(local) if whole(&there) && !whole(&local) => Some(there),
-            _ => None,
+        let there = [Mode::Design, Mode::Solid, Mode::Sketch].into_iter();
+        let there = there.filter(|m| *m != self.mode && m.profile().awake && self.program.modes.contains(m));
+        let of = |means: fn(&str, &[Named]) -> Option<Named>| {
+            there.clone().find_map(|m| Some((m, means(&word, &self.typeable(m))?)))
+        };
+        let own = of(named);
+        if own.is_some() || whole(&word, &here).is_some() || !known_as(&word, &here).is_empty() {
+            return own;
         }
+        let begun = || {
+            let drawing = there.clone().next().filter(|m| *m == Mode::Design && !self.profile().on_drawing())?;
+            Some((drawing, self.taken(text, &self.typeable(drawing))?)).filter(|_| self.taken(text, &here).is_none())
+        };
+        of(whole).or_else(begun)
     }
 
     /// What a hand has for a row that only a program calls: its commands for the same thing, as Layer has seven, else the
@@ -642,6 +686,10 @@ impl Pad {
     /// Runs a command by its name, and says what it did.
     fn run_named(&mut self, named: Named) -> Result<(), PadError> {
         let Named { id, name, row } = named;
+        if id == l::ORBIT.id && !self.in_space {
+            self.line.say(false, format!("{name} goes round the solids: open a 3D view for it."));
+            return Ok(());
+        }
         if super::life::is_called(&self.catalogue, row) {
             let ways = self.by_hand(named);
             self.line.say(false, ways);
@@ -708,13 +756,19 @@ impl Pad {
         if Self::is_place(text) {
             return format!("Not a coordinate or a length: “{text}”. Try 0,0, @500,200, 3000 or 3000<45.");
         }
-        let elsewhere = self.program.modes.iter().filter(|&&m| m != self.mode && m.profile().awake);
-        for &mode in elsewhere {
-            if let Some(n) = self.typeable(mode).iter().find(|n| n.is(word) || n.known_as(word)) {
-                return format!("{} works in {}.", n.name, self.program.word(mode));
+        let here = self.typeable(self.mode);
+        let several = |of: Vec<Named>| joined(&of.iter().map(Named::both).collect::<Vec<_>>(), ", ");
+        let known = known_as(word, &here);
+        if !known.is_empty() {
+            return format!("“{text}” may mean: {}.", several(known));
+        }
+        for &mode in self.program.modes.iter().filter(|&&m| m != self.mode && m.profile().awake) {
+            let (there, on) = (self.typeable(mode), self.program.word(mode));
+            let known = known_as(word, &there);
+            if !known.is_empty() {
+                return format!("“{text}” may mean, in {on}: {}.", several(known));
             }
         }
-        let here = self.typeable(self.mode);
         // A name that begins so, then what everyday words mean, then a slip of the keys.
         let spelled = here.iter().filter_map(|n| n.off(word).map(|off| (2 * off, *n)));
         let meant = Self::meant(text, &here, NEAR).into_iter().map(|n| (1, n));

@@ -14,11 +14,12 @@ pub static ZOOM: C = C::new("zoom", "Zoom", F::View, T::Look, L::Instant).alias(
 /// All that is on the sheet, a page with its paper.
 pub static ZOOM_ALL: C = C::new("zoom_all", "Zoom all", F::View, T::Look, L::Instant).alias("ZA");
 /// All that is drawn, without the paper of a page.
-pub static ZOOM_EXTENTS: C = C::new("zoom_extents", "Zoom extents", F::View, T::Look, L::Instant).alias("ZE");
+pub static ZOOM_EXTENTS: C =
+    C::new("zoom_extents", "Zoom extents", F::View, T::Look, L::Instant).alias("ZE").words("zoomextends");
 /// What is selected in the window, or with nothing selected the extents.
 pub static ZOOM_SELECTION: C = C::new("zoom_selection", "Zoom selection or extents", F::View, T::Look, L::Instant)
     .alias("ZS")
-    .words("zoom selected show all")
+    .words("zoom selected show")
     .keys(&[Key::canvas("z")]);
 /// The part of the drawing in a window drawn by hand, as large as it can be seen.
 pub static ZOOM_WINDOW: C = C::new("zoom_window", "Zoom window", F::View, T::Look, L::Instant).alias("ZW");
@@ -43,35 +44,35 @@ pub static LINE: C = C::new("line", "Line", F::Sketch, T::Draw, L::Tool)
     .alias("L")
     .needs(Needs::WRITE)
     .keys(&[Key::canvas("l")])
-    .words("segment stroke edge");
+    .words("segment stroke");
 pub static TEXT: C = C::new("text", "Text", F::Note, T::Draw, L::Tool)
     .alias("T")
     .needs(Needs::WRITE)
     .keys(&[Key::canvas("t")])
-    .words("write note words label title name lettering")
+    .words("write note words label title name lettering mtext")
     .flat(super::ludwig::TYPED);
 /// Hatch a closed region: the pad's own light hatch by hand, Ludwig's section hatch from the material catalogue.
 pub static HATCH: C = C::new("hatch", "Hatch", F::Sketch, T::Draw, L::Tool)
     .alias("H")
     .needs(Needs::WRITE)
     .keys(&[Key::canvas("h")])
-    .words("fill pattern shade concrete brick wood insulation poche");
+    .words("fill pattern shade concrete brick wood insulation poche bhatch");
 /// The pad's is plain: its number is the length where the sheet is to scale, else typed (G4).
 pub static DIMENSION: C = C::new("dimension", "Dimension", F::Document, T::Draw, L::Tool)
     .alias("DIM")
     .needs(Needs::WRITE)
     .keys(&[Key::canvas("d")])
-    .words("measure length size distance angle width");
+    .words("measure length size angle width d");
 pub static MATCH: C = C::new("match", "Match properties", F::Change, T::Change, L::Tool)
     .alias("MA")
     .needs(Needs::WRITE)
     .keys(&[Key::canvas_shift("m")])
-    .words("copy style properties paint same look");
+    .words("copy style properties paint same look matchprop");
 pub static DELETE: C = C::new("delete", "Delete", F::Change, T::Change, L::Instant)
     .alias("E")
     .keys(&[Key::canvas("e").only(&[Mode::Design]), Key::canvas("Delete"), Key::canvas("Backspace")])
     .needs(Needs::SELECTION)
-    .words("remove erase take away clear");
+    .words("remove erase take away clear er del");
 /// Ties what is selected, so that it is picked and moved as one, whatever layers it lies on.
 pub static GROUP: C = C::new("group", "Group", F::Change, T::Change, L::Instant)
     .alias("GP")

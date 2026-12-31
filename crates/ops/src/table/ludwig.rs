@@ -80,7 +80,7 @@ pub static WORK_PLANE: C = C::new("work_plane", "Work plane", F::View, T::Make, 
     .words("drawing surface face plane axis");
 
 pub static POLYLINE: C =
-    draw("polyline", "Polyline", "P").keys(&[Key::canvas("p")]).words("path outline contour wall shape loop");
+    draw("polyline", "Polyline", "P").keys(&[Key::canvas("p")]).words("path outline contour wall shape loop pline pl");
 pub static RECTANGLE: C = draw("rectangle", "Rectangle", "REC")
     .pair(&["template"])
     .keys(&[Key::canvas("r")])
@@ -153,7 +153,7 @@ pub static TYPEWRITER: C = C {
 /// Moves straight edges of a path along their normals; the edges beside them follow.
 pub static MOVE_EDGE: C = op("move_edge", "Move edge", F::Sketch, T::Draw, "EDG")
     .keys(&[Key::canvas_shift("o")])
-    .words("push pull wall widen resize thickness thicker thinner");
+    .words("push pull wall widen resize thickness thicker thinner edge");
 /// Moves every corner and end in a window, or one end of solids; the rest follows.
 pub static STRETCH: C = op("stretch", "Stretch", F::Sketch, T::Draw, "ST")
     .keys(&[Key::canvas("s").only(IN_2D)])
@@ -200,17 +200,18 @@ pub static LAYER: C = C::new("layer", "Layer", F::Sheet, T::Make, L::Instant)
 pub static LAYERS: C = C::new("layers", "Layers", F::View, T::Look, L::Instant)
     .words("list window drawings sketches sheets views manager");
 /// Hides every layer but those of what is picked; the same again brings the others back as they were.
-pub static LAYER_ALONE: C = by_layer("layer_alone", "Layer alone", "LI").words("isolate only hide others focus back");
+pub static LAYER_ALONE: C =
+    by_layer("layer_alone", "Layer alone", "LI").words("isolate only hide others focus back layiso");
 /// The same, but the others are faint and locked.
 pub static LAYER_FADE: C = by_layer("layer_fade", "Layer alone, others faded", "LF").words("isolate dim others back");
-pub static HIDE_LAYER: C = by_layer("hide_layer", "Hide layer", "LH").words("off freeze invisible pick");
-pub static LOCK_LAYER: C = by_layer("lock_layer", "Lock layer", "LK").words("protect freeze pick");
+pub static HIDE_LAYER: C = by_layer("hide_layer", "Hide layer", "LH").words("freeze invisible pick hide layoff layfrz");
+pub static LOCK_LAYER: C = by_layer("lock_layer", "Lock layer", "LK").words("protect freeze pick laylck");
 /// Draws on the layer of what is picked.
-pub static WORK_ON_LAYER: C = by_layer("work_on_layer", "Work on layer", "LW").words("make current set active draw");
+pub static WORK_ON_LAYER: C = by_layer("work_on_layer", "Work on layer", "LW").words("current active laymcur");
 /// Lays what is picked on the layer of another thing.
-pub static PUT_ON_LAYER: C = by_layer("put_on_layer", "Put on layer", "LP").words("match change move to");
+pub static PUT_ON_LAYER: C = by_layer("put_on_layer", "Put on layer", "LP").words("match change move");
 pub static SHOW_LAYERS: C =
-    by_layer("show_layers", "Show all layers", "LS").words("unhide unlock on thaw free everything unisolate");
+    by_layer("show_layers", "Show all layers", "LS").words("unhide unlock thaw free everything unisolate layon");
 /// Gives items a look of their own, over their layer's. By hand the style keys do it to what is selected.
 pub static RESTYLE: C = C::new("restyle", "Restyle", F::Change, T::Change, L::Instant)
     .words("color colour thickness weight dash dashed line type width thick thin red");
@@ -218,7 +219,7 @@ pub static RESTYLE: C = C::new("restyle", "Restyle", F::Change, T::Change, L::In
 pub static PROPERTIES: C = C::new("properties", "Properties", F::Change, T::Look, L::Instant)
     .alias("PR")
     .keys(&[Key::primary("1")])
-    .words("inspect settings layer colour thickness size about what is it");
+    .words("inspect settings layer colour thickness size about what props");
 /// Chooses all that a click could choose: on the drawing its lines, in 3D the solids. A command that asks for its things gets them.
 pub static SELECT_ALL: C = C::new("select_all", "Select all", F::Change, T::Look, L::Instant)
     .alias("ALL")
@@ -228,7 +229,7 @@ pub static SELECT_ALL: C = C::new("select_all", "Select all", F::Change, T::Look
 pub static CHOOSE: C = C::new("choose", "Choose by", F::Change, T::Look, L::Instant)
     .alias("QS")
     .keys(&[Key::primary("2")])
-    .words("quick select filter find similar all kind type colour color layer every");
+    .words("quick select filter find similar kind type colour color layer every");
 /// Holds the hand: every next place is level or upright from the one before, in 3D along x, y or z. Shift turns it round.
 pub static ORTHO: C = C::new("ortho", "Ortho", F::Change, T::Look, L::Instant)
     .keys(&[Key::anywhere("F8")])
@@ -278,7 +279,7 @@ pub static FLOOR_PLAN: C =
 /// Makes a block of the selected items: a figure of its own, and a copy of it where they lay.
 pub static MAKE_BLOCK: C = on_selection("make_block", "Make block", "BL")
     .keys(&[Key::canvas_shift("b")])
-    .words("create symbol component family group furniture reuse")
+    .words("create symbol component family group furniture reuse block")
     .low();
 /// Places a copy of a block, which follows it.
 pub static PLACE_BLOCK: C = op("place_block", "Place block", F::Sketch, T::Draw, "PB")
@@ -337,7 +338,7 @@ pub static HELIX: C = op("helix", "Helix", F::Solid, T::Make, "HX")
 /// A stair between two levels: treads, one part in many places.
 pub static TYPES: C = op("types", "Types", F::Building, T::Make, "TY")
     .keys(&[Key::canvas("t").only(IN_3D)])
-    .words("wall slab beam column roof finish building concrete");
+    .words("wall slab beam column roof finish building concrete type");
 pub static STAIR: C = op("stair", "Stair", F::Solid, T::Make, "STA")
     .words("steps treads flight spiral staircase climb floor up 3d solid")
     .on_a_plan("stands on a floor plan")
@@ -364,7 +365,7 @@ pub static SHELL: C = op("shell", "Shell", F::Solid, T::Make, "SH")
 /// Rounds or cuts off the edges round one end of a part.
 pub static RIM: C = op("rim", "Rim", F::Solid, T::Make, "RI")
     .keys(&[Key::canvas("r").only(IN_3D)])
-    .words("fillet chamfer bevel edge edges corner round solid 3d");
+    .words("fillet chamfer bevel edges corner round solid 3d");
 /// Takes a part out of the project; its figure stays.
 pub static DELETE_SOLID: C = op("delete_solid", "Delete solid", F::Solid, T::Change, "DS")
     .keys(&[Key::canvas("e").only(IN_3D)])
@@ -387,7 +388,8 @@ pub static DESCRIBE: C = C::new("describe", "Describe", F::Solid, T::Change, L::
     .words("property data wall material role tag fire rating bim name rename colour paint");
 
 pub static MOVE: C = on_selection("move", "Move", "M").keys(&[Key::canvas("m")]).words("shift displace drag");
-pub static COPY: C = on_selection("copy", "Copy", "C").keys(&[Key::canvas("c")]).words("duplicate repeat again clone");
+pub static COPY: C =
+    on_selection("copy", "Copy", "C").keys(&[Key::canvas("c")]).words("duplicate repeat again clone co");
 pub static ROTATE: C = on_selection("rotate", "Rotate", "RO").keys(&[Key::canvas("q")]).words("turn spin angle");
 /// Scales the selection; the pad's sheet scale is a value of the sheet, not this command.
 pub static SCALE: C =
@@ -437,7 +439,7 @@ pub static AREA: C = look("area", "Area", L::Operator, "AA")
 pub static MEASURE: C = look("measure", "Measure", L::Operator, "ME")
     .keys(&[Key::canvas_shift("u")])
     .needs(Needs::SCALE)
-    .words("distance length angle volume weight how much long far big tape");
+    .words("distance length angle volume weight much long far big tape");
 pub static CHECK: C = look("check", "Check", L::Instant, "CHK");
 pub static COMPARE: C = look("compare", "Compare", L::Operator, "CMP");
 pub static OPTION: C = C::new("option", "Option", F::Document, T::File, L::Instant).alias("OPT");

@@ -28,40 +28,16 @@ pub fn find(id: &str) -> Option<&'static CommandSpec> {
     all().find(|c| c.id == id)
 }
 
-/// Words that drawing hands know a command by, where ours has another name: typed whole, each runs its command.
-pub const KNOWN_AS: [(&str, &str); 31] = [
-    ("zoomextends", "zoom_extents"),
-    ("explode", "take_apart"),
-    ("d", "dimension"),
-    ("erase", "delete"),
-    ("er", "delete"),
-    ("edge", "move_edge"),
-    ("hide", "hide_layer"),
-    ("pline", "polyline"),
-    ("pl", "polyline"),
-    ("co", "copy"),
-    ("del", "delete"),
-    ("spline", "smooth_curve"),
-    ("xline", "construction_line"),
-    ("ray", "construction_line"),
-    ("divide", "equal_parts"),
-    ("insert", "place_block"),
-    ("block", "make_block"),
-    ("mtext", "text"),
-    ("matchprop", "match"),
-    ("props", "properties"),
-    ("bhatch", "hatch"),
-    ("region", "boundary"),
-    ("slice", "split"),
-    ("layiso", "layer_alone"),
-    ("isolate", "layer_alone"),
-    ("layoff", "hide_layer"),
-    ("layfrz", "hide_layer"),
-    ("laylck", "lock_layer"),
-    ("laymcur", "work_on_layer"),
-    ("layon", "show_layers"),
-    ("unhide", "show_layers"),
-];
+/// The rows of `among` that have the word, typed whole, among their other names: one runs by it, and of several each is offered.
+pub fn known_as(word: &str, among: &[&'static CommandSpec]) -> Vec<&'static CommandSpec> {
+    let mut found: Vec<&'static CommandSpec> = Vec::new();
+    for row in among {
+        if row.words.split(' ').any(|w| !w.is_empty() && w.eq_ignore_ascii_case(word)) && !found.contains(row) {
+            found.push(row);
+        }
+    }
+    found
+}
 
 /// The rows of `among` that `asked` may mean, the likeliest first, at most `most` of them. Words of the row's name, id and
 /// everyday words count; a word that few rows have says more than one that many have. A row whose whole name is said comes first.

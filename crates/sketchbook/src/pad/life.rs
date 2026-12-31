@@ -340,8 +340,13 @@ impl Pad {
                 return;
             }
         };
+        self.brought(entry.cmd, why);
+    }
+
+    /// Says why a command brought the hand to another view.
+    pub(super) fn brought(&mut self, cmd: &CommandSpec, why: &str) {
         let name = self.book.sheet(&self.sheet).map(|s| s.head.name.clone()).unwrap_or_default();
-        self.refuse(format!("{} {why}: {name} is in hand now", entry.cmd.name));
+        self.refuse(format!("{} {why}: {name} is in hand now", cmd.name));
     }
 
     /// What is made in the model stands on a drawing, some of it on a floor plan alone: where the sheet in hand is none, the first that

@@ -180,7 +180,8 @@ pub struct CommandSpec {
     pub life: Life,
     /// Typed at the command line, upper case; empty for none.
     pub alias: &'static str,
-    /// Everyday words for it, with spaces between, by which [`crate::table::search`] finds it.
+    /// Its other names and everyday words for it, with spaces between. [`crate::table::search`] finds it by them, and one that no
+    /// other row has runs it ([`crate::table::known_as`]).
     pub words: &'static str,
     /// The default keys.
     pub keys: &'static [Key],

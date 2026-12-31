@@ -8,7 +8,7 @@ use ludwig_ops::modes::Mode;
 use ludwig_ops::table::{self, pad as p, shared as s};
 use ludwig_ops::{CommandSpec, Family};
 use ludwig_sketchbook::pad::{Command, hosted};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// The program that has the mode, in it, with the line open.
 fn ludwig(mode: &str) -> Rig {
@@ -18,6 +18,14 @@ fn ludwig(mode: &str) -> Rig {
     r.cmd(&format!(r#"{{"do":"in_view","space":{}}}"#, mode == "3d"));
     r.cmd(&format!(r#"{{"do":"mode","mode":"{mode}"}}"#));
     r.cmd(r#"{"do":"line","open":true}"#);
+    r
+}
+
+/// All three modes, as the program has them.
+fn one_program(mode: &str) -> Rig {
+    let mut r = ludwig("design");
+    r.cmd(&format!(r#"{{"do":"in_view","space":{}}}"#, mode == "3d"));
+    r.cmd(&format!(r#"{{"do":"mode","mode":"{mode}"}}"#));
     r
 }
 
@@ -295,14 +303,74 @@ fn a_few_letters_never_delete() {
     }
 }
 
-/// Each such word is no name of ours, and what it means can be typed in some mode.
+/// Every other name of every command (V409): alone it runs the only one that it means, and of several it offers each. A command's own
+/// name comes first, and one that begins with the word: `title` is Title block's before it is Text's.
 #[test]
-fn a_word_known_from_elsewhere_hides_no_command() {
-    for (word, id) in table::KNOWN_AS {
-        assert!(table::find(id).is_some(), "{word}: no command {id}");
-        let own = table::all().find(|c| [c.id, c.name, c.alias].map(plain).contains(&plain(word)));
-        assert!(own.is_none(), "{word} is the name of {}", own.unwrap().id);
+fn every_word_of_every_row_runs_its_command_or_offers_it() {
+    let words: BTreeSet<&str> = table::all().flat_map(|c| c.words.split_whitespace()).collect();
+    let begins = |c: &CommandSpec, word: &str| [c.id, c.name].iter().any(|n| plain(n).starts_with(&plain(word)));
+    // A number is a place or a length.
+    let words: Vec<&str> = words.into_iter().filter(|w| !w.starts_with(|c: char| c.is_ascii_digit())).collect();
+    assert!(words.len() > 500, "{}", words.len());
+    let mut lost = Vec::new();
+    for mode in ["design", "3d", "sketch"] {
+        for word in &words {
+            let mut r = one_program(mode);
+            typed(&mut r, word);
+            // Orbit says nothing yet: it asks how far.
+            let said = answer(&r) + r.pad.chrome().line.asks.unwrap_or_default();
+            let rows = table::all().filter(|c| c.words.split(' ').any(|w| w == *word) || begins(c, word));
+            let named: Vec<&str> = rows.map(|c| c.name).filter(|name| said.contains(name)).collect();
+            // A variant too has a name of its own: Window hatch.
+            if said.starts_with("No command") || (named.is_empty() && !plain(&said).starts_with(&plain(word))) {
+                lost.push(format!("{word} in {mode}: {said}"));
+            }
+        }
     }
+    assert_eq!(lost, Vec::<String>::new());
+}
+
+/// A mode is only its keys (V411): a word for a command of another mode brings them along and starts it.
+#[test]
+fn a_word_of_another_mode_starts_its_command_there() {
+    for (mode, word, says, now) in [
+        ("design", "scissors", "In Sketch now: Scissors", "sketch"),
+        ("design", "snip", "In Sketch now: Scissors", "sketch"),
+        ("sketch", "fillet", "In 2D now: Fillet", "design"),
+        ("sketch", "soften", "In 2D now: Fillet (F)", "design"),
+        ("3d", "flip", "Mirror (MI)", "3d"),
+    ] {
+        let mut r = one_program(mode);
+        typed(&mut r, word);
+        let stands = r.pad.chrome().prefs.mode;
+        assert!(answer(&r).starts_with(says), "{word} in {mode}: {}", answer(&r));
+        assert_eq!(stands.as_deref(), Some(now), "{word} in {mode}");
+    }
+}
+
+#[test]
+fn a_second_name_runs_the_one_command_that_has_it_and_asks_between_several() {
+    for (mode, word, says) in [
+        ("design", "distance", "Measure (ME)"),
+        ("3d", "distance", "Measure (ME)"),
+        ("design", "around", "Orbit (O) goes round the solids: open a 3D view for it."),
+        ("design", "mirrored", "No command"),
+        ("design", "flip", "Mirror (MI)"),
+    ] {
+        let mut r = ludwig(mode);
+        typed(&mut r, word);
+        assert!(answer(&r).starts_with(says), "{word} in {mode}: {}", answer(&r));
+    }
+    let mut r = ludwig("design");
+    offered(&mut r, "divide");
+    let offers = r.pad.chrome().line.offers;
+    assert!(offers.iter().all(|o| !o.taken) && offers.iter().any(|o| o.name == "Split"), "{offers:?}");
+    typed(&mut r, "divide");
+    assert_eq!(
+        (answer(&r).as_str(), r.pad.chrome().current),
+        ("“divide” may mean: Equal parts (DIV), Split (SP).", "select")
+    );
+    assert_eq!(r.pad.chrome().line.wrong, "divide", "it stays, to be gone on with");
 }
 
 #[test]
