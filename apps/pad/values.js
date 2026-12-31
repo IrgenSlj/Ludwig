@@ -9,6 +9,7 @@ import { all, more, nameOf, step } from './colours.js';
 import { h, esc } from './dom.js';
 import { keyIcon } from './icons.js';
 import { key, bind } from './keys.js';
+import { called, face, isMade, lineType, made } from './linetype.js';
 import { Wheel, isWheel, mm } from './wheel.js';
 
 export const CHOICES = {
@@ -83,22 +84,29 @@ const FIELD = {
 };
 const OWN = 'The instrument’s own colour';
 const NONE = 'No outline';
+const BARE = 'No colour: what lies under it shows';
+export const BY_HAND = 'Made by hand';
 const SWAP = 'Swap fill and outline (X)';
+
+/** What an outline says before its colour where the hatch in it has none. */
+const ALONE = 'alone ';
+const alone = (s) => s.controls.includes('outline') && (s.style.pen.outline?.startsWith(ALONE) ?? false);
 
 function current(c, s) {
   if (c === 'size') return s.style.pen.size;
-  if (c === 'dash') return s.style.pen.dash?.split(' ')[0];
+  if (c === 'dash') return called(s.style.pen.dash);
   if (c === 'pattern' || c === 'material' || c === 'radius' || c === 'craft' || c === 'glow') return s.style[c];
-  if (c === 'colour') return s.style.pen.colour || 'medium';
+  if (c === 'colour') return alone(s) ? 'none' : s.style.pen.colour || 'medium';
   if (c === 'opacity') return String(s.style.pen.opacity ?? 1);
-  if (c === 'outline') return s.style.pen.outline ?? 'none';
+  if (c === 'outline') return s.style.pen.outline?.replace(ALONE, '') ?? 'none';
   return s.style.sticky;
 }
 
 function named(c, v, s) {
   if (isWheel(c, s)) return `${mm(s)} mm`;
+  if (c === 'dash' && isMade(v)) return BY_HAND;
   if (CHOICES[c]) return CHOICES[c].find(([id]) => id === v)?.[1] ?? v;
-  if (v === 'none') return NONE;
+  if (v === 'none') return c === 'colour' ? BARE : NONE;
   if (c === 'colour' || c === 'outline') return v === 'medium' ? OWN : nameOf(v, s.palette);
   return (v.charAt(0).toUpperCase() + v.slice(1)).replace('_', ' ');
 }
@@ -107,6 +115,7 @@ const PAPERS = { paper: 'papers', craft: 'crafts', glow: 'glows' };
 
 function iconOf(c, v) {
   if (c === 'opacity') return `<i class="dab" style="opacity:${v}"></i>`;
+  if (c === 'dash' && isMade(v)) return face(v);
   if (c === 'material') return keyIcon(`m_${v.slice(3).toLowerCase()}`);
   return keyIcon(c === 'pattern' ? `p_${v}` : v);
 }
@@ -203,6 +212,7 @@ export class Values {
     if (c === 'colour') {
       k.style.setProperty('--c', s.ink);
       k.classList.toggle('own', v === 'medium');
+      k.classList.toggle('bare', v === 'none');
     } else if (c === 'outline') {
       k.style.setProperty('--c', v === 'medium' ? s.own : v);
       k.classList.toggle('none', v === 'none');
@@ -254,7 +264,9 @@ export class Values {
       ]);
     } else if (CHOICES[c]) {
       const ink = c === 'opacity' ? { style: `--c:${s.ink}` } : {};
-      items = CHOICES[c].map(([id, name]) => opt(id, name, iconOf(c, id) + label(name), ink));
+      const own = c === 'dash' ? made(v).map((d) => [d, BY_HAND]) : [];
+      items = [...CHOICES[c], ...own].map(([id, name]) => opt(id, name, iconOf(c, id) + label(name), ink));
+      if (c === 'dash') items.push(this.make(v, label));
     }
     else if (PAPERS[c]) {
       items = s[PAPERS[c]].map((p) =>
@@ -263,6 +275,18 @@ export class Values {
     } else items = this.colours(c, s, opt);
     const grid = (c === 'colour' || c === 'outline') && Math.round(Math.sqrt(items.length));
     this.column.show(this.keys.get(c), items, { grid, rows: c === 'material', focus, label: TITLE[c] });
+  }
+
+  /** The key that opens the window where a line type is made, beside the rail's key. */
+  make(v, label) {
+    const says = 'Make a line type';
+    return key(false, {
+      class: 'key s any', title: says, 'aria-label': says, 'data-value': 'make',
+      onclick: () => {
+        this.column.close();
+        lineType().open(this.keys.get('dash'), v, (dash) => this.send({ do: 'style', dash }));
+      },
+    }, `<b>+</b>${label(says)}`);
   }
 
   /** The pen's own colour, the palette, any colour from the system picker, and the key for more; for an outline, none first. */
@@ -285,7 +309,9 @@ export class Values {
       }),
     );
     return [
-      ...(c === 'outline' ? [opt('none', NONE, '', { class: 'key s outline none', style: `--c:${s.own}` })] : []),
+      // A hatch has a fill, an outline or both.
+      ...(c === 'colour' && s.controls.includes('outline') ? [opt('none', BARE, '', { class: 'key s swatch bare' })] : []),
+      ...(c === 'outline' && !alone(s) ? [opt('none', NONE, '', { class: 'key s outline none', style: `--c:${s.own}` })] : []),
       opt('medium', OWN, '', { class: 'key s swatch own', style: `--c:${s.own}` }),
       ...[...s.palette, ...more()].map((p) => opt(p.colour, p.name, '', swatch(p.colour))),
       any,

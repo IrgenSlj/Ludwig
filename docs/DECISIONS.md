@@ -62,6 +62,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 
 - A material is a record of the project, and shows in Paper at once (V291, V375, 2026-12-30)
 - A part keeps the id of its building type and its own sizes (V358, 2026-12-29)
+- A line type made by hand is lines on top of one another (2.5, V281, V282, 2026-12-31)
 - An exact pen is as wide as its paper says (G3, V155, 2026-12-24)
 - G2, data with one core: its receipt (V156, 2026-12-24)
 - A cut is hatched by the material of its part (V162, G2, 2026-12-24)

@@ -4,11 +4,10 @@
 import { h, esc } from './dom.js';
 import { keyIcon } from './icons.js';
 import { hundredths, listed, thickness } from './listed.js';
-import { Popup, actions, choose, keys, note, oneOf } from './popup.js';
-import { CHOICES } from './values.js';
+import { called, face, isMade, lineType, made } from './linetype.js';
+import { Popup, actions, choose, keys, note } from './popup.js';
+import { BY_HAND, CHOICES } from './values.js';
 
-/** What a dash is called, without lengths of its own. */
-const dashOf = (dash) => dash.split(' ')[0];
 const word = (kind) => kind.charAt(0).toUpperCase() + kind.slice(1);
 /** What finds its layer by itself, by the layer's kind. */
 const KEPT = { dimension: 'dimensioning', text: 'text', hatch: 'hatching' };
@@ -72,8 +71,11 @@ export class LayerSettings {
     const kind = keys('Kind', [], () => {});
     kind.append(choose('Kind', [['none', 'None'], ...layers.kinds.map((k) => [k, word(k)])], l.kind ?? 'none', (k) => set({ kind: k })));
     const weight = listed('Weight', { value: thickness(l.weight), unit: 'mm', texts: layers.weights.map(thickness) }, (w) => hundredths(w) !== l.weight && set({ weight: hundredths(w) }));
-    const dash = oneOf('Line', CHOICES.dash.map(([value, title]) => ({ value, title, pressed: dashOf(l.dash) === value, cls: 'line' })), (d) => set({ dash: d }));
-    dash.querySelectorAll('button').forEach((b, i) => (b.innerHTML = keyIcon(CHOICES.dash[i][0])));
+    const types = [...CHOICES.dash, ...made(called(l.dash)).map((d) => [d, BY_HAND])];
+    const dash = keys('Line', types.map(([value, title]) => ({ value, title, pressed: called(l.dash) === value, cls: 'line' })), (d) => set({ dash: d }));
+    dash.querySelectorAll('button').forEach((b, i) => (b.innerHTML = isMade(types[i][0]) ? face(types[i][0]) : keyIcon(types[i][0])));
+    const says = 'Make a line type';
+    dash.append(h('button', { class: 'line', title: says, 'aria-label': says, onclick: (e) => lineType().open(e.currentTarget, l.dash, (d) => set({ dash: d })) }, '+'));
     const swatch = (value, title, tone, cls = '') => ({ value, title, pressed: (l.colour ?? 'medium') === value, cls: `stock ${cls}`, style: `--c:${tone}` });
     const colours = [swatch('medium', 'The instrument’s own colour', own, 'own'), ...palette.map((p) => swatch(p.colour, p.name, p.colour))];
     if (l.colour && !palette.some((p) => p.colour === l.colour)) colours.push(swatch(l.colour, l.colour, l.colour));

@@ -175,6 +175,16 @@ An ordinary solid can still be drawn and counted without a type.
 - **Rejected:** a hole in the floor's own outline: it would stay behind when the stair goes, and a floor made by a loft or a sweep has none.
 - **Not cut:** a floor on a locked layer, and one solid standing in several places, where the cut would show in all of them. Both are named when the stair is made.
 
+## A line type made by hand is lines on top of one another (2.5, V281, V282, 2026-12-31)
+
+- **Decision:** a line type is a value of the pen, not a record of the project: up to eight pieces in line widths, each with its
+  strength. One that has the pattern of a usual line type is that one. Each strength is painted as a line of its own over the
+  same way, the pieces of the others as its gaps, so no painter and no file needs a word for strengths. A drawing file has the
+  faint ones in a paler colour, and says so.
+- **Decision:** a hatch without a fill is a kind of outline, `alone`, beside none and a colour. So neither fill nor outline cannot be
+  said, and no colour is lost: a new one fills it again. It is picked by its line, since what lies inside shows.
+- **Would reverse:** projects that change one line type everywhere at once. Then it is a record with an id, as a layer is.
+
 ## A place of a part keeps its number (G2, V156, 2026-12-24)
 
 - **Decision.** A part's places are a list, and each has a number of its own, from 0 in the order they were made. It keeps the number when

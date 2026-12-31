@@ -47,6 +47,8 @@ body.opening :is(.view-key,#agent-at,#hint,#bar),body:has(#column.on) #hint{opac
 .key.swatch{--f1:color-mix(in oklab,var(--c) 78%,white);--f2:color-mix(in oklab,var(--c) 92%,black)}
 .key.swatch::after{content:"";position:absolute;inset:24%;border-radius:27%;background:var(--c);box-shadow:0 0 0 1px #22242a50;pointer-events:none}
 .key.swatch.own::after{outline:1.5px dashed #fff;outline-offset:-3px}
+.key.swatch.bare{--c:#fff}
+.key.swatch.bare::after{background:linear-gradient(135deg,transparent calc(50% - 1px),#B5462F calc(50% - 1px) calc(50% + 1px),transparent calc(50% + 1px)) #fff}
 .key.any{--f1:#FCFBF7;--f2:#E3E0D6}
 .key.any b{font:500 20px/1 system-ui;color:var(--pad-graphite)}
 .key.any input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border-radius:inherit}
