@@ -88,7 +88,7 @@ named_value 0: 48320 40e88 40e88 f80fe 3d9f9 3d9f9 fd0cc fd0cc 0ac4d 0ac4d
 named_value 1: 40e88 48320 48320 3d9f9 f80fe f80fe 605da 605da af5c6 af5c6
 section 0: 908f8 bf45b e7c6d 771ca 75ddc 75ddc d767d 065b2 9a4bd d767d
 elevation 0: 908f8 bf45b e7c6d 771ca 75ddc 75ddc 10775 62114 c4fd9 10775
-floor_plan 0: 29811 29811 29811 8e33a 29811 29811 dee1a 8e33a dee1a 8e33a
+floor_plan 0: 77486 d4f5c d4f5c 60307 d4f5c d4f5c 60307 5c96b 4144b 332b0
 extrude 0: 19059 19059 577a5 ed217 ed217 e6e25 84d5a c385b 4e040 4e040
 revolve 0: bc3cf bc3cf 165f4 16fb3 16fb3 ccf70 1c909 c0ded 01588 01588
 bar 0: e3131 8c8e0 42fc9 46c96 0c966 30bd7 cd7e0 1961e a7187 3a127

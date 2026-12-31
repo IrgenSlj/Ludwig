@@ -165,7 +165,7 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
 - Stair: from the figure's level to the next, or between two `levels`; steps as near 175 mm as the height allows, each as deep as walks well. `turn` makes two flights with a landing or `winders`. A level that moves counts the steps anew.
   In 3D a click takes the whole stair, with its landing or winders; one more click takes the step alone.
 - Delete and Backspace in 3D take away the solids that are picked; with none picked they do nothing. Delete solid asks which.
-- Section, Elevation and Floor plan draw the solids along a line, from a line, and cut level at a height. They follow every change. By hand a floor plan can be asked for from a page, a section or an elevation: it is cut over the plan the parts are drawn on.
+- Section, Elevation and Floor plan draw the solids along a line, from a line, and cut level at a height. They follow every change. By hand a floor plan can be asked for from a page, a section or an elevation: it is cut over the plan the parts are drawn on, and it opens.
 - Every project has four elevations and four sections beside 3D's perspective and axonometric. They stand in the menu of a view, show what is
   visible, whole, and are hidden but never deleted. A call to `view` opens one by `standing`: `front`, or `section_front`. Once drawn on, one stays where it is.
 

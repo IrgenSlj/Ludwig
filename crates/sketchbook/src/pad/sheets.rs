@@ -14,6 +14,15 @@ use ludwig_book::title::{self, Title};
 use ludwig_book::view::Viewport;
 use ludwig_plane::letter;
 
+/// A view of the solids that a tool opened as it made it.
+pub(super) struct Opened {
+    pub sheet: SheetId,
+    /// The drawing in hand before: an undo goes back to it.
+    pub from: SheetId,
+    /// The host has not drawn it yet; once it has, all of it comes in sight.
+    pub empty: bool,
+}
+
 /// Which sheets lie with each other, and so share one view: what they are anchored to, and the page of a set.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Stack {
@@ -136,6 +145,12 @@ impl Pad {
         }
     }
 
+    /// The drawing that a tool opened the sheet in hand from, if that is still there.
+    fn opened_from(&self) -> Option<SheetId> {
+        let from = &self.led.as_ref().filter(|o| o.sheet == self.sheet)?.from;
+        self.book.sheet(from).filter(|s| listed(s)).map(Sheet::id)
+    }
+
     /// Whether the sheet in hand is one of the project's, and no sheet of outlines that a solid was opened on.
     pub(super) fn on_a_drawing(&self) -> bool {
         self.book.sheet(&self.sheet).is_some_and(listed)
@@ -144,7 +159,7 @@ impl Pad {
     /// Goes on with the sheet in hand after a step, or with another when that took it away: from the book, or from the drawings.
     pub(super) fn stay(&mut self, drawing: bool) {
         if drawing && !self.on_a_drawing() {
-            if let Some(id) = self.top() {
+            if let Some(id) = self.opened_from().or_else(|| self.top()) {
                 self.turn_to(id);
             }
             return;

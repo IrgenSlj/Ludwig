@@ -66,6 +66,18 @@ try {
   check((await on(tab, lines, 'Floor plan 1', 'seen')).includes('2500,700,3500,700'), 'floor plan: the bench is seen below');
   check((await on(tab, lines, 'Floor plan 1', 'hidden')) === '', 'floor plan: and nothing is drawn as hidden');
   check((await on(tab, drawn)) === was, 'floor plan: the drawn outlines stay');
+  // The hand goes on with it, all of it in sight (2.13); then back to the drawing.
+  const seen = () => {
+    const { pad } = window.pad;
+    const [a, b, c, d, e, f] = pad.view();
+    const at = ([x, y]) => [a * x + c * y + e, b * x + d * y + f];
+    const ends = [at([0, 0]), at([4000, 700])];
+    const wide = Math.abs(ends[1][0] - ends[0][0]) / innerWidth;
+    return { name: JSON.parse(pad.book()).sheets.find((s) => s.head.meta.id === pad.chrome().sheet)?.head.name, whole: ends.every(([x, y]) => x > 0 && y > 0 && x < innerWidth && y < innerHeight), wide };
+  };
+  const open = await on(tab, seen);
+  check(open.name === 'Floor plan 1' && open.whole && open.wide > 0.4, `floor plan: it is open and all in sight: ${JSON.stringify(open)}`);
+  await on(tab, () => window.pad.send({ do: 'select', sheet: JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Ground').head.meta.id }));
   check(asked.includes('solid.wasm') && await on(tab, () => document.getElementById('solid').hidden), 'floor plan: the solids are cut and 3D stays closed');
 
   // The door made wider: the plan follows in the same step, and one undo takes both back.

@@ -40,8 +40,18 @@ try {
     }
     return null;
   });
+  // The pick is told first; its neighbours are measured once, when the hand rests (2.13).
+  await on(tab, () => {
+    const { solids } = window.pad;
+    const { x } = solids;
+    window.asked = [];
+    const solid_beside = (...of) => (window.asked.push(document.getElementById('solid-facts').textContent.includes('Wall')), x.solid_beside(...of));
+    solids.x = { ...x, solid_beside };
+  });
   await tab.click(...at);
   await until(tab, facts, (t) => t.includes('Clashes with Column: 0.081 m³ in both') && t.includes('Nearest: Bench, 300 mm away'), 'clash: the wall says both');
+  const asked = await on(tab, () => (window.pad.solids.tell(), window.pad.solids.tell(), window.asked));
+  check(asked.length === 1 && asked[0], `clash: the pick is told before its neighbours are measured, and they are measured once: ${asked}`);
   if (process.env.SHOT) (await import('node:fs')).writeFileSync(process.env.SHOT, Buffer.from(await tab.shot(), 'base64'));
   // The same parts leave as one file for other programs (K5c).
   const file = await handed(tab, 'STEP');

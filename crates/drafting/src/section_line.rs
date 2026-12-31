@@ -95,6 +95,18 @@ pub(crate) fn opened(edits: Vec<Edit>) -> Outcome {
     }
 }
 
+/// The same for a view that the hand goes on with.
+pub(crate) fn gone_to(edits: Vec<Edit>) -> Outcome {
+    let made = edits
+        .iter()
+        .find_map(|e| if let Edit::AddView { id, name, .. } = e { Some((id.clone(), name.clone())) } else { None });
+    let out = Outcome::done(edits);
+    match made {
+        Some((id, name)) => Outcome { opens: Some(id), ..out.saying(name + " is made and open") },
+        None => out,
+    }
+}
+
 /// The figure on that plane, for the engine to fill.
 pub(crate) fn make(cx: &mut Cx, kind: &Kind, frame: Frame, name: Option<String>) -> Result<Vec<Edit>, String> {
     let name = named(cx, kind.name, name)?;

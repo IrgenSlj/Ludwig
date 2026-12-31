@@ -159,6 +159,12 @@ impl Pad {
     /// A view that goes with the solids is in sight whole after a change of them too, while no hand has moved it; and when the
     /// first of them come after it was opened.
     pub(super) fn fit_again(&mut self) {
+        if let Some(opened) = self.led.as_mut().filter(|o| o.empty && o.sheet == self.sheet)
+            && let Some(b) = extent(&self.book, &self.sheet, &mut self.cache)
+        {
+            opened.empty = false;
+            self.fit(b);
+        }
         if self.changed.book
             && (self.fitted.is_none() || Fitted::again(self.fitted, &self.view).is_some())
             && let Some(b) = standing(&self.book, &self.sheet, &mut self.cache)

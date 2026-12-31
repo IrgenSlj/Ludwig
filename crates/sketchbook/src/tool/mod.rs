@@ -507,6 +507,8 @@ pub struct Outcome {
     pub said: Option<String>,
     /// That was read off the drawing, so it stays in the command line as well.
     pub read: bool,
+    /// The sheet that the edits made and that the hand goes on with.
+    pub opens: Option<SheetId>,
 }
 
 impl Outcome {

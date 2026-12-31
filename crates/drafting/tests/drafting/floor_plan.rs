@@ -59,6 +59,8 @@ fn a_click_a_number_and_a_call_cut_the_same_plan() {
     assert_eq!(made(&hand), [("Floor plan 1".into(), at(1000.0))], "a metre over the drawing: {}", notice(&hand));
     let sheet = views(hand.pad.book()).next().unwrap().0;
     assert_eq!(seen_as(sheet), Some(Seen::Plan));
+    assert_eq!(hand.pad.active_sheet(), &sheet.id(), "a hand goes on with the plan it made (2.13)");
+    assert_eq!(notice(&hand), "Floor plan 1 is made and open");
     assert_eq!(hand.pad.book().sheet(&sid("frame")).unwrap().items, drawn, "the drawn outlines stay");
     assert!(
         hand.pad.book().layer_named(HIDDEN_LAYER, None).is_none(),
@@ -67,8 +69,10 @@ fn a_click_a_number_and_a_call_cut_the_same_plan() {
     let mut called = rig();
     call(&mut called, "{}").unwrap();
     assert_eq!(made(&called), made(&hand));
+    assert_eq!(called.pad.active_sheet(), &sid("frame"), "a call opens nothing");
     hand.cmd(r#"{"do":"undo"}"#);
     assert!(made(&hand).is_empty(), "one undo takes it back");
+    assert_eq!(hand.pad.active_sheet(), &sid("frame"), "and the hand is on the drawing again");
 
     // In the command line: its short name, then the height.
     let mut typed = rig();

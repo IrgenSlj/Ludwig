@@ -296,6 +296,7 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - It is a section whose plane lies level, so the engine fills it with the same code, and it goes on a page and takes dimensions as one does.
 - **Decided without the owner:** the height counts from the figure in hand, 1000 mm until said otherwise; what lies below the cut is drawn
   thin, and what is hidden isn't drawn; it is refused on a page, on another cut and in a book without parts.
+- Made by hand it opens, all of it in sight, and an undo goes back to the drawing it was made from. A call opens nothing.
 - **Evidence:** `floor_plans.rs` (engine), `floor_plan.rs` (drafting), `tools/pad-check/floor-plan.mjs`.
 
 ## An elevation is seen from a line of the plan (K4, V137, 2026-12-23)

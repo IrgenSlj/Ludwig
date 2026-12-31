@@ -12,7 +12,7 @@ import { MOVE } from './pointer3d.js';
 import { Sight } from './sight.js';
 import { ROUND, Trips } from './trip.js';
 import { SPARE } from './picture3d.js';
-import { Settle } from './settle3d.js';
+import { QUIET, Settle } from './settle3d.js';
 
 const SOLID_WASM = new URL('./solid.wasm', import.meta.url);
 /** As many parts as have room for their notes under the model. */
@@ -97,6 +97,7 @@ export class Solids {
     this.settle = new Settle(this);
     [this.portraits, this.sitters] = [new Map(), []]; // the small pictures of the views' menu, and those still to be painted
     this.picked = null;
+    this.found = null; // what was measured beside the picked one: `{ of, words }`
     this.told = '[]'; // the colours of elements that are told
     this.canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
     this.canvas.addEventListener('webglcontextrestored', () => {
@@ -299,6 +300,7 @@ export class Solids {
     const lost = !this.anew && parts.find((r) => r.refused && !known(r));
     if (lost) this.say(`No solid: ${lost.why}`);
     this.rows = parts;
+    this.found = null;
     const names = views.join('\n') !== this.names.join('\n');
     this.names = views;
     const gone = new Set(this.meshes.keys());
@@ -696,7 +698,7 @@ export class Solids {
     const several = this.lit.length > 1 ? `<p>${this.lit.length} picked</p>` : '';
     const side = p && { start: 'the figure’s side', end: 'the far side', top: 'the top', bottom: 'the bottom', front: 'the front', back: 'the back', side: `edge ${p.span + 1} of its path`, inside: 'the inside of its shell', rim: 'its rim' }[p.face];
     const picked = p ? `<p>${esc(this.rows.find((r) => r.id === p.part)?.name ?? p.name)}, place ${p.place + 1}: ${side ?? 'a face with no single name'}${p.of ? ` of ${esc(p.of)}` : ''}</p>` : '';
-    this.facts.say(`${key && `<p>${key}</p>`}${several}<ul>${told.map((r) => this.row(r)).join('')}</ul>${picked}${this.on && p ? this.beside(p) : ''}`);
+    this.facts.say(`${key && `<p>${key}</p>`}${several}<ul>${told.map((r) => this.row(r)).join('')}</ul>${picked}${this.on && p ? this.nearby(p) : ''}`);
   }
 
   /** The parts that did not pass are picked and shown. */
@@ -724,6 +726,19 @@ export class Solids {
     if (!lit.some((s) => s.part === part && (s.place ?? place) === place)) this.picked = null;
     this.tell();
     this.again();
+  }
+
+  /** What is beside the picked part, once it is measured: that can take half a second, so it waits until the hand rests. */
+  nearby(p) {
+    const of = `${p.part} ${p.place}`;
+    if (this.found?.of === of) return this.found.words;
+    clearTimeout(this.measures);
+    this.measures = setTimeout(() => {
+      if (!this.on || this.picked?.part !== p.part || this.picked.place !== p.place) return;
+      if (performance.now() - this.settle.hand >= QUIET) this.found = { of, words: this.beside(p) };
+      this.tell();
+    }, QUIET);
+    return '';
   }
 
   /** What the picked part clashes with, and what stands nearest to it. */

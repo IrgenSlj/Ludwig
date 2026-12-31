@@ -38,7 +38,7 @@ typing comes before any new one (V398). What waits for their hand or eye is one 
 
 | Round | Steps | Why here |
 |---|---|---|
-| H1 | 2.13, 2.2, 2.6, 2.14 | What the hand meets in every command: a quick pick, values at the pointer, the keys at hand (V398, V400) |
+| H1 | 2.2, 2.6, 2.14 | What the hand meets in every command: values at the pointer, the keys at hand (V398, V400) |
 | G2 | 4.7 | The section cut in 3D |
 | H1b | 2.3, 2.4, 2.5 | The other aids for the hand |
 | H2 | 2.7, 2.8, 2.9 with 3.7, 2.10, 4.10 | Windows: the settings hold the switches of H1; then the groups (V368); the clean window goes with them |
@@ -54,7 +54,6 @@ Code: `plane/src/snap.rs`, `sketchbook` (tool, instrument, pad), `apps/pad`. Che
 | Step | Work | Done when |
 |---|---|---|
 | 2.2 | Values at the pointer, one small line beside it (V400): length, angle and what is typed, on at first, never on touch, with a switch in Assist (V368). `<45` holds the angle; a question says the value it keeps; the offers learn from use (V322). A first side that is typed stands fixed while the second one follows the pointer (V398) | One draws a wall without looking away from it |
-| 2.13 | Small ones from the rehearsal (V398): a floor plan opens once a hand has made it, as a page does; the first pick after a change waits for no clash check (about 0.5 s now) | A pick after a change answers within 100 ms |
 | 2.14 | A tool's options on a phone are one thin row at the foot that slides sideways (V400) | On a phone the row is no higher than one key, and every option is reached |
 | 2.3 | Choose by, one window and one key: take out, like this one, several values, bigger or smaller (V286) | Each by hand and in one call |
 | 2.4 | A line goes on round an instrument's corner: after about 10 px along the next edge, 14 for a finger, and nearer to it; never through a lens (V280) | Round a set square: three sharp corners, one undo |

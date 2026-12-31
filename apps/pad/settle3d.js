@@ -11,7 +11,7 @@ export const PASSES = 64;
 /** As many until it stands for the picture there was. */
 const OVER = 32;
 /** So long nothing changes and no hand moves before a pass, ms: whoever draws or moves the view has the computer for themselves. */
-const QUIET = 200;
+export const QUIET = 200;
 /** How far the edge of the sun's disc stands from its middle, as a tangent. */
 const DISC = 0.00465;
 /** A turn that never comes back to the same place, radians. */

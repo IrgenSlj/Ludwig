@@ -243,6 +243,8 @@ pub struct Pad {
     away: Vec<(sheets::Stack, Viewport)>,
     /// What the view was fitted to, while it stands so.
     fitted: Option<zoom::Fitted>,
+    /// The view of the solids that a tool opened last.
+    led: Option<sheets::Opened>,
     /// Zoom waits for what to show.
     zooming: Option<zooming::Zooming>,
     /// The views before this one.
@@ -356,6 +358,7 @@ impl Pad {
             view: Viewport::new(Point2::default(), Point2::default(), CSS_PX_PER_MM),
             room: Vec2::ZERO,
             fitted: None,
+            led: None,
             zooming: None,
             been: Default::default(),
             asking: None,
@@ -764,6 +767,10 @@ impl Pad {
                     self.line.reads = Some(said.clone());
                 }
                 self.refuse(self.seen_here(said));
+            }
+            if let Some(id) = out.opens {
+                self.led = Some(sheets::Opened { sheet: id.clone(), from: self.sheet.clone(), empty: true });
+                self.turn_to(id);
             }
         }
         if let Some(d) = out.draft {
