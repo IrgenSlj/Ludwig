@@ -110,6 +110,24 @@ try {
     await on(tab, send, { do: 'undo' });
     await until(tab, stand, (t) => t === was, 'one set: one undo brings both back');
   }
+
+  // Two presses open a solid's outline, though the page is too busy to paint what the first one picked.
+  await tab.key('Escape');
+  await hands(tab, '3d');
+  await drawn(tab);
+  const [x, y] = await on(tab, spot, [200, 0]);
+  await on(tab, () => {
+    const paint = window.requestAnimationFrame;
+    const late = [];
+    window.requestAnimationFrame = (f) => late.push(f);
+    window.paints = () => ((window.requestAnimationFrame = paint), late.forEach((f) => paint(f)));
+  });
+  for (const clickCount of [1, 2]) {
+    await tab.mouse('mousePressed', x, y - 10, { button: 'left', buttons: 1, clickCount });
+    await tab.mouse('mouseReleased', x, y - 10, { button: 'left', clickCount });
+  }
+  await on(tab, () => window.paints());
+  await until(tab, held, (t) => t === '1 0 0', 'one set: two quick presses open the outline of the solid');
 } finally {
   await close();
 }

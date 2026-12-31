@@ -150,7 +150,7 @@ export function listen(solids, el) {
       const met = solids.json(solids.x.solid_pick(...here(e)));
       const seen = solids.seen(solids.eye, here(e), met);
       const line = solids.meets(seen);
-      solids.met = line ? null : met;
+      solids.met = press.met = line ? null : met;
       solids.tell();
       solids.again();
       solids.pick(met, { more: press.more, touch, seen });
@@ -163,7 +163,8 @@ export function listen(solids, el) {
   // Two presses open the solid that lies there; beside the solids they bring all in sight, for a mouse two of its wheel.
   el.addEventListener('dblclick', () => {
     if (!touch() || press?.line || press?.slides) return;
-    if (solids.face && !solids.aims && !solids.waits) return solids.open(solids.face.part);
+    // What the press met, not what is lit: that comes with the next picture, which a busy page paints after the second press.
+    if (press?.met && !press.more && !solids.works && !solids.waits) return solids.open(press.met.part);
     if (press?.does !== 'picks') solids.move(MOVE.FIT);
   });
   el.addEventListener('auxclick', (e) => e.button === 1 && e.detail === 2 && touch() && solids.move(MOVE.FIT));
