@@ -287,9 +287,8 @@ and holes wound as before. The wall with an off-centre door in `engine/tests/eng
 - **Why:** where a level or an upright edge meets it is a question about two plane curves, already answered by the 2D rules, and
   one measure serves all, the cylinder too. Three kinds would each need their own check, measure and drawing.
 - **Evidence:** [KERNEL](../KERNEL.md).
-- **Price:** a cut that would leave a cone or a ring in another shape is refused by name; a ball may have any outline since 6.4 ("A ball's face has any outline of circles"). A tip has no angle of its own and is
+- **Price:** a cut that would leave a ring in another shape is refused by name; a ball and a cone may have any outline since 6.4. A tip has no angle of its own and is
   treated apart in the loop, the check and the drawing.
-- **Would reverse:** an everyday part that needs a hole through a cone. The patch rule then gives way there too.
 
 ## A part says how it is made: its depth or its turn (K3b, 2026-12-23)
 
@@ -432,5 +431,16 @@ and holes wound as before. The wall with an off-centre door in `engine/tests/eng
   is refused by name when a face passes its pole within 0.0001 mm.
 - **Evidence:** caps, a dome over a square room and two balls against their formulas; 12,000 random blocks and 12,000 chains of up to four cuts,
   their volumes, sections, seen lines and drawings.
-- **Left:** a cone's face, whose cuts are ellipses and open curves; a cylinder beside a ball's middle needs the fitted edge (6.11).
+- **Left:** a cylinder beside a ball's middle needs the fitted edge (6.11).
 - **Would reverse:** nothing in the file knows of it. A ring's face with any outline needs another way, as its circles are few.
+
+## A cone cut at a slant has edges that are ellipses (6.4, 2026-12-31)
+
+- **Decision:** a flat face that leans less than a cone's side cuts it right round in one ellipse, an edge we have: nothing new is stored. Unrolled, the ellipse is a
+  wave that runs one way, and the cone's lines to its tip stay straight, so the cylinder's drawing serves the cone. Area, volume and middle come from the edges alone.
+- **Refused by name:** a face along the side or steeper cuts an open curve, which waits for the fitted edge (6.11); one within a ten-thousandth of that counts as such.
+- **A short step along an ellipse** was found by crossing it with a small ball. Rounding could lose the near place and take one across the ellipse, in cut
+  cylinders too. Now two places are twice the sine of half their angle apart, times the speed half way, which only grows up to the tightest bend.
+- **Evidence:** tips and stumps against the formula of a cone over an ellipse, a tapered chimney through two slopes against an integral; 20,000 random pairs of
+  cuts, with volumes, points, sections and drawings, and 4,000 seen from anywhere; the independent kernel reads the files back.
+- **Would reverse:** nothing in the file knows of it.
