@@ -5,6 +5,7 @@
 //! halves of the ellipse where the tangent stays within 1.
 
 use crate::curve::Line2;
+use crate::fitted::along;
 use crate::free::{Free, Way};
 use crate::interval::Box3;
 use crate::num::{atan2, bracketed_root, cos, normalize_angle, sin};
@@ -29,12 +30,7 @@ pub enum Other {
 
 /// Every place where a cubic, by its ends and the two control points between them, may cross or touch the other.
 pub fn cubic_meets(points: &[Point2; 4], other: &Other) -> Vec<Point2> {
-    // One coordinate of the cubic as a polynomial, its constant first, over -1 to 1.
-    let along = |of: &dyn Fn(Point2) -> f64| {
-        let [p, a, b, q] = points.map(of);
-        let (a, b) = (3.0 * a, 3.0 * b);
-        [p + a + b + q, 3.0 * (q - p) + b - a, 3.0 * (p + q) - a - b, a - b + q - p].map(|c| 0.125 * c)
-    };
+    let along = |of: &dyn Fn(Point2) -> f64| along(points.map(of));
     let mut poly = vec![0.0; 7];
     match other {
         Other::Line(l) => {
@@ -111,6 +107,13 @@ fn round([a, b, c, d, e, f]: [f64; 6]) -> Vec<(f64, f64)> {
 }
 
 /// Where the polynomial, its constant first, is zero or stands still between -1 and 1: ascending, both ends among them.
+pub(crate) fn stops_of(p: &[f64]) -> Vec<f64> {
+    let mut all = vec![];
+    places(p, &mut all);
+    all
+}
+
+/// The same, added to a list.
 fn places(p: &[f64], out: &mut Vec<f64>) {
     let mut still = vec![];
     if p.len() > 2 {

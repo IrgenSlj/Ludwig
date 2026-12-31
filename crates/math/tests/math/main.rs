@@ -4,6 +4,7 @@ mod crossings;
 mod cubics;
 mod determinism;
 mod exact_predicates;
+mod fitted;
 mod flat;
 mod free;
 mod helix;

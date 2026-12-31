@@ -32,6 +32,7 @@ pub mod between;
 pub mod cubics;
 pub mod curve;
 pub mod effort;
+pub mod fitted;
 pub mod flat;
 pub mod free;
 pub mod helix;
