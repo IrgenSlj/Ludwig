@@ -1,7 +1,7 @@
 //! What a click in 3D takes: the line of sight under it, and the place on a solid that is near it, exact as the kernel has it.
 //!
 //! Corners, the middles of straight edges and the centres of round ones come first, the nearest of them on the screen; with
-//! none in reach, the nearest place on an edge. What a face hides is not taken.
+//! none in reach, the nearest place on an edge. What a painted face hides is not taken.
 
 use crate::courses::chain;
 use crate::solids::{Placed, Shape, Stood};
@@ -93,10 +93,7 @@ impl View {
         verified: bool,
     ) -> Option<(Caught, (&'a Shape, usize), &'a ludwig_geometry::placement::Placement)> {
         let takes = |what: Catch| out & what.bit() == 0;
-        let far = |p: DVec3| {
-            let [x, y] = self.screen(p);
-            (self.in_front(p)).then_some((x - at[0]).hypot(y - at[1])).filter(|d| *d <= px)
-        };
+        let far = |p: DVec3| self.gap(p, at, px);
         let mut points: Vec<(f64, Caught, _)> = Vec::new();
         let mut along: Vec<(f64, Caught, _)> = Vec::new();
         for placed @ Placed { shape, .. } in parts.iter().filter_map(|(_, made)| made.as_ref().ok()) {
@@ -148,8 +145,17 @@ impl View {
         Some((caught, edge, stands))
     }
 
-    /// Whether no face lies nearer the eye than `p`. A round face is picked by its flat pieces, so a hair is let go.
+    /// How far from `at` on the screen a place shows, px; none where it does not show, or farther than `px`.
+    pub(crate) fn gap(&self, p: DVec3, at: [f64; 2], px: f64) -> Option<f64> {
+        let [x, y] = self.screen(p);
+        self.in_front(p).then_some((x - at[0]).hypot(y - at[1])).filter(|d| *d <= px)
+    }
+
+    /// Whether no face that is painted lies nearer the eye than `p`. A round face is picked by its flat pieces, so a hair is let go.
     fn uncovered(&self, parts: &Parts, p: DVec3) -> bool {
+        if self.bare {
+            return true;
+        }
         let at = self.screen(p);
         let sight = self.sight(at);
         self.pick(parts, at).is_none_or(|pick| sight.eye.dot(pick.at - p) <= HAIR)
@@ -182,7 +188,7 @@ impl View {
 
     /// The place between two points that shows nearest `at`: worked out on the screen, then carried back, as in perspective
     /// the nearer half of a line shows longer.
-    fn nearest_between(&self, a: DVec3, b: DVec3, at: [f64; 2]) -> Option<DVec3> {
+    pub(crate) fn nearest_between(&self, a: DVec3, b: DVec3, at: [f64; 2]) -> Option<DVec3> {
         let [off_a, off_b] = [a, b].map(|p| self.how_far(p));
         if off_a <= 0.0 || off_b <= 0.0 {
             return None;

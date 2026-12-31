@@ -196,7 +196,7 @@ fn the_view_moves_and_the_face_under_the_pointer_is_named() {
     );
     assert_eq!(looks.last(), Some(&1.0));
     let pick = |host: &Host, x: f64, y: f64| -> Value {
-        let text = host.pick(x, y);
+        let text = host.pick(x, y, 6.0);
         if text.is_empty() { Value::Null } else { serde_json::from_str(&text).unwrap() }
     };
     // Straight down: the plan as it is drawn, the two frames side by side in the middle.
@@ -471,7 +471,7 @@ fn a_round_opening_shows_as_one() {
     host.turn(Move::of(0, -75.0, 100.0, 0.0).unwrap());
     host.turn(Move::Fit);
     let side = |x: i32, y: i32| -> Option<Value> {
-        let text = host.pick(f64::from(x), f64::from(y));
+        let text = host.pick(f64::from(x), f64::from(y), 6.0);
         let read: Value = serde_json::from_str(&text).ok()?;
         (read["face"] == "side" && read["item"] == "opening").then_some(read)
     };
@@ -490,7 +490,8 @@ fn one_part_fills_the_view_and_one_that_is_not_there_is_all_of_them() {
     follow(&mut host, &book);
     host.turn(Move::of(5, 0.0, 0.0, 0.0).unwrap()); // from above
     let all = host.looks();
-    let amid = |host: &Host| serde_json::from_str::<Value>(&host.pick(400.0, 300.0)).map(|v| v["part"].clone()).ok();
+    let amid =
+        |host: &Host| serde_json::from_str::<Value>(&host.pick(400.0, 300.0, 6.0)).map(|v| v["part"].clone()).ok();
     assert_eq!(amid(&host), None, "nothing lies between the two");
     host.turn(Move::of(8, 1.0, 0.0, 0.0).unwrap());
     assert_eq!(amid(&host), Some(json!("far")));
@@ -590,7 +591,7 @@ fn a_part_made_with_another_is_one_row_that_names_both() {
     let picked: Vec<Value> = (0..800)
         .step_by(20)
         .flat_map(|x| (0..600).step_by(20).map(move |y| (f64::from(x), f64::from(y))))
-        .map(|(x, y)| host.pick(x, y))
+        .map(|(x, y)| host.pick(x, y, 6.0))
         .filter(|text| text.contains("\"of\""))
         .map(|text| serde_json::from_str(&text).unwrap())
         .collect();
@@ -765,4 +766,33 @@ fn a_section_cuts_a_view_open_until_it_looks_from_a_place() {
     edit(&mut book, vec![Edit::DeleteSheet { sheet: id }]);
     follow(&mut host, &book);
     assert!(!open(&host), "without the section nothing is cut");
+}
+
+/// In the look Lines no face hides what lies behind it (V448): a click is told every solid there, and no face of the first that would hide
+/// a line of the drawing. A kept way to stand changes nothing of it, another look all.
+#[test]
+fn in_a_look_without_faces_a_pick_tells_what_lies_behind() {
+    let (mut host, mut book) = opened();
+    let over = frame(&[], vec![Frame::plan(Point3::new(0.0, 0.0, 500.0))]);
+    edit(&mut book, vec![Edit::AddPart { id: PartId("over".into()), def: over }]);
+    follow(&mut host, &book);
+    host.turn(Move::of(5, 0.0, 0.0, 0.0).unwrap()); // from above
+    let wears = |style: Style| Some(Dress { style, ..Dress::default() });
+    let amid = |host: &Host| {
+        let [x, y] = [(0..80), (0..60)].map(|r| r.map(|i| 10.0 * f64::from(i)));
+        let at =
+            x.flat_map(|x| y.clone().map(move |y| (x, y))).find(|(x, y)| !host.pick(*x, *y, 6.0).is_empty()).unwrap();
+        serde_json::from_str::<Value>(&host.pick(at.0, at.1, 6.0)).unwrap()
+    };
+    let met = amid(&host);
+    assert_eq!((&met["part"], met.get("behind")), (&json!("over"), None), "{met}");
+    assert!(met.get("at").is_some() && met.get("out").is_some());
+    host.dress(wears(Style::Lines));
+    host.turn(Move::Keep);
+    let met = amid(&host);
+    assert_eq!((&met["part"], &met["behind"]), (&json!("over"), &json!([{"part": "frame", "place": 0}])), "{met}");
+    assert_eq!((met.get("at"), met.get("out")), (None, None), "it hides nothing");
+    host.dress(wears(Style::White));
+    host.turn(Move::Back);
+    assert_eq!(amid(&host).get("behind"), None);
 }

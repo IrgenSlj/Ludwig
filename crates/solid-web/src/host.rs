@@ -21,7 +21,7 @@ use ludwig_engine::exchange::Exchange;
 use ludwig_engine::sight::{Catch, Caught};
 use ludwig_engine::solids::{Face, Placed, Solids};
 use ludwig_engine::trip::Trip;
-use ludwig_engine::view::{Corners, From, View, corners, spot, stands};
+use ludwig_engine::view::{Corners, From, Pick, View, corners, spot, stands};
 use ludwig_engine::walk::Way;
 use ludwig_kernel::SolidKernel;
 
@@ -318,6 +318,7 @@ impl Host {
     pub fn dress(&mut self, dress: Option<Dress>) -> String {
         let sight = &mut self.views[self.at];
         if let Some(dress) = dress {
+            sight.view.bare(dress.bare());
             sight.dress = dress;
             sight.paint(&self.book, &self.solids, &self.positions);
         }
@@ -613,7 +614,7 @@ impl Host {
     fn face_plane(&mut self, x: f64, y: f64, guide: bool) -> Result<FaceGuide, String> {
         let pick = self.view().pick(self.shown(), [x, y]).ok_or("Pick a flat face")?;
         let at = self.solids.part(&pick.part).and_then(|p| p.as_ref().ok()).ok_or("Pick a solid")?;
-        let Some([name]) = at.shape.faces.get(pick.face).map(Vec::as_slice) else {
+        let Some([name]) = pick.face.and_then(|face| at.shape.faces.get(face)).map(Vec::as_slice) else {
             return Err("The face has no unique name".into());
         };
         let plane = self.solids.face_plane(&pick.part, pick.place, &name.clone()).map_err(|why| why.detail)?;
@@ -628,7 +629,7 @@ impl Host {
             };
             let mesh = &at.shape.mesh;
             for (edge, sides) in mesh.edges.iter().zip(&mesh.edge_faces) {
-                if sides.contains(&(pick.face as u32)) {
+                if sides.iter().any(|side| pick.face == Some(*side as usize)) {
                     face.guide.extend(edge.windows(2).map(|p| [project(p[0]), project(p[1])]));
                 }
             }
@@ -636,21 +637,14 @@ impl Host {
         Ok(face)
     }
 
-    /// The face under a point of the screen, as JSON; empty when there is none.
-    pub fn pick(&self, x: f64, y: f64) -> String {
-        let parts = self.shown();
-        let Some(pick) = self.view().pick(parts, [x, y]) else { return String::new() };
-        let at = parts.iter().position(|(id, _)| *id == pick.part).expect("the pick is one of the parts");
-        let shape = parts[at].1.as_ref().map(|placed| &placed.shape).expect("a picked part has a solid");
-        let faces = &shape.faces[pick.face];
-        json::to_string(&Picked {
-            host: self,
-            part: &pick.part,
-            place: pick.place,
-            faces,
-            at: pick.at.to_array(),
-            out: pick.out.to_array(),
-        })
+    /// The solid that a click at a point of the screen takes, as JSON, and those behind it that the next clicks take ([`View::under`]); empty
+    /// when there is none.
+    pub fn pick(&self, x: f64, y: f64, px: f64) -> String {
+        let under = self.view().under(self.shown(), [x, y], px);
+        let Some((pick, behind)) = under.split_first() else { return String::new() };
+        let made = self.solids.part(&pick.part).and_then(|made| made.as_ref().ok());
+        let faces = pick.face.zip(made).map_or(&[][..], |(face, placed)| &placed.shape.faces[face]);
+        json::to_string(&Picked { host: self, pick, faces, behind, hides: !self.views[self.at].dress.bare() })
     }
 
     /// The solids that a window from the first of these corners to the second takes, as a JSON list ([`View::within`]).
@@ -831,21 +825,21 @@ impl ToJson for Aimed {
 
 struct Picked<'a> {
     host: &'a Host,
-    part: &'a PartId,
-    place: PlaceId,
+    /// Where the line of sight meets it, and the way out of the solid there.
+    pick: &'a Pick,
     /// One name is the face's own; none or several mean it has none.
     faces: &'a [Face],
-    /// Where the line of sight meets it, and the way out of the solid there.
-    at: [f64; 3],
-    out: [f64; 3],
+    behind: &'a [Pick],
+    /// Whether the face that is met hides what lies behind it.
+    hides: bool,
 }
 
 impl Picked<'_> {
     /// An end of a part's own as it is seen where it stands. The ends of a turn, and those another part left, lie any way.
     fn end(&self, end: End) -> &'static str {
         let own = matches!(self.faces, [face] if !matches!(face, Face::Of(..)));
-        let part = self.host.part(self.part).filter(|p| own && matches!(p.def.how, How::Depth(_)));
-        match part.and_then(|p| p.def.places.find(self.place)) {
+        let part = self.host.part(&self.pick.part).filter(|p| own && matches!(p.def.how, How::Depth(_)));
+        match part.and_then(|p| p.def.places.find(self.pick.place)) {
             Some(place) => end.seen(&place.pose.frame),
             None if end == End::Back => "start",
             None => "end",
@@ -856,8 +850,11 @@ impl Picked<'_> {
 impl ToJson for Picked<'_> {
     fn write(&self, out: &mut Out) {
         let mut o = out.obj();
-        o.field("part", &self.part.0).field("name", &self.host.called(self.part)).field("place", &self.place);
-        o.field("at", &self.at).field("out", &self.out);
+        let Pick { part, place, at, out, .. } = self.pick;
+        o.field("part", &part.0).field("name", &self.host.called(part)).field("place", place);
+        o.field_if(self.hides, "at", &at.to_array()).field_if(self.hides, "out", &out.to_array());
+        let behind: Vec<_> = self.behind.iter().map(|p| Stands { part: &p.part, place: p.place }).collect();
+        o.field_if(!behind.is_empty(), "behind", &behind);
         // A face that another part left is that part's.
         let face = match self.faces {
             [Face::Of(part, face)] => {

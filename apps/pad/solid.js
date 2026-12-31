@@ -17,6 +17,8 @@ import { QUIET, Settle } from './settle3d.js';
 const SOLID_WASM = new URL('./solid.wasm', import.meta.url);
 /** As many parts as have room for their notes under the model. */
 const FEW = 3;
+/** How far from the pointer a line is still under it, px: as on a drawing (`sketchbook/src/taps.rs`). */
+const REACH = { touch: 20, other: 6 };
 const mm = (n) => String(Number(n.toFixed(1)));
 const size = (r) => `${r.size.map(mm).join(' × ')} mm · ${Number((r.volume / 1e9).toPrecision(6))} m³`;
 const faulty = (r) => !r.checked || r.apart?.length;
@@ -575,7 +577,7 @@ export class Solids {
   aside(el, at, fingers) {
     if (!this.x) return;
     this.x.solid_look(this.eye.n);
-    const on = this.json(this.x.solid_pick(...at));
+    const on = this.under(at, Boolean(fingers));
     const [r, zero] = [el.getBoundingClientRect(), document.getElementById('pad').getBoundingClientRect()];
     this.sight.send({ do: 'aside', at: [r.left + at[0] - zero.left, r.top + at[1] - zero.top], on: on && { part: on.part, place: on.place }, fingers });
   }
@@ -695,23 +697,28 @@ export class Solids {
     return Boolean(v.dress?.figures);
   }
 
+  /** The solid that a click takes there, and those behind it (`Host::pick` in `solid-web`), in the view that is looked at. */
+  under(at, touch) {
+    return this.json(this.x.solid_pick(...at, touch ? REACH.touch : REACH.other));
+  }
+
   /** A point of the view as the session finds its lines by it (`pad/lined.rs`): the line of sight, and the face it meets first. */
   seen(v, at, met) {
     this.x.solid_look(v.n);
-    met ??= this.json(this.x.solid_pick(...at));
-    return { ...this.json(this.x.solid_sight(...at, 0, 0)), at: met?.at ?? null, out: met?.out ?? null, all: this.drawings(v) };
+    met ??= this.under(at);
+    return { ...this.json(this.x.solid_sight(...at, 0, 0)), at: met?.at ?? null, out: met?.out ?? null, behind: met?.behind ?? [], all: this.drawings(v) };
   }
 
   /** What a tool that looks for a line has to know of a point of the view: the face that hides what lies behind it. */
   lies(v, at) {
-    const met = this.json(this.x.solid_pick(...at));
-    return { face: met && { at: met.at, out: met.out }, all: this.drawings(v) };
+    const met = this.under(at);
+    return { face: met?.out ? { at: met.at, out: met.out } : null, all: this.drawings(v) };
   }
 
   /** Whether a solid lies there. */
   pointed(v, at) {
     this.x.solid_look(v.n);
-    return Boolean(this.json(this.x.solid_pick(...at)));
+    return Boolean(this.under(at));
   }
 
   /** A tap is a place for the tool in hand, or no longer; `picks` while it asks for its things. */

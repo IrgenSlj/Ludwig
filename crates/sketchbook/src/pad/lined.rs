@@ -28,6 +28,8 @@ pub struct Seen {
     pub(super) face: Option<(Point3, Vec3)>,
     /// The view shows all that is drawn, and not only the lines that make no solid.
     pub(super) all: bool,
+    /// The solids behind the one that lies there, where the view paints no faces: the next clicks take them.
+    pub(super) behind: Vec<Solid>,
 }
 
 impl Seen {
@@ -42,7 +44,7 @@ impl FromJson for Seen {
         let f = Fields::of(v)?;
         let out: Option<Point3> = f.opt("out")?;
         let face = f.opt("at")?.zip(out.map(Point3::to_vec));
-        Ok(Self { eye: Eye::read(v)?, face, all: f.or("all", false)? })
+        Ok(Self { eye: Eye::read(v)?, face, all: f.or("all", false)?, behind: f.or("behind", Vec::new())? })
     }
 }
 
@@ -137,7 +139,14 @@ impl Pad {
                 }
             });
         }
-        all.extend(solid.clone().map(Under::Solid));
+        // The solids that one click takes together are one.
+        let mut taken: Vec<Solid> = Vec::new();
+        for one in solid.into_iter().chain(seen.behind.iter().cloned()) {
+            if !taken.contains(&one) {
+                taken.extend(self.stair(&one));
+                all.push(Under::Solid(one));
+            }
+        }
         let reach = hand.reach_px() * seen.eye.mm_per_px;
         let again = self.lines.under.as_ref().filter(|was| {
             was.all.len() == all.len()
@@ -149,7 +158,8 @@ impl Pad {
         self.lines.under = None;
         match all.get(now).cloned() {
             Some(Under::Things(sheet, items)) => self.pick_things(&sheet, items, by),
-            _ => self.pick_solid(solid, by),
+            Some(Under::Solid(solid)) => self.pick_solid(Some(solid), by),
+            None => self.pick_solid(None, by),
         }
         // A solid alone has a next of its own: the step of its stair.
         self.lines.under = (all.len() > 1).then_some(Stack { eye: seen.eye, all, now });

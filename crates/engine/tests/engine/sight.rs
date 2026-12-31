@@ -1,4 +1,4 @@
-//! What a click in 3D takes: a corner, a middle, a centre or a place on an edge, to the last digit, and nothing hidden.
+//! What a click in 3D takes: a corner, a middle, a centre or a place on an edge, to the last digit, and nothing that a painted face hides.
 
 use crate::linked::{Rig, add, frame, iid, p, pid, rectangle, sid};
 use ludwig_book::Vec2;
@@ -10,6 +10,7 @@ use ludwig_engine::view::{From, View};
 use ludwig_geometry::DVec3;
 use ludwig_geometry::kernel::CurveKind;
 use ludwig_math::tol::Tol;
+use ludwig_math::vec::Point3;
 use ludwig_plane::curve::{Circle, Way};
 use ludwig_plane::path::{Path, Span};
 
@@ -74,6 +75,56 @@ fn what_a_solid_hides_is_not_caught() {
     assert_eq!(beside(&r, &view, hidden, [0.0, 0.0]), None);
     let seen = DVec3::new(0.0, 0.0, 0.0);
     assert_eq!(beside(&r, &view, seen, [1.0, 1.0]).map(|c| c.at), Some(seen));
+}
+
+/// A box of 400 by 400 by 1000 in the middle of one of 3000 by 3000 by 3000.
+pub fn nested() -> Rig {
+    let mut r = Rig::new();
+    let def = |id: &str, height: f64, up: f64| Definition {
+        name: id.into(),
+        outline: iid(id),
+        holes: vec![],
+        how: How::Depth(height),
+        places: vec![Frame::plan(Point3::new(0.0, 0.0, up))].into(),
+        ..frame()
+    };
+    r.edit(vec![
+        Edit::DeletePart { id: pid("frame") },
+        add("small", rectangle(p(1300.0, 1300.0), p(1700.0, 1700.0))),
+        add("large", rectangle(p(0.0, 0.0), p(3000.0, 3000.0))),
+        Edit::AddPart { id: pid("small"), def: def("small", 1000.0, 1000.0) },
+        Edit::AddPart { id: pid("large"), def: def("large", 3000.0, 0.0) },
+    ]);
+    r
+}
+
+/// The solids that a click where this place shows goes down through, in turn.
+fn under(r: &Rig, view: &View, place: DVec3) -> Vec<String> {
+    let all = view.under(r.solids.parts(), view.screen(place), REACH);
+    all.into_iter().map(|pick| pick.part.0).collect()
+}
+
+#[test]
+fn where_no_faces_are_painted_a_click_goes_through_them() {
+    let r = nested();
+    for at in [From::Axonometric, From::Perspective] {
+        let mut view = from(&r, at);
+        let edge = DVec3::new(1300.0, 1300.0, 1500.0);
+        let corner = DVec3::new(1300.0, 1300.0, 2000.0);
+        let inside = DVec3::new(1580.0, 1300.0, 1500.0); // no line of the back lies there
+        let beside = DVec3::new(500.0, 0.0, 1500.0);
+        view.zoom(view.screen(inside), 3.0); // the lines lie farther apart than the reach
+        let catches = |view: &View| view.caught(r.solids.parts(), view.screen(corner), REACH);
+        assert_eq!(under(&r, &view, edge), ["large"], "a face hides what lies behind it");
+        assert_eq!(catches(&view), None);
+        view.bare(true);
+        assert_eq!(under(&r, &view, edge), ["small", "large"], "the line under the pointer comes first");
+        assert_eq!(under(&r, &view, inside), ["large", "small"], "then the nearest face, and what lies behind it");
+        assert_eq!(under(&r, &view, beside), ["large"], "each solid once");
+        assert_eq!(catches(&view).map(|c| c.at), Some(corner), "and a hidden corner is a place");
+        let line = view.straight_edge(r.solids.parts(), view.screen(edge), REACH);
+        assert!(line.is_some_and(|ends| ends.iter().all(|p| p.x == 1300.0 && p.y == 1300.0)), "so is a hidden edge");
+    }
 }
 
 #[test]

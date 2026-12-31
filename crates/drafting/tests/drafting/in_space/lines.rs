@@ -87,6 +87,33 @@ fn a_line_behind_a_wall_is_not_picked_and_one_on_its_face_is_before_it() {
     assert_eq!(picked(&r), (1, vec![]), "and Tab goes round");
 }
 
+/// The look Lines paints no faces (V448): the page tells the solids behind, and no face that hides the line.
+#[test]
+fn where_no_faces_are_painted_each_click_goes_one_deeper() {
+    let mut r = with_a_line();
+    let post = part(&r, "Post").id().0;
+    let there = |at: [f64; 3], behind: &str| {
+        let seen = seen(at, None);
+        let seen = seen.strip_suffix('}').unwrap();
+        format!(
+            r#"{{"do":"part","part":"{post}","place":0,"more":false,"touch":false,"seen":{seen},"behind":[{behind}]}}}}"#
+        )
+    };
+    let behind = format!(r#"{{"part":"{post}","place":1}}"#);
+    let on_line = there([1000.0, 2000.0, 0.0], &behind);
+    for (turn, want) in [(1, vec![]), (0, vec![0]), (0, vec![1]), (1, vec![])] {
+        r.cmd(&on_line);
+        assert_eq!(picked(&r), (turn, want), "the line, the solid before it and the one behind, and round again");
+    }
+    let beside = there([1000.0, 5000.0, 0.0], &behind);
+    r.cmd(&beside);
+    assert_eq!(picked(&r), (0, vec![0]));
+    r.cmd(r#"{"do":"cycle"}"#);
+    assert_eq!(picked(&r), (0, vec![1]), "Tab goes on as a click does");
+    r.cmd(&there([1000.0, 5000.0, 0.0], ""));
+    assert_eq!(picked(&r), (0, vec![0]), "with nothing behind it there is one");
+}
+
 #[test]
 fn a_window_takes_the_lines_inside_it_or_those_it_touches() {
     let mut r = with_a_line();

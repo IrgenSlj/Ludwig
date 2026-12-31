@@ -142,7 +142,7 @@ struct Asked<'a> {
 impl Sighted {
     /// A click there of a tool that picks solids, where none lies.
     pub(super) fn of(seen: &Seen, hand: Pointer) -> Self {
-        let Seen { eye, face, all } = *seen;
+        let Seen { eye, face, all, .. } = *seen;
         Self {
             through: eye.through,
             eye: eye.way,
@@ -161,7 +161,7 @@ impl Sighted {
 
     fn seen(&self) -> Seen {
         let eye = Eye { through: self.through, way: self.eye, away: self.away, mm_per_px: self.mm_per_px };
-        Seen { eye, face: self.face, all: self.all }
+        Seen { eye, face: self.face, all: self.all, behind: Vec::new() }
     }
 
     /// A corner of a solid is the place itself.

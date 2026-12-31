@@ -106,6 +106,11 @@ impl Dress {
         }
     }
 
+    /// Whether no face is painted: then none hides what lies behind it from a hand (V448).
+    pub fn bare(&self) -> bool {
+        self.style == Style::Lines
+    }
+
     /// The light that is seen: a style without shades has the soft one.
     pub fn shines(&self) -> Shine {
         if self.drawn().shade { self.light } else { Shine { kind: Kind::Soft, ..self.light } }

@@ -31,7 +31,7 @@ fn near(a: [f64; 2], b: [f64; 2], by: f64) -> bool {
 }
 
 fn face(r: &Rig, pick: &Pick) -> Vec<Face> {
-    r.shape(&pick.part.0).faces[pick.face].clone()
+    r.shape(&pick.part.0).faces[pick.face.unwrap()].clone()
 }
 
 /// Where a look puts a point of the part on the screen, and how deep: from −1, nearest, to 1.

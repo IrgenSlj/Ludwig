@@ -56,7 +56,7 @@ On a drawing, Select lists Group, Ungroup, Bring to front and Send to back only 
 selected (V189).
 
 A command works in the view in hand (V428): what its step asks for, a place, a line or a side, is found in 3D by the line of sight as it
-is on a drawing, and what it makes is the same. A line behind a solid is not taken, and the message says so. A line of another drawing
+is on a drawing, and what it makes is the same. A line behind a solid is not taken, and the message says so, but in the look Lines nothing hides it. A line of another drawing
 brings that one in hand, unless the command holds something of the one before. Few commands leave 3D, and each says why: the sketch's
 pens and papers, what belongs to a page, and Named value. Grid and Stair stand on a floor plan: from an upright view they take one by
 themselves. The list is in the command table (`Needs.seen`). At rest Enter and a quick right click start the last command again, in 3D too.

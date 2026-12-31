@@ -1,7 +1,7 @@
 //! A window over a 3D view: to the right it takes the solids that lie wholly in it, to the left those it touches.
 
 use crate::linked::{Rig, iid, sid};
-use crate::sight::{from, posts};
+use crate::sight::{from, nested, posts};
 use ludwig_book::edit::Edit;
 use ludwig_book::hit::Window;
 use ludwig_book::layer::{LayerDef, LayerId, Own};
@@ -28,6 +28,28 @@ fn to_the_right_it_takes_what_lies_wholly_in_it_and_to_the_left_what_it_touches(
     assert_eq!(taken(&r, &view, [at(800.0, 300.0), at(300.0, -100.0)]), all[..0], "between the two");
     let amid = [at(120.0, 120.0), at(80.0, 80.0)];
     assert_eq!(taken(&r, &view, amid), all[..1], "a window in the middle of a face touches it");
+}
+
+#[test]
+fn where_no_faces_are_painted_a_window_touches_lines_alone() {
+    let r = nested();
+    let mut view = from(&r, From::Front);
+    let at = |x: f64, z: f64| DVec3::new(x, 0.0, z);
+    let round = [at(1800.0, 900.0), at(1200.0, 2100.0)];
+    assert_eq!(taken(&r, &view, round), ["small", "large"], "a face is touched");
+    view.bare(true);
+    assert_eq!(taken(&r, &view, round), ["small"], "the box around it has no line there");
+    assert_eq!(
+        taken(&r, &view, [at(1600.0, 1400.0), at(1400.0, 1200.0)]),
+        [""; 0],
+        "nor has any in the middle of the small one"
+    );
+    assert_eq!(
+        taken(&r, &view, [at(100.0, 1400.0), at(-100.0, 1200.0)]),
+        ["large"],
+        "a window across a line of it takes it"
+    );
+    assert_eq!(taken(&r, &view, [round[1], round[0]]), ["small"], "to the right as ever what lies wholly in it");
 }
 
 #[test]

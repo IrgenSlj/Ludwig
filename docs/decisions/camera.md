@@ -84,6 +84,9 @@ What a drawing of the building shows is in [views.md](views.md). The index is [D
 - **In a light a material shines (V291, 4.11):** a gloss mirrors a little of the white around, and more where a face is seen aslant, with a bright streak
   toward the light; a metal mirrors all in its own colour. What stands around is made up: a light sky over ground as light as paper, no other
   solids. What is matt, and every view in soft light, is as it was, to the bit. A new material of the kind metal starts as one.
+- **What is not painted stops no hand (2.45, V448, 2026-12-31).** In the look Lines a click goes through faces, since one that is not seen cannot be meant.
+  The engine lists the solids there (`View::under`) and the session steps through them as through lines. With faces painted a click takes the first, as before.
+  See-through keeps its faces, so there a face is still taken. Evidence: `crates/engine/tests/engine/{sight,window}.rs`, `tools/pad-check/through.mjs`.
 - **What is of glass is seen through in every look,** and has no colour of an element (see `data.md`). A project that says no material looks as before.
 - **The drawing and 3D show one model (owner, V224, V227, 2026-12-25).** A solid that is moved or turned in 3D takes its lines along, so the drawing has
   it where it stands, as the same solid (`solids/places.rs`, `settled`). A place without lines of its own, such as a copy, is drawn there from the

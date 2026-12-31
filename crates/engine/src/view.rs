@@ -1,4 +1,4 @@
-//! Where the solids are seen from, and which face lies under a point of the screen. The page paints with the
+//! Where the solids are seen from, and what lies under a point of the screen ([`pick`]). The page paints with the
 //! matrices this gives and sends the pointer here; it works out nothing itself.
 //!
 //! A view is parallel, as a drawn axonometric is, or in perspective. In a parallel one a length on the screen is one
@@ -15,13 +15,15 @@
 
 mod cut;
 mod light;
+mod pick;
 
 pub use light::spot;
+pub use pick::Pick;
 
 use self::light::leans;
 use ludwig_book::eye::{LENS, LENSES, STEEPEST, Stand};
 use ludwig_book::frame::Frame;
-use ludwig_book::model::{PartId, PlaceId};
+use ludwig_book::model::PartId;
 use ludwig_book::{Point3, Vec3};
 use ludwig_geometry::DVec3;
 use ludwig_geometry::placement::Placement;
@@ -72,6 +74,8 @@ pub struct View {
     format: Option<[f64; 2]>,
     /// The section that cuts it open.
     cut: Option<cut::Plane>,
+    /// It paints no faces ([`View::bare`]).
+    pub(crate) bare: bool,
 }
 
 /// A place to look from, one tap each (V125).
@@ -146,19 +150,6 @@ pub struct Look {
     pub foot: [f32; 16],
 }
 
-/// The face of a solid under a point of the screen.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Pick {
-    pub part: PartId,
-    pub place: PlaceId,
-    /// In the mesh's order: [`Shape::faces`] has its name.
-    pub face: usize,
-    /// Where on it, in the model.
-    pub at: DVec3,
-    /// The way out of the solid there, one long; on a cut, the way to the eye.
-    pub out: DVec3,
-}
-
 /// The points of the model under one point of the screen: from `through`, towards the eye.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sight {
@@ -186,6 +177,7 @@ impl View {
             lean: 1.0,
             format: None,
             cut: None,
+            bare: false,
         };
         view.resize(width, height);
         view
@@ -628,63 +620,6 @@ impl View {
     /// Whether the eye stands above the ground, where the shade on it is seen.
     pub fn from_above(&self) -> bool {
         self.eye().map_or(self.tilt > 0.0, |eye| eye.z > 0.0)
-    }
-
-    /// The nearest face under a point of the screen.
-    pub fn pick(&self, parts: &Parts, at: [f64; 2]) -> Option<Pick> {
-        let Sight { through, eye, away, .. } = self.sight(at);
-        // How far a face on the way to the eye may lie.
-        let reach = away.map_or(f64::INFINITY, |away| away * (1.0 - NEAR));
-        // A solid that the cut goes through there is met on the cut.
-        let cut = self.until(through, eye);
-        let reach = cut.map_or(reach, |cut| cut.min(reach));
-        let mut best: Option<(f64, Pick)> = None;
-        for (id, placed) in parts.iter().filter_map(|(id, made)| Some((id, made.as_ref().ok()?))) {
-            for Stood { id: place, at: stands, .. } in placed.taken() {
-                let own = stands.basis().transpose();
-                let line = Line { from: own * (through - stands.origin()), eye: own * eye, reach, open: cut.is_some() };
-                let Some((height, face, out)) = line.meets(&placed.shape) else { continue };
-                if best.as_ref().is_none_or(|(most, _)| height > *most) {
-                    let (at, out) = (through + eye * height, stands.basis() * out);
-                    best = Some((height, Pick { part: id.clone(), place: *place, face, at, out }));
-                }
-            }
-        }
-        best.map(|(_, pick)| pick)
-    }
-}
-
-/// The line of sight through a solid, in the solid's own coordinates.
-struct Line {
-    from: DVec3,
-    /// The way to the eye, and how far along it a face is still seen.
-    eye: DVec3,
-    reach: f64,
-    /// Whether that is a cut, where the inside of a solid is met too.
-    open: bool,
-}
-
-impl Line {
-    /// How far towards the eye the solid's nearest face lies, which it is, and the way out of the solid there.
-    fn meets(&self, shape: &Shape) -> Option<(f64, usize, DVec3)> {
-        let mesh = &shape.mesh;
-        let point = |i: u32| DVec3::from(mesh.positions[i as usize].map(f64::from)) - self.from;
-        let height = |t: &[u32; 3]| {
-            let [a, b, c] = t.map(point);
-            // Twice the triangle's area as seen, by the corner across from each side; a face looking away is behind, or the solid is cut
-            // before it.
-            let whole = (b - a).cross(c - a).dot(self.eye);
-            let share = [b.cross(c), c.cross(a), a.cross(b)].map(|side| side.dot(self.eye));
-            let inside = (whole > 0.0 || self.open && whole < 0.0) && share.iter().all(|s| *s * whole.signum() >= 0.0);
-            inside.then(|| ((a * share[0] + b * share[1] + c * share[2]).dot(self.eye) / whole, whole < 0.0))
-        };
-        let seen = |t| height(t).filter(|(h, _)| *h < self.reach);
-        let met = mesh.triangles.iter().enumerate().filter_map(|(i, t)| Some((seen(t)?, i)));
-        let ((height, away), triangle) = met.reduce(|a, b| if b.0.0 > a.0.0 { b } else { a })?;
-        let height = if away { self.reach } else { height };
-        let [a, b, c] = mesh.triangles[triangle].map(point);
-        let out = if away { self.eye } else { (b - a).cross(c - a).normalize_or(self.eye) };
-        Some((height, mesh.face_starts.partition_point(|&start| start as usize <= triangle).checked_sub(1)?, out))
     }
 }
 

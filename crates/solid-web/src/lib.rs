@@ -229,11 +229,11 @@ pub extern "C" fn solid_section(n: u32, before: u32) -> u32 {
     })
 }
 
-/// The face under a point of the screen ([`Host::pick`]); its length, 0 for none.
+/// The solid that a click at a point of the screen takes, a line of it no farther than `px` ([`Host::pick`]); its length, 0 for none.
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
-pub extern "C" fn solid_pick(x: f64, y: f64) -> u32 {
-    put(HOST.with(|h| h.borrow().pick(x, y)))
+pub extern "C" fn solid_pick(x: f64, y: f64, px: f64) -> u32 {
+    put(HOST.with(|h| h.borrow().pick(x, y, px)))
 }
 
 /// A face plane or the ends of a straight edge, in world coordinates.

@@ -256,7 +256,7 @@ impl Pad {
     }
 
     /// The solids that one click takes with this one: all of its stair.
-    fn stair(&self, solid: &Solid) -> Vec<Solid> {
+    pub(super) fn stair(&self, solid: &Solid) -> Vec<Solid> {
         let Some(place) = solid.place.map(PlaceId) else { return vec![solid.clone()] };
         let whole = flight::whole(&self.book, &solid.part, place);
         whole.into_iter().map(|(part, place)| Solid { part, place: Some(place.0) }).collect()

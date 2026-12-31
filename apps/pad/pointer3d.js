@@ -147,7 +147,7 @@ export function listen(solids, el) {
     if (e.type === 'pointerup' && (!press.moved || (mouse && place)) && solids.x) {
       if (place) return solids.sight.take(solids.eye, here(e), touch);
       solids.x.solid_look(solids.eye.n);
-      const met = solids.json(solids.x.solid_pick(...here(e)));
+      const met = solids.under(here(e), touch);
       const seen = solids.seen(solids.eye, here(e), met);
       const line = solids.meets(seen);
       solids.met = press.met = line ? null : met;
