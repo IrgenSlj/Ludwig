@@ -191,6 +191,9 @@ The index is [DECISIONS.md](../DECISIONS.md).
   The 256 spots of the sky stand evenly on a whole ball (`light::spot`), so what lies open keeps its tone whichever way it looks, and only what
   others hide grows darker, by a quarter at most: at the foot of a long high wall the ground is half as dark, within 1.1 % of the sky. With 64 spots their single
   edges were seen. The sample house at 1,400 by 900 px was done in 1.2 s in the test browser, 4.8 ms a pass.
+- **In a light a material shines (V291, 4.11):** a gloss mirrors a little of the white around, and more where a face is seen aslant, with a bright streak
+  toward the light; a metal mirrors all in its own colour. What stands around is made up: a light sky over ground as light as paper, no other
+  solids. What is matt, and every view in soft light, is as it was, to the bit. A new material of the kind metal starts as one.
 - **What is of glass is seen through in every look,** and has no colour of an element (see `data.md`). A project that says no material looks as before.
 - **The drawing and 3D show one model (owner, V224, V227, 2026-12-25).** A solid that is moved or turned in 3D takes its lines along, so the drawing has
   it where it stands, as the same solid (`solids/places.rs`, `settled`). A place without lines of its own, such as a copy, is drawn there from the

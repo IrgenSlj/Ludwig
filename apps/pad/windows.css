@@ -269,6 +269,7 @@ body:not([data-ground=blueprint],[data-ground=blackboard]) :is(#agent .talks-key
 :is(.popup,.change) .field{display:flex;align-items:center;min-height:32px;color:var(--win-quiet);font-size:12px}
 :is(.popup,.change) .field span{flex:0 0 80px}
 :is(.popup,.change) .field :is(input,select,output){flex:1;min-width:0;height:var(--button);padding:3px 0;border:0;border-radius:0;outline:0;background:none;font:13px/18px system-ui,sans-serif;color:var(--win-ink);user-select:text;-webkit-user-select:text}
+:is(.popup,.change) .field input[type=checkbox]{flex:none;width:16px;height:16px;margin:0;box-shadow:none}
 :is(.popup,.change) .field :is(input,select){box-shadow:0 1px 0 color-mix(in srgb,var(--win-ink) 62%,transparent)}
 :is(.popup,.change) .field :is(input,select):hover{background:color-mix(in srgb,var(--win-ink) 9%,transparent)}
 :is(.popup,.change) .field input::placeholder{color:var(--win-quiet);opacity:1}

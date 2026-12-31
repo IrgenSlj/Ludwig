@@ -130,7 +130,7 @@ export class Materials {
     return open ? [row, this.change(m)] : [row];
   }
 
-  /** What can be changed of it: its name, its colour, how clear it is. All that is of it follows. */
+  /** What can be changed of it: its name, its colour, how it shines, how clear it is. All that is of it follows. */
   change(m) {
     const set = (what) => this.row('material', { material: m.id, ...what });
     const box = h('div', { class: 'change', role: 'group', 'aria-label': m.name });
@@ -139,8 +139,12 @@ export class Materials {
     const colour = h('label', { class: 'field' }, '<span>Colour</span>');
     colour.append(h('input', { type: 'color', value: m.colour, 'aria-label': 'Colour', onchange: (e) => set({ colour: e.target.value }) }));
     const clear = slider('See through', { min: 0, max: 95, step: 5, value: Math.round(m.clear * 100) }, (n) => set({ clear: n / 100 }));
+    const gloss = slider('Matt to glossy', { min: 0, max: 100, step: 5, value: Math.round(m.gloss * 100) }, (n) => set({ gloss: n / 100 }));
+    gloss.title = 'It shows in a light: see the window of the scenes';
+    const metal = h('label', { class: 'field', title: 'It mirrors in its own colour, where the view has a light' }, '<span>Metal</span>');
+    metal.append(Object.assign(h('input', { type: 'checkbox', 'aria-label': 'Metal', onchange: (e) => set({ metal: e.target.checked }) }), { checked: m.metal }));
     const why = m.free ? `Remove ${m.name}` : 'Something is of it, so it stays';
-    box.append(named, colour, clear, actions([{ text: 'Remove', title: why, disabled: !m.free, danger: true, run: () => set({ remove: true }) }]));
+    box.append(named, colour, gloss, metal, clear, actions([{ text: 'Remove', title: why, disabled: !m.free, danger: true, run: () => set({ remove: true }) }]));
     return box;
   }
 }

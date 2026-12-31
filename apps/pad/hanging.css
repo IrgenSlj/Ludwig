@@ -48,6 +48,8 @@
 #views .keys:has([type=range]){flex:1;flex-wrap:nowrap;gap:8px;padding:0 8px}
 #views [type=range]{flex:1;min-width:0;height:var(--button);margin:0;accent-color:var(--pad-graphite)}
 #views output{width:2.6em;text-align:right;font-variant-numeric:tabular-nums}
+#views .finer{display:block;width:auto;text-align:left;color:var(--win-quiet);font-size:12px}
+#views .finer:empty{display:none}
 #views .over:is([role=group]){display:block}
 #views .over .label{display:block;margin:0 0 3px 6px}
 #views .over .keys{flex-wrap:nowrap;gap:9px;padding:2px 6px 4px}

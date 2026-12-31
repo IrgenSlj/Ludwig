@@ -104,6 +104,8 @@ export class Settle {
     this.view = null; // the one they are of
     this.waits = this.due = 0;
     this.held = null; // what they are painted into, while the view stands
+    this.tells = () => {}; // the window that shows how far it is
+    this.began = this.took = 0;
     this.hand = -QUIET; // when one last moved or pressed
     for (const kind of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventListener(kind, () => (this.hand = performance.now()), { capture: true, passive: true });
   }
@@ -112,6 +114,12 @@ export class Settle {
   lost() {
     this.drop();
     this.adds = this.shows = null;
+  }
+
+  /** How far it is, in a few words; none where there is no light. */
+  get says() {
+    if (!this.count) return '';
+    return this.count < PASSES ? `Growing finer: ${this.count} of ${PASSES}` : `Fine after ${(this.took / 1000).toFixed(1)} s`;
   }
 
   /** What is shown changed: the sum is of something else. It begins again once all is quiet, where there is a light. */
@@ -127,6 +135,7 @@ export class Settle {
     cancelAnimationFrame(this.due);
     this.waits = this.due = this.count = 0;
     this.view = null;
+    this.tells('');
     const { held, solids: { gl } } = this;
     this.held = null;
     if (!held) return;
@@ -144,7 +153,10 @@ export class Settle {
       const { solids } = this;
       if (!solids.views.includes(v) || solids.gl.isContextLost()) return this.drop();
       if (performance.now() - this.hand < QUIET) return void (this.waits = setTimeout(() => this.next(v), QUIET));
+      if (!this.count) this.began = performance.now();
       this.pass(v);
+      this.took = performance.now() - this.began;
+      this.tells(this.says);
       solids.paint();
       if (this.count < PASSES) this.next(v);
     });

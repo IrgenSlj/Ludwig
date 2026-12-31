@@ -92,9 +92,12 @@ fn a_changed_material_changes_all_that_is_of_it_as_one_step() {
 fn paper_shows_what_a_part_is_of_and_the_other_looks_do_not() {
     let (mut book, mut history) = oak();
     let paper = tones(&book, Style::Paper);
-    assert_eq!(paper[0], Tone { colour: Colour(0xc9_a578), cover: 1.0, hides: true });
+    assert_eq!(paper[0], Tone { colour: Colour(0xc9_a578), cover: 1.0, hides: true, gloss: 0.2, metal: false });
     assert_eq!(paper[2].colour, Colour(Material::Metal.look().colour));
-    assert_eq!(paper[5], Tone { colour: Colour(0x6f_8078), cover: (1.0 - 0.55) as f32, hides: false });
+    assert_eq!(
+        paper[5],
+        Tone { colour: Colour(0x6f_8078), cover: (1.0 - 0.55) as f32, hides: false, gloss: 0.9, metal: false }
+    );
     assert!(tones(&book, Style::White)[..5].iter().all(|t| t.colour == Colour(0xff_ffff)));
     let mut painted = def(&book, "columns");
     painted.about.colour = Some(Colour(0x1e_1e1e));

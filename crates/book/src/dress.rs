@@ -62,14 +62,17 @@ pub struct Tone {
     pub cover: f32,
     /// Whether the edges behind it are hidden or faint; those behind glass are as any other.
     pub hides: bool,
+    /// How it shines in a light, from 0, matt, to 1, a mirror, and whether as a metal does.
+    pub gloss: f32,
+    pub metal: bool,
 }
 
 const PAPER: Colour = Colour(0xfc_fbf7);
 const WHITE: Colour = Colour(0xff_ffff);
-const GLASS: Tone = Tone { colour: Colour(0xa9_c6d1), cover: 0.22, hides: false };
-const SMOKE: Tone = Tone { colour: Colour(0x7f_8a94), cover: 0.05, hides: true };
+const GLASS: Tone = Tone { colour: Colour(0xa9_c6d1), cover: 0.22, hides: false, gloss: 0.0, metal: false };
+const SMOKE: Tone = Tone { colour: Colour(0x7f_8a94), cover: 0.05, hides: true, gloss: 0.0, metal: false };
 /// Of what lies on a hidden layer: less than none, for a style may show a face by its edges alone.
-const UNSEEN: Tone = Tone { colour: WHITE, cover: -1.0, hides: false };
+const UNSEEN: Tone = Tone { colour: WHITE, cover: -1.0, hides: false, gloss: 0.0, metal: false };
 
 /// How much of a part is there that lies on a faded layer.
 const FADED: f32 = 0.3;
@@ -124,16 +127,17 @@ impl Dress {
         key: &[(Said, Colour)],
         flags: impl Fn(usize, &PartPlace) -> (bool, bool),
     ) -> Vec<Tone> {
-        let solid = |colour| Tone { colour, cover: 1.0, hides: true };
+        let solid = |colour| Tone { colour, cover: 1.0, hides: true, gloss: 0.0, metal: false };
         let on_paper = |place: &PartPlace, look: Option<Look>| {
             let own = facts::colour(part, Some(place)).or(look.map(|l| Colour(l.colour)));
             let through = look.map_or(0.0, |l| l.clear);
-            Tone { colour: own.unwrap_or(PAPER), cover: (1.0 - through) as f32, hides: through == 0.0 }
+            let (gloss, metal) = look.map_or((0.0, false), |l| (l.gloss as f32, l.metal));
+            Tone { colour: own.unwrap_or(PAPER), cover: (1.0 - through) as f32, hides: through == 0.0, gloss, metal }
         };
         let tone = |place: &PartPlace, hidden: bool| match self.style {
             _ if hidden => UNSEEN,
             Style::Clear => Tone { hides: !part.clear(book, place), ..SMOKE },
-            Style::Lines => Tone { colour: WHITE, cover: 0.0, hides: !part.clear(book, place) },
+            Style::Lines => Tone { cover: 0.0, hides: !part.clear(book, place), ..solid(WHITE) },
             Style::Paper => on_paper(place, facts::look(book, part, place)),
             _ if part.clear(book, place) => GLASS,
             Style::White => solid(WHITE),

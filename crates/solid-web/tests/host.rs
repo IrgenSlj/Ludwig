@@ -191,7 +191,7 @@ fn the_view_moves_and_the_face_under_the_pointer_is_named() {
     let looks = numbers(&host.looks());
     assert_eq!(
         looks.len(),
-        2 * 40 + 52,
+        2 * 44 + 52,
         "one for each place, the origin's mark, the light, the picture, how the edges are, and whether the ground is seen"
     );
     assert_eq!(looks.last(), Some(&1.0));
@@ -339,7 +339,7 @@ fn a_view_looks_through_a_camera_and_leaves_layers_out() {
     let set = ask(&mut host, r#"{"lens":50,"upright":true,"format":[1,1],"without":["roof"]}"#).unwrap();
     assert_eq!((&set["lens"], &set["upright"], &set["without"]), (&json!(50.0), &json!(true), &json!(["roof"])));
     let looks = numbers(&host.looks());
-    let cover = |looks: &[f32]| [looks[38], looks[78]].map(|n| n >= 0.0);
+    let cover = |looks: &[f32]| [looks[38], looks[82]].map(|n| n >= 0.0);
     assert_eq!((cover(&whole), cover(&looks)), ([true, true], [true, false]), "the second place is not painted");
     assert_eq!(looks[looks.len() - 5..looks.len() - 3], [600.0, 600.0]);
     let kept = json::from_str::<Stand>(&host.stand()).ok().unwrap();
@@ -574,7 +574,7 @@ fn each_view_dresses_the_solids_its_own_way() {
     let (mut host, mut book) = opened();
     let tones = |host: &Host| -> Vec<[f32; 5]> {
         let all = numbers(&host.looks());
-        all[..80].chunks(40).map(|place| place[35..].try_into().unwrap()).collect()
+        all[..88].chunks(44).map(|place| place[35..40].try_into().unwrap()).collect()
     };
     let paper = [252.0 / 255.0, 251.0 / 255.0, 247.0 / 255.0, 1.0, 1.0];
     assert_eq!(tones(&host), [paper; 2], "as it was from the start");

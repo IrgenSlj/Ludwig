@@ -204,7 +204,12 @@ export class ViewKeys {
     if (!SHADES.includes(style)) return [];
     const lit = (more) => ({ style, light, sun, ...rest, ...more });
     const keys = LIGHTS.map(([id, name, title]) => key(name, () => this.wear(lit({ light: id })), { 'aria-pressed': String(id === light), title }));
-    if (light !== 'sun') return [row('Light', [joined(keys)])];
+    // How far the picture is that grows finer in a light, and how long it took.
+    const fine = h('output', { class: 'finer' });
+    const { settle } = this.windows.solids;
+    settle.tells = (says) => (fine.textContent = says);
+    settle.tells(settle.says);
+    if (light !== 'sun') return [row('Light', [joined(keys)]), fine];
     const sliders = SUN.map(([name, min, max, title], i) => {
       const to = (e) => lit({ sun: sun.with(i, Number(e.target.value)) });
       const shown = h('output', {}, `${sun[i]}°`);
@@ -212,7 +217,7 @@ export class ViewKeys {
       const input = h('input', { type: 'range', min, max, step: 1, value: String(Math.round(sun[i])), 'aria-label': `The sun: ${name.toLowerCase()}`, title, oninput, onchange: (e) => this.wear(to(e)) });
       return row(name, [input, shown]);
     });
-    return [row('Light', [joined(keys)]), ...sliders];
+    return [row('Light', [joined(keys)]), ...sliders, fine];
   }
 
   places() {

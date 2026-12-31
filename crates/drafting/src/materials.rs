@@ -29,11 +29,11 @@ pub(crate) const COMMAND: Command = Command::new(
         fields::COLOUR,
         (
             "gloss",
-            r#"{"type":"number","minimum":0,"maximum":1,"description":"From 0, matt, to 1, a mirror. Kept for pictures with light; 3D does not show it yet."}"#,
+            r#"{"type":"number","minimum":0,"maximum":1,"description":"From 0, matt, to 1, a mirror. It shows in 3D where the view has a light."}"#,
         ),
         (
             "metal",
-            r#"{"type":"boolean","description":"Whether it shines as a metal does. Kept for pictures with light; 3D does not show it yet."}"#,
+            r#"{"type":"boolean","description":"Whether it shines as a metal does. It shows where the view has a light."}"#,
         ),
         (
             "clear",

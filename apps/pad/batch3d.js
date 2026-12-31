@@ -2,15 +2,15 @@
 // costs more than what it paints. The graphics read from a texture where each place stands and what colour it has.
 
 /** Floats for each place of a part (`Host::looks`): the matrix to clip space, the way to the eye, the matrix to the ground
- * under it, then red, green, blue, how much there is of it and whether it hides what is behind. */
-export const [TONE, LOOK] = [35, 40];
+ * under it, then red, green, blue, how much there is of it and whether it hides what is behind, its gloss, 1 for a metal, and two more. */
+export const [TONE, LOOK] = [35, 44];
 /** Texels in a row of a texture that is read as a list. */
 const ROW = 2048;
 /** What a call's faces are painted in: the colour of their place, that of what is picked, nothing but that they are there, the shadow that a light throws on the ground, or as much
  * shade there as the place's colour covers. */
 export const [OWN, CHOSEN, FEET, FALLEN, SHADE] = [0, 1, 2, 3, 4];
 
-/** Read by every program that paints places: `texel(k)` is one of the ten of the place in hand, and `seen` a
+/** Read by every program that paints places: `texel(k)` is one of the eleven of the place in hand, and `seen` a
  * corner in its view. The sum stands written out: as a product of a matrix, the last bit fell otherwise in another program, and px of an edge with it. */
 const places = (many) => `
 precision highp float;

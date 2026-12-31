@@ -77,6 +77,9 @@ try {
   check(Math.abs(end - (long(50) * high) / TALL) <= 1.5, `sunlight: the shadow follows the slider: ${end}`);
   await on(tab, slide, 'The sun: height', 50, 'change');
 
+  // It says how long the picture took that grows finer.
+  await until(tab, () => document.querySelector('#views .finer').textContent, (t) => /^Fine after \d+\.\d s$/.test(t), 'sunlight: it says how long it took');
+
   // A slab under half of the shadow is darker there.
   await on(tab, call, 'rectangle', { corners: [[300, -1500], [3000, 1500]] });
   await on(tab, call, 'extrude', { outline: await on(tab, last), depth: 200, name: 'Slab' });
@@ -89,6 +92,7 @@ try {
   await press(tab, '#views [aria-label=Light] button', 'Soft');
   const soft = [(await on(tab, line, at(1000))).light, (await on(tab, line, at(2700))).light];
   check(soft[0] === soft[1], `sunlight: soft light throws none: ${soft}`);
+  check((await on(tab, () => document.querySelector('#views .finer').textContent)) === '', 'sunlight: in soft light it says nothing');
   // This window also lists the drawings: from 3D none of them is in hand, so none is chosen.
   const chosen = await on(tab, () => {
     [...document.querySelectorAll('#views [aria-label=Drawing] button')].find((b) => b.textContent.startsWith('Sections')).click();

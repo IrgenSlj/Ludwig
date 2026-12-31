@@ -91,7 +91,11 @@ impl ToJson for OneView {
     fn write(&self, out: &mut Out) {
         let mut o = out.obj();
         o.field("id", &self.id).field("name", &self.name).field("kind", &self.kind);
-        o.field("colour", &Colour(self.look.colour)).field("clear", &self.look.clear).field("solids", &self.solids);
+        o.field("colour", &Colour(self.look.colour))
+            .field("clear", &self.look.clear)
+            .field("gloss", &self.look.gloss)
+            .field("metal", &self.look.metal)
+            .field("solids", &self.solids);
         o.field("own", &self.own).field("free", &self.free).field("held", &self.held);
     }
 }

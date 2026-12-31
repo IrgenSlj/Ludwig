@@ -27,7 +27,7 @@ export const SPOTS = 4;
 // A face is lit by how far it looks at us; where there is a light, `lights` has it in shadow too, and `sky` in the shade of a spot of the sky.
 // `Batch.head` goes before it.
 const faces = (lights, sky) => `
-${lights ? 'uniform mat4 falls;\nout vec3 inlight;\nout float sunny;' : ''}
+${lights ? 'uniform mat4 falls;\nout vec3 inlight;\nout float sunny;\nout vec3 mirrors;\nflat out vec2 shine;' : ''}
 ${sky ? `uniform mat4 skies[${SPOTS}];\nout vec3 insky[${SPOTS}];\nout vec4 open;` : ''}
 layout(location=0) in vec3 at;
 layout(location=1) in vec3 normal;
@@ -55,7 +55,7 @@ void main() {
   facing = dot(normal, texel(4).xyz);
   if (colour < ${FEET}) {
     gl_Position = seen(at);
-    ${lights ? LIT('own', 'falls', 'sunny', 'inlight') : ''}
+    ${lights ? LIT('own', 'falls', 'sunny', 'inlight') + MIRRORS : ''}
     ${sky ? each((i) => LIT(`over${i}`, `skies[${i}]`, `open[${i}]`, `insky[${i}]`)) : ''}
     return;
   }
@@ -72,6 +72,11 @@ const LIT = (own, falls, faces, lies) => `mat4 ${own} = ${falls} * mat4(texel(0)
     ${faces} = -dot(normal, normalize(vec3(${own}[0].z, ${own}[1].z, ${own}[2].z)));
     vec4 ${own}Far = ${falls} * gl_Position;
     ${lies} = ${own}Far.xyz / ${own}Far.w * 0.5 + 0.5;`;
+// What a face mirrors: how near to the light and how high the way goes there, and how straight it looks at us. The way up stands in the matrix to the ground.
+const MIRRORS = `
+    vec3 to = texel(4).xyz, up = normalize(vec3(texel(5).y, texel(6).y, texel(7).y)), back = reflect(-to, normal);
+    mirrors = vec3(-dot(back, normalize(vec3(own[0].z, own[1].z, own[2].z))), dot(back, up), dot(to, normal));
+    shine = colour == ${OWN} ? texel(10).xy : vec2(0.0);`;
 /** What the light sees: how deep the nearest lies. What was moved past the ends of its depth stays at them. */
 const CASTS = `
 uniform mat4 falls;
@@ -101,6 +106,8 @@ ${sky ? 'uniform highp sampler2DShadow heights;\nin highp vec3 insky[4];\nin vec
 in float facing;
 in highp vec3 inlight;
 in float sunny;
+in vec3 mirrors;
+flat in vec2 shine;
 flat in vec4 lit;
 flat in vec4 dark;
 out vec4 colour;
@@ -110,6 +117,16 @@ void main() {
   reached *= smoothstep(0.0, 0.15, sunny) * mix(0.6, 1.0, clamp(sunny, 0.0, 1.0));
   colour = mix(dark, lit, mix(0.6, 1.0, clamp(facing, 0.0, 1.0)));
   colour.rgb *= mix(0.7, 1.0, reached);
+  if (shine.x + shine.y > 0.0) {
+    // Of what is matt nothing is mirrored. A metal mirrors all in its own colour; another thing a little of the white light, and more where it is seen aslant.
+    float wide = mix(0.7, 0.08, shine.x), slant = 1.0 - clamp(mirrors.z, 0.0, 1.0);
+    float around = mix(0.72, 1.1, smoothstep(-wide, wide, mirrors.y)); // the ground is as light as paper
+    float spark = pow(clamp(mirrors.x, 0.0, 1.0), exp2(1.0 + 7.0 * shine.x)) * shine.x * reached;
+    float much = shine.x * mix(0.05, 1.0, slant * slant * slant * slant * slant);
+    vec3 metal = lit.rgb * (around * mix(0.8, 1.0, reached) + spark) + 0.3 * spark * lit.a;
+    vec3 other = mix(colour.rgb, vec3(around * lit.a), 0.6 * much) + 0.5 * spark * lit.a;
+    colour.rgb = min(mix(other, mix(colour.rgb, metal, 0.35 + 0.65 * shine.x), shine.y), vec3(lit.a));
+  }
   ${sky ? CLOSES : ''}
 }`;
 // An edge as thin as there is: its ends are read from the list of them all.
