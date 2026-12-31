@@ -285,9 +285,9 @@ and holes wound as before. The wall with an off-centre door in `engine/tests/eng
 - **Why:** where a level or an upright edge meets it is a question about two plane curves, already answered by the 2D rules, and
   one measure serves all, the cylinder too. Three kinds would each need their own check, measure and drawing.
 - **Evidence:** [KERNEL](../KERNEL.md).
-- **Price:** a cut that would leave a turned face in another shape is refused by name: a notch half way round a ball. A tip has no angle of its own and is
+- **Price:** a cut that would leave a cone or a ring in another shape is refused by name; a ball may have any outline since 6.4 ("A ball's face has any outline of circles"). A tip has no angle of its own and is
   treated apart in the loop, the check and the drawing.
-- **Would reverse:** an everyday part that needs a hole through a cone or a ball. The patch rule then gives way to any loop.
+- **Would reverse:** an everyday part that needs a hole through a cone. The patch rule then gives way there too.
 
 ## A part says how it is made: its depth or its turn (K3b, 2026-12-23)
 
@@ -415,3 +415,20 @@ and holes wound as before. The wall with an off-centre door in `engine/tests/eng
   whose seam passes the touching place by 1e-8 to 10 degrees, where one pair in 1,500 is refused by name.
 - **A body grows evenly:** its ellipses stay in their planes. A corner on a seam now stays in the seam's plane, so the seam stays straight.
 - **Would reverse:** the fitted edge (6.11) for unequal ones; equal ones stay exact.
+
+## A ball's face has any outline of circles (6.4, 2026-12-31)
+
+- **Decision:** a flat face or another ball cuts a ball in a circle, whichever way it lies, and a circle is an edge we have: nothing new is stored. In
+  the ball's own coordinates such a circle is a wave, as an ellipse is on an unrolled cylinder, and the same code splits and winds it.
+- **A wave runs one way only** between the two places where the circle turns back round the ball's axis. There the join makes a corner itself, and the
+  check of a body looks at those places too, as at those where equal cylinders touch.
+- **Measured by the edges alone:** the area is what bends and corners leave of a whole turn (Gauss and Bonnet), the volume and its middle are integrals along
+  the edges. No mesh, no sum over the face.
+- **Drawn** from a projection that keeps circles circles: cut up there by the outline, then the longest side near by is halved until all are short enough.
+  The corners lie evenly: a fifth of the triangles of halving all long sides at once (218,000 for 1,107,000 on one large ball), and no pole shows.
+- **The pole.** A circle through the pole has no wave there. A whole ball is turned about its middle first, so its seam lies elsewhere. A ball that is already cut
+  is refused by name when a face passes its pole within 0.0001 mm.
+- **Evidence:** caps, a dome over a square room and two balls against their formulas; 12,000 random blocks and 12,000 chains of up to four cuts,
+  their volumes, sections, seen lines and drawings.
+- **Left:** a cone's face, whose cuts are ellipses and open curves; a cylinder beside a ball's middle needs the fitted edge (6.11).
+- **Would reverse:** nothing in the file knows of it. A ring's face with any outline needs another way, as its circles are few.

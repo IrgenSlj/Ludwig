@@ -97,7 +97,7 @@ Code: `kernel`, `geometry`, `math`, `plane`. Check: native and wasm, and the com
 
 | Step | Work | Done when |
 |---|---|---|
-| 6.4 | A round face with any outline: a flat face cuts a ball or a cone where today's edges can say it; then one edge between flat faces rounded or cut, also where it ends at a slant (B4, OC15j) | A dome over a square room; a rounded edge that ends on a slanting face |
+| 6.4 | A ball has any outline now. Next one edge between flat faces rounded or cut, also where it ends at a slant (B4, OC15j); then a cone cut by a flat face where today's edges can say it | A rounded edge that ends on a slanting face; a cone cut in an ellipse |
 | 6.11 | One new kind of edge, a fitted curve that tells how far off it is: unequal pipes, a cone cut along its side, a ramp between two paths that widens on a turn (B4, B5, OC15h c) | A tapered column in a wall; no gap wider than the bound it tells |
 | 6.7 | Reading STEP: what we write, then what others write, if it passes our check (B3) | What was written comes back the same |
 | 6.8 | A test of our own for each comparison; then the comparison kernel goes (C1, C2) | [KERNEL's gates](docs/KERNEL.md#retiring-the-comparison-backends) are met; a clean copy builds and runs without it |

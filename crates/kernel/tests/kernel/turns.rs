@@ -1,9 +1,7 @@
 //! Outlines turned about a line: what they measure, how far they reach, what made each face, and what is refused.
 
 use crate::rig::{Round, arc, circle, prism, rect, straight};
-use ludwig_kernel::{
-    Body, Counts, Drawing, Fault, Fineness, Join, Refusal, Source, Sweep, Unturned, join, sweep, turn,
-};
+use ludwig_kernel::{Body, Counts, Drawing, Fault, Fineness, Join, Source, Sweep, Unturned, join, sweep, turn};
 use ludwig_math::area::{Moments, Span, loop_moments};
 use ludwig_math::tol::Tol;
 use ludwig_math::transform::{Frame, Transform};
@@ -160,7 +158,7 @@ fn what_would_touch_itself_on_the_axis_is_refused() {
 }
 
 #[test]
-fn a_ball_is_cut_out_of_a_box_and_nothing_else_yet() {
+fn a_ball_is_cut_out_of_a_box_and_out_of_its_side() {
     let block = Body::new(prism(&rect(-10.0, -10.0, 10.0, 10.0), &[], -10.0, 20.0)).unwrap();
     let ball = about_y(&[half(5.0, 0.0)], None).unwrap().body;
     let hollow = join(&block, &ball, Join::Cut).unwrap().body;
@@ -171,7 +169,9 @@ fn a_ball_is_cut_out_of_a_box_and_nothing_else_yet() {
         [Some(false), Some(false), Some(true)]
     );
     let aside = ball.placed(&Transform::translation(Vec3::new(8.0, 0.0, 0.0))).unwrap();
-    assert!(matches!(join(&block, &aside, Join::Cut), Err(Refusal::Slanting { .. })));
+    let bitten = join(&block, &aside, Join::Cut).unwrap().body;
+    // All but a cap 3 high.
+    close(bitten.measures().volume, 8000.0 - 500.0 * PI / 3.0 + PI * 9.0 * 12.0 / 3.0, 1e-13);
 }
 
 /// A closed outline on the right of the axis, from pairs of a radius and a step up, its corners joined by lines or arcs.

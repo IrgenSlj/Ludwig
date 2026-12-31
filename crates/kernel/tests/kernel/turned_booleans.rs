@@ -339,7 +339,7 @@ fn a_ball_in_parts_and_a_sunk_hole() {
 }
 
 /// X20: on a ball the equator and a meridian have one centre, and are two circles. A corner between them stays where pieces of the
-/// ball are joined again: what is refused is a face with too many sides, and not an arc torn from its ends.
+/// ball are joined again.
 #[test]
 fn a_corner_between_two_great_circles_stays() {
     let by = Transform::IDENTITY;
@@ -350,8 +350,7 @@ fn a_corner_between_two_great_circles_stays() {
     let all = join(&both, &ball, Join::Union).unwrap().body;
     let again = join(&all, &ball, Join::Union).unwrap().body;
     near(&again, all.measures().volume);
-    let shared = join(&all, &ball, Join::Common).unwrap_err();
-    assert!(patch(&shared), "{shared}");
+    near(&join(&all, &ball, Join::Common).unwrap().body, ball.measures().volume);
 }
 
 /// X21: a ball and a ring that bite a thousandth of a mm into each other meet in two circles, at two degrees. One of them lies a hair

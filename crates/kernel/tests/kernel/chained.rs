@@ -130,10 +130,10 @@ fn what_is_made_in_a_row_has_the_volume_its_slices_have() {
         .unwrap();
     let (made, refused) = (made.take(), refused.take());
     println!("{made} joins, refused {refused:#?}");
-    // One limit is known: what crosses a cone, a ball or a ring at a slant is refused yet (docs/KERNEL.md), about 6 joins in
+    // One limit is known: what crosses a cone or a ring at a slant is refused yet (docs/KERNEL.md), about 3 joins in
     // 100 here. Any other refusal is a fault, and a join that refused all it is given would pass every check above.
     let (known, other): (BTreeMap<_, _>, BTreeMap<_, _>) =
-        refused.into_iter().partition(|(why, _)| why.contains("slant: only a flat face cuts a round"));
+        refused.into_iter().partition(|(why, _)| why.contains("slant: a flat face cuts a cylinder or"));
     assert!(other.is_empty(), "refused: {other:#?}");
     assert!(known.values().sum::<usize>() * 5 < made, "{known:#?} of {made} joins");
 }

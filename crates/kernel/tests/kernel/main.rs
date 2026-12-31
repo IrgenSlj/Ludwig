@@ -2,6 +2,7 @@
 
 mod adapter;
 mod along;
+mod balls;
 mod between;
 mod booleans;
 mod chained;

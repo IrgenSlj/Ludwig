@@ -12,6 +12,11 @@ use ludwig_kernel::SolidKernel;
 
 /// A shape that stands in one place, written and read back.
 fn round_trip(what: &str, k: &mut SolidKernel, shape: ShapeKey) {
+    round_trip_within(what, k, shape, 1e-9);
+}
+
+/// `share`: how far the volumes and the areas may differ, as a share of them.
+fn round_trip_within(what: &str, k: &mut SolidKernel, shape: ShapeKey, share: f64) {
     let count = k.faces(shape).unwrap().len();
     let names: Vec<String> = (0..count).map(|i| format!("side {i} of it's own: é, ß, 木 \\ 🪵")).collect();
     let part = StepPart { name: what, shape, faces: &names, places: &[Placement::identity()] };
@@ -21,7 +26,7 @@ fn round_trip(what: &str, k: &mut SolidKernel, shape: ShapeKey) {
     assert_eq!(read.file_length_units, ["millimetre"], "{what}");
     assert_eq!((read.products, read.faces), (vec![what.to_owned(), "A \"house\"".to_owned()], names), "{what}");
     let (m, n) = (k.mass(shape).unwrap(), occt.mass(read.shape).unwrap());
-    let near = |x: f64, y: f64| (x - y).abs() <= 1e-9 * y;
+    let near = |x: f64, y: f64| (x - y).abs() <= share * y;
     assert!(
         near(n.volume_mm3, m.volume_mm3) && near(n.surface_area_mm2, m.surface_area_mm2),
         "{what}: {n:?} for {m:?}"
@@ -140,6 +145,42 @@ fn turned_parts_come_back_as_they_went() {
     let half = up(k, &rect((0.0, -10.0), (200.0, 700.0)), &[], -200.0, 400.0);
     let cut = k.cut(post, half).unwrap();
     round_trip("a baluster halved", k, cut);
+}
+
+/// A ball cut by flat faces and by a ball: its faces have outlines of circles that lie any way, also round its own pole.
+///
+/// The independent kernel sums over such a face, so it is up to a part in ten million off. The dome's volume, integrated by hand,
+/// is 176179.126760835, and two equal balls less each other keep one ball's area: ours to the last digits.
+#[test]
+fn cut_balls_come_back_as_they_went() {
+    let k = &mut SolidKernel::default();
+    let half = profile(vec![arc(p(0.0, -50.0), p(0.0, 50.0), p(0.0, 0.0), true), line(p(0.0, 50.0), p(0.0, -50.0))]);
+    let ball = k.revolve(&half, &[], [p(0.0, 0.0), p(0.0, 1.0)], None).unwrap();
+    let room = up(k, &rect((-30.0, -28.0), (30.0, 33.0)), &[], -5.0, 90.0);
+    let corner = up(k, &rect((5.0, 7.0), (90.0, 90.0)), &[], 11.0, 90.0);
+    let across = k.place(corner, &lean()).unwrap();
+    let back = Placement::from_axes(DVec3::X, DVec3::Y, DVec3::Z, DVec3::new(-1200.0, 700.0, -450.0)).unwrap();
+    let across = k.place(across, &back).unwrap();
+    let aside = Placement::from_axes(DVec3::X, DVec3::Y, DVec3::Z, DVec3::new(31.0, 17.0, -23.0)).unwrap();
+    let other = k.place(ball, &aside).unwrap();
+    for (what, tool, how) in [
+        ("a dome", room, Combine::Common),
+        ("a notched ball", corner, Combine::Cut),
+        ("a ball notched at a slant", across, Combine::Cut),
+        ("two balls", other, Combine::Join),
+        ("a ball less a ball", other, Combine::Cut),
+    ] {
+        let made = k.combine(ball, tool, how).unwrap().shape;
+        let mass = k.mass(made).unwrap();
+        match what {
+            "a dome" => assert!((mass.volume_mm3 - 176_179.126_760_835).abs() < 1e-8),
+            "a ball less a ball" => assert!((mass.surface_area_mm2 - 1e4 * std::f64::consts::PI).abs() < 1e-8),
+            _ => {}
+        }
+        round_trip_within(what, k, made, 1e-6);
+        let leant = k.place(made, &lean()).unwrap();
+        round_trip_within(&format!("{what} leaning"), k, leant, 1e-6);
+    }
 }
 
 #[test]
