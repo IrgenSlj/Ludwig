@@ -16,11 +16,12 @@ unsafe_op_in_unsafe_fn = "deny"
 [workspace.lints.clippy]
 undocumented_unsafe_blocks = "warn"
 
-# Line tables keep panic lines and cut link time and the target folder. Level 1 runs the tests three times faster here and six
-# times on wasm, and a rebuild after an edit takes no longer (docs/decisions/checks.md). Overflow and debug checks stay on
-# everywhere. CI's Rust run stays at level 0, so that one run tests the code unoptimised.
+# No debug info: panics name their file and line without it, and with line tables a Mac keeps every object file, whose list each
+# compiler call reads. Level 1 runs the tests three times faster here and six times on wasm, and a rebuild after an edit takes no
+# longer (docs/decisions/checks.md). Overflow and debug checks stay on everywhere. CI's Rust run stays at level 0, so that one
+# run tests the code unoptimised.
 [profile.dev]
-debug = "line-tables-only"
+debug = false
 opt-level = 1
 
 [profile.dev.package."*"]

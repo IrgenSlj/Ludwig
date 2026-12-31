@@ -42,3 +42,9 @@
 - **The random tool calls** open their damaged books in four tests for each share: the same 2,400 books, none left out. One share alone took 39 s, longer than
   all other native tests; the longest of the sixteen takes 14. A long hunt (`ODD_CALLS`) and a single book (`ODD_ONLY`) run whole, in the first of the four.
 - **At night** each of the three hunts runs, whatever the one before it found: a red first one had kept the hand at random from running for three nights.
+
+## No debug info in test builds (2026-12-31)
+
+- **Chosen:** `debug = false`. With line tables a Mac keeps every object file: 293,546 in one folder after two and a half days, and each call of the compiler
+  reads their list (442 ms, with an empty folder 20). All our crates built again took 22.6 s, 7.7 s with the objects moved away. Panics name their file and
+  line without it. For lines in a backtrace: `CARGO_PROFILE_DEV_DEBUG=line-tables-only cargo test …`.
