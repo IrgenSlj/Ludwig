@@ -58,7 +58,10 @@ impl Shape {
             Shape::Ring { z, wide, r } => Shape::Ring { z, wide, r: r + by },
             Shape::Side { degrees } => Shape::Side { degrees: degrees + by },
             Shape::Slab { z } => Shape::Slab { z: (z.0, z.1 + by) },
-            block @ Shape::Block { .. } => block,
+            Shape::Block { x, y, z } => {
+                let wide = |(from, to): (f64, f64)| (from - by, to + by);
+                Shape::Block { x: wide(x), y: wide(y), z: wide(z) }
+            }
         }
     }
 
@@ -180,9 +183,10 @@ fn agrees(
         let ways = [Join::Union, Join::Cut, Join::Common];
         let all = ways.map(|h| volume(join(&now, &tool, h)));
         for (e, h) in all.iter().zip(ways).filter_map(|(v, h)| Some((v.as_ref().err()?, h))) {
-            // By chance a rim may touch a side: then a tool a hair smaller or larger doesn't.
-            let passes = |by: f64| volume(join(&now, &u.grown(by).body(place), h)).is_ok();
-            let chance = || touches(e) && passes(1e-4) && passes(-1e-4);
+            // By chance a rim may touch a side, or a corner lie on two parts a hair apart: then a tool a hair smaller or larger doesn't.
+            let passes = |by: f64| volume(join(&now, &u.grown(by).body(place), h)).map_or_else(|e| may(&e), |_| true);
+            let near = touches(e) || matches!(e, Refusal::Unclear { .. });
+            let chance = || near && passes(1e-4) && passes(-1e-4);
             prop_assert!(may(e) || chance(), "{e}: {first:?} after {taken:?}, with {u:?}");
         }
         let (a, b) = (now.measures().volume, tool.measures().volume);
@@ -436,4 +440,27 @@ fn a_cone_through_the_edge_inside_a_ring() {
             assert!((common - 0.797).abs() < 1e-3, "{off}: {common}");
         }
     }
+}
+
+/// One random case of `blocks_and_turned_shapes` stopped here (2026-12-31). So far from the origin a block that touches a ball is
+/// parted from it by the rounding, and both stay; the next one has a corner on the two of them. It is refused by name, and
+/// made where it is a hair smaller; a hair larger it cuts the ball at a slant, which is refused by name as well.
+#[test]
+fn a_corner_on_a_ball_and_a_block_a_hair_apart() {
+    let turned = Transform::rotation(Point3::new(3.0, 2.0, 1.0), Dir3::Z, 42.897);
+    let place =
+        turned.then(&Transform::translation(Vec3::new(2_117_168.151_369_991, -2_117_168.15, 1_058_584.355_230_731_7)));
+    let ball = Shape::Ball { z: 6.0, r: 1.0 };
+    let beside = Shape::Block { x: (-1.0, 1.0), y: (-3.0, -1.0), z: (3.0, 7.0) };
+    let corner = Shape::Block { x: (0.0, 1.0), y: (-4.0, -1.0), z: (4.0, 6.0) };
+    let two = join(&ball.body(&place), &beside.body(&place), Join::Union).unwrap().body;
+    assert_eq!(two.solids(), 2);
+    let refused = join(&two, &corner.body(&place), Join::Union);
+    assert!(matches!(refused, Err(Refusal::Unclear { .. })), "{refused:?}");
+    let steps = [(beside, Join::Union), (corner, Join::Union)];
+    assert_eq!(
+        agrees(&ball, &steps, &place, |e| matches!(e, Refusal::Slanting { .. })).unwrap(),
+        1,
+        "the block beside it is taken, the other left out"
+    );
 }
