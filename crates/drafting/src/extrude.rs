@@ -20,11 +20,12 @@ use ludwig_book::hit::innermost;
 use ludwig_book::json::{self, Fields, Value};
 use ludwig_book::layer::{Ink, Kind};
 use ludwig_book::loft::Top;
-use ludwig_book::model::{Anchor, Body, Book, Definition, How, Item, ItemId, Part, Path, Sheet, SheetId};
+use ludwig_book::model::{Body, Book, Definition, How, Item, ItemId, Part, Path, Sheet, SheetId};
 use ludwig_book::paint::{Geom, Part as Drawn};
 use ludwig_book::placed;
 use ludwig_book::places::Pose;
 use ludwig_book::refs::CurveRef;
+use ludwig_book::section;
 use ludwig_ops::table::ludwig;
 use ludwig_plane::nest::{Lies, Outline, outermost};
 use ludwig_plane::path::Path as Laid;
@@ -56,11 +57,10 @@ const NO_DEPTH: &str = "that is no depth: type a number above zero";
 pub(crate) const NONE_CLOSED: &str = "nothing that was selected is a closed path: pick one";
 pub(crate) const NOT_CLOSED: &str = "pick a closed path, the outline of the part";
 
-/// The active sheet, when it is a figure, and the plane it lies on.
+/// The active sheet, when it is a figure, and the plane that heights over it are measured from: what is new lies on it.
 pub(crate) fn figure<'a>(cx: &Cx<'a>) -> Result<(&'a Sheet, Frame), &'static str> {
     let sheet = cx.book.sheet(cx.sheet).filter(|s| placed::is_figure(s)).ok_or(NOT_A_FIGURE)?;
-    let Anchor::View { frame, .. } = sheet.head.anchor else { return Err(NOT_A_FIGURE) };
-    Ok((sheet, frame))
+    Ok((sheet, section::zero(sheet).ok_or(NOT_A_FIGURE)?))
 }
 
 /// A drafted path, where it lies.
@@ -74,13 +74,18 @@ pub(crate) fn closed(item: &Item) -> Option<Laid> {
     laid(item).filter(|path| !item.meta.deleted && path.closed())
 }
 
-/// The closed paths that lie wholly in the outline, clear of it, and in no other of them, in the order of the sheet.
+/// What else lies on the plane of an outline.
+fn beside<'a>(figure: &'a Sheet, outline: &str) -> impl Iterator<Item = &'a Item> {
+    let plane = |item: &Item| section::plane_of(figure, item);
+    let of = figure.item(&ItemId(outline.into())).and_then(plane);
+    figure.live().filter(move |i| i.meta.id != outline && plane(i) == of)
+}
+
+/// The closed paths that lie wholly in the outline, clear of it and on its plane, and in no other of them, in the order of the sheet.
 pub(crate) fn holes(figure: &Sheet, outline: &str, around: &Laid) -> Vec<ItemId> {
     let of = |path: &Laid| Outline::of(path.curves(), TOL);
     let Some(around) = of(around) else { return Vec::new() };
-    let inside: Vec<(&Item, Outline)> = figure
-        .live()
-        .filter(|i| i.meta.id != outline)
+    let inside: Vec<(&Item, Outline)> = beside(figure, outline)
         .filter_map(|i| Some((i, of(&closed(i)?)?)))
         .filter(|(_, o)| o.lies(&around, TOL) == Lies::In { touching: false })
         .collect();
@@ -95,9 +100,9 @@ fn touching(figure: &Sheet, outline: &str, around: &Laid) -> Vec<String> {
     let Some(around) = of(around) else { return Vec::new() };
     let on = |i: &&Item| {
         let lies = || Some(of(&closed(i)?)?.lies(&around, TOL));
-        i.meta.id != outline && matches!(lies(), Some(Lies::In { touching: true }))
+        matches!(lies(), Some(Lies::In { touching: true }))
     };
-    figure.live().filter(on).map(|i| i.meta.id.clone()).collect()
+    beside(figure, outline).filter(on).map(|i| i.meta.id.clone()).collect()
 }
 
 /// The closed paths among these that make something: one that is a hole of another is not one more, and one in that hole is.
@@ -112,6 +117,13 @@ pub(crate) fn outlines(cx: &Cx, items: &[ItemId]) -> Vec<ItemId> {
     all.iter().filter(|(id, _)| deep(id) % 2 == 0).map(|(id, _)| (*id).clone()).collect()
 }
 
+/// The plane that a solid of this outline stands on: the outline's own, or of a sweep its path's. What is not drawn yet is on the
+/// figure's.
+fn under((sheet, frame): (&Sheet, Frame), outline: &ItemId, how: &How) -> Frame {
+    let on = if let How::Along(along) = how { &along.path } else { outline };
+    sheet.item(on).and_then(|item| section::plane_of(sheet, item)).unwrap_or(frame)
+}
+
 /// The part a region of the figure makes, standing where that lies, under the next name.
 pub(crate) fn part(
     cx: &Cx,
@@ -122,12 +134,12 @@ pub(crate) fn part(
 ) -> Definition {
     Definition {
         name: format!("Part {}", cx.book.parts.len() + 1),
+        places: vec![under((sheet, frame), &outline, &how)].into(),
         of: sheet.id(),
         about: sheet.item(&outline).map(|i| about(cx, i, &how)).unwrap_or_default(),
         outline,
         holes,
         how,
-        places: vec![frame].into(),
         with: Vec::new(),
         finish: Default::default(),
         halves: Vec::new(),
@@ -200,12 +212,17 @@ fn changes<'a>(book: &'a Book, sheet: &SheetId, outline: &ItemId, how: &How) -> 
 }
 
 /// How high over the figure in hand the solid of this outline stands that a command which makes one so would change; a new one
-/// stands on it.
+/// stands on what it is made of.
 pub(crate) fn level(cx: &Cx, outline: &ItemId, how: &How) -> f64 {
     let stands = || {
-        let (_, Frame::Plane { origin, u, v }) = figure(cx).ok()? else { return None };
-        let (at, ..) = changes(cx.book, cx.sheet, outline, how)?.def.places.iter().next()?.pose.axes()?;
-        Some((at - origin).dot(u.cross(v)))
+        let (sheet, frame) = figure(cx).ok()?;
+        let Frame::Plane { origin, u, v } = frame else { return None };
+        let new = || Pose::from(&under((sheet, frame), outline, how));
+        let pose = match changes(cx.book, cx.sheet, outline, how) {
+            Some(part) => part.def.places.iter().next()?.pose,
+            None => new(),
+        };
+        Some((pose.axes()?.0 - origin).dot(u.cross(v)))
     };
     stands().unwrap_or_default()
 }
@@ -512,7 +529,7 @@ impl Extrude {
             let around = ring(outline)?;
             let (holes, poses) = match changes(cx.book, cx.sheet, outline, &how) {
                 Some(part) => (part.def.holes.clone(), part.def.places.iter().map(|at| at.pose).collect()),
-                None => (holes(sheet, &outline.0, &around), vec![Pose::from(&frame)]),
+                None => (holes(sheet, &outline.0, &around), vec![Pose::from(&under((sheet, frame), outline, &how))]),
             };
             let rings: Vec<Laid> = holes.iter().filter_map(ring).chain([around]).collect();
             let axes = poses.into_iter().filter_map(Pose::axes);

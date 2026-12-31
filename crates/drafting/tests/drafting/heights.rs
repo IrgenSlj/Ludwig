@@ -163,3 +163,50 @@ fn a_block_lies_as_high_as_what_it_was_made_of() {
     call(&mut r, "take_apart", r#"{"item":"l0"}"#);
     assert_eq!(highs(&r), [Some(3000.0); 2]);
 }
+
+/// How high the first place of each solid stands, whole mm.
+fn stand(r: &Rig) -> Vec<i64> {
+    let foot =
+        |p: &ludwig_book::model::Part| p.def.places.iter().next().unwrap().pose.axes().unwrap().0.z.round() as i64;
+    r.pad.book().parts.iter().filter(|p| !p.meta.deleted).map(foot).collect()
+}
+
+#[test]
+fn a_solid_starts_from_the_height_of_its_outline() {
+    let mut r = plan(&[]);
+    call(&mut r, "rectangle", r#"{"corners":[[0,0],[1000,1000]]}"#);
+    lifted(&mut r, &[3000.0]);
+    call(&mut r, "extrude", r#"{"outline":"l0","depth":500}"#);
+    assert_eq!(stand(&r), [3000]);
+    // By hand as by call: the outline that is picked says from where.
+    let mut r = plan(&[]);
+    call(&mut r, "rectangle", r#"{"corners":[[0,0],[1000,1000]]}"#);
+    lifted(&mut r, &[3000.0]);
+    r.cmd(r#"{"do":"pick","tool":"extrude"}"#);
+    r.pick(p(500.0, 0.0));
+    crate::rig::line::typed(&mut r, "500");
+    assert_eq!(stand(&r), [3000]);
+}
+
+#[test]
+fn a_swept_solid_stands_on_its_path() {
+    let mut r = plan(&[]);
+    call(&mut r, "rectangle", r#"{"corners":[[0,0],[100,100]]}"#);
+    call(&mut r, "line", r#"{"refs":[[500,0],[2500,0]]}"#);
+    lifted(&mut r, &[0.0, 3000.0]);
+    call(&mut r, "sweep", r#"{"outline":"l0","item":"l1"}"#);
+    assert_eq!(stand(&r), [3000]);
+}
+
+/// A closed line in the outline is a hole when it lies on the same plane: one below or above it is another thing.
+#[test]
+fn a_shape_at_another_height_is_no_hole() {
+    for (high, holes) in [(3000.0, 1), (0.0, 0)] {
+        let mut r = plan(&[]);
+        call(&mut r, "rectangle", r#"{"corners":[[0,0],[1000,1000]]}"#);
+        call(&mut r, "rectangle", r#"{"corners":[[200,200],[400,400]]}"#);
+        lifted(&mut r, &[3000.0, high]);
+        call(&mut r, "extrude", r#"{"outline":"l0","depth":500}"#);
+        assert_eq!(r.pad.book().parts[0].def.holes.len(), holes, "{high}");
+    }
+}
