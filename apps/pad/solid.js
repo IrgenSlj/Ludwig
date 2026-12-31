@@ -746,11 +746,6 @@ export class Solids {
     return this.lit.some((s) => s.part === part && (s.place ?? place) === place) ? this.met : null;
   }
 
-  /** Nothing is picked any more: the session lets go what it holds. */
-  unpick() {
-    this.pick(null);
-  }
-
   /** The session says which solids are picked, for a command that is done lets them go, and whether a window picks now. */
   lets(lit, framing, looked = []) {
     this.framing = framing;

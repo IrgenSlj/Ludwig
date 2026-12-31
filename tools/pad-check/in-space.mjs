@@ -104,7 +104,7 @@ try {
   await until(tab, hint, (t) => t.startsWith('2 parts'), 'in space: two posts are picked for one Move');
   await tab.key('Enter');
   await tab.key('Escape');
-  await on(tab, () => window.pad.solids.unpick());
+  await on(tab, () => window.pad.solids.pick(null));
   await on(tab, send, { do: 'run', id: 'copy' });
   await until(tab, hint, (t) => t.startsWith('Pick what'), 'in space: with none picked Copy asks for them');
   await tab.key('p');
@@ -231,7 +231,7 @@ try {
   await until(tab, hint, (t) => t.includes('turns to'), 'in space: and then for what it has to match');
   await tab.key('Escape');
   await tab.key('Escape');
-  await on(tab, () => window.pad.solids.unpick());
+  await on(tab, () => window.pad.solids.pick(null));
 
   // From the front, a place aside goes right and up, and no deeper.
   const from = (place) => window.pad.solids.go(window.pad.solids.eye, place);

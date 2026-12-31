@@ -131,7 +131,7 @@ export function listen(solids, el) {
     if (line) {
       solids.grid.hold(line.v, []);
       if (line.held) return solids.sight.grid(line.v, here(e), touch, 'drop');
-      if (!press.moved) return solids.unpick(), solids.sight.grid(line.v, here(e), touch, press.more ? 'more' : 'tap');
+      if (!press.moved) return solids.sight.grid(line.v, here(e), touch, press.more ? 'more' : 'tap');
     }
     const still = mouse ? !press.moved : (press.went ?? 0) <= 2 * TAP;
     if (e.type === 'pointerup' && press.aside && still && e.timeStamp - press.since < QUICK) return solids.aside(el, press.aside, touch);

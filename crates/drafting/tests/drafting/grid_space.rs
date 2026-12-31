@@ -1,5 +1,6 @@
 //! Lines of the grid in a 3D view (DS6): a press on a name chooses its line, a drag that began there moves it on the ground.
 
+use crate::grid_leads::part;
 use crate::grid_slide::{places, rig, shift};
 use crate::rig::Rig;
 use crate::rig::framed::{commit, sid};
@@ -47,6 +48,21 @@ fn a_press_on_a_name_chooses_its_line_and_the_next_one_the_whole_grid() {
     assert_eq!(chosen(&r).len(), 2, "with Shift one more");
     on(&mut r, "more", [-500.0, 0.0]);
     assert_eq!(chosen(&r), three, "and off again");
+}
+
+/// The page sends the press alone: what was picked before goes by it, as on a drawing. With Shift a line comes to lines alone.
+#[test]
+fn a_press_on_a_name_takes_the_place_of_a_picked_solid() {
+    for (how, solids, lines) in [("tap", 0, 1), ("more", 1, 0)] {
+        let mut r = rig();
+        r.in_3d();
+        let post = part(&r, "Post").meta.id.clone();
+        r.cmd(&format!(r#"{{"do":"part","part":"{post}","place":0}}"#));
+        assert_eq!(r.pad.chrome().solids.len(), 1);
+        name(&mut r, "2");
+        on(&mut r, how, [6000.0, -500.0]);
+        assert_eq!((r.pad.chrome().solids.len(), chosen(&r).len()), (solids, lines), "{how}");
+    }
 }
 
 #[test]
