@@ -714,7 +714,7 @@ impl Pad {
     /// The answer to a word that is no command here.
     fn unknown(&self, text: &str, word: &str) -> String {
         if Self::is_place(text) {
-            return format!("Not a place or a length: “{text}”. Try 500,200, @500,200, 3000 or 3000<45.");
+            return format!("Not a coordinate or a length: “{text}”. Try 0,0, @500,200, 3000 or 3000<45.");
         }
         let elsewhere = self.program.modes.iter().filter(|&&m| m != self.mode && m.profile().awake);
         for &mode in elsewhere {

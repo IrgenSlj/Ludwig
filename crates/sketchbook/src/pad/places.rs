@@ -18,7 +18,7 @@ use ludwig_ops::modes::Mode;
 use ludwig_plane::guide::Guide;
 use ludwig_plane::snap::Kind;
 
-const HALF: &str = "A place has two numbers, such as 500,200.";
+const HALF: &str = "A coordinate has two numbers, such as 0,0.";
 const ANGLE: &str = "An angle alone holds a line from its first place: pick or type that one first.";
 const TOO_FAR: &str = "That is further off than a drawing reaches.";
 
@@ -296,7 +296,7 @@ impl Pad {
         }
         let (solid, cmd) = (Mode::Solid.profile(), self.current().cmd);
         if high.is_some() && (!solid.runs(cmd) || solid.opens_drawing(cmd)) {
-            return format!("{} works flat on the drawing: type two numbers, such as 500,200.", self.current().name);
+            return format!("{} works flat on the drawing: type two numbers, such as 0,0.", self.current().name);
         }
         let high = match form {
             Form::At(_) => high,
@@ -450,15 +450,15 @@ impl Pad {
             return String::new();
         }
         match self.means(talk) {
-            Means::Own(name) | Means::Bare(name) | Means::First(name) => format!("{name}, or a place"),
+            Means::Own(name) | Means::Bare(name) | Means::First(name) => format!("{name}, or a coordinate"),
             Means::Set(i) => {
                 let name = talk.settings[i].name;
-                format!("{}, or a place", now(name).unwrap_or_else(|| name.into()))
+                format!("{}, or a coordinate", now(name).unwrap_or_else(|| name.into()))
             }
             Means::Corner => "Its first side, or @4000,3000".into(),
             Means::Length(name, _) if self.places.turned.is_some() => format!("{name} at that angle, or a click"),
             Means::Length(name, _) => format!("{name}, @500,200 or 3000<45"),
-            Means::Nothing => "A place, such as 500,200".into(),
+            Means::Nothing => "A coordinate, such as 0,0".into(),
         }
     }
 

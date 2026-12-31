@@ -42,7 +42,7 @@ commands in one mode.
 
   A typed place is taken as it is, whatever lies near it. The hand and the line take turns inside one command. A number alone is first
   what the tool measures itself at that step (a circle's radius, the angle to rotate by, a factor to scale by), then a setting that the
-  pointer gives, then a length, then the tool's first number. The empty line says which, with the value it keeps: "Radius 25, or a place".
+  pointer gives, then a length, then the tool's first number. The empty line says which, with the value it keeps: "Radius 25, or a coordinate".
   An angle, a count and a factor may be a sum too, and have no unit. After a length Tab puts the `<` for its angle.
   A number alone after the first corner of a box or a rectangle is its first side, along x, and the next one the other: `box 0,0 3000 2000 900`.
   The first side stands while the second one follows the pointer, so a click takes both (V398).

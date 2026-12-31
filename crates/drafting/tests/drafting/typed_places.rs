@@ -343,7 +343,7 @@ fn what_cannot_be_placed_is_told_in_words() {
     assert_eq!(said(&mut r, "@"), "Line: that is the place it is at");
     assert_eq!(
         (said(&mut r, "500,"), said(&mut r, "")),
-        (String::new(), "A place has two numbers, such as 500,200.".into())
+        (String::new(), "A coordinate has two numbers, such as 0,0.".into())
     );
     assert_eq!((said(&mut r, "500,"), said(&mut r, "3000<0")), (String::new(), String::new()));
 
@@ -392,8 +392,8 @@ fn the_empty_line_says_what_can_be_typed() {
         takes(&r)
     };
     assert_eq!(takes(&ludwig(Mode::Design)), "Enter repeats Line", "the page begins with Line in hand");
-    assert_eq!(after("line", 0, &[]), "Length, or a place");
-    assert_eq!(after("trim", 0, &[]), "A place, such as 500,200");
+    assert_eq!(after("line", 0, &[]), "Length, or a coordinate");
+    assert_eq!(after("trim", 0, &[]), "A coordinate, such as 0,0");
     assert_eq!(after("line", 0, &["500,"]), "The second number");
     assert_eq!(after("line", 0, &["500,200"]), "Length, @500,200 or 3000<45");
     // After the first number typed Tab goes on to the second: the angle of a length, the other side of a box.
@@ -404,13 +404,13 @@ fn the_empty_line_says_what_can_be_typed() {
     };
     assert_eq!((tab("line", &["500,200"]), tab("rectangle", &["500,200"])), (Some('<'), Some(',')));
     assert_eq!((tab("line", &[]), tab("circle", &["500,200"]), tab("fillet", &[])), (None, None, None));
-    assert_eq!(after("circle", 0, &["500,200"]), "Radius, or a place");
+    assert_eq!(after("circle", 0, &["500,200"]), "Radius, or a coordinate");
     assert_eq!(after("circle", 1, &["500,200"]), "Diameter, @500,200 or 3000<45");
     assert_eq!(after("rectangle", 0, &["500,200"]), "Its first side, or @4000,3000");
     assert_eq!(after("rectangle", 0, &["500,200", "400"]), "The second number");
-    assert_eq!(after("fillet", 0, &[]), "Radius 25, or a place", "it says what it keeps");
+    assert_eq!(after("fillet", 0, &[]), "Radius 25, or a coordinate", "it says what it keeps");
     assert_eq!(after("fillet", 0, &["radius"]), "Radius 25: Enter keeps it", "it is asked for by name");
-    assert_eq!(after("rotate", 0, &["0,0"]), "Angle, or a place");
+    assert_eq!(after("rotate", 0, &["0,0"]), "Angle, or a coordinate");
 }
 
 /// V322: a length is typed as it is said or worked out, `3m`, `27.5cm` or `6000/7`, wherever one is asked for.

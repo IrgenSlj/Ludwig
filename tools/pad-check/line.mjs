@@ -240,7 +240,7 @@ try {
   };
   await until(tab, hint, (s) => s === 'Enter repeats Circle', 'line: at rest it says what Enter starts again');
   await type('pl ');
-  await until(tab, hint, (s) => s === 'Length, or a place', 'line: a command that starts takes a place or a length');
+  await until(tab, hint, (s) => s === 'Length, or a coordinate', 'line: a command that starts takes a place or a length');
   await type('500, 200 ');
   await until(tab, hint, (s) => s === 'Length, @500,200 or 3000<45', 'line: then a length too');
   await shot('places');

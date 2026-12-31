@@ -260,7 +260,7 @@ fn a_solid_moves_up_between_two_typed_places() {
 fn a_word_that_is_not_understood_stops_what_follows() {
     let mut r = ready(Mode::Design, "line", 0);
     let before = kept(&r);
-    assert!(said(&mut r, "0,0,900 3000,0,900").contains("two numbers, such as 500,200"), "{}", answer(&r));
+    assert!(said(&mut r, "0,0,900 3000,0,900").contains("two numbers, such as 0,0"), "{}", answer(&r));
     assert_eq!(kept(&r), before, "a line of the drawing has no height");
     let mut r = ready(Mode::Design, "box", 0);
     let before = kept(&r);

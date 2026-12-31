@@ -57,7 +57,7 @@ pub fn answer(r: &Rig) -> String {
 
 /// What the line answers to a number or a place it cannot read.
 pub fn not_a_place(text: &str) -> String {
-    format!("Not a place or a length: “{text}”. Try 500,200, @500,200, 3000 or 3000<45.")
+    format!("Not a coordinate or a length: “{text}”. Try 0,0, @500,200, 3000 or 3000<45.")
 }
 
 pub fn talk(r: &Rig) -> Talk {

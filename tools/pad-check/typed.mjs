@@ -16,7 +16,7 @@ const WALK = [
   ['design', ['new sheet', 'place view', '200,150', ''], { sheets: 4 }],
 ];
 /** What the line says where it took nothing of what was typed. */
-const LOST = /nothing to pick|Not a place|No command|Start a command|typed in|works flat|above zero/;
+const LOST = /nothing to pick|Not a coordinate|No command|Start a command|typed in|works flat|above zero/;
 
 const { url, browser, close } = await served();
 try {
