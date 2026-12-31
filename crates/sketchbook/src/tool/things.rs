@@ -1,4 +1,4 @@
-//! What is picked: things of the drawing in hand and solids, in one set, whichever view they were picked in (V430).
+//! What is picked: things of the drawing in hand and solids, in one set, whichever view they were picked in (V412).
 
 use ludwig_book::extent;
 use ludwig_book::hit::Bounds;

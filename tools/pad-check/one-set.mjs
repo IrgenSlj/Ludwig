@@ -1,4 +1,4 @@
-// One selection (2.23, V430): with real clicks a line and a post are picked together in 3D, both stay picked on the plan and back,
+// One selection (2.23, V412): with real clicks a line and a post are picked together in 3D, both stay picked on the plan and back,
 // Delete takes both and one undo brings them back, and one Move carries both from either view, with one undo.
 
 import { check } from './common.mjs';

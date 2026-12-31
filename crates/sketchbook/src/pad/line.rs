@@ -534,8 +534,36 @@ impl Pad {
         named.or_else(alone).map(|(word, rest)| (*word, rest.trim_start()))
     }
 
-    /// Runs what was typed, where it is one thing that is understood: whether it was. With nothing typed it does as a right click:
-    /// it finishes the command and leaves it, and at rest it does the last one again, one done at once too.
+    /// Enter on an empty line does as a right click: it finishes the command and leaves it, and at rest it does the last one again,
+    /// one done at once too.
+    fn nothing_typed(&mut self) -> Result<bool, PadError> {
+        // Asked for a number, it keeps the one there is.
+        if let Some(name) = self.line.asks.take() {
+            let kept = self.talk().settings.iter().position(|s| s.name == name);
+            let kept = kept.map_or(String::new(), |i| self.set_to(i));
+            self.line.say(false, kept);
+            return Ok(true);
+        }
+        if self.moves_lines() {
+            self.line.say(false, self.current().name);
+            return Ok(true);
+        }
+        let rested = self.life.current() == REST;
+        let (name, before) = (self.current().name, self.last_notice());
+        if rested && let Some(last) = self.line.at_once {
+            return self.run_named(last).map(|()| true);
+        }
+        self.aside();
+        if rested && self.life.current() != REST {
+            self.line.say(false, self.current().name);
+        } else if self.last_notice() != before {
+            let done = self.done(name, before);
+            self.line.say(false, done);
+        }
+        Ok(true)
+    }
+
+    /// Runs what was typed, where it is one thing that is understood: whether it was.
     fn understood(&mut self, text: &str) -> Result<bool, PadError> {
         if self.turned(text) || self.words_typed(text) {
             return Ok(true);
@@ -565,30 +593,7 @@ impl Pad {
             return Ok(true);
         }
         if text.is_empty() {
-            // Asked for a number, it keeps the one there is.
-            if let Some(name) = self.line.asks.take() {
-                let kept = self.talk().settings.iter().position(|s| s.name == name);
-                let kept = kept.map_or(String::new(), |i| self.set_to(i));
-                self.line.say(false, kept);
-                return Ok(true);
-            }
-            if self.moves_lines() {
-                self.line.say(false, self.current().name);
-                return Ok(true);
-            }
-            let rested = self.life.current() == REST;
-            let (name, before) = (self.current().name, self.last_notice());
-            if rested && let Some(last) = self.line.at_once {
-                return self.run_named(last).map(|()| true);
-            }
-            self.aside();
-            if rested && self.life.current() != REST {
-                self.line.say(false, self.current().name);
-            } else if self.last_notice() != before {
-                let done = self.done(name, before);
-                self.line.say(false, done);
-            }
-            return Ok(true);
+            return self.nothing_typed();
         }
         // What the tool in hand knows comes before a command of the same name.
         if let Some(answer) = self.answered(text).or_else(|| self.placed(text)) {

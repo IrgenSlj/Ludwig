@@ -273,7 +273,7 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Sketch is the exception:** it is a flat sheet laid over a view, so its keys come with it and go with it, and the view from before is in hand again.
 - **A view keeps what it shows** while another is in hand: a drawing goes on a canvas of its own with the view it had (`pane_show`, `pane_work`).
 - **Rejected:** keys that follow the view (V271): the owner used it for four days and it was in the way.
-- **One selection** (V408, V430). The session holds lines and solids in one set, and each command takes from it what it works on. Before, a
+- **One selection** (V408, V410, V412). The session holds lines and solids in one set, and each command takes from it what it works on. Before, a
   line let the solids go and a solid the lines, and the page had a third list; a Move took one kind. On a drawing a click still takes
   the line that is there: the outline of a solid moves with its solid. An undo keeps what is picked, for both kinds; it kept solids
   and let lines go.

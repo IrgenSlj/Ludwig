@@ -1,4 +1,4 @@
-//! What a command works on: one set of lines and solids ([`Things`]), whichever view they were picked in (V219, V430). The select
+//! What a command works on: one set of lines and solids ([`Things`]), whichever view they were picked in (V219, V412). The select
 //! tool holds it, at rest and for a command that asks for its things ([`Select::for_command`]). Each click takes one more until
 //! Enter; what was picked before the command goes in at once, and P brings back the things of the last one.
 

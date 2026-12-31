@@ -177,7 +177,7 @@ fn a_command_begun_in_3d_goes_on_in_the_drawing_beside_it() {
     assert_eq!(now.tool, "polyline");
 }
 
-/// What is picked is of no view: it is in hand on the drawing beside 3D too, and the tool for it with it (V430).
+/// What is picked is of no view: it is in hand on the drawing beside 3D too, and the tool for it with it (V412).
 #[test]
 fn a_solid_picked_in_3d_stays_in_hand_on_the_drawing_beside_it() {
     let mut r = rig();
