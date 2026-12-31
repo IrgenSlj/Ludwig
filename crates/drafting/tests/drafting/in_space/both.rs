@@ -114,14 +114,34 @@ fn a_window_hands_a_command_all_that_lies_in_it() {
     );
 }
 
+/// A line has a height of its own (V443), so what is picked together goes up together.
 #[test]
-fn up_goes_the_solid_alone_and_it_is_said() {
+fn up_go_the_line_and_the_solid_and_one_undo_brings_both_down() {
     let mut r = held();
+    let highs = |r: &Rig| {
+        let all = figures::drawn(r.pad.book(), false).into_iter().filter(is_it);
+        all.map(|line| line.edges[0][0].z).collect::<Vec<_>>()
+    };
     run(&mut r, "move");
     typed(&mut r, "0,0,0");
     typed(&mut r, "0,500,300");
     assert_eq!((lines(&r), stands(&r)[1]), (vec![[[0, 2500], [4000, 2500]]], [1000, 500, 300]));
-    assert!(notice(&mut r).contains("stays on its drawing"), "{}", notice(&mut r));
+    assert_eq!(highs(&r), [300.0]);
+    assert!(!notice(&mut r).contains("stays"), "{}", notice(&mut r));
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!((lines(&r), stands(&r)[1], highs(&r)), (vec![WAS], [1000, 0, 0], vec![0.0]));
+}
+
+/// Both views are in hand at once: a move begun at a high corner in 3D and ended on the drawing goes along, for from above no height shows.
+#[test]
+fn a_move_from_a_high_corner_that_ends_on_the_drawing_stays_as_high() {
+    let mut r = held();
+    run(&mut r, "move");
+    super::corner(&mut r, [1000.0, 0.0, 400.0]);
+    r.cmd(r#"{"do":"in_view","space":false}"#);
+    r.pick(super::Point2::new(1000.0, 5500.0));
+    let [x, y, z] = stands(&r)[1];
+    assert!((x, z) == (1000, 0) && y > 5000, "{x}, {y}, {z}: {}", notice(&mut r));
 }
 
 #[test]

@@ -25,8 +25,8 @@ pub(crate) fn carry_selection(cx: &mut Cx, items: &[ItemId], by: By, copy: bool)
     edits.extend(solids::along(cx, &copied, &by));
     if !copy {
         edits.extend(solids::remade(cx, &moved, &by));
-        if let By::Motion(motion) = &by {
-            edits.extend(with.far(cx, &moved, motion));
+        if let By::Carry(by) = &by {
+            edits.extend(with.far(cx, &moved, by));
         }
         with.told(&mut cx.notes);
     }
@@ -35,10 +35,10 @@ pub(crate) fn carry_selection(cx: &mut Cx, items: &[ItemId], by: By, copy: bool)
 
 /// The same for a row of `count` copies, each one step on from the one before; a scale has no row.
 pub(crate) fn carry_row(cx: &mut Cx, items: &[ItemId], by: By, copy: bool, count: u32) -> Result<Vec<Edit>, Fault> {
-    let By::Motion(motion) = by else { return carry_selection(cx, items, by, copy) };
+    let By::Carry(by) = by else { return carry_selection(cx, items, by, copy) };
     let mut edits = Vec::new();
-    for by in solids::row(motion, 0.0, count) {
-        edits.extend(carry_selection(cx, items, by.motion.into(), copy)?);
+    for by in solids::row(by, count) {
+        edits.extend(carry_selection(cx, items, by.into(), copy)?);
     }
     Ok(edits)
 }

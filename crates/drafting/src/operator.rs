@@ -4,27 +4,27 @@ use crate::Command;
 use crate::grid::slide;
 use crate::refs::{Fault, TOL};
 use crate::selection::carry_row;
-use crate::sizes::{By, Sizes, Way};
-use crate::solids::Carry;
+use crate::sizes::{By, Carry, Sizes, Way};
 use crate::solids::change::Which;
 use crate::solids::scale;
 use crate::solids::window::{self, follow};
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand};
-use crate::transform::{MOST, Operation, carried_item, rotation};
-use crate::{call, extrude, fields, solids};
+use crate::transform::{MOST, Operation, carried_item, lifted, rotation};
+use crate::{call, fields, solids};
 use ludwig_book::cache::Derived;
 use ludwig_book::edit::Edit;
 use ludwig_book::figures;
-use ludwig_book::model::{ItemId, PartId};
+use ludwig_book::model::{Item, ItemId, PartId};
 use ludwig_book::places::PlaceId;
 use ludwig_book::scale::{length, whole_mm};
+use ludwig_book::section;
 use ludwig_book::{Point3, Vec3};
 use ludwig_math::angle;
 use ludwig_ops::table::ludwig;
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field};
 use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, InSpace, Outcome, PlanePick, Status, Tool, polar};
+use ludwig_sketchbook::tool::{Act, Cx, Draft, Edge, InSpace, Outcome, PlanePick, Status, Tool, polar};
 use ludwig_sketchbook::{Dir2, Point2, Vec2};
 
 pub(crate) const MOVE_COMMAND: Command = Command::new(
@@ -34,7 +34,7 @@ pub(crate) const MOVE_COMMAND: Command = Command::new(
         move_tool,
         Call::new(call::move_items, r#"{"items":["wall"],"base":[0,0],"target":[1000,0]}"#).taking(follow),
     ),
-    &[fields::ITEMS, fields::PARTS, fields::PLACE, fields::BASE, fields::TARGET],
+    &[fields::ITEMS, fields::PARTS, fields::PLACE, fields::BASE, fields::TARGET, fields::RISE],
 );
 
 pub(crate) const COPY_COMMAND: Command = Command::new(
@@ -44,7 +44,7 @@ pub(crate) const COPY_COMMAND: Command = Command::new(
         copy_tool,
         Call::new(call::copy_items, r#"{"items":["wall"],"base":[0,0],"target":[0,1000]}"#),
     ),
-    &[fields::ITEMS, fields::PARTS, fields::PLACE, fields::BASE, fields::TARGET, COPIES],
+    &[fields::ITEMS, fields::PARTS, fields::PLACE, fields::BASE, fields::TARGET, fields::RISE, COPIES],
 );
 
 /// Of a longer row so many show on their way: they say enough.
@@ -218,9 +218,15 @@ impl Transform {
         self.motion(base, at, rise).map(|motion| Go::Carried(Carry { motion, rise }))
     }
 
-    /// How high the pointer is over the base, for solids that are scaled in 3D.
+    /// How high the pointer is over the base, which lies on the figure where nothing was said of it. On a drawing no height shows, so
+    /// there it is as high as the base.
+    fn up(&self, cx: &Cx) -> f64 {
+        cx.high.map_or(0.0, |high| high - self.low.unwrap_or_default())
+    }
+
+    /// The same for what is scaled: a line has no height that a scale changes.
     fn over(&self, cx: &Cx) -> f64 {
-        self.low.zip(cx.high).filter(|_| !self.parts.is_empty()).map_or(0.0, |(low, high)| high - low)
+        if self.parts.is_empty() { 0.0 } else { self.up(cx) }
     }
 
     fn off(&self, base: Point2, (at, over): (Point2, f64)) -> Vec3 {
@@ -268,11 +274,9 @@ impl Transform {
         }
     }
 
-    /// How far Move and Copy lift the solids, square to the figure: a line stays on its figure. Between two places taken in
-    /// 3D; a drawing says nothing of it.
+    /// How far Move and Copy take things off their planes, towards who looks at the drawing.
     fn rise(&self, cx: &Cx) -> f64 {
-        let lifts = matches!(self.op, Operation::Move | Operation::Copy) && !self.parts.is_empty();
-        if lifts { cx.high.unwrap_or_default() - self.low.unwrap_or_default() } else { 0.0 }
+        if matches!(self.op, Operation::Move | Operation::Copy) { self.up(cx) } else { 0.0 }
     }
 
     /// The motion a number typed for its last step makes: how far it turns or how many times the size, and with a reference the
@@ -289,7 +293,7 @@ impl Transform {
             }
             _ => None,
         };
-        motion.map(|motion| Go::Carried(Carry { motion, rise: 0.0 }))
+        motion.map(|motion| Go::Carried(motion.into()))
     }
 
     /// Whether it turns or scales, which takes a reference.
@@ -352,28 +356,23 @@ impl Transform {
     }
 
     fn keep(&mut self, by: &Go, cx: &mut Cx) -> Outcome {
-        let &Carry { motion, rise } = match by {
-            Go::Carried(by) => by,
+        let by = match by {
+            Go::Carried(by) => *by,
             Go::Scaled(sizes) => return self.scale(sizes, cx),
         };
-        let count = self.count.unwrap_or(1);
-        if self.parts.is_empty() {
-            return match carry_row(cx, &self.items, motion.into(), self.copies(), count) {
-                Ok(edits) => self.made(edits),
-                Err(_) => Outcome::clear(),
-            };
-        }
+        let (count, copy) = (self.count.unwrap_or(1), self.copies());
         let parts = solids::picked(&self.parts, cx.book);
-        let made = match solids::carry(cx, &parts, &solids::row(motion, rise, count), self.op, self.copies()) {
-            Ok(made) => made,
-            Err(fault) => return Outcome::refusal(fault.short()),
+        let made = if parts.is_empty() {
+            Vec::new()
+        } else {
+            match solids::carry(cx, &parts, &solids::row(by, count), self.op, copy) {
+                Ok(made) => made,
+                Err(fault) => return Outcome::refusal(fault.short()),
+            }
         };
-        let mut said = self.told(&Carry { motion, rise }, cx);
-        if rise != 0.0 && !self.items.is_empty() {
-            let stay = solids::lines_stay(self.items.len());
-            said = Some(said.map_or_else(|| stay.to_owned(), |said| format!("{said}, {stay}")));
-        }
-        match self.beside(made, motion.into(), self.copies(), count, cx) {
+        // A line that goes along its drawing says no more than on that.
+        let said = self.told(&by, cx).filter(|_| by.rise != 0.0 || !self.parts.is_empty());
+        match self.beside(made, by.into(), copy, count, cx) {
             Ok(edits) => Outcome { said, ..self.made(edits) },
             Err(_) => Outcome::refusal("a line cannot stand there"),
         }
@@ -409,7 +408,7 @@ impl Transform {
         }
     }
 
-    /// How far the solids went, for who moves them in a 3D view, and along which axis where it is one.
+    /// How far things went, for who moves them in a 3D view, and along which axis where it is one.
     fn told(&self, by: &Carry, cx: &Cx) -> Option<String> {
         let did = match self.op {
             Operation::Move => "Moved",
@@ -435,11 +434,8 @@ impl Transform {
     fn space(&self, by: Option<&Go>, cx: &Cx) -> InSpace {
         let mut space = InSpace { copies: self.copies(), ..InSpace::default() };
         let (Some(by), parts) = (by, solids::picked(&self.parts, cx.book)) else { return space };
-        if !parts.is_empty() && !self.items.is_empty() {
-            // The lines show with the solids, as they lie on their drawing.
-            if let Ok((_, figure)) = extrude::figure(cx) {
-                space.edges = figures::shown(&figure, &self.lines_go(&self.by(Some(by)), cx).parts);
-            }
+        if cx.high.is_some() || !parts.is_empty() {
+            space.edges = self.lines_in_space(&self.by(Some(by)), cx);
         }
         let edges = |by| parts.iter().flat_map(|p| solids::edges(cx, *p, by)).collect();
         let by = match by {
@@ -451,7 +447,7 @@ impl Transform {
             }
         };
         if matches!(self.op, Operation::Move | Operation::Copy) {
-            for by in solids::row(by.motion, by.rise, self.count.unwrap_or(1).min(SHOWN)) {
+            for by in solids::row(*by, self.count.unwrap_or(1).min(SHOWN)) {
                 let Some(by) = solids::gone(cx, &by) else { continue };
                 let stand = parts.iter().flat_map(|p| solids::places(*p).map(|place| (p.0.id(), place.id)));
                 space.went.extend(stand.map(|(part, place)| (part, place, [by.x, by.y, by.z])));
@@ -476,7 +472,7 @@ impl Transform {
         match go {
             Some(Go::Carried(by)) => {
                 let count = self.count.unwrap_or(1).min(SHOWN);
-                solids::row(by.motion, 0.0, count).into_iter().map(|by| by.motion.into()).collect()
+                solids::row(*by, count).into_iter().map(By::from).collect()
             }
             Some(Go::Scaled(sizes)) => sizes.lines().into_iter().collect(),
             None => Vec::new(),
@@ -495,23 +491,43 @@ impl Transform {
         draft
     }
 
-    /// The lines where they go.
-    fn lines_go(&self, all: &[By], cx: &Cx) -> Draft {
-        let mut draft = Draft::default();
-        let Some(sheet) = cx.active().filter(|_| !self.items.is_empty()) else { return draft };
+    /// The lines as they are once they went, and those that go along with them; none where one of them cannot go.
+    fn lines_gone(&self, all: &[By], cx: &Cx) -> Vec<Item> {
+        let Some(sheet) = cx.active().filter(|_| !self.items.is_empty()) else { return Vec::new() };
         let along =
             if self.copies() || !all.iter().all(By::rigid) { Vec::new() } else { window::along(cx, &self.items).lines };
-        for &by in all {
-            for (index, id) in self.items.iter().chain(&along).enumerate() {
-                let Some(item) = sheet.item(id).filter(|i| !i.meta.deleted) else { return Draft::default() };
-                let Ok(placed) = carried_item(item, by, index, TOL) else { return Draft::default() };
-                draft.parts.extend(Derived::on(cx.book, cx.print(), &placed).parts);
-                if !self.copies() {
-                    draft.hidden.push(id.clone());
-                }
+        let gone = |(&by, (index, id)): (&By, (usize, &ItemId))| {
+            let item = sheet.item(id).filter(|i| !i.meta.deleted)?;
+            lifted(sheet, carried_item(item, by, index, TOL).ok()?, by)
+        };
+        let ids = self.items.iter().chain(&along).enumerate();
+        all.iter()
+            .flat_map(|by| ids.clone().map(move |id| (by, id)))
+            .map(gone)
+            .collect::<Option<_>>()
+            .unwrap_or_default()
+    }
+
+    /// The lines where they go, on their drawing.
+    fn lines_go(&self, all: &[By], cx: &Cx) -> Draft {
+        let mut draft = Draft::default();
+        for item in self.lines_gone(all, cx) {
+            draft.parts.extend(Derived::on(cx.book, cx.print(), &item).parts);
+            if !self.copies() {
+                draft.hidden.push(ItemId(item.meta.id));
             }
         }
         draft
+    }
+
+    /// The lines where they go in the model, each on its own plane.
+    fn lines_in_space(&self, all: &[By], cx: &Cx) -> Vec<Edge> {
+        let Some(sheet) = cx.active() else { return Vec::new() };
+        let edges = |item: Item| {
+            let plane = section::plane_of(sheet, &item)?;
+            Some(figures::shown(&plane, &Derived::on(cx.book, cx.print(), &item).parts))
+        };
+        self.lines_gone(all, cx).into_iter().filter_map(edges).flatten().collect()
     }
 }
 

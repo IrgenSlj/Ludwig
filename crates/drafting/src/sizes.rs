@@ -1,4 +1,4 @@
-//! What carries a thing: a motion, which keeps its shape, or a scale with a size of its own along each axis of the figure in hand
+//! What carries a thing: a motion, which keeps its shape and may take it off its plane, or a scale with a size of its own along each axis of the figure in hand
 //! (T11), by which a circle becomes an ellipse; or a pull at one end.
 
 use crate::refs::TOL;
@@ -12,10 +12,23 @@ use ludwig_plane::place::Motion;
 use ludwig_plane::scale::Scale;
 use ludwig_sketchbook::{Dir2, Point2, Vec2, Vec3};
 
+/// A motion in the plane of the figure in hand, and how far square to it, towards who looks at it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Carry {
+    pub motion: Motion,
+    pub rise: f64,
+}
+
+impl From<Motion> for Carry {
+    fn from(motion: Motion) -> Self {
+        Self { motion, rise: 0.0 }
+    }
+}
+
 /// What carries the lines of a figure.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum By {
-    Motion(Motion),
+    Carry(Carry),
     Scale(Scale),
     Pull(Pulled),
 }
@@ -39,16 +52,16 @@ impl Pulled {
     }
 }
 
-impl From<Motion> for By {
-    fn from(motion: Motion) -> Self {
-        Self::Motion(motion)
+impl<T: Into<Carry>> From<T> for By {
+    fn from(by: T) -> Self {
+        Self::Carry(by.into())
     }
 }
 
 impl By {
     pub(crate) fn point(&self, p: Point2) -> Point2 {
         match self {
-            Self::Motion(m) => m.point(p),
+            Self::Carry(c) => c.motion.point(p),
             Self::Scale(s) => s.point(p),
             Self::Pull(pull) => pull.point(p),
         }
@@ -56,26 +69,31 @@ impl By {
 
     pub(crate) fn path(&self, path: &Path, tol: Tol) -> Result<Path, Refused> {
         match self {
-            Self::Motion(m) => m.path(path, tol),
+            Self::Carry(c) => c.motion.path(path, tol),
             Self::Scale(s) => s.path(path, tol),
             Self::Pull(pull) => Ok(pulled(path, |p| pull.takes(p), pull.by, tol)?.unwrap_or_else(|| path.clone())),
         }
     }
 
     pub(crate) fn mirrors(&self) -> bool {
-        matches!(self, Self::Motion(m) if m.mirrors())
+        matches!(self, Self::Carry(c) if c.motion.mirrors())
     }
 
     /// Whether every size stays what it is.
     pub(crate) fn rigid(&self) -> bool {
         const RIGID: f64 = 1e-12;
-        matches!(self, Self::Motion(m) if (m.scale() - 1.0).abs() < RIGID)
+        matches!(self, Self::Carry(c) if (c.motion.scale() - 1.0).abs() < RIGID)
+    }
+
+    /// How far it takes a thing off its plane, towards who looks at it.
+    pub(crate) fn rise(&self) -> f64 {
+        if let Self::Carry(c) = self { c.rise } else { 0.0 }
     }
 
     /// Whether everything stays where it is.
     pub(crate) fn rests(&self) -> bool {
         match self {
-            Self::Motion(m) => m.as_similar() == Some((1.0, 0.0, Vec2::ZERO)),
+            Self::Carry(c) => c.rise == 0.0 && c.motion.as_similar() == Some((1.0, 0.0, Vec2::ZERO)),
             Self::Scale(s) => s.even() == Some(1.0),
             Self::Pull(pull) => pull.by == Vec2::ZERO,
         }
@@ -199,7 +217,7 @@ impl Sizes {
     pub(crate) fn lines(&self) -> Option<By> {
         let [x, y, _] = self.by;
         if x == y {
-            return Motion::scaled(self.base, x).ok().map(By::Motion);
+            return Motion::scaled(self.base, x).ok().map(By::from);
         }
         Scale::new(self.base, x, y).ok().map(By::Scale)
     }

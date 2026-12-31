@@ -350,7 +350,7 @@ pub(super) fn planned(cx: &Cx, of: &Going, pull: &Pull) -> Result<Planned, Fault
     let made = seen.made(&figure, &mut def).map_err(|why| of.refused(why))?;
     let lift = |p: &PartPlace| moved(p.pose, p.pose.axes()?.3 * made.lift);
     def.places = was.places.mapped(lift).filter(|all| all.iter().all(inside)).ok_or(Fault::Outside)?;
-    let still = By::Motion(Motion::moved(Vec2::ZERO));
+    let still = By::from(Motion::moved(Vec2::ZERO));
     let by = |line: &ItemId| made.lines.iter().find(|(l, _)| l == line).map_or(still, |(_, by)| *by);
     let lines = lines(cx, of, &figure, &was, by)?;
     let same = |(line, to): &(ItemId, Option<_>)| to.is_none() || made.rests(&figure, line);
@@ -479,7 +479,7 @@ impl Pull {
             let Some(path) = figure.path(hole) else { continue };
             let [low, high] = extent::wide(&path, flat.way);
             if f64::midpoint(low, high) > self.from {
-                region.push((hole.clone(), By::Motion(Motion::moved(flat.by))));
+                region.push((hole.clone(), By::from(Motion::moved(flat.by))));
             }
         }
         // What is pulled has a corner that stays, or it would go whole.

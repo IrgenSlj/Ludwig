@@ -117,11 +117,9 @@ pub(crate) fn outlines(cx: &Cx, items: &[ItemId]) -> Vec<ItemId> {
     all.iter().filter(|(id, _)| deep(id) % 2 == 0).map(|(id, _)| (*id).clone()).collect()
 }
 
-/// The plane that a solid of this outline stands on: the outline's own, or of a sweep its path's. What is not drawn yet is on the
-/// figure's.
+/// The plane that a solid of this outline stands on. What is not drawn yet is on the figure's.
 fn under((sheet, frame): (&Sheet, Frame), outline: &ItemId, how: &How) -> Frame {
-    let on = if let How::Along(along) = how { &along.path } else { outline };
-    sheet.item(on).and_then(|item| section::plane_of(sheet, item)).unwrap_or(frame)
+    sheet.item(how.stands_on(outline)).and_then(|item| section::plane_of(sheet, item)).unwrap_or(frame)
 }
 
 /// The part a region of the figure makes, standing where that lies, under the next name.

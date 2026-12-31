@@ -314,7 +314,8 @@ impl Pad {
             return format!("{} works flat on the drawing: type two numbers, such as 0,0.", self.current().name);
         }
         let high = match form {
-            Form::At(_) => high,
+            // Without a height it lies on the figure, also after a place that was over it.
+            Form::At(_) => high.or(self.places.held().map(|_| 0.0)),
             _ => high.map(|h| self.places.level + h).or(self.places.held()),
         };
         if let Form::Half(half) = form {

@@ -1,7 +1,7 @@
 //! Lines picked in a 3D view (2.22): by a click, before the face they lie on and never behind it; with the solids after them; and by a
 //! window. The view looks from the south, aslant, as in the tests beside this one.
 
-use super::{part, posts, stands};
+use super::{corner, notice, part, posts, run, sight, stands, typed};
 use crate::rig::Rig;
 
 /// What the page says of a point of the view, where a face lies there.
@@ -164,4 +164,48 @@ fn a_line_of_another_drawing_brings_that_drawing_in_hand() {
     click(&mut r, [1000.0, 2000.0, 0.0], None, false);
     assert_eq!((r.pad.active_sheet().clone(), picked(&r)), (was, (1, vec![])));
     assert!(r.pad.chrome().in_space, "and 3D stays the view in hand");
+}
+
+/// Both ends of the line that was picked and of its copies, wherever they lie in the model, whole mm.
+fn lie(r: &Rig) -> Vec<[[i64; 3]; 2]> {
+    let at = |p: &super::Point3| [p.x, p.y, p.z].map(|n| n.round() as i64);
+    let drawn = ludwig_book::figures::drawn(r.pad.book(), false).into_iter().flat_map(|line| line.edges);
+    drawn.map(|[a, b]| [at(&a), at(&b)]).filter(|[a, b]| (b[0] - a[0]).abs() == 4000).collect()
+}
+
+#[test]
+fn a_line_is_moved_up_in_the_model_and_nothing_else_of_it_changes() {
+    let was = [[0, 2000, 0], [4000, 2000, 0]];
+    for by_hand in [false, true] {
+        let mut r = with_a_line();
+        assert_eq!(lie(&r), [was]);
+        click(&mut r, [1000.0, 2000.0, 0.0], None, false);
+        run(&mut r, "move");
+        if by_hand {
+            corner(&mut r, [4000.0, 0.0, 0.0]);
+            sight(&mut r, [4000.0, 0.0, 500.0], true, false);
+            let shows = r.pad.space().expect("the line shows where it goes").edges;
+            assert!(!shows.is_empty() && shows.iter().flatten().all(|p| (p.y, p.z) == (2000.0, 500.0)), "{shows:?}");
+            corner(&mut r, [4000.0, 0.0, 500.0]);
+        } else {
+            typed(&mut r, "0,0,0");
+            typed(&mut r, "0,0,500");
+        }
+        assert_eq!(lie(&r), [[[0, 2000, 500], [4000, 2000, 500]]], "by hand: {by_hand}");
+        assert!(notice(&mut r).contains("Moved 500 mm up"), "{}", notice(&mut r));
+        r.cmd(r#"{"do":"undo"}"#);
+        assert_eq!(lie(&r), [was]);
+    }
+}
+
+#[test]
+fn copies_of_a_line_go_up_in_the_model_each_as_far_again() {
+    let mut r = with_a_line();
+    click(&mut r, [1000.0, 2000.0, 0.0], None, false);
+    run(&mut r, "copy");
+    corner(&mut r, [4000.0, 0.0, 0.0]);
+    typed(&mut r, "copies 3");
+    corner(&mut r, [4000.0, 0.0, 500.0]);
+    let heights: Vec<i64> = lie(&r).iter().map(|[a, _]| a[2]).collect();
+    assert_eq!(heights, [0, 500, 1000, 1500]);
 }

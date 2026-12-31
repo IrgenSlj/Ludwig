@@ -10,13 +10,16 @@
 use crate::refs::Fault;
 use crate::sizes::{self, By};
 use ludwig_book::edit::Edit;
+use ludwig_book::group;
 use ludwig_book::layer::Ink;
 use ludwig_book::made;
 use ludwig_book::model::{self, Body, Book, Item, ItemId, Place, Sheet, SheetId, View};
 use ludwig_book::placed;
+use ludwig_book::section;
 use ludwig_book::turned;
 use ludwig_math::angle;
-use ludwig_math::tol::Tol;
+use ludwig_math::tol::{EXTENT, Tol};
+use ludwig_plane::curve::Refusal;
 use ludwig_plane::path::{Path, Refused};
 use ludwig_plane::place::Motion;
 use ludwig_plane::scale::Scale;
@@ -58,22 +61,37 @@ pub(crate) fn carry_by(
     let on = sheet.id();
     let mut edits = Vec::new();
     let mut copies: Vec<(&Item, ItemId)> = Vec::new();
+    let beyond = |i| Fault::Carried(i, Refused { span: 0, why: Refusal::OutOfSpace });
     for (item, i) in sheet.live().filter_map(|item| named(item).map(|i| (item, i))) {
-        let placed = carried_item(item, by, i, tol)?;
+        let placed = lifted(sheet, carried_item(item, by, i, tol)?, by).ok_or(beyond(i))?;
         if copy {
             let id = fresh();
             let Ink { pen, layer } = book.ink(item);
+            let level = made::level(sheet, &placed, &id);
             copies.push((item, id.clone()));
             edits.push(Edit::Add { sheet: on.clone(), id: id.clone(), pen, layer, body: placed.body });
             if !placed.place.is_identity() {
                 edits.push(Edit::Place { sheet: on.clone(), id, place: placed.place });
             }
+            edits.extend(level);
         } else {
+            if placed.high != item.high {
+                edits.push(Edit::Lift { sheet: on.clone(), id: ItemId(item.meta.id.clone()), high: placed.high });
+            }
             edits.push(relay(&on, item, placed));
         }
     }
-    edits.extend(made::copies(sheet, &copies));
+    edits.extend(group::copied(&on, &copies));
     Ok(edits)
+}
+
+/// An item that was carried on its drawing, as high as it lies once it went up or down too. `None` where nothing can lie.
+pub(crate) fn lifted(sheet: &Sheet, item: Item, by: By) -> Option<Item> {
+    if by.rise() == 0.0 {
+        return Some(item);
+    }
+    let high = section::height(sheet, &item)? + by.rise();
+    (high.abs() <= EXTENT).then_some(Item { high: Some(high), ..item })
 }
 
 /// One transformed item, also used to paint a preview with the committed pen and placement.
@@ -82,7 +100,7 @@ pub(crate) fn carried_item(item: &Item, by: By, index: usize, tol: Tol) -> Resul
         return Ok(Item { place: by.turned(c, &item.place).ok_or(Fault::Missing(index))?, ..item.clone() });
     }
     match &by {
-        By::Motion(motion) => moved_item(item, motion, index, tol),
+        By::Carry(by) => moved_item(item, &by.motion, index, tol),
         By::Scale(scale) => scaled_item(item, scale, index, tol),
         By::Pull(_) => match &item.body {
             Body::Path(p) => {

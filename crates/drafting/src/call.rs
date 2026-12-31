@@ -9,7 +9,7 @@
 
 use crate::refs::{self, Curves, Fault, Ref, TOL, curves};
 use crate::selection::carry_row;
-use crate::sizes::{By, FACTOR, Sizes};
+use crate::sizes::{By, Carry, FACTOR, Sizes};
 use crate::solids;
 use crate::transform::{MOST, Operation, rotation};
 use ludwig_book::edit::Edit;
@@ -19,8 +19,8 @@ use ludwig_book::model::{self, Body, ItemId};
 use ludwig_plane::curve::Refusal;
 use ludwig_plane::path::Path;
 use ludwig_plane::place::Motion;
-use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::Cx;
+use ludwig_sketchbook::{Point2, Vec2};
 
 /// Line: `{"refs": [...]}`, a path per segment, each from the point before.
 pub fn line(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
@@ -125,8 +125,11 @@ fn read_transform(args: &Value, cx: &Cx, op: Operation) -> Result<(Option<By>, V
     let f = Fields::of(args)?;
     let items = f.req::<Vec<String>>("items")?.into_iter().map(ItemId).collect();
     if op != Operation::Scale {
-        let (motion, copy) = motion(&f, &curves(cx), op)?;
-        return Ok((Some(motion.into()), items, copy));
+        let (by, copy) = carries(&f, &curves(cx), op)?;
+        if by.rise != 0.0 {
+            crate::extrude::figure(cx).map_err(Error::new)?;
+        }
+        return Ok((Some(by.into()), items, copy));
     }
     let base = curves(cx).resolve(&f.req("base")?, TOL);
     let base = base.ok_or_else(|| Error::new("reference does not resolve").in_field("base"))?;
@@ -189,22 +192,30 @@ pub(crate) fn count(f: &Fields, op: Operation) -> Result<u32, String> {
 /// What refuses a turn that is none.
 pub(crate) const TURN: &str = "angle must be finite and differ from a full turn";
 
-/// The motion the call's points and numbers tell, and whether what it carries is a copy.
-pub(crate) fn motion(f: &Fields, curves: &Curves, op: Operation) -> Result<(Motion, bool), Error> {
+/// What the call's points and numbers tell to go through, and whether what goes is a copy.
+fn carries(f: &Fields, curves: &Curves, op: Operation) -> Result<(Carry, bool), Error> {
     let resolve =
         |key| curves.resolve(&f.req(key)?, TOL).ok_or_else(|| Error::new("reference does not resolve").in_field(key));
     if op == Operation::Align {
         let motion = Motion::aligned(two(f, curves, "points")?, two(f, curves, "onto")?, f.or("fit", false)?, TOL)
             .map_err(|_| Error::new("two distinct points go onto two distinct points"))?;
-        return Ok((motion, false));
+        return Ok((motion.into(), false));
+    }
+    let copy = op == Operation::Copy || op != Operation::Move && f.or("copy", false)?;
+    let mut rise = 0.0;
+    if matches!(op, Operation::Move | Operation::Copy) {
+        rise = f.or("rise", 0.0)?;
+        // Straight up takes no points.
+        if rise != 0.0 && ["base", "target"].iter().all(|key| matches!(f.get(key), Ok(None))) {
+            return Ok((Carry { motion: Motion::moved(Vec2::ZERO), rise }, copy));
+        }
     }
     let base = resolve("base")?;
-    let copy = op == Operation::Copy || op != Operation::Move && f.or("copy", false)?;
     let motion = match op {
         Operation::Align | Operation::Scale => unreachable!("read before"),
         Operation::Move | Operation::Copy => {
             let to = resolve("target")?;
-            if base == to {
+            if base == to && rise == 0.0 {
                 return Err(Error::new("base and target coincide"));
             }
             Motion::moved(to - base)
@@ -213,7 +224,7 @@ pub(crate) fn motion(f: &Fields, curves: &Curves, op: Operation) -> Result<(Moti
         Operation::Mirror => Motion::mirrored(base, resolve("target")?, TOL)
             .map_err(|_| Error::new("mirror axis needs two distinct points in model space"))?,
     };
-    Ok((motion, copy))
+    Ok((Carry { motion, rise }, copy))
 }
 
 pub fn move_items(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
@@ -267,15 +278,15 @@ fn transform_parts(args: &Value, cx: &mut Cx, op: Operation) -> Result<Vec<Edit>
         return solids::around(cx, &taken, axis, degrees, copy).map_err(|fault| fault.words());
     }
     let own = op == Operation::Rotate && !matches!(f.get("base"), Ok(Some(_)));
-    let motion = if own {
+    let by = if own {
         let (_, figure) = crate::extrude::figure(cx)?;
         let base = middle(cx, &taken, &figure).ok_or("give `base`: the drawing does not tell the middle of these")?;
-        f.req("degrees").and_then(|by| rotation(base, by).ok_or_else(|| Error::new(TURN)))
+        f.req("degrees").and_then(|by| rotation(base, by).map(Carry::from).ok_or_else(|| Error::new(TURN)))
     } else {
-        motion(&f, &curves(cx), op).map(|(motion, _)| motion)
+        carries(&f, &curves(cx), op).map(|(by, _)| by)
     };
     let copy = op == Operation::Copy || f.or("copy", false).map_err(|e| e.to_string())?;
-    let by = row(motion.map_err(|e| e.to_string())?, 0.0, count(&f, op)?);
+    let by = row(by.map_err(|e| e.to_string())?, count(&f, op)?);
     carry(cx, &taken, &by, op, copy).map_err(|fault| fault.words())
 }
 

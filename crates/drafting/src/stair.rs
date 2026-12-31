@@ -10,7 +10,7 @@ use crate::Command;
 use crate::extrude::{IN_3D, NO_FIGURE, edit, figure, on_figure, part};
 use crate::fields;
 use crate::refs::TOL;
-use crate::solids::Carry;
+use crate::sizes::Carry;
 use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
 use crate::tool::add;
 use ludwig_book::about::{About, Role};

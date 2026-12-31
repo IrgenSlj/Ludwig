@@ -90,6 +90,13 @@ pub enum How {
     Roof(Roof),
 }
 
+impl How {
+    /// The line on whose plane a solid of this outline stands: the outline, or of a sweep its path.
+    pub fn stands_on<'a>(&'a self, outline: &'a ItemId) -> &'a ItemId {
+        if let Self::Along(along) = self { &along.path } else { outline }
+    }
+}
+
 /// All the way round.
 pub const WHOLE_TURN: f64 = 360.0;
 /// How far the longest spring goes round.

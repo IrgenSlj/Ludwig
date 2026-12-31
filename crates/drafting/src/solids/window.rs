@@ -101,14 +101,15 @@ pub(crate) fn along<'a>(cx: &Cx<'a>, items: &[ItemId]) -> Windows<'a> {
 }
 
 impl Windows<'_> {
-    /// The edits for the solids that do not go by their lines, once `moved` go through a motion on the figure.
-    pub(crate) fn far(&self, cx: &Cx, moved: &[ItemId], motion: &Motion) -> Vec<Edit> {
-        let by = Carry { motion: *motion, rise: 0.0 };
+    /// The edits for the solids that do not go by their lines, once `moved` are carried on the figure.
+    pub(crate) fn far(&self, cx: &Cx, moved: &[ItemId], by: &Carry) -> Vec<Edit> {
         let mut defs: Vec<(PartId, Definition)> = Vec::new();
         for (tool, wall) in &self.far {
             // The wall's own axes: in a mirrored one a step to the right goes left.
             let Some((origin, u, v, _)) = wall.axes() else { continue };
             let figure = Frame::Plane { origin, u, v };
+            // What is up there is up, whichever hand its plane has.
+            let by = Carry { rise: if wall.mirrored { -by.rise } else { by.rise }, ..*by };
             let Some(places) = tool.def.places.mapped(|p| by.pose(p.pose, &figure)) else { continue };
             defs.push((tool.id(), Definition { places, ..tool.def.clone() }));
         }
@@ -133,6 +134,6 @@ impl Windows<'_> {
 pub(crate) fn follow(cx: &Cx, items: &[ItemId], by: Vec2) -> (Vec<ItemId>, Vec<Edit>) {
     let with = along(cx, items);
     let moved: Vec<ItemId> = items.iter().chain(&with.lines).cloned().collect();
-    let edits = with.far(cx, &moved, &Motion::moved(by));
+    let edits = with.far(cx, &moved, &Motion::moved(by).into());
     (with.lines, edits)
 }

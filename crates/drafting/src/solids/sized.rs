@@ -115,7 +115,7 @@ impl Lines {
 fn about(flat: Scale, about: Point2) -> By {
     let by = flat.about(about);
     let even = by.even().and_then(|k| Motion::scaled(about, k).ok());
-    even.map_or(By::Scale(by), By::Motion)
+    even.map_or(By::Scale(by), By::from)
 }
 
 /// The lines a solid is made from: those of its figure, or the same once `laid` has carried them.

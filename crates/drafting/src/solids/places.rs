@@ -4,6 +4,7 @@
 use crate::combine::live;
 use crate::extrude;
 use crate::refs::TOL;
+use crate::sizes::Carry;
 use crate::transform::carry;
 use ludwig_book::edit::Edit;
 use ludwig_book::extent;
@@ -96,13 +97,6 @@ fn carried(at: &Frame, figure: &Frame, by: &Motion) -> Option<Frame> {
         w + x * (a * c - b * s - c) + y * (b * c + a * s - s)
     };
     Some(Frame::Plane { origin: zero + turned(origin - zero) + step, u: turned(u), v: turned(v) })
-}
-
-/// A motion in the plane of the figure in hand, and how far square to it.
-#[derive(Clone, Copy)]
-pub(crate) struct Carry {
-    pub motion: Motion,
-    pub rise: f64,
 }
 
 impl Carry {

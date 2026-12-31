@@ -15,10 +15,11 @@ pub(crate) mod window;
 
 use crate::combine::live;
 use crate::extrude;
-use crate::sizes::By;
+use crate::sizes::{By, Carry};
 use crate::stair::well::stair_of;
 use crate::transform::Operation;
 use ludwig_book::edit::Edit;
+use ludwig_book::frame::Frame;
 use ludwig_book::loft::Top;
 use ludwig_book::model::{Book, ItemId, Part, PartId, SheetId, With};
 use ludwig_book::part::{Definition, How, WHOLE_TURN};
@@ -28,7 +29,7 @@ use ludwig_plane::place::Motion;
 use ludwig_sketchbook::tool::Cx;
 use ludwig_sketchbook::{Point2, Vec2};
 use places::settled;
-pub(crate) use places::{Carry, Taken, edges, gone, line, middle, no_place, one_of, outlines, placed, places};
+pub(crate) use places::{Taken, edges, gone, line, middle, no_place, one_of, outlines, placed, places};
 
 /// The solids in hand that are still there.
 pub(crate) fn picked<'a>(parts: &[(PartId, Option<PlaceId>)], book: &'a Book) -> Vec<Taken<'a>> {
@@ -451,7 +452,7 @@ fn with_lines(was: &Definition, lines: &[ItemId], by: &By) -> Definition {
             turn.degrees = -turn.degrees;
         }
         How::Along(along) if lines.contains(&along.path) => match by {
-            By::Motion(motion) => along.carried(motion),
+            By::Carry(by) => along.carried(&by.motion),
             // Of the drawing only the region's size and its way up count.
             By::Scale(scale) if lines.contains(&was.outline) => {
                 let grows = |way: Vec2| scale.vector(way).dot(way);
@@ -464,6 +465,14 @@ fn with_lines(was: &Definition, lines: &[ItemId], by: &By) -> Definition {
     }
     for half in &mut def.halves {
         half.left ^= mirrored && lines.contains(&half.line);
+    }
+    // It stands on that line's plane, wherever that goes.
+    if by.rise() != 0.0 && lines.contains(def.how.stands_on(&def.outline)) {
+        let up = |p: &PartPlace| match p.pose.frame {
+            Frame::Plane { origin, u, v } => Some(Frame::Plane { origin: origin + u.cross(v) * by.rise(), u, v }),
+            _ => None,
+        };
+        def.places = def.places.carried(up).unwrap_or(def.places);
     }
     def
 }
@@ -502,11 +511,11 @@ fn copied(cx: &Cx, all: &[&Part], n: usize) -> String {
 }
 
 /// A motion, and for a row of copies the same step again and again: `count` of them.
-pub(crate) fn row(motion: Motion, rise: f64, count: u32) -> Vec<Carry> {
+pub(crate) fn row(by: Carry, count: u32) -> Vec<Carry> {
     if count == 1 {
-        return vec![Carry { motion, rise }];
+        return vec![by];
     }
-    let step = motion.point(Point2::ORIGIN) - Point2::ORIGIN;
-    let at = |n: u32| Carry { motion: Motion::moved(step * f64::from(n)), rise: rise * f64::from(n) };
+    let step = by.motion.point(Point2::ORIGIN) - Point2::ORIGIN;
+    let at = |n: u32| Carry { motion: Motion::moved(step * f64::from(n)), rise: by.rise * f64::from(n) };
     (1..=count).map(at).collect()
 }

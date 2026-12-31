@@ -178,6 +178,16 @@ pub fn plane_of(sheet: &Sheet, item: &Item) -> Option<Frame> {
     }
 }
 
+/// How high an item lies over the zero of its drawing, whether it says so or not. `None` on a page.
+pub fn height(sheet: &Sheet, item: &Item) -> Option<f64> {
+    if item.high.is_some() {
+        return item.high;
+    }
+    let Frame::Plane { origin, u, v } = plane_of(sheet, item)? else { return None };
+    let Frame::Plane { origin: zero, .. } = zero(sheet)? else { return None };
+    Some((origin - zero).dot(u.cross(v)))
+}
+
 /// The plane that stands upright on the plane of a figure along the line from `a` to `b`: x runs from `a` towards `b`, y the
 /// way the figure is seen from, and it is looked at from the right of the line, so it shows what lies to its left. `None`
 /// for a line without a length, or on a figure that is no plane.

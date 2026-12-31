@@ -3,8 +3,11 @@
 
 use crate::rig::{Rig, p, path};
 use ludwig_book::edit::{Edit, History, Stamp, commit};
+use ludwig_book::frame::Frame;
 use ludwig_book::json;
-use ludwig_book::model::{Body, Item, ItemId};
+use ludwig_book::model::{Anchor, Body, Item, ItemId, SheetId, SheetKind};
+use ludwig_book::section::{self, Side};
+use ludwig_book::{Point3, Vec3};
 use ludwig_drafting::ENTRIES;
 use ludwig_math::sorted::sort_by;
 use ludwig_sketchbook::gesture::Mods;
@@ -27,12 +30,16 @@ fn lifted(r: &mut Rig, highs: &[f64]) {
     let (sheet, all) = (r.sheet().id(), ids(r));
     let lift =
         |(id, high): (&String, &f64)| Edit::Lift { sheet: sheet.clone(), id: ItemId(id.clone()), high: Some(*high) };
-    let mut book = r.pad.book().clone();
-    let stamp = Stamp { nonce: 9, at_ms: 9 };
-    commit(&mut book, &mut History::default(), all.iter().zip(highs).map(lift).collect(), stamp).unwrap();
-    r.pad.command(Command::Load { book: book.to_json() }).unwrap();
+    write(r, all.iter().zip(highs).map(lift).collect());
     r.cmd(r#"{"do":"run","id":"zoom_fit"}"#);
     r.cmd(r#"{"do":"pick","tool":"select"}"#);
+}
+
+/// Writes edits that no command makes by itself.
+fn write(r: &mut Rig, edits: Vec<Edit>) {
+    let mut book = r.pad.book().clone();
+    commit(&mut book, &mut History::default(), edits, Stamp { nonce: 9, at_ms: 9 }).unwrap();
+    r.pad.command(Command::Load { book: book.to_json() }).unwrap();
 }
 
 fn call(r: &mut Rig, id: &str, args: &str) {
@@ -208,5 +215,84 @@ fn a_shape_at_another_height_is_no_hole() {
         lifted(&mut r, &[3000.0, high]);
         call(&mut r, "extrude", r#"{"outline":"l0","depth":500}"#);
         assert_eq!(r.pad.book().parts[0].def.holes.len(), holes, "{high}");
+    }
+}
+
+/// By a call the way up stands beside the points, or alone: the line goes through its plane no further than those say.
+#[test]
+fn a_line_is_moved_up_by_call_and_nothing_else_of_it_changes() {
+    let mut r = cross();
+    call(&mut r, "move", r#"{"items":["l0"],"rise":500}"#);
+    assert_eq!(lie(&r), [([0, 0, 2000, 0], 500), ([500, -1000, 500, 1000], 3000)]);
+    call(&mut r, "move", r#"{"items":["l0","l1"],"base":[0,0],"target":[0,100],"rise":-500}"#);
+    assert_eq!(lie(&r), [([0, 100, 2000, 100], 0), ([500, -900, 500, 1100], 2500)]);
+    assert_eq!(r.sheet().live().next().unwrap().high, None, "back on its drawing it says no height, as before");
+    r.cmd(r#"{"do":"undo"}"#);
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(lie(&r), [([0, 0, 2000, 0], 0), ([500, -1000, 500, 1000], 3000)]);
+}
+
+#[test]
+fn each_copy_of_a_row_goes_up_as_far_again() {
+    let mut r = plan(&[([0.0, 0.0, 2000.0, 0.0], 100.0)]);
+    call(&mut r, "copy", r#"{"items":["l0"],"base":[0,0],"target":[0,50],"rise":500,"copies":3}"#);
+    let at = |n: i64| ([0, 50 * n, 2000, 50 * n], 100 + 500 * n);
+    assert_eq!(lie(&r), [at(0), at(1), at(2), at(3)]);
+}
+
+/// What is made of a line goes where the line goes: through the plane, and up.
+#[test]
+fn a_solid_goes_up_with_its_outline_and_a_copy_of_both_stands_higher() {
+    let mut r = plan(&[]);
+    call(&mut r, "rectangle", r#"{"corners":[[0,0],[1000,1000]]}"#);
+    call(&mut r, "extrude", r#"{"outline":"l0","depth":500}"#);
+    call(&mut r, "move", r#"{"items":["l0"],"rise":200}"#);
+    assert_eq!(stand(&r), [200]);
+    call(&mut r, "copy", r#"{"items":["l0"],"rise":700}"#);
+    assert_eq!(stand(&r), [200, 900]);
+    // A solid that is named goes up by the same field, and its outline is no part of that.
+    let part = r.pad.book().parts[1].meta.id.clone();
+    call(&mut r, "move", &format!(r#"{{"parts":["{part}"],"rise":-900}}"#));
+    assert_eq!(stand(&r), [200, 0]);
+}
+
+/// On a view that every project has the height runs towards who looks at it.
+#[test]
+fn from_the_front_a_line_comes_nearer() {
+    let mut r = Rig::new(Catalogue::with(&ENTRIES));
+    let id = SheetId("front".into());
+    let frame = Frame::Plane { origin: Point3::ORIGIN, u: Vec3::new(1.0, 0.0, 0.0), v: Vec3::new(0.0, 0.0, 1.0) };
+    let anchor = Anchor::View { view: "front".into(), frame };
+    write(
+        &mut r,
+        vec![
+            Edit::AddSheet { id: id.clone(), name: "Front".into(), kind: SheetKind::Paper, anchor },
+            Edit::StandView { sheet: id, side: Side::Front },
+        ],
+    );
+    r.cmd(r#"{"do":"select","sheet":"front"}"#);
+    call(&mut r, "line", r#"{"refs":[[0,0],[2000,0]]}"#);
+    assert_eq!(r.sheet().live().map(|i| i.high).collect::<Vec<_>>(), [Some(0.0)]);
+    call(&mut r, "move", r#"{"items":["l0"],"rise":500}"#);
+    let line = r.sheet().live().next().unwrap();
+    assert_eq!(line.high, Some(500.0));
+    let Some(Frame::Plane { origin, .. }) = section::plane_of(r.sheet(), line) else { panic!("a plane") };
+    assert_eq!([origin.x, origin.y, origin.z], [0.0, -500.0, 0.0]);
+}
+
+/// Neither a way through the plane nor one up is no move, and half of a way says what it lacks.
+#[test]
+fn a_move_that_goes_nowhere_is_refused() {
+    let mut r = cross();
+    let id = ids(&r)[0].clone();
+    for (more, why) in [
+        (r#""base":[0,0],"target":[0,0]"#, "coincide"),
+        (r#""rise":0"#, "base"),
+        (r#""base":[0,0],"rise":500"#, "target"),
+        (r#""rise":1e12"#, "leaves model space"),
+    ] {
+        let args = json::parse(&format!(r#"{{"items":["{id}"],{more}}}"#)).unwrap();
+        let said = r.pad.call("move", &args, vec![]).unwrap_err().to_string();
+        assert!(said.contains(why), "{more}: {said}");
     }
 }
