@@ -39,18 +39,18 @@ const REFUSED = 0x80000000;
  */
 export class Solids {
   /**
-   * `parts()` gives the book's parts as the module takes them, `figures(all)` the lines that make no solid, or all that is drawn on its views; `say(text)` tells the person something; `came()` is called
+   * `parts()` gives the book's parts as the module takes them, `figures(all)` the lines that make no solid, or all that is drawn on its views, `section(id)` where that section cuts them; `say(text)` tells the person something; `came()` is called
    * when the module has come and a section waits to be cut; `named()` when the kept views or a view's name have changed;
    * `pick(picked, { more, touch })` when a part is picked, `{ part, place }`, or null where nothing lies, with `more` beside the others, and by a finger or not;
    * `open(part)` when it is pressed twice;
    * `framed()` when the window that Zoom waits for is drawn; `send(command)` and `space()` as `Sight` takes them.
    */
-  constructor(doc, { parts, figures, say, wakes, came, named, pick, open, framed, send, space }) {
+  constructor(doc, { parts, figures, section, say, wakes, came, named, pick, open, framed, send, space }) {
     this.canvas = doc.getElementById('solid');
     this.words = doc.getElementById('solid-facts');
     this.facts = new Facts(this.words, () => this.faults());
     this.body = doc.body;
-    Object.assign(this, { parts, figures, say, wakes, came, named, pick, open, framed });
+    Object.assign(this, { parts, figures, section, say, wakes, came, named, pick, open, framed });
     this.views = []; // those in sight
     this.eye = null; // the one last touched
     this.alone = false; // no 2D view is in sight
@@ -343,6 +343,16 @@ export class Solids {
     v.looks = new Float32Array(served(this.x, 'solid_through', new TextEncoder().encode(JSON.stringify({ frame, half: half[1] }))).buffer);
   }
 
+  /** Has the view's section cut it open, and with `before` the view look straight at it; one that is gone cuts nothing more. */
+  opens(v, before) {
+    this.x.solid_look(v.n);
+    const id = new TextEncoder().encode(v.cut);
+    new Uint8Array(this.x.memory.buffer, this.x.io_reserve(id.length), id.length).set(id);
+    const len = this.x.solid_section(id.length, before ? 1 : 0);
+    if (!len) return delete v.cut, this.view(v, before ? MOVE.STAND : MOVE.PAN, v.place);
+    v.looks = new Float32Array(this.bytes(len).slice().buffer);
+  }
+
   /** Has the module look from where the view says it does, at its size; a view already there keeps how it was moved. */
   stand(v) {
     if (!this.x) return;
@@ -360,6 +370,7 @@ export class Solids {
     this.wear(v, !eye);
     if (at === v.stood) return this.view(v, MOVE.PAN);
     v.stood = at;
+    if (v.cut !== undefined) return this.opens(v, v.kept === undefined);
     this.view(v, v.kept === undefined ? MOVE.STAND : MOVE.PAN, v.kept === undefined ? v.place : 0);
   }
 
@@ -416,8 +427,8 @@ export class Solids {
   }
 
   /** Looks from somewhere else in this view: a place's number, or the name of a kept view. It goes there softly, in `seconds` where
-   *  they are given, and `then()` is called there. A scene that is a walk goes on from there, in those seconds. */
-  go(v, at, seconds, then) {
+   *  they are given, and `then()` is called there; with `cut` it is the plane of that section, which cuts the view open. A scene that is a walk goes on from there, in those seconds. */
+  go(v, at, seconds, then, cut) {
     const walks = typeof at === 'string' && Boolean(this.walk(at)?.seconds);
     if (v.by === this.x && this.x) this.view(v, MOVE.KEEP);
     delete v.kept;
@@ -425,6 +436,7 @@ export class Solids {
     delete v.turned;
     delete v.scene;
     v[typeof at === 'string' ? 'kept' : 'place'] = at;
+    v.cut = cut;
     const seen = v.stood !== null && v.stood !== undefined && v.by === this.x; // else there is nothing to set out from
     v.stood = null;
     this.eye = v;

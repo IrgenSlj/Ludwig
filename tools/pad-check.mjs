@@ -28,7 +28,7 @@ await page('autosave');
 // Even on eight cores, launching eight at once timed out opening the storage test.
 const AT_ONCE = Number(process.env.AT_ONCE) || Math.min(4, availableParallelism());
 const PARTS = [
-  'play', 'beside', 'agent', 'back', 'ai', 'talks', 'program', 'stopped', 'solid', 'section', 'elevation', 'floor-plan', 'list', 'construction', 'pointed', 'pieces', 'curves',
+  'play', 'beside', 'agent', 'back', 'ai', 'talks', 'program', 'stopped', 'solid', 'section', 'opened', 'elevation', 'floor-plan', 'list', 'construction', 'pointed', 'pieces', 'curves',
   'shapes', 'stretch', 'touch', 'label', 'title', 'import', 'mies', 'file', 'model', 'layers', 'prints', 'blocks', 'families',
   'present', 'start', 'windows', 'modes', 'still', 'combine', 'collage', 'press', 'laser', 'light', 'typewriter',
   'notes', 'colours', 'match', 'ask', 'about', 'props', 'sift', 'materials', 'assist', 'thin', 'standing', 'fits', 'looks', 'sunlight', 'finer', 'shine', 'batch', 'roof', 'camera', 'scenes', 'walks', 'clash', 'lost', 'grid', 'grid-names', 'grid-space', 'revolve', 'bar', 'finish', 'open', 'line', 'typed', 'at-pointer', 'strip', 'frames', 'shortcuts', 'wheel', 'live',

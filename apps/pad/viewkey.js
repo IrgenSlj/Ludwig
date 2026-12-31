@@ -223,7 +223,7 @@ export class ViewKeys {
   places() {
     const { at, windows } = this;
     const from = row('From', PLACES.map((name, place) =>
-      this.look(place, this.dress, { name, title: TITLES[place], on: at.place === place && !at.turned, run: () => windows.show(at, { place }) })), true);
+      this.look(place, this.dress, { name, title: TITLES[place], on: at.place === place && !at.turned && !at.cut, run: () => windows.show(at, { place }) })), true);
     from.append(this.round());
     return from;
   }
@@ -262,7 +262,7 @@ export class ViewKeys {
     const kinds = KINDS.map(([kind, label]) => [label, [...standing(held, kind), ...held.filter((sh) => sh.seen === kind && !sh.stands)]]).filter(([, of]) => of.length);
     const shows = (sh) => this.away((at) => (sh.id ? windows.show(at, { sheet: sh.id }) : windows.showStanding(at, sh)));
     const live = DISPLAY.available();
-    const here = (sh) => sh.id !== undefined && sh.id === at.sheet; // one that is not made yet has none
+    const here = (sh) => sh.id !== undefined && sh.id === (at.cut ?? at.sheet); // one that is not made yet has none
     const own = at.live ? 'Live' : kinds.find(([, of]) => of.some(here))?.[0];
     const chosen = this.kind ?? own ?? kinds.find(([, of]) => of.length > 1)?.[0];
     const keys = kinds.map(([label, of]) => {
@@ -287,9 +287,11 @@ export class ViewKeys {
     const shows = windows.s.sheets.find((sh) => sh.id === at.sheet)?.shows;
     if (!shows) return null;
     const one = (text, is, field, title) => is === undefined ? [] : [key(text, () => windows.row({ [field]: !is }), { 'aria-pressed': String(is), title })];
+    const cuts = ['section', 'plan'].includes(windows.s.sheets.find((sh) => sh.id === at.sheet).seen);
     return row('Shows', [
       ...one('Beyond the cut', shows.beyond, 'beyond', 'What lies behind the cut, in fine lines'),
-      ...one('Hidden lines', shows.hidden, 'hidden_lines', 'What lies hidden behind other parts, dashed')]);
+      ...one('Hidden lines', shows.hidden, 'hidden_lines', 'What lies hidden behind other parts, dashed'),
+      ...(cuts ? [key('In 3D', this.away((at) => windows.show(at, { place: PERSPECTIVE, cut: at.sheet })), { title: 'The solids cut open there, in perspective' })] : [])]);
   }
 
   figures(cls) {

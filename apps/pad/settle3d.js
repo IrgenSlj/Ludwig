@@ -65,7 +65,7 @@ export function nudged(looks, x, y, disc) {
   const now = looks.slice();
   const end = looks.length;
   const model = looks.subarray(end - MODEL - LIGHT - REST, end - LIGHT - REST);
-  const rest = now.subarray(end - REST);
+  const rest = now.subarray(end - REST + 1);
   const was = [rest[0], rest[1]];
   const to = leaning(was, disc);
   const by = [to[0] - was[0], to[1] - was[1]];
@@ -126,7 +126,7 @@ export class Settle {
   again() {
     this.drop();
     const v = this.solids.eye;
-    if (v?.looks?.at(2 - REST)) this.waits = setTimeout(() => this.next(v), QUIET);
+    if (v?.looks?.at(3 - REST)) this.waits = setTimeout(() => this.next(v), QUIET);
   }
 
   /** Nothing is added up, and the memory is free. */

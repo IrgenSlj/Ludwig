@@ -4,10 +4,10 @@
 import { Batch, CHOSEN, FALLEN, FEET, LOOK, OWN, SHADE as SHADED, TONE } from './batch3d.js';
 
 export const FOOT = 19;
-/** Floats after them all: the origin's mark, four line ends; the matrix from the model to clip space, and from there to the light's (`View::falls`); how far aside a
+/** Floats after them all: the origin's mark, four line ends; the matrix from the model to clip space, and from there to the light's (`View::falls`); whether a section cuts the view open; how far aside a
  * shade falls for each mm of height, and whether there is a light; how wide and high the picture is, px; how wide the edges are, how strong those behind, and whether
  * the shade on the ground is seen. */
-export const [CROSS, MODEL, LIGHT, REST] = [12, 16, 16, 8];
+export const [CROSS, MODEL, LIGHT, REST] = [12, 16, 16, 9];
 export const TAIL = CROSS + MODEL + LIGHT + REST;
 /** What a mm of height counts in the depth of a shade on the ground (`view::UP`). */
 export const UP = 1e-6;
@@ -137,6 +137,11 @@ void main() { gl_Position = seen(texelFetch(ends, spot(gl_VertexID), 0).xyz); }`
 const PLAIN = `#version 300 es
 layout(location=0) in vec3 at;
 void main() { gl_Position = vec4(at, 1.0); }`;
+// A face that lies in the model, as deep as its matrix says.
+const LEVEL = `#version 300 es
+layout(location=0) in vec3 at;
+uniform mat4 clip;
+void main() { gl_Position = clip * vec4(at, 1.0); }`;
 // An edge wider than a px of the screen, which is all a line can be here: a strip between its two ends.
 const strip = (more, first, [a, b], last) => `${more}
 uniform vec2 size;
@@ -176,7 +181,7 @@ out vec2 deep;`,
   '\n  deep = gl_Position.zw;\n  ink = colour;\n  gl_Position.z = 0.0;',
 );
 // A line that is drawn in the model may lie before or behind all of the solids: it stays at the end of their depth then,
-// just before where there is nothing, or it would not be nearer than that.
+// just before where there is nothing, or it would not be nearer than that. Where a section cuts the view `open`, what is before it is cut away.
 const DRAWN = `#version 300 es
 layout(location=0) in vec3 at;
 layout(location=1) in vec4 colour;
@@ -186,10 +191,11 @@ out vec2 deep;
 void main() { vec4 p = clip * vec4(at, 1.0); deep = p.zw; ink = colour; gl_Position = vec4(p.xy, 0.0, p.w); }`;
 const DEEP = `#version 300 es
 precision highp float;
+uniform float open;
 in vec4 ink;
 in vec2 deep;
 out vec4 colour;
-void main() { gl_FragDepth = clamp(deep.x / deep.y * 0.5 + 0.5, 0.0, 0.999999); colour = vec4(ink.rgb * ink.a, ink.a); }`;
+void main() { float at = deep.x / deep.y * 0.5 + 0.5; if (at < -0.00001 && open > 0.0) discard; gl_FragDepth = clamp(at, 0.0, 0.999999); colour = vec4(ink.rgb * ink.a, ink.a); }`;
 const FLAT = `#version 300 es
 precision mediump float;
 uniform vec4 ink;
@@ -229,6 +235,8 @@ void main() {
 const INK = [0.118, 0.125, 0.149, 1];
 /** The line round a picture of its own format: ink, half seen through. */
 const FRAME = [0.059, 0.0625, 0.0745, 0.5];
+/** Two triangles over all of the ground, 1 km each way. */
+const PLAIN_GROUND = new Float32Array([[-1, -1], [1, -1], [-1, 1], [-1, 1], [1, -1], [1, 1]].flatMap(([x, y]) => [x * 1e6, y * 1e6, 0]));
 /** So much of a colour, as the canvas takes it. */
 const thin = ([r, g, b], cover) => [r * cover, g * cover, b * cover, cover];
 
@@ -249,12 +257,17 @@ export function leaned(look, clip, by, at = 0) {
   }
 }
 
-/** The same matrix with room before and behind: the depths of a view end where the solids do that stand in it, and what is moved
- * beyond them would be cut off. */
-function roomy(matrix) {
+/** The same matrix with another depth: so much of its own, and so much of what all else is divided by. */
+function deeper(matrix, own, all) {
   const now = matrix.slice();
-  for (const k of [2, 6, 10, 14]) now[k] /= 10;
+  for (const k of [2, 6, 10, 14]) now[k] = own * now[k] + all * now[k + 1];
   return now;
+}
+
+/** The same matrix with room before and behind: the depths of a view end where the solids do that stand in it, and what is moved
+ * beyond them would be cut off. Where a section cuts it `open` it begins there all the same. */
+function roomy(matrix, open) {
+  return deeper(matrix, 0.1, -0.9 * open);
 }
 
 export class Brush {
@@ -292,8 +305,9 @@ export class Brush {
     this.thin = made(this.batch.head() + EDGES, FLAT, [...lists, 'ends', 'ink']);
     this.strip = made(this.batch.head() + STRIP, FLAT, [...lists, 'ends', 'size', 'px', 'ink']);
     this.plain = made(PLAIN, FLAT, ['ink']);
-    this.pens = made(DRAWN, DEEP, ['clip']);
-    this.laid = made(LAID, DEEP, ['clip', 'size', 'px', 'colour']);
+    this.flat = made(LEVEL, FLAT, ['clip', 'ink']);
+    this.pens = made(DRAWN, DEEP, ['clip', 'open']);
+    this.laid = made(LAID, DEEP, ['clip', 'open', 'size', 'px', 'colour']);
     this.ground = { strips: gl.createVertexArray(), ends: gl.createBuffer() };
     gl.bindVertexArray(this.ground.strips);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.ground.ends);
@@ -319,6 +333,9 @@ export class Brush {
       return pen;
     };
     [this.drawn, this.loose] = [pen(), pen()];
+    this.plot = this.corners(PLAIN_GROUND);
+    this.cuts = new Map(); // where each section in sight cuts the solids: its faces and what is drawn on them
+    this.cutting = () => ({ faces: this.corners(), count: 0, pen: pen() });
     gl.bindVertexArray(null);
     // Faces lie a hair behind their edges, so an edge is never half hidden by its own face.
     gl.polygonOffset(1, 1);
@@ -455,7 +472,9 @@ export class Brush {
 
   /** What is drawn on the views of the building changed. */
   redrawn() {
-    if (this.drawn) this.drawn.ends = this.loose.ends = null;
+    if (!this.drawn) return;
+    for (const { pen } of this.cuts.values()) pen.ends = null;
+    this.drawn.ends = this.loose.ends = null;
   }
 
   /** Where the box of a view lies on the canvas, px of it from the left and the bottom, as the graphics count, then how wide and high. */
@@ -468,7 +487,7 @@ export class Brush {
   /** Paints one view of `Solids` into its part of the canvas: its `rows`, with those marked that are picked. `dpr` is how many px of the
    * canvas one px of the box has; `bare`, for a picture, leaves the origin's mark out. With `into`, a view with a light goes to the part `lies` of a `frame`,
    * in the shade of spots of the `sky`: for each the `way` there, and `falls`, the matrix to what is seen from it. */
-  view({ box, looks, dress }, { rows, lit: chosen, looked, picked, works, figures, sight, grid, bare }, dpr = this.canvas.width / this.canvas.clientWidth, into = null) {
+  view({ box, looks, dress, cut }, { rows, lit: chosen, looked, picked, works, figures, section, sight, grid, bare }, dpr = this.canvas.width / this.canvas.clientWidth, into = null) {
     const { gl, at, batch } = this;
     const [, , w, h] = box;
     const { width, height } = this.canvas;
@@ -477,7 +496,7 @@ export class Brush {
     const placed = [...this.placed(rows, looks)];
     const went = [...(grid?.went() ?? []), ...sight.marks.went()];
     let clip = this.seen({ looks });
-    const [east, north, light, wide, high, line, behind, ground] = looks.subarray(-REST);
+    const [open, east, north, light, wide, high, line, behind, ground] = looks.subarray(-REST);
     let falls = looks.subarray(-LIGHT - REST, -REST);
     if (went.length) {
       const goes = Map.groupBy(went, (s) => `${s.part} ${s.place}`);
@@ -487,9 +506,9 @@ export class Brush {
           else p.went = s;
         }
       }
-      for (const p of placed) p.look = roomy(moved(p.look, clip, p.went?.by ?? [0, 0, 0], [east, north]));
-      clip = roomy(clip);
-      falls = falls.map((n, i) => (i >> 2 === 2 ? n * 10 : n)); // from those depths
+      for (const p of placed) p.look = roomy(moved(p.look, clip, p.went?.by ?? [0, 0, 0], [east, north]), open);
+      clip = roomy(clip, open);
+      falls = falls.map((n, i) => (i >> 2 === 2 ? n * 10 : i >> 2 === 3 ? n + 9 * open * falls[i - 4] : n)); // from those depths
     }
     batch.stand(placed);
     gl.disable(gl.DEPTH_TEST);
@@ -526,6 +545,8 @@ export class Brush {
     // Laid on nothing, one shadow over another is as dark as one.
     if (light && ground) batch.paint(at, casts, gl.TRIANGLES);
     if (into?.sky && ground) this.overhead(placed, clip, [east, north], into.sky);
+    // The ground before a section is cut away as all else there: what would lie before the picture is all that is kept of it here, and wiped out.
+    if (open && ground) this.level(this.plot, 6, deeper(clip, -1e-4, -1 - 1e-4), [0, 0, 0, 0]);
     gl.enable(gl.DEPTH_TEST);
     const cover = (p) => p.look[TONE + 3];
     const cuts = ({ row, place, went }, all) => {
@@ -557,8 +578,8 @@ export class Brush {
       gl.depthFunc(gl.LESS);
     }
     const all = Boolean(dress?.figures);
-    this.lines(all ? this.drawn : this.loose, () => figures(all), clip);
-    this.laying(grid?.lines() ?? [], clip, dpr, lies);
+    this.lines(all ? this.drawn : this.loose, () => figures(all), clip, open);
+    this.laying(grid?.lines() ?? [], clip, dpr, lies, open);
     gl.disable(gl.BLEND);
     this.edges(line * dpr || (bare && dpr > 1 ? dpr / 2 : 0), INK, lies); // in a large picture the thinnest is as thin as on a fine screen
     if (looks.length >= TAIL && !bare) {
@@ -569,6 +590,7 @@ export class Brush {
       gl.bufferData(gl.ARRAY_BUFFER, looks.subarray(-TAIL, CROSS - TAIL), gl.DYNAMIC_DRAW);
       gl.drawArrays(gl.LINES, 0, 4);
     }
+    if (open && cut) this.opened(cut, section, clip);
     if (!bare && (wide < w - 1 || high < h - 1)) this.frames(lies, wide * dpr, high * dpr, Math.max(1, Math.round(dpr)));
   }
 
@@ -586,9 +608,52 @@ export class Brush {
     gl.scissor(x, y, w, h);
   }
 
+  /** A list of corners in the model, x, y and z each, of triangles that `level` paints. */
+  corners(data = null) {
+    const { gl } = this;
+    const faces = { list: gl.createVertexArray(), data: gl.createBuffer() };
+    gl.bindVertexArray(faces.list);
+    gl.bindBuffer(gl.ARRAY_BUFFER, faces.data);
+    if (data) gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    return faces;
+  }
+
+  /** Paints so many of them in one colour, over all that is there. */
+  level(faces, count, clip, ink) {
+    const { gl, flat } = this;
+    gl.disable(gl.DEPTH_TEST);
+    gl.useProgram(flat.program);
+    gl.uniformMatrix4fv(flat.clip, false, clip);
+    gl.uniform4fv(flat.ink, ink);
+    gl.bindVertexArray(faces.list);
+    gl.drawArrays(gl.TRIANGLES, 0, count);
+  }
+
+  /** Where a section cuts the view open: its faces, as white as its drawing, and on them what is drawn there. All that is left lies behind them. */
+  opened(id, section, clip) {
+    const { gl } = this;
+    let cut = this.cuts.get(id);
+    if (!cut) this.cuts.set(id, (cut = this.cutting()));
+    if (cut.pen.ends === null) {
+      const data = section(id);
+      const count = data.length ? new DataView(data.buffer).getUint32(0, true) : 0;
+      cut.count = count;
+      cut.lines = data.subarray(4 + count * 12);
+      gl.bindBuffer(gl.ARRAY_BUFFER, cut.faces.data);
+      gl.bufferData(gl.ARRAY_BUFFER, data.subarray(4, 4 + count * 12), gl.STATIC_DRAW);
+    }
+    this.level(cut.faces, cut.count, deeper(clip, 0, 0), [1, 1, 1, 1]);
+    gl.enable(gl.BLEND);
+    this.lines(cut.pen, () => cut.lines, clip, 0);
+    gl.disable(gl.BLEND);
+    gl.enable(gl.DEPTH_TEST);
+  }
+
   /** Lines in the model (`figures::bytes`): what is drawn on the views of the building, or those that make no solid. `read` gives them
    * where they changed. */
-  lines(drawn, read, clip) {
+  lines(drawn, read, clip, open) {
     const { gl } = this;
     gl.bindVertexArray(drawn.lines);
     if (drawn.ends === null) {
@@ -599,15 +664,17 @@ export class Brush {
     }
     gl.useProgram(this.pens.program);
     gl.uniformMatrix4fv(this.pens.clip, false, clip);
+    gl.uniform1f(this.pens.open, open);
     gl.drawArrays(gl.LINES, 0, drawn.ends);
   }
 
   /** Lines on the ground that stand out: `ends`, x, y, z each, `px` wide in the colour `ink`. The solids hide what is behind them. */
-  laying(lines, clip, dpr, [, , width, height]) {
+  laying(lines, clip, dpr, [, , width, height], open) {
     const { gl, laid, ground } = this;
     if (!lines.length) return;
     gl.useProgram(laid.program);
     gl.uniformMatrix4fv(laid.clip, false, clip);
+    gl.uniform1f(laid.open, open);
     gl.uniform2f(laid.size, width, height);
     gl.bindVertexArray(ground.strips);
     gl.bindBuffer(gl.ARRAY_BUFFER, ground.ends);

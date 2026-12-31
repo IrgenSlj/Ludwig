@@ -246,6 +246,13 @@ export class Pad {
     return this.bytes(this.x.pad_figures(all ? 1 : 0)).slice();
   }
 
+  /** The drafting module only: where the section of this id cuts the solids, in the model (`figures::section`); nothing where it is none. */
+  section(id) {
+    const said = enc.encode(id);
+    this.bytes(said.length, this.x.io_reserve(said.length)).set(said);
+    return this.bytes(this.x.pad_section(said.length)).slice();
+  }
+
   /** The drafting module only: what the tool in hand shows in the model (`tool/space.rs`), or null. */
   space() {
     const long = this.x.pad_space?.();

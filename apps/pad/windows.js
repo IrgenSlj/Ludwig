@@ -115,13 +115,17 @@ export class Windows {
   /** What a part shows, by its name. */
   name(part) {
     if (flat(part)) return titled(this.s.sheets.find((sh) => sh.id === part.sheet));
-    return part.live ? 'Live' : part.kept ?? `${PLACES[part.place]}${part.turned ? (part.turned === true ? ', turned' : `, ${part.turned}`) : ''}`;
+    const cut = part.cut !== undefined && this.s.sheets.find((sh) => sh.id === part.cut);
+    return part.live ? 'Live' : part.kept ?? `${cut ? `${titled(cut)} in 3D` : PLACES[part.place]}${part.turned ? (part.turned === true ? ', turned' : `, ${part.turned}`) : ''}`;
   }
 
-  /** A sheet that is gone gives its part to the drawing worked on. */
+  /** A sheet that is gone gives its part to the drawing worked on, and one that cut a view of 3D cuts it no more. */
   tidy() {
     const has = (id) => this.s.sheets.some((sh) => sh.id === id);
-    for (const p of [...this.now.parts, ...(this.last?.parts ?? [])]) if (flat(p) && !has(p.sheet)) p.sheet = this.s.sheet;
+    for (const p of [...this.now.parts, ...(this.last?.parts ?? [])]) {
+      if (flat(p) && !has(p.sheet)) p.sheet = this.s.sheet;
+      if (p.cut !== undefined && !has(p.cut)) delete p.cut;
+    }
   }
 
   /** The pad said how it stands. */
@@ -505,7 +509,7 @@ export class Windows {
     delete this.now.over; // nor do the views before a sketch come back by themselves
     if (part.live) this.live.stop();
     if (inSpace(part) && to.sheet === undefined && !to.live) {
-      this.solids.go(part, to.kept ?? to.place);
+      this.solids.go(part, to.kept ?? to.place, undefined, undefined, to.cut);
       return this.keep();
     }
     if (flat(part) && to.sheet !== undefined) part.sheet = to.sheet;

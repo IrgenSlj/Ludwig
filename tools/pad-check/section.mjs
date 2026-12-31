@@ -92,10 +92,10 @@ try {
   // What it shows is switched there.
   const switches = () => [...document.querySelectorAll('#views [aria-label=Shows] button')]
     .map((b) => b.textContent + (b.ariaPressed === 'true' ? '*' : '')).join();
-  await until(tab, switches, (v) => v === 'Beyond the cut*,Hidden lines', 'the section has its two switches');
+  await until(tab, switches, (v) => v === 'Beyond the cut*,Hidden lines,In 3D', 'the section has its three switches');
   if (process.env.SHOT3) (await import('node:fs')).writeFileSync(process.env.SHOT3, Buffer.from(await tab.shot(), 'base64'));
   await tab.click(...(await on(tab, viewKey, 'Beyond the cut')));
-  await until(tab, switches, (v) => v === 'Beyond the cut,Hidden lines', 'one tap shows the cut alone');
+  await until(tab, switches, (v) => v === 'Beyond the cut,Hidden lines,In 3D', 'one tap shows the cut alone');
   check((await on(tab, cut)) === '1180,0,1380,90 -70,0,-30,90' && (await on(tab, seen)) === 0, `section: the cut alone: ${await on(tab, cut)}`);
   await tab.click(...(await on(tab, viewKey, 'Beyond the cut')));
   await until(tab, seen, (n) => n === 2, 'section: and one brings back what lies beyond');

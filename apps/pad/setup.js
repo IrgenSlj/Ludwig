@@ -109,7 +109,7 @@ export function straightened(setup, of) {
   return { ...setup, [first]: line, [second]: undefined };
 }
 
-export const same = (a, b) => a.sheet === b.sheet && a.place === b.place && a.kept === b.kept && a.live === b.live;
+export const same = (a, b) => a.sheet === b.sheet && a.place === b.place && a.cut === b.cut && a.kept === b.kept && a.live === b.live;
 
 /** The shape for as many views as a program names, where it names no shape. */
 export const SHAPE_FOR = [undefined, 'one', 'beside', 'three', 'four'];
@@ -149,7 +149,7 @@ export function shaped(shape, now, last, sheet, seen) {
 
 /** A set-up as it is kept, without what the page adds to its parts. */
 export const plain = (setup) =>
-  setup && { ...setup, parts: setup.parts.map(({ sheet, place, kept, live, dress }) => ({ sheet, place, kept, live, dress })) };
+  setup && { ...setup, parts: setup.parts.map(({ sheet, place, cut, kept, live, dress }) => ({ sheet, place, cut, kept, live, dress })) };
 
 /** A kept set-up read back; null for what is none. */
 export function read(setup) {

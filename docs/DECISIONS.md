@@ -84,10 +84,6 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - A loft and a climb are records of their own, a panel is not (1.5, V367, 2026-12-29)
 - A roof is a record of its own: one slope, and the sides that differ (6.2, V373, 2026-12-31)
 - A way in space is kept as it is said, from the solid's own place (6.3, V320, 2026-12-29)
-- A kept view is a camera (4.3, CAM2, 2026-12-30)
-- A scene is a kept view, and their order is the show (4.4, CAM3, 2026-12-30)
-- A walk is a kept view that goes along (4.5, CAM4, 2026-12-30)
-- A 3D view has a look of its own (V153, V164, VC2, 2026-12-24)
 - Views lay themselves out on a page (V161, G1, 2026-12-24)
 - A placed view says its name and its scale (V160, G1, 2026-12-24)
 - A page starts at 0, 0 and lies on no other (V155, G1, 2026-12-24)
@@ -96,9 +92,17 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - A floor plan is cut from the solids (X12, V145, 2026-12-24)
 - An elevation is seen from a line of the plan (K4, V137, 2026-12-23)
 - A section is a figure the engine fills (S1b, 2026-12-22)
+- The mode follows the view that is touched (V271, ON6, 2026-12-27)
+
+## A view of 3D: [decisions/camera.md](decisions/camera.md)
+
+- A section opens in 3D by its own plane (4.7, V400, 2026-12-31)
+- A kept view is a camera (4.3, CAM2, 2026-12-30)
+- A scene is a kept view, and their order is the show (4.4, CAM3, 2026-12-30)
+- A walk is a kept view that goes along (4.5, CAM4, 2026-12-30)
+- A 3D view has a look of its own (V153, V164, VC2, 2026-12-24)
 - A view on its way is worked out in the engine (CAM1, 2026-12-27)
 - A picture of a view is painted aside, by the painter of the window (CAM5 a, 2026-12-27)
-- The mode follows the view that is touched (V271, ON6, 2026-12-27)
 
 ## Interaction [decisions/interaction.md](decisions/interaction.md)
 

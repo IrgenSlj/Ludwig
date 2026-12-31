@@ -38,8 +38,7 @@ typing comes before any new one (V398). What waits for their hand or eye is one 
 
 | Round | Steps | Why here |
 |---|---|---|
-| G2 | 4.7 | The section cut in 3D |
-| H1b | 2.3, 2.4, 2.5 | The other aids for the hand |
+| H1b | 2.4, 2.5 | The other aids for the hand |
 | H2 | 2.7, 2.8, 2.9 with 3.7, 2.10, 4.10 | Windows: the settings hold the switches of H1; then the groups (V368); the clean window goes with them |
 | I | The rest of 5.2, then 5.1, 5.3, 5.4, 5.5 | Saved records first in each |
 | J | 6.5, 6.4, 6.11, 6.7, 6.9 | The hard part of the kernel, split by what each part needs (V373); 6.9 changes the saved file, so it is a round of its own |
@@ -80,7 +79,6 @@ Code: `engine` (view, trip, sight), `solid-web`, `apps/pad` (solid, brush3d, pic
 
 | Step | Work | Done when |
 |---|---|---|
-| 4.7 | A section drawing opens in 3D too, cut at the same place (V400), with the room in perspective behind it and hatches on the cut: the cut's faces are those that the engine works out for the drawing, never guessed from the picture | The cut is the same as the drawing's |
 | 4.10 | The drawing shown to others in a clean window; a link that plays in a view (OC16 b, c) | The window follows the drawing |
 
 ## 5. Drawings, pages and files
