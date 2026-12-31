@@ -1,7 +1,7 @@
 // A tray and a table top in the page (K5a, K5b): Shell and Rim take a number and a way, then a pick, in 2D and in 3D.
 
 import { check } from './common.mjs';
-import { on, ready, served, until } from './page.mjs';
+import { hands, on, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -67,7 +67,7 @@ try {
   await until(tab, () => document.getElementById('toast').textContent, (t) => t.includes('sharp corner beside an arc'), 'finish: a round says why it cannot turn a sharp corner beside an arc');
 
   // 0.4 × 0.2 × 0.1 m less the hollow, 0.38 × 0.18 × 0.09 m.
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   await until(tab, facts, (t) => t.includes('0.001844 m³'), 'finish: the tray is hollow');
   await on(tab, send, { do: 'pick', tool: 'rim' });
   await until(tab, () => document.getElementById('hint').checkVisibility({ visibilityProperty: true }), Boolean, 'finish: 3D says what to do');

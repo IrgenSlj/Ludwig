@@ -174,6 +174,7 @@ try {
     const { pad, send } = window.pad;
     const sheet = JSON.parse(pad.book()).sheets.find((s) => s.head.name === 'Plan of a wall');
     pad.commit(pad.call({ id: 'extrude', args: { outline: sheet.items[0].meta.id, depth: 2700, holes: [], name: 'Wall' } }));
+    send({ do: 'in_view', space: true });
     send({ do: 'mode', mode: '3d' });
   });
   const facts = () => {

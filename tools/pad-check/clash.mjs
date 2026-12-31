@@ -2,7 +2,7 @@
 // its drawing changes.
 
 import { check } from './common.mjs';
-import { handed, on, ready, served, until } from './page.mjs';
+import { handed, hands, on, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -26,7 +26,7 @@ try {
   await block('Wall', [[0, 0], [4000, 200]]);
   await block('Column', [[1000, 100], [1300, 400]]);
   await block('Bench', [[0, 500], [400, 900]]);
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   await until(tab, facts, (t) => t.trim() === '3 parts · all passed · pick one to read it', 'clash: the parts stand, and one line says so');
   check(!/Clashes|Nearest/.test(await on(tab, facts)), 'clash: nothing is picked, so nothing is said');
   const at = await on(tab, () => {

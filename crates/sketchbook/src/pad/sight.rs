@@ -313,6 +313,7 @@ impl Pad {
         self.apply(out);
         if let Some(id) = made.filter(|_| self.revision != revision) {
             self.turn_to(id);
+            self.in_space = false;
             if pick == PlanePick::FaceWithGuide
                 && let Some(guide) = by.reference.as_ref().and_then(|v| v.get("guide"))
                 && let Ok(lines) = Vec::<[Point2; 2]>::read(guide)

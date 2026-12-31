@@ -57,7 +57,7 @@ impl Pad {
     /// Home; where none is kept and something is drawn, it asks what is to be home.
     fn zoom_home(&mut self) {
         let kept = self.book.sheet(&self.sheet).is_some_and(|s| s.head.home.is_some());
-        if kept || !self.profile().on_drawing() || self.all().is_none() {
+        if kept || self.in_space || self.all().is_none() {
             return self.go_home();
         }
         self.zoom_waits();

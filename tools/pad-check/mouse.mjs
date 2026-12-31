@@ -4,7 +4,7 @@
 
 import { scrolled } from '../../apps/pad/scroll.js';
 import { check } from './common.mjs';
-import { on, ready, served, solid, until } from './page.mjs';
+import { hands, on, ready, served, solid, until } from './page.mjs';
 
 const SLOW = 4.000244140625;
 let t = 0;
@@ -170,7 +170,7 @@ try {
   await until(tab, view, (v) => Math.hypot(v[4] - first[4] - 80, v[5] - first[5] - 40) < 0.01, 'mouse: and moves it at once');
 
   // 3D: a notch is as large as over a drawing.
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   await until(tab, () => window.pad.solids.rows?.length, (n) => n === 1, 'mouse: 3D shows the block');
   await on(tab, () => {
     const { solids } = window.pad;

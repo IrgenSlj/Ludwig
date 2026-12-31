@@ -42,7 +42,7 @@ fn a_solid_clicked_takes_the_material_colour_and_layer_of_the_first() {
     let before = looks(&r, &ids);
     assert_ne!(before[0], before[1]);
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
-    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    r.in_3d();
     r.cmd(r#"{"do":"run","id":"match"}"#);
     assert!(r.pad.chrome().talk.wants.contains("solid"), "{}", r.pad.chrome().talk.wants);
     click(&mut r, &ids[0]);
@@ -64,7 +64,7 @@ fn the_one_solid_that_is_picked_before_gives_its_look() {
     let (mut r, ids) = rig();
     let before = looks(&r, &ids);
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
-    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    r.in_3d();
     click(&mut r, &ids[0]);
     r.cmd(r#"{"do":"run","id":"match"}"#);
     click(&mut r, &ids[2]);

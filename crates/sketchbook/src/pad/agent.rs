@@ -219,13 +219,13 @@ impl Pad {
         self.turn_to(on);
     }
 
-    /// The program has the window show other views, which the page lays out: this is the mode and the sheet they are worked on
-    /// in, and what is absent stays. False while the person's hand is on the drawing: the window stays, and says that they wait.
-    pub(super) fn show_views(&mut self, mode: Option<&str>, sheet: Option<&str>) -> Result<bool, PadError> {
+    /// The program has the window show other views, which the page lays out: this is whether 3D is in hand there and the sheet that
+    /// is worked on, and what is absent stays. False while the person's hand is on the drawing: the window stays, and says that they wait.
+    pub(super) fn show_views(&mut self, space: Option<bool>, sheet: Option<&str>) -> Result<bool, PadError> {
         let on = sheet.map(|on| self.live_sheet(on).map(|s| s.id())).transpose()?;
         let set = !self.along.stays;
-        if let Some(mode) = mode.filter(|_| set) {
-            self.set_mode(mode)?;
+        if let Some(space) = space.filter(|_| set) {
+            self.in_space = space;
         }
         if let Some(on) = on.filter(|_| set) {
             if on != self.sheet {

@@ -155,7 +155,7 @@ fn heights(r: &mut Rig, k: f64) -> [f64; 2] {
 #[test]
 fn lettering_set_by_hand_on_a_page_has_a_standard_height() {
     let mut r = ludwig();
-    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    r.in_2d();
     paper(&mut r, "One");
     r.cmd(r#"{"do":"zoom","k":0.4}"#);
     let mut seen = Vec::new();
@@ -222,7 +222,7 @@ fn page(r: &mut Rig, args: &str) -> Result<(), String> {
 #[test]
 fn a_page_is_made_by_its_name_and_by_a_call() {
     let mut r = ludwig();
-    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    r.in_2d();
     r.cmd(r#"{"do":"line","open":true}"#);
     let named = |r: &Rig| r.sheet().head.name.clone();
     for (typed, name) in [("new sheet", "Sheet 2"), ("ns", "Sheet 3"), ("new figure", "Drawing 3")] {
@@ -246,7 +246,7 @@ fn a_page_is_made_by_its_name_and_by_a_call() {
 #[test]
 fn orbit_asks_for_its_degrees_in_3d() {
     let mut r = ludwig();
-    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    r.in_3d();
     r.cmd(r#"{"do":"line","open":true}"#);
     let mut typed = |text: &str| {
         r.cmd(&format!(r#"{{"do":"typed","text":"{text}"}}"#));

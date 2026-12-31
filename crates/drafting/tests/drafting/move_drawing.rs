@@ -75,7 +75,7 @@ fn rig() -> Rig {
     block(&mut r, "frame", "Window", [[2500.0, -50.0], [3000.0, 250.0]], [900.0, 1900.0]);
     cut(&mut r, "Wall", "Window");
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
-    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    r.in_3d();
     r
 }
 

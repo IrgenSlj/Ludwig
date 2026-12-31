@@ -13,7 +13,6 @@ use ludwig_book::model::{Item, ItemId, PartId, PlaceId};
 use ludwig_book::paint::{Geom, Part, SELECT};
 use ludwig_book::sift::{self, Asked, Kept, Sifted, Thing};
 use ludwig_ops::REST;
-use ludwig_ops::modes::Mode;
 use ludwig_ops::table::ludwig as l;
 
 pub(super) static CHOOSE: &[Instant] =
@@ -78,7 +77,7 @@ impl Pad {
     }
 
     pub(super) fn at_hand(&self) -> Held {
-        if self.profile().on_drawing() {
+        if !self.in_space {
             Held { items: self.laid(), solids: Vec::new() }
         } else {
             Held { items: Vec::new(), solids: self.lit() }
@@ -99,7 +98,7 @@ impl Pad {
     /// What there is to choose from, and what of it lies on locked layers.
     fn among<'a>(&'a self, held: Option<&Held>) -> (Vec<Thing<'a>>, Vec<Thing<'a>>) {
         let mut all = match self.book.sheet(&self.sheet) {
-            _ if !self.profile().on_drawing() => sift::solids(&self.book),
+            _ if self.in_space => sift::solids(&self.book),
             Some(sheet) => sift::on(&self.book, sheet),
             None => Vec::new(),
         };
@@ -193,7 +192,7 @@ impl Pad {
 
     /// Has these chosen, in what is worked on.
     fn gets(&mut self, gives: Held) -> Result<(), PadError> {
-        if self.profile().on_drawing() {
+        if !self.in_space {
             // A command that asks what it works on is given it; any other tool gives way.
             if !self.gathering && self.entry.cmd != REST {
                 self.pick(REST.id)?;
@@ -243,9 +242,7 @@ impl Pad {
         let (of, outline) = (def.of.clone(), def.outline.clone());
         self.live_sheet(&of.0)?;
         self.put_down();
-        if !self.profile().on_drawing() {
-            self.set_mode(Mode::Design.id())?;
-        }
+        self.in_space = false;
         self.turn_to(of);
         if !self.on_a_drawing() {
             self.open_view();
@@ -275,7 +272,7 @@ impl Pad {
             return None;
         }
         let (among, steps) = self.narrowing();
-        let solids = !self.profile().on_drawing();
+        let solids = self.in_space;
         let (free, held) = self.among(among.as_ref());
         let locked = sift::left(&self.book, held, &steps).len();
         let sifted = Sifted::of(&self.book, free, &steps);

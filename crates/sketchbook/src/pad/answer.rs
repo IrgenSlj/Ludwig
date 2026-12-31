@@ -11,7 +11,7 @@
 //! | `{"ask":"receipt","proposal":ID}` | `{"revision"}`, null when this session never committed it |
 //! | `{"ask":"views","shape":SHAPE or null,"show":[SHEET or a view's name] or null}` | the page's own, which knows what lies where (`windows.js`): `{"shape","show"}` as in sight, and a `"note"` |
 //! | `{"ask":"settings","id":ID or null,"to":TEXT or null,"reset":true or left out}` | `{"settings":[ROW]}`, all of them or the one named, as it stands once it was set ([`Row`](super::cockpit::Row)) |
-//! | `{"ask":"look","mode":MODE or null,"sheet":SHEET or null}` | what the page asks before it lays those views out: `{"set":true}`, or `{"waiting":true}` until the person goes along |
+//! | `{"ask":"look","space":whether 3D is in hand, or null,"sheet":SHEET or null}` | what the page asks before it lays those views out: `{"set":true}`, or `{"waiting":true}` until the person goes along |
 //!
 //! A read tells the person's `"hand"` too: `{"items":[ID],"count","solid":{"part","place"},"solids":[the same],"holds":COMMAND}`, what they have selected, the solid
 //! picked last in 3D, all of them where they are several, and the command in their hand, each left out where there is none.
@@ -168,8 +168,8 @@ impl Pad {
                 answer(&[("revision", &self.revision)])
             }
             "look" => {
-                let part = |key| f.opt::<String>(key).map_err(bad);
-                let set = self.show_views(part("mode")?.as_deref(), part("sheet")?.as_deref())?;
+                let sheet = f.opt::<String>("sheet").map_err(bad)?;
+                let set = self.show_views(f.opt("space").map_err(bad)?, sheet.as_deref())?;
                 effects = self.finish_call();
                 answer(&[(if set { "set" } else { "waiting" }, &true)])
             }

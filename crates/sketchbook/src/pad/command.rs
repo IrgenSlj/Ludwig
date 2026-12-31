@@ -46,6 +46,10 @@ pub enum Command {
     Mode {
         mode: String,
     },
+    /// The view in hand is one of 3D, or a drawing. It changes no keys.
+    InView {
+        space: bool,
+    },
     /// The modes the person made, all of them, where `modes` is there; `offer` has the chrome list the tools they can have.
     OwnModes {
         modes: Option<Vec<OwnMode>>,
@@ -378,6 +382,7 @@ impl Command {
             Self::Resize { .. }
                 | Self::Program { .. }
                 | Self::Mode { .. }
+                | Self::InView { .. }
                 | Self::Prefs { .. }
                 | Self::OwnModes { .. }
                 | Self::Display { .. }
@@ -513,6 +518,11 @@ impl Pad {
             Command::Run { id, key } => self.run_id(&id, key.as_deref().unwrap_or_default())?,
             Command::Pick { tool } => self.pick(&tool)?,
             Command::Mode { mode } => self.set_mode(&mode)?,
+            Command::InView { space } => {
+                self.changed.chrome |= self.in_space != space;
+                self.in_space = space;
+                self.under_sketch = false; // a view taken in hand is the one that stays when the sketch is left
+            }
             Command::OwnModes { modes, offer } => {
                 self.offering = offer.unwrap_or(self.offering);
                 self.changed.chrome = true;
@@ -815,6 +825,7 @@ impl Pad {
             && self.program.modes.contains(&Mode::Solid)
             && self.state(Mode::Solid) == ModeState::Ready
         {
+            self.in_space = true;
             self.set_mode(Mode::Solid.id())?;
         }
         Ok(())

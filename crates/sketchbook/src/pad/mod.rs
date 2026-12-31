@@ -225,6 +225,10 @@ pub struct Pad {
     left: [Option<&'static Entry>; Mode::ALL.len()],
     /// The mode the rail shows; the program says which modes there are.
     mode: Mode,
+    /// Whether 3D is the view in hand, and no drawing: the page says so, and no mode does (V411).
+    in_space: bool,
+    /// Whether it was before the sketch that is drawn now.
+    under_sketch: bool,
     /// The modes a person made, and which of them it is in; `mode` is then the one that started as.
     own_modes: Vec<OwnMode>,
     /// What the window at the pointer has, where the person changed it.
@@ -361,6 +365,8 @@ impl Pad {
         let mode = if config.catalogue.hosted() { Mode::Design } else { Mode::Sketch };
         let entry = config.catalogue.first_in(mode);
         let mut pad = Self {
+            in_space: false,
+            under_sketch: false,
             book: Book::new(config.project),
             history: History::default(),
             cache: Cache::default(),
@@ -839,7 +845,7 @@ impl Pad {
     /// What a tool says on a drawing of a solid it made; who is in 3D sees it.
     fn seen_here(&self, mut said: String) -> String {
         let end = [": it shows in 3D", ": they show in 3D"].iter().find_map(|w| said.strip_suffix(w)).map(str::len);
-        if let Some(end) = end.filter(|_| !self.profile().on_drawing()) {
+        if let Some(end) = end.filter(|_| self.in_space) {
             said.truncate(end);
         }
         said

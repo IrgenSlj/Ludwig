@@ -3,7 +3,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { check } from './common.mjs';
-import { on, ready, served, until, wait } from './page.mjs';
+import { hands, on, ready, served, until, wait } from './page.mjs';
 
 const WALK = [
   ['design', ['rec 0,0 6000,4000', '', 'dim 0,0 6000,0 3000,-600', ''], { items: 2 }],
@@ -37,7 +37,7 @@ try {
     await wait(40);
   };
   for (const [i, [mode, texts, makes]] of WALK.entries()) {
-    await on(tab, (mode) => window.pad.send({ do: 'mode', mode }), mode);
+    await hands(tab, mode);
     await wait(150);
     for (const text of texts) {
       await type(text);
@@ -49,7 +49,7 @@ try {
     if (process.env.SHOT) writeFileSync(`${process.env.SHOT}-${i + 1}.png`, Buffer.from(await tab.shot(), 'base64'));
     for (let k = 0; k < 3; k++) await tab.key('Escape');
   }
-  await on(tab, () => window.pad.send({ do: 'mode', mode: '3d' }));
+  await hands(tab, '3d');
   await until(tab, () => document.body.innerText, (s) => /all passed/.test(s), 'typed: every solid passes, the wall with its door and window too');
   const open = (id) => document.getElementById(id)?.classList.contains('on');
   await type('layers');

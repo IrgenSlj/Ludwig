@@ -88,11 +88,11 @@ impl Pad {
     /// Puts the tool of a command in hand, with the lines that are selected, or in 3D the solid that is picked. With none it asks
     /// for them first; in 3D lines are none, for they are not in sight. Returns the tool it replaces.
     pub(super) fn begin(&mut self, entry: &'static Entry, op: Box<dyn Tool>, handed: Vec<ItemId>) -> Box<dyn Tool> {
-        let of_solids = !self.profile().on_drawing() && op.solids().is_some();
+        let of_solids = self.in_space && op.solids().is_some();
         let handed = if Self::gathers(entry) && !of_solids { self.only_free(handed) } else { handed };
         if !Self::gathers(entry) || !of_solids && !handed.is_empty() {
             let under = self.swap(entry, op, handed);
-            if !self.profile().on_drawing() {
+            if self.in_space {
                 self.gives_picked();
             }
             return under;
@@ -148,7 +148,7 @@ impl Pad {
 
     /// Undo while a command asks for its solids lets the one picked last go; whether there was one.
     pub(super) fn lets_last_go(&mut self) -> bool {
-        if self.profile().on_drawing() {
+        if !self.in_space {
             return false;
         }
         self.changed.chrome = true;
@@ -172,14 +172,14 @@ impl Pad {
         true
     }
 
-    /// Whether nothing is in hand for the solids: a tool of the drawing waits for it to be back in sight.
+    /// Whether nothing is in hand.
     fn idle(&self) -> bool {
-        self.life.current() == REST || !self.works()
+        self.life.current() == REST
     }
 
     /// Whether the solids are in sight with no command in hand for them.
     pub(super) fn solids_rest(&self) -> bool {
-        !self.profile().on_drawing() && self.idle()
+        self.in_space && self.idle()
     }
 
     pub(super) fn has_solids(&self) -> bool {
@@ -188,7 +188,7 @@ impl Pad {
 
     /// Whether a window over the solids picks now.
     pub(super) fn windows(&self) -> bool {
-        !self.profile().on_drawing() && (self.gathering || self.idle())
+        self.in_space && (self.gathering || self.idle())
     }
 
     /// The solids that show as picked: those the command in hand works on, or those that wait for one.
@@ -390,7 +390,7 @@ impl Pad {
 
     /// The words of a command that asks for its things name P, once there was a command before.
     pub(super) fn offers_previous(&self, mut talk: Talk) -> Talk {
-        if self.gathering && !self.profile().on_drawing() && self.tool.selection().is_empty() && !self.tool.aims() {
+        if self.gathering && self.in_space && self.tool.selection().is_empty() && !self.tool.aims() {
             talk.wants = "Pick what to work on, or click beside it for a window · Esc cancels".into();
         }
         if self.gathering && !self.things.items.is_empty() {
@@ -413,7 +413,7 @@ impl Pad {
     /// A place typed in 3D, or with its height, for the command that asks for solids: it takes the one that stands there, as a
     /// click on it does. What that says, where there is one.
     pub(super) fn takes_standing(&mut self, at: Point2, high: Option<f64>) -> Option<String> {
-        let flat = self.profile().on_drawing();
+        let flat = !self.in_space;
         let picks = self.tool.picks_solids();
         if !(self.gathering && !flat || picks && (!flat || high.is_some())) {
             return None;
@@ -457,7 +457,7 @@ impl Pad {
             for (part, place) in solids.into_iter().filter(|s| !held.contains(s)) {
                 self.act(&Act::Part(part, place));
             }
-        } else if !self.tool.aims() && self.profile().on_drawing() {
+        } else if !self.tool.aims() && !self.in_space {
             let mut all = self.tool.selection();
             all.extend(items.into_iter().filter(|id| !all.contains(id)).collect::<Vec<_>>());
             let mut cx = cx!(self, self.entry);

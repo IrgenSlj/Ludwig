@@ -1,7 +1,7 @@
 // A roof by hand in the page (6.2): the outline and a gable by clicks on the drawing, Enter, and the kernel's body stands over it in 3D.
 
 import { check } from './common.mjs';
-import { on, ready, served, until, wait } from './page.mjs';
+import { hands, on, ready, served, until, wait } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -41,7 +41,7 @@ try {
   await tab.key('Enter');
   const made = await until(tab, how, (t) => t !== '[]', 'roof: Enter makes it');
   check(made.includes('"span":1,"slope":90') && made.includes('"slope":35'), `roof: one gable, the rest at 35 degrees: ${made}`);
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   await until(tab, facts, (t) => t.includes('1 part · passed'), 'roof: the kernel makes a sound body');
   if (process.env.SHOTS) (await import('node:fs')).writeFileSync(`${process.env.SHOTS}/roof-3d.png`, Buffer.from(await tab.shot(), 'base64'));
 } finally {

@@ -44,7 +44,7 @@ fn rig() -> Rig {
     let post = part(&r, "Post").id().0;
     call(&mut r, "array", &format!(r#"{{"part":"{post}","columns":3,"rows":1,"spacing":[1000,0]}}"#));
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
-    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    r.in_3d();
     r
 }
 
@@ -142,7 +142,7 @@ fn the_window_lists_what_the_solids_are_of_and_gives_it_to_what_is_picked() {
 
     r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
     assert_eq!(window(&r), None, "a sketch has no materials");
-    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    r.in_3d();
     r.cmd(r#"{"do":"run","id":"material"}"#);
     assert_eq!(window(&r), None, "its key again shuts it");
 }
@@ -174,7 +174,7 @@ fn its_key_opens_the_window_where_there_are_solids() {
         r.cmd(r#"{"do":"run","id":"material"}"#);
         assert_eq!(window(&r).is_some(), !sketch, "{}", mode.name());
         if sketch {
-            r.cmd(r#"{"do":"mode","mode":"design"}"#);
+            r.in_2d();
         } else {
             r.cmd(r#"{"do":"run","id":"material"}"#);
         }

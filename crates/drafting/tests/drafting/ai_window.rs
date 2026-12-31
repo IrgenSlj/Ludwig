@@ -131,7 +131,7 @@ fn the_window_goes_where_the_program_works_until_the_hand_takes_over() {
     assert_eq!(seen(&r), at(&plan, None));
 }
 
-/// The program sets what the window shows: the sheet and the mode go along, and the person's hand keeps them where they are.
+/// The program sets what the window shows: the sheet and the view in hand go along, and the person's hand keeps them where they are.
 #[test]
 fn the_program_sets_the_views_until_the_hand_takes_over() {
     let mut r = rig();
@@ -139,36 +139,35 @@ fn the_program_sets_the_views_until_the_hand_takes_over() {
     let first = r.pad.active_sheet().0.clone();
     r.cmd(r#"{"do":"new_figure","name":"Plan"}"#);
     let plan = r.pad.active_sheet().0.clone();
-    let look = |r: &mut Rig, sheet: &str, mode: &str| {
-        r.pad.answer(&format!(r#"{{"ask":"look","sheet":"{sheet}","mode":"{mode}"}}"#)).0
+    let look = |r: &mut Rig, sheet: &str, space: &str| {
+        r.pad.answer(&format!(r#"{{"ask":"look","sheet":"{sheet}","space":{space}}}"#)).0
     };
     let stands = |r: &Rig| {
         let c = r.pad.chrome();
-        let mode = c.modes.iter().find(|m| m.on).unwrap().id;
-        (r.pad.active_sheet().0.clone(), mode, c.ai.views)
+        (r.pad.active_sheet().0.clone(), c.in_space, c.ai.views)
     };
     // The hand made the figure: the window stays, and says that other views wait.
-    assert_eq!(look(&mut r, &first, "3d"), r#"{"waiting":true}"#);
-    assert_eq!(stands(&r), (plan.clone(), "design", true));
+    assert_eq!(look(&mut r, &first, "true"), r#"{"waiting":true}"#);
+    assert_eq!(stands(&r), (plan.clone(), false, true));
     r.cmd(r#"{"do":"ai","follow":true}"#);
-    assert_eq!(stands(&r), (plan.clone(), "design", false), "the page asks again");
-    assert_eq!(look(&mut r, &first, "3d"), r#"{"set":true}"#);
-    assert_eq!(stands(&r), (first.clone(), "3d", false));
-    assert_eq!(look(&mut r, &plan, "design"), r#"{"set":true}"#, "setting them was no hand");
-    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
-    r.cmd(r#"{"do":"mode","mode":"design"}"#);
-    assert_eq!(look(&mut r, &plan, "design"), r#"{"set":true}"#, "nor is looking at it in 3D by the switch");
-    assert!(look(&mut r, "sheet-none", "design").contains("no_sheet"));
-    assert!(look(&mut r, &first, "none").contains("invalid"));
-    assert_eq!(stands(&r), (plan.clone(), "design", false), "a refused one changes nothing");
+    assert_eq!(stands(&r), (plan.clone(), false, false), "the page asks again");
+    assert_eq!(look(&mut r, &first, "true"), r#"{"set":true}"#);
+    assert_eq!(stands(&r), (first.clone(), true, false));
+    assert_eq!(look(&mut r, &plan, "false"), r#"{"set":true}"#, "setting them was no hand");
+    r.in_3d();
+    r.in_2d();
+    assert_eq!(look(&mut r, &plan, "false"), r#"{"set":true}"#, "nor is looking at it in 3D by the switch");
+    assert!(look(&mut r, "sheet-none", "false").contains("no_sheet"));
+    assert!(look(&mut r, &first, "7").contains("bad_request"));
+    assert_eq!(stands(&r), (plan.clone(), false, false), "a refused one changes nothing");
 
     // The program is where it has the window look: nothing says that it is elsewhere, on the sheet it read before.
     works_on(&mut r, &first);
-    assert_eq!(look(&mut r, &plan, "design"), r#"{"set":true}"#);
+    assert_eq!(look(&mut r, &plan, "false"), r#"{"set":true}"#);
     assert_eq!(r.pad.chrome().ai.away, None, "it is on the sheet it shows");
 
     // The program cannot make a sheet the person's own by showing it: a change there still waits for their yes.
-    assert_eq!(look(&mut r, &first, "design"), r#"{"set":true}"#);
+    assert_eq!(look(&mut r, &first, "false"), r#"{"set":true}"#);
     propose(&mut r);
     assert!(r.pad.chrome().agent.last().unwrap().asks);
 }

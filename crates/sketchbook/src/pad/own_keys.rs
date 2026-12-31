@@ -117,7 +117,7 @@ impl Pad {
             Event::Begin { p, .. } | Event::End { p, tap: Some(_) } => p,
             _ => return None,
         };
-        if !self.profile().on_drawing() {
+        if self.in_space {
             return None;
         }
         let out = self.run(Some(&Event::Hover { p }), crate::tool::Aim::default());

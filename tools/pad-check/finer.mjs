@@ -2,7 +2,7 @@
 // the bit; what they add up to lies where the picture lay, with softer edges and the shade of the sky; a move drops it; and without a light there is none.
 
 import { check } from './common.mjs';
-import { on, ready, served, until } from './page.mjs';
+import { hands, on, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const call = (id, args) => {
@@ -56,7 +56,7 @@ try {
   await on(tab, () => window.pad.send({ do: 'new_figure', name: 'Post' }));
   await on(tab, call, 'rectangle', { corners: [[-100, -100], [100, 100]] });
   await on(tab, call, 'extrude', { outline: await on(tab, last), depth: 2000, name: 'Post' });
-  await on(tab, () => window.pad.send({ do: 'mode', mode: '3d' }));
+  await hands(tab, '3d');
   await on(tab, () => window.pad.solids.changed());
   await until(tab, () => document.getElementById('solid-facts').textContent, (t) => t.includes('1 part · passed'), 'finer: the post stands');
   await go(tab, 'sun');

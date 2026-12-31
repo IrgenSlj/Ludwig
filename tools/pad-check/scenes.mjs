@@ -3,7 +3,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { check } from './common.mjs';
-import { on, ready, served, until } from './page.mjs';
+import { hands, on, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -42,13 +42,13 @@ try {
 
   await on(tab, send, { do: 'mode', mode: 'sketch' });
   await until(tab, () => document.getElementById('scenes-key').disabled, Boolean, 'scenes: a sketch has none, so its key is grey');
-  await on(tab, send, { do: 'mode', mode: 'design' });
+  await hands(tab, 'design');
   await on(tab, send, { do: 'new_figure', name: 'Room' });
   await on(tab, call, 'rectangle', { corners: [[0, 0], [4000, 2000]] });
   await on(tab, call, 'extrude', { outline: await on(tab, last), depth: 2700, holes: [], name: 'Block' });
   const stand = (turn) => ({ middle: [2000, 1000, 1300], turn, tilt: 20, height: 7000, perspective: true });
   for (const [name, turn] of [['Street', 10], ['Garden', 60], ['Court', 110], ['Roof', 160]]) await on(tab, call, 'view', { kept: name, stand: stand(turn) });
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   await until(tab, () => window.pad.solids.rows.length, (n) => n === 1, 'scenes: the block stands');
 
   // From the top, the owner's order (V396, V402).

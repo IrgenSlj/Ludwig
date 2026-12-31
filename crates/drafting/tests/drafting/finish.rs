@@ -171,14 +171,14 @@ fn the_ends_are_called_as_they_are_seen() {
     // In 3D a part of any figure is picked: one word for all where they lie alike, both where they do not.
     r.cmd(r#"{"do":"select","sheet":"wall"}"#);
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
-    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    r.in_3d();
     assert!(says(&mut r, "shell").contains("\"Top open\""));
     let mut def = r.pad.book().part(&PartId(leaf.clone())).unwrap().def.clone();
     let Anchor::View { frame, .. } = anchor(Vec3::new(0.0, 0.0, 1.0)) else { unreachable!() };
     def.places = vec![frame].into();
     commit(&mut r, vec![Edit::SetPart { id: PartId(leaf), def }]);
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
-    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    r.in_3d();
     let mixed = says(&mut r, "shell");
     assert!(mixed.contains("\"Top or front open\""), "{mixed}");
 }

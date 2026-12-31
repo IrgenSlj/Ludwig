@@ -3,7 +3,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { check } from './common.mjs';
-import { on, ready, served, until } from './page.mjs';
+import { hands, on, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -20,7 +20,7 @@ try {
   await tab.open(url());
   await ready(tab);
   await on(tab, send, { do: 'new_figure', name: 'Plan' });
-  await on(tab, send, { do: 'mode', mode: 'design' });
+  await hands(tab, 'design');
   await on(tab, send, { do: 'assist', osnap: false, polar: false });
   await tab.mouse('mouseMoved', 400, 400);
   check((await on(tab, line)).text === '', 'at pointer: at rest it says nothing');
@@ -48,7 +48,7 @@ try {
   await on(tab, send, { do: 'run', id: 'at_pointer' });
   await tab.mouse('mouseMoved', 730, 300);
   await says((l) => l.text !== '', 'and brings it back');
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   await says((l) => l.right === 0, '3D has marks of its own');
 } finally {
   await close();

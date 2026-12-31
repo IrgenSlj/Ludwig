@@ -2,7 +2,7 @@
 // display settings keep that. Whatever its length, its words are true.
 
 import { check } from './common.mjs';
-import { on, ready, served, until } from './page.mjs';
+import { hands, on, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 /** The bar as it stands: what it says, and how many sheet mm one px of it is, so that its words can be told true. */
@@ -46,7 +46,7 @@ try {
   await on(tab, press, 'None');
   await until(tab, bar, (b) => b.says === '' && b.high === first.high, 'scale-bar: its key stays');
   // 3D has no scale of its own.
-  await on(tab, () => window.pad.send({ do: 'mode', mode: '3d' }));
+  await hands(tab, '3d');
   await until(tab, () => getComputedStyle(document.querySelector('#bar')).visibility, (v) => v === 'hidden', 'scale-bar: gone in 3D');
 
   // What the browser kept apart before the settings had one record goes into it once (2.9).

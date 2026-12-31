@@ -476,7 +476,7 @@ impl Pad {
     /// Why nothing can be placed now.
     fn no_place(&mut self) -> Option<String> {
         if self.life.current() == REST && !self.layer_waits() {
-            let such = if self.profile().on_drawing() { "Line" } else { "Box" };
+            let such = if !self.in_space { "Line" } else { "Box" };
             return Some(format!("Start a command first, such as {such}."));
         }
         if !self.works() {
@@ -552,7 +552,7 @@ impl Pad {
             self.places.axis = axis;
         }
         // The pointer over a drawing is at no height, also after a place that was typed with one.
-        if self.profile().on_drawing() {
+        if !self.in_space {
             self.places.deep = None;
         }
         said

@@ -41,6 +41,7 @@ pub fn ludwig(mode: Mode) -> Rig {
     let (base, id) = (made.base, made.id.clone());
     r.pad.commit_proposal(base, &id).unwrap();
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
+    r.cmd(&format!(r#"{{"do":"in_view","space":{}}}"#, mode == Mode::Solid));
     r.cmd(&format!(r#"{{"do":"mode","mode":"{}"}}"#, mode.id()));
     r.cmd(r#"{"do":"line","open":true}"#);
     r

@@ -1,8 +1,8 @@
-// The mode follows the view that is touched (V271): in a window of several views the keys are those of the one in hand, 3D, a sketch
-// or a drawing. Only the keys change: each view stays as it lies, and a command that waits for a place in 3D goes on.
+// The keys and the view are two things (V411): a view that is touched is the one in hand, and the keys stay; the switch changes the
+// keys, and no view and no camera. Only a sketch has keys of its own. A line is drawn by clicks in 3D, on the drawing in hand.
 
 import { check } from './common.mjs';
-import { on, ready, served, until } from './page.mjs';
+import { on, ready, served, until, wait } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -48,7 +48,7 @@ try {
   await on(tab, call, 'extrude', { outline: await on(tab, last), depth: 2700, holes: [], name: 'Wall' });
   await on(tab, () => window.pad.windows.shape('beside'));
   const split = await until(tab, stands, (s) => /^design: Room\* \| Persp/.test(s), 'follows: a drawing beside 3D');
-  const deep = split.replace('design', '3d').replace('*', '');
+  const deep = split.replace('*', '');
   await until(tab, () => window.pad.solids.rows.filter((r) => r.places?.length).length, (n) => n === 1, 'follows: the solid stands in 3D');
 
   // The drawing is seen from a place of the person's own, which it keeps.
@@ -67,32 +67,46 @@ try {
   await tab.shot();
   const ink = await on(tab, inked, await tab.shot(), box);
 
+  await on(tab, send, { do: 'pick', tool: 'select' }); // a tool that waits for a place would take it from 3D, with the drawing in hand
   const keys = () => [...document.querySelectorAll('#tools button')].map((b) => b.title || b.textContent).join();
   const plan = await on(tab, keys);
 
-  // Turning the view of 3D takes it in hand; the drawing stays, to the px.
+  // Turning the view of 3D takes it in hand; the drawing stays, to the px, and so do the keys.
   const looks = () => [...window.pad.solids.eye.looks].join();
   const before = await on(tab, looks);
   await tab.turn([900, 500], [960, 520]);
-  await until(tab, stands, (s) => s === deep, 'follows: 3D is touched, and the keys are those of 3D');
+  await until(tab, stands, (s) => s === deep, 'follows: 3D is touched, and is in hand');
   check((await on(tab, looks)) !== before, 'follows: the same touch turned the view');
   check((await on(tab, lies)) === at, `follows: the drawing stays as it lies: ${await on(tab, lies)}, before ${at}`);
   const beside = await on(tab, inked, await tab.shot(), box);
   check(ink > 100 && Math.abs(beside - ink) < ink / 10, `follows: and is painted: ${beside} dark px, before ${ink}`);
-  const solid = await until(tab, keys, (k) => k && k !== plan, 'follows: the keys of 3D stand there');
+  check((await on(tab, keys)) === plan, 'follows: the keys are the same');
 
   // And back.
   await tab.click(300, 700);
-  await until(tab, stands, (s) => s === split, 'follows: the drawing is touched, and the keys are those of 2D');
+  await until(tab, stands, (s) => s === split, 'follows: the drawing is touched, and is in hand');
   check((await on(tab, lies)) === at, `follows: it is seen from where it was: ${await on(tab, lies)}, before ${at}`);
-  await until(tab, keys, (k) => k === plan && k !== solid, 'follows: the keys are those from before');
+  check((await on(tab, keys)) === plan, 'follows: and the keys are the same');
 
-  // The switch goes to a view of its mode that is in sight, and the window stays.
-  await on(tab, mode, '3d');
-  await until(tab, stands, (s) => s === deep, 'follows: the switch takes the view of 3D in hand');
-  await on(tab, mode, 'design');
-  await until(tab, stands, (s) => s === split, 'follows: and the drawing');
-  check((await on(tab, lies)) === at, 'follows: which has not moved');
+  // The switch changes the keys alone, whichever view is in hand: no part, no drawing and no camera moves.
+  const eye = () => JSON.stringify([window.pad.solids.stands(), [...window.pad.solids.eye.looks]]);
+  const still = async (what) => {
+    const [parts, seen, from] = [await on(tab, stands), await on(tab, lies), await on(tab, eye)];
+    await on(tab, mode, '3d');
+    await until(tab, keys, (k) => k && k !== plan, `follows: ${what}: the keys of 3D stand there`);
+    await wait(300);
+    check((await on(tab, stands)) === parts.replace('design', '3d'), `follows: ${what}: the views stay: ${await on(tab, stands)}, before ${parts}`);
+    check((await on(tab, lies)) === seen && (await on(tab, eye)) === from, `follows: ${what}: and are seen from where they were`);
+    await on(tab, mode, 'design');
+    await until(tab, keys, (k) => k === plan, `follows: ${what}: the keys of 2D again`);
+    check((await on(tab, stands)) === parts && (await on(tab, lies)) === seen && (await on(tab, eye)) === from, `follows: ${what}: and nothing moved`);
+  };
+  await still('with the drawing in hand');
+  await tab.click(1150, 720);
+  await until(tab, stands, (s) => s === deep, 'follows: a click into 3D takes it in hand');
+  await still('with 3D in hand');
+  await tab.click(300, 700);
+  await until(tab, stands, (s) => s === split, 'follows: the drawing again');
 
   // A line that has its first point keeps it while the view of 3D is turned, and has its second after that.
   if ((await on(tab, () => window.pad.pad.chrome().tool)) !== 'line') await on(tab, send, { do: 'pick', tool: 'line' });
@@ -106,17 +120,32 @@ try {
   await on(tab, send, { do: 'finish' });
   await on(tab, send, { do: 'pick', tool: 'select' });
 
-  // A click there takes 3D in hand, from a line that is begun as well: whoever clicks into a view means that view.
+  // Both its points by clicks in 3D: it lies on the drawing, and that stays in hand.
+  const ends = () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Room').items.length;
+  const lines = await on(tab, ends);
   await on(tab, send, { do: 'pick', tool: 'line' });
-  const lines = await on(tab, count);
-  await tab.click(200, 600);
-  check(await on(tab, () => window.pad.pad.chrome().begun), 'follows: a line has its first point');
-  await tab.click(1150, 720);
-  await until(tab, stands, (s) => s === deep, 'follows: a click into 3D takes it in hand');
-  check((await on(tab, count)) === lines, 'follows: and half a line leaves nothing');
-  await tab.click(300, 700);
-  await until(tab, stands, (s) => s === split, 'follows: the drawing is in hand again');
+  await tab.click(1000, 600);
+  check(await on(tab, () => window.pad.pad.chrome().begun), 'follows: a line has its first point from 3D');
+  await tab.click(1080, 640);
+  await until(tab, ends, (n) => n === lines + 1, 'follows: and its second');
+  check((await on(tab, stands)) === split, `follows: with the drawing still in hand: ${await on(tab, stands)}`);
+  await on(tab, send, { do: 'finish' });
   await on(tab, send, { do: 'pick', tool: 'select' });
+  // The same with 3D alone in the window.
+  const alone = await on(tab, () => window.pad.windows.parts.find((p) => p !== window.pad.windows.worked) && (window.pad.windows.whole(window.pad.windows.parts[1]), true));
+  check(alone, 'follows: 3D alone');
+  await until(tab, stands, (s) => /^design: Persp[^|]*$/.test(s), 'follows: 3D has the window, with the keys of 2D');
+  await on(tab, send, { do: 'pick', tool: 'line' });
+  await tab.click(500, 600);
+  await tab.click(700, 640);
+  await until(tab, ends, (n) => n === lines + 2, 'follows: a line is drawn there too');
+  check(/^design: Persp[^|]*$/.test(await on(tab, stands)), `follows: and no drawing came in the way: ${await on(tab, stands)}`);
+  await on(tab, send, { do: 'finish' });
+  await on(tab, send, { do: 'pick', tool: 'select' });
+  await on(tab, () => window.pad.windows.toggle(window.pad.windows.parts[0]));
+  await until(tab, () => window.pad.windows.parts.length, (n) => n === 2, 'follows: both again');
+  await tab.click(300, 700);
+  await until(tab, stands, (s) => s.includes('*'), 'follows: and the drawing in hand');
 
   // Move, begun in 3D, takes its places from the drawing.
   await tab.turn([900, 500], [930, 500]);
@@ -131,7 +160,7 @@ try {
   await on(tab, send, { do: 'cancel' });
   await on(tab, send, { do: 'pick', tool: 'select' });
 
-  // A sketch in a part has its own mode.
+  // A sketch in a part has its own keys, and those from before come back beside it.
   await on(tab, send, { do: 'new_sheet', kind: 'trace', name: 'Idea' });
   const idea = await until(tab, stands, (s) => s.includes('Idea*'), 'follows: a sketch lies over the drawing');
   check(/^design|^sketch/.test(idea), `follows: ${idea}`);

@@ -53,7 +53,7 @@ fn a_press_on_a_name_chooses_its_line_and_the_next_one_the_whole_grid() {
 fn escape_and_a_press_beside_let_the_line_go() {
     for go in [r#"{"do":"cancel"}"#, r#"{"do":"part","part":null}"#] {
         let mut r = rig();
-        r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+        r.in_3d();
         name(&mut r, "2");
         on(&mut r, "tap", [6000.0, -500.0]);
         assert_eq!(chosen(&r).len(), 1);

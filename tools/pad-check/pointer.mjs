@@ -3,7 +3,7 @@
 // the view.
 
 import { check } from './common.mjs';
-import { on, ready, served, solid, until } from './page.mjs';
+import { hands, on, ready, served, solid, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -88,7 +88,7 @@ try {
 
   const outline = await on(tab, () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Ground floor').items[0].meta.id);
   await on(tab, call, 'extrude', { outline, depth: 3000, name: 'Block' });
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   await until(tab, () => window.pad.solids.rows?.length, (n) => n === 1, 'pointer: 3D shows the block');
   await on(tab, () => window.pad.solids.keys.zoom_all());
   const on3 = await until(tab, solid, Boolean, 'pointer: the block is in sight');

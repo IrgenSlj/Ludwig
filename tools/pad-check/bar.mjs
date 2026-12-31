@@ -2,7 +2,7 @@
 // measures it, and a lattice by one call stands beside it.
 
 import { check } from './common.mjs';
-import { on, ready, served, until } from './page.mjs';
+import { hands, on, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -80,7 +80,7 @@ try {
   // A click that went elsewhere is told here by its place, not by a volume later.
   const stands = await on(tab, () => { const { places: [p], depth } = JSON.parse(window.pad.pad.book()).parts.at(-1); return [p.origin, p.u, p.v, depth].flat().map((n) => Math.round(n * 1000) / 1000).join(); });
   check(stands === '0,0,0,0,1,0,-0.6,0,0.8,5000', `bar: it goes from one end of the line to the other: ${stands}, the view ${await on(tab, () => window.pad.pad.view().join())}`);
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   // π (100² − 90²) × 5000 mm³.
   const said = await until(tab, facts, (t) => /0\.0298/.test(t), 'bar: 3D measures the leaning tube');
   check(/Climb in 24 places/.test(said.replace(/\s+/g, ' ')), `bar: the climb is one part in 24 places: ${said.slice(0, 200)}`);
@@ -88,7 +88,7 @@ try {
   await shot(tab, '3d');
 
   // The other way takes an outline: no radius to type, and the fields that are left keep their numbers.
-  await on(tab, send, { do: 'mode', mode: 'design' });
+  await hands(tab, 'design');
   await on(tab, send, { do: 'pick', tool: 'bar' });
   await on(tab, send, { do: 'cycle' });
   await until(tab, numbers, (t) => t === 'Start height, mm 0 · End height, mm 3000 · Bend, mm ', 'bar: an outline has no radius');

@@ -220,7 +220,7 @@ fn the_wheel_brings_the_usual_commands_and_the_latest_ones() {
     assert_eq!(shown.again.map(|e| e.id), Some("measure"));
     assert_eq!(ids(&shown.latest), ["hatch", "text"], "each once, and none that stands above");
     assert_eq!(r.pad.chrome().current, "measure", "what is in hand stays");
-    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    r.in_3d();
     let solid = wheel(&mut r);
     assert!(ids(&solid.usual).starts_with(&["box", "cylinder"]), "{:?}", ids(&solid.usual));
 }
@@ -258,7 +258,7 @@ fn the_window_has_the_commands_that_were_put_in_it() {
     assert!(add(&mut r, "offset").is_ok() && add(&mut r, "no_such").is_err());
     assert_eq!(usual(&mut r), mine, "one that is there stays where it is, and what is refused changes nothing");
     let prefs = ludwig_book::json::to_string(&r.pad.chrome().prefs);
-    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    r.in_3d();
     assert!(usual(&mut r).starts_with(&["box", "cylinder"]), "another mode keeps its own");
     let mut again = rig();
     again.cmd(&format!(r#"{{"do":"prefs","prefs":{prefs}}}"#));

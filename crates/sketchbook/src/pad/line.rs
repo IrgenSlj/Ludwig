@@ -303,7 +303,7 @@ impl Pad {
     }
 
     pub(super) fn line_view(&self) -> LineView {
-        let turning = self.line.turning && !self.profile().on_drawing();
+        let turning = self.line.turning && self.in_space;
         let talk = self.talk();
         LineView {
             open: self.line_shown(),
@@ -659,10 +659,7 @@ impl Pad {
         // Its files are the client's, and so is the zoom of a mode that shows no drawing.
         let waits =
             *row == s::ZOOM || *row == s::ZOOM_WINDOW || *row == l::SELECT_ALL || is_by_layer(row) || is_assist(row);
-        let paged = !waits
-            && !self.profile().on_drawing()
-            && !self.profile().opens_drawing(row)
-            && super::life::is_instant(row);
+        let paged = !waits && self.in_space && !self.profile().opens_drawing(row) && super::life::is_instant(row);
         if super::life::is_clients(row) || paged {
             if id == l::ORBIT.id {
                 self.line.turning = true;
@@ -681,10 +678,10 @@ impl Pad {
 
     /// Whether what was typed says how far to turn the solids: after Orbit, or pasted with its name.
     fn turned(&mut self, text: &str) -> bool {
-        let asked = std::mem::take(&mut self.line.turning) && !self.profile().on_drawing();
+        let asked = std::mem::take(&mut self.line.turning) && self.in_space;
         let named = |(name, _): &(&str, &str)| [l::ORBIT.id, l::ORBIT.alias].map(plain).contains(&plain(name));
         let degrees = match text.split_once(' ').filter(named) {
-            Some((_, rest)) if !self.profile().on_drawing() => rest,
+            Some((_, rest)) if self.in_space => rest,
             _ if asked && (text.is_empty() || Self::is_place(text)) => text,
             _ => return false,
         };

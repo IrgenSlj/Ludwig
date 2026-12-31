@@ -3,7 +3,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { check } from './common.mjs';
-import { on, ready, served, until } from './page.mjs';
+import { hands, on, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const call = (id, args) => {
@@ -52,7 +52,7 @@ try {
   await on(tab, call, 'material', { material: 'Test', made_as: 'LW-METAL', colour: '#b87450', gloss: 0, metal: false });
   const part = await on(tab, () => JSON.parse(window.pad.pad.book()).parts[0].meta.id);
   await on(tab, call, 'describe', { part, material: 'Test' });
-  await on(tab, () => window.pad.send({ do: 'mode', mode: '3d' }));
+  await hands(tab, '3d');
   await on(tab, () => window.pad.solids.changed());
   await until(tab, () => document.getElementById('solid-facts').textContent, (t) => t.includes('1 part · passed'), 'shine: the post stands');
   const of = async (gloss, metal, light = 'sun') => {

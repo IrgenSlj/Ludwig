@@ -2,7 +2,7 @@
 // reason, and the hand that loses one is told at once and can undo. Two pipes of unlike width are no solid yet.
 
 import { check } from './common.mjs';
-import { on, ready, served, until } from './page.mjs';
+import { hands, on, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -31,7 +31,7 @@ try {
   await on(tab, send, { do: 'new_figure', name: 'Pipes' });
   await on(tab, call, 'bar', { lines: [[[0, -500, 0], [0, 500, 0]]], radius: 100, name: 'Along' });
   const [along, across] = await on(tab, call, 'bar', { lines: [[[-500, 0, 0], [500, 0, 0]]], radius: 80, name: 'Across' });
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   await until(tab, shown, (t) => t === 'Along: stands, Across: stands', 'lost: two pipes stand');
   const join = { part: along, with: [across] };
   const said = await on(tab, refused, 'union', join);

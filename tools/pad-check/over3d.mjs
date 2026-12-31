@@ -2,7 +2,7 @@
 // The model under it is as it is now while the sketch is in hand; as one turns from it, it keeps what it was drawn over (2.7, V402).
 
 import { check } from './common.mjs';
-import { list, on, ready, served, until, wait } from './page.mjs';
+import { hands, list, on, ready, served, until, wait } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -52,12 +52,12 @@ try {
     await on(tab, call, 'extrude', { outline: await on(tab, last), depth: 2700, holes: [], name });
   }
   const before = await on(tab, stands);
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   await until(tab, steady, (n) => n === 2, 'over3d: two solids stand in 3D');
 
   // In perspective and in a parallel view.
   for (const [place, what] of [[4, 'a camera'], [3, 'a parallel view']]) {
-    await on(tab, send, { do: 'mode', mode: '3d' });
+    await hands(tab, '3d');
     await until(tab, () => window.pad.solids.on, Boolean, 'over3d: 3D is back');
     await on(tab, (place) => window.pad.solids.go(window.pad.solids.eye, place, 0), place);
     await wait(120);
@@ -121,9 +121,9 @@ try {
   check(kept < 40000, `over3d: no picture is in the project: ${kept} B`);
 
   // Back in 2D the drawing from before; a new sketch from 3D is another one, from the list's key too.
-  await on(tab, send, { do: 'mode', mode: 'design' });
+  await hands(tab, 'design');
   await until(tab, stands, (s) => s.includes('Room*') && s.endsWith('design'), `over3d: 2D has the drawing again, as before: ${before}`);
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   await until(tab, () => window.pad.solids.on, Boolean, 'over3d: 3D is back');
   await list(tab, 'sketches');
   const press = () => [...document.querySelectorAll('#layers button')].find((b) => b.textContent === 'New sketch')?.click();
@@ -136,12 +136,12 @@ try {
     const { windows } = window.pad;
     return windows.parts.map((p) => windows.name(p) + (p === windows.worked ? '*' : '')).join(' | ');
   };
-  await on(tab, send, { do: 'mode', mode: 'design' });
+  await hands(tab, 'design');
   await until(tab, stands, (s) => s.includes('Room*'), 'over3d: the drawing is in hand again');
   await on(tab, () => window.pad.windows.shape('beside'));
   await until(tab, parts, (p) => p === 'Room* | Perspective', 'over3d: the drawing and 3D side by side');
-  for (const [mode, back, again] of [['3d', 'Room | Perspective'], ['design', 'Room* | Perspective'], ['design', 'Room* | Perspective', true]]) {
-    await on(tab, send, { do: 'mode', mode: '3d' });
+  for (const [mode, back, again] of [['3d', 'Room | Perspective'], ['design', 'Room | Perspective'], ['design', 'Room* | Perspective', true]]) {
+    await hands(tab, '3d');
     await until(tab, parts, (p) => p === 'Room | Perspective', 'over3d: 3D is in hand beside the drawing');
     await until(tab, steady, Boolean, 'over3d: and its solids stand');
     await on(tab, send, { do: 'mode', mode: 'sketch' });

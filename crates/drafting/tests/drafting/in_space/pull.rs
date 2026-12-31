@@ -11,7 +11,7 @@ fn blocks() -> Rig {
     let block = part(&r, "Block").id().0;
     call(&mut r, "array", &format!(r#"{{"part":"{block}","columns":2,"rows":1,"spacing":[3000,0]}}"#));
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
-    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    r.in_3d();
     r
 }
 

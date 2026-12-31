@@ -461,6 +461,10 @@ impl Tool for Drafter {
         false
     }
 
+    fn aims(&self) -> bool {
+        true
+    }
+
     /// The tool snaps on its own; the pad's aids would move the point first.
     fn aided(&self) -> bool {
         false

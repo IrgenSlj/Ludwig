@@ -112,6 +112,11 @@ export const grid = async (tab) => {
 
 /** What was sent is drawn: the page reads its keys, and writes what it keeps, at its next frame. */
 export const drawn = (tab) => on(tab, () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))));
+/** Takes 3D in hand, or the drawing, with the keys that go with it: the view and the keys are two things (V411). */
+export const hands = (tab, mode) => on(tab, (mode) => {
+  window.pad.send({ do: 'in_view', space: mode === '3d' });
+  return window.pad.send({ do: 'mode', mode });
+}, mode);
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Asks until `f` answers what `is` takes, for the page answers at its next frame; then checks the last answer. */
 export const until = async (tab, f, is, what, ...args) => {

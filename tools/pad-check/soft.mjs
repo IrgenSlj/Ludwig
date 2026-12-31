@@ -2,7 +2,7 @@
 // point that stays, stopped by a touch or Escape, and there at once on a system set to less motion.
 
 import { check } from './common.mjs';
-import { on, ready, served, until, wait } from './page.mjs';
+import { hands, on, ready, served, until, wait } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -44,7 +44,7 @@ const room = async (tab) => {
     await on(tab, call, 'extrude', { outline: await on(tab, last), depth: 2700, holes: [], name });
   }
   await on(tab, () => (window.pad.solids.changed(), true)); // `call` tells the page nothing, and 3D may have read the first one already
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   await until(tab, () => window.pad.solids.rows.length, (n) => n >= 2, 'soft: both stand');
   await until(tab, stands, (s) => s && s.on === 0, 'soft: the first look is there at once');
 };

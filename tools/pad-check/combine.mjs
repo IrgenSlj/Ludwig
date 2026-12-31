@@ -2,7 +2,7 @@
 // undo gives each its own again.
 
 import { check } from './common.mjs';
-import { on, ready, served, until } from './page.mjs';
+import { hands, on, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -45,7 +45,7 @@ try {
   await until(tab, hint, (t) => t.includes('take out of Wall'), 'combine: then for the door');
   await tab.click(...(await on(tab, place, 1450, 250)));
 
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   // 4 × 0.2 × 2.7 m less 0.9 × 0.2 × 2.1 m.
   const cut = await until(tab, facts, (t) => t.includes('1.782 m³'), 'combine: the door is out of the wall');
   check(cut === undefined || /Cut by Door/.test(await on(tab, facts)), 'combine: the wall says what cuts it');
@@ -61,9 +61,9 @@ try {
   await until(tab, facts, (t) => t.includes('2.16 m³') && t.includes('Door in one place'), 'combine: undone, each is a solid of its own');
 
   // The same in 3D, by a face of each: the tool in hand on the drawing is there again on the way back.
-  await on(tab, send, { do: 'mode', mode: 'design' });
+  await hands(tab, 'design');
   await on(tab, send, { do: 'pick', tool: 'polyline' });
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   await on(tab, send, { do: 'pick', tool: 'subtract' });
   await until(tab, () => document.getElementById('hint').checkVisibility({ visibilityProperty: true }), Boolean, 'combine: 3D says what to pick');
   await until(tab, () => Boolean(window.pad.solids.eye), Boolean, 'combine: 3D is drawn');
@@ -81,7 +81,7 @@ try {
   await tab.click(...(await on(tab, seen, 'Door')));
   await until(tab, facts, (t) => t.includes('1.782 m³') && t.includes('Cut by Door'), 'combine: and the door out of it');
   await on(tab, (key) => dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })), 'Escape');
-  await on(tab, send, { do: 'mode', mode: 'design' });
+  await hands(tab, 'design');
   check((await on(tab, () => window.pad.pad.chrome().tool)) === 'polyline', 'combine: the tool of the drawing is there again');
 
   // A line across the wall makes two of it (K2f): the side that is picked keeps the name.
@@ -90,7 +90,7 @@ try {
   await tab.click(...(await on(tab, place, 3500, 200)));
   await until(tab, hint, (t) => t.includes('straight line'), 'combine: split asks for the line');
   await tab.click(...(await on(tab, place, 2500, 500)));
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   // 1.5 × 0.2 × 2.7 m, and what is left of 1.782 m³.
   await until(tab, facts, (t) => t.includes('0.81 m³') && t.includes('Wall 2') && t.includes('0.972 m³'), 'combine: two halves, the door in one');
   check(!(await on(tab, () => document.getElementById('hint').checkVisibility({ visibilityProperty: true }))), 'combine: 3D has no key for split, so no hint');
@@ -107,7 +107,7 @@ try {
   }
 
   // A slot through a round column (S3b): its round side is drawn with the cut in it.
-  await on(tab, send, { do: 'mode', mode: 'design' });
+  await hands(tab, 'design');
   await on(tab, send, { do: 'new_figure', name: 'Column' });
   await on(tab, call, 'circle', { center: [0, 0], radius: 500 });
   await on(tab, call, 'rectangle', { corners: [[-600, -300], [600, 300]] });
@@ -121,7 +121,7 @@ try {
   await on(tab, send, { do: 'pick', tool: 'subtract' });
   await tab.click(...(await on(tab, place, 0, 500)));
   await tab.click(...(await on(tab, place, 600, 0)));
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   // π × 0.5² × 3 m less the slot: 4 × (the area under a quarter arc up to 0.3 m) × 1 m.
   await until(tab, facts, (t) => t.includes('1.79') && t.includes('Cut by Slot'), 'combine: a slot through a round column');
   if (process.env.ROUND) {

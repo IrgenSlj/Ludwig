@@ -2,7 +2,7 @@
 // what the call says and what the post's own sizes come to.
 
 import { check } from './common.mjs';
-import { corner, on, post, ready, served, until } from './page.mjs';
+import { corner, hands, on, post, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -24,7 +24,7 @@ try {
   await on(tab, call, 'rectangle', { corners: [[0, 0], [400, 300]] });
   const outline = await on(tab, () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Ground floor').items[0].meta.id);
   await on(tab, call, 'extrude', { outline, depth: 1200, name: 'Post' });
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   await until(tab, post, Boolean, 'measure: 3D shows the post', 0);
   await on(tab, () => window.pad.solids.keys.zoom_all());
   const before = await on(tab, book);

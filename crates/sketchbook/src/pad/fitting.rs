@@ -113,7 +113,7 @@ impl Pad {
 
     /// What lies there is chosen in place of the rest, unless it is chosen already. Beside everything the choice stays.
     fn choose_under(&mut self, at: Point2, on: Option<Solid>) {
-        if !self.profile().on_drawing() {
+        if self.in_space {
             if on.as_ref().is_some_and(|s| !self.lit().contains(s)) {
                 self.pick_solid(on, By::default());
             }
@@ -133,7 +133,7 @@ impl Pad {
     }
 
     fn fitting_keys(&mut self) -> Vec<&'static CommandSpec> {
-        let on_drawing = self.profile().on_drawing();
+        let on_drawing = !self.in_space;
         let held = self.at_hand();
         if held.len() == 0 {
             return Vec::new();

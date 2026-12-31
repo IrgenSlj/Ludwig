@@ -3,7 +3,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { check } from './common.mjs';
-import { on, ready, served, until } from './page.mjs';
+import { hands, on, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -54,7 +54,7 @@ try {
   const press = async (selector, text) => tab.click(...(await until(tab, middle, Boolean, `walks: ${selector} ${text ?? ''} is there`, selector, text)));
   const row = (name, want, what) => until(tab, reads, (is) => want.test(is ?? ''), `walks: ${what}: ${want}`, name);
 
-  await on(tab, send, { do: 'mode', mode: 'design' });
+  await hands(tab, 'design');
   await on(tab, send, { do: 'new_figure', name: 'Room' });
   await on(tab, call, 'rectangle', { corners: [[0, 0], [2000, 4000]] });
   await on(tab, call, 'extrude', { outline: await on(tab, last), depth: 2700, holes: [], name: 'Block' });
@@ -135,11 +135,11 @@ try {
   await ready(tab);
   const read = () => until(tab, () => window.pad.solids.x && !window.pad.solids.stale && window.pad.solids.names.join(), Boolean, 'walks: the house stands');
   await read();
-  await on(tab, send, { do: 'mode', mode: 'design' });
+  await hands(tab, 'design');
   await on(tab, send, { do: 'new_figure', name: 'Room' });
   await on(tab, call, 'polyline', { refs: [[-6000, 3700], [8500, 3700], [10500, 1700], [20500, 1700], [22500, 4000]] });
   await on(tab, call, 'view', { kept: 'In', walk: { line: await on(tab, last) } });
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   await on(tab, send, { do: 'ai', follow: true });
   await until(tab, () => !window.pad.solids.stale && window.pad.solids.names.join(), (is) => is === 'Home,In', 'walks: 3D knows the way into the house');
   const { note } = await on(tab, views, { show: ['In'] });

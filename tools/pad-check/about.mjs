@@ -2,7 +2,7 @@
 // property, each one step that undo takes back.
 
 import { check } from './common.mjs';
-import { on, ready, served, until } from './page.mjs';
+import { hands, on, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -42,7 +42,7 @@ try {
   await on(tab, call, 'rectangle', { corners: [[0, 0], [4000, 200]] });
   const wall = await on(tab, () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Ground floor').items[0].meta.id);
   await on(tab, call, 'extrude', { outline: wall, depth: 2700, holes: [], name: 'Wall' });
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   await until(tab, () => document.getElementById('solid-facts').textContent.replace(/\s+/g, ' ').trim(), (t) => t === '1 part · passed', 'about: the wall stands');
   check((await on(tab, panel)) === null, 'about: nothing is picked, so nothing is asked');
   const at = await on(tab, () => {
@@ -129,7 +129,7 @@ try {
   await until(tab, kept, (t) => t === '[null,"P-02"]', 'about: the book has it of that one alone');
   if (process.env.SHOT_ONE) (await import('node:fs')).writeFileSync(process.env.SHOT_ONE, Buffer.from(await tab.shot(), 'base64'));
 
-  await on(tab, send, { do: 'mode', mode: 'design' });
+  await hands(tab, 'design');
   await until(tab, panel, (t) => t === null, 'about: the drawing has no such panel');
 } finally {
   await close();

@@ -101,9 +101,14 @@ export class Windows {
     this.set(this.now);
   }
 
-  /** Whether the pad is in 3D, where no drawing is in sight. */
+  /** Whether the pad has 3D in hand and no drawing, whatever the keys are (V411). */
   get solid() {
-    return this.s.modes.some((m) => m.on && m.id === '3d');
+    return Boolean(this.s.in_space);
+  }
+
+  /** Whether the keys are those of Sketch, which draws flat on a sheet of its own. */
+  get sketching() {
+    return this.s.modes.some((m) => m.on && m.id === 'sketch');
   }
 
   get worked() {
@@ -131,20 +136,20 @@ export class Windows {
     this.s = s;
     // Match in the Properties window takes a look: a place is clicked, with that sign.
     this.cursor.show(s.status.likens ? { ...s, current: 'match', picks: false } : s);
-    // The 2D mode in hand, one of one's own or not, is the one a drawing comes back in.
-    this.flat = [...s.modes, ...(s.own_modes ?? [])].find((m) => m.on && m.id !== '3d')?.id ?? this.flat;
+    // The mode in hand, one of one's own or not, is the one that comes back when a sketch is left.
+    this.had = [...s.modes, ...(s.own_modes ?? [])].find((m) => m.on && m.id !== 'sketch')?.id ?? this.had;
     if (!this.now) return;
     this.tidy();
     if (this.wanted && this.wanted.by !== s.ai.tab) this.wanted = null; // whoever asked is gone
     if (this.wanted && !s.ai.views) return this.take(); // the person goes along again
     const { worked, solid } = this;
-    if (this.now.over && !s.modes.some((m) => m.on && m.id === 'sketch') && this.uncovers()) return;
+    if (this.now.over && !this.sketching && this.uncovers()) return;
     if (solid === Boolean(worked)) {
-      if (!solid && s.modes.some((m) => m.on && m.id === 'sketch') && this.sketch()) return;
-      // The switch was pressed. Where a view of that mode is in sight it is the one in hand now, and the others stay.
+      if (!solid && this.sketching && this.sketch()) return;
+      // A command took a drawing in hand, or 3D. Where such a view is in sight it is the one in hand now, and the others stay.
       const there = this.parts.length > 1 && this.parts.filter(solid ? inSpace : flat);
       if (there?.length) return solid ? this.space() : this.work(this.now.parts.indexOf(there.includes(this.drawn) ? this.drawn : there[0]));
-      // Else the window is that mode's alone, and the set-up stays for the view key.
+      // Else the window is that view's alone, and the set-up stays for the view key.
       return this.whole(solid ? this.now.parts.find(inSpace) ?? this.deep ?? { place: PERSPECTIVE } : Object.assign(this.drawn ?? {}, { sheet: s.sheet }));
     }
     if (worked && worked.sheet !== s.sheet) {
@@ -405,14 +410,14 @@ export class Windows {
     const at = deep ? -1 : [parts.indexOf(this.worked), parts.findIndex((p) => p.sheet === this.s.sheet), parts.findIndex(flat)].find((i) => i >= 0);
     setup.worked = at ?? -1;
     const worked = parts[at];
-    const mode = this.solid === Boolean(worked) ? (worked ? this.back(worked) : '3d') : null;
-    const { text, bits } = this.pad.answer(JSON.stringify({ ask: 'look', mode, sheet: worked?.sheet ?? null }));
+    const space = this.solid === Boolean(worked) ? !worked : null;
+    const { text, bits } = this.pad.answer(JSON.stringify({ ask: 'look', space, sheet: worked?.sheet ?? null }));
     const said = JSON.parse(text);
     if (!said.waiting) this.wanted = null;
     if (said.set) {
       if (this.now.parts.length > 1 && parts.length === 1) this.last = this.now;
       this.s = this.pad.chrome();
-      this.set(setup); // before the pad's effects: `render` would take the new mode for a press of its switch
+      this.set(setup); // before the pad's effects: `render` would take the new view for a command's
     }
     this.fx(bits);
     if (said.set) move();
@@ -502,7 +507,7 @@ export class Windows {
     this.live.start(DISPLAY);
   }
 
-  /** 3D is in hand beside the drawing worked on, with its keys (V271). The drawing stays as it lies, on a canvas of its own: its view
+  /** 3D is in hand beside the drawing worked on, and the keys stay (V411). The drawing stays as it lies, on a canvas of its own: its view
    * goes there, and comes back when it is touched. */
   space() {
     const was = this.worked;
@@ -512,17 +517,20 @@ export class Windows {
     const bits = this.pad.paneWork(at);
     this.now.worked = -1;
     this.set(this.now);
-    this.fx(bits); // after the mode: `render` would take the part in hand for a press of the switch
+    this.fx(bits); // after the pad knows of the view: `render` would take the part in hand for a command's
     this.frame(); // in the same picture as the pad's own canvas goes
   }
 
-  /** A view is touched, and the mode is that of what it shows: 3D, a sketch or a drawing. Not in 3D while a command has something begun,
-   * which a turn of the view leaves in hand and a `click` gives up, or waits for a place or a solid, which that touch may give. */
+  /** A view is touched, and is the one in hand; the keys stay, but a sketch has its own (V411). Not 3D while a command has something
+   * begun, which a turn of the view leaves in hand and a `click` gives up, or waits for a place or a solid, which that touch may give. */
   touched(part, click = false) {
     const { begun, aims, picks, current } = this.pad.chrome(); // as it is now: a press may come before the page has drawn it
     if (flat(part)) {
       this.work(this.now.parts.indexOf(part));
-      if (this.sketched(part) !== this.s.modes.some((m) => m.on && m.id === 'sketch')) this.send({ do: 'mode', mode: this.back(part) });
+      const sketched = this.sketched(part);
+      if (sketched === this.sketching) return;
+      if (!sketched) this.send({ do: 'in_view', space: false }); // else 3D could come back in hand as the sketch is left
+      this.send({ do: 'mode', mode: sketched ? 'sketch' : this.back() });
     } else if (this.worked && (click || !begun) && !aims && !(picks && current !== 'select')) this.space();
   }
 
@@ -561,17 +569,17 @@ export class Windows {
     this.send({ do: 'outline', part });
   }
 
-  /** The mode a part comes back in from 3D: a sketch in its own, a drawing in the last 2D one, while it is there. */
-  back(part = this.worked) {
-    if (this.sketched(part)) return 'sketch';
-    return this.s.own_modes?.some((m) => m.id === this.flat) ? this.flat : 'design';
+  /** The mode from before the sketch, while it is there. */
+  back() {
+    return this.had === '3d' || this.s.own_modes?.some((m) => m.id === this.had) ? this.had : 'design';
   }
 
-  /** Takes a set-up: the pad's mode and sheet follow it, and the parts are laid out. */
+  /** Takes a set-up: the pad is told which view is in hand and which sheet, and the parts are laid out. */
   set(now) {
     this.now = now;
     const { worked } = this;
-    if (this.solid === Boolean(worked)) this.send({ do: 'mode', mode: worked ? this.back() : '3d' });
+    if (this.solid === Boolean(worked)) this.send({ do: 'in_view', space: !worked });
+    if (!worked && this.sketching) this.send({ do: 'mode', mode: this.back() }); // nothing is sketched on 3D itself
     if (worked && worked.sheet !== this.s.sheet) this.send({ do: 'select', sheet: worked.sheet });
     this.s = this.pad.chrome();
     if (worked) (this.drawn = worked).sheet = this.s.sheet;

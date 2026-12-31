@@ -2,7 +2,7 @@
 // export window as wide as asked. The same view gives the same picture, whatever is picked, and the window shows nothing of it.
 
 import { check } from './common.mjs';
-import { exported, on, ready, served, until } from './page.mjs';
+import { exported, hands, on, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -84,7 +84,7 @@ try {
   check((await taken(tab, 'Top', [9000, 9000])).refused?.code === 'no_picture', 'picture: one too large is refused');
 
   // In sight it is what the person looks at; a pick is not in it, and the screen is as before.
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   await until(tab, () => window.pad.solids.eye?.looks?.length, (n) => n > 0, 'picture: 3D is open');
   await on(tab, () => window.pad.solids.move(7, 40, 10));
   const plain = await taken(tab, 'Perspective', [900, 600]);

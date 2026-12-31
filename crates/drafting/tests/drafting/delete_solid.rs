@@ -69,7 +69,7 @@ fn by_hand_each_pick_deletes_one_in_2d_and_in_3d() {
     r.pick(Point2::new(2300.0, 0.0));
     gone_and_back(&mut r, &leaf, &post);
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
-    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    r.in_3d();
     r.cmd(r#"{"do":"run","id":"delete_solid"}"#);
     r.cmd(&format!(r#"{{"do":"part","part":"{post}"}}"#));
     gone_and_back(&mut r, &leaf, &post);
@@ -80,7 +80,7 @@ fn by_hand_each_pick_deletes_one_in_2d_and_in_3d() {
 fn in_3d_each_message_says_what_a_hand_does_not_see() {
     let (mut r, ..) = rig();
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
-    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    r.in_3d();
     let said = |r: &Rig| r.pad.chrome().notice.map(|n| n.text).unwrap_or_default();
     r.cmd(r#"{"do":"run","id":"move"}"#);
     r.cmd(r#"{"do":"finish"}"#);
@@ -96,7 +96,7 @@ fn in_3d_each_message_says_what_a_hand_does_not_see() {
 fn the_delete_key_takes_the_solid_that_is_picked_in_3d() {
     let (mut r, leaf, post) = rig();
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
-    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    r.in_3d();
     for key in ["delete", "backspace"] {
         r.cmd(&format!(r#"{{"do":"run","id":"delete","key":"{key}"}}"#));
         assert_eq!(r.pad.chrome().current, "select", "{key} with nothing picked");

@@ -4,7 +4,7 @@
 
 import { readFileSync } from 'node:fs';
 import { check } from './common.mjs';
-import { on, ready, served, until, wait } from './page.mjs';
+import { hands, on, ready, served, until, wait } from './page.mjs';
 
 export const sBytes = readFileSync(new URL('../../apps/pad/solid.wasm', import.meta.url));
 
@@ -32,11 +32,12 @@ const opened = (tab) =>
   on(tab, async () => {
     while (!document.querySelector('#modes button')) await new Promise((r) => setTimeout(r, 20));
   });
-/** Goes to a mode by its key on the switch, and waits until 3D is there or gone. */
+/** Takes a mode by its key on the switch, then its view, and waits until 3D is there or gone. */
 const go = async (tab, mode) => {
   await opened(tab);
   await tab.click(...(await on(tab, middle, `#modes button:nth-of-type(${mode === '3d' ? 3 : 2})`)));
-  await until(tab, () => !document.getElementById('solid').hidden, (shown) => shown === (mode === '3d'), `3D: the switch goes to ${mode}`);
+  await on(tab, send, { do: 'in_view', space: mode === '3d' });
+  await until(tab, () => !document.getElementById('solid').hidden, (shown) => shown === (mode === '3d'), `3D: the window goes to ${mode}`);
 };
 /** The keys and fields in sight, by what they are called. */
 const inSight = () =>
@@ -280,7 +281,7 @@ try {
       return kind === 'webgl2' ? null : real.call(this, kind, ...rest);
     };
   });
-  await on(plain, send, { do: 'mode', mode: '3d' });
+  await hands(plain, '3d');
   const said = await says(plain, /did not open/);
   check(/3D did not open/.test(said), `3D: without WebGL2 the page says so: ${said}`);
   await on(plain, send, { do: 'new_figure', name: 'Still drawing' });

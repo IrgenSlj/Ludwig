@@ -114,7 +114,10 @@ try {
   await press(tab, '#modes > button', '3D');
   await until(tab, words, (w) => w === 'Sketch 2D 3D* Detail', 'to 3D');
   await on(tab, () => window.pad.windows.shape('beside'));
-  await until(tab, words, (w) => w === 'Sketch 2D 3D Detail*', 'a drawing comes back in the mode it was left in');
+  await wait(300);
+  check((await on(tab, words)) === 'Sketch 2D 3D* Detail', 'a drawing that comes in sight leaves the keys (V411)');
+  await press(tab, '#modes > button', 'Detail');
+  await until(tab, words, (w) => w === 'Sketch 2D 3D Detail*', 'back to the own one');
   await make(tab, 'Sketch', 'Fillet', 'Study');
   check((await on(tab, words)) === 'Sketch 2D 3D Detail Study*', `one from Sketch beside it: ${await on(tab, words)}`);
   const faults = await on(tab, () => window.faults);

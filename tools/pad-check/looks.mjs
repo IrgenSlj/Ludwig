@@ -2,7 +2,7 @@
 // behind glass is seen in each of them.
 
 import { check } from './common.mjs';
-import { on, ready, served, until, wait } from './page.mjs';
+import { hands, on, ready, served, until, wait } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -52,7 +52,7 @@ try {
     const id = await on(tab, () => JSON.parse(window.pad.pad.book()).parts.at(-1).meta.id);
     await on(tab, call, 'describe', { part: id, role: name === 'Wall' ? 'wall' : 'window', material });
   }
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   await until(tab, facts, (t) => t.trim() === '2 parts · all passed · pick one to read it', 'looks: both stand, and one line says so');
   await list(tab);
   check((await on(tab, row, 'Look')) === 'Paper*,White,See-through,Lines,By element', `looks: a project opens as paper: ${await on(tab, row, 'Look')}`);

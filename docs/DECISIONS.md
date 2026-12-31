@@ -101,7 +101,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - A floor plan is cut from the solids (X12, V145, 2026-12-24)
 - An elevation is seen from a line of the plan (K4, V137, 2026-12-23)
 - A section is a figure the engine fills (S1b, 2026-12-22)
-- The mode follows the view that is touched (V271, ON6, 2026-12-27)
+- A mode is keys alone, and the view in hand is a thing of its own (V411 to V413, 2026-12-31)
 
 ## A view of 3D: [decisions/camera.md](decisions/camera.md)
 

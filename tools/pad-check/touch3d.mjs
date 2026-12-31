@@ -1,7 +1,7 @@
 // Solids under a finger on a phone (V385): a box by three taps and by a typed height, and a tap where a key rests.
 
 import { check } from './common.mjs';
-import { on, ready, served, until, wait } from './page.mjs';
+import { hands, on, ready, served, until, wait } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -22,7 +22,7 @@ try {
   await tab.handheld(390, 844);
   await tab.open(url('ludwig'));
   await ready(tab);
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   await until(tab, () => Boolean(window.pad.solids.x && window.pad.solids.eye), Boolean, 'touch 3D: the view is there');
   const tap = async (x, y) => (await tab.tap(x, y), await wait(600));
   const before = await on(tab, parts);

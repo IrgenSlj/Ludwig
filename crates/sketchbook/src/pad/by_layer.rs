@@ -143,7 +143,7 @@ fn names(defs: &[&LayerDef]) -> String {
 impl Pad {
     /// Whether this is Delete where it can ask what it deletes.
     pub(super) fn erases(&self, id: &str) -> bool {
-        self.mode == Mode::Design && id == s::DELETE.id
+        !self.in_space && self.mode != Mode::Sketch && id == s::DELETE.id
     }
 
     /// Deletes what is selected. With nothing selected a letter or a word asks for it, as every command that works on things
@@ -181,7 +181,7 @@ impl Pad {
         }
         let picked = self.picked_now();
         self.layer_ends();
-        if self.profile().on_drawing() && self.life.current() != REST {
+        if !self.in_space && self.life.current() != REST {
             // The tool in hand keeps what it has in progress, and goes down.
             let _ = self.rests();
         }
@@ -195,7 +195,7 @@ impl Pad {
     }
 
     fn picked_now(&self) -> Picked {
-        let on_drawing = self.profile().on_drawing();
+        let on_drawing = !self.in_space;
         let waits = self.asking.is_some() || self.gathering;
         let items = match on_drawing {
             true if waits => self.tool.selection(),
@@ -207,7 +207,7 @@ impl Pad {
     }
 
     fn layer_asks(&mut self, way: Way, goes: Option<Picked>) {
-        if self.profile().on_drawing() {
+        if !self.in_space {
             self.swap(self.entry, Box::new(Select::for_command()), Vec::new());
         }
         self.picked.clear();
@@ -231,7 +231,7 @@ impl Pad {
             return false;
         }
         self.asking = None;
-        if self.profile().on_drawing()
+        if !self.in_space
             && let Some(tool) = self.entry.make()
         {
             let items = self.tool.selection();
@@ -425,7 +425,7 @@ impl Pad {
         if hide {
             // Nothing that is out of sight stays picked.
             self.picked.clear();
-            if self.profile().on_drawing() {
+            if !self.in_space {
                 let mut cx = cx!(self, self.entry);
                 let out = self.tool.hand(Vec::new(), &mut cx);
                 self.apply(out);

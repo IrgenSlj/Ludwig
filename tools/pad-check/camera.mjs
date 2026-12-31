@@ -2,7 +2,7 @@
 // out; and all of it kept with the view.
 
 import { check } from './common.mjs';
-import { on, ready, served, until } from './page.mjs';
+import { hands, on, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -49,7 +49,7 @@ try {
     const part = await on(tab, () => JSON.parse(window.pad.pad.book()).parts.at(-1).meta.id);
     await on(tab, call, 'describe', { part, layer: name });
   }
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   await until(tab, () => window.pad.solids.rows.length, (n) => n === 2, 'camera: both stand');
   await press(tab, '.view-key');
   await press(tab, '#views [aria-label=From] button', 'Perspective');

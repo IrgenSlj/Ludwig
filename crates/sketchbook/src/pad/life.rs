@@ -145,7 +145,7 @@ impl Pad {
             .find_in(self.mode, name)
             .or_else(|| self.rail().find(|g| g.id == name).and_then(|g| self.last_in(g)))
             .ok_or_else(|| PadError::UnknownTool(name.to_owned()))?;
-        if self.profile().opens_drawing(entry.cmd) {
+        if self.in_space && self.profile().opens_drawing(entry.cmd) {
             return self.start_on_drawing(entry);
         }
         if entry.aid().is_none() && std::ptr::eq(entry, self.current()) {
@@ -177,7 +177,7 @@ impl Pad {
             return self.carry(steps, None, key);
         }
         if let Some(e) = row {
-            if self.profile().opens_drawing(e.cmd) {
+            if self.in_space && self.profile().opens_drawing(e.cmd) {
                 return self.start_on_drawing(e);
             }
             let last = self.group_of(e).and_then(|g| self.last_in(g)).filter(|l| l.cmd == e.cmd);
@@ -200,6 +200,7 @@ impl Pad {
     /// A solid can be picked before Split. Keep that pick when asking for the cutting line.
     fn start_on_drawing(&mut self, entry: &'static Entry) -> Result<(), PadError> {
         let take_part = self.profile().takes_part_to_drawing(entry.cmd);
+        self.in_space = false;
         self.set_mode(modes::Mode::Design.id())?;
         self.refuse(format!("{} is drawn in {}", entry.cmd.name, self.program.word(modes::Mode::Design)));
         self.start(entry);
@@ -228,9 +229,10 @@ impl Pad {
         }
         if let Some(g) = self.group_of(entry) {
             self.last.insert(g.id, entry.id);
-            if !self.profile().on_drawing() && g.id != modes::PICK.id {
-                self.finds_a_drawing();
-            }
+        }
+        // What is drawn or made in 3D lies on a figure too.
+        if self.in_space && entry.cmd != REST {
+            self.finds_a_drawing();
         }
         // In 2D too for what makes a solid: a page has no figure to make it from (V385).
         if matches!(entry.cmd.family, Family::Solid | Family::Building)
@@ -261,6 +263,17 @@ impl Pad {
         if tool {
             self.style = entry.preset(self.style);
         }
+        if self.in_space && !self.fits_space() {
+            self.in_space = false;
+        }
+    }
+
+    /// Whether the command in hand can take its things or its places in 3D; else its drawing comes in hand.
+    fn fits_space(&self) -> bool {
+        let solid = modes::Mode::Solid.profile();
+        self.life.current() == REST
+            || self.tool.aims()
+            || solid.runs(self.entry.cmd) && !solid.opens_drawing(self.entry.cmd)
     }
 
     /// `[` or `]`: the size the tool in hand reads (the pen's, the circle eraser's) a ladder stop down or up.
@@ -375,9 +388,9 @@ impl Pad {
         }
     }
 
-    /// Whether the tool in hand has something to work on: a drawing in sight, or it is one of a mode without one.
+    /// Whether the tool in hand has something to work on: a drawing in sight, or it is no more than Select in 3D.
     pub(super) fn works(&self) -> bool {
-        self.profile().on_drawing() || self.group_of(self.entry).is_some_and(|g| g.id != modes::PICK.id)
+        !self.in_space || self.life.current() != REST
     }
 
     /// Whether the tool in hand is this mode's, or takes the solids chosen in it.
@@ -444,7 +457,7 @@ impl Pad {
                         self.beneath = None;
                         self.swap(e, tool, std::mem::take(&mut handed));
                         self.recall();
-                        if matches!(e.kind, Kind::Match) && !self.profile().on_drawing() {
+                        if matches!(e.kind, Kind::Match) && self.in_space {
                             self.gives_picked();
                         }
                         self.gives_grid(grid.take());

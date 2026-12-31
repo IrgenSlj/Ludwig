@@ -2,7 +2,7 @@
 // shadow on another; and in soft light all is as it was.
 
 import { check } from './common.mjs';
-import { on, ready, served, until } from './page.mjs';
+import { hands, on, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -45,7 +45,7 @@ try {
   await on(tab, call, 'rectangle', { corners: [[-100, -100], [100, 100]] });
   await on(tab, call, 'extrude', { outline: await on(tab, last), depth: 2000, name: 'Post' });
   await on(tab, call, 'view', view('sun', [180, 45]));
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   await on(tab, () => window.pad.solids.changed());
   await until(tab, () => document.getElementById('solid-facts').textContent, (t) => t.includes('1 part · passed'), 'sunlight: the post stands');
   await press(tab, '.view-key');

@@ -15,6 +15,7 @@ fn ludwig(mode: &str) -> Rig {
     let mut r = framed();
     let program = if ["sketch", "art"].contains(&mode) { "pad" } else { "ludwig" };
     r.cmd(&format!(r#"{{"do":"program","program":"{program}"}}"#));
+    r.cmd(&format!(r#"{{"do":"in_view","space":{}}}"#, mode == "3d"));
     r.cmd(&format!(r#"{{"do":"mode","mode":"{mode}"}}"#));
     r.cmd(r#"{"do":"line","open":true}"#);
     r
@@ -314,7 +315,7 @@ fn the_word_layer_says_what_can_be_done_with_layers() {
 }
 
 #[test]
-fn a_drawing_command_typed_in_3d_starts_in_2d() {
+fn a_drawing_command_typed_in_3d_starts_with_the_keys_of_2d() {
     for (word, says, tool) in [
         ("circle", "In 2D now: Circle", "circle"),
         ("L", "In 2D now: Line", "line"),
@@ -326,9 +327,10 @@ fn a_drawing_command_typed_in_3d_starts_in_2d() {
         assert_eq!((answer(&r).as_str(), now.prefs.mode.as_deref(), now.current), (says, Some("design"), tool));
     }
     let mut r = ludwig("3d");
-    let before = r.drawn().len();
+    let all = |r: &Rig| r.pad.book().sheets.iter().map(|s| s.live().count()).sum::<usize>();
+    let before = all(&r);
     ["line", "0,0", "3000,0", ""].iter().for_each(|text| typed(&mut r, text));
-    assert_eq!(r.drawn().len(), before + 1, "and is drawn by what is typed next");
+    assert_eq!((all(&r), r.pad.chrome().in_space), (before + 1, true), "and is drawn by what is typed next, in 3D");
     let mut r = ludwig("3d");
     typed(&mut r, "circel");
     assert_eq!(
@@ -338,15 +340,15 @@ fn a_drawing_command_typed_in_3d_starts_in_2d() {
     );
 }
 
-/// A drawing's tool waits behind 3D: the line does not say that it is in hand there.
+/// A drawing's tool that has nothing begun gives way to the keys of 3D, and is there again with those of 2D.
 #[test]
 fn in_3d_the_line_names_no_tool_of_the_drawing() {
     let mut r = ludwig("design");
     typed(&mut r, "line");
-    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    r.in_3d();
     let now = r.pad.chrome();
     assert_eq!((now.line.command, now.talk.wants.as_ref()), (None, ""));
-    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    r.in_2d();
     assert_eq!(r.pad.chrome().line.command, Some("Line"));
 }
 
@@ -406,7 +408,7 @@ fn a_number_typed_with_the_line_shut_is_for_the_command_that_waits() {
 fn it_is_closed_at_first_and_sketch_opens_its_own() {
     let mut r = framed();
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
-    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    r.in_2d();
     assert!(!r.pad.chrome().line.open);
     r.cmd(r#"{"do":"line","open":true}"#);
     r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
@@ -414,7 +416,7 @@ fn it_is_closed_at_first_and_sketch_opens_its_own() {
     assert!(r.pad.chrome().keys.iter().any(|k| k.chord.len() == 1), "so its keys work at once");
     r.cmd(r#"{"do":"line","open":true}"#);
     assert!(r.pad.chrome().line.open);
-    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    r.in_2d();
     r.cmd(r#"{"do":"line","open":false}"#);
     r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
     // Kept for the next visit, and nothing is written for who never used it.

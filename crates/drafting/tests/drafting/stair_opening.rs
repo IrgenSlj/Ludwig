@@ -122,7 +122,7 @@ fn a_stair_that_moves_takes_its_opening_along_and_one_that_goes_closes_it() {
     let mut r = house();
     call(&mut r, "stair", STRAIGHT);
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
-    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    r.in_3d();
     let of = part(&r, "Stair").unwrap();
     let (id, place) = (of.id().0, of.def.places.get(7).unwrap().id.0);
     let pick = format!(r#"{{"do":"part","part":"{id}","place":{place}}}"#);

@@ -2,7 +2,7 @@
 // a bar runs from the top of one to the top of another. No click lands in a drawing, for none is in sight.
 
 import { check } from './common.mjs';
-import { corner, on, post, ready, served, until } from './page.mjs';
+import { corner, hands, on, post, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -33,7 +33,7 @@ try {
     const part = JSON.parse(pad.book()).parts[0].meta.id;
     send({ do: 'row', id: 'array', sheet: pad.chrome().sheet, args: { part, columns: 4, rows: 1, spacing: [2000, 0] } });
   });
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   await until(tab, () => window.pad.solids.rows?.map((r) => r.places?.length ?? 0).join(), (t) => t === '4', 'in space: 3D shows four posts');
   await on(tab, () => window.pad.solids.keys.zoom_all());
 

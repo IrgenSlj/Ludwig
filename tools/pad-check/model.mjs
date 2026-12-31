@@ -2,7 +2,7 @@
 // apart, and its sketches have a list of their own, which Sketch shows first, as 3D does the layers.
 
 import { check } from './common.mjs';
-import { list, on, ready, served, until, wait } from './page.mjs';
+import { hands, list, on, ready, served, until, wait } from './page.mjs';
 
 const { url, browser, close } = await served();
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -91,7 +91,7 @@ try {
 
   // Each mode has the list it was left with: Sketch begins with the sketches, 3D with the layers.
   const shows = async (mode, want, what) => {
-    await on(tab, send, { do: 'mode', mode });
+    await hands(tab, mode);
     await until(tab, () => Boolean(window.pad.windows.worked), (drawn) => drawn === (mode !== '3d'), `the window follows to ${mode}`);
     await until(tab, sign, (s) => s === want, `${what}, in ${mode}`);
   };
@@ -100,9 +100,9 @@ try {
   await list(tab, 'drawings');
   await shows('design', 'drawings', 'the drawings are still there');
   await shows('3d', 'drawings', 'what a person took stays');
-  // From 3D a row shows its drawing, in 2D.
+  // From 3D a row shows its drawing, and the keys stay (V411).
   await on(tab, () => document.querySelector('#layers [data-sheet=sheet-1] .name').click());
-  await until(tab, () => [window.pad.pad.chrome().prefs.mode, window.pad.pad.chrome().sheet].join(), (s) => s === 'design,sheet-1', 'a press on a drawing goes to it from 3D');
+  await until(tab, () => [window.pad.pad.chrome().prefs.mode, window.pad.pad.chrome().sheet].join(), (s) => s === '3d,sheet-1', 'a press on a drawing goes to it from 3D');
   if (process.env.SHOT) {
     const { writeFileSync } = await import('node:fs');
     for (const id of ['sketches', 'drawings', 'layers']) {

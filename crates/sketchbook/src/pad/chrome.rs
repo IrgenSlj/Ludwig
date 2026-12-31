@@ -266,6 +266,8 @@ pub struct Chrome {
     pub zooming: bool,
     /// What the next thing clicked sets of the pen.
     pub likes: Option<Of>,
+    /// Whether 3D is the view in hand.
+    pub in_space: bool,
     /// Whether a click in a 3D view is a place for the command in hand; else it picks a solid.
     pub aims: bool,
     /// Which geometric reference the next place needs.
@@ -496,6 +498,7 @@ impl ToJson for Chrome {
             .field("presenting", &self.presenting)
             .field_if(self.zooming, "zooming", &true)
             .field_if(self.likes.is_some(), "likes", &self.likes)
+            .field_if(self.in_space, "in_space", &true)
             .field_if(self.aims, "aims", &true)
             .field_if(self.reference.is_some(), "reference", &self.reference)
             .field_if(self.begun, "begun", &true)
@@ -748,9 +751,10 @@ impl Pad {
             presenting: self.presenting,
             zooming: self.zoom_waiting(),
             likes: self.look_waits(),
+            in_space: self.in_space,
             aims: self.aims(),
             reference: self.tool.plane_pick().filter(|_| self.aims()).map(|pick| pick as u32),
-            begun: self.life.current() != ludwig_ops::REST && (self.tool.busy() || !self.tool.selection().is_empty()),
+            begun: self.begun(),
             picks: self.picks(),
             solids: self.lit_now(),
             windows: self.windows(),

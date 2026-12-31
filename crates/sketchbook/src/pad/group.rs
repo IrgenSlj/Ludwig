@@ -89,7 +89,7 @@ impl Pad {
         let Some(of) = [&s::GROUP, &s::UNGROUP, &s::TO_FRONT, &s::TO_BACK].iter().position(|r| *r == row) else {
             return true;
         };
-        if !self.profile().on_drawing() {
+        if self.in_space {
             return true;
         }
         let items = self.tool.selection();

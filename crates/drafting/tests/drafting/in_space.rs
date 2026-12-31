@@ -36,7 +36,7 @@ fn posts() -> Rig {
     let post = part(&r, "Post").id().0;
     call(&mut r, "array", &format!(r#"{{"part":"{post}","columns":4,"rows":1,"spacing":[1000,0]}}"#));
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
-    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    r.in_3d();
     r
 }
 
@@ -100,7 +100,7 @@ fn one_post_moves_where_the_view_says() {
 #[test]
 fn with_only_lines_picked_on_the_drawing_a_click_in_3d_says_which_solid() {
     let mut r = posts();
-    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    r.in_2d();
     run(&mut r, "select");
     r.pick(Point2::new(3050.0, 0.0));
     run(&mut r, "move");
@@ -288,7 +288,7 @@ fn a_drawing_says_nothing_of_a_height() {
     run(&mut r, "move");
     take(&mut r, 2);
     corner(&mut r, [5000.0, 0.0, 500.0]);
-    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    r.in_2d();
     run(&mut r, "move");
     pick(&mut r, 2);
     r.pick(Point2::new(5000.0, 5000.0));
@@ -361,7 +361,7 @@ fn p_brings_back_the_solids_of_the_command_before() {
 #[test]
 fn p_brings_back_the_lines_of_the_command_before() {
     let mut r = posts();
-    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    r.in_2d();
     run(&mut r, "select");
     r.pick(Point2::new(3050.0, 0.0));
     assert_eq!(r.pad.chrome().status.selected, 1);
@@ -537,7 +537,7 @@ fn l_is_the_locks_only_while_a_place_is_asked_for_and_the_hint_names_it() {
 fn on_a_drawing_l_holds_up_and_down_then_level() {
     for (times, to) in [(1, [0.0, 900.0]), (2, [700.0, 0.0]), (3, [700.0, 900.0])] {
         let mut r = posts();
-        r.cmd(r#"{"do":"mode","mode":"design"}"#);
+        r.in_2d();
         run(&mut r, "select");
         r.pick(Point2::new(3050.0, 0.0));
         run(&mut r, "move");
@@ -647,10 +647,10 @@ fn escape_ends_the_command_and_once_more_lets_the_solids_go() {
 #[test]
 fn a_tool_of_the_drawing_in_hand_leaves_the_solids_to_a_window() {
     let mut r = posts();
-    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    r.in_2d();
     r.cmd(r#"{"do":"pick","tool":"line"}"#);
-    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
-    assert_eq!(r.pad.chrome().current, "line");
+    r.in_3d();
+    assert_eq!(r.pad.chrome().current, "select");
     assert!(r.pad.chrome().windows);
     window(&mut r, &[1, 2], false);
     window(&mut r, &[3], true);
@@ -924,7 +924,7 @@ fn a_tool_taken_in_the_model_finds_a_drawing_where_a_page_is_open() {
     let mut r = posts();
     r.cmd(r#"{"do":"new_sheet","kind":"paper","name":"Page"}"#);
     let page = r.pad.active_sheet().clone();
-    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    r.in_3d();
     let parts = r.pad.book().parts.len();
     run(&mut r, "box");
     assert_ne!(*r.pad.active_sheet(), page);
@@ -934,7 +934,7 @@ fn a_tool_taken_in_the_model_finds_a_drawing_where_a_page_is_open() {
     assert_eq!(r.pad.book().parts.len(), parts + 1);
 
     r.cmd(&format!(r#"{{"do":"select","sheet":"{}"}}"#, page.0));
-    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    r.in_3d();
     run(&mut r, "move");
     take(&mut r, 2);
     corner(&mut r, [2000.0, 0.0, 0.0]);

@@ -2,7 +2,7 @@
 // it, and also after a part has changed or gone.
 
 import { check } from './common.mjs';
-import { on, ready, served, until } from './page.mjs';
+import { hands, on, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -71,7 +71,7 @@ try {
   await on(tab, call, 'extrude', { outline: await on(tab, last), depth: 2700, name: 'Pane' });
   await on(tab, call, 'describe', { part: await on(tab, () => JSON.parse(window.pad.pad.book()).parts.at(-1).meta.id), role: 'window', material: 'LW-GLASS' });
   await on(tab, call, 'bar', { radius: 60, name: 'Post', lines: Array.from({ length: 40 }, (_, i) => [[(i % 10) * 800, Math.floor(i / 10) * 1200, 0], [(i % 10) * 800, Math.floor(i / 10) * 1200, 2700]]) });
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   await until(tab, facts, (t) => t.includes('3 parts · all passed'), 'batch: the hall stands');
   for (const [style, picks] of [['paper'], ['see-through'], ['lines'], ['paper', true]]) {
     const got = await on(tab, compare, style, picks);

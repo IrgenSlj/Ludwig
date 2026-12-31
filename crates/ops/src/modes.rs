@@ -9,6 +9,8 @@
 //! Select, Draw (with Shapes beside it in Sketch), Transform, Edit, Tools, Annotate, More.
 //! Omit groups with nothing to show (V320, V347).
 //!
+//! A mode is keys and nothing else: which view is in hand, 3D or a drawing, the session knows apart from it (V411).
+//!
 //! A project stage, a studio role and a subscription are never drawing modes. Rank existing commands for
 //! frequent workflows here. The host checks access separately. See docs/COMMANDS.md.
 
@@ -22,7 +24,7 @@ pub enum Mode {
     Sketch,
     /// Exact 2D: drawing, modifying and transforming lines, annotating, issuing sheets.
     Design,
-    /// The parts as solids, with the whole window and no drawing in sight.
+    /// The parts as solids.
     Solid,
 }
 

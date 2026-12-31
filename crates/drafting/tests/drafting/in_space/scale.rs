@@ -95,9 +95,9 @@ fn only_the_one_that_was_picked_changes_when_c_says_so() {
 #[test]
 fn beside_one_of_the_posts_a_solid_that_stands_alone_changes_itself() {
     let mut r = posts();
-    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    r.in_2d();
     call(&mut r, "box", r#"{"corners":[[8000,0],[8100,200]],"height":300,"name":"Block"}"#);
-    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    r.in_3d();
     run(&mut r, "scale");
     pick(&mut r, 1);
     let block = part(&r, "Block").id().0;

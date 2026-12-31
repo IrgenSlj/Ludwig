@@ -124,10 +124,10 @@ fn where_two_outlines_run_together_the_second_pick_is_the_other_part() {
 fn a_part_is_picked_in_3d_and_the_tool_of_the_drawing_comes_back() {
     let (mut r, leaf, glass) = rig();
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
-    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    r.in_2d();
     r.cmd(r#"{"do":"pick","tool":"polyline"}"#);
     let part = |id: &PartId| format!(r#"{{"do":"part","part":"{}"}}"#, id.0);
-    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    r.in_3d();
     r.cmd(&part(&leaf));
     assert_eq!(with(&r), [], "a drawing's tool takes no part");
     r.cmd(r#"{"do":"pick","tool":"subtract"}"#);
@@ -138,6 +138,6 @@ fn a_part_is_picked_in_3d_and_the_tool_of_the_drawing_comes_back() {
     r.cmd(&part(&glass));
     assert_eq!(with(&r), [With { by: By::Cut, part: glass }], "{}", notice(&r));
     r.cmd(r#"{"do":"cancel"}"#);
-    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    r.in_2d();
     assert_eq!(r.pad.chrome().tool, "polyline");
 }

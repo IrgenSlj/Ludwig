@@ -50,7 +50,7 @@ export class SheetList {
 
   /** Whether 3D is in hand: no drawing is drawn on, and a press on one goes to it. */
   get solid() {
-    return this.state.prefs.mode === '3d';
+    return Boolean(this.state.in_space);
   }
 
   fill(anew = false) {
@@ -108,10 +108,12 @@ export class SheetList {
     return NEW.map(([text, sign, title, cmd]) => actions([{ text, icon: sign, title, run: () => this.make(cmd) }]));
   }
 
-  /** A new drawing is begun in 2D, whatever the mode. */
+  /** A new drawing is begun on a drawing, with the keys there are; those of Sketch have none for it. */
   make(cmd) {
     this.more.close();
-    if (this.state.prefs.mode !== 'design') this.send({ do: 'mode', mode: 'design' });
+    const sketching = this.state.prefs.mode === 'sketch';
+    if (sketching || this.solid) this.send({ do: 'in_view', space: false });
+    if (sketching) this.send({ do: 'mode', mode: 'design' });
     this.send(cmd);
   }
 

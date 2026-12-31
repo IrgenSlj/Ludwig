@@ -29,7 +29,7 @@ fn posts(times: u32) -> Rig {
         call(&mut r, "array", &format!(r#"{{"part":"{id}","columns":{times},"rows":1,"spacing":[1000,0]}}"#));
     }
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
-    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    r.in_3d();
     r
 }
 
@@ -140,7 +140,7 @@ fn a_copy_in_space_is_in_the_plan_and_one_that_goes_up_is_there_once() {
 fn posts_on_a_hidden_layer_are_in_neither() {
     let mut r = posts(3);
     let round = post(&r).def.outline.0.clone();
-    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    r.in_2d();
     call(&mut r, "layer", &format!(r#"{{"layer":"Posts","items":["{round}"]}}"#));
     let seen = |r: &Rig| {
         let book = r.pad.book();

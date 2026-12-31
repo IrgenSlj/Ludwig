@@ -30,6 +30,7 @@ fn a_solid_by_hand_by_call_and_from_the_formula() {
     assert!((surface - formula).abs() < 1e-3, "{surface}");
 
     act(&mut pad, r#"{"do":"program","program":"ludwig"}"#);
+    act(&mut pad, r#"{"do":"in_view","space":true}"#);
     act(&mut pad, r#"{"do":"mode","mode":"3d"}"#);
     act(&mut pad, r#"{"do":"run","id":"measure"}"#);
     act(&mut pad, r#"{"do":"cycle"}"#);
@@ -64,6 +65,7 @@ fn solids_picked_before_are_read_together() {
     let wall = wall(&mut pad);
     call(&mut pad, "array", &format!(r#"{{"part":"{wall}","columns":1,"rows":3,"spacing":[0,3000]}}"#));
     act(&mut pad, r#"{"do":"program","program":"ludwig"}"#);
+    act(&mut pad, r#"{"do":"in_view","space":true}"#);
     act(&mut pad, r#"{"do":"mode","mode":"3d"}"#);
     act(&mut pad, &format!(r#"{{"do":"part","part":"{wall}","place":0}}"#));
     act(&mut pad, &format!(r#"{{"do":"part","part":"{wall}","place":2,"more":true}}"#));

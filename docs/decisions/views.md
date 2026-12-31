@@ -258,19 +258,20 @@ The index is [DECISIONS.md](../DECISIONS.md).
   nothing to stand on); a view that holds the plane (two views of one section would be two sections).
 - **Would reverse:** a model whose cuts are too large to keep in the book.
 
-## The mode follows the view that is touched (V271, ON6, 2026-12-27)
+## A mode is keys alone, and the view in hand is a thing of its own (V411 to V413, 2026-12-31)
 
-- **Status:** decided by the owner; built 2026-12-27.
-- **Decision.** A mode is a set of keys, not a view. In a window of several views the mode is that of the one in hand: 3D, a sketch or a
-  drawing. Pressed on the switch, a mode goes to a view of its kind that is in sight, and the window stays. Only with none in sight
-  does the window become that mode's alone, as before.
-- **What was in hand stays as it lies.** A drawing left for 3D goes on a canvas of its own with the very view it had, and back the same
-  way (`pane_show`, then `pane_work`, which changes the two).
-- **What is begun goes on.** The pad says when the command in hand has something begun (`begun`: a first point, or what was selected),
-  or waits for a place (`aims`) or a solid (`picks`): a touch of 3D then turns the view, gives the place or picks, and the mode stays.
-  That holds for a turn of the view. A click into 3D goes over and gives up what was begun, unless the command took something from it: Line is in hand
-  from the start, so a click on the plan and one on the house left the keys of 2D (found by walking the test, 2026-12-27).
-  The other way, a command begun in 3D goes on in the drawing that is touched, and a line in another view of the same drawing.
-- **Rejected:** changing the mode at every touch (a line lost its first point when the model was turned to look at it), and a wheel that
-  takes a view in hand (one zooms beside what one draws).
-- **Would reverse:** keys of two views in sight at once.
+- **Status:** decided by the owner while testing; built 2026-12-31. It takes the place of "The mode follows the view that is touched".
+- **Decision.** The session knows two things apart: the mode, which is keys and nothing else, and which view is in hand, 3D or a drawing
+  (`Pad.in_space`, set by `in_view`). A view that is touched, opened or shown is in hand, and the keys stay. The switch, or a drawing
+  command typed in 3D, changes the keys, and no view and no camera moves.
+- **Why.** One works on lines and on solids at once, in 3D and beside it. While the mode stood for the view, each touch changed the keys and
+  each key of the switch the view, and forty places in the session asked the mode what was in sight.
+- **What asks which.** What can be picked, what a place means, zoom, the window of what fits: the view in hand. What a key or a typed word
+  starts, and what the rail shows: the mode.
+- **What is in hand stays there** between 2D and 3D: a command that is begun, one that waits for its things, and what is selected. A command that
+  waits for a place takes it from any view, so a line is drawn by clicks in 3D, on the drawing in hand.
+- **Sketch is the exception:** it is a flat sheet laid over a view, so its keys come with it and go with it, and the view from before is in hand again.
+- **A view keeps what it shows** while another is in hand: a drawing goes on a canvas of its own with the view it had (`pane_show`, `pane_work`).
+- **Rejected:** keys that follow the view (V271): the owner used it for four days and it was in the way.
+- **Not yet:** Extrude, Stair and the others that start from a line still bring the drawing in hand, until a line can be picked in 3D (step 2.22).
+- **Would reverse:** people who press 3D on the switch and look for the solids there.

@@ -191,7 +191,7 @@ export class Chrome {
     // The windows and the switch are dark on a dark sheet, light over 3D.
     const paper = s.sheets.find((sh) => sh.id === s.sheet)?.paper;
     document.body.style.setProperty('--sheet', s.stocks.find((st) => st.id === paper)?.tone ?? '');
-    document.body.dataset.ground = s.modes.some((m) => m.on && m.id === '3d') ? '' : paper ?? '';
+    document.body.dataset.ground = s.in_space ? '' : paper ?? '';
     this.values.render(s);
     this.besides();
     this.lists.render(s);

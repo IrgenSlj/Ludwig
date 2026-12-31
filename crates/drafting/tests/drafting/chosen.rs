@@ -38,7 +38,7 @@ fn rig() -> Rig {
     commit(&mut r, more.map(add).into());
     r.cmd(r#"{"do":"select","sheet":"frame"}"#);
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
-    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    r.in_2d();
     r.cmd(r#"{"do":"pick","tool":"select"}"#);
     r.cmd(r#"{"do":"run","id":"zoom_fit"}"#);
     r
@@ -261,7 +261,7 @@ fn in_space() -> Rig {
     r.pad.propose(ask).unwrap();
     let id = r.pad.proposal().unwrap().id.clone();
     r.pad.commit_proposal(r.pad.revision(), &id).unwrap();
-    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    r.in_3d();
     r
 }
 

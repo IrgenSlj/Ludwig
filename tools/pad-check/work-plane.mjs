@@ -2,7 +2,7 @@
 // drawing that was open stays as it was. Then Move drawing (1.7): the drawing itself goes to another height, with its post.
 
 import { check } from './common.mjs';
-import { drawn, on, post, ready, served, until } from './page.mjs';
+import { drawn, hands, on, post, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -55,7 +55,7 @@ try {
     return document.body.classList.contains('at-work') && plane?.name === 'Plane' ? plane.ways[plane.on].name : null;
   };
   const take = async (to, wants) => {
-    await on(tab, send, { do: 'mode', mode: '3d' });
+    await hands(tab, '3d');
     await until(tab, post, Boolean, 'work plane: 3D shows the post', 0);
     await until(tab, () => window.pad.solids.stale, (is) => !is, 'work plane: and has read the book');
     await tab.key('w');
@@ -101,7 +101,7 @@ try {
     const ground = sheets.find((s) => s.head.name === 'Ground floor').head.anchor.frame;
     return [ground, parts.find((p) => (p.def ?? p).name === 'Post')].map((at) => (at.origin ? at : (at.def ?? at).places[0]).origin[2]);
   };
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   await until(tab, post, Boolean, 'move drawing: 3D shows the post', 0);
   await tab.key('W', SHIFT);
   await until(tab, hint, (t) => t.startsWith('Pick how high Ground floor lies'), 'move drawing: Shift W asks how high');

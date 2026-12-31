@@ -2,7 +2,7 @@
 // views beside the one worked on, the double tap, the lines between them, and a reload.
 
 import { check } from './common.mjs';
-import { drawing, on, ready, served, until } from './page.mjs';
+import { drawing, hands, on, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -184,20 +184,19 @@ try {
   let all = await on(tab, parts);
   await twice(...(await on(tab, middle, '.view-key', 'Top')));
   await until(tab, parts, (p) => p === 'Top 0,0,1200,800', 'windows: two taps give 3D the whole window');
-  check((await on(tab, () => window.pad.pad.chrome().modes.find((m) => m.on).id)) === '3d', 'windows: with 3D alone the switch says 3D');
+  check((await on(tab, () => window.pad.pad.chrome().modes.find((m) => m.on).id)) === 'design', 'windows: and the keys stay with 3D alone (V411)');
   await twice(...(await on(tab, middle, '.view-key')));
   await until(tab, parts, (p) => p === all, 'windows: and two more bring the set-up back');
   await until(tab, () => window.pad.pad.chrome().modes.find((m) => m.on).id, (m) => m === 'design', 'windows: in 2D');
-  // The switch may rest by now, so its command is sent.
-  await on(tab, send, { do: 'mode', mode: '3d' });
-  await until(tab, parts, (p) => p === all.replace('*', ''), 'windows: the switch takes the 3D in sight in hand, and the views stay (V271)');
-  await on(tab, send, { do: 'mode', mode: 'design' });
+  await hands(tab, '3d');
+  await until(tab, parts, (p) => p === all.replace('*', ''), 'windows: 3D is in hand where it is in sight, and the views stay');
+  await hands(tab, 'design');
   await until(tab, parts, (p) => p === all, 'windows: and the drawing');
   await twice(...(await on(tab, middle, '.view-key', 'Frame')));
   await until(tab, parts, (p) => p === 'Frame* 0,0,1200,800', 'windows: two taps give the drawing the whole window');
-  await on(tab, send, { do: 'mode', mode: '3d' });
-  await until(tab, parts, (p) => p === 'Top 0,0,1200,800', 'windows: from one view the switch gives 3D the whole window, as it was last in hand');
-  await on(tab, send, { do: 'mode', mode: 'design' });
+  await hands(tab, '3d');
+  await until(tab, parts, (p) => p === 'Top 0,0,1200,800', 'windows: from one view 3D has the whole window, as it was last in hand');
+  await hands(tab, 'design');
   await until(tab, parts, (p) => p === 'Frame* 0,0,1200,800', 'windows: and the drawing');
   await twice(...(await on(tab, middle, '.view-key')));
   await until(tab, parts, (p) => p === all, 'windows: and the set-up is there still');
@@ -287,7 +286,7 @@ try {
   await until(tab, parts, (p) => p === 'Perspective 0,0,1200,800', 'windows: they come as the person goes along');
   // 3D put beside an empty page: a drawing of the model comes there, so that an outline becomes a solid at once (V390).
   await on(tab, () => window.pad.windows.shape('one'));
-  await on(tab, send, { do: 'mode', mode: 'design' });
+  await hands(tab, 'design');
   await on(tab, send, { do: 'new_sheet', kind: 'paper', name: 'Empty' });
   await until(tab, parts, (p) => p.startsWith('Empty* 0,0'), 'windows: an empty page alone');
   await on(tab, () => ((window.pad.windows.last = null), window.pad.windows.shape('beside'))); // no pair to come back to

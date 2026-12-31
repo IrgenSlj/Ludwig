@@ -241,32 +241,32 @@ fn a_part_is_made_in_2d_and_the_hand_is_told_where_it_shows() {
     let solids = |r: &Rig| r.pad.chrome().groups.iter().any(|g| g.id == "solids");
     assert!(!solids(&r), "the pad has no 3D to see a part in");
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
-    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    r.in_2d();
     let modes: Vec<_> = r.pad.chrome().modes.iter().map(|m| (m.id, m.name)).collect();
     assert_eq!(modes, [("sketch", "Sketch"), ("design", "2D"), ("3d", "3D")]);
     assert!(solids(&r));
     by_hand(&mut r, "90", p(1200.0, 700.0));
     assert_eq!(parts(&r).len(), 1);
     assert_eq!(notice(&r), "Part 1 is made: it shows in 3D");
-    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    r.in_3d();
     let c = r.pad.chrome();
     let groups: Vec<_> = c.groups.iter().map(|g| (g.id, g.on)).collect();
     assert_eq!(
         (groups, c.tool),
         (
             vec![
-                ("pick", false),
+                ("pick", true),
                 ("make", false),
                 ("stand", false),
                 ("shape", false),
                 ("view", false),
                 ("blocks", false)
             ],
-            "extrude"
+            "select"
         ),
-        "the tool stays in hand behind 3D, on no key"
+        "the tool gives way to the keys of 3D"
     );
-    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    r.in_2d();
     assert_eq!(r.pad.chrome().tool, "extrude");
 }
 
@@ -306,7 +306,7 @@ fn a_hole_where_another_part_stands_is_called_by_its_name() {
     let said = ask.summary("extrude", "frame");
     assert!(said.contains("with 1 hole") && said.contains("a hole where Column stands"), "{said}");
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
-    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    r.in_2d();
     by_hand(&mut r, "90", p(1200.0, 700.0));
     assert_eq!(notice(&r), "Part 2 is made, with a hole where Column stands: it shows in 3D");
 }

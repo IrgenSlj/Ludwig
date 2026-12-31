@@ -2,7 +2,7 @@
 // axis cuts both its sides.
 
 import { check } from './common.mjs';
-import { on, ready, served, until } from './page.mjs';
+import { hands, on, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -65,13 +65,13 @@ try {
     await until(tab, () => document.getElementById('toast').textContent, (t) => /Part \d is made/.test(t), 'revolve: the part is made');
   };
   await turn('');
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   // π (200² − 100²) × 50 mm³.
   const whole = await until(tab, facts, (t) => /0\.0047/.test(t), 'revolve: 3D measures the ring');
   check(/400 × 50 × 400 mm · 0\.00471\d* m³/.test(whole), `revolve: its size and volume: ${whole.slice(0, 200)}`);
   check(/The solid passed its checks/.test(whole), 'revolve: it passed its checks');
   if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}.3d.png`, Buffer.from(await tab.shot(), 'base64'));
-  await on(tab, send, { do: 'mode', mode: 'design' });
+  await hands(tab, 'design');
 
   await on(tab, send, { do: 'pick', tool: 'section' });
   for (const [says, ...at] of [['where the section line starts', 0, -100], ['where it ends', 0, 200], ['the side to look at', -150, 100]]) {
@@ -84,7 +84,7 @@ try {
   await on(tab, send, { do: 'undo' });
 
   await turn('180');
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   const half = await until(tab, facts, (t) => /0\.0023/.test(t), 'revolve: half a turn is half the ring');
   check(/400 × 50 × 200 mm/.test(half), `revolve: and half as high: ${half.slice(0, 200)}`);
 } finally {

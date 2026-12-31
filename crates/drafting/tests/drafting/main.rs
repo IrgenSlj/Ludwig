@@ -130,4 +130,5 @@ mod tools;
 mod transform;
 mod typed_places;
 mod typed_sizes;
+mod view_in_hand;
 mod zooming;

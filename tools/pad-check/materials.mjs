@@ -3,7 +3,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { check } from './common.mjs';
-import { on, ready, served, until, wait } from './page.mjs';
+import { hands, on, ready, served, until, wait } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -46,13 +46,13 @@ try {
   }, q);
   await on(tab, send, { do: 'mode', mode: 'sketch' });
   await until(tab, () => document.getElementById('materials-key').disabled, (is) => is, 'materials: a sketch has none, so its key is grey');
-  await on(tab, send, { do: 'mode', mode: 'design' });
+  await hands(tab, 'design');
   await on(tab, send, { do: 'new_figure', name: 'Room' });
   for (const [name, corners] of [['Block', [[0, 0], [3000, 3000]]], ['Post', [[9000, 0], [9300, 300]]]]) {
     await on(tab, call, 'rectangle', { corners });
     await on(tab, call, 'extrude', { outline: await on(tab, last), depth: 3000, holes: [], name });
   }
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   await until(tab, () => !window.pad.solids.stale && window.pad.solids.rows.filter((r) => r.places?.length).length, (n) => n === 2, 'materials: two solids stand in 3D');
   const parts = (await on(tab, book)).parts.map((p) => p.meta.id);
 

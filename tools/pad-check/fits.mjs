@@ -3,7 +3,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { check } from './common.mjs';
-import { on, ready, served, solid, until, wait } from './page.mjs';
+import { hands, on, ready, served, solid, until, wait } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -44,7 +44,7 @@ try {
   await tab.open(url());
   await ready(tab);
   await on(tab, send, { do: 'new_figure', name: 'Second floor' });
-  await on(tab, send, { do: 'mode', mode: 'design' });
+  await hands(tab, 'design');
   await on(tab, call, 'line', { refs: [[0, 0], [0, 2000]] });
   await on(tab, call, 'line', { refs: [[0, 2000], [3000, 2000]] });
   await on(tab, call, 'line', { refs: [[4000, 0], [4000, 2000]] });
@@ -148,13 +148,13 @@ try {
   // In 3D, over a solid.
   await on(tab, call, 'rectangle', { corners: [[0, 0], [2000, 2000]] });
   await on(tab, call, 'extrude', { outline: await on(tab, last), depth: 1000, holes: [], name: 'Block' });
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   const px = await until(tab, solid, Boolean, 'fits: a solid is in sight');
   await press([px[0] + 1, px[1] + 1], 'middle', 4);
   await until(tab, tiles, (t) => t.startsWith('box cylinder'), 'fits: the wheel in 3D brings the solids');
   await tab.key('Escape');
   await right(px);
-  await until(tab, reads, (t) => t?.startsWith('1 chosen') && t.includes('Delete'), 'fits: in 3D over a solid');
+  await until(tab, reads, (t) => t?.startsWith('1 chosen') && t.includes('Delete'), 'fits: in 3D on a chosen solid');
   await shot('SHOT3');
   await tab.key('Escape');
   await until(tab, reads, (t) => t === null, 'fits: Escape in 3D');
@@ -174,7 +174,7 @@ try {
   await until(tab, reads, (t) => t?.startsWith('1 chosen'), 'fits: two fingers on a solid');
   check(await on(tab, small), 'fits: small on a phone in 3D');
   await on(tab, send, { do: 'aside' });
-  await on(tab, send, { do: 'mode', mode: 'design' });
+  await hands(tab, 'design');
   await on(tab, send, { do: 'run', id: 'zoom_fit' });
   await wait(300);
   await two(await on(tab, place, [0, 1000]));

@@ -95,7 +95,7 @@ fn a_length_in_space_by_call_and_from_corner_to_corner_in_3d() {
     assert_eq!(told, [("length", real(7000.0)), ("x", real(2000.0)), ("y", real(3000.0)), ("z", real(6000.0))]);
 
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
-    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    r.in_3d();
     measuring(&mut r, 0);
     assert!(r.pad.chrome().aims);
     for [x, y, z] in [[0, 0, 0], [2000, 3000, 6000]] {

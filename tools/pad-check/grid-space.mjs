@@ -3,7 +3,7 @@
 
 import { seen, stood } from '../../apps/pad/gridspace.js';
 import { check } from './common.mjs';
-import { on, ready, served, until, wait } from './page.mjs';
+import { hands, on, ready, served, until, wait } from './page.mjs';
 
 const is = (what, got, want) => check(JSON.stringify(got) === JSON.stringify(want), `grid-space: ${what}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
 // An eye 10 over the ground and 10 before it, looking level along y: x to the right, z up, as deep as y is far.
@@ -36,7 +36,7 @@ try {
   await tab.size(1200, 800);
   await tab.open(url());
   await ready(tab);
-  await on(tab, send, { do: 'mode', mode: 'design' });
+  await hands(tab, 'design');
   await on(tab, call, 'grid', { steps_across: '7200 7200', steps_up: '8000', binds: 'all' });
   await on(tab, call, 'rectangle', { corners: [[7000, -200], [7400, 200]] });
   const outline = await on(tab, () => {
@@ -45,7 +45,7 @@ try {
   });
   await on(tab, call, 'extrude', { outline, depth: 3000, name: 'Post' });
   await on(tab, send, { do: 'pick', tool: 'select' });
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   await until(tab, () => window.pad.solids.rows?.length, (n) => n === 1, 'grid-space: 3D shows the post');
   await on(tab, () => window.pad.solids.closer(0.25)); // the post fills the view, the grid is larger
   await until(tab, names, (all) => all.map((n) => n.name).join() === '1,2,3,A,B', 'grid-space: every line has its name');

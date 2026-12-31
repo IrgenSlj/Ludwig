@@ -122,7 +122,7 @@ fn a_fit_fills_the_part_of_the_window_that_is_worked_in() {
 fn a_line_begun_goes_on_in_another_view_of_its_drawing() {
     let mut r = rig();
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
-    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    r.in_2d();
     r.cmd(r#"{"do":"pick","tool":"select"}"#);
     r.cmd(r#"{"do":"pick","tool":"line"}"#);
     let had = r.sheet().items.len();
@@ -144,17 +144,17 @@ fn a_command_begun_in_3d_goes_on_in_the_drawing_beside_it() {
     r.cmd(r#"{"do":"row","id":"extrude","sheet":"frame","args":{"outline":"outline","depth":10,"holes":[],"name":"Leaf"}}"#);
     let leaf = r.pad.book().parts.last().unwrap().meta.id.clone();
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
-    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    r.in_2d();
     r.cmd(r#"{"do":"pick","tool":"polyline"}"#);
     let mut beside = pane(&r, "frame");
     let there_and_back = |r: &mut Rig, beside: &mut Pane, tool: &str| {
         r.pad.work_in(beside);
-        r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+        r.in_3d();
         r.cmd(&format!(r#"{{"do":"pick","tool":"{tool}"}}"#));
         r.cmd(&format!(r#"{{"do":"part","part":"{}"}}"#, leaf));
         r.cmd(r#"{"do":"finish"}"#);
         r.pad.work_in(beside);
-        r.cmd(r#"{"do":"mode","mode":"design"}"#);
+        r.in_2d();
         r.pad.chrome()
     };
     // The solid goes where its outline goes.

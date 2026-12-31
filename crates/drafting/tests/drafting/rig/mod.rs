@@ -117,6 +117,18 @@ impl Rig {
         self.pad.command(json::from_str(text).unwrap()).unwrap();
     }
 
+    /// The keys of 3D, over a view of it.
+    pub fn in_3d(&mut self) {
+        self.cmd(r#"{"do":"in_view","space":true}"#);
+        self.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    }
+
+    /// The keys of 2D, over the drawing.
+    pub fn in_2d(&mut self) {
+        self.cmd(r#"{"do":"in_view","space":false}"#);
+        self.cmd(r#"{"do":"mode","mode":"design"}"#);
+    }
+
     pub fn sheet(&self) -> &Sheet {
         self.pad.book().sheet(self.pad.active_sheet()).unwrap()
     }

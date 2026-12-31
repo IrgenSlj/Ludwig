@@ -168,7 +168,7 @@ fn the_window_of_the_scenes_knows_a_walk_and_the_line_that_is_picked() {
     call(&mut r, &format!(r#"{{"kept":"Garden",{STAND}}}"#));
     call(&mut r, r#"{"kept":"Round","walk":{"through":["Garden","Street"],"pace":2}}"#);
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
-    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    r.in_2d();
     r.cmd(r#"{"do":"run","id":"view"}"#);
     let told = |r: &Rig| json::to_string(r.pad.chrome().scenes.as_ref().unwrap());
     let walk = r#"{"name":"Round","still":false,"walk":{"through":["Garden","Street"],"pace":2.0}}"#;
@@ -187,7 +187,7 @@ fn the_window_of_the_scenes_knows_a_walk_and_the_line_that_is_picked() {
 fn by_hand_a_view_is_kept_in_3d_and_undone() {
     let mut r = framed();
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
-    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    r.in_3d();
     let sheet = r.pad.active_sheet().0.clone();
     r.cmd(&format!(r#"{{"do":"row","id":"view","sheet":"{sheet}","args":{{"kept":"View 1",{STAND}}}}}"#));
     assert_eq!(names(&r), ["View 1"]);

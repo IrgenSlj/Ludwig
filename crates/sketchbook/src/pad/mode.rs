@@ -111,6 +111,11 @@ impl Pad {
         self.own_at.and_then(|i| self.own_modes.get(i))
     }
 
+    /// Whether the command in hand has something begun: a line its first point, or Move what was selected.
+    pub(super) fn begun(&self) -> bool {
+        self.life.current() != REST && (self.tool.busy() || !self.tool.selection().is_empty())
+    }
+
     /// The id of the mode it is in.
     pub(super) fn mode_id(&self) -> String {
         self.own_mode().map_or_else(|| self.mode.id().to_owned(), |o| format!("{OWN}{}", o.name))
@@ -224,7 +229,7 @@ impl Pad {
     /// The group of the mode that lists this entry.
     pub(super) fn group_of(&self, e: &'static Entry) -> Option<&'static Group> {
         // An entry that opens another mode stays at rest behind this one.
-        if self.profile().opens_drawing(e.cmd) {
+        if self.in_space && self.profile().opens_drawing(e.cmd) {
             return None;
         }
         let listed = |g: &&Group| g.rows.iter().any(|r| r.id == e.cmd.id);
@@ -268,10 +273,10 @@ impl Pad {
         if modes.len() < 2 { Vec::new() } else { modes }
     }
 
-    /// Takes a mode the program offers, if it is ready. It opens with the tool it was left with; at first the group that
-    /// draws gives its last used one, or in a mode of one's own that has none of it the first key that does. A mode without a
-    /// drawing leaves the tool and what it holds as they are, for the way back; and from there a command that waits for its things or
-    /// a place goes on, where the drawing has it too.
+    /// Takes a mode the program offers, if it is ready: other keys, over the views as they are (V411). A command that is begun goes on.
+    /// Else the mode opens with the tool it was left with; at first the group that draws gives its last used one, or in a mode of
+    /// one's own that has none of it the first key that does, and a mode that has no such group rests. A sketch alone is a sheet of
+    /// its own: it is drawn on flat, and the view from before is in hand again when it is left.
     pub(super) fn set_mode(&mut self, id: &str) -> Result<(), PadError> {
         let own = id.strip_prefix(OWN).and_then(|name| self.own_modes.iter().position(|o| o.name == name));
         let mode = own
@@ -285,25 +290,31 @@ impl Pad {
             return Ok(());
         }
         self.layer_ends();
-        let deep = !self.profile().on_drawing();
-        if !deep {
-            self.left[self.mode as usize] = Some(self.entry);
-        }
+        let was = self.mode;
+        self.left[was as usize] = Some(self.entry);
         (self.mode, self.own_at) = (mode, own);
         self.changed.chrome = true;
+        if mode == Mode::Sketch {
+            self.under_sketch = std::mem::take(&mut self.in_space);
+        } else if was == Mode::Sketch {
+            self.in_space |= std::mem::take(&mut self.under_sketch);
+        }
         if mode != Mode::Sketch {
             self.drops_the_sketch(None);
         }
         if mode == Mode::Design || (mode != Mode::Sketch && self.over_the_model()) {
             self.leaves_the_sketch();
         }
-        if !self.profile().on_drawing() {
-            return Ok(());
-        }
-        if deep && (self.gathering || self.aims()) && self.group_of(self.entry).is_some() {
+        // Between 2D and 3D what is begun, waits for its things or is selected is the hand's and no mode's.
+        if ![mode, was].contains(&Mode::Sketch)
+            && (self.gathering || self.tool.busy() || !self.tool.selection().is_empty())
+        {
             return Ok(());
         }
         let left = self.left[mode as usize].filter(|e| self.group_of(e).is_some());
+        if left.is_none() && self.profile().draws.is_none() {
+            return self.pick(REST.id);
+        }
         let draws = || self.rail().find(|g| self.profile().draws.is_some_and(|d| d.id == g.id));
         let any = || self.rail().find(|g| g.id != modes::SELECT.id);
         let next = left.or_else(|| draws().or_else(any).and_then(|g| self.last_in(g)));

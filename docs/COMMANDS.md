@@ -50,10 +50,12 @@ On a drawing, Select lists Group, Ungroup, Bring to front and Send to back only 
 selected (V189).
 
 In 3D, Draw offers Bar, Types, the simple shapes and the commands that start with a drawing. Extrude, Revolve, Sweep, Loft, Roof, Stair
-and Split open 2D for the picks. Split keeps a solid picked before the command and asks for the cutting line.
+and Split bring a drawing in hand for the picks. Split keeps a solid picked before the command and asks for the cutting line.
 Group and Ungroup under Select and the block commands under More also open 2D. They work on drawing
-items. The Group and Ungroup keyboard shortcuts stay on the drawing. A drawing tool waits behind 3D
-without lighting its key.
+items. The Group and Ungroup keyboard shortcuts stay on the drawing.
+
+A mode is keys and nothing else (V411): the switch moves no view, and a view that is touched leaves the keys. What is begun or selected
+stays in hand between 2D and 3D, and a command that waits for a place takes it from any view. Only a sketch brings its own keys.
 
 The corners are the same in all: left from the edge up zoom, layers, undo and redo; right the command line, AI, Assist, Scenes, Materials, Choose by and Properties. A key with nothing to do is grey, so none ever moves. Windows open at the right all stay open and share the height, each scrolling inside (V402). Each mode opens with the tool it was left with.
 

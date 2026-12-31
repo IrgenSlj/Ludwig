@@ -2,7 +2,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { check } from './common.mjs';
-import { on, ready, served, until, wait } from './page.mjs';
+import { hands, on, ready, served, until, wait } from './page.mjs';
 
 const [ALT, CTRL] = [1, 2];
 const { url, browser, close } = await served();
@@ -311,7 +311,7 @@ try {
   await tab.key('Escape');
 
   // In 3D the zoom is the view's own, which the page runs.
-  await on(tab, () => window.pad.send({ do: 'mode', mode: '3d' }));
+  await hands(tab, '3d');
   // Drawn once, that is: its first picture sets the view, so a zoom before it is lost.
   await until(tab, () => (window.pad.solids.stale ? 0 : (window.pad.solids.stands()?.height ?? 0)), (n) => n > 0, 'line: 3D is open');
   const before = await on(tab, () => window.pad.solids.stands().height);
@@ -328,7 +328,7 @@ try {
   const solids = () => JSON.parse(window.pad.pad.book()).parts?.length ?? 0;
   const wanted = () => window.pad.pad.chrome().talk.wants;
   for (const mode of ['3d', 'design']) {
-    await on(tab, (mode) => window.pad.send({ do: 'mode', mode }), mode);
+    await hands(tab, mode);
     const count = await on(tab, solids);
     await type('box');
     await tab.key('Enter');
@@ -345,7 +345,7 @@ try {
     await on(tab, () => window.pad.send({ do: 'undo' }));
   }
   // A page by its name; it opens, and the drawing with it.
-  await on(tab, () => window.pad.send({ do: 'mode', mode: 'design' }));
+  await hands(tab, 'design');
   await type('newsheet ');
   const named = () => { const c = window.pad.pad.chrome(); return c.sheets.find((s) => s.id === c.sheet).name; };
   await until(tab, named, (s) => /^Sheet \d+$/.test(s), 'line: New sheet makes one');
@@ -360,7 +360,7 @@ try {
   await until(tab, field, (s) => s === 'newsheet', 'line: and knows what was typed before, also from the sheet');
   await tab.key('Escape');
   const short = () => window.pad.pad.chrome().keys.filter((b) => b.chord.length === 1).length;
-  await on(tab, () => window.pad.send({ do: 'mode', mode: 'design' }));
+  await hands(tab, 'design');
   check((await on(tab, short)) === 0, 'line: while it is open no single letter is a key');
   await tab.click((k.left + k.right) / 2, (k.top + k.bottom) / 2);
   await until(tab, open, (s) => !s, 'line: its key closes it');
@@ -379,7 +379,7 @@ try {
   const [w, key, rail] = [await box('#line'), await box('#line-key'), await box('#foot')];
   check(w.right <= key.left && w.bottom === key.bottom && w.left === 10 && w.wide > 280 && (w.bottom - w.top > 44 || rail.bottom <= w.top), `line: it fits a phone: ${JSON.stringify([w, key, rail])}`);
   await shot('phone');
-  await on(tab, () => window.pad.send({ do: 'mode', mode: 'design' }));
+  await hands(tab, 'design');
   await on(tab, () => window.pad.send({ do: 'line', open: true }));
   await until(tab, open, (s) => s, 'line: 2D opens it on a phone');
   await on(tab, () => window.pad.send({ do: 'pick', tool: 'circle' }));

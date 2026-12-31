@@ -3,7 +3,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { check } from './common.mjs';
-import { on, ready, served, until, wait } from './page.mjs';
+import { hands, on, ready, served, until, wait } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -37,7 +37,7 @@ try {
   await tab.open(url());
   await ready(tab);
   await on(tab, send, { do: 'new_figure', name: 'Second floor' });
-  await on(tab, send, { do: 'mode', mode: 'design' });
+  await hands(tab, 'design');
   for (const y of [0, 500, 1000]) await on(tab, call, 'line', { refs: [[0, y], [3000, y]] });
   await on(tab, call, 'circle', { center: [1500, 2000], radius: 400 });
   const ids = await on(tab, () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Second floor').items.map((i) => i.id ?? i.meta.id));
@@ -180,7 +180,7 @@ try {
   check((await on(tab, chosen)) === 3 && (await on(tab, () => window.pad.pad.chrome().choose === undefined)), 'sift: the choice stays, and the pad knows it is shut');
 
   // In 3D with no solid picked it opens too, and the page goes on drawing (V385).
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   await on(tab, send, { do: 'run', id: 'choose' });
   await until(tab, () => document.getElementById('sift').checkVisibility(), Boolean, 'sift: it opens in 3D with nothing picked');
   await on(tab, send, { do: 'pick', tool: 'box' });

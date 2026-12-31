@@ -1,7 +1,7 @@
 // The building's grid (V228): laid once, it is on every plan and once in 3D, and its one layer hides it in both.
 
 import { check } from './common.mjs';
-import { grid as gridWindow, on, post, ready, served, until, wait } from './page.mjs';
+import { grid as gridWindow, hands, on, post, ready, served, until, wait } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -224,7 +224,7 @@ const two = async (tab) => {
 };
 
 const window_ = async (tab) => {
-  await on(tab, send, { do: 'mode', mode: 'design' });
+  await hands(tab, 'design');
   await on(tab, send, { do: 'pick', tool: 'select' });
   await on(tab, send, { do: 'home' });
   const at = await on(tab, () => {
@@ -289,7 +289,7 @@ const window_ = async (tab) => {
   await apart(tab, at);
   await two(tab);
   await on(tab, send, { do: 'cancel' });
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
 };
 
 try {
@@ -308,7 +308,7 @@ try {
   const runs = await pieces(tab);
   const mixed = runs.length > 4 && runs.every((l, i) => (l > 8) === (runs[0] > 8 === (i % 2 === 0)) && l > 0);
   check(mixed, `grid: its lines are dash and dot by turns: ${runs}`);
-  await on(tab, send, { do: 'mode', mode: '3d' });
+  await hands(tab, '3d');
   await until(tab, lines, (n) => n > 100, 'grid: 3D shows it');
   // Its keys stand beside it, and one changes what is laid.
   await on(tab, send, { do: 'run', id: 'grid' });
@@ -364,7 +364,7 @@ try {
   await window_(tab);
   await on(tab, call, 'layer', { layer: 'Grid', hidden: true });
   await until(tab, lines, (n) => n === 0, 'grid: its layer hides it in 3D');
-  await on(tab, send, { do: 'mode', mode: 'design' });
+  await hands(tab, 'design');
   // The two windows lie over the plan here: they go first.
   await on(tab, () => document.querySelectorAll('#grid.on [aria-label^=Close], #layers.on [aria-label^=Close]').forEach((b) => b.click()));
   await wait(300);

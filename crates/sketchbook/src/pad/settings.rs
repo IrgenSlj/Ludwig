@@ -77,7 +77,7 @@ impl Pad {
             let talk = Talk::new(wants);
             return if touch { talk.by_finger(false) } else { talk };
         }
-        let solids = !self.profile().on_drawing();
+        let solids = self.in_space;
         let own = || self.tool.talk(&Where { book: &self.book, sheet: &self.sheet, solids, nib: self.nib() });
         if !self.has_turn() {
             return Talk::new("");

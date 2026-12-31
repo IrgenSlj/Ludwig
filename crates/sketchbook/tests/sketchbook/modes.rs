@@ -141,10 +141,9 @@ fn ludwig_switches_between_sketch_2d_and_3d() {
     assert_eq!(c.current, "pencil");
     r.cmd(r#"{"do":"mode","mode":"design"}"#);
     assert_eq!(r.pad.chrome().group, Some("lines"), "no pencil off the rail in 2D");
-    let had = r.pad.chrome().current;
     r.cmd(r#"{"do":"mode","mode":"3d"}"#);
     let three = r.pad.chrome();
-    assert_eq!((three.groups.len(), three.current), (2, had), "Select and Match alone work without the drawing here");
+    assert_eq!((three.groups.len(), three.current), (2, "select"), "Select and Match alone are keys of 3D here");
     r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
     assert_eq!(r.pad.chrome().current, "pencil", "the pencil comes back to hand");
     assert!(!try_cmd(&mut r, r#"{"do":"program","program":"paint"}"#));
@@ -162,6 +161,7 @@ fn the_drawing_waits_behind_3d_as_it_was_left() {
     let (view, chrome) = (*r.pad.viewport(), r.pad.chrome());
     assert_eq!(chrome.status.selected, 1);
     assert!(chrome.keys.iter().any(|k| k.id == "delete"));
+    r.cmd(r#"{"do":"in_view","space":true}"#);
     r.cmd(r#"{"do":"mode","mode":"3d"}"#);
     let ids: Vec<_> = r.pad.chrome().keys.iter().map(|k| k.id).collect();
     for id in ["undo", "redo", "save", "open", "full_screen", "present", "zoom_in", "zoom_out", "zoom_fit", "select"] {

@@ -91,7 +91,7 @@ impl Pad {
         if !self.locks() {
             return self.refuse("L, H and V hold the next place of Move, Copy or Bar to one line".into());
         }
-        self.places.axis = next(self.places.axis, !self.profile().on_drawing());
+        self.places.axis = next(self.places.axis, self.in_space);
         self.changed.chrome = true;
     }
 
@@ -136,7 +136,7 @@ impl Pad {
         if !self.locks() {
             return talk;
         }
-        let axis = self.places.axis.map(|axis| axis.said(!self.profile().on_drawing()));
+        let axis = self.places.axis.map(|axis| axis.said(self.in_space));
         talk.begins_with(|wants| match axis {
             None => format!("{wants} · H level · V upright"),
             Some(axis) if self.base().is_some() => format!("Locked on {axis} · L the next way"),
@@ -156,14 +156,14 @@ impl Pad {
         self.locks()
             && self.places.along().is_some_and(|axis| {
                 let from_none = self.base().is_none() && !self.tool.selection().is_empty();
-                from_none || axis == Axis::Up && !self.profile().on_drawing() && self.base().is_some()
+                from_none || axis == Axis::Up && self.in_space && self.base().is_some()
             })
     }
 
     /// What is in hand goes `n` along the lock.
     pub(super) fn lift(&mut self, n: f64) -> String {
         let Some(axis) = self.places.along() else { return String::new() };
-        let up = axis == Axis::Up && !self.profile().on_drawing();
+        let up = axis == Axis::Up && self.in_space;
         let (base, level, down) = match self.base() {
             Some(base) => {
                 let level = self.places.level();
