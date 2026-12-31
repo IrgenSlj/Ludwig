@@ -89,11 +89,6 @@ try {
   await press(tab, '#views [aria-label=Light] button', 'Soft');
   const soft = [(await on(tab, line, at(1000))).light, (await on(tab, line, at(2700))).light];
   check(soft[0] === soft[1], `sunlight: soft light throws none: ${soft}`);
-  if (process.env.SHOTS) (await import('node:fs')).writeFileSync(`${process.env.SHOTS}/light-plan.png`, Buffer.from(await tab.shot(), 'base64'));
-  check(lit > 225 && dark < 0.75 * lit, `sunlight: the post throws its shadow on the slab: ${dark} beside ${lit}`);
-  await press(tab, '#views [aria-label=Light] button', 'Soft');
-  const soft = [(await on(tab, line, at(1000))).light, (await on(tab, line, at(2700))).light];
-  check(soft[0] === soft[1], `sunlight: soft light throws none: ${soft}`);
   // This window also lists the drawings: from 3D none of them is in hand, so none is chosen.
   const chosen = await on(tab, () => {
     [...document.querySelectorAll('#views [aria-label=Drawing] button')].find((b) => b.textContent.startsWith('Sections')).click();

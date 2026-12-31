@@ -257,7 +257,8 @@ export class ViewKeys {
     const kinds = KINDS.map(([kind, label]) => [label, [...standing(held, kind), ...held.filter((sh) => sh.seen === kind && !sh.stands)]]).filter(([, of]) => of.length);
     const shows = (sh) => this.away((at) => (sh.id ? windows.show(at, { sheet: sh.id }) : windows.showStanding(at, sh)));
     const live = DISPLAY.available();
-    const own = at.live ? 'Live' : kinds.find(([, of]) => of.some((sh) => sh.id === at.sheet))?.[0];
+    const here = (sh) => sh.id !== undefined && sh.id === at.sheet; // one that is not made yet has none
+    const own = at.live ? 'Live' : kinds.find(([, of]) => of.some(here))?.[0];
     const chosen = this.kind ?? own ?? kinds.find(([, of]) => of.length > 1)?.[0];
     const keys = kinds.map(([label, of]) => {
       const pick = of.length === 1 ? shows(of[0]) : () => ((this.kind = label), this.menu.again());
@@ -269,7 +270,7 @@ export class ViewKeys {
     const of = kinds.find(([label]) => label === chosen)?.[1] ?? [];
     const names = chosen === 'Live'
       ? [key('A tab or window of this computer', this.away((at) => windows.share(at)), { class: 'does' })]
-      : of.map((sh) => key(sh.name, shows(sh), { 'aria-pressed': String(at.sheet === sh.id), title: sh.name }));
+      : of.map((sh) => key(sh.name, shows(sh), { 'aria-pressed': String(here(sh)), title: sh.name }));
     const list = h('div', { role: 'group', 'aria-label': chosen, class: 'names' });
     list.append(...names);
     return [kinds.length ? row('Drawing', keys) : row('Drawing', [h('span', { class: 'none' }, 'No drawings yet.'), ...keys]), names.length ? list : null];
