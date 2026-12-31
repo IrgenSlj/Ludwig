@@ -71,10 +71,12 @@ pub struct Needs {
     /// It acts on the selection.
     pub selection: bool,
     pub seen: Seen,
+    /// Its places lie on the drawing in hand: in 3D too none of them has a height.
+    pub low: bool,
 }
 
 impl Needs {
-    pub const NONE: Needs = Needs { writable: false, scale: false, selection: false, seen: Seen::Anywhere };
+    pub const NONE: Needs = Needs { writable: false, scale: false, selection: false, seen: Seen::Anywhere, low: false };
     pub const WRITE: Needs = Needs { writable: true, ..Needs::NONE };
     pub const SCALE: Needs = Needs { scale: true, ..Needs::NONE };
     pub const SELECTION: Needs = Needs { writable: true, selection: true, ..Needs::NONE };
@@ -226,6 +228,11 @@ impl CommandSpec {
     /// It cannot be used in 3D, for this reason.
     pub const fn flat(self, why: &'static str) -> Self {
         Self { needs: Needs { seen: Seen::Flat(why), ..self.needs }, ..self }
+    }
+
+    /// None of its places has a height.
+    pub const fn low(self) -> Self {
+        Self { needs: Needs { low: true, ..self.needs }, ..self }
     }
 
     /// It is made on a floor plan, for this reason.

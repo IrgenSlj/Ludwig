@@ -77,13 +77,15 @@ pub static GROUP: C = C::new("group", "Group", F::Change, T::Change, L::Instant)
     .alias("GP")
     .keys(&[Key::primary("g").only(&[Mode::Sketch, Mode::Design])])
     .needs(Needs::SELECTION)
-    .words("together bind");
+    .words("together bind")
+    .low();
 /// Dissolves the groups of what is selected.
 pub static UNGROUP: C = C::new("ungroup", "Ungroup", F::Change, T::Change, L::Instant)
     .alias("UG")
     .keys(&[Key::primary_shift("g").only(&[Mode::Sketch, Mode::Design])])
     .needs(Needs::SELECTION)
-    .words("separate release");
+    .words("separate release")
+    .low();
 /// Lays what is selected above everything else on its sheet.
 pub static TO_FRONT: C = C::new("to_front", "Bring to front", F::Change, T::Change, L::Instant)
     .alias("BF")

@@ -202,11 +202,13 @@ fn the_view_moves_and_the_face_under_the_pointer_is_named() {
     // Straight down: the plan as it is drawn, the two frames side by side in the middle.
     host.turn(Move::of(0, -120.0, 1600.0, 0.0).unwrap());
     host.turn(Move::Fit);
-    let (mut left, right) = (pick(&host, 75.0, 300.0), pick(&host, 725.0, 300.0));
-    // The end with its opening is eight triangles of the mesh.
-    let [from, to] = ["from", "to"].map(|k| left[k].take().as_u64().unwrap());
-    assert_eq!(to - from, 8 * 3);
-    assert_eq!(left, json!({"part": "frame", "name": "Frame", "place": 0, "from": null, "to": null, "face": "top"}));
+    let (left, right) = (pick(&host, 75.0, 300.0), pick(&host, 725.0, 300.0));
+    // With the point of its top that the line of sight meets, and the way out of it there: what lies behind is hidden.
+    let [x, y, z] = [0, 1, 2].map(|i| left["at"][i].as_f64().unwrap());
+    assert!((x - 70.4).abs() < 0.1 && y == 725.0 && z == 90.0, "{x} {y} {z}");
+    assert_eq!(left["out"], json!([0.0, 0.0, 1.0]));
+    assert_eq!((&left["part"], &left["name"]), (&json!("frame"), &json!("Frame")));
+    assert_eq!((&left["place"], &left["face"]), (&json!(0), &json!("top")));
     assert_eq!(right["place"], 1);
     assert_eq!(pick(&host, 400.0, 5.0), Value::Null);
     // A window to the right takes the one that lies wholly in it, the same one to the left the other as well.
@@ -411,8 +413,8 @@ fn a_walk_is_told_and_gone() {
     host.turn(Move::of(6, 1.0, 0.0, 0.0).unwrap());
 }
 
-/// A circle is one curve of the drawing, though its side is made in halves: no line shows where they join, and a tap
-/// lights it whole.
+/// A circle is one curve of the drawing, though its side is made in halves: no line shows where they join, and a pick
+/// names it as one.
 #[test]
 fn a_round_opening_shows_as_one() {
     let (mut host, mut book) = opened();
@@ -429,7 +431,6 @@ fn a_round_opening_shows_as_one() {
     // The outline's four upright edges, and none of the circle's.
     let upright = lines.chunks(6).filter(|l| l[2] != l[5]).count();
     assert_eq!(upright, 4);
-    let round = lines.chunks(6).filter(|l| (l[0] - 600.0).hypot(l[1] - 700.0) < 401.0).count();
     // Seen at a slant from above, the far side of the opening.
     host.turn(Move::of(0, -75.0, 100.0, 0.0).unwrap());
     host.turn(Move::Fit);
@@ -441,10 +442,8 @@ fn a_round_opening_shows_as_one() {
     let picks: Vec<Value> =
         (0..80).flat_map(|x| (0..60).map(move |y| (10 * x, 10 * y))).filter_map(|(x, y)| side(x, y)).collect();
     assert!(!picks.is_empty() && arcs > 1);
-    // Two triangles for each piece of the circle; each piece is a line at the top and one at the foot.
-    let ends = |p: &Value| ["from", "to", "span"].map(|k| p[k].as_u64().unwrap());
-    let [from, to, _] = ends(&picks[0]);
-    assert!(picks.iter().all(|p| ends(p) == ends(&picks[0])) && to - from == 3 * round as u64, "{:?}", picks[0]);
+    let of = |p: &Value| p["span"].as_u64().unwrap();
+    assert!(picks.iter().all(|p| of(p) == of(&picks[0])), "{:?}", picks[0]);
 }
 
 #[test]

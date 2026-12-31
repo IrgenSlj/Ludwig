@@ -278,16 +278,19 @@ pub static FLOOR_PLAN: C =
 /// Makes a block of the selected items: a figure of its own, and a copy of it where they lay.
 pub static MAKE_BLOCK: C = on_selection("make_block", "Make block", "BL")
     .keys(&[Key::canvas_shift("b")])
-    .words("create symbol component family group furniture reuse");
+    .words("create symbol component family group furniture reuse")
+    .low();
 /// Places a copy of a block, which follows it.
 pub static PLACE_BLOCK: C = op("place_block", "Place block", F::Sketch, T::Draw, "PB")
     .keys(&[Key::canvas("b")])
-    .words("insert symbol component door window furniture tree");
+    .words("insert symbol component door window furniture tree")
+    .low();
 /// Turns a copy into items of the sheet's own.
-pub static TAKE_APART: C = op("take_apart", "Take apart", F::Change, T::Change, "TA").words("explode ungroup separate");
+pub static TAKE_APART: C =
+    op("take_apart", "Take apart", F::Change, T::Change, "TA").words("explode ungroup separate").low();
 /// Builds what was taken apart again from its pieces.
 pub static RESTORE: C =
-    on_selection("restore", "Restore", "RS").words("heal repair whole rebuild unexplode grid block");
+    on_selection("restore", "Restore", "RS").words("heal repair whole rebuild unexplode grid block").low();
 /// Names a length of the open block, so a copy can have another; what goes along is worked out from the drawing.
 pub static NAMED_VALUE: C = op("named_value", "Named value", F::Change, T::Change, "NV")
     .words("parameter width variable constraint parametric")
@@ -309,10 +312,12 @@ pub static ARRAY: C = on_selection("array", "Array", "AR")
 
 pub static EXTRUDE: C = op("extrude", "Extrude", F::Solid, T::Make, "EX")
     .keys(&[Key::canvas_shift("e")])
-    .words("wall slab column height 3d volume raise pull solid roof");
+    .words("wall slab column height 3d volume raise pull solid roof")
+    .low();
 pub static REVOLVE: C = op("revolve", "Revolve", F::Solid, T::Make, "REV")
     .keys(&[Key::canvas_shift("r")])
-    .words("lathe round turn dome ramp spring coil helix rail screw 3d solid");
+    .words("lathe round turn dome ramp spring coil helix rail screw 3d solid")
+    .low();
 /// Straight bars between points in space.
 pub static BAR: C = op("bar", "Bar", F::Solid, T::Make, "BA").words(
     "strut beam column rod pipe tube rail handrail banister bent truss lattice brace leaning slanted frame 3d solid",
@@ -335,19 +340,23 @@ pub static TYPES: C = op("types", "Types", F::Building, T::Make, "TY")
     .words("wall slab beam column roof finish building concrete");
 pub static STAIR: C = op("stair", "Stair", F::Solid, T::Make, "STA")
     .words("steps treads flight spiral staircase climb floor up 3d solid")
-    .on_a_plan("stands on a floor plan");
+    .on_a_plan("stands on a floor plan")
+    .low();
 /// Goes up from an outline to another one or a point, or with leaning sides.
 pub static LOFT: C = op("loft", "Loft", F::Solid, T::Make, "LO")
-    .words("taper lean pyramid frustum hopper roof blend point batter slope 3d solid");
+    .words("taper lean pyramid frustum hopper roof blend point batter slope 3d solid")
+    .low();
 /// Every side of an outline leans in by its slope until they meet; an upright one is a gable.
 pub static ROOF: C = op("roof", "Roof", F::Solid, T::Make, "RF")
-    .words("hip gable ridge valley eaves pitched pitch slope attic shed lean 3d solid");
+    .words("hip gable ridge valley eaves pitched pitch slope attic shed lean 3d solid")
+    .low();
 /// A flat pane by its corners in the model.
 pub static PANEL: C = op("panel", "Panel", F::Solid, T::Make, "PNL")
     .words("pane glass glazing sheet plate slope roof facet corners flat 3d solid");
 /// Carries an outline along a path.
 pub static SWEEP: C = op("sweep", "Sweep", F::Solid, T::Make, "SW")
-    .words("path follow along profile handrail rail gutter frame moulding skirting pipe extrude 3d solid");
+    .words("path follow along profile handrail rail gutter frame moulding skirting pipe extrude 3d solid")
+    .low();
 /// Hollows a part out to a wall, open at either end or closed.
 pub static SHELL: C = op("shell", "Shell", F::Solid, T::Make, "SH")
     .keys(&[Key::canvas("h").only(IN_3D)])
@@ -370,7 +379,7 @@ pub static INTERSECT: C = op("intersect", "Intersect", F::Solid, T::Make, "IN")
     .keys(&[Key::canvas("i").only(IN_3D)])
     .words("common overlap boolean 3d");
 /// Cuts a part in two along a line of its figure, each half a part of its own.
-pub static SPLIT: C = op("split", "Split", F::Solid, T::Make, "SP").words("divide halve cut slice 3d");
+pub static SPLIT: C = op("split", "Split", F::Solid, T::Make, "SP").words("divide halve cut slice 3d").low();
 /// Says what a part is called, what it is and what is known of it. By hand it is beside a part that is picked in 3D.
 pub static DESCRIBE: C = C::new("describe", "Describe", F::Solid, T::Change, L::Instant)
     .alias("DE")
