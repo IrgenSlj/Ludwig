@@ -183,9 +183,10 @@ fn agrees(
         let ways = [Join::Union, Join::Cut, Join::Common];
         let all = ways.map(|h| volume(join(&now, &tool, h)));
         for (e, h) in all.iter().zip(ways).filter_map(|(v, h)| Some((v.as_ref().err()?, h))) {
-            // By chance a rim may touch a side, or a corner lie on two parts a hair apart: then a tool a hair smaller or larger doesn't.
+            // By chance a rim may touch a side, a corner lie on two parts a hair apart, or an edge go through the one point where a ball
+            // stands on a block: then a tool a hair smaller or larger doesn't.
             let passes = |by: f64| volume(join(&now, &u.grown(by).body(place), h)).map_or_else(|e| may(&e), |_| true);
-            let near = touches(e) || matches!(e, Refusal::Unclear { .. });
+            let near = touches(e) || matches!(e, Refusal::Unclear { .. } | Refusal::Open { .. });
             let chance = || near && passes(1e-4) && passes(-1e-4);
             prop_assert!(may(e) || chance(), "{e}: {first:?} after {taken:?}, with {u:?}");
         }
