@@ -40,13 +40,13 @@ export class Sight {
     this.tell(v, at, touch, false, press);
   }
 
-  /** A finger let go there: the origin is taken at once, the destination waits for the confirm key. */
+  /** A finger let go there: a place or a height is taken at once, a destination waits for the confirm key. */
   lift(v, at) {
     cancelAnimationFrame(this.over);
     this.over = 0;
     const seen = this.tell(v, at, true, false);
     this.rests = seen;
-    if (seen && !this.marks.space?.run) return this.confirm();
+    if (seen && !this.marks.space?.waits) return this.confirm();
     this.show();
   }
 

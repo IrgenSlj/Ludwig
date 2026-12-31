@@ -35,5 +35,5 @@ pub(crate) fn up(from: Option<Upright>, high: Option<f64>, cx: &Cx) -> InSpace {
         let (((at, level), high), (_, frame)) = (from.zip(high)?, figure(cx).ok()?);
         Some([level, level + high].map(|high| stood(frame, at, high)))
     };
-    InSpace::along(run())
+    InSpace { rises: true, ..InSpace::along(run()) }
 }

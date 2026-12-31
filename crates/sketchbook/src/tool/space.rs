@@ -26,6 +26,8 @@ pub struct InSpace {
     pub run: Option<Edge>,
     /// Whether how long that is says how far the things go.
     pub measured: bool,
+    /// That it says how high something is: a finger that lifts has said it, where a destination waits for the confirm key.
+    pub rises: bool,
     /// What the place is held to: its name, a point of the line and its way.
     pub held: Option<(&'static str, Point3, Vec3)>,
 }
@@ -53,6 +55,7 @@ impl ToJson for InSpace {
         if let Some([from, to]) = self.run {
             o.field("run", &[from, to].map(point));
             o.field_if(self.measured, "far", &(to - from).length());
+            o.field_if(!self.rises, "waits", &true);
         }
         if let Some((by, at, way)) = self.held {
             o.field("by", &by).field("at", &point(at)).field("way", &[way.x, way.y, way.z]);
