@@ -76,6 +76,7 @@ export class Sight {
       if (this.solids.stale) return null;
       seen.reference = this.solids.json(x.solid_reference(...at, touch ? NEAR.touch : NEAR.other, this.reference));
     }
+    v.held ||= take || Boolean(grid);
     const lies = this.seeks && !grid && this.solids.lies(v, at);
     this.send({ do: 'sight', ...seen, ...lies, touch, take, ...(grid && { grid }) });
     this.show(this.solids.aims && seen.caught && !take ? seen : null);

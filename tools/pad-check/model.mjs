@@ -21,7 +21,7 @@ check(spans(above) === '-15,24 -15,24', `cross: dashes to one side, letters past
 check(spans(standing(seenBy([1, 0, 0], [0, 1, 0], 7), [800, 600], 0)) === spans(above), 'cross: as large at every zoom');
 const aslant = [[0.8, -0.6, 0], [0.3, 0.4, Math.sqrt(0.75)]];
 check(standing(seenBy(...aslant, 0.1), [800, 600], 0).length === 20 * STROKE, 'cross: aslant all three, X, Y and Z');
-check([-5, 5].every((deep) => standing(seenBy(...aslant, 0.1, deep), [800, 600], 0).every((n) => Math.abs(n) <= 1)), 'cross: before or behind all solids it is not cut off');
+check([-5, 5].every((deep) => standing(seenBy(...aslant, 0.1, deep), [800, 600], 0).every((n) => Math.abs(n) < 1)), 'cross: before or behind all solids it is not cut off');
 check(standing(seenBy(...aslant, 0.1, -5), [800, 600], 1) === null, 'cross: what a section cuts away has none');
 
 const { url, browser, close } = await served();

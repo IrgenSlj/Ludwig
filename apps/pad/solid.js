@@ -356,14 +356,16 @@ export class Solids {
   /** Has the module look from where the view says it does, at its size; a view already there keeps how it was moved. */
   stand(v) {
     if (!this.x) return;
-    if (v.by !== this.x) v.sized = v.stood = null; // a fresh module was told nothing yet
+    if (v.by !== this.x) v.sized = v.stood = null, v.held = false; // a fresh module was told nothing yet
     v.by = this.x;
     if (v.kept !== undefined && !this.names.includes(v.kept)) this.call(v, PERSPECTIVE);
     const [, , w, h] = v.box;
     if (v.sized !== `${w},${h}`) this.view(v, MOVE.RESIZE, w, h);
     v.sized = `${w},${h}`;
-    // Until there is a solid there is nothing to bring into sight: it is looked at again then.
-    const at = this.rows.some((r) => r.places?.length) && (v.kept ?? v.place);
+    // Until there is a solid there is nothing to bring into sight: it is looked at again then. A view that a hand is at work in stays,
+    // whether the first solid comes or the last one goes.
+    const there = this.rows.some((r) => r.places?.length);
+    const at = (v.held || !there) && (v.stood ?? null) !== null ? v.stood : there && (v.kept ?? v.place);
     const eye = at !== v.stood && v.kept !== undefined;
     if (v.kept !== undefined) v.scene = v.kept; // the one it came from, once it is moved
     if (eye) this.view(v, MOVE.KEPT, this.names.indexOf(v.kept));
@@ -437,6 +439,7 @@ export class Solids {
     delete v.scene;
     v[typeof at === 'string' ? 'kept' : 'place'] = at;
     v.cut = cut;
+    v.held = false;
     const seen = v.stood !== null && v.stood !== undefined && v.by === this.x; // else there is nothing to set out from
     v.stood = null;
     this.eye = v;
@@ -516,6 +519,7 @@ export class Solids {
     if (!this.x || !v) return;
     const whole = [MOVE.FIT, MOVE.PART, MOVE.TURN].includes(by[0]);
     const softly = whole || by[0] === MOVE.BACK;
+    v.held ||= by[0] !== MOVE.FIT;
     if (!softly || this.trips.rounds(v)) this.trips.stop(v);
     // One that stood a moment, or that a command leaves, is a view to come back to (`pad/been.rs`).
     const now = performance.now();

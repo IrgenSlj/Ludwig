@@ -11,6 +11,8 @@ const LETTER = 7;
 const WIDE = 1;
 /** An axis in 3D that shows shorter than this share of itself is seen from its end, and is left out. */
 const END_ON = 0.17;
+/** The edges of the depth that it stands in: right on them it would not be painted, as only what lies before the ground of the view is. */
+const DEEPEST = 1 - 1e-5;
 /** What is nearer to the eye than this is not seen (`w` of clip space). */
 const NEAR = 0.01;
 /** The strokes of each letter about its middle, px to the right and down. */
@@ -73,7 +75,7 @@ export function standing(m, [w, h], open) {
     const way = [(per(dx, x) * w) / 2, (-per(dy, y) * h) / 2];
     if (Math.hypot(...way) < END_ON) return;
     // Before or behind all of the solids it stays at the edge of their depth, so it is not cut off there.
-    const clip = ([x, y, n]) => [(2 * x) / w - 1, 1 - (2 * y) / h, Math.max(-1, Math.min(1, deep + per(dz, z) * n))];
+    const clip = ([x, y, n]) => [(2 * x) / w - 1, 1 - (2 * y) / h, Math.max(-DEEPEST, Math.min(DEEPEST, deep + per(dz, z) * n))];
     for (const [a, b] of strokes(name, zero, way)) {
       const half = WIDE / 2 / Math.hypot(b[0] - a[0], b[1] - a[1]);
       const [ax, ay] = [(a[1] - b[1]) * half, (b[0] - a[0]) * half];

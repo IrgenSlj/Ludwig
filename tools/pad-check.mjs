@@ -40,7 +40,7 @@ const PARTS = [
   'shapes', 'stretch', 'touch', 'label', 'title', 'import', 'mies', 'file', 'model', 'layers', 'prints', 'blocks', 'families',
   'present', 'start', 'windows', 'modes', 'still', 'combine', 'collage', 'press', 'laser', 'light', 'typewriter',
   'notes', 'colours', 'linetype', 'match', 'ask', 'about', 'props', 'sift', 'materials', 'assist', 'thin', 'standing', 'fits', 'looks', 'sunlight', 'finer', 'shine', 'batch', 'roof', 'camera', 'scenes', 'walks', 'clash', 'lost', 'grid', 'grid-names', 'grid-space', 'revolve', 'bar', 'finish', 'open', 'line', 'typed', 'at-pointer', 'strip', 'frames', 'shortcuts', 'wheel', 'live',
-  'move-solid', 'in-space', 'in-view', 'one-set', 'touch3d', 'measure', 'issue', 'work-plane', 'pointer', 'names', 'soft', 'picture', 'over3d', 'follows', 'dark', 'behind', 'scale-bar', 'mouse', 'rail', 'loads',
+  'move-solid', 'in-space', 'first-solid', 'in-view', 'one-set', 'touch3d', 'measure', 'issue', 'work-plane', 'pointer', 'names', 'soft', 'picture', 'over3d', 'follows', 'dark', 'behind', 'scale-bar', 'mouse', 'rail', 'loads',
 ];
 // Start the long house playback first. The house's opening, which is timed, and the large book in the database come alone at the end.
 const timings = {};
