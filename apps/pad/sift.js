@@ -23,7 +23,7 @@ export class Sift {
     document.body.append(this.key, el);
     this.frame = new PanelFrame(side, el, {
       id: 'choose', name: 'Choose by', sign: keyIcon('choose'), key: this.key, toggle: () => this.toggle(),
-      at: () => 6, // over the one of Properties
+      at: () => 5, // under the one of Properties (V402)
     });
     this.clear = h('button', { class: 'does', onclick: () => this.go({}) }, 'Clear');
     this.chosen = h('span', { class: 'f-about', role: 'status' });

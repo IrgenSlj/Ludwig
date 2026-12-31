@@ -1,6 +1,7 @@
 // The windows beside the keys (design system, `Panel`). At the bottom right the command line is lowest, then the AI window,
-// then Choose by, then the properties; at the bottom left the grid's stands over the layers'. One alone on its side stands
-// open; as soon as two are there both fold to a line, but one that is open stays so where another comes along with a choice.
+// then Assist, the scenes, the materials, Choose by and the properties; at the bottom left the grid's stands over the layers'.
+// One whose key is pressed at the right opens, and those that are open stay so and share the height (V402). At the left one alone
+// stands open, and two fold to a line. One that comes along with a choice is a line beside the one at work.
 // On a phone one is there at a time, whatever its side, and the others are keys. Which one the person keeps open, how large it
 // is and where they put it is kept by the browser.
 
@@ -70,7 +71,10 @@ export class Frames {
     if (comes && !still) this.touch(frame);
     const there = this.beside(frame.way);
     if (there.length === 1 && (there.length !== this.there[frame.way] || fresh)) there[0].stands = true;
-    if (there.length > 1 && comes && !still) for (const w of there) w.stands = false;
+    if (there.length > 1 && comes && !still) {
+      if (frame.way === 'right' && !this.phone) frame.stands = true;
+      else for (const w of there) w.stands = false;
+    }
     // Away from the others it stands as one alone, and so does one that was asked for in a window.
     if (comes && (frame.moved || !frame.key)) frame.stands = true;
     this.there[frame.way] = there.length;
@@ -137,6 +141,7 @@ export class Frames {
     const right = on('right');
     const left = on('left');
     if (!right.some((w) => w.open)) this.count = null;
+    const read = right.filter((w) => w.tight).flatMap((w) => [...w.body.querySelectorAll('.f-rows, .talk')].map((el) => [el, el.scrollTop]));
     for (const w of shown) {
       const wide = width(w.way === 'right' ? (this.count ?? right.length) : 1, w.wide, innerWidth, innerHeight, w.own);
       w.el.style.width = `${wide}px`;
@@ -148,6 +153,7 @@ export class Frames {
     const laid = stack(right.map((w) => ({ at: phone ? 0 : w.at(), tall: w.tall, open: w.open, used: w.used })), innerWidth, innerHeight);
     const edge = m.edge + m.row + m.key;
     right.forEach((w, i) => this.put(w, laid[i], { right: `${edge}px`, left: '' }));
+    for (const [el, top] of read) el.scrollTop = top; // measured at its full height, it would have lost its place
     const beside = asides(left.map((w) => ({ open: w.open, aside: w.aside, keyless: !w.key })));
     let next = 0;
     left.forEach((w, i) => {
@@ -189,7 +195,10 @@ export class Frames {
   }
 
   put(w, { below, tall }, sides) {
-    const open = tall > measures(innerWidth, innerHeight).row;
+    const { row } = measures(innerWidth, innerHeight);
+    const open = tall > row;
+    w.tight = open && tall < w.tall;
+    if (w.tight) Object.assign(w.body.style, { minHeight: '', maxHeight: `${tall - row}px` }); // its share: the rest is scrolled to
     const over = this.all.filter((o) => o.moved && o.used < w.used).length;
     Object.assign(w.el.style, { zIndex: String(3 + (w.moved ? over : 0)), height: `${tall}px`, bottom: `${below}px` }, sides);
     w.el.classList.toggle('open', open);
@@ -200,4 +209,4 @@ export class Frames {
   }
 }
 
-const ORDER = ['line', 'agent', 'choose', 'scenes', 'materials', 'properties', 'assist', 'layers', 'grid', 'scale'];
+const ORDER = ['line', 'agent', 'assist', 'scenes', 'materials', 'choose', 'properties', 'layers', 'grid', 'scale'];

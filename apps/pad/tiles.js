@@ -17,7 +17,7 @@ export const SLIM = 236;
 export const WIDE = 483;
 /** What is in a window stands in two columns from this width on, px. */
 export const TWO = 400;
-/** The least a window opens to, and what stays free above the highest one, px. */
+/** The least a window opens to, and is pressed together to; and what stays free above the highest one, px. */
 export const LEAST = 120;
 export const ABOVE = 64;
 
@@ -47,23 +47,29 @@ export function width(count, wide, across, height, own = 0) {
 /**
  * The windows from the lowest up, `{ at, tall, open, used }`: `at` counts the keys under its own, `tall` is how high it is
  * open, `used` says how lately it was. Answers how far each one's foot is from the bottom and how high it is. Where all that
- * are open have no room, the ones used longest ago are folded.
+ * are open have no room they share the height: none is higher than a share, and one that needs less leaves the rest to the
+ * others (V402). In a window so low that a share is under `LEAST`, the ones used longest ago are folded.
  */
 export function stack(all, across, height) {
   const m = measures(across, height);
-  const lay = (folded) => {
+  const lay = (folded, share) => {
     let top = 0;
     return all.map((w) => {
-      const tall = w.open && !folded.includes(w) ? Math.max(w.tall, m.row) : m.row;
+      const tall = w.open && !folded.includes(w) ? Math.max(Math.min(w.tall, share), m.row) : m.row;
       const below = Math.max(m.edge + w.at * (m.row + m.gap), top && top + m.gap);
       top = below + tall;
       return { below, tall };
     });
   };
+  const fit = (laid) => !laid.length || laid.at(-1).below + laid.at(-1).tall <= height - ABOVE;
   const open = all.filter((w) => w.open).sort((a, b) => a.used - b.used);
+  const most = Math.max(LEAST, ...open.map((w) => Math.ceil(w.tall)));
   for (let n = 0; ; n++) {
-    const laid = lay(open.slice(0, n));
-    const last = laid.at(-1);
-    if (!last || last.below + last.tall <= height - ABOVE || n >= open.length - 1) return laid;
+    const folded = open.slice(0, n);
+    for (let share = most; share >= LEAST; share--) {
+      const laid = lay(folded, share);
+      if (fit(laid)) return laid;
+    }
+    if (n >= open.length - 1) return lay(folded, LEAST);
   }
 }

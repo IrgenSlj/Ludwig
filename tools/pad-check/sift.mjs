@@ -46,10 +46,10 @@ try {
   await on(tab, send, { do: 'pick', tool: 'select' });
   await on(tab, send, { do: 'run', id: 'zoom_fit' });
 
-  // Its key stands in the corner whatever is in hand, over the one of Properties, and its window comes beside them.
+  // Its key stands in the corner whatever is in hand, under the one of Properties (V402), and its window comes beside them.
   await on(tab, send, { do: 'pick', tool: 'line' });
-  const [over, at, under] = [await on(tab, box, '#choose-key'), await on(tab, box, '#props-key'), await on(tab, box, '#ai-key')];
-  check(over.bottom < at.top && at.bottom < under.top && over.left === at.left && under.left === at.left, `sift: its key is over the one of Properties: ${JSON.stringify([over, at, under])}`);
+  const [over, at, under] = [await on(tab, box, '#props-key'), await on(tab, box, '#choose-key'), await on(tab, box, '#ai-key')];
+  check(over.bottom < at.top && at.bottom < under.top && over.left === at.left && under.left === at.left, `sift: its key is under the one of Properties: ${JSON.stringify([over, at, under])}`);
   await on(tab, send, { do: 'pick', tool: 'select' });
   await on(tab, send, { do: 'run', id: 'properties' }); // nothing is chosen: it waits
   await tab.click(...(await middle('#choose-key')));

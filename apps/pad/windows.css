@@ -64,10 +64,10 @@ body.presenting #play{display:none}
 /* The keys at the bottom right, one over the other, and the windows beside them (panelframe.js, frames.js says where). */
 :is(#line-key,#ai-key,#choose-key,#scenes-key,#materials-key,#props-key,#assist-key){--key-small:var(--window-row);--n:0;position:fixed;right:var(--window-edge);bottom:calc(var(--window-edge) + var(--n)*(var(--window-row) + var(--window-gap)));z-index:2}
 #ai-key{--n:1}
-#choose-key{--n:6}
+#choose-key{--n:5}
 #scenes-key{--n:3}
 #materials-key{--n:4}
-#props-key{--n:5}
+#props-key{--n:6}
 #assist-key{--n:2}
 #assist .snaps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
 #assist .snaps button{display:flex;align-items:center;gap:4px;padding:3px 1px;font-size:11px}

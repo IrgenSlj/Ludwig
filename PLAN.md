@@ -53,9 +53,6 @@ Code: `plane/src/snap.rs`, `sketchbook` (tool, instrument, pad), `apps/pad`. Che
 
 | Step | Work | Done when |
 |---|---|---|
-| 2.15 | Windows open at the right share the height: all stay open, each as high as its share, and scroll inside (V402). The key Choose by stands under Properties | Three open windows, none folded, none over another |
-| 2.16 | The window at the pointer holds one's own favourites, and while a command runs it shows the snaps in place of commands (V402). First a look at how others do it, as a note in the lab | A command is put in and taken out by hand; a snap chosen there holds for the next pick |
-| 2.17 | Match on a solid gives its material too. Restore a grid takes lines that never were one, where they are evenly laid (V402) | By hand and in one call; what is guessed is said before it is made |
 | 2.3 | Choose by, one window and one key: take out, like this one, several values, bigger or smaller (V286) | Each by hand and in one call |
 | 2.4 | A line goes on round an instrument's corner: after about 10 px along the next edge, 14 for a finger, and nearer to it; never through a lens (V280) | Round a set square: three sharp corners, one undo |
 | 2.5 | No colour, for a hatch's ground. Line types of one's own: lengths of line, gap and dot, each as strong as one likes (V281, V282) | The same on the page and in a DXF; a line type made on a phone in ten taps |
