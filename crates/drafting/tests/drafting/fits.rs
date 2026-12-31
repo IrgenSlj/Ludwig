@@ -235,3 +235,82 @@ fn with_nothing_chosen_the_right_button_brings_the_same_as_the_wheel() {
     let on = click(&mut r, A).expect("the keys that fit");
     assert_eq!((on.chosen, on.usual.len(), on.latest.len()), (1, 0, 0));
 }
+
+/// The window is the person's own in each mode, and comes back with the settings (2.16, V402).
+#[test]
+fn the_window_has_the_commands_that_were_put_in_it() {
+    fn usual(r: &mut Rig) -> Vec<&'static str> {
+        r.cmd(r#"{"do":"aside","at":[300,200],"wheel":true}"#);
+        let shown = r.pad.chrome().fits.expect("the wheel opens it");
+        shown.usual.iter().map(|e| e.id).collect()
+    }
+    let mut r = rig();
+    let before = usual(&mut r);
+    r.cmd(r#"{"do":"own_key","id":"rectangle","on":false}"#);
+    r.cmd(r#"{"do":"own_key","id":"hatch"}"#);
+    let mine: Vec<_> = before.iter().copied().filter(|id| *id != "rectangle").chain(["hatch"]).collect();
+    assert!(r.pad.chrome().fits.is_some(), "it stays open while it is changed");
+    assert_eq!(usual(&mut r), mine);
+    let add = |r: &mut Rig, id: &str| {
+        let text = format!(r#"{{"do":"own_key","id":"{id}"}}"#);
+        r.pad.command(ludwig_book::json::from_str(&text).unwrap())
+    };
+    assert!(add(&mut r, "offset").is_ok() && add(&mut r, "no_such").is_err());
+    assert_eq!(usual(&mut r), mine, "one that is there stays where it is, and what is refused changes nothing");
+    let prefs = ludwig_book::json::to_string(&r.pad.chrome().prefs);
+    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    assert!(usual(&mut r).starts_with(&["box", "cylinder"]), "another mode keeps its own");
+    let mut again = rig();
+    again.cmd(&format!(r#"{{"do":"prefs","prefs":{prefs}}}"#));
+    again.cmd(r#"{"do":"mode","mode":"design"}"#);
+    assert_eq!(usual(&mut again), mine);
+    let more: Vec<_> = ludwig_ops::table::all().filter(|c| !mine.contains(&c.id)).collect();
+    let took = more.iter().filter(|c| add(&mut again, c.id).is_ok()).count();
+    assert!(took == 12 && more.len() > 12, "36 are the most: {took} of {}", more.len());
+    again.cmd(r#"{"do":"own_key"}"#);
+    assert_eq!(usual(&mut again), before);
+}
+
+/// While a tool looks for a place the window has the snaps; one of them holds for that place and no longer (2.16, V402).
+#[test]
+fn a_snap_from_the_window_holds_for_one_place() {
+    let mut r = rig();
+    let assist = r.pad.chrome().assist.now;
+    r.cmd(r#"{"do":"pick","tool":"line"}"#);
+    r.hover(p(BESIDE.0, BESIDE.1));
+    r.cmd(r#"{"do":"aside","at":[300,200],"wheel":true}"#);
+    let shown = r.pad.chrome().fits.expect("the wheel opens it");
+    assert_eq!((shown.snaps.len(), shown.usual.len()), (9, 0));
+    r.cmd(r#"{"do":"once","kind":"middle"}"#);
+    assert!(r.pad.chrome().fits.is_none(), "chosen, it goes");
+    assert!(r.pad.chrome().talk.wants.contains("Middle"));
+    // By an end of a there is no middle: the press takes nothing, and the snap still waits.
+    r.pick(p(0.0, 0.0));
+    assert!(r.pad.chrome().notice.is_some_and(|n| n.text.contains("Middle")));
+    r.pick(p(0.0, 250.0));
+    assert!(!r.pad.chrome().talk.wants.contains("Middle"), "one place, and it is over");
+    r.pick(p(600.0, 500.0));
+    r.cmd(r#"{"do":"finish"}"#);
+    let line = r.drawn().pop().expect("a line");
+    let drawn = crate::rig::path(&line);
+    assert_eq!((drawn.start(), drawn.end()), (p(0.0, 250.0), p(600.0, 500.0)));
+    assert_eq!(r.pad.chrome().assist.now, assist, "what is on in Assist stays");
+}
+
+/// None is no snap at all, for one place; Escape lets a snap go before the tool.
+#[test]
+fn a_place_can_be_taken_beside_an_end_with_no_snap() {
+    let mut r = rig();
+    r.cmd(r#"{"do":"pick","tool":"line"}"#);
+    r.cmd(r#"{"do":"once","kind":"none"}"#);
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert_eq!(r.pad.chrome().current, "line", "Escape lets go of the snap alone");
+    r.pick(p(0.0, 0.0));
+    r.cmd(r#"{"do":"once","kind":"none"}"#);
+    r.pick(p(600.0, 500.0));
+    r.cmd(r#"{"do":"finish"}"#);
+    let line = r.drawn().pop().expect("a line");
+    let drawn = crate::rig::path(&line);
+    assert_eq!(drawn.start(), p(0.0, 0.0), "drawn to the end of a");
+    assert_ne!(drawn.end(), p(600.0, 500.0), "where the pointer was, two px off the end of b");
+}

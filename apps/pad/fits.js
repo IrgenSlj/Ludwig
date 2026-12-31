@@ -1,7 +1,10 @@
 // The keys that fit what is chosen (T7, V246): a quick click of the right button at rest, or two fingers tapped, opens them where
 // it happened, the last command on top. The wheel clicked opens the same with the usual commands of the mode as pictures and the latest
-// ones as rows (V393). The pad says which (crates/sketchbook/src/pad/fitting.rs); this file paints them.
+// ones as rows (V393). By Change they are the person's own: a picture pressed goes out, a row pressed comes in. While a tool looks for
+// a place it has the snaps for that one place instead (V402). The pad says which (crates/sketchbook/src/pad/fitting.rs, own_keys.rs);
+// this file paints them.
 
+import { sign } from './assist.js';
 import { h, esc, letters } from './dom.js';
 import { icon } from './icons.js';
 import { QUICK, TAP } from './pointer3d.js';
@@ -18,6 +21,8 @@ const WORDS = { put_on_layer: 'Put on', work_on_layer: 'Work on', hide_layer: 'H
 const tile = (e, run) =>
   h('button', { class: WORDS[e.id] ? 'tile word' : 'tile', 'data-run': e.id, title: e.by ? `${e.name} (${e.by})` : e.name, 'aria-label': e.name, onclick: run }, WORDS[e.id] ?? icon(e.id, 24));
 
+const snap = (id, name, inside, run) => h('button', { class: 'tile snap', 'data-snap': id, title: `${name}, for the next place`, onclick: run }, `${inside}<span>${esc(name)}</span>`);
+
 /** Tells of the wheel clicked on `el`: let go where it was pressed, at once, and not twice. `tell` has the event. */
 export function wheelClicks(el, tell) {
   let from = null;
@@ -33,7 +38,7 @@ export class Fits extends Popup {
   /** `act(id)` starts a command; `zero()` is where the pad's own px begin on the page. */
   constructor(send, act, zero) {
     super('fits', 'What fits what is chosen');
-    Object.assign(this, { send, act, zero });
+    Object.assign(this, { send, act, zero, changing: false });
     this.el.addEventListener('keydown', (e) => {
       const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
       if (!step) return;
@@ -62,24 +67,42 @@ export class Fits extends Popup {
     if (now === this.shown) return;
     this.shown = now;
     this.gone();
-    if (!now) return;
-    const { at, chosen, again, keys, usual, latest } = s.fits;
+    if (!now) return void (this.changing = false);
+    const { at, chosen, again, keys, usual, latest, own, snaps } = s.fits;
+    const whole = usual.length > 0 || own;
     const zero = this.zero();
     const [x, y] = [zero.left + at[0], zero.top + at[1]];
-    this.title = () => (chosen ? `${chosen} chosen` : 'Nothing chosen');
-    const tiles = h('div', { class: 'tiles', role: 'group', 'aria-label': 'Usual commands' });
-    const all = usual.map((k) => tile(k, () => (this.close(), this.act(k.id))));
+    const changing = this.changing && whole;
+    this.title = () => (snaps ? 'Snap for the next place' : changing ? 'Press to take out or put in' : chosen ? `${chosen} chosen` : 'Nothing chosen');
+    const tiles = h('div', { class: 'tiles', role: 'group', 'aria-label': snaps ? 'Snaps' : 'Usual commands' });
+    // Pressed, a command starts; while the window is changed it goes out of it, or comes in.
+    const does = (id, on) => () => (changing ? this.send({ do: 'own_key', id, on }) : (this.close(), this.act(id)));
+    const all = usual.map((k) => tile(k, does(k.id, false)));
     const words = all.findIndex((t) => t.classList.contains('word'));
     if (words >= 0) all.splice(words, 0, h('span', { class: 'of' }, 'Layers'));
     tiles.append(...all);
+    const once = (kind) => () => this.send({ do: 'once', kind });
+    if (snaps) tiles.append(...snaps.map((k) => snap(k.id, k.name, sign(k.lines), once(k.id))), snap('none', 'None', '', once('none')));
+    const has = (id) => usual.some((k) => k.id === id);
+    const change = () => {
+      this.changing = !this.changing;
+      this.shown = null;
+      this.render(s);
+    };
+    const foot = h('div', { class: 'own' });
+    foot.append(h('button', { 'data-own': 'change', 'aria-pressed': String(changing), onclick: change }, changing ? 'Done' : 'Change'));
+    if (changing && own) foot.append(h('button', { 'data-own': 'usual', onclick: () => this.send({ do: 'own_key' }) }, 'Usual ones'));
     this.rows = () => [
-      usual.length > 0 && tiles,
-      again && row(again, true, () => (this.close(), this.send({ do: 'again' }))),
-      ...[...keys, ...latest].map((k) => row(k, false, () => (this.close(), this.act(k.id)))),
+      (usual.length > 0 || snaps) && tiles,
+      ...(snaps ? [] : changing
+        ? [again, ...latest].filter((k) => k && !has(k.id)).map((k) => row(k, false, does(k.id, true)))
+        : [again && row(again, true, () => (this.close(), this.send({ do: 'again' }))), ...[...keys, ...latest].map((k) => row(k, false, does(k.id)))]),
+      whole && foot,
     ];
     this.at = { left: x + 4, right: x - 4, top: y - 8 };
     this.el.classList.add('on');
-    this.el.classList.toggle('wide', usual.length > 0);
+    this.el.classList.toggle('wide', whole || Boolean(snaps));
+    this.el.classList.toggle('changing', changing);
     this.held = false;
     super.fill();
     this.body.querySelector('.fit')?.focus({ preventScroll: true, focusVisible: false });
@@ -97,6 +120,7 @@ export class Fits extends Popup {
   /** Closed here, the pad is told; what is chosen stays. */
   close() {
     const was = this.gone();
+    this.changing = false;
     if (was) this.send({ do: 'aside' });
     return was;
   }

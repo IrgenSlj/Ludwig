@@ -65,6 +65,7 @@ pub struct Aim {
     pub exact: bool,
     first: Cell<Option<Sight>>,
     last: Cell<Option<Sight>>,
+    drawn: Cell<bool>,
 }
 
 impl Aim {
@@ -85,6 +86,15 @@ impl Aim {
             self.first.set(sight);
         }
         self.last.set(sight);
+    }
+
+    /// Whether something near drew that place to it.
+    pub fn draws(&self, drawn: bool) {
+        self.drawn.set(drawn);
+    }
+
+    pub(crate) fn drawn(&self) -> bool {
+        self.drawn.get()
     }
 
     /// Where the pointer is, as the tool saw it last.

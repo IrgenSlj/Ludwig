@@ -8,6 +8,7 @@ use super::agent::AiKept;
 use super::display::Stored;
 use super::line::LineKept;
 use super::mode::OwnMode;
+use super::own_keys::OwnKeys;
 use super::paper::{Cut, cut};
 use super::{Kept, Pad};
 use crate::instrument::{Desk, DeskRecord};
@@ -35,6 +36,8 @@ pub struct Prefs {
     pub mode: Option<String>,
     /// The modes the person made.
     pub own_modes: Vec<OwnMode>,
+    /// What the window at the pointer has, by mode, where the person changed it.
+    pub own_keys: Vec<OwnKeys>,
     pub style: Style,
     pub lift: LiftOn,
     /// The longest gap from a release to the next press of a double tap, ms.
@@ -118,6 +121,7 @@ impl Default for Prefs {
             last: Vec::new(),
             mode: None,
             own_modes: Vec::new(),
+            own_keys: Vec::new(),
             style: first.preset(Style::default()),
             lift: LiftOn::default(),
             tap_gap_ms: TAP_GAP_MS,
@@ -163,6 +167,7 @@ impl Pad {
             last: self.last.iter().map(|(g, id)| format!("{g}/{id}")).collect(),
             mode: Some(self.mode_id()),
             own_modes: self.own_modes.clone(),
+            own_keys: self.own_keys.clone(),
             style: self.style,
             lift: self.lift,
             tap_gap_ms: self.recognizer.gap_ms,
@@ -188,6 +193,7 @@ impl Pad {
     pub(super) fn take_prefs(&mut self, p: Prefs) {
         self.settings = p.settings;
         self.set_own_modes(p.own_modes);
+        self.own_keys = p.own_keys;
         if let Some(mode) = &p.mode {
             let _ = self.set_mode(mode);
         }
@@ -304,6 +310,7 @@ impl ToJson for Prefs {
             .field("last", &self.last)
             .field("mode", &self.mode)
             .field_if(!self.own_modes.is_empty(), "own_modes", &self.own_modes)
+            .field_if(!self.own_keys.is_empty(), "own_keys", &self.own_keys)
             .field("style", &self.style)
             .field("lift", &self.lift)
             .field("tap_gap_ms", &self.tap_gap_ms)
@@ -333,6 +340,7 @@ impl FromJson for Prefs {
             last: f.or("last", d.last)?,
             mode: f.opt("mode")?,
             own_modes: f.or("own_modes", d.own_modes)?,
+            own_keys: f.or("own_keys", d.own_keys)?,
             style: f.or("style", d.style)?,
             lift: f.or("lift", d.lift)?,
             tap_gap_ms: f.or("tap_gap_ms", d.tap_gap_ms)?,

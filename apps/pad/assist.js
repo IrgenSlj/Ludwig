@@ -11,7 +11,7 @@ const TITLE = 'Assist: ortho, angle steps and snap (Ctrl 4)';
 const SIGN = 7; // px from the middle of a kind's sign to its side
 
 /** A kind's sign as it shows at the point. */
-const sign = (lines) => `<svg width="18" height="18" viewBox="-9 -9 18 18" aria-hidden="true"><path d="${lines.map(([a, b]) => [a, b].map(([x, y], i) => `${'ML'[i]}${(x * SIGN).toFixed(2)} ${(-y * SIGN).toFixed(2)}`).join('')).join('')}"/></svg>`;
+export const sign = (lines) => `<svg width="18" height="18" viewBox="-9 -9 18 18" aria-hidden="true"><path d="${lines.map(([a, b]) => [a, b].map(([x, y], i) => `${'ML'[i]}${(x * SIGN).toFixed(2)} ${(-y * SIGN).toFixed(2)}`).join('')).join('')}"/></svg>`;
 
 export class Assist {
   /** `side` holds the window; `send(cmd)` runs a pad command. */

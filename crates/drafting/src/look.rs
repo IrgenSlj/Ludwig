@@ -142,6 +142,7 @@ impl Look {
 
     fn saw(&self, at: Point2, hit: Option<&Snap<usize>>, cx: &Cx, last: Option<Point2>) {
         cx.aim.saw(last, self.taken(at, hit).0);
+        cx.aim.draws(hit.is_some());
     }
 
     /// The point picked, on the page, and its reference on these curves.

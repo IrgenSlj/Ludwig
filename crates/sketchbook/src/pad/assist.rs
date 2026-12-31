@@ -9,7 +9,7 @@ use crate::tool::{Assist, SIGNS, STEPS, strokes};
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_ops::CommandSpec;
 use ludwig_ops::table::ludwig as l;
-use ludwig_plane::snap::Kind;
+use ludwig_plane::snap::{Kind, Kinds};
 
 pub(super) static ASSIST: &[Instant] = &[
     (&l::ORTHO, Some(|p, _| p.turn_assist(&l::ORTHO, None))),
@@ -69,6 +69,8 @@ pub(super) struct Assisting {
 pub struct AssistView {
     pub now: Assist,
     pub open: bool,
+    /// The kinds of the next place: those that are on, or the one asked for it.
+    pub snaps: Kinds,
     /// Every kind of snap with its sign; none while the window is shut.
     pub signs: Vec<SignView>,
 }
@@ -78,6 +80,11 @@ pub struct SignView {
     pub id: &'static str,
     pub name: &'static str,
     pub lines: Vec<[[f64; 2]; 2]>,
+}
+
+/// Every kind of snap with its sign.
+pub(super) fn signs() -> Vec<SignView> {
+    SIGNS.iter().map(|s| SignView { id: s.id, name: s.name, lines: strokes(s.kind) }).collect()
 }
 
 /// Whether the row is one of the three, which work the same with a drawing in sight and without one.
@@ -179,8 +186,8 @@ impl Pad {
 
     pub(super) fn assist_view(&self) -> AssistView {
         let Assisting { now, open } = self.assist;
-        let view = |s: &crate::tool::Sign| SignView { id: s.id, name: s.name, lines: strokes(s.kind) };
-        AssistView { now, open, signs: if open { SIGNS.iter().map(view).collect() } else { Vec::new() } }
+        let signs = if open { signs() } else { Vec::new() };
+        AssistView { now, open, snaps: self.places.helped(now).snaps(), signs }
     }
 }
 
@@ -195,7 +202,7 @@ impl ToJson for AssistView {
         let mut o = out.obj();
         self.now.fields(&mut o);
         // What a click on a solid leaves out, a bit each: the page hands it on to the 3D module.
-        let snaps = self.now.snaps();
+        let snaps = self.snaps;
         let out = (0..).zip(ON_SOLIDS).fold(0u32, |out, (i, kind)| if snaps.has(kind) { out } else { out | 1 << i });
         o.field_if(out != 0, "out", &out);
         o.field("open", &self.open).field_if(self.open, "steps", &STEPS).field_if(self.open, "signs", &self.signs);

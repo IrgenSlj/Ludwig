@@ -3,6 +3,7 @@
 //! has a key only where it would change something. Nothing of the trial is kept. The windows that say what is chosen and narrow it
 //! have theirs while they are shut (V289).
 
+use super::assist::SignView;
 use super::chrome::EntryView;
 use super::gather::{By, Solid};
 use super::{Pad, PadError};
@@ -39,6 +40,10 @@ pub struct FitsView {
     pub usual: Vec<EntryView>,
     /// The commands started before the last one.
     pub latest: Vec<EntryView>,
+    /// Whether those are the person's own.
+    pub own: bool,
+    /// The snaps, in place of commands while a tool looks for a place.
+    pub snaps: Vec<SignView>,
 }
 
 impl ToJson for FitsView {
@@ -49,7 +54,9 @@ impl ToJson for FitsView {
             .field("again", &self.again)
             .field("keys", &self.keys)
             .field("usual", &self.usual)
-            .field("latest", &self.latest);
+            .field("latest", &self.latest)
+            .field_if(self.own, "own", &self.own)
+            .field_if(!self.snaps.is_empty(), "snaps", &self.snaps);
     }
 }
 
@@ -81,7 +88,9 @@ impl Pad {
     fn keys_at(&mut self, at: Point2, whole: bool) {
         let keys = if self.life.current() == REST { self.fitting_keys() } else { Vec::new() };
         let chosen = self.at_hand().len();
-        let some = !keys.is_empty() || self.life.again().is_some() || whole && !modes::usual(self.mode).is_empty();
+        let some = !keys.is_empty()
+            || self.life.again().is_some()
+            || whole && (self.has_own_keys() || !self.at_wheel(self.mode).is_empty());
         self.fitting = some.then_some(Fitting { at, chosen, keys, whole });
         self.changed.chrome = true;
     }
@@ -197,15 +206,18 @@ impl Pad {
             }
             made
         };
-        let usual = if *whole { modes::usual(self.mode) } else { &[] };
+        let snaps = if *whole { self.offers_snaps() } else { Vec::new() };
+        let usual = if *whole && snaps.is_empty() { self.at_wheel(self.mode) } else { Vec::new() };
         let latest = if *whole { self.life.latest().get(1..).unwrap_or_default() } else { &[] };
         Some(FitsView {
             at: [at.x, at.y],
             chosen: *chosen,
             again: self.life.again().map(view),
             keys: views(keys, &[]),
-            usual: views(usual, &[]),
-            latest: views(latest, &[usual, keys]),
+            usual: views(&usual, &[]),
+            latest: views(latest, &[&usual, keys]),
+            own: *whole && self.has_own_keys(),
+            snaps,
         })
     }
 

@@ -121,6 +121,7 @@ pub(crate) fn place(at: Point2, cx: &Cx, last: Option<Point2>, own: &[Curve], st
     let (near, of) = picked(at, &curves, hit.as_ref());
     let held = if start == Some(near) { near } else { cx.hold(last, at, near) };
     cx.aim.saw(last, held);
+    cx.aim.draws(hit.is_some());
     Placed { at: held, of: if held == near { of } else { Ref::At(held) }, hit, curves }
 }
 

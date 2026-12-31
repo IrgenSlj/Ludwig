@@ -82,7 +82,10 @@ impl Pad {
         if !self.has_turn() {
             return Talk::new("");
         }
-        let talk = self.offers_lock(self.offers_previous(self.gathers_solids().unwrap_or_else(own)));
+        let mut talk = self.offers_lock(self.offers_previous(self.gathers_solids().unwrap_or_else(own)));
+        if let Some(once) = self.places.once {
+            talk.wants = once.says().into();
+        }
         if touch { talk.by_finger(self.shift) } else { talk }
     }
 

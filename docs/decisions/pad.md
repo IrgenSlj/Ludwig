@@ -187,7 +187,10 @@ line and text aliases. A drag on a selection moves it, Alt copies, and Shift hel
   keys that fit with twelve usual commands of the mode over them and the latest ones below; dragged the wheel moves the view and twice it shows all, as
   before. On glass one tap of two fingers brings it: a double tap would make the single one wait. It is low and wide, and has groups, blocks and layers whether
   or not something is chosen (V396). Rejected: a round menu (more to learn, and
-  the signs need names at first); commands of one's own there, until this one was used.
+  the signs need names at first).
+- **One's own, and snaps (V402, 2026-12-31):** the owner wants favourites in it, and the snaps while a command runs. Change turns the window itself into its editor, so
+  there is no second place to learn; each mode has its own set, as the commands differ. A snap taken there holds for one place and beats what is on in Assist: a press
+  with none of that kind near is refused, for a place beside the wanted one is worse than none.
 - **Rejected:** a menu at the right click (never a menu of commands, C7); the value keys coming up by themselves when the
   tool starts again.
 - **Would reverse:** people at the owner's tests who miss the value keys on a quick click.

@@ -25,7 +25,7 @@ macro_rules! cx {
             pointer: $pad.places.hand(),
             high: $pad.places.high(),
             held: $pad.places.hold(),
-            assist: $pad.assist.now.shifted($pad.mods.shift),
+            assist: $pad.places.helped($pad.assist.now).shifted($pad.mods.shift),
             ids: &mut $pad.ids,
             guide: ludwig_book::model::Guide::Hand,
             edge_ink: None,
@@ -66,6 +66,7 @@ mod look;
 mod materials;
 mod mode;
 mod near;
+mod own_keys;
 mod pane;
 mod paper;
 mod places;
@@ -101,6 +102,7 @@ pub use life::hosted;
 pub use line::{LineKept, LineView, Spoken};
 pub use look::Look;
 pub use mode::{ModeState, ModeView, Offer, OwnMode, OwnView};
+pub use own_keys::OwnKeys;
 pub use pane::Pane;
 pub(crate) use paper::setup_call;
 pub use paper::{CUSTOM, ENDLESS, Restyle, new_page, new_sketch};
@@ -223,6 +225,8 @@ pub struct Pad {
     mode: Mode,
     /// The modes a person made, and which of them it is in; `mode` is then the one that started as.
     own_modes: Vec<OwnMode>,
+    /// What the window at the pointer has, where the person changed it.
+    own_keys: Vec<OwnKeys>,
     own_at: Option<usize>,
     /// Whether the chrome lists the tools a mode of one's own can have: one is being made.
     offering: bool,
@@ -392,6 +396,7 @@ impl Pad {
             left: Default::default(),
             mode,
             own_modes: Vec::new(),
+            own_keys: Vec::new(),
             own_at: None,
             offering: false,
             program: &ludwig_ops::modes::PAD,
@@ -657,6 +662,9 @@ impl Pad {
 
     /// The tool in hand gets the event; one that begins to drag a line of the grid gives it to the command that moves lines.
     fn feed(&mut self, ev: Event, aim: Aim) {
+        if let Some(why) = self.misses(&ev) {
+            return self.refuse(why);
+        }
         let out = self.run(Some(&ev), aim);
         self.apply(out);
         if let (Some(from), Event::Move { p }) = (self.tool.drags(), ev) {

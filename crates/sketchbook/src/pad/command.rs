@@ -112,6 +112,15 @@ pub enum Command {
         on: Option<Solid>,
         wheel: bool,
     },
+    /// Puts a command in the window at the pointer, or takes it out; without one it has the usual ones again.
+    OwnKey {
+        id: Option<String>,
+        on: bool,
+    },
+    /// One kind of snap for the next place alone, or `none`; without one, those of Assist hold again.
+    Once {
+        kind: Option<String>,
+    },
     /// The last command, on what is chosen; with something in progress that goes on.
     Again,
     /// The solids that a window over a 3D view takes: in place of those that are picked, or beside them.
@@ -533,6 +542,8 @@ impl Pad {
             Command::Home => self.go_home(),
             setting @ (Command::Shift { .. }
             | Command::Assist(_)
+            | Command::OwnKey { .. }
+            | Command::Once { .. }
             | Command::Lift { .. }
             | Command::TapGap { .. }
             | Command::InstrumentEdge { .. }
@@ -695,6 +706,8 @@ impl Pad {
         match cmd {
             Command::Shift { on } => self.shift = on,
             Command::Assist(by) => self.set_assist(by)?,
+            Command::OwnKey { id, on } => self.own_key(id.as_deref(), on)?,
+            Command::Once { kind } => self.snap_once(kind.as_deref())?,
             Command::Lift { on } => {
                 self.lift = on;
                 self.recognizer.set_lift(on);

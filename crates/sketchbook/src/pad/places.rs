@@ -8,7 +8,7 @@ use super::sight::Deep;
 use crate::gesture::{Gesture, Mods, Point, PointerInput};
 use crate::taps::Pointer;
 use crate::tool::talk::{Setting, Step, Talk, Unit, Val};
-use crate::tool::{Act, Aim, Event, Hold, Sight, along, polar};
+use crate::tool::{Act, Aim, Assist, Event, Hold, Sight, along, polar};
 use crate::{Point2, Vec2};
 use ludwig_book::measure::{Worked, length, sum};
 use ludwig_math::angle;
@@ -16,6 +16,7 @@ use ludwig_math::tol::{EXTENT, Tol, in_plane};
 use ludwig_ops::REST;
 use ludwig_ops::modes::Mode;
 use ludwig_plane::guide::Guide;
+use ludwig_plane::snap::Kind;
 
 const HALF: &str = "A place has two numbers, such as 500,200.";
 const ANGLE: &str = "An angle alone holds a line from its first place: pick or type that one first.";
@@ -132,9 +133,27 @@ pub(super) struct Places {
     /// The angle that was typed for the next place, degrees.
     turned: Option<f64>,
     pub(super) axis: Option<Axis>,
+    /// The snap that was asked for the next place alone.
+    pub(super) once: Option<Once>,
+    /// Whether what the tool saw last was drawn to something.
+    pub(super) drawn: bool,
 }
 
+/// One kind of snap for one place; none, that nothing draws it aside.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Once(pub Option<Kind>);
+
 impl Places {
+    /// Whether the tool in hand looks for what is near its place.
+    pub(super) fn looks(&self) -> bool {
+        self.looked
+    }
+
+    /// What helps the hand with the next place.
+    pub(super) fn helped(&self, now: Assist) -> Assist {
+        self.once.map_or(now, |once| once.assist(now))
+    }
+
     /// What the next place is held to: what was typed for it, else the lock.
     pub(super) fn hold(&self) -> Option<Hold> {
         let side = self.half.map(|(_, x)| Hold::Side(x));
@@ -195,9 +214,9 @@ impl Places {
         (self.level != 0.0).then_some(self.level)
     }
 
-    /// Lets go of a place half typed, or of its angle; whether there was one.
+    /// Lets go of a place half typed, or of its angle, or of the snap asked for it; whether there was one.
     pub(super) fn let_half_go(&mut self) -> bool {
-        self.half.take().is_some() | self.turned.take().is_some()
+        self.half.take().is_some() | self.turned.take().is_some() | self.once.take().is_some()
     }
 
     /// Another tool is in hand; the last place stays, and what points.
@@ -223,7 +242,7 @@ impl Places {
             return;
         }
         let [first, last] = aim.seen().unwrap_or([Sight { from: anchor, at: p }; 2]);
-        (self.sight, self.looked) = (Some(last), aim.seen().is_some());
+        (self.sight, self.looked, self.drawn) = (Some(last), aim.seen().is_some(), aim.drawn());
         if taken {
             (self.last, self.level) = (Some(first.at), self.high().unwrap_or(0.0));
             // A finger's press only shows the place; its release takes it.

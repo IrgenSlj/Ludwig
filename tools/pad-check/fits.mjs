@@ -98,7 +98,7 @@ try {
   await until(tab, things, (n) => n === 0, 'fits: Delete takes the group away');
 
   // The wheel clicked: the usual commands and the latest ones, whatever is chosen; dragged it moves the sheet, twice it shows all (V393).
-  const tiles = () => [...document.querySelectorAll('#fits .tile')].map((b) => b.dataset.run).join(' ');
+  const tiles = () => (document.getElementById('fits').checkVisibility() ? [...document.querySelectorAll('#fits .tile')].map((b) => b.dataset.run).join(' ') : '');
   const shown = () => document.getElementById('fits').checkVisibility();
   const view = () => window.pad.pad.view().join();
   await press(free, 'middle', 4);
@@ -115,6 +115,33 @@ try {
   await tab.mouse('mouseReleased', free[0] + 60, free[1] + 40, { button: 'middle', clickCount: 1 });
   await wait(100);
   check(!(await on(tab, shown)) && (await on(tab, view)) !== was, 'fits: the wheel dragged moves the sheet and opens nothing');
+  await tab.key('Escape');
+  await tab.key('Escape');
+
+  // By Change a picture goes out of it and a row comes in; Usual ones brings back what was there (2.16).
+  const hit = async (css) => tab.click(...(await on(tab, (css) => ((r) => [r.left + r.width / 2, r.top + r.height / 2])(document.querySelector(css).getBoundingClientRect()), css)));
+  await press(free, 'middle', 4);
+  const usual = await until(tab, tiles, (t) => t.startsWith('line rectangle'), 'fits: the usual ones');
+  await hit('#fits [data-own=change]');
+  await until(tab, () => document.querySelector('#fits [data-own=change]')?.getAttribute('aria-pressed'), (t) => t === 'true', 'fits: it can be changed');
+  await hit('#fits [data-run=rectangle]');
+  await until(tab, tiles, (t) => t.startsWith('line circle'), 'fits: a picture pressed goes out');
+  await shot('SHOTC');
+  await hit('#fits .fit[data-run=rectangle]');
+  await until(tab, tiles, (t) => t.endsWith('rectangle'), 'fits: a row pressed comes in');
+  await hit('#fits [data-own=usual]');
+  await until(tab, tiles, (t) => t === usual, 'fits: and the usual ones come back');
+  await tab.key('Escape');
+  // While a line looks for its place the window has the snaps; one is for that place alone.
+  await on(tab, send, { do: 'run', id: 'line' });
+  await press(free, 'middle', 4);
+  await until(tab, () => document.querySelectorAll('#fits .snap').length, (n) => n === 10, 'fits: the snaps while a line is drawn');
+  await shot('SHOTS');
+  await hit('#fits [data-snap=middle]');
+  await until(tab, () => window.pad.pad.chrome().talk.wants, (t) => t.includes('Middle'), 'fits: a snap for the next place');
+  await until(tab, shown, (s) => !s, 'fits: the window goes');
+  check((await on(tab, tool)) === 'line', 'fits: the line waits');
+  await tab.key('Escape');
   await tab.key('Escape');
   await tab.key('Escape');
 
