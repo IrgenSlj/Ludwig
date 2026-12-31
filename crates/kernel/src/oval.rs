@@ -4,6 +4,7 @@
 
 use crate::ball::Lap;
 use crate::body::Course;
+use crate::cone::Skew;
 use crate::draft::{Bend, Cylinder, DraftArc, Meridian, Surface};
 use ludwig_math::curve::{Arc3, Plane};
 use ludwig_math::helix::Helix;
@@ -33,6 +34,8 @@ pub(crate) enum Wave {
     Slant(Slant),
     /// A circle on a ball.
     Lap(Lap),
+    /// An ellipse on a cone.
+    Skew(Skew),
 }
 
 impl Wave {
@@ -40,6 +43,7 @@ impl Wave {
         match self {
             Wave::Slant(w) => w.at(x),
             Wave::Lap(w) => w.at(x),
+            Wave::Skew(w) => w.at(x),
         }
     }
 
@@ -48,6 +52,7 @@ impl Wave {
         match self {
             Wave::Slant(w) => w.under(from, to),
             Wave::Lap(w) => w.under(from, to),
+            Wave::Skew(w) => w.under(from, to),
         }
     }
 }
@@ -227,9 +232,9 @@ pub(crate) fn meets(arc: &OvalArc, surface: &Surface, limit: f64) -> Option<Opti
     Some(places(arc, &stops, |p| surface.off(p) <= limit))
 }
 
-/// The farthest it gets from a flat face or a cylinder. No edge of a turned face is an ellipse.
+/// The farthest it gets from a flat face, a cylinder or a cone. No edge of another turned face is an ellipse.
 pub(crate) fn strays(arc: &OvalArc, surface: &Surface) -> f64 {
-    match surface.form().filter(|_| !matches!(surface, Surface::Turned(_))) {
+    match surface.form().filter(|_| !matches!(surface, Surface::Turned(t) if t.side().is_none())) {
         Some(form) => arc.stops(&form).into_iter().map(|t| surface.off(arc.at(t))).fold(0.0, f64::max),
         None => f64::INFINITY,
     }

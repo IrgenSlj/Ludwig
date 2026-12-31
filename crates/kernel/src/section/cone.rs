@@ -8,9 +8,9 @@ use super::turned::{Pieces, strung};
 use super::{Cut, CutArc, Hit, Unclear};
 use crate::body::Course;
 use crate::draft::Turned;
-use crate::surface::Chart;
+use crate::surface::{Chart, parallel};
 use crate::turned::{RADIAN, spoke};
-use ludwig_math::curve::Line2;
+use ludwig_math::curve::{Arc3, Line2};
 use ludwig_math::num::{atan2, cos, sin};
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::RESOLUTION;
@@ -149,10 +149,17 @@ impl Cut<'_> {
         }
 
         let mut out = vec![];
-        let whole = self.oval(axis, conic.foot, grows, turns).filter(|_| !through);
+        let level = parallel(self.plane.normal(), axis.z());
+        let whole = if level || through { None } else { self.oval(axis, conic.foot, grows, turns) };
         for [(a, from), (b, to)] in pairs(&hits, 0, |h| h.1.leaves).ok_or(Unclear::Corners { face })? {
             if from.at == to.at {
                 out.push(([from, to], None));
+                continue;
+            }
+            if level {
+                let at = axis.origin + z * axis.to_local(from.at).z;
+                let way = if turns > 0.0 { self.plane.normal() } else { -self.plane.normal() };
+                out.push(([from, to], Arc3::between(at, way, from.at, to.at).map(CutArc::Round)));
                 continue;
             }
             if let Some(whole) = &whole {

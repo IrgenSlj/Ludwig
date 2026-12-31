@@ -173,10 +173,13 @@ impl Turned {
         let along = arc.circle.frame.z().vec().cross(p - arc.circle.frame.origin);
         let grows = (p - middle).cross(along).dot(self.axis.z().vec()) > 0.0;
         let [a, b] = arc.ends().map(|p| half(&self.axis, p).1);
-        // Two places at one angle but for rounding are not a whole turn apart.
-        let far = |by: f64| Some(normalize_angle(by)).filter(|t| *t < TAU - 1e-9).unwrap_or(0.0);
         if grows { far(b - a) } else { -far(a - b) }
     }
+}
+
+/// A way on round the axis, from nothing to a whole turn. Two places at one angle but for rounding are not a whole turn apart.
+pub(crate) fn far(by: f64) -> f64 {
+    Some(normalize_angle(by)).filter(|t| *t < TAU - 1e-9).unwrap_or(0.0)
 }
 
 /// The circle a ball has in common with a flat face or another ball.
@@ -270,9 +273,9 @@ pub(crate) fn plain(flat: &[Flat]) -> bool {
 }
 
 impl Body {
-    /// Whether a face lies on a ball and has an outline of its own.
+    /// Whether a face lies on a ball or a cone and has an outline of its own.
     pub(crate) fn trimmed(&self, face: &Face, flat: &[Flat]) -> bool {
-        matches!(&face.surface, Surface::Turned(t) if t.ball().is_some()) && !plain(flat)
+        matches!(&face.surface, Surface::Turned(t) if t.ball().is_some() || t.side().is_some()) && !plain(flat)
     }
 
     /// A whole ball turned about its middle, if a face of the other body cuts it in a circle through a pole, so that none does.

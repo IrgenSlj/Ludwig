@@ -49,6 +49,8 @@ pub(super) fn surfaces(body: &Body) -> Vec<Fault> {
                 high.x - low.x >= std::f64::consts::TAU * RADIAN || matches!(f.surface, Surface::Rising(_)) && far;
             let told = match &f.surface {
                 Surface::Turned(t) if t.ball().is_some() => flat.iter().all(|l| l.closed) && body.told(f, t),
+                // Every edge that keeps to a cone runs one way round it, or straight up its side.
+                Surface::Turned(t) if t.side().is_some() => flat.iter().all(|l| l.closed),
                 _ => plain(&flat) && flat[0].closed,
             };
             if !told || round {

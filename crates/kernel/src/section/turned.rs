@@ -39,7 +39,7 @@ impl Cut<'_> {
         let tol =
             f.loops[0].clone().map(|c| self.body.vertices[self.body.coedges[c].from].tol.mm()).fold(0.0, f64::max);
         if self.body.trimmed(f, &self.body.flat(f)) {
-            // Its circle is held against the outline as it is, whichever way the plane lies.
+            // Its circle or ellipse is held against the outline as it is, whichever way the plane lies.
             let clear = hits.is_empty() && !self.reached(face, tol);
             return if clear { Ok(vec![]) } else { self.slanted(t, face, hits, fresh) };
         }

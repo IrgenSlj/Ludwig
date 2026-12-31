@@ -3,6 +3,7 @@
 use super::contact::Node;
 use super::{OPERANDS, Refusal};
 use crate::ball::{Rim, Shared};
+use crate::cone::Slope;
 use crate::crossing::Crossing;
 use crate::draft::{Bend, Meridian, Surface, Turned};
 use crate::fault::Part;
@@ -81,7 +82,16 @@ pub(super) fn common(
                     let z = -p.signed_distance(t.axis.origin) / p.normal().dot(t.axis.z());
                     along(&t, t.levels(z, wide(limit)))
                 }
-                Surface::Plane(p) => meridians(&t, both, at, &chart, p, limit).map_or_else(slanting, Ok),
+                Surface::Plane(p) => match t.sloped(&p) {
+                    Slope::Ellipse(turn) => {
+                        let mut order: Vec<(usize, usize)> = both.into_iter().map(|n| (0, n)).collect();
+                        sort_by(&mut order, |a, b| chart.flat(at(a.1)).x.total_cmp(&chart.flat(at(b.1)).x));
+                        let axis = if turn.axis.dot(t.axis.z()) > 0.0 { turn.axis } else { -turn.axis };
+                        Ok(Common { order, turns: vec![Some(Turn { axis, ..turn })] })
+                    }
+                    Slope::Nothing => Ok(Common { order: vec![], turns: vec![] }),
+                    Slope::Untold => meridians(&t, both, at, &chart, p, limit).map_or_else(slanting, Ok),
+                },
                 _ => match other.round().and_then(|o| t.rings(&o, wide(limit))) {
                     Some(rings) => along(&t, rings),
                     None => slanting(),

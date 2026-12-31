@@ -4,6 +4,7 @@
 
 use crate::body::{Body, Course};
 use crate::boolean::{Join, Joined, Refusal, join};
+use crate::cone::Slope;
 use crate::crossing::Crossing;
 use crate::draft::{Bend, Cylinder, Meridian, Surface, Turned};
 use crate::fault::{Fault, Part};
@@ -153,6 +154,13 @@ impl Body {
                 // It lies where its two faces now meet, and runs the way it did.
                 let turn = self.oval_faces(i).and_then(|[f, g]| match (faces[f], faces[g]) {
                     (Surface::Plane(p), Surface::Cylinder(c)) => Turn::cut(&c, &p),
+                    (Surface::Plane(p), Surface::Turned(t)) => {
+                        if let Slope::Ellipse(turn) = t.sloped(&p) {
+                            Some(turn)
+                        } else {
+                            None
+                        }
+                    }
                     // Two equal ones that grew alike still cross in the planes they did.
                     (one, two) => {
                         let same = |t: &Turn| t.axis.dot(a.axis).abs() > 1.0 - 1e-9;

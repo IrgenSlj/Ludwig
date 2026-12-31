@@ -31,7 +31,7 @@ pub(crate) struct Flat {
     pub spans: Vec<Span>,
     /// Whether it comes back to where it started, and not a turn farther round.
     pub closed: bool,
-    /// On a cylinder, the edges that are parts of an ellipse or a helix, in order; on a ball the circles that slant to its axis.
+    /// On a cylinder, the edges that are parts of an ellipse or a helix, in order; on a ball or a cone the circles or ellipses that slant to its axis.
     pub waves: Vec<(usize, Wave)>,
 }
 
@@ -211,6 +211,9 @@ impl Body {
             if let Course::Round(arc) = self.course(i) {
                 waves.extend(t.lap(&arc, start.y).map(|w| (points.len() - 1, Wave::Lap(w))));
             }
+            if let Course::Oval(arc) = self.course(i) {
+                waves.extend(t.skew(&arc).map(|w| (points.len() - 1, Wave::Skew(w))));
+            }
             if pole(self.coedges[self.coedges[i].next].from) {
                 points.push(start + step);
             }
@@ -253,8 +256,13 @@ impl Body {
                 let on = (h.axis.z().dot(z) > 0.0) == self.along(coedge);
                 Vec2::new(if on { h.sweep } else { -h.sweep } * RADIAN, 0.0)
             }
-            // None is an edge of such a face.
-            Course::Oval(_) => Vec2::ZERO,
+            // Of all such faces only a cone has one as an edge.
+            Course::Oval(arc) => {
+                let [from, to] =
+                    [arc.from, arc.from + arc.sweep].map(|a| t.meridian.place(half(&t.axis, arc.at(a)).0, 0.0));
+                let step = Vec2::new(t.winds(&arc) * RADIAN, to - from);
+                if self.along(coedge) { step } else { -step }
+            }
         }
     }
 
@@ -389,7 +397,7 @@ impl<'a> Chart<'a> {
         }
     }
 
-    /// A part of an ellipse or a helix on an unrolled cylinder, or of a circle on a ball.
+    /// A part of an ellipse or a helix on an unrolled cylinder, of a circle on a ball, or of an ellipse on a cone.
     pub fn wave(&self, edge: &Course) -> Option<Wave> {
         match (self.surface, edge) {
             (Surface::Cylinder(c), Course::Oval(arc)) => {
@@ -397,6 +405,7 @@ impl<'a> Chart<'a> {
             }
             (Surface::Cylinder(c), Course::Helix(h)) => Some(Wave::Slant(Slant::climbing(c, h, self.flat(h.middle())))),
             (Surface::Turned(t), Course::Round(arc)) => t.lap(arc, self.middle.y).map(Wave::Lap),
+            (Surface::Turned(t), Course::Oval(arc)) => t.skew(arc).map(Wave::Skew),
             _ => None,
         }
     }

@@ -1,6 +1,6 @@
 //! Where a turned face turns away from the eye, and where a line of sight meets it: along its axis or square to it.
 
-use super::{BESIDE, Flat, NEAR, SMOOTH, Strand, round, tilted};
+use super::{BESIDE, Flat, NEAR, SMOOTH, Strand, round, stretches, tilted};
 use crate::body::Body;
 use crate::check::{Way, meets};
 use crate::draft::{Meridian, Surface, Turned};
@@ -8,7 +8,7 @@ use crate::surface::{SLANT, corners, covers};
 use crate::turned::{RADIAN, half, spoke};
 use ludwig_math::curve::{Arc3, Circle2, Line2, Plane};
 use ludwig_math::intersect::{Hits2, line_circle_2d};
-use ludwig_math::num::{atan2, cos, normalize_angle, sin};
+use ludwig_math::num::{acos, atan2, cos, normalize_angle, sin};
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::Tol;
 use ludwig_math::transform::{Frame, Transform};
@@ -18,6 +18,9 @@ use std::f64::consts::{PI, TAU};
 /// The lines along which a face turns away from the eye. `None` for a ring seen at a slant, which is for `rising.rs`.
 pub(super) fn outline(face: usize, t: &Turned, flats: &[Flat], to: &Transform, eye: Vec3) -> Option<Vec<Strand>> {
     let z = t.axis.z();
+    if let Some(l) = t.side() {
+        return Some(sides(face, t, l, flats, to, eye));
+    }
     let along = z.vec().cross(eye).length() <= SLANT;
     if !along && z.vec().dot(eye).abs() > SLANT {
         return tilted::outline(face, t, flats, to, eye);
@@ -50,18 +53,34 @@ pub(super) fn outline(face: usize, t: &Turned, flats: &[Flat], to: &Transform, e
             continue;
         }
         let ends = [low.y, high.y].map(|s| t.at(angle, s));
-        match &t.meridian {
-            Meridian::Line(_) => all.push(Strand::line([face; 2], ends.map(|p| to.apply_point(p)))),
-            Meridian::Arc { circle, ccw } => {
-                let out = spoke(&t.axis, angle);
-                let up = Dir3::new(out.cross(z.vec()))?;
-                let center = t.axis.origin + out * circle.center.x + z * circle.center.y;
-                let arc = Arc3::between(center, if *ccw { up } else { -up }, ends[0], ends[1])?;
-                all.extend(round([face; 2], &arc, to, eye));
-            }
-        }
+        let Meridian::Arc { circle, ccw } = &t.meridian else { continue };
+        let out = spoke(&t.axis, angle);
+        let up = Dir3::new(out.cross(z.vec()))?;
+        let center = t.axis.origin + out * circle.center.x + z * circle.center.y;
+        let arc = Arc3::between(center, if *ccw { up } else { -up }, ends[0], ends[1])?;
+        all.extend(round([face; 2], &arc, to, eye));
     }
     Some(all)
+}
+
+/// The straight lines along which a cone's face of any outline turns away from the eye: where it looks square to it.
+fn sides(face: usize, t: &Turned, l: &Line2, flats: &[Flat], to: &Transform, eye: Vec3) -> Vec<Strand> {
+    let n = t.meridian.front(l.origin);
+    let way = Vec2::new(eye.dot(t.axis.x().vec()), eye.dot(t.axis.y().vec()));
+    let (level, up) = (way.length() * n.x.abs(), -eye.dot(t.axis.z().vec()) * n.y * n.x.signum());
+    // Seen from within its own slope it turns away nowhere.
+    if level <= SLANT || up.abs() >= level {
+        return vec![];
+    }
+    let (low, high) = corners(&flats[0]);
+    let (first, turn) = (low.x / RADIAN, atan2(way.y, way.x));
+    let aside = acos(up / level);
+    let lines = [aside, -aside].into_iter().flat_map(|a| {
+        let x = (first + normalize_angle(turn + a - first)) * RADIAN;
+        let within = if x <= high.x { stretches(flats, x) } else { vec![] };
+        within.into_iter().map(move |ends| ends.map(|s| t.at(x / RADIAN, s)))
+    });
+    lines.map(|ends| Strand::line([face; 2], ends.map(|p| to.apply_point(p)))).collect()
 }
 
 /// The circle along which a ball turns away from the eye, where a face of any outline has it.

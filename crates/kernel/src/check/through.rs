@@ -84,8 +84,13 @@ pub(crate) fn meets(edge: &Course, surface: &Surface, limit: f64) -> Way {
 
 fn about(t: &Turned, edge: &Course, limit: f64, tol: Tol) -> Way {
     let found = t.meets(edge, limit, tol).or_else(|| match edge {
-        Course::Straight(ends) => Some(Some(pierced(t.ball()?, *ends, limit))),
-        Course::Round(arc) => t.ball().and_then(|_| oval::meets(&oval::rounded(arc), &Surface::Turned(*t), limit)),
+        Course::Straight(ends) => Some(Some(match t.side() {
+            Some(l) => t.pierced(l, *ends, limit),
+            None => pierced(t.ball()?, *ends, limit),
+        })),
+        // A cylinder's are not asked for: what goes on where two meet at a slant is not known either.
+        Course::Round(_) if t.ball().is_none() && t.side().is_none() => None,
+        Course::Round(arc) => oval::meets(&oval::rounded(arc), &Surface::Turned(*t), limit),
         Course::Oval(_) | Course::Helix(_) => None,
     });
     match found {

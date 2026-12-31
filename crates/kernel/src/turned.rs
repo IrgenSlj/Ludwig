@@ -3,6 +3,7 @@
 
 use crate::ball::{Rim, Shared};
 use crate::body::Course;
+use crate::cone::Slope;
 use crate::draft::{Cylinder, Meridian, Surface, Turned};
 use crate::surface::{SLANT, parallel};
 use ludwig_math::curve::{Circle2, Line2};
@@ -405,7 +406,7 @@ pub(crate) fn ends(one: &Surface, two: &Surface, limit: f64) -> bool {
         _ if matches!(Rim::of(one, two, limit), Shared::Nothing) => true,
         (Surface::Turned(t), Surface::Plane(p)) | (Surface::Plane(p), Surface::Turned(t)) => {
             let (slope, off) = (p.normal().dot(t.axis.z()).abs(), p.signed_distance(t.axis.origin).abs());
-            parallel(p.normal(), t.axis.z()) || slope <= SLANT && off <= limit
+            parallel(p.normal(), t.axis.z()) || slope <= SLANT && off <= limit || !matches!(t.sloped(p), Slope::Untold)
         }
         (Surface::Turned(t), other) | (other, Surface::Turned(t)) => {
             other.round().is_some_and(|o| t.beside(&o.axis, limit))

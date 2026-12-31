@@ -8,6 +8,7 @@ mod booleans;
 mod chained;
 mod climbs;
 mod coils;
+mod cones;
 mod crossing;
 mod damage;
 mod eased;

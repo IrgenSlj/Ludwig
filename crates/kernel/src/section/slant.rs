@@ -4,6 +4,7 @@
 
 use super::turned::Pieces;
 use super::{Cut, CutArc, Hit, Unclear, sorted};
+use crate::cone::Conic;
 use crate::draft::{Cylinder, Meridian, Turned};
 use crate::oval::STEEP;
 use crate::surface::{Chart, covers};
@@ -14,7 +15,7 @@ use ludwig_math::oval::OvalArc;
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::{EXTENT, RESOLUTION};
 use ludwig_math::transform::Frame;
-use ludwig_math::vec::{Point2, Point3, Vec2, Vec3};
+use ludwig_math::vec::{Point2, Point3, Vec3};
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
 impl Cut<'_> {
@@ -44,25 +45,10 @@ impl Cut<'_> {
     /// mm along it: a cylinder or a cone. `None` when it is open to one side, or too long to keep. `turns` is 1 where the
     /// solid lies inside and -1 where it lies outside.
     pub(super) fn oval(&self, axis: &Frame, radius: f64, grows: f64, turns: f64) -> Option<OvalArc> {
-        let (z, n) = (axis.z().vec(), self.plane.normal().vec());
-        let rate = z.dot(n);
-        let [i, j] = [n.dot(axis.x().vec()), n.dot(axis.y().vec())];
-        let lean = Vec2::new(i, j).length();
-        // The way out in which the cut goes farthest along the axis, and how far for every mm out.
-        let out = (axis.x() * i + axis.y() * j) * (1.0 / lean);
-        let along = out - z * (lean / rate);
-        // Where the plane meets the axis it is this far out. At an angle from `out` it is `radius / (1 + e · cos)`.
-        let up = -self.plane.signed_distance(axis.origin) / rate;
-        let (radius, e) = (radius + grows * up, grows * lean / rate);
-        let open = 1.0 - e * e;
-        if !(radius > 0.0 && open > 0.0) {
-            return None;
-        }
-        let center = axis.origin + z * up - along * (radius * e / open);
-        let long = along * (radius / open);
-        let short = z.cross(out) * (radius / open.sqrt() * turns * rate.signum());
+        let Conic::Closed(arc, _) = Conic::of(axis, radius, grows, self.plane) else { return None };
+        let OvalArc { center, long, short, .. } = arc;
         let fits = long.length() <= STEEP * short.length() && (center + long).to_vec().length() <= EXTENT;
-        fits.then_some(OvalArc { center, long, short, from: 0.0, sweep: 0.0 })
+        fits.then_some(OvalArc { short: short * turns, ..arc })
     }
 
     /// The pieces a slanting plane cuts from a turned face. A ball is cut in a circle, a cone in what `cone.rs` says.

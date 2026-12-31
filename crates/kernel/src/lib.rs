@@ -34,6 +34,7 @@ mod boolean;
 mod carried;
 mod cells;
 mod check;
+mod cone;
 mod crossing;
 mod draft;
 mod eased;

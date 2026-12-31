@@ -22,6 +22,7 @@ use super::through::{Way, leaves, meets};
 use crate::ball::{Rim, Shared};
 use crate::band::{apart, misses};
 use crate::body::{Body, Course, Joint};
+use crate::cone::Slope;
 use crate::crossing::{Crossing, crossed};
 use crate::draft::Surface;
 use crate::fault::{Fault, Part};
@@ -262,6 +263,12 @@ fn middles(one: &Surface, two: &Surface, a: Point3, b: Point3, limit: f64) -> Ve
         return all;
     }
     let mut all = vec![a.lerp(b, 0.5)];
+    if let (Surface::Plane(p), Surface::Turned(t)) | (Surface::Turned(t), Surface::Plane(p)) = (one, two)
+        && let Slope::Ellipse(turn) = t.sloped(p)
+    {
+        all.extend([(a, b), (b, a)].into_iter().filter_map(|(a, b)| turn.between(a, b)).map(|e| e.middle()));
+        return all;
+    }
     if let (Surface::Plane(p), Surface::Cylinder(c)) | (Surface::Cylinder(c), Surface::Plane(p)) = (one, two) {
         let slope = p.normal().dot(c.axis.z());
         let half = 0.5 * (c.angle(a) + c.angle(b));

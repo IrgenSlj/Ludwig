@@ -203,6 +203,31 @@ fn cut_balls_come_back_as_they_went() {
     }
 }
 
+/// A cone and a stump cut by faces that lean less than their side: an edge between a flat face and a cone is part of an ellipse.
+#[test]
+fn cut_cones_come_back_as_they_went() {
+    let k = &mut SolidKernel::default();
+    // Its axis lies along y.
+    let turned = |k: &mut SolidKernel, side: Profile| k.revolve(&side, &[], [p(0.0, 0.0), p(0.0, 1.0)], None).unwrap();
+    let whole = turned(k, polygon(&[p(0.0, 0.0), p(30.0, 0.0), p(0.0, 40.0)]));
+    let stump = turned(k, polygon(&[p(0.0, 0.0), p(30.0, 0.0), p(18.0, 40.0), p(0.0, 40.0)]));
+    let top = up(k, &polygon(&[p(-90.0, 45.0), p(90.0, 9.0), p(90.0, 90.0), p(-90.0, 90.0)]), &[], -90.0, 180.0);
+    let roof = up(k, &polygon(&[p(-90.0, -10.0), p(90.0, -10.0), p(0.0, 32.0)]), &[], -90.0, 180.0);
+    for (what, body, tool, how) in [
+        ("a tip", whole, top, Combine::Common),
+        ("a cone cut", whole, top, Combine::Cut),
+        ("a stump over a roof", stump, roof, Combine::Cut),
+        ("a stump under a roof", stump, roof, Combine::Common),
+        ("a stump through a roof", stump, roof, Combine::Join),
+        ("a tapered hole in a roof", roof, stump, Combine::Cut),
+    ] {
+        let made = k.combine(body, tool, how).unwrap().shape;
+        round_trip_within(what, k, made, 1e-6);
+        let leant = k.place(made, &lean()).unwrap();
+        round_trip_within(&format!("{what} leaning"), k, leant, 1e-6);
+    }
+}
+
 #[test]
 fn a_part_stands_in_all_its_places_and_mirrored() {
     let k = &mut SolidKernel::default();

@@ -82,7 +82,7 @@ impl fmt::Display for Refusal {
             Refusal::Slanting { parts: [(a, p), (b, q)] } => {
                 write!(
                     f,
-                    "{p} of {} and {q} of {} slant: a flat face cuts a cylinder or a ball at any slant, but not almost along the axis or through the pole of a ball that is cut already; round ones cut each other so only as two balls, or as equal cylinders whose axes meet",
+                    "{p} of {} and {q} of {} slant: a flat face cuts a cylinder or a ball at any slant, and a cone when it leans less than the cone's side, but not almost along the axis or through the pole of a ball that is cut already; round ones cut each other so only as two balls, or as equal cylinders whose axes meet",
                     name(a),
                     name(b)
                 )

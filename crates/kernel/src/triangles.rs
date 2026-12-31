@@ -2,9 +2,11 @@
 //! belongs to, so faces meet without gaps. In a flat face holes are joined to the outline by bridges, then corners that
 //! hold no other corner are cut off one by one (Held 2001, "FIST: fast industrial-strength triangulation of polygons").
 //! A round face is unrolled first, and there the corner that is narrowest round the axis goes first: no triangle is then
-//! much wider than a part of an arc, so all lie as close to the face as its arcs do. A turned face is drawn in rows.
+//! much wider than a part of an arc, so all lie as close to the face as its arcs do. A turned face is drawn in rows,
+//! unless it has an outline of its own.
 
 mod ball;
+mod cone;
 
 use crate::body::{Body, Course, Face, Joint};
 use crate::draft::{Cylinder, Rising, Surface};
@@ -96,6 +98,7 @@ impl Body {
             let r = f.surface.patch()?;
             let flat = self.flat(f);
             let (from, to) = corners(&flat[0]);
+            // A cone's outline of its own asks for no rows.
             let high = if self.trimmed(f, &flat) { Some((to.y - from.y) / r.of.ball()?.1) } else { None };
             let wide = |k: u8| r.wide(r.of.meridian.at(from.y + (to.y - from.y) * f64::from(k) / 4.0));
             let rows: Vec<usize> = f.loops[0].clone().filter(|c| self.step(*c, &r).y != 0.0).collect();
@@ -134,7 +137,7 @@ impl Body {
             Surface::Plane(p) => flat(p, &loops, points),
             Surface::Cylinder(c) => self.bent(f, c, fine, points),
             Surface::Turned(t) if self.trimmed(f, &self.flat(f)) => {
-                let (_, radius) = t.ball()?;
+                let Some((_, radius)) = t.ball() else { return cone::trimmed(self, f, t, fine) };
                 // A triangle of equal sides so long bows as far as a square cell of a patch.
                 ball::trimmed(t, &loops, 2.4 * sin(0.5 * fine.widest(radius)))
             }
@@ -299,7 +302,7 @@ impl Body {
             Dir3::new((c.axis.x() * l.x + c.axis.y() * l.y) * c.way())
         };
         let normals = points.iter().map(out).collect::<Option<_>>()?;
-        Some(Facets { triangles: Rings::joined(&loops)?.narrow()?, normals, points })
+        Some(Facets { triangles: Rings::joined(&loops)?.narrow(|_| false)?, normals, points })
     }
 }
 
@@ -557,17 +560,18 @@ impl Rings {
         self.finish(n, left_over, triangles)
     }
 
-    /// The triangles of the ring, the corner least wide along x cut off first.
-    fn narrow(mut self) -> Option<Vec<[usize; 3]>> {
+    /// The triangles of the ring, the corner least wide along x cut off first, and one between three `last` corners after all others.
+    fn narrow(mut self, last: impl Fn([usize; 3]) -> bool) -> Option<Vec<[usize; 3]>> {
         let mut blunt = self.blunt();
         sort_by(&mut blunt, |a, b| self.at[*a].x.total_cmp(&self.at[*b].x));
         let mut left_over = self.ring(0).count();
         let mut triangles = Vec::with_capacity(left_over);
         // How wide a corner is with the neighbours it has now. A width is never below zero, so its bits are in order.
         let wide = |r: &Rings, n: usize| {
-            let x = [r.prev[n], n, r.next[n]].map(|i| r.at[i].x);
+            let three = [r.prev[n], n, r.next[n]];
+            let x = three.map(|i| r.at[i].x);
             let width = x.iter().copied().fold(x[0], f64::max) - x.iter().copied().fold(x[0], f64::min);
-            Reverse((width.to_bits(), n, r.prev[n], r.next[n]))
+            Reverse((last(three.map(|i| r.corner[i])), width.to_bits(), n, r.prev[n], r.next[n]))
         };
         let sharp = |r: &Rings, n: usize| r.sharp(n).then(|| wide(r, n));
         let mut next: BinaryHeap<_> = self.ring(0).filter_map(|n| sharp(&self, n)).collect();
@@ -576,7 +580,7 @@ impl Rings {
         let mut live = 0;
         while left_over > 3 {
             let corner = next.pop()?;
-            let Reverse((_, n, a, c)) = corner;
+            let Reverse((_, _, n, a, c)) = corner;
             // It has other neighbours since, or is gone: a node that is cut off is no one's neighbour.
             if (self.prev[n], self.next[n]) != (a, c) || self.next[a] != n {
                 continue;

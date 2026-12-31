@@ -608,7 +608,7 @@ impl Placed {
         for (face, f) in body.faces.iter().enumerate() {
             if let Some(of) = f.surface.patch() {
                 let lines = match &f.surface {
-                    Surface::Turned(t) if body.trimmed(f, &placed.flats[face]) => {
+                    Surface::Turned(t) if t.ball().is_some() && body.trimmed(f, &placed.flats[face]) => {
                         Some(turned::horizon(body, face, t, &placed.flats[face], &to, eye))
                     }
                     Surface::Turned(t) => turned::outline(face, t, &placed.flats[face], &to, eye),
@@ -780,19 +780,24 @@ fn outline(c: &Cylinder, flats: &[Flat], eye: Vec3) -> Vec<[Point3; 2]> {
         if x > most {
             continue;
         }
-        let mut hits = vec![];
-        for l in flats {
-            // Square to `up` on the left is −x.
-            if l.waves.is_empty() {
-                loop_crossings(&l.points, &l.spans, Dir2::Y, -x, &mut hits);
-            } else {
-                hits.extend(l.heights(x));
-            }
-        }
-        sort_by(&mut hits, f64::total_cmp);
-        lines.extend(hits.chunks_exact(2).map(|h| [h[0], h[1]].map(|y| rolled(c, Point2::new(x, y)))));
+        lines.extend(stretches(flats, x).into_iter().map(|h| h.map(|y| rolled(c, Point2::new(x, y)))));
     }
     lines
+}
+
+/// From where to where an upright line lies within a face, in the face's own coordinates.
+fn stretches(flats: &[Flat], x: f64) -> Vec<[f64; 2]> {
+    let mut hits = vec![];
+    for l in flats {
+        // Square to `up` on the left is −x.
+        if l.waves.is_empty() {
+            loop_crossings(&l.points, &l.spans, Dir2::Y, -x, &mut hits);
+        } else {
+            hits.extend(l.heights(x));
+        }
+    }
+    sort_by(&mut hits, f64::total_cmp);
+    hits.chunks_exact(2).map(|h| [h[0], h[1]]).collect()
 }
 
 /// For each piece whether it is covered on both its sides.

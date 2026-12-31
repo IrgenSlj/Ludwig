@@ -88,7 +88,7 @@ fn cone(body: &Body, f: &Face, tip: Point3) -> Cone {
     match &f.surface {
         Surface::Plane(p) => of_plane(p, &flat, tip),
         Surface::Cylinder(c) => of_round(&c.turned(), &flat, [c.way() / c.radius, c.way()], tip),
-        Surface::Turned(t) if body.trimmed(f, &flat) => measured(body, f, t, &flat, tip),
+        Surface::Turned(t) if t.ball().is_some() && body.trimmed(f, &flat) => measured(body, f, t, &flat, tip),
         Surface::Turned(t) => of_round(t, &flat, [1.0 / RADIAN, 1.0], tip),
         Surface::Rising(r) => of_rising(r, &flat[0], tip),
     }
@@ -141,13 +141,18 @@ fn of_round(t: &Turned, flat: &[Flat], [wide, high]: [f64; 2], tip: Point3) -> C
     for l in flat {
         for (i, p) in l.points.iter().enumerate() {
             let q = l.points[(i + 1) % l.points.len()];
-            // A ball's other waves are told in `ball.rs`.
-            if let Some(Wave::Slant(wave)) = l.wave(i) {
-                // It rises as it goes round, evenly or by sines of up to three times the angle.
-                let turn = (q.x - p.x) * wide;
-                gauss(&TWELVE, p.x, q.x, (turn.abs() / FRAC_PI_2 - 1e-9).ceil().max(1.0), |x, step| {
+            if let Some(wave) = l.wave(i) {
+                let (parts, slope): (f64, &dyn Fn(f64) -> f64) = match wave {
+                    // It rises as it goes round, evenly or by sines of up to three times the angle.
+                    Wave::Slant(w) => {
+                        (((q.x - p.x).abs() * wide.abs() / FRAC_PI_2 - 1e-9).ceil().max(1.0), &|x| w.slope(x))
+                    }
+                    Wave::Skew(w) => (w.parts(p.x, q.x), &|x| w.slope(x)),
+                    Wave::Lap(_) => unreachable!("a ball's are told in `ball.rs`"),
+                };
+                gauss(&TWELVE, p.x, q.x, parts, |x, step| {
                     let r = t.meridian.at(wave.at(x) * high);
-                    add(up_to(x * wide - mid), r, t.meridian.front(r), wave.slope(x) * high * step);
+                    add(up_to(x * wide - mid), r, t.meridian.front(r), slope(x) * high * step);
                 });
             } else if p.y != q.y {
                 let sum = up_to(0.5 * (p.x + q.x) * wide - mid);

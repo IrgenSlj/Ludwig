@@ -16,7 +16,7 @@ pub struct Vertex {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Bend {
     Circle,
-    /// The long half axis of an ellipse and the length of the short one. It bounds flat faces and cylinders alone.
+    /// The long half axis of an ellipse and the length of the short one. It bounds flat faces, cylinders and cones alone.
     Oval {
         long: Vec3,
         short: f64,
