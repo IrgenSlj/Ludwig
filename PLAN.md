@@ -38,6 +38,7 @@ typing comes before any new one (V398). What waits for their hand or eye is one 
 
 | Round | Steps | Why here |
 |---|---|---|
+| T | 2.21, 2.22, 2.23, 2.24 | Found by the owner's hand on 31 December (V408 to V412): one cause under all of them, so it is mended there |
 | H2 | 2.7, 2.19, 2.20, 2.8, 2.9 with 3.7, 2.10, 4.10 | Windows: the settings hold the switches of H1; then the groups (V368); the clean window goes with them |
 | I | The rest of 5.2, then 5.1, 5.3, 5.4, 5.5 | Saved records first in each |
 | J | 6.11, 6.7, 6.9 | The hard part of the kernel, split by what each part needs (V373); 6.9 changes the saved file, so it is a round of its own |
@@ -50,6 +51,10 @@ Code: `plane/src/snap.rs`, `sketchbook` (tool, instrument, pad), `apps/pad`. Che
 
 | Step | Work | Done when |
 |---|---|---|
+| 2.21 | A mode is keys and nothing else (V411, V271). The view in hand, a drawing or 3D, is a fact of the session of its own. The switch and a typed command change no window and no camera; a view that is touched changes no keys. `Profile::on_drawing` answers three questions today, in about 45 places: which keys, which view, what is selected. Each place asks the one it means | In one 3D view: 2D pressed, a line drawn there by clicks, 3D pressed, a box drawn; the camera is the same to the bit. With two views a click in each leaves the keys as they are |
+| 2.22 | One way to pick (V410). A press or a window in any view finds lines and solids alike: the nearest to the eye first, a line before the face it lies on, Tab for the next. In 3D the line of sight meets the drawing's plane as it does for a tool's places (`pad/sight.rs`), so every command that picks has it | A line, a hatch, a grid line and a solid are each picked in 3D by click, window, touch and command; a line behind a wall is not |
+| 2.23 | One selection (V408, V410). The session holds lines and solids in one set, and the page keeps none of its own (`solids.picked` goes). A command takes from it what it works on and says what it left | A line and a post go with one Move from either view, and one undo brings both back; Delete, Copy, Rotate, Layer and Properties the same |
+| 2.24 | One list of names for each command, in its row (V409): `KNOWN_AS` goes in there. A word that means one command alone runs it; one that means several offers them. Names from habit are looked up for every command, not for one | Every word of every row is typed by a test, in each mode: it runs its command or offers it, and is never answered with "No command" |
 | 2.7 | A sketch holds what belongs to it: layers, files, pictures, links; a sketch is copied with them (V284, ON11) | A sketch is hidden, locked, copied and deleted with all that is in it |
 | 2.19 | The opacity of a sketch and of what is under it, linked or apart, in Edit: the drawing under a sketch shows in full unless one says otherwise (V274, ON5) | One slider moves both when linked, one alone when not; undo brings both back |
 | 2.20 | A layer's eye for one drawing alone, or for 3D alone; the title of the window says which (V274, ON3) | A layer hidden in one drawing shows in the others |
