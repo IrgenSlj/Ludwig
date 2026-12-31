@@ -2,6 +2,7 @@
 
 use crate::ball::measured;
 use crate::body::{Body, Face};
+use crate::check::shells;
 use crate::draft::{Meridian, Rising, Surface, Turned};
 use crate::oval::Wave;
 use crate::surface::{Flat, across, corners};
@@ -69,15 +70,15 @@ impl Body {
 impl Body {
     /// How many separate solids it is: its shells that are no cavities.
     pub fn solids(&self) -> usize {
-        (0..self.shells).filter(|s| volume(self, *s) > 0.0).count()
+        shells(self).iter().filter(|own| volume(self, own) > 0.0).count()
     }
 }
 
-/// The volume one shell goes round: negative when its faces look inwards.
-pub(crate) fn volume(body: &Body, shell: usize) -> f64 {
+/// The volume that one shell, given by its faces, goes round: negative when its faces look inwards.
+pub(crate) fn volume(body: &Body, shell: &[usize]) -> f64 {
     let o = body.vertices[0].at;
     let mut sum = Sum::default();
-    for f in body.faces.iter().filter(|f| f.shell == shell) {
+    for f in shell.iter().map(|n| &body.faces[*n]) {
         sum.add(cone(body, f, o).volume);
     }
     sum.value()

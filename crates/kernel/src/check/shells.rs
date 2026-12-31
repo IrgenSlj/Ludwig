@@ -40,19 +40,20 @@ pub(super) fn sides(body: &mut Body) -> Vec<Fault> {
     }
     body.shells = first.len();
     let boxes = if first.len() > 1 { boxes(body) } else { vec![] };
+    let own = shells(body);
     let mut faults = vec![];
     for (s, &face) in first.iter().enumerate() {
         let vertex = body.coedges[body.faces[face].loops[0].start].from;
         let p = body.vertices[vertex].at;
         let unjudged = |t: usize| Fault::Unjudged { a: Part::Vertex(vertex), b: Part::Face(first[t]) };
-        let round = |t: usize| goes_round(body, t, p).ok_or(unjudged(t));
+        let round = |t: usize| goes_round(body, &own[t], p).ok_or(unjudged(t));
         // A row of posts is a thousand shells: only those whose box holds the point are asked.
         let holds = |t: &usize| *t != s && boxes[*t].is_some_and(|b| b.contains(p, Tol::RESOLUTION));
         match (0..first.len()).filter(holds).map(round).collect::<Result<Vec<_>, _>>() {
             Err(fault) => faults.push(fault),
             Ok(outer) => {
                 let depth = outer.iter().filter(|o| **o).count();
-                if (volume(body, s) > 0.0) != (depth % 2 == 0) {
+                if (volume(body, &own[s]) > 0.0) != (depth % 2 == 0) {
                     faults.push(Fault::InsideOut { face });
                 }
             }
@@ -71,11 +72,23 @@ fn boxes(body: &Body) -> Vec<Option<Box3>> {
     all
 }
 
-/// Whether a shell goes round a point that is not on it; `None` when that cannot be told.
-pub(crate) fn goes_round(body: &Body, shell: usize, p: Point3) -> Option<bool> {
-    let own = body.faces.iter().filter(|f| f.shell == shell);
-    if own.flat_map(|f| f.loops.iter().cloned().flatten()).all(|c| body.coedges[c].arc.is_none()) {
-        return Some(encloses(body, shell, p));
+/// The faces of each shell, listed once: what looks for those of one among all of them does so for every shell.
+pub(crate) fn shells(body: &Body) -> Vec<Vec<usize>> {
+    let mut own = vec![vec![]; body.shells];
+    for (n, f) in body.faces.iter().enumerate() {
+        own[f.shell].push(n);
+    }
+    own
+}
+
+/// Whether a shell, given by its faces, goes round a point that is not on it; `None` when that cannot be told.
+pub(crate) fn goes_round(body: &Body, shell: &[usize], p: Point3) -> Option<bool> {
+    let own = || shell.iter().flat_map(|n| body.faces[*n].loops.iter().cloned().flatten()).map(|c| &body.coedges[c]);
+    if own().all(|c| c.arc.is_none()) {
+        // Flat faces lie within the box of their corners, and most shells asked about are far away.
+        let near =
+            Box3::around(own().map(|c| body.vertices[c.from].at)).is_some_and(|b| b.contains(p, Tol::RESOLUTION));
+        return Some(near && encloses(body, shell, p));
     }
     pierces(body, shell, p)
 }
@@ -92,12 +105,12 @@ pub(crate) fn inside(body: &Body, p: Point3) -> Option<bool> {
     if body.faces.iter().any(on) {
         return None;
     }
-    (0..body.shells).try_fold(false, |solid, s| Some(solid != goes_round(body, s, p)?))
+    shells(body).iter().try_fold(false, |solid, own| Some(solid != goes_round(body, own, p)?))
 }
 
 /// Whether a ray from a point goes through a shell an odd number of times. The solid angle of a round face has no closed
 /// form. A ray that grazes a face or comes near an edge tells nothing, so another is cast; `None` if none is clear.
-fn pierces(body: &Body, shell: usize, p: Point3) -> Option<bool> {
+fn pierces(body: &Body, shell: &[usize], p: Point3) -> Option<bool> {
     // No ray need go farther: a face lies within the reach of its corners, or of a ring's own size beyond them.
     let far = 4.0 * body.vertices.iter().fold(1.0, |far: f64, v| far.max(v.at.distance(p)));
     let clear = |n: u32| {
@@ -106,7 +119,7 @@ fn pierces(body: &Body, shell: usize, p: Point3) -> Option<bool> {
         let flat = (1.0 - h * h).sqrt();
         let along = Vec3::new(flat * cos(turn), flat * sin(turn), h);
         let mut times = 0;
-        for f in body.faces.iter().filter(|f| f.shell == shell) {
+        for f in shell.iter().map(|n| &body.faces[*n]) {
             for q in struck(&f.surface, p, along, far)? {
                 // Wider than an edge may be off its place, and than rounding moves the place a ray strikes.
                 let near = |c: usize| {
@@ -153,9 +166,9 @@ fn struck(surface: &Surface, p: Point3, along: Vec3, far: f64) -> Option<Vec<Poi
 
 /// Whether a shell goes round a point that is not on it: seen from there it covers the whole sphere of directions, or
 /// adds up to none of it. No ray is cast, so none can graze an edge.
-fn encloses(body: &Body, shell: usize, p: Point3) -> bool {
+fn encloses(body: &Body, shell: &[usize], p: Point3) -> bool {
     let mut angle = 0.0;
-    for f in body.faces.iter().filter(|f| f.shell == shell) {
+    for f in shell.iter().map(|n| &body.faces[*n]) {
         let Some(plane) = f.surface.plane() else { continue };
         let off = plane.signed_distance(p);
         // Seen edge-on a face covers nothing. Its triangles would, by rounding, where the point is in line with a side.

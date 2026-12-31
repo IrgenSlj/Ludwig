@@ -13,7 +13,7 @@ mod whole;
 pub use read::{Imported, Quantity, Unread, read_step};
 
 use crate::body::{Body, Course, Face};
-use crate::check::goes_round;
+use crate::check::{goes_round, shells};
 use crate::draft::{Meridian, Surface, Turned};
 use crate::fault::Fault;
 use crate::measure::volume;
@@ -369,13 +369,14 @@ impl File {
 impl Body {
     /// Each shell that solid lies in, with the cavities right inside it.
     fn rooms(&self) -> Vec<(usize, Vec<usize>)> {
-        let volumes: Vec<f64> = (0..self.shells).map(|s| volume(self, s)).collect();
+        let own = shells(self);
+        let volumes: Vec<f64> = own.iter().map(|faces| volume(self, faces)).collect();
         let mut rooms: Vec<(usize, Vec<usize>)> =
             (0..self.shells).filter(|s| volumes[*s] > 0.0).map(|s| (s, vec![])).collect();
         for void in (0..self.shells).filter(|s| volumes[*s] <= 0.0) {
-            let face = self.faces.iter().find(|f| f.shell == void).expect("a shell has faces");
+            let face = &self.faces[own[void][0]];
             let p = self.vertices[self.coedges[face.loops[0].start].from].at;
-            let round = rooms.iter_mut().filter(|(s, _)| goes_round(self, *s, p) == Some(true));
+            let round = rooms.iter_mut().filter(|(s, _)| goes_round(self, &own[*s], p) == Some(true));
             if let Some(room) = round.min_by(|a, b| volumes[a.0].total_cmp(&volumes[b.0])) {
                 room.1.push(void);
             }
