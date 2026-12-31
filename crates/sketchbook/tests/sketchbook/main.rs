@@ -3,6 +3,7 @@
 mod arrange;
 mod aside;
 mod call;
+mod corners;
 mod crossing;
 mod desk;
 mod figures;

@@ -1,6 +1,7 @@
 //! Edges: what a stroke is held to, in an instrument's own mm.
 //!
-//! A stroke is held when it starts near an edge, and stays held until it ends (see [`Held`]). Each point is then
+//! A stroke is held when it starts near an edge, and stays held until it ends (see [`Held`]). At a corner it goes on
+//! along the next edge once the pen follows that one ([`TURN_PX`]). Each point is then
 //! moved onto the edge: the foot on a straight edge, kept within its ends; the point along its ray from the centre
 //! on a round edge or a template hole, which goes on round corners without a jump. A ray (the protractor's centre
 //! mark, the quick rule) takes its direction once the pen has gone a few px, settled to a whole step.
@@ -80,6 +81,15 @@ impl Edge {
         }
     }
 
+    /// Where the edge ends, in a corner with another one; nothing for one that goes all the way round.
+    pub fn ends(&self) -> Option<[Point2; 2]> {
+        match *self {
+            Edge::Line { a, b } => Some([a, b]),
+            Edge::Arc { c, r, sector: Some(s), .. } => Some([c + s.start * r, c + s.end() * r]),
+            _ => None,
+        }
+    }
+
     /// How far a point is from the edge, in instrument mm.
     pub fn distance(&self, l: Point2) -> f64 {
         l.distance(self.project(l))
@@ -137,6 +147,10 @@ impl Edge {
 
 /// Screen px the pen goes from a ray's centre before the ray takes its direction.
 pub const RAY_LOCK_PX: f64 = 8.0;
+
+/// How far along the next edge the pen goes, in screen px, before the line follows it round the corner: with a mouse
+/// or a pen, and with a finger.
+pub const TURN_PX: [f64; 2] = [10.0, 14.0];
 
 /// A stroke held to the desk, from its start to its end.
 #[derive(Clone, Copy, Debug, PartialEq)]

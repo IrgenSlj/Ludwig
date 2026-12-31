@@ -20,6 +20,7 @@ use crate::{Dir2, Point2, Vec2};
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::model::Guide;
 use ludwig_math::angle;
+use ludwig_math::tol::RESOLUTION;
 
 /// The share of the view an instrument begins at, along the side it fills first.
 const FILL: f64 = 0.9;
@@ -471,6 +472,38 @@ impl Desk {
         let Held::Edge { kind, edge } = *held else { return None };
         let l = self.find(kind)?;
         Some((*l.form.edges.get(edge)?, Self::place(l, scope)))
+    }
+
+    /// The edge a held stroke goes on along, with the corner in the instrument's mm: the pen, last held at `last`, is
+    /// `far_px` along it from the corner and nearer to it than to its own `edge`. The corner must be as near as that
+    /// to where the pen was held, so no tremor at a sharp tip jumps across.
+    pub(crate) fn turn(
+        &self,
+        held: &Held,
+        (edge, place): &(Edge, Place),
+        [last, p]: [Point2; 2],
+        far_px: f64,
+        scope: &Scope,
+    ) -> Option<(Held, Edge, Point2)> {
+        let Held::Edge { kind, .. } = *held else { return None };
+        let far = far_px * scope.units_per_px / place.k;
+        let (last, p) = (place.local(last), place.local(p));
+        let foot = edge.project(p);
+        let mut best: Option<(f64, (Held, Edge, Point2))> = None;
+        for corner in edge.ends()? {
+            if foot.distance(corner).min(last.distance(corner)) > far {
+                continue;
+            }
+            for (i, e) in self.find(kind)?.form.edges.iter().enumerate() {
+                let meets = e.ends().is_some_and(|ends| ends.iter().any(|q| q.distance(corner) < RESOLUTION));
+                let (at, d) = (e.project(p), e.distance(p));
+                let nearer = d < best.map_or(p.distance(foot), |(b, _)| b);
+                if meets && e != edge && e.inset() == edge.inset() && nearer && at.distance(corner) >= far {
+                    best = Some((d, (Held::Edge { kind, edge: i }, *e, corner)));
+                }
+            }
+        }
+        best.map(|(_, next)| next)
     }
 
     /// Where a held pen point goes, with the points to put before it on a round edge (from the previous one).

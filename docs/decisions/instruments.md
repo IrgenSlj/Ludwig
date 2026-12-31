@@ -138,7 +138,8 @@ protractor (150 mm) and the template (200 × 110 mm of paper) keep theirs as the
   at the sheet's scale. The template is the exception: its holes are paper sizes, so it is paper-sized. So are the
   round glasses and the cocktail glass (D18), which lie beside an A4 at their real size.
 - The pen is captured only where a stroke starts: a press on paper within a band (12 px fine pointer, 20 px touch)
-  of an edge holds the stroke to that edge until it lifts; the stroke records the guide it followed. A press on a
+  of an edge holds the stroke to that instrument until it lifts, first to that edge and round a corner to the next;
+  the stroke records the guides it followed. A press on a
   body moves the instrument without turning it; its grip turns it as finely as the hand goes, with a catch of 3 px at
   level and plumb, and by 15° with Shift (V297: it was held within 8°, and could not be laid on a line of a perspective);
   two fingers turn, move and size it (D20). A window or hole is paper. The desk takes a press only when no
@@ -153,11 +154,16 @@ protractor (150 mm) and the template (200 × 110 mm of paper) keep theirs as the
 - **Why:** the owner's direction that the instruments come back as real drafting instruments that hand over what
   was used last; a stroke must stay on the paper line it was drawn along through any pan and zoom.
 - **Rejected:** instruments as book items (they would print and merge as marks); sizing instruments in paper (a
-  rule shrinks to nothing zoomed out); capture during a stroke (a line jumps between edges); summoning aids from
+  rule shrinks to nothing zoomed out); capture of another instrument, or of an edge that is not next, during a stroke (a line jumps between edges); summoning aids from
   the screen border, or cycling aids by tapping a grip (both claimed in a 2011 patent on multi-touch drawing aids).
 - An instrument is picked from the Tools key like a tool, but it is laid on the desk (picked again, put away) and
   the tool in hand stays. Straight lines are the same kind of entry: on, every guided stroke runs on the quick rule
   without Shift; R toggles them. One lies out at a time, and the next takes its place (V155: before, they piled
   up). A fresh one is laid in the middle of the view; one put away comes back where it lay when that is in view, moved as
   little as shows it whole.
+- **Round a corner (2.4, V280).** Only an edge that starts where the held one ends can take the line over, once the hand
+  is 10 px along it (14 with a finger) and nearer to it: so a tremor at a sharp tip does not jump across, and a hand that
+  runs on past the tip stays on its edge. The stroke stays one: it has its first guide, and for each corner the sample
+  that stands on it and the guide after it (`turns`, left out of the file when there are none). Its ink is painted one
+  edge at a time, since one outline over all of it breaks at a sharp tip.
 - **Would reverse:** trials showing that a desk per sheet is needed.

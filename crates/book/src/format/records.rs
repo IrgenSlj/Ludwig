@@ -9,8 +9,8 @@ use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::layer::{LayerId, Layered, Own};
 use crate::model::{
     Anchor, Body, Book, Construction, DEFAULT_VEIL, Dash, Dimension, DimensionKind, Edge, EdgeInk, Fill, GroupId,
-    Guide, Hatch, Image, Item, ItemId, Line, MEASURES, Meta, Note, Number, Path, Place, Rect, Sample, Sheet, SheetHead,
-    SheetId, Size, Stroke, View,
+    Guide, GuideTurn, Hatch, Image, Item, ItemId, Line, MEASURES, Meta, Note, Number, Path, Place, Rect, Sample, Sheet,
+    SheetHead, SheetId, Size, Stroke, View,
 };
 use crate::pen::{Opacity, Outline, StoredMedium};
 use crate::refs::{CurveRef, Ref};
@@ -540,9 +540,23 @@ fn stroke<'o, 'a>(o: &'o mut Obj<'a>, s: &Stroke) -> &'o mut Obj<'a> {
         .field("scale", &s.scale)
         .field("samples", &s.samples)
         .field_if(!s.guide.is_hand(), "guide", &s.guide)
+        .field_if(!s.turns.is_empty(), "turns", &s.turns)
         .field_if(s.edge_ink.is_some(), "edge_ink", &s.edge_ink)
         .field_if(s.stabilization.is_some(), "stabilization", &s.stabilization)
         .field_if(!s.kept.is_empty(), "kept", &s.kept)
+}
+
+impl ToJson for GuideTurn {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("from", &self.from).field("guide", &self.guide);
+    }
+}
+
+impl FromJson for GuideTurn {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        Ok(Self { from: f.req("from")?, guide: f.req("guide")? })
+    }
 }
 
 impl ToJson for EdgeInk {
@@ -573,6 +587,7 @@ impl FromJson for Body {
                 scale: scale(&f)?,
                 samples: f.req("samples")?,
                 guide: f.or("guide", Guide::Hand)?,
+                turns: f.or("turns", Vec::new())?,
                 edge_ink: f.opt("edge_ink")?,
                 stabilization: f.opt("stabilization")?,
                 kept: f.or("kept", Vec::new())?,
@@ -742,6 +757,7 @@ mod tests {
             axis: Vec2::new(0.0, 1.0),
             size: Vec2::new(12.0, 6.9),
         });
+        again(GuideTurn { from: 7, guide: Guide::Ruler { a: p(0.0, 0.0), b: p(1.0, 2.0) } });
         again(Frame::plan(Point3::new(1.0, 2.0, 3.0)));
         let cam = Frame::Camera {
             eye: Point3::new(0.0, -5.0, 2.0),

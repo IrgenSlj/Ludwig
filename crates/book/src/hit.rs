@@ -6,7 +6,7 @@
 
 use crate::cut;
 use crate::model::{Body, Book, Item, Path, Place, Sheet};
-use crate::outline::{Kept, Node, line_nodes, line_radius, stretches, trace};
+use crate::outline::{Kept, Node, edgewise, line_nodes, line_radius, stretches, trace};
 use crate::within::Within;
 use crate::{Point2, Vec2};
 use crate::{dimension, hatch, placed};
@@ -143,8 +143,9 @@ impl Shape {
             nodes.into_iter().map(|n| Node { at: place.apply(n.at), r: n.r * k }).collect()
         };
         match &item.body {
-            Body::Stroke(s) if !s.kept.is_empty() => {
-                Shape::Stretches(stretches(&placed(trace(item.medium, item.size, s)), &s.kept))
+            Body::Stroke(s) if !s.kept.is_empty() || !s.turns.is_empty() => {
+                let nodes = placed(trace(item.medium, item.size, s));
+                Shape::Stretches(stretches(&nodes, &edgewise(&s.kept, &s.turns, nodes.len())))
             }
             Body::Stroke(s) => Shape::Line(placed(trace(item.medium, item.size, s))),
             Body::Line(l) => Shape::Line(placed(line_nodes(item.medium, item.size, l))),

@@ -10,7 +10,9 @@
 
 use crate::dash::{self, Measure};
 use crate::media::{self, Spec};
-use crate::model::{EdgeAlignment, EdgeInk, Guide, Hole, Line, Medium, Path, Pressure, Sample, Size, Stroke};
+use crate::model::{
+    EdgeAlignment, EdgeInk, Guide, GuideTurn, Hole, Line, Medium, Path, Pressure, Sample, Size, Stroke,
+};
 use crate::within::Within;
 use crate::{Point2, Vec2};
 use ludwig_math::angle;
@@ -236,6 +238,23 @@ pub fn stretches(nodes: &[Node], kept: &[[f64; 2]]) -> Vec<Kept> {
     each.collect()
 }
 
+/// The stretches to paint a line of `count` nodes in that goes round corners: `kept`, or all of it, divided at each corner,
+/// so that its ink has the sides of one edge at a time and two edges meet in a point.
+pub fn edgewise(kept: &[[f64; 2]], turns: &[GuideTurn], count: usize) -> Vec<[f64; 2]> {
+    let whole = [[0.0, count.saturating_sub(1) as f64]];
+    let mut out = Vec::new();
+    for &[mut from, to] in if kept.is_empty() { &whole[..] } else { kept } {
+        for at in turns.iter().map(|t| f64::from(t.from)).filter(|&at| at < to) {
+            if at > from {
+                out.push([from, at]);
+                from = at;
+            }
+        }
+        out.push([from, to]);
+    }
+    out
+}
+
 /// A centreline from one place on it to another, each node with its place. Places are counted in nodes: 2.5 is halfway
 /// from the third to the fourth. Two stretches that share a place have the same node there, to the bit.
 pub fn stretch(nodes: &[Node], [from, to]: [f64; 2]) -> Vec<(f64, Node)> {
@@ -261,8 +280,54 @@ pub fn trace(medium: Medium, size: Size, stroke: &Stroke) -> Vec<Node> {
         t.push(*s);
     }
     let mut nodes = t.finish();
-    align_edge(&mut nodes, stroke.guide, stroke.edge_ink);
+    align_edges(&mut nodes, stroke.guide, &stroke.turns, stroke.edge_ink);
     nodes
+}
+
+/// Align the ink with the edges it went along, one after the other; at each corner the two meet in a mitre.
+pub fn align_edges(nodes: &mut [Node], guide: Guide, turns: &[GuideTurn], ink: Option<EdgeInk>) {
+    let raw = if turns.is_empty() { Vec::new() } else { nodes.to_vec() };
+    let (mut from, mut along) = (0, guide);
+    for turn in turns {
+        let to = (turn.from as usize).min(raw.len()).max(from);
+        align_edge(&mut nodes[from..to], along, ink);
+        (from, along) = (to, turn.guide);
+    }
+    align_edge(&mut nodes[from..], along, ink);
+    let aligned = if turns.is_empty() { Vec::new() } else { nodes.to_vec() };
+    let mut before = guide;
+    for turn in turns {
+        let i = turn.from as usize;
+        if let Some(corner) = raw.get(i) {
+            let [a, b] = [before, turn.guide].map(|g| {
+                let mut one = [*corner];
+                align_edge(&mut one, g, ink);
+                one[0]
+            });
+            let at = mitre(corner.at, a.at, b.at);
+            nodes[i] = Node { at, r: a.r.min(b.r) };
+            // Inside a corner the ink of one edge ends at the mitre, or it would come out at the other edge.
+            let past = |n: &Node, was: &Node| {
+                let on = corner.at - was.at;
+                on.dot(on) == 0.0 || (at - n.at).dot(on) < 0.0
+            };
+            for k in (0..i).rev().take_while(|&k| past(&aligned[k], &raw[k])) {
+                nodes[k].at = at;
+            }
+            for k in (i + 1..raw.len()).take_while(|&k| past(&aligned[k], &raw[k])) {
+                nodes[k].at = at;
+            }
+        }
+        before = turn.guide;
+    }
+}
+
+/// Where two lines beside a corner meet, `a` and `b` being the corner's own places beside its two edges.
+fn mitre(corner: Point2, a: Point2, b: Point2) -> Point2 {
+    let (u, v) = (a - corner, b - corner);
+    let long = u.length() * v.length();
+    let open = long + u.dot(v);
+    if open > long * 1e-6 { corner + (u + v) * (long / open) } else { a }
 }
 
 /// Align the ink with the boundary after pressure, speed, tilt and taper determine its width.
@@ -429,6 +494,7 @@ mod tests {
             scale: 1.0,
             samples,
             guide: Default::default(),
+            turns: Vec::new(),
             edge_ink: None,
             stabilization: None,
             kept: Vec::new(),
@@ -544,6 +610,7 @@ mod tests {
             scale: 1.0,
             samples,
             guide: Default::default(),
+            turns: Vec::new(),
             edge_ink: None,
             stabilization: None,
             kept: Vec::new(),

@@ -89,6 +89,7 @@ fn book() -> Book {
             scale: 0.25,
             samples: vec![s(0.0, -0.0, 0.5, 0.0, 0.0), s(0.1, 1e-7, 1.0, 12.5, 16.666666666666668)],
             guide,
+            turns: Vec::new(),
             edge_ink: None,
             stabilization: None,
             kept: Vec::new(),

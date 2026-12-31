@@ -63,7 +63,8 @@ impl Instruments {
     /// The stroke's next points, held to its edge and cut where they first meet a lens.
     fn next(&mut self, p: Point, guided: bool, scope: &Scope) -> Vec<Point> {
         let from = self.last.map(|l| l.at);
-        let mut path = self.follow(p, scope);
+        let mut path = self.round(&p, scope);
+        path.extend(self.follow(p, scope));
         if !guided {
             return path;
         }
@@ -81,6 +82,29 @@ impl Instruments {
             self.stop = Some(if from.is_none() { Stop::Void } else { Stop::At(at) });
             path.truncate(i);
         }
+        path
+    }
+
+    /// The points up to the corner the pen has gone round, the corner last; the stroke is held to the next edge from there.
+    fn round(&mut self, p: &Point, scope: &Scope) -> Vec<Point> {
+        let (Some(held), Some(boundary), Some(last)) = (self.held, self.boundary, self.last) else { return Vec::new() };
+        let far = instrument::edge::TURN_PX[usize::from(p.pointer == Pointer::Touch)];
+        let Some((next, edge, corner)) = self.desk.turn(&held, &boundary, [last.at, p.at], far, scope) else {
+            return Vec::new();
+        };
+        let place = boundary.1;
+        let at = place.sheet(corner);
+        let (to, on) = (last.at.distance(at), at.distance(place.sheet(edge.project(place.local(p.at)))));
+        let t = to / (to + on);
+        let there = Point {
+            at,
+            pressure: lerp(last.pressure, p.pressure, t),
+            tilt_deg: lerp(last.tilt_deg, p.tilt_deg, t),
+            t_ms: lerp(last.t_ms, p.t_ms, t),
+            ..*p
+        };
+        let path = self.follow(there, scope);
+        (self.held, self.boundary) = (Some(next), Some((edge, place)));
         path
     }
 

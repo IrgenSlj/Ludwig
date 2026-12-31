@@ -14,8 +14,8 @@ use super::{Cx, Draft, Event, Outcome, Style, Tool};
 use crate::gesture::Point;
 use crate::taps::Pointer;
 use ludwig_book::edit::Edit;
-use ludwig_book::model::{Body, EdgeInk, Guide, Pressure, Sample, SheetId, Stroke};
-use ludwig_book::outline::{Node, Tracer, align_edge, stretches, trace};
+use ludwig_book::model::{Body, EdgeInk, Guide, GuideTurn, Pressure, Sample, SheetId, Stroke};
+use ludwig_book::outline::{Tracer, align_edges, edgewise, stretches, trace};
 use ludwig_book::paint;
 use ludwig_book::route::{Lands, Papers, Reach, Shown};
 
@@ -29,6 +29,8 @@ pub(super) struct Live {
     samples: Vec<Sample>,
     tracer: Tracer,
     aligned: Option<(Guide, EdgeInk)>,
+    /// The corners it went round.
+    turns: Vec<GuideTurn>,
     stabilization: Option<u32>,
     /// The sheets as the stroke began, if there are others to cross, and where what no longer changes of it falls.
     papers: Option<Shown>,
@@ -49,6 +51,7 @@ impl Live {
                 .on_edge(cx.edge_ink.is_some())
                 .stabilized(stabilization),
             aligned: cx.edge_ink.map(|ink| (cx.guide, ink)),
+            turns: Vec::new(),
             stabilization,
             papers: Papers::of(cx.book, cx.sheet),
             reaches: Vec::new(),
@@ -72,15 +75,26 @@ impl Live {
         self.tracer.push(s);
     }
 
+    /// The stroke's next point. The first one held to another edge of the instrument is the corner itself.
+    fn along(&mut self, p: &Point, guide: Guide) {
+        self.push(p);
+        let Some((first, _)) = self.aligned else { return };
+        if self.turns.last().map_or(first, |t| t.guide) != guide {
+            self.turns.push(GuideTurn { from: self.samples.len().saturating_sub(1) as u32, guide });
+        }
+    }
+
     /// The stroke so far, each stretch on the sheet it falls on.
     pub(super) fn draft(&mut self) -> Outcome {
         let mut nodes = self.tracer.live();
         if let Some((guide, ink)) = self.aligned {
-            align_edge(&mut nodes, guide, Some(ink));
+            align_edges(&mut nodes, guide, &self.turns, Some(ink));
         }
-        let ink = |nodes: &[Node]| paint::line(nodes, self.style.pen);
+        let pen = self.style.pen;
+        let all = |kept: &[[f64; 2]]| stretches(&nodes, &edgewise(kept, &self.turns, nodes.len()));
+        let ink = || if self.turns.is_empty() { paint::line(&nodes, pen) } else { paint::stretches(&all(&[]), pen) };
         let Some((papers, ids)) = &self.papers else {
-            return Outcome::draft(Draft { parts: ink(&nodes), hidden: Vec::new() });
+            return Outcome::draft(Draft { parts: ink(), hidden: Vec::new() });
         };
         // What no longer changes is followed once.
         papers.follow(&nodes[..self.tracer.frozen()], &mut self.reaches);
@@ -88,12 +102,16 @@ impl Live {
         papers.follow(&nodes, &mut reaches);
         let here = &ids[papers.picked()];
         if let [Reach { on: Lands::On(i), .. }] = reaches[..] {
-            return Outcome::laid(here, std::iter::once((ids[i].clone(), ink(&nodes))));
+            return Outcome::laid(here, std::iter::once((ids[i].clone(), ink())));
         }
         let laid = ids.iter().enumerate().filter_map(|(i, id)| {
-            let all = stretches(&nodes, &kept(&reaches, i));
-            let ink = paint::stretches(&all, self.style.pen);
-            (!all.is_empty()).then(|| (id.clone(), if papers.cuts(i, &all) { paint::cut(ink) } else { ink }))
+            let here = kept(&reaches, i);
+            if here.is_empty() {
+                return None;
+            }
+            let all = all(&here);
+            let ink = paint::stretches(&all, pen);
+            Some((id.clone(), if papers.cuts(i, &all) { paint::cut(ink) } else { ink }))
         });
         Outcome::laid(here, laid)
     }
@@ -107,6 +125,7 @@ impl Live {
             scale: self.scale,
             samples: self.samples,
             guide,
+            turns: self.turns,
             edge_ink,
             stabilization: self.stabilization,
             kept: Vec::new(),
@@ -163,14 +182,14 @@ impl Tool for Freehand {
             }
             Event::Move { p } => match &mut self.live {
                 Some(live) => {
-                    live.push(&p);
+                    live.along(&p, cx.guide);
                     live.draft()
                 }
                 None => Outcome::default(),
             },
             Event::End { p, tap } => {
                 let Some(mut live) = self.live.take() else { return Outcome::default() };
-                live.push(&p);
+                live.along(&p, cx.guide);
                 if tap.is_some() {
                     let draft = live.draft();
                     self.dot = Some(live);

@@ -35,6 +35,7 @@ fn stroke(a: Point2, b: Point2) -> Body {
         scale: 1.0,
         samples,
         guide: Guide::Hand,
+        turns: Vec::new(),
         edge_ink: None,
         stabilization: None,
         kept: Vec::new(),
@@ -291,7 +292,7 @@ proptest! {
             .enumerate()
             .map(|(i, &(x, y, pressure, tilt_deg))| Sample { at: Point2::new(x, y), pressure, tilt_deg, t_ms: i as f64 * 7.3 })
             .collect();
-        let body = Body::Stroke(Stroke { pressure: Pressure::Device, scale: 0.264_583_3, samples, guide: Guide::Hand, edge_ink: None, stabilization: None, kept: Vec::new() });
+        let body = Body::Stroke(Stroke { pressure: Pressure::Device, scale: 0.264_583_3, samples, guide: Guide::Hand, turns: Vec::new(), edge_ink: None, stabilization: None, kept: Vec::new() });
         commit(&mut book, &mut h, vec![add("p", body)], st(9)).unwrap();
         let back = Book::from_json(&book.to_json()).unwrap();
         prop_assert_eq!(back, book);

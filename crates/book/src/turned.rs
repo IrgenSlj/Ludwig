@@ -2,7 +2,7 @@
 //! to the other side, and a place puts them where the mirror shows them.
 
 use crate::Point2;
-use crate::model::{Body, Guide, Line, Place, Sample, Stroke};
+use crate::model::{Body, Guide, GuideTurn, Line, Place, Sample, Stroke};
 
 fn over(p: Point2) -> Point2 {
     Point2::new(p.x, -p.y)
@@ -30,6 +30,7 @@ impl Body {
             Body::Stroke(s) => Body::Stroke(Stroke {
                 samples: s.samples.iter().map(|p| Sample { at: over(p.at), ..*p }).collect(),
                 guide: s.guide.turned_over(),
+                turns: s.turns.iter().map(|t| GuideTurn { guide: t.guide.turned_over(), ..*t }).collect(),
                 ..s.clone()
             }),
             Body::Line(l) => Body::Line(Line { vertices: l.vertices.iter().copied().map(over).collect(), ..l.clone() }),
@@ -68,6 +69,7 @@ mod tests {
             scale: 1.0,
             samples,
             guide,
+            turns: Vec::new(),
             edge_ink,
             stabilization: None,
             kept: Vec::new(),
@@ -104,6 +106,26 @@ mod tests {
                     assert_eq!(Body::Stroke(now).turned_over(), Some(Body::Stroke(was)), "twice is as before");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn a_stroke_round_corners_turned_over_is_its_mirror_image() {
+        let p = Point2::new;
+        let corners = [p(0.0, 0.0), p(40.0, 0.0), p(40.0, 30.0), p(0.0, 0.0)];
+        let along = |i: usize| Guide::Ruler { a: corners[i], b: corners[i + 1] };
+        for alignment in [EdgeAlignment::Outer, EdgeAlignment::Inner] {
+            let mut was = stroke(along(0), Some(EdgeInk { alignment, inset: false }));
+            for (i, s) in was.samples.iter_mut().enumerate() {
+                s.at = corners[i / 8].lerp(corners[i / 8 + 1], (i % 8) as f64 / 8.0);
+            }
+            was.turns = [1, 2].map(|i| GuideTurn { from: 8 * i as u32, guide: along(i) }).to_vec();
+            let Some(Body::Stroke(now)) = Body::Stroke(was.clone()).turned_over() else { panic!("a stroke") };
+            let [a, b] = [&was, &now].map(|s| trace(Medium::default(), Size::default(), s));
+            for (a, b) in a.iter().zip(&b) {
+                assert!(over(a.at).distance(b.at) < 1e-9 && (a.r - b.r).abs() < 1e-9, "{alignment:?}");
+            }
+            assert_eq!(Body::Stroke(now).turned_over(), Some(Body::Stroke(was)), "twice is as before");
         }
     }
 

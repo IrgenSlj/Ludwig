@@ -110,6 +110,7 @@ Typed coordinates and calls keep their own positions.
 
 - A stroke that begins near an edge is held to it: all sides of the rule, the outer and inner edges of the set squares, the shape template's outlines, both rules of the drafting head. The protractor's centre guides a ray. It is caught 6 px inside an edge and 12 px outside with
   a mouse or a pen, 12 and 24 with a finger.
+- The line goes on round a corner once the hand is 10 px along the next edge, 14 with a finger, and nearer to it. It stays one line and one undo.
 - **Ink against the edge** (Settings): on the clear side, astride, or on the instrument's side. The stroke keeps which; width comes from pressure and tilt before it is laid against the edge.
 - The body moves it, the ring arrow turns it, the slanting arrow sizes it, all about the small cross. With Select that cross can be dragged anywhere; held with a drawing tool it asks whether to draw or to move it. Two fingers move, turn and size.
 - It is laid out over 90 % of the view until a person sizes it. The glasses and the shape template have sizes of their own.

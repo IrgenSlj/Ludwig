@@ -81,6 +81,10 @@ pub(super) fn check_body(body: &Body, size: Size) -> Result<(), EditError> {
             if !s.kept.iter().flatten().all(|&to| to.is_finite() && std::mem::replace(&mut at, to) <= to) {
                 return Err(EditError::Invalid("the stretches of a stroke follow each other along it"));
             }
+            let ordered = s.turns.windows(2).all(|w| w[0].from <= w[1].from);
+            if !ordered || s.turns.last().is_some_and(|t| t.from as usize >= s.samples.len()) {
+                return Err(EditError::Invalid("the corners of a stroke follow each other along its samples"));
+            }
             check_scale(s.scale)?;
             let ok = s.samples.iter().all(|x| {
                 x.at.is_finite() && (0.0..=1.0).contains(&x.pressure) && x.tilt_deg.is_finite() && x.t_ms.is_finite()

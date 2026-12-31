@@ -172,6 +172,13 @@ pub struct EdgeInk {
     pub inset: bool,
 }
 
+/// Where a guided stroke goes on along another edge of its instrument: from the sample at the corner on.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GuideTurn {
+    pub from: u32,
+    pub guide: Guide,
+}
+
 /// A hand-drawn stroke: the raw samples as the device gave them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Stroke {
@@ -180,6 +187,8 @@ pub struct Stroke {
     pub scale: f64,
     pub samples: Vec<Sample>,
     pub guide: Guide,
+    /// The corners it went round, in order. Empty for a stroke along one edge.
+    pub turns: Vec<GuideTurn>,
     /// Present on ink aligned against a physical instrument edge.
     pub edge_ink: Option<EdgeInk>,
     /// Positional stabilization percent. Absent for the medium's original response.

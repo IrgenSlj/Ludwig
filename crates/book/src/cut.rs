@@ -205,13 +205,15 @@ pub fn cut(item: &Item, region: &dyn Convex, crumb: f64) -> Left {
     let on = |p: Point2| place.apply(p);
     let long = |pts: &[Point2]| pts.windows(2).map(|w| (on(w[1]) - on(w[0])).length()).sum::<f64>() >= crumb;
     match &item.body {
-        // A stroke kept in stretches: what is left of them.
-        Body::Stroke(s) if !s.kept.is_empty() => {
+        // A stroke kept in stretches, or one round corners, whose guides count its samples: what is left of them.
+        Body::Stroke(s) if !s.kept.is_empty() || !s.turns.is_empty() => {
             let nodes = outline::trace(item.medium, item.size, s);
+            let whole = [[0.0, nodes.len().saturating_sub(1) as f64]];
+            let stretches = if s.kept.is_empty() { &whole[..] } else { &s.kept };
             let mix = |(i, a): &(f64, Node), (j, b): &(f64, Node), t: f64| (i + (j - i) * t, lerp(a, b, t));
             let mut kept = Vec::new();
             let mut hit = false;
-            for &k in &s.kept {
+            for &k in stretches {
                 let Some(rs) = runs(&outline::stretch(&nodes, k), region, |(_, n)| on(n.at), mix) else {
                     kept.push(k);
                     continue;
