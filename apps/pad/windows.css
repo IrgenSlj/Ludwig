@@ -303,8 +303,8 @@ body:not([data-ground=blueprint],[data-ground=blackboard]) :is(#agent .talks-key
 /* The scale bar: a key as wide as its length, at the foot beside the rail. */
 #bar{position:fixed;bottom:max(calc(12px + var(--part-below,0px)),var(--lift,0px));display:none;width:auto;min-width:var(--key-small);padding:0 9px;align-items:center;justify-content:center;gap:8px;font-size:12px;z-index:1}
 #bar.on{display:flex}
-/* A column open beside the rail would cover the bar; the zoom key still shows the scale. */
-body:has(#column.on) #bar{visibility:hidden}
+/* A column open beside the rail would lie on the bar and on what is said of the solids; the zoom key still shows the scale. */
+body:has(#column.on) :is(#bar,#solid-facts){visibility:hidden}
 :is(#bar,#scale-bar .f-sign) rect{fill:var(--pill);stroke:var(--pad-ink);stroke-width:1}
 :is(#bar,#scale-bar .f-sign) rect.dark{fill:var(--pad-ink)}
 #bar path{fill:none;stroke:var(--pad-ink);stroke-width:1.2}

@@ -8,7 +8,7 @@ use crate::places::PlaceId;
 use ludwig_math::vec::Point2;
 
 fn high(part: &Part, at: usize) -> Option<f64> {
-    part.def.places.iter().nth(at)?.frame.to_world(Point2::ORIGIN).map(|p| p.z)
+    part.def.places.get(at)?.frame.to_world(Point2::ORIGIN).map(|p| p.z)
 }
 
 /// The places of a part, cut where the next one is not higher: a copy of a stair begins at its foot again.

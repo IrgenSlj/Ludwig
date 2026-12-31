@@ -76,9 +76,9 @@ leader 0: c63f8 9ef22 d08e0 99469 49ec9 b2ab9 318b4
 level_mark 0: c20ba a8154 4d578 c452a 34598 0e101 4adc6
 level_mark 1: 1ae82 00b7d 0db10 293ef 41d9b 0047f 4adc6
 text 0: 5cc29 8cebb 132ec f6cd8 f6cd8 8cebb 8329a
-place_view 0: f75f8 f7163 22327 cae5c 4ed87 4ed87 b1655
-place_view 1: 1cc26 884ed ab4c1 16ebd 088a9 088a9 b1655
-place_view 2: 8e7ae 34842 29ba5 ed598 605cc 605cc b1655
+place_view 0: a8932 7a2c9 964eb 0b708 78c74 78c74 b1655
+place_view 1: 30ea1 a87ea 49586 cf85a e8836 e8836 b1655
+place_view 2: 4a2e3 f0e6e 63724 47783 2075d 2075d b1655
 part_list 0: 5eb8c df031 4e929 02edb 8fc2c 8fc2c 5fafe
 part_list 1: 87aaa e0c1d 94743 4fbd1 5f6e8 5f6e8 5fafe
 make_block 0: 93de6 891c7 0c997 c1cf6 41137 aa480 8329a

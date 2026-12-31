@@ -41,7 +41,7 @@ fn stands(r: &Rig) -> Vec<Point3> {
 
 fn pick(r: &mut Rig, part: usize, nth: usize, more: bool) {
     let of = stairs(r)[part];
-    let (id, place) = (of.id().0, of.def.places.iter().nth(nth).unwrap().id.0);
+    let (id, place) = (of.id().0, of.def.places.get(nth).unwrap().id.0);
     r.cmd(&format!(r#"{{"do":"part","part":"{id}","place":{place},"more":{more}}}"#));
 }
 

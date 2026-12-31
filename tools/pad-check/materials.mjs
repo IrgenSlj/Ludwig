@@ -70,6 +70,7 @@ try {
   await shot(tab, 'SHOT_LIBRARY');
   await on(tab, press, 'Copper');
   await until(tab, reads, (t) => t === 'Copper1*', 'materials: the project has it, and the picked solid is of it');
+  await until(tab, foot, (t) => t === '1 solid: Copper', 'materials: the foot names what it is of now');
   await on(tab, send, { do: 'part', part: parts[1], place: 0 });
   await until(tab, reads, (t) => t === 'Copper1', 'materials: the other one is not');
   await tab.click(...(await middle('#materials .one')));

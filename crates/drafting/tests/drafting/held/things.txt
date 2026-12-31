@@ -76,9 +76,9 @@ leader 0: 0f568 bf46a 01759 dcc48 64126 2d75e 310b9 49501 4adc6 1af40 e5790 4f00
 level_mark 0: 45802 b56fc 1f5da 62a58 86a3e c8f5d b0cb1 16bbd 4adc6 9a91b 2ffe5 4f000
 level_mark 1: f7353 5d37f 293ef 36cb1 f9f82 3ccf9 a9f9a 81e64 3123b d0a08 c6b67 746f6
 text 0: 4ddb6 32e1c 8cf9a 8cebb 4ddb6 9d9c0 8cebb dcb94 8cebb 3b165 8cebb 4ddb6
-place_view 0: 0d3b4 f75f8 f75f8 f7163 f7163 22327 cae5c 4ed87 b1655 e18f0 bff57 e4266
-place_view 1: 2e4fc 1cc26 1cc26 884ed 884ed ab4c1 16ebd 088a9 b1655 e18f0 bff57 e4266
-place_view 2: 1c68d 8e7ae 8e7ae 34842 34842 29ba5 ed598 605cc b1655 e18f0 bff57 e4266
+place_view 0: bf5ba a8932 a8932 7a2c9 7a2c9 964eb 0b708 78c74 b1655 e18f0 bff57 e4266
+place_view 1: bc8d1 30ea1 30ea1 a87ea a87ea 49586 cf85a e8836 b1655 e18f0 bff57 e4266
+place_view 2: 1593c 4a2e3 4a2e3 f0e6e f0e6e 63724 47783 2075d b1655 e18f0 bff57 e4266
 part_list 0: 19eae 4aef3 4aef3 6c772 6c772 a0d81 7b044 504f7 5fafe a6cb5 85368 34f1b
 part_list 1: 3b148 7bb62 7bb62 3f363 3f363 c99cc fd79d 9c3a6 5fafe a6cb5 85368 34f1b
 make_block 0: 9d23b 8736b 8329a 4adc6 8329a 2ffe5 4adc6 f906c 4adc6 d1b10 2ffe5 0c8e7

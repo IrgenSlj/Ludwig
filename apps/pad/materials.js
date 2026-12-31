@@ -101,7 +101,9 @@ export class Materials {
     const { scrollTop } = rows;
     const at = document.activeElement?.closest?.('#materials [data-is]')?.dataset.is;
     sub.textContent = this.library ? 'Library' : m.own.length ? String(m.own.length) : '';
-    this.says.textContent = this.picked.length ? `To ${count(this.picked.length)}` : 'Nothing picked';
+    const has = m.own.find((one) => one.held); // all that is picked is of it
+    const what = count(this.picked.length);
+    this.says.textContent = !this.picked.length ? 'Nothing picked' : has ? `${what}: ${has.name}` : `To ${what}`;
     this.more.textContent = this.library ? 'Back' : '+ Library';
     this.more.title = this.library ? 'Back to what the project has' : 'More materials, from the library';
     if (this.library) rows.replaceChildren(...this.shelves(m.library));

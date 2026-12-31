@@ -39,7 +39,7 @@ typing comes before any new one (V398). What waits for their hand or eye is one 
 | Round | Steps | Why here |
 |---|---|---|
 | G2 | 4.11, 4.7 | Light: the finer picture stands on the shadows that a look has now |
-| H1 | 2.2 to 2.6 | Aids for the hand, at the pointer and the keys |
+| H1 | 2.2 to 2.6, 2.13 | Aids for the hand, at the pointer and the keys |
 | H2 | 2.7, 2.8, 2.9 with 3.7, 2.10, 4.10 | Windows: the settings hold the switches of H1; then the groups (V368); the clean window goes with them |
 | I | The rest of 5.2, then 5.1, 5.3, 5.4, 5.5 | Saved records first in each |
 | J | 6.5, 6.4, 6.11, 6.7, 6.9 | The hard part of the kernel, split by what each part needs (V373); 6.9 changes the saved file, so it is a round of its own |
@@ -52,7 +52,8 @@ Code: `plane/src/snap.rs`, `sketchbook` (tool, instrument, pad), `apps/pad`. Che
 
 | Step | Work | Done when |
 |---|---|---|
-| 2.2 | Values at the pointer: length, angle and what is typed, on at first, never on touch, with a switch in Assist (V368). `<45` holds the angle; a question says the value it keeps; the offers learn from use (V322) | One draws a wall without looking away from it |
+| 2.2 | Values at the pointer: length, angle and what is typed, on at first, never on touch, with a switch in Assist (V368). `<45` holds the angle; a question says the value it keeps; the offers learn from use (V322). A first side that is typed stands fixed while the second one follows the pointer (V398) | One draws a wall without looking away from it |
+| 2.13 | Small ones from the rehearsal (V398): a floor plan opens once a hand has made it, as a page does; the first pick after a change waits for no clash check (about 0.5 s now) | A pick after a change answers within 100 ms |
 | 2.3 | Choose by, one window and one key: take out, like this one, several values, bigger or smaller (V286) | Each by hand and in one call |
 | 2.4 | A line goes on round an instrument's corner: after about 10 px along the next edge, 14 for a finger, and nearer to it; never through a lens (V280) | Round a set square: three sharp corners, one undo |
 | 2.5 | No colour, for a hatch's ground. Line types of one's own: lengths of line, gap and dot, each as strong as one likes (V281, V282) | The same on the page and in a DXF; a line type made on a phone in ten taps |

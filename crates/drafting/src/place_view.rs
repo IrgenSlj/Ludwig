@@ -199,7 +199,7 @@ impl Steps for PlaceView {
         if names.is_empty() {
             return Talk::new("No figure to show yet: New figure, in the sheets, makes one");
         }
-        Talk::new("Pick where the middle of the figure goes · the number is the N of 1:N · drag a box over a placed one to show only that part")
+        Talk::new("Pick where its middle goes · 50 is 1:50 · a box over a placed one crops it")
             .of(&["figure"], "Figure", self.which.min(names.len() - 1), names)
             .number(&["scale"], "Scale", Number::scale(self.scale))
     }
