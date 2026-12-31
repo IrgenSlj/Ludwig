@@ -63,9 +63,12 @@ fn an_offset_and_a_chamfer_too_far_are_told_how_far() {
 #[test]
 fn a_size_is_not_named_where_none_would_do() {
     let shop = Shop::new("no-most");
-    let (_, part) = slab(&shop);
+    let arc = shop.drawn("arc", json!({"start": [100, 0], "center": [0, 0], "end": [-100, 0], "ccw": true}));
+    let line = shop.drawn("line", json!({"refs": [[-100, 0], [100, 0]]}));
+    shop.draw("join", json!({"items": [arc, line]}));
+    let part = shop.solid("extrude", json!({"outline": arc, "depth": 60, "name": "Half", "holes": []}));
     let said = shop.call("rim", &json!({"part": part, "face": "front", "round": 5})).unwrap_err();
-    assert!(!said.contains("up to"), "a round cannot turn a sharp corner: {said}");
+    assert!(said.contains("sharp corner beside an arc") && !said.contains("up to"), "{said}");
 }
 
 #[test]

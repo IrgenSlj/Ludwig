@@ -34,6 +34,19 @@ fn notice(r: &Rig) -> String {
     r.pad.chrome().notice.map(|n| n.text).unwrap_or_default()
 }
 
+/// A part of 200 mm on half a disc about (4000, 0): its two corners are sharp and beside an arc.
+fn half_round(r: &mut Rig) -> String {
+    let before = r.pad.book().parts.len();
+    call(r, "arc", r#"{"start":[4300,0],"center":[4000,0],"end":[3700,0],"ccw":true}"#);
+    let arc = last_item(r);
+    call(r, "line", r#"{"refs":[[3700,0],[4300,0]]}"#);
+    let line = last_item(r);
+    call(r, "join", &format!(r#"{{"items":["{arc}","{line}"]}}"#));
+    call(r, "extrude", &format!(r#"{{"outline":"{arc}","depth":200,"name":"Half"}}"#));
+    assert_eq!(r.pad.book().parts.len(), before + 1);
+    r.pad.book().parts.last().unwrap().meta.id.clone()
+}
+
 /// A leaf with sharp corners, 0 to 1200 wide, and a round post beside it, 300 mm about (2000, 0).
 fn rig() -> (Rig, String, String) {
     let mut r = framed();
@@ -77,8 +90,13 @@ fn what_cannot_be_done_is_said_before_anything_is_made() {
     let round = r.pad.book().part(&PartId(post.clone())).unwrap().def.outline.0.clone();
     call(&mut r, "revolve", &format!(r#"{{"outline":"{round}","axis":{{"item":"{axis}","span":0}},"name":"Ring"}}"#));
     let ring = r.pad.book().parts.last().unwrap().meta.id.clone();
+    let half = half_round(&mut r);
     for (row, args, why) in [
-        ("rim", format!(r#""part":"{leaf}","face":"front","round":5"#), "Leaf: a round cannot turn a sharp corner"),
+        (
+            "rim",
+            format!(r#""part":"{half}","face":"front","round":5"#),
+            "Half: a round cannot turn a sharp corner beside an arc",
+        ),
         ("rim", format!(r#""part":"{ring}","face":"front","cut":5"#), "Ring: a turned part has no rim"),
         ("rim", format!(r#""part":"{leaf}","face":"front""#), "one of the two"),
         ("rim", format!(r#""part":"{leaf}","face":"front","cut":5,"round":5"#), "one of the two"),
@@ -103,7 +121,7 @@ fn by_hand_the_number_and_the_way_hold_for_every_part_that_is_picked() {
     r.cmd(r#"{"do":"pick","tool":"rim"}"#);
     assert_eq!(r.pad.chrome().status.choice, Some([0, 4]));
     r.pick(p(1200.0, 700.0));
-    assert!(notice(&r).contains("sharp corner"), "{}", notice(&r));
+    assert_eq!(finish(&r, &leaf).front, Some(Rim::Round(2.5)), "sharp corners are mitred: {}", notice(&r));
     r.pick(p(2300.0, 0.0));
     assert_eq!(finish(&r, &post).front, Some(Rim::Round(2.5)), "{}", notice(&r));
     r.cmd(r#"{"do":"cycle"}"#);

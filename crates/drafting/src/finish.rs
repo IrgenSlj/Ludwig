@@ -12,6 +12,7 @@ use ludwig_book::json::{self, Error, Fields, Value};
 use ludwig_book::loft::Top;
 use ludwig_book::model::{Anchor, End, How, ItemId, Part, PartId, Rim, Shell};
 use ludwig_ops::table::ludwig;
+use ludwig_plane::curve::Curve;
 use ludwig_plane::path::Path as Laid;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
@@ -41,7 +42,7 @@ pub(crate) const RIM_COMMAND: Command = Command::new(
         ),
         (
             "round",
-            r#"{"type":"number","minimum":0,"description":"The radius in mm; zero leaves the edges as drawn. The outline has no sharp corner: fillet it first."}"#,
+            r#"{"type":"number","minimum":0,"description":"The radius in mm; zero leaves the edges as drawn. Sharp corners between straight sides are fine; fillet one beside an arc first."}"#,
         ),
         (
             "cut",
@@ -53,17 +54,19 @@ pub(crate) const RIM_COMMAND: Command = Command::new(
 const SIZE: &str = "type a size first; zero takes it away";
 const TURNED: &str = "a turned part has no rim to ease, nor one carried along a path: round the corner of its outline";
 const NO_END: &str = "a part turned all the way round has no end to open";
-const SHARP: &str = "a round cannot turn a sharp corner: fillet the corners of the outline first, or cut the rim";
+const SHARP: &str = "a round cannot turn a sharp corner beside an arc: fillet the outline there first";
 const SAME: &str = "it is so already: it shows in 3D";
 
 /// How far two directions may be apart for one side to go on smoothly into the next, as the sine of the angle.
 const SMOOTH: f64 = 1e-6;
 
-/// Whether any corner of the path is sharp.
+/// Whether any corner of the path beside an arc is sharp. Between two straight sides a round turns it.
 fn sharp(path: &Laid) -> bool {
     let curves = path.curves();
     let ends = curves.iter().zip(curves.iter().cycle().skip(1));
-    ends.map(|(a, b)| (a.tangent(1.0).vec(), b.tangent(0.0).vec()))
+    let straight = |c: &Curve| matches!(c, Curve::Seg(_));
+    ends.filter(|(a, b)| !(straight(a) && straight(b)))
+        .map(|(a, b)| (a.tangent(1.0).vec(), b.tangent(0.0).vec()))
         .any(|(a, b)| a.dot(b) < 0.0 || a.cross(b).abs() > SMOOTH)
 }
 

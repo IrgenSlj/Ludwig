@@ -45,12 +45,16 @@ try {
   await on(tab, send, { do: 'new_figure', name: 'Things' });
   await on(tab, call, 'rectangle', { corners: [[0, 0], [400, 200]] });
   await on(tab, call, 'circle', { center: [700, 100], radius: 100 });
-  const [box, disc] = await on(tab, () => {
+  await on(tab, call, 'arc', { start: [1200, 0], center: [1000, 0], end: [800, 0], ccw: true });
+  await on(tab, call, 'line', { refs: [[800, 0], [1200, 0]] });
+  const [box, disc, arc, line] = await on(tab, () => {
     const figure = JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Things');
     return figure.items.map((i) => i.meta.id);
   });
+  await on(tab, call, 'join', { items: [arc, line] });
   await on(tab, call, 'extrude', { outline: box, depth: 100, holes: [], name: 'Tray' });
   await on(tab, call, 'extrude', { outline: disc, depth: 100, holes: [], name: 'Top' });
+  await on(tab, call, 'extrude', { outline: arc, depth: 100, holes: [], name: 'Half' });
   await on(tab, send, { do: 'home' });
 
   await on(tab, send, { do: 'pick', tool: 'shell' });
@@ -59,8 +63,8 @@ try {
   await on(tab, type, 10);
   await tab.click(...(await on(tab, place, 200, 0)));
   await on(tab, send, { do: 'pick', tool: 'rim' });
-  await tab.click(...(await on(tab, place, 200, 0)));
-  await until(tab, () => document.getElementById('toast').textContent, (t) => t.includes('sharp corner'), 'finish: a round says why it cannot turn a sharp corner');
+  await tab.click(...(await on(tab, place, 1000, 0)));
+  await until(tab, () => document.getElementById('toast').textContent, (t) => t.includes('sharp corner beside an arc'), 'finish: a round says why it cannot turn a sharp corner beside an arc');
 
   // 0.4 × 0.2 × 0.1 m less the hollow, 0.38 × 0.18 × 0.09 m.
   await on(tab, send, { do: 'mode', mode: '3d' });
@@ -78,6 +82,15 @@ try {
   await on(tab, type, 3);
   await tab.click(...(await on(tab, seen, 'Tray')));
   await until(tab, facts, (t) => !t.includes('0.001844 m³') && !t.includes('no solid'), 'finish: the rim of the tray is cut');
+  // Its sharp corners are mitred: each side of its flat rim loses (1 − π/4) × 3² mm² along its whole length but for the corners.
+  await on(tab, send, { do: 'undo' });
+  await until(tab, facts, (t) => t.includes('0.001844 m³'), 'finish: undo brings its rim back');
+  await on(tab, send, { do: 'cycle' });
+  await on(tab, send, { do: 'cycle' });
+  await on(tab, send, { do: 'cycle' });
+  await until(tab, way, (t) => t === 'Round top', 'finish: Tab comes round to the first way');
+  await tab.click(...(await on(tab, seen, 'Tray')));
+  await until(tab, facts, (t) => !t.includes('0.001844 m³') && !t.includes('no solid') && !t.includes('sharp'), 'finish: the sharp rim of the tray is rounded');
   if (process.env.SHOT) {
     (await import('node:fs')).writeFileSync(process.env.SHOT, Buffer.from(await tab.shot(), 'base64'));
   }

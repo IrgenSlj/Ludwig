@@ -9,7 +9,7 @@ use ludwig_engine::solids::Face;
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Point2, Point3};
 use ludwig_plane::curve::Circle;
-use ludwig_plane::path::Path;
+use ludwig_plane::path::{Path, Span};
 use std::f64::consts::PI;
 
 fn part(outline: &str, how: How, finish: Finish) -> Definition {
@@ -31,10 +31,20 @@ fn rig() -> Rig {
     let mut r = Rig::new();
     let round = Circle::new(Point2::new(0.0, 0.0), 50.0, Tol::RESOLUTION).unwrap();
     let round = Path::from_circle(round, Tol::RESOLUTION).unwrap();
+    let at = |x: f64| Point2::new(x, 0.0);
     r.edit(vec![
         Edit::DeletePart { id: pid("frame") },
         add("box", rectangle(Point2::new(0.0, 0.0), Point2::new(400.0, 200.0))),
         add("disc", round),
+        add(
+            "half",
+            Path::new(
+                at(50.0),
+                &[Span::Arc { center: at(0.0), to: at(-50.0), ccw: true }, Span::Line { to: at(50.0) }],
+                Tol::RESOLUTION,
+            )
+            .unwrap(),
+        ),
     ]);
     r
 }
@@ -101,14 +111,30 @@ fn a_disc_with_its_rims_eased_keeps_its_names() {
     near(volume(&mut r, part("disc", How::Depth(30.0), finish)), whole - PI * 1600.0 * 20.0 - round(3.0) - inner);
 }
 
+/// The rim of a box with sharp corners, rounded: two rounds meet in the plane that halves each corner.
+#[test]
+fn a_box_with_sharp_corners_has_its_rim_rounded() {
+    let mut r = rig();
+    let finish = Finish { front: Some(Rim::Round(6.0)), ..Finish::default() };
+    let deep = 6.0 * (10.0 - 3.0 * PI) / (12.0 - 3.0 * PI);
+    let lost = (1.0 - PI / 4.0) * 36.0 * (1200.0 - 8.0 * deep);
+    near(volume(&mut r, part("box", How::Depth(30.0), finish.clone())), 400.0 * 200.0 * 30.0 - lost);
+    // Hollow and open at the front, its flat rim is rounded on both sides: the inner round is as much longer in each corner.
+    let finish = Finish { shell: Some(Shell { thick: 20.0, open: vec![End::Front] }), ..finish };
+    let inner = (1.0 - PI / 4.0) * 36.0 * (2.0 * (360.0 + 160.0) + 8.0 * deep);
+    let whole = 400.0 * 200.0 * 30.0 - 360.0 * 160.0 * 10.0;
+    near(volume(&mut r, part("box", How::Depth(30.0), finish)), whole - lost - inner);
+}
+
 #[test]
 fn what_cannot_be_done_is_said_and_a_door_goes_through_after_it() {
     let mut r = rig();
+    // Beside an arc a round turns no sharp corner: half the disc, cut along a straight side.
     let round = Finish { front: Some(Rim::Round(6.0)), ..Finish::default() };
     let door = part("disc", How::Depth(300.0), Finish::default());
     r.edit(vec![Edit::AddPart { id: pid("tray"), def: part("box", How::Depth(100.0), Finish::default()) }]);
-    let said = why(&mut r, part("box", How::Depth(100.0), round.clone()));
-    assert!(said.contains("the rim of its front: it cannot turn a sharp corner: round that corner first"), "{said}");
+    let said = why(&mut r, part("half", How::Depth(100.0), round.clone()));
+    assert!(said.contains("the rim of its front: it cannot turn this corner"), "{said}");
     // The disc turned all the way about a side of the box has no front.
     let about = CurveRef { item: iid("box"), span: 0 };
     let ring = How::Turn(Turn { about, degrees: 360.0, rise: 0.0 });
