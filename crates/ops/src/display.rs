@@ -46,6 +46,27 @@ choice! {
     Contrast { Normal: "normal", High: "high" }
 }
 
+choice! {
+    /// How the bar under a drawing to scale looks; `None` leaves its key alone.
+    Bar { Blocks: "blocks", Line: "line", None: "none" }
+}
+
+choice! {
+    /// How long that bar is.
+    BarLength { Medium: "medium", Short: "short", Long: "long" }
+}
+
+/// What the page shows beside the drawing, and plots with it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Shown {
+    /// The letters beside the keys.
+    pub letters: bool,
+    /// The instruments that lie on a sketch are plotted with it.
+    pub plotted: bool,
+    pub bar: Bar,
+    pub bar_length: BarLength,
+}
+
 /// The size of the keys: `all` scales every key, and each kind's own factor scales it on top.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Scale {
@@ -82,6 +103,7 @@ pub struct Display {
     pub rest: Rest,
     pub motion: Motion,
     pub contrast: Contrast,
+    pub shown: Shown,
 }
 
 /// The range of each size factor.
@@ -92,6 +114,12 @@ pub const IDLE_S: (f64, f64) = (3.0, 120.0);
 pub const GROUP_S: (f64, f64) = (2.0, 60.0);
 /// The range of the wake distance, key widths.
 pub const NEAR: (f64, f64) = (0.25, 4.0);
+
+impl Default for Shown {
+    fn default() -> Self {
+        Self { letters: true, plotted: true, bar: Bar::Blocks, bar_length: BarLength::Medium }
+    }
+}
 
 impl Default for Scale {
     fn default() -> Self {

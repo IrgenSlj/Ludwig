@@ -27,8 +27,6 @@ const APART = SHOWN ? `:${SHOWN.id}` : '';
 const STORE = `ludwig.sketch/1:drafting${APART}`;
 /** What was used last (mode, tool, pen, paper, scale, screen size), handed to the next visit. */
 const PREFS = `ludwig.prefs/1:drafting${APART}`;
-const LETTERS = 'ludwig.letters/1';
-const PLOT_INSTRUMENTS = 'ludwig.plot-instruments/1';
 /** What takes every key pressed in it: a field that is typed in. A slider, a tick box and a colour are pressed like a button. */
 const TYPED = 'textarea, input:not([type="range"], [type="checkbox"], [type="radio"], [type="color"])';
 /** Ms between frames of a liquid's moving light. */
@@ -47,6 +45,15 @@ function stored(name) {
   } catch {
     return null; // storage blocked: start from the defaults
   }
+}
+
+/** What the browser kept apart until the settings had one record (2.9): it goes into that record once. */
+function keptApart() {
+  const { look = 'blocks', long } = JSON.parse(stored('ludwig.scalebar/1')) ?? {};
+  return {
+    letters: stored('ludwig.letters/1') !== 'off', plotted: stored('ludwig.plot-instruments/1') !== 'off',
+    bar: look, bar_length: { 0.5: 'short', 2: 'long' }[long] ?? 'medium',
+  };
 }
 
 /** One value in the browser's settings, for the autosave. */
@@ -117,32 +124,6 @@ async function main() {
     if (on?.kind === 'trace' && !on.behind && (on.hidden || sheet !== was)) keepBehind();
   };
   const screen = new ScreenLayer(video, (live) => painter.screen(live), keepFrame, [DISPLAY]);
-  const letters = {
-    get on() {
-      return !document.body.classList.contains('no-letters');
-    },
-    set(on) {
-      document.body.classList.toggle('no-letters', !on);
-      try {
-        localStorage.setItem(LETTERS, on ? 'on' : 'off');
-      } catch {
-        // This session still uses the selected setting.
-      }
-    },
-  };
-  document.body.classList.toggle('no-letters', stored(LETTERS) === 'off');
-  const plot = {
-    letters,
-    instruments: stored(PLOT_INSTRUMENTS) !== 'off',
-    set(instruments) {
-      this.instruments = instruments;
-      try {
-        localStorage.setItem(PLOT_INSTRUMENTS, instruments ? 'on' : 'off');
-      } catch {
-        // This session still uses the selected setting.
-      }
-    },
-  };
 
   let pending = 0;
   let scheduled = false;
@@ -270,7 +251,7 @@ async function main() {
     painter.plot(seen, false, video);
     return cutOut(seen, box, seen.width / canvas.clientWidth);
   };
-  const chrome = new Chrome(document, send, pad, canvas, screen, plot, {
+  const chrome = new Chrome(document, send, pad, canvas, screen, {
     solids: () => Boolean(solids?.on), views: () => windows, act, steer, files, fx, beyond: () => changed(), step: () => solids.step(), built: () => solids.built(), pictures: painter.pictures, book: program ? null : STORE, shown: SHOWN && !SHOWN.given ? SHOWN : shown.show, beside: program && shown.beside, view, draw: (sheet) => windows.draw(sheet), over: () => windows.solid && windows.sketch(true), behind: keepBehind, sized: () => Boolean(solids?.near), slot: STORE,
   });
 
@@ -385,7 +366,7 @@ async function main() {
 
   window.addEventListener('beforeprint', () => {
     if (scheduled) flush();
-    painter.plot(document.getElementById('plot'), plot.instruments, video);
+    painter.plot(document.getElementById('plot'), chrome.state.display.shown.plotted, video);
   });
   window.addEventListener('afterprint', () => {
     const snapshot = document.getElementById('plot');
@@ -421,7 +402,9 @@ async function main() {
   });
   if (kept) {
     try {
-      fx(pad.command({ do: 'prefs', prefs: JSON.parse(kept) }) & ~FX.BOOK);
+      const prefs = JSON.parse(kept);
+      if (prefs.display && !prefs.display.shown) prefs.display.shown = keptApart();
+      fx(pad.command({ do: 'prefs', prefs }) & ~FX.BOOK);
     } catch {
       kept = ''; // from an older pad: the defaults stand, and the next change writes them anew
     }

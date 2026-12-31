@@ -13,4 +13,7 @@
   first. A person's old habit of naming a value to change it works here too.
 - **An agent sets all but the person's own limits:** when it must ask is `Who::Person`, refused by name. What it did set is told in the command line,
   and *reset* takes it back. It is no step of the drawing, so undo does not touch it.
-- **Cost:** 20 settings with their words, 5.2 KB of the drawing's module.
+- **What the page kept for itself** stands in the table too: the letters under the keys, how the scale bar looks and how long it is, whether a page from
+  2D is as if drawn with plot instruments. The page moves what a browser kept before into the record once. The step of the colour window is where one was,
+  as are the places and folds of windows and the line's own pane: the page keeps those, and they are no settings.
+- **Cost:** the first 20 settings with their words, 5.2 KB of the drawing's module; the four of the page 0.8 KB.

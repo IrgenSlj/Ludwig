@@ -68,7 +68,7 @@ export class Chrome {
    * `canvas` is the drawn sheet;
    * `on.pictures` holds the kept pictures' bytes, which a saved file carries, and `on.book` is what the browser keeps the book under.
    */
-  constructor(root, send, pad, canvas, screen, plot, on) {
+  constructor(root, send, pad, canvas, screen, on) {
     const $ = (sel) => root.querySelector(sel);
     this.send = send;
     this.on = on;
@@ -89,7 +89,7 @@ export class Chrome {
     this.tools = new Tools($('#tools'), this.column, send);
     this.values = new Values($('#values'), this.column, send);
     this.calibrate = new Calibrate($('#calibrate'), send);
-    this.settings = new Settings($('#settings'), send, (at) => this.calibrate.toggle(at), plot);
+    this.settings = new Settings($('#settings'), send, (at) => this.calibrate.toggle(at));
     const toast = (t) => this.toast(t);
     const mark = () => this.el.rail.querySelector('.mark');
     this.file = new FileWindow({
@@ -120,7 +120,7 @@ export class Chrome {
     this.grid = new GridWindow(side, send, (which) => pad.grid(which), () => this.el.toastBox.textContent);
     this.lists = new Lists(side, send, { held: () => pad.onLayers(), grid: () => this.grid.toggle(), draw: on.draw, over: on.over, behind: on.behind, screen });
     this.grid.frame.by = this.lists.key;
-    this.scale = new ScaleBar($('#bar'), side, this.lists.key);
+    this.scale = new ScaleBar($('#bar'), side, this.lists.key, (shown) => this.shows(shown));
     this.fits = new Fits(send, on.act, () => canvas.getBoundingClientRect());
     this.ask = new Ask(() => canvas.getBoundingClientRect());
     this.line = new CommandLine($('#line'), side, send, on.act, () => pad.chrome().line);
@@ -215,7 +215,8 @@ export class Chrome {
       this.zoom.innerHTML = zoom ? `<span class="read">${zoom}</span>` : keyIcon('zoom_in');
       this.zoom.setAttribute('aria-label', `${s.scale && zoom ? 'Scale' : 'Zoom'} ${zoom}`.trim());
     }
-    this.scale.render(s.bar);
+    document.body.classList.toggle('no-letters', !s.display.shown.letters);
+    this.scale.render(s.bar, s.display.shown);
     this.hint(s, say);
     this.full.render(s);
     if (s.presenting) this.dismiss();
@@ -226,6 +227,12 @@ export class Chrome {
       this.noticeSeq = s.notice.seq;
       this.toast(s.notice.text);
     }
+  }
+
+  /** Changes what the page shows beside the drawing; the rest of the record stays. */
+  shows(what) {
+    const { display } = this.state;
+    this.send({ do: 'display', display: { ...display, shown: { ...display.shown, ...what } } });
   }
 
   /** A window at the right opened or folded: what the tool wants stands in the command line only while that is open. */

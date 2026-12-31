@@ -8,7 +8,7 @@ import { Panel } from './panel.js';
 
 export class Settings extends Panel {
   /** `send(cmd)` runs a pad command; `screen(anchor)` opens the screen size panel. */
-  constructor(panel, send, screen, plot) {
+  constructor(panel, send, screen) {
     super(panel);
     this.lift = {
       press: h('button', { onclick: () => send({ do: 'lift', on: 'press' }) }, 'one tap'),
@@ -28,17 +28,14 @@ export class Settings extends Panel {
     // When the keys rest out of sight: the file key after `idle` s without input, the switch and the
     // tools `group` s and the plain keys `plain` s after the pointer was last near them; 0 never. The display record keeps everything else as it is.
     this.display = null;
+    const set = (part, what) => send({ do: 'display', display: { ...this.display, [part]: { ...this.display[part], ...what } } });
     this.rest = [
       [10, 6, 6, 'soon'],
       [20, 12, 10, 'calm'],
       [60, 30, 30, 'late'],
       [0, 0, 0, 'never'],
     ].map(([idle_s, group_s, plain_s, name]) => {
-      const set = () => {
-        const d = this.display;
-        send({ do: 'display', display: { ...d, rest: { ...d.rest, idle_s, group_s, plain_s } } });
-      };
-      return [{ idle_s, group_s, plain_s }, h('button', { onclick: set }, name)];
+      return [{ idle_s, group_s, plain_s }, h('button', { onclick: () => set('rest', { idle_s, group_s, plain_s }) }, name)];
     });
     const rest = h('div', { class: 'row', role: 'group', 'aria-label': 'Keys rest out of sight' });
     rest.append(joined(this.rest.map(([, b]) => b)));
@@ -59,16 +56,13 @@ export class Settings extends Panel {
     });
     this.stabilization.addEventListener('change', () =>
       send({ do: 'stabilization', percent: this.stabilization.valueAsNumber }));
-    const instruments = h('input', { type: 'checkbox' });
-    instruments.checked = plot.instruments;
-    instruments.addEventListener('change', () => plot.set(instruments.checked));
-    const plotOptions = h('label', { class: 'row' });
-    plotOptions.append(instruments, 'Include instruments when plotting');
-    const beside = h('input', { type: 'checkbox' });
-    beside.checked = plot.letters.on;
-    beside.addEventListener('change', () => plot.letters.set(beside.checked));
-    const lettersRow = h('label', { class: 'row' });
-    lettersRow.append(beside, 'Letters beside the keys');
+    this.shown = [['plotted', 'Include instruments when plotting'], ['letters', 'Letters beside the keys']].map(([id, name]) => {
+      const box = h('input', { type: 'checkbox' });
+      box.addEventListener('change', () => set('shown', { [id]: box.checked }));
+      const row = h('label', { class: 'row' });
+      row.append(box, name);
+      return { id, box, row };
+    });
     this.sizes = [['template', 'Shaper'], ['protractor', 'Protractor']].map(([kind, name]) => {
       const input = h('input', { type: 'number', step: 'any', 'aria-label': `${name} scale percent` });
       input.addEventListener('change', () => {
@@ -91,8 +85,7 @@ export class Settings extends Panel {
       smoothing,
       response,
       ...this.sizes.map(({ row }) => row),
-      plotOptions,
-      lettersRow,
+      ...this.shown.map(({ row }) => row),
       h('p', { class: 'note' }, 'Double-tap the small cross to reposition a move or rotate handle.'),
       h(
         'button',
@@ -114,6 +107,7 @@ export class Settings extends Panel {
     for (const [ms, b] of this.gap) b.setAttribute('aria-pressed', String(s.tap_gap_ms === ms));
     this.display = s.display;
     const r = s.display.rest;
+    for (const { id, box } of this.shown) box.checked = s.display.shown[id];
     for (const [t, b] of this.rest) b.setAttribute('aria-pressed', String(Object.keys(t).every((k) => t[k] === r[k])));
     for (const [value, b] of this.alignment) b.setAttribute('aria-pressed', String(s.prefs.instrument_edge === value));
     const strength = s.prefs.stabilization;

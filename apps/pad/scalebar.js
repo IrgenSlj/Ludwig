@@ -1,14 +1,14 @@
 // The scale bar (V285): a key at the foot beside the rail, where the sheet is to scale: equal parts of a round length, which
 // the pad gives. A press opens its window over it: how the bar looks, or that only its key is there, and how long it is.
-// The browser keeps both.
+// Both stand in the display settings.
 
 import { h, esc, railEdge } from './dom.js';
 import { PanelFrame } from './panelframe.js';
 import { note, oneOf } from './popup.js';
 
-const KEPT = 'ludwig.scalebar/1';
 const LOOKS = [['blocks', 'Blocks'], ['line', 'Line'], ['none', 'None']];
-const LONG = [[0.5, 'Short'], [1, 'Medium'], [2, 'Long']];
+const LONG = [['short', 'Short'], ['medium', 'Medium'], ['long', 'Long']];
+const TIMES = { short: 0.5, medium: 1, long: 2 };
 
 /** `parts` equal parts, `px` long together: filled in turn, or a line with a stroke at each end of a part. */
 function drawn(look, px, parts) {
@@ -28,14 +28,9 @@ export function longer(label, k) {
 }
 
 export class ScaleBar {
-  /** `over` is the key whose row the window stands in, right over the bar. */
-  constructor(el, side, over) {
-    Object.assign(this, { el, bar: null, on: false, set: { look: 'blocks', long: 1 } });
-    try {
-      const { look, long } = JSON.parse(localStorage.getItem(KEPT)) ?? {};
-      if (LOOKS.some(([id]) => id === look)) this.set.look = look;
-      if (LONG.some(([k]) => k === long)) this.set.long = long;
-    } catch { /* blocked, or not ours: as it comes */ }
+  /** `over` is the key whose row the window stands in, right over the bar; `choose` changes what is shown. */
+  constructor(el, side, over, choose) {
+    Object.assign(this, { el, bar: null, on: false, choose, set: { bar: 'blocks', bar_length: 'medium' } });
     this.win = document.body.appendChild(h('div', { id: 'scale-bar', class: 'popup', role: 'group', 'aria-label': 'Scale bar' }));
     el.addEventListener('click', () => this.toggle());
     this.frame = new PanelFrame(side, this.win, { id: 'scale', name: 'Scale bar', sign: drawn('blocks', 20, 4), toggle: () => this.toggle(), way: 'left' });
@@ -50,31 +45,26 @@ export class ScaleBar {
     this.frame.show(this.on);
   }
 
-  choose(what) {
-    Object.assign(this.set, what);
-    try {
-      localStorage.setItem(KEPT, JSON.stringify(this.set));
-    } catch { /* it holds until the page is left */ }
-    this.paint();
-    this.fill();
-  }
-
   fill() {
     if (!this.on) return;
     const row = (label, all, what) => oneOf(label, all.map(([value, text]) => ({ value, text, title: text, pressed: this.set[what] === value })), (v) => this.choose({ [what]: v }));
-    this.frame.rows.replaceChildren(row('Look', LOOKS, 'look'), ...(this.set.look === 'none' ? [note('Its key stays.')] : [row('Length', LONG, 'long')]));
+    this.frame.rows.replaceChildren(row('Look', LOOKS, 'bar'), ...(this.set.bar === 'none' ? [note('Its key stays.')] : [row('Length', LONG, 'bar_length')]));
   }
 
-  /** `bar` as the pad tells it; none where the sheet has no scale. */
-  render(bar) {
+  /** `bar` as the pad tells it, none where the sheet has no scale; `shown` says how it looks and how long it is. */
+  render(bar, shown) {
     this.bar = bar ?? null;
+    const other = shown.bar !== this.set.bar || shown.bar_length !== this.set.bar_length;
+    this.set = shown;
+    if (other) this.fill();
     if (!bar && this.on) this.toggle();
     this.paint();
   }
 
   paint() {
     const { el, bar } = this;
-    const { look, long } = this.set;
+    const look = this.set.bar;
+    const long = TIMES[this.set.bar_length];
     const shows = bar ? `${(bar.px * long).toFixed(1)}|${bar.parts}|${bar.label}|${look}` : '';
     if (el.dataset.shows === shows) return;
     el.dataset.shows = shows;
