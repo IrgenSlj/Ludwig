@@ -155,24 +155,26 @@ pub(crate) fn seen_on(figure: Frame, at: Point3) -> Option<Point2> {
     Some(Point2::new((at - origin).dot(u), (at - origin).dot(v)))
 }
 
-/// A new line of the figure, and the solid that goes up from it, so high over the figure's plane and so deep.
+/// A new line of the figure and the solid of it, so deep: how high over the figure's plane the line lies, and where the solid goes up
+/// from. The last edit lays the line there and comes after the solid, for a line that was changed is not known as the solid's own.
 pub(crate) fn raised(
     cx: &mut Cx,
     ink: Ink,
     path: Laid,
-    level: f64,
+    [lies, foot]: [f64; 2],
     depth: f64,
-) -> Result<(Edit, Definition), &'static str> {
+) -> Result<(Edit, Definition, Option<Edit>), &'static str> {
     let (sheet, frame) = figure(cx)?;
     let Frame::Plane { origin, u, v } = frame else { return Err(NO_FIGURE) };
-    let stands = Frame::Plane { origin: origin + u.cross(v) * level, u, v };
+    let stands = Frame::Plane { origin: origin + u.cross(v) * foot, u, v };
     stands.check()?;
     let nib = cx.nib();
     let line = add_in(cx, ink, nib, path);
     let Edit::Add { id, .. } = &line else { return Err(NOT_CLOSED) };
+    let lift = (lies != 0.0).then(|| Edit::Lift { sheet: sheet.id(), id: id.clone(), high: Some(lies) });
     let def =
         Definition { places: vec![stands].into(), ..part(cx, (sheet, frame), id.clone(), vec![], How::Depth(depth)) };
-    Ok((line, def))
+    Ok((line, def, lift))
 }
 
 /// `a hole where Column stands`: a hole is called by the part that stands on the same path. None for holes without a name.

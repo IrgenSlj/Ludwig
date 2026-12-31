@@ -91,7 +91,7 @@ impl Building {
     }
 
     fn make(&self, cx: &mut Cx, shape: Shape) -> Result<Vec<Edit>, &'static str> {
-        let Shape { path, foot, depth, size, .. } = shape;
+        let Shape { path, level, foot, depth, size, .. } = shape;
         let mut edits = Vec::new();
         let (id, kind) = match self.kept(cx.book) {
             Some(t) => {
@@ -125,7 +125,7 @@ impl Building {
         };
         let mut ink = cx.ink();
         ink.layer = kind.layer.clone();
-        let (line, mut def) = extrude::raised(cx, ink, path, foot, depth)?;
+        let (line, mut def, lift) = extrude::raised(cx, ink, path, [level, foot], depth)?;
         def.name = kind.name;
         def.about = About {
             role: Some(size.role()),
@@ -136,6 +136,7 @@ impl Building {
         };
         edits.push(line);
         edits.extend(extrude::edit(cx, def));
+        edits.extend(lift);
         Ok(edits)
     }
 }
@@ -143,7 +144,8 @@ impl Building {
 struct Shape {
     path: Path,
     frame: Frame,
-    /// How high over the figure's plane it begins.
+    /// How high over the figure's plane it is drawn, and where it goes up from: a slab hangs under its line.
+    level: f64,
     foot: f64,
     depth: f64,
     size: Size,
@@ -168,7 +170,7 @@ impl Shape {
         let foot = if matches!(size, Size::Slab { .. }) { level - depth } else { level };
         let frame = Frame::Plane { origin: origin + u.cross(v) * foot, u, v };
         frame.check()?;
-        Ok(Self { path: path.map_err(|_| POINTS)?, frame, foot, depth, size })
+        Ok(Self { path: path.map_err(|_| POINTS)?, frame, level, foot, depth, size })
     }
 
     fn preview(&self) -> InSpace {

@@ -2,7 +2,9 @@
 //! point as a value or as a snap's construction on the sheet's curves, are the sketchbook's ([`Ref`]), since a
 //! dimension keeps them in the file.
 
-use ludwig_book::model::{ItemId, Place};
+use ludwig_book::grid::shown;
+use ludwig_book::model::{Item, ItemId, Place, Sheet, View};
+use ludwig_book::section;
 use ludwig_book::spans::SpanNames;
 use ludwig_math::tol::Tol;
 use ludwig_plane::build::arc_tangent;
@@ -10,6 +12,7 @@ use ludwig_plane::curve::{Curve, Refusal, Seg};
 use ludwig_plane::path::{Path, Refused, Span};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::Cx;
+use std::collections::BTreeSet;
 
 pub use ludwig_book::refs::{CurveRef, Curves, Ref};
 
@@ -19,6 +22,41 @@ pub const TOL: Tol = Tol::RESOLUTION;
 /// The active sheet’s visible curves, shared by picks and typed references.
 pub(crate) fn curves(cx: &Cx) -> Curves {
     cx.active().map(|s| Curves::shown(cx.book, s, TOL)).unwrap_or_default()
+}
+
+/// The curves that a place or a pick is drawn to.
+pub(crate) struct Reach<'a> {
+    pub all: &'a Curves,
+    /// The items they are of, where it is not all of them.
+    of: Option<BTreeSet<String>>,
+}
+
+impl<'a> Reach<'a> {
+    /// All of these.
+    pub fn all(all: &'a Curves) -> Self {
+        Self { all, of: None }
+    }
+
+    /// These of the sheet in hand. In 3D it is what lies as high as the pointer is, for there what lies over or under it shows elsewhere;
+    /// on a drawing it is all of them.
+    pub fn own(cx: &Cx, all: &'a Curves) -> Self {
+        let level = |(sheet, high): (&Sheet, f64)| {
+            let lies = move |item: &&Item| section::height(sheet, item).is_some_and(|h| (h - high).abs() <= TOL.mm());
+            sheet.live().filter(lies).map(|item| item.meta.id.clone()).collect()
+        };
+        Self { all, of: cx.active().zip(cx.high).map(level) }
+    }
+
+    /// Each with its index among all.
+    pub fn iter(&self) -> impl Iterator<Item = (usize, &'a Curve)> + '_ {
+        let of = |i| self.all.key(i).zip(self.of.as_ref()).is_none_or(|(key, of)| of.contains(&key.item.0));
+        self.all.iter().filter(move |(i, _)| of(*i))
+    }
+}
+
+/// The lines of the building's grid near a place of `sheet`, which lie on the ground: in 3D nothing over that is drawn to them.
+pub(crate) fn grid(cx: &Cx, sheet: &Sheet, view: Option<&View>, at: Point2, reach: f64) -> Vec<Curve> {
+    if cx.high.is_some_and(|high| high != 0.0) { Vec::new() } else { shown::near(cx.book, sheet, view, at, reach) }
 }
 
 /// Why a batch builds nothing.

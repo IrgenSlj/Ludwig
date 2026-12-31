@@ -8,16 +8,15 @@ use super::sight::Deep;
 use crate::gesture::{Gesture, Mods, Point, PointerInput};
 use crate::taps::Pointer;
 use crate::tool::talk::{Setting, Step, Talk, Unit, Val};
-use crate::tool::{Act, Aim, Assist, Event, Hold, PlanePick, Sight, along, polar};
+use crate::tool::{Act, Aim, Assist, Event, Hold, PlanePick, Seeks, Sight, along, polar};
 use crate::{Point2, Vec2};
 use ludwig_book::Point3;
 use ludwig_book::frame::Frame;
 use ludwig_book::measure::{Worked, length, sum};
-use ludwig_book::model::Anchor;
+use ludwig_book::scale;
 use ludwig_math::angle;
 use ludwig_math::tol::{EXTENT, Tol, in_plane};
 use ludwig_ops::REST;
-use ludwig_ops::modes::Mode;
 use ludwig_plane::guide::Guide;
 use ludwig_plane::snap::Kind;
 
@@ -122,9 +121,12 @@ pub(super) struct Places {
     /// What the tool saw last, and whether it looks for what is near.
     sight: Option<Sight>,
     looked: bool,
-    /// The last place taken on this sheet, by hand or typed, and how high over the figure it was.
+    /// The last place taken on this sheet, by hand or typed, and how high over the figure what goes on from it lies: as high as that
+    /// place, or as the first one of what is drawn level.
     last: Option<Point2>,
     level: f64,
+    /// Whether the tool in hand began at a place, and not with a line that it works on.
+    begun: bool,
     /// Where the pointer is while it is over a 3D view.
     deep: Option<Deep>,
     /// Where the pointer is, screen px: a mouse or a pen, as a finger is nowhere once it is lifted.
@@ -207,9 +209,19 @@ impl Places {
         self.deep.map(|d| d.scale)
     }
 
-    /// How high the last place was.
+    /// How high the last place was, or the first one of what is drawn level.
     pub(super) fn level(&self) -> f64 {
         self.level
+    }
+
+    /// Whether the tool in hand began at a place.
+    pub(super) fn begun(&self) -> bool {
+        self.begun
+    }
+
+    /// How high over the figure what is drawn lies: as its first place; none where that was no place, or on the figure.
+    pub(super) fn lies(&self) -> Option<f64> {
+        self.held().filter(|_| self.begun)
     }
 
     /// The height that what goes on from the last place keeps, where it is over the figure.
@@ -232,8 +244,9 @@ impl Places {
         *self = Self { hand: self.hand, pointer: self.pointer, ..Self::default() };
     }
 
-    /// Notes what an event was to the tool: `seen` where it looked, else its `anchor` and the place itself.
-    pub(super) fn note(&mut self, ev: &Event, aim: &Aim, anchor: Option<Point2>) {
+    /// Notes what an event was to the tool: `seen` where it looked, else its `anchor` and the place itself. `begins` says what the
+    /// tool sought there, where nothing was begun before; `flat`, that it draws level, as high as its first place.
+    pub(super) fn note(&mut self, ev: &Event, aim: &Aim, anchor: Option<Point2>, begins: Option<Seeks>, flat: bool) {
         let (p, taken) = match *ev {
             Event::Begin { p, count, .. } => (p.at, count == 1),
             Event::End { p, tap } => (p.at, tap.is_none() || aim.seen().is_some()),
@@ -247,7 +260,13 @@ impl Places {
         let [first, last] = aim.seen().unwrap_or([Sight { from: anchor, at: p }; 2]);
         (self.sight, self.looked, self.drawn) = (Some(last), aim.seen().is_some(), aim.drawn());
         if taken {
-            (self.last, self.level) = (Some(first.at), self.high().unwrap_or(0.0));
+            self.last = Some(first.at);
+            if begins.is_some() || !flat {
+                self.level = self.high().unwrap_or(0.0);
+            }
+            if let Some(sought) = begins {
+                self.begun = sought != Seeks::Line;
+            }
             // A finger's press only shows the place; its release takes it.
             let shows = matches!(ev, Event::Begin { p, .. } if p.pointer == Pointer::Touch);
             if self.looked && !shows {
@@ -293,10 +312,7 @@ impl Pad {
 
     /// The tool takes a place of the model: the one that lies there on the drawing in hand, or so `high` over it.
     fn place_in_model(&mut self, at: Point2, high: Option<f64>) -> String {
-        let frame = match self.book.sheet(&self.sheet).map(|s| &s.head.anchor) {
-            Some(Anchor::View { frame, .. }) => *frame,
-            _ => Frame::plan(Point3::ORIGIN),
-        };
+        let frame = self.figure().unwrap_or(Frame::plan(Point3::ORIGIN));
         let (Some(foot), Frame::Plane { u, v, .. }) = (frame.to_world(at), frame) else { return TOO_FAR.into() };
         let place = foot + u.cross(v) * high.unwrap_or(0.0);
         self.places.last = Some(at);
@@ -309,15 +325,20 @@ impl Pad {
         if let Some(why) = self.no_place() {
             return why;
         }
-        let cmd = self.current().cmd;
-        if high.is_some() && (!Mode::Solid.profile().runs(cmd) || cmd.needs.low) {
+        let flat = self.flat();
+        if high.is_some() && flat && !self.draws() {
             return format!("{} works flat on the drawing: type two numbers, such as 0,0.", self.current().name);
         }
         let high = match form {
             // Without a height it lies on the figure, also after a place that was over it.
-            Form::At(_) => high.or(self.places.held().map(|_| 0.0)),
+            Form::At(_) if !(flat && self.tool.busy()) => high.or(self.places.held().map(|_| 0.0)),
+            Form::At(_) => high.or(self.places.held()),
             _ => high.map(|h| self.places.level + h).or(self.places.held()),
         };
+        if flat && self.tool.busy() && high.is_some_and(|high| high != self.places.level) {
+            let lies = scale::read(self.places.level);
+            return format!("{} is level: it lies at {lies}. Type two numbers, such as 0,0.", self.current().name);
+        }
         if let Form::Half(half) = form {
             let from = if half.from_last { self.base().or(self.places.last).map_or(0.0, |from| from.x) } else { 0.0 };
             self.places.half = Some((half, from + half.x));

@@ -1,6 +1,6 @@
 //! Pick a circle on two edges at a given radius or on three finite edges.
 
-use crate::refs::{CurveRef, Curves, TOL};
+use crate::refs::{CurveRef, Curves, Reach, TOL};
 use crate::tool::add;
 use ludwig_book::json::{self, Error, Fields, FromJson, Value};
 use ludwig_book::model;
@@ -194,7 +194,7 @@ impl Pointer {
                     draft.parts.push(mark(q, cx.units_per_px));
                 }
             }
-            if let Some((curve, q)) = self.nearest(&curves, at, cx.aperture()) {
+            if let Some((curve, q)) = self.nearest(cx, &curves, at) {
                 draft.parts.push(mark(q, cx.units_per_px));
                 if pick {
                     self.picks.push(Pick { curve, near: at });
@@ -247,7 +247,7 @@ impl Pointer {
                 draft.parts.push(mark(q, px));
             }
         }
-        let Some((curve, q)) = self.nearest(&curves, at, cx.aperture()) else {
+        let Some((curve, q)) = self.nearest(cx, &curves, at) else {
             return Outcome::draft(draft);
         };
         draft.parts.push(mark(q, px));
@@ -272,10 +272,10 @@ impl Pointer {
         Outcome::draft(draft)
     }
 
-    fn nearest(&self, curves: &Curves, at: Point2, aperture: f64) -> Option<(CurveRef, Point2)> {
+    fn nearest(&self, cx: &Cx, curves: &Curves, at: Point2) -> Option<(CurveRef, Point2)> {
         let mut best = None;
-        let mut distance = aperture;
-        for (i, curve) in curves.iter() {
+        let mut distance = cx.aperture();
+        for (i, curve) in Reach::own(cx, curves).iter() {
             let key = curves.key(i).expect("a sheet curve has a key");
             if self.picks.iter().any(|p| &p.curve == key) {
                 continue;

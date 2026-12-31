@@ -13,6 +13,7 @@ use ludwig_book::figures::{self, Eye, Met};
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{Error, Fields, FromJson, Value};
 use ludwig_book::model::Anchor;
+use ludwig_book::section;
 use ludwig_math::tol::{Tol, in_plane};
 use ludwig_ops::REST;
 
@@ -159,7 +160,11 @@ impl Sighted {
         }
     }
 
-    fn seen(&self) -> Seen {
+    pub(super) fn hand(&self) -> Pointer {
+        if self.touch { Pointer::Touch } else { Pointer::Mouse }
+    }
+
+    pub(super) fn seen(&self) -> Seen {
         let eye = Eye { through: self.through, way: self.eye, away: self.away, mm_per_px: self.mm_per_px };
         Seen { eye, face: self.face, all: self.all, behind: Vec::new() }
     }
@@ -225,6 +230,7 @@ impl Sighted {
     fn on(&self, &Asked { frame, high, before, held, rises }: &Asked) -> Option<Deep> {
         let Frame::Plane { origin, u, v } = *frame else { return None };
         let up = u.cross(v);
+        let mut flat = false;
         let level = rises && self.away.is_none() && self.eye.dot(up).abs() < FLAT;
         let place = if let Some((base, axis)) = held {
             let way = axis.line();
@@ -243,13 +249,17 @@ impl Sighted {
             let slant = self.eye.dot(up);
             let along = (origin + up * high - self.through).dot(up) / slant;
             // What is behind the eye is not seen.
-            (slant.abs() >= FLAT && self.away.is_none_or(|away| along < away)).then(|| self.through + self.eye * along)
+            let there = (slant.abs() >= FLAT && self.away.is_none_or(|away| along < away))
+                .then(|| self.through + self.eye * along);
+            flat = there.is_some();
+            there
         })?;
         let (at, over) = (place - origin, (place - self.through).dot(self.eye));
         let nearer = self.away.map_or(1.0, |away| (away - over) / away);
         let deep = Deep {
             at: Point2::new(at.dot(u), at.dot(v)),
-            high: at.dot(up),
+            // On the plane it is as high as that, without a rounding.
+            high: if flat { high } else { at.dot(up) },
             scale: self.mm_per_px * nearer,
             square: None,
         };
@@ -301,10 +311,7 @@ impl Pad {
         if !self.status.grid_lines.is_empty() {
             return self.slides(by);
         }
-        let frame = match self.book.sheet(&self.sheet).map(|s| &s.head.anchor) {
-            Some(Anchor::View { frame, .. }) => Some(*frame),
-            _ => None,
-        };
+        let frame = self.figure();
         // How high something goes: up from where it stands, to a corner or an edge near the pointer.
         if let Some((frame, upright)) = frame.zip(self.tool.upright()).filter(|(frame, _)| by.sees_up(frame)) {
             return match by.risen(&frame, upright) {
@@ -333,6 +340,15 @@ impl Pad {
         let square = before.filter(|_| lock.is_none() && self.assist.now.ortho);
         let square = square.and_then(|before| by.square(&frame, before, high, rises));
         let held = self.base().zip(lock.or(square));
+        // A line that lies at another height draws the place to it, there where it shows.
+        if by.at.is_none()
+            && held.is_none()
+            && let Some(lies) = self.lies_there(by).filter(|lies| *lies != high)
+            && let Some(deep) = by.on(&Asked { frame: &frame, high: lies, before, held, rises })
+            && self.draws_to(by, deep)
+        {
+            return self.there(by, deep, Aim::default);
+        }
         let Some(deep) = by.on(&Asked { frame: &frame, high, before, held, rises }) else {
             if by.take {
                 self.refuse(if held.is_some() { AT_YOU } else { EDGE_ON }.into());
@@ -346,12 +362,21 @@ impl Pad {
             }
             return;
         }
-        // The figure's own lines draw a place aside only where it lies among them.
-        let near = by.at.is_none() && held.is_none() && deep.high == 0.0;
+        let near = by.at.is_none() && held.is_none();
         self.there(by, Deep { square, ..deep }, if near { Aim::default } else { Aim::exact });
         if let Some(space) = self.space.as_mut().filter(|_| !by.take) {
             space.held = held.and_then(|(_, axis)| rail(&frame, &deep, axis));
         }
+    }
+
+    /// Whether something near draws the tool's place aside there.
+    fn draws_to(&mut self, by: &Sighted, deep: Deep) -> bool {
+        self.points(by, deep);
+        let p = self.typed_point(deep.at);
+        self.places.drawn = false;
+        let out = self.run(Some(&Event::Hover { p }), Aim::default());
+        self.apply(out);
+        self.places.drawn
     }
 
     /// The tool in hand sees the pointer at this place, or takes it.
@@ -381,9 +406,8 @@ impl Pad {
     /// The step asks for a line: the one that shows there, before the solids behind it. One on another drawing brings that in hand,
     /// but where the tool holds something of this one. Whether there was a line.
     fn on_a_line(&mut self, by: &Sighted) -> bool {
-        let hand = if by.touch { Pointer::Touch } else { Pointer::Mouse };
         let seen = by.seen();
-        let met = self.lines_at(&seen, hand);
+        let met = self.lines_at(&seen, by.hand());
         let Some(first) = met.first() else { return false };
         // Of lines that show in one place it is the one of the drawing in hand.
         let own = met.iter().find(|m| m.sheet == self.sheet && (self.tool.busy() || m.px <= first.px + 0.5));
@@ -404,7 +428,8 @@ impl Pad {
             self.turn_to(sheet);
         }
         let scale = by.mm_per_px * seen.eye.nearer(over);
-        self.points(by, Deep { at: on, high: 0.0, scale, square: None });
+        let high = self.book.sheet(&self.sheet).and_then(|s| section::height(s, s.item(&item)?)).unwrap_or_default();
+        self.points(by, Deep { at: on, high, scale, square: None });
         if by.take {
             self.taps(on, Aim::exact);
         } else {
@@ -533,6 +558,6 @@ impl Pad {
 
     fn points(&mut self, by: &Sighted, deep: Deep) {
         self.release();
-        self.places.see(deep, if by.touch { Pointer::Touch } else { Pointer::Mouse });
+        self.places.see(deep, by.hand());
     }
 }

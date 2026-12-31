@@ -12,11 +12,10 @@
 
 use crate::Command;
 use crate::mark;
-use crate::refs::{self, Curves, Ref, TOL};
+use crate::refs::{self, Curves, Reach, Ref, TOL};
 use crate::touch::{Touch, then};
 use crate::{CONTROLS, call, fields};
 use ludwig_book::edit::Edit;
-use ludwig_book::grid::shown;
 use ludwig_book::layer::Ink;
 use ludwig_book::light;
 use ludwig_book::made;
@@ -116,10 +115,11 @@ pub(crate) struct Placed {
 /// there; so is a typed place.
 pub(crate) fn place(at: Point2, cx: &Cx, last: Option<Point2>, own: &[Curve], start: Option<Point2>) -> Placed {
     let curves = crate::refs::curves(cx);
-    let lines = cx.active().map_or_else(Vec::new, |s| shown::near(cx.book, s, None, at, cx.aperture()));
+    let lines = cx.active().map_or_else(Vec::new, |s| refs::grid(cx, s, None, at, cx.aperture()));
     let own = [own, &lines].concat();
-    let snaps = cx.assist.snaps();
-    let hit = if cx.aim.exact { None } else { snapped(&curves, at, cx.aperture(), last, &own, (&cx.assist, snaps)) };
+    let near = Reach::own(cx, &curves);
+    let look = || snapped(&near, at, cx.aperture(), last, &own, (&cx.assist, cx.assist.snaps()));
+    let hit = if cx.aim.exact { None } else { look() };
     let (near, of) = picked(at, &curves, hit.as_ref());
     let held = if start == Some(near) { near } else { cx.hold(last, at, near) };
     cx.aim.saw(last, held);
@@ -130,7 +130,7 @@ pub(crate) fn place(at: Point2, cx: &Cx, last: Option<Point2>, own: &[Curve], st
 /// Snap a point to what is of these kinds on `curves` and `own`, no farther from it than `aperture`, or to an angle step from
 /// the last.
 pub(crate) fn snapped(
-    curves: &Curves,
+    curves: &Reach,
     at: Point2,
     aperture: f64,
     last: Option<Point2>,
@@ -139,7 +139,7 @@ pub(crate) fn snapped(
 ) -> Option<Snap<usize>> {
     let guides = last.map(|p| assist.guides(p)).unwrap_or_default();
     let ask = Ask { cursor: at, aperture, kinds, last, grid: None, guides: &guides, tol: TOL };
-    let n = curves.len();
+    let n = curves.all.len();
     let all = curves.iter().chain(own.iter().enumerate().map(|(i, c)| (n + i, c)));
     snap::snap(&ask, all)
 }

@@ -222,6 +222,7 @@ impl Solid {
             return Self { level: self.level + self.second, second: -self.second, ..*self }.make(cx, name);
         }
         let (_, frame) = figure(cx)?;
+        let mut lift = None;
         let (mut edits, mut def) = match (self.turned(), self.helix(), self.foot) {
             (Some(shape), _, Foot::Round(at, _)) => {
                 let stands = simple::stands(frame, at, self.level).ok_or(OUTSIDE)?;
@@ -239,13 +240,15 @@ impl Solid {
                     return Err(SOUND);
                 }
                 let path = self.covers()?.swap_remove(0);
-                let (line, def) = raised(cx, cx.ink(), path, self.level, self.second)?;
+                let (line, def, high) = raised(cx, cx.ink(), path, [self.level; 2], self.second)?;
+                lift = high;
                 (vec![line], def)
             }
         };
         def.name = name.unwrap_or_else(|| format!("{} {}", self.shape.row().name, cx.book.parts.len() + 1));
         let called = def.name.clone();
         edits.extend(extrude::edit(cx, def));
+        edits.extend(lift);
         Ok((edits, called))
     }
 

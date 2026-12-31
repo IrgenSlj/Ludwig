@@ -243,16 +243,15 @@ impl Pad {
         }
     }
 
-    /// What a tool shows in the model: what it says itself, and where that is no line, its draft on the drawing as it lies there.
+    /// What a tool shows in the model: what it says itself, and where that is no line, its draft, as high as what is drawn lies.
     pub(super) fn drafted(&self, parts: &[Part], said: Option<Box<InSpace>>) -> Option<Box<InSpace>> {
         let bare = |s: &InSpace| s.edges.is_empty() && s.was.is_empty() && s.went.is_empty();
         if parts.is_empty() || self.picks() || !self.in_space || said.as_ref().is_some_and(|s| !bare(s)) {
             return said;
         }
-        let Some(Anchor::View { frame, .. }) = self.book.sheet(&self.sheet).map(|s| &s.head.anchor) else {
-            return said;
-        };
-        Some(Box::new(InSpace { edges: figures::shown(frame, parts), ..said.map(|s| *s).unwrap_or_default() }))
+        let high = if self.tool.busy() { self.places.level() } else { self.places.high().unwrap_or_default() };
+        let Some(plane) = self.figure().and_then(|zero| section::level(&zero, high)) else { return said };
+        Some(Box::new(InSpace { edges: figures::shown(&plane, parts), ..said.map(|s| *s).unwrap_or_default() }))
     }
 
     /// The other way round: what a tool shows in the model, as the section, elevation or floor plan in hand sees it (V412): the lines

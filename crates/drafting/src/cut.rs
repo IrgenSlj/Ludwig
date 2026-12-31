@@ -1,7 +1,7 @@
 //! Drafting picks and atomic path edits for the kernel's finite trim and extend operations.
 
 use crate::Command;
-use crate::refs::{CurveRef, Curves, TOL};
+use crate::refs::{CurveRef, Curves, Reach, TOL};
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, unused};
 use ludwig_book::edit::{Edit, Went};
 use ludwig_book::json::{self, Fields, Value};
@@ -386,7 +386,8 @@ fn reason(fault: Fault) -> &'static str {
     }
 }
 
-pub(crate) fn nearest(curves: &Curves, near: Point2, aperture: f64) -> Result<&CurveRef, &'static str> {
+/// The curve that a pick there means, no farther from it than `aperture`.
+pub(crate) fn nearest<'a>(curves: &Reach<'a>, near: Point2, aperture: f64) -> Result<&'a CurveRef, &'static str> {
     let mut best = None;
     let mut closest = f64::INFINITY;
     let mut next = f64::INFINITY;
@@ -394,7 +395,7 @@ pub(crate) fn nearest(curves: &Curves, near: Point2, aperture: f64) -> Result<&C
         let Some((_, at)) = curve.nearest(near) else { continue };
         let distance = at.distance(near);
         if distance < closest {
-            best = curves.key(i);
+            best = curves.all.key(i);
             next = closest;
             closest = distance;
         } else {

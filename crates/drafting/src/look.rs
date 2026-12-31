@@ -2,9 +2,8 @@
 //! the pointer is taken back into the figure, so a target, its construction and every length are the figure's own, in
 //! model mm, and equal whichever view of it is picked in.
 
-use crate::refs::{CurveRef, Curves, Ref, TOL};
+use crate::refs::{self, CurveRef, Curves, Reach, Ref, TOL};
 use crate::tool::{picked, snapped};
-use ludwig_book::grid::shown;
 use ludwig_book::model::{Body, Dimension, ItemId, Number, Sheet, SheetId};
 use ludwig_book::placed::{self, Onto};
 use ludwig_plane::snap::{Kind, Kinds, Snap};
@@ -116,6 +115,11 @@ impl Look {
         cx.units_per_px * self.seen.as_ref().map_or(1.0, |s| s.scale)
     }
 
+    /// The curves a pick may be drawn to: through a view, all that it shows.
+    fn reach(&self, cx: &Cx) -> Reach<'_> {
+        if self.seen.is_some() { Reach::all(&self.curves) } else { Reach::own(cx, &self.curves) }
+    }
+
     /// How far a target may lie from the pointer, in units of the curves.
     fn aperture(&self, cx: &Cx) -> f64 {
         cx.pointer.aperture_px() * self.units_per_px(cx)
@@ -136,8 +140,8 @@ impl Look {
         let (at, reach) = (self.there(at), self.aperture(cx));
         let view = self.seen.as_ref().and_then(|s| cx.active()?.item(&s.id));
         let view = view.and_then(|i| if let Body::View(view) = &i.body { Some(view) } else { None });
-        let lines = self.sheet(cx).map_or_else(Vec::new, |s| shown::near(cx.book, s, view, at, reach));
-        snapped(&self.curves, at, reach, last, &lines, (&cx.assist, kinds))
+        let lines = self.sheet(cx).map_or_else(Vec::new, |s| refs::grid(cx, s, view, at, reach));
+        snapped(&self.reach(cx), at, reach, last, &lines, (&cx.assist, kinds))
     }
 
     fn saw(&self, at: Point2, hit: Option<&Snap<usize>>, cx: &Cx, last: Option<Point2>) {
@@ -159,7 +163,7 @@ impl Look {
     /// The straight edge or arc nearest the pointer, and how far it is in screen px.
     pub fn nearest(&self, at: Point2, cx: &Cx) -> Result<(&CurveRef, f64), &'static str> {
         let (at, px) = (self.there(at), self.units_per_px(cx));
-        let key = crate::cut::nearest(&self.curves, at, self.aperture(cx))?;
+        let key = crate::cut::nearest(&self.reach(cx), at, self.aperture(cx))?;
         let off = self.curves.curve(key).and_then(|c| c.nearest(at)).map_or(f64::INFINITY, |(_, q)| q.distance(at));
         Ok((key, off / px))
     }

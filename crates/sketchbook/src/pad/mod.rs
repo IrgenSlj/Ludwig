@@ -59,6 +59,7 @@ mod envelope;
 mod fitting;
 mod gather;
 mod group;
+mod height;
 mod layers;
 mod life;
 mod line;
@@ -745,6 +746,8 @@ impl Pad {
             }
             _ => {}
         }
+        // What begins with this event: what it seeks, asked before the tool goes on to the next step.
+        let (begins, flat) = ((!self.tool.busy()).then_some(self.seeks), self.flat());
         let guide = self.guide();
         let edge_ink = self.edge_ink();
         let stabilization = if self.held() { None } else { self.stabilization };
@@ -753,7 +756,7 @@ impl Pad {
         let out = self.tool.on(ev, &mut cx);
         // A click at rest selects: it is no place to measure from.
         if self.life.current() != ludwig_ops::REST {
-            self.places.note(ev, &cx.aim, self.tool.anchor());
+            self.places.note(ev, &cx.aim, self.tool.anchor(), begins, flat);
         }
         out
     }
@@ -787,8 +790,9 @@ impl Pad {
     }
 
     /// Applies a tool's outcome: commits its edits as one step, shows its draft, moves the view.
-    fn apply(&mut self, out: Outcome) {
+    fn apply(&mut self, mut out: Outcome) {
         self.scene.frame(&self.book, &self.sheet, self.tool.framing());
+        out.edits.extend(self.as_high(&out.edits));
         let kept = !out.edits.is_empty();
         let before = self.revision;
         let ends = out.ends && self.run_made.is_last(before);
