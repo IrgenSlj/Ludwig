@@ -53,7 +53,7 @@ Code: `plane/src/snap.rs`, `sketchbook` (tool, instrument, pad), `apps/pad`. Che
 
 | Step | Work | Done when |
 |---|---|---|
-| 2.2 | Values at the pointer, one small line beside it (V400): length, angle and what is typed, on at first, never on touch, with a switch in Assist (V368). `<45` holds the angle; a question says the value it keeps; the offers learn from use (V322). A first side that is typed stands fixed while the second one follows the pointer (V398) | One draws a wall without looking away from it |
+| 2.2 | The rest of the values at the pointer, whose line is built (V400): `<45` holds the angle; a question says the value it keeps; the offers learn from use (V322). A first side that is typed stands fixed while the second one follows the pointer (V398) | One draws a wall without looking away from it |
 | 2.14 | A tool's options on a phone are one thin row at the foot that slides sideways (V400) | On a phone the row is no higher than one key, and every option is reached |
 | 2.3 | Choose by, one window and one key: take out, like this one, several values, bigger or smaller (V286) | Each by hand and in one call |
 | 2.4 | A line goes on round an instrument's corner: after about 10 px along the next edge, 14 for a finger, and nearer to it; never through a lens (V280) | Round a set square: three sharp corners, one undo |

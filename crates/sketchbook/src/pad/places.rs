@@ -98,7 +98,7 @@ fn towards(base: Point2, at: Point2, n: f64) -> Option<Point2> {
 }
 
 /// What a number typed alone is now.
-enum Means {
+pub(super) enum Means {
     /// A measure the tool makes something of itself.
     Own(&'static str),
     /// The same, and no length.
@@ -353,7 +353,7 @@ impl Pad {
         was.and_then(|i| count(i).and_then(|i| count(i + 1))).unwrap_or(first)
     }
 
-    fn means(&self, talk: &Talk) -> Means {
+    pub(super) fn means(&self, talk: &Talk) -> Means {
         let set = |every: bool| {
             let fits = |v: &Val| matches!(v, Val::Number(n) if every || n.pointer);
             talk.settings.iter().position(|s| fits(&s.value)).map(Means::Set)

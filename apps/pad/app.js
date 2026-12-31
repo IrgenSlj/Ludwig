@@ -16,6 +16,7 @@ import { Windows } from './windows.js';
 import * as shown from './shown.js';
 import { Player } from './play.js';
 import { stopped } from './stopped.js';
+import { AtPointer } from './atpointer.js';
 
 const DRAFTING_WASM = new URL('./drafting.wasm', import.meta.url);
 const ANALYSIS_WASM = new URL('./analysis.wasm', import.meta.url);
@@ -69,6 +70,7 @@ async function main() {
   const canvas = document.getElementById('pad');
   const painter = new Painter(canvas);
   const origin = document.getElementById('origin');
+  const atPointer = new AtPointer(pad);
   const video = document.getElementById('screen-view');
   painter.pictures = new Pictures(() => {
     windows?.panes.forEach((p) => p.painter.again());
@@ -328,6 +330,7 @@ async function main() {
     pending = 0;
     scheduled = false;
     if (pad.over) return;
+    if (bits & (FX.SCENE | FX.VIEW | FX.CHROME)) atPointer.show();
     if (bits & FX.SCENE) {
       if (screen.live && screen.visible) parting(); // while the painter has it as it was
       painter.apply(pad.scene());

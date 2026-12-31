@@ -80,6 +80,7 @@ mod sketch;
 mod steps;
 mod summary;
 mod tune;
+mod values;
 mod zoom;
 mod zooming;
 

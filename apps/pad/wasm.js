@@ -361,6 +361,10 @@ export class Pad {
   chrome() {
     return JSON.parse(dec.decode(this.bytes(this.x.pad_chrome())));
   }
+  /** What stands beside the pointer. */
+  values() {
+    return dec.decode(this.bytes(this.x.pad_values()));
+  }
   book() {
     return dec.decode(this.bytes(this.x.pad_book()));
   }

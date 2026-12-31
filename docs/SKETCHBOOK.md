@@ -49,7 +49,7 @@ The page is ES modules without a build step. The first lines of each file say wh
 |---|---|
 | Wiring | `app.js`, `wasm.js`, `input.js`, `scroll.js`, `scene.js` |
 | Painting | `paint.js`, `ground.js`, `parts.js`, `desk.js`; 3D: `brush3d.js`, `batch3d.js`, `marks3d.js`, `picture3d.js`, `settle3d.js` |
-| Keys | `chrome.js`, `keys.js`, `tools.js`, `values.js`, `modes.js`, `rest.js`, `fits.js`; `icons.js` is written by `tools/icons/pad.py` |
+| Keys | `chrome.js`, `keys.js`, `tools.js`, `values.js`, `atpointer.js`, `modes.js`, `rest.js`, `fits.js`; `icons.js` is written by `tools/icons/pad.py` |
 | Windows at the corners | `panelframe.js`, `frames.js`, `tiles.js`, and in them `line.js`, `agent.js`, `sift.js`, `properties.js` |
 | Lists and pop-ups | `lists.js` with `sheetlist.js` and `layerlist.js`, `popup.js` (the one template), `sheet.js`, `gridwindow.js` |
 | 3D and its views | `solid.js`, `windows.js`, `pointer3d.js`, `trip.js`, `walks.js`, `sight.js`, `viewkey.js`, `live.js` |
@@ -99,6 +99,8 @@ Ctrl 4 opens Assist. The choices stay with the person across books and modes.
 - In 3D a finger sees what it picked, as nothing hovers for it: the first corner of a solid is marked, and a size once typed has the key Done.
   A tap where a key rests wakes that key and draws nothing. A tool taken while a page or a sketch is open turns to the first flat, free drawing,
   or begins one (V385). 3D put beside an empty page does the same at once; a page with something on it stays (V390).
+- Values at pointer is on at first: one small line beside a mouse or a pen says length and angle, or the two sides of a box, and what is typed in
+  their place. A finger has none, and 3D has its marks.
 - Line weights is off at first: a drawing of the model shows every line one pixel wide at any zoom, whatever it prints. On, it shows how
   thick they print. A page, a print and an export always do. Hatches, dashes and the sketch's pens stay as they are (V396).
 

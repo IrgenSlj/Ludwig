@@ -76,6 +76,8 @@ pub struct Assist {
     pub kinds: Kinds,
     /// Whether a drawing shows how thick its lines print, or all of them thin (V396).
     pub weights: bool,
+    /// Whether length and angle stand beside the pointer (V400).
+    pub values: bool,
 }
 
 impl Default for Assist {
@@ -90,6 +92,7 @@ impl Default for Assist {
             osnap: true,
             kinds,
             weights: false,
+            values: true,
         }
     }
 }
@@ -134,6 +137,7 @@ impl Assist {
         o.field("ortho", &self.ortho).field("polar", &self.polar).field("step", &self.step);
         o.field("lines", &self.lines).field("instruments", &self.instruments);
         o.field("osnap", &self.osnap).field("off", &off).field("weights", &self.weights);
+        o.field("values", &self.values);
     }
 }
 
@@ -151,6 +155,7 @@ impl FromJson for Assist {
             instruments: f.or("instruments", d.instruments)?,
             osnap: f.or("osnap", d.osnap)?,
             weights: f.or("weights", d.weights)?,
+            values: f.or("values", d.values)?,
             kinds: off.fold(d.kinds, |kinds, s| kinds.without(s.kind)),
         })
     }

@@ -216,6 +216,9 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
   grey 220 from 400% to 43%, where it had fallen to 135. Dot tones still darken slightly below 20% (226 to 206);
   exact cover for dots comes with the WebGL2 sheets (S6.4). A drawn line is no hatch: it stays at the hairline in its full ink, or an outline of
   5 m on a page seen at 3% was all but gone (V392, 2026-12-30).
+- **Length and angle stand in one small line beside the pointer (V368, V400, 2026-12-31),** not in boxes and not along the line: it covers
+  least. It says what could be typed, in the same form, to a tenth of a mm, so one sees that a length is not whole. It is off for a finger,
+  which would lie on it, and has a switch in Assist.
 - **In a drawing of the model every line shows one pixel wide until the switch Line weights (V396, 2026-12-30).** There one works on where
   things are; how thick they print is seen on the page. Thick lines hide the corner one aims at when near. Rejected: thickness at first, and
   a switch for each drawing, which is one more thing to look after.

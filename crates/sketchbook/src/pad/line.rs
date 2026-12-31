@@ -136,7 +136,7 @@ pub(super) struct Line {
     /// The number of the tool in hand that was typed last, alone: the next one typed alone is the one after it.
     pub counted: Option<&'static str>,
     /// The letters typed so far.
-    typing: String,
+    pub(super) typing: String,
     /// What was typed last and not understood.
     wrong: String,
     /// What the chrome last said can be typed.

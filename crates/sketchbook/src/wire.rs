@@ -477,6 +477,12 @@ impl Bridge {
         self.put(text.as_bytes())
     }
 
+    /// Writes what stands beside the pointer; returns its length.
+    pub fn values(&mut self) -> u32 {
+        let text = self.pad.values();
+        self.put(text.as_bytes())
+    }
+
     /// Writes the book as `ludwig.sketch/1` JSON; returns its length.
     pub fn book(&mut self) -> u32 {
         let json = self.pad.book().to_json();

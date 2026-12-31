@@ -140,6 +140,12 @@ pub extern "C" fn pad_chrome() -> u32 {
 
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
+pub extern "C" fn pad_values() -> u32 {
+    with(Bridge::values)
+}
+
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
 pub extern "C" fn pad_book() -> u32 {
     with(Bridge::book)
 }

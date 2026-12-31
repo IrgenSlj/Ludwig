@@ -235,6 +235,9 @@ pub static OSNAP: C = C::new("osnap", "Snap", F::Change, T::Look, L::Instant)
 pub static LINE_WEIGHTS: C = C::new("line_weights", "Line weights", F::Change, T::Look, L::Instant)
     .alias("WT")
     .words("lineweight thickness thick thin width hairline display plot");
+/// Length and angle beside the pointer while one draws, or the two sides of a box, and what is typed.
+pub static AT_POINTER: C = C::new("at_pointer", "Values at pointer", F::Change, T::Look, L::Instant)
+    .words("dynamic input length angle cursor size live readout");
 /// The three in one window beside its key: what helps the hand to be exact.
 pub static ASSIST: C = C::new("assist", "Assist", F::Change, T::Look, L::Instant)
     .keys(&[Key::primary("4")])
@@ -471,6 +474,7 @@ pub static ROWS: &[&C] = &[
     &POLAR,
     &OSNAP,
     &LINE_WEIGHTS,
+    &AT_POINTER,
     &ASSIST,
     &PLACE_VIEW,
     &LAY_OUT,

@@ -16,6 +16,7 @@ pub(super) static ASSIST: &[Instant] = &[
     (&l::POLAR, Some(|p, _| p.turn_assist(&l::POLAR, None))),
     (&l::OSNAP, Some(|p, _| p.turn_assist(&l::OSNAP, None))),
     (&l::LINE_WEIGHTS, Some(|p, _| p.turn_assist(&l::LINE_WEIGHTS, None))),
+    (&l::AT_POINTER, Some(|p, _| p.turn_assist(&l::AT_POINTER, None))),
     (&l::ASSIST, Some(|p, _| p.show_assist())),
 ];
 
@@ -81,7 +82,7 @@ pub struct SignView {
 
 /// Whether the row is one of the three, which work the same with a drawing in sight and without one.
 pub(super) fn is_assist(row: &CommandSpec) -> bool {
-    [&l::ORTHO, &l::POLAR, &l::OSNAP, &l::LINE_WEIGHTS, &l::ASSIST].contains(&row)
+    [&l::ORTHO, &l::POLAR, &l::OSNAP, &l::LINE_WEIGHTS, &l::AT_POINTER, &l::ASSIST].contains(&row)
 }
 
 impl Pad {
@@ -97,6 +98,7 @@ impl Pad {
             row if *row == l::ORTHO => &mut now.ortho,
             row if *row == l::POLAR => &mut now.polar,
             row if *row == l::LINE_WEIGHTS => &mut now.weights,
+            row if *row == l::AT_POINTER => &mut now.values,
             _ => &mut now.osnap,
         };
         *one = on.unwrap_or(!*one);
@@ -132,6 +134,7 @@ impl Pad {
                 None => now.kinds,
             },
             weights: now.weights,
+            values: now.values,
         };
         self.assisted();
         Ok(())
@@ -141,7 +144,7 @@ impl Pad {
     pub(super) fn assist_typed(&mut self, text: &str) -> Option<String> {
         let (name, to) = text.rsplit_once(' ')?;
         let name = plain(name);
-        let row = [&l::ORTHO, &l::POLAR, &l::OSNAP, &l::LINE_WEIGHTS]
+        let row = [&l::ORTHO, &l::POLAR, &l::OSNAP, &l::LINE_WEIGHTS, &l::AT_POINTER]
             .into_iter()
             .find(|row| [row.id, row.name].map(plain).contains(&name))?;
         match plain(to).as_str() {
@@ -168,6 +171,7 @@ impl Pad {
             row if *row == l::POLAR => false,
             row if *row == l::OSNAP => now.osnap,
             row if *row == l::LINE_WEIGHTS => now.weights,
+            row if *row == l::AT_POINTER => now.values,
             _ => return None,
         };
         Some(format!("{} {}", row.name, if on { "on" } else { "off" }))

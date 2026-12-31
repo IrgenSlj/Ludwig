@@ -193,6 +193,11 @@ impl Rig {
         self.pad.viewport().to_sheet(at)
     }
 
+    /// The pointer goes to a sheet point and presses nothing.
+    pub fn hover(&mut self, p: Point2) {
+        self.ev(Phase::Move, self.pad.viewport().to_screen(p));
+    }
+
     /// A sheet point at screen pixels from the viewport's centre, y up.
     pub fn at(&self, x: f64, y: f64) -> Point2 {
         self.pad.viewport().to_sheet(Point2::new(400.0 + x, 300.0 - y))

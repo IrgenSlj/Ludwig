@@ -65,6 +65,7 @@ export class Assist {
       head('osnap', 'Snap', 'Snap to exact points (F3)', a.osnap), kinds,
       h('hr'),
       head('line_weights', 'Line weights', 'Line weights: a drawing shows how thick its lines print', a.weights),
+      head('at_pointer', 'Values at pointer', 'Values at pointer: length and angle while one draws, and what is typed', a.values),
     );
     if (held) this.frame.rows.querySelector(`button[title="${CSS.escape(held)}"]`)?.focus();
   }
