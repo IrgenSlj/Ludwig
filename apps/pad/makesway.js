@@ -22,7 +22,7 @@ export function makesWay(el) {
   };
   const opt = { capture: true, passive: true };
   addEventListener('pointermove', (e) => {
-    const on = el.contains(e.target);
+    const on = e.target instanceof Node && el.contains(e.target); // the window itself can be the target
     if (e.pointerType === 'touch' || !(on || lit || at)) return;
     const now = [e.clientX, e.clientY];
     if (at && now[0] === at[0] && now[1] === at[1]) return; // the page moved, not the hand

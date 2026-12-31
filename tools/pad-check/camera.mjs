@@ -94,6 +94,16 @@ try {
   await press(tab, '#views [aria-label=From] button', 'Top');
   await reads(tab, 'Lens', '18,24,28,35,50,85,Upright');
   check((await on(tab, () => [...document.querySelectorAll('#views [aria-label=Lens] button')].at(-1).disabled)) === true, 'camera: a parallel view has no upright lines to keep');
+
+  // Kept by a call and looked from in one breath, before 3D has read the book again: it is there, and not taken for one that is gone.
+  const at = await on(tab, () => {
+    const { pad, solids, windows } = window.pad;
+    pad.commit(pad.call({ id: 'view', args: { kept: 'Gate', stand: { middle: [0, 0, 0], turn: -90, tilt: 90, height: 8000 } } }));
+    solids.changed();
+    windows.show(solids.eye, { kept: 'Gate' });
+    return solids.eye.kept;
+  });
+  check(at === 'Gate', `camera: a view is looked from as soon as it is kept: ${at}`);
 } finally {
   await close();
 }
