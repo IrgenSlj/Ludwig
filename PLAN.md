@@ -33,18 +33,21 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 - A step that waits for the owner never holds the next one. New fields in a file are optional: an older file is written back unchanged.
 - A step's number is its name. It stays when the order changes and is not given twice. In brackets: its name in older notes, or the owner's comment (V).
 
-**Order** (sharpened 2026-12-30, V380, V399). The owner's findings go first whenever they come (V366), and a basic command that fails by hand or by
-typing comes before any new one (V398). What waits for their hand or eye is one page, `lab/TESTS.md`; no step waits for it.
+**Order** (sharpened 2026-12-31, V431). The owner's findings go first whenever they come (V366), and a basic command that fails by hand or by
+typing comes before any new one (V398). What waits for their hand or eye is one page, `lab/TESTS.md`; no step waits for it. A round without
+the owner's eyes runs whenever nobody is there.
 
-| Round | Steps | Why here |
-|---|---|---|
-| T | The sitting | What stopped the owner's hand on 31 December (V408 to V428). All of it is built; the next sitting comes now, and its cards are in `lab/TESTS.md` |
-| T2 | 2.30, 2.25 | How the views look and what they are (V413, V425, V426): large, and they stop no hand |
-| H2 | 2.7, 2.19, 2.20, 2.8, 2.9 with 3.7, 2.10, 4.10 | Windows: the settings hold the switches of H1; then the groups (V368); the clean window goes with them |
-| I | 5.9, the rest of 5.2, then 5.1, 5.3, 5.4, 5.5 | Saved records first in each |
-| J | 6.11, 6.7, 6.9 | The hard part of the kernel, split by what each part needs (V373); 6.9 changes the saved file, so it is a round of its own |
-| K | 3.1, 3.3, 3.5, 3.6, then 6.8 | Agents, once the commands are settled |
-| | 5.7 | It waits for the owner's own designs |
+| Round | Steps | Why here | Eyes |
+|---|---|---|---|
+| F | 6.13, 5.9, 6.12, 2.32 | Faults: an answer that is wrong, late or refused, and Zoom extents, which passes over lines in 3D | no |
+| T2 | 2.25, 2.33, 2.34 | One model in every view (V413, V425): the pages of 5.1 stand on its table | yes |
+| T3 | 2.30 | The shadows (V426). They stop no hand, and share no code with T2 | yes |
+| H2 | 2.20, 2.10, 2.9 with 3.7, 2.12 | What shows, and the settings: a layer in one drawing, groups of layers, the window of settings, dark | yes |
+| H3 | 2.7, 2.19, 2.8, 4.10 | The sketch and what belongs to it; then what the agent does is seen, and shown to others | yes |
+| I | 5.1, the rest of 5.2, then 5.3, 5.4, 5.5 | Pages, on the views of T2 and the shade of T3; saved records first in each | yes |
+| J | 6.11, 6.7, then 6.9 | The hard part of the kernel (V373); 6.11 is half built. 6.9 changes the saved file, so it is a round of its own | no |
+| K | 3.1, 3.3, 3.5, 3.6, then 6.8 | Agents, once the commands are settled | no |
+| | 5.7 | It waits for the owner's own designs | |
 
 ## 2. Hand aids and windows
 
@@ -53,7 +56,10 @@ Code: `plane/src/snap.rs`, `sketchbook` (tool, instrument, pad), `apps/pad`. Che
 | Step | Work | Done when |
 |---|---|---|
 | 2.30 | Shadows that hold (V426), in five steps; the note is `shadows` in the research folder. (a) The light's box is fitted to the model and stays while the view turns. (b) An offset along the face and a weighted filter: no stripes, no stairs, and a post's shadow meets its foot. (c) Light from the whole sky, read by parts and ground in the live picture too; the blurred footprint goes. (d) The still picture refines the same terms, so nothing jumps. (e) Strength and tint are the owner's, from three pictures | (a) a turned and shifted view keeps the size of a texel and moves by whole ones; (b) a sun at 5 degrees leaves a lit wall clean; (c) a wall's foot is within 3 of 255 of the still picture, a frame at most 8 ms here, read on the phone too; (d) turning, then resting, changes the mean by less than 1 of 255 |
-| 2.25 | All views show one model, by the core and not by each view (V413, V425, V271). A default view is a camera on the same solids and lines, with a look of its own, in every mode and at all times: 3D in perspective or axonometric; plan, section and elevation flat, without perspective, never turned out of their plane. None has a scale: no 1:N is shown or stepped through there, only a page has one: a page is a flat assembly of such views, each with its own scale, look, line weights and what else is set for it, bound to the model, with notes, dimensions and a title block beside them (V426). 3D shows and picks hatches and texts too, which it leaves out now. What is made or changed in one view is in all at once, and Zoom extents shows all of it, the lines too, which 3D leaves out today. A sketch alone is a flat sheet of its own, laid over the view it is drawn on | One table in `book` of what each kind of view is (its projection, its look, no scale), read by the session, the engine and the page, and a rule in `docs/ARCHITECTURE.md`, "What is true". A test over the table: a line and a box, made in each view, are seen in all the others, in every mode; a look changes only its view; no default view answers with a scale, a page does |
+| 2.25 | All views show one model, by the core and not by each view (V413, V425, V271). One table in `book` says what each kind of view is: 3D in perspective or axonometric; plan, section and elevation flat, never turned out of their plane; a sketch a flat sheet laid over the view it is drawn on. A default view has a look of its own and no scale: no 1:N is shown or stepped through there; a page has one, and each view on it (V426) | The session, the engine and the page read the table, and `docs/ARCHITECTURE.md`, "What is true", has the rule. A test over it: a line and a box, made in each view, are seen in all the others, in every mode; a look changes only its view; no default view answers with a scale, a page does |
+| 2.32 | Zoom extents in 3D brings all that shows into sight, the lines too (V423). | By key, typed and by call, in 3D: a line far from the only solid is in sight; a hidden layer counts for nothing |
+| 2.33 | 3D shows hatches and texts where they lie, and picks them like a line (V410, V413) | A hatch and a text made on the plan show in 3D, are picked, moved and deleted there, and lie behind a solid that hides them; the time of a frame is measured before and after |
+| 2.34 | What is picked looks the same in every view: today a line gets a dashed box on a drawing and turns blue in 3D (V412). The owner chooses from pictures of both | One picked line, solid, hatch and text, in 3D, a plan and a section: one colour from one place in the code |
 | 2.7 | A sketch holds what belongs to it: layers, files, pictures, links; a sketch is copied with them (V284, ON11) | A sketch is hidden, locked, copied and deleted with all that is in it |
 | 2.19 | The opacity of a sketch and of what is under it, linked or apart, in Edit: the drawing under a sketch shows in full unless one says otherwise (V274, ON5) | One slider moves both when linked, one alone when not; undo brings both back |
 | 2.20 | A layer's eye for one drawing alone, or for 3D alone; the title of the window says which (V274, ON3) | A layer hidden in one drawing shows in the others |
@@ -88,7 +94,7 @@ Code: `book` (page, pdf, dxf, format), `drafting`, `material`. Check: `book`, `d
 
 | Step | Work | Done when |
 |---|---|---|
-| 5.1 | Drawings in drawings, live and to scale, each with a look of its own; Match between drawings; a part coloured by any fact of it (ON4, VC3) | Five details on one overview, each still whole in its own drawing, all following one change |
+| 5.1 | A page is a flat assembly of views (V425, V426). They are placed live and to scale already; each gets a look, line weights and what else is set for it of its own, and what is written beside it stays bound to the model. Match between drawings; a part coloured by any fact of it (ON4, VC3) | Five details on one overview, each still whole in its own drawing, all following one change |
 | 5.2 | A window for plotting, with sets of drawings that have a name (O4, V182) | A set is chosen and kept in the project; the receipts of two issues are compared, and what changed is named by page and part. All pages go out as one checked file already |
 | 5.3 | Pictures and PDF pages from files, under a sketch or a drawing, scaled by two points and their true distance (O1) | A site plan dropped in, scaled and traced |
 | 5.4 | Marks: the scale bar on a page, north, revision cloud, arrows bound to what they point at (S7, V285) | Each follows its thing and leaves in SVG, PDF and DXF |
@@ -102,6 +108,7 @@ Code: `kernel`, `geometry`, `math`, `plane`. Check: native and wasm, and the com
 
 | Step | Work | Done when |
 |---|---|---|
+| 6.13 | No call hangs. Two nights were red on GitHub, before round T: a `shell` of a part 5,900 mm thick with nothing open (`ODD_SEED` 311, share 1), and a `scale` by 2,100 (292, share 1), neither answered in 15 s. On 7aa1b1b3 both seeds pass here; a newer table may draw other calls from 311, so that part is tried by itself | Both calls stand as tests of their own with the time they take, and the next night on GitHub is green |
 | 6.12 | The offset of a region never refuses for a hair: where the distance lies within about 1e-6 mm of one at which the outline changes its shape, or is itself below the resolution, it says `OffCircle` or `Degenerate` (`shapes::a_region_reaches_as_far_as_it_is_asked`, once on wasm in the check of round T; none in 2.4 million random cases after it) | A test that seeks those distances by halving, and looks at them and close beside them, has a region or a plain `Collapsed` at each |
 | 6.11 | One new kind of edge, a fitted curve that tells how far off it is: unequal pipes, a cone cut along its side or steeper, a ramp between two paths that widens on a turn (B4, B5, OC15h c) | A tapered column in a wall; no gap wider than the bound it tells |
 | 6.7 | Reading STEP: fitted curves and surfaces, after 6.11. Then a command for it: what an opened part is in a book (what we write, and what others write of flat, cylinder, cone, ball and ring faces, is read already) | A part with a fitted edge comes back with the volume its file tells |
@@ -116,6 +123,7 @@ A round leaves five numbers no higher than it found them: files over 1,000 lines
   The long tests walk the steel house's chapters instead of shapes of their own (V223, FH7).
 - Split functions over 100 lines by responsibility when touching their code.
 - Two random kernel tests (`slanting_bodies_add_up`, `turned_shapes_anywhere`) may rarely fail: `repeat.yml` finds the case, and it becomes a fixed test.
+- Circles between modules: none added, and those in a file that is touched go.
 
 ## Later (V350)
 
