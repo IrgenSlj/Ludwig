@@ -9,7 +9,6 @@ use super::fitting::Clicked;
 use super::gather::By;
 use super::sight::Sighted;
 use super::{Relayer, Restyle};
-use crate::Point2;
 use ludwig_book::grid::GridId;
 use ludwig_book::json::{Error, Fields, FromJson, Value, names};
 use ludwig_book::pen::Colour;
@@ -194,11 +193,7 @@ impl FromJson for Command {
             }
             Verb::Parts => Command::Parts { parts: f.req("parts")?, by: By::read(v)?, framed: f.opt("window")? },
             Verb::Again => Command::Again,
-            Verb::Aside => Command::Aside {
-                at: f.opt::<[f64; 2]>("at")?.map(|[x, y]| Point2::new(x, y)),
-                on: f.opt("on")?,
-                by: Clicked::read(v)?,
-            },
+            Verb::Aside => Command::Aside { at: f.opt("at")?, on: f.opt("on")?, by: Clicked::read(v)? },
             Verb::OwnKey => Command::OwnKey { id: f.opt("id")?, on: f.or("on", true)? },
             Verb::Once => Command::Once { kind: f.opt("kind")? },
             Verb::Sift => Command::Sift(f.req("steps")?),

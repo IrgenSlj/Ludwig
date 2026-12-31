@@ -75,18 +75,19 @@ pub(super) struct Stack {
     now: usize,
 }
 
-/// The lines that 3D shows, at this revision of the book.
+/// The lines that 3D shows, at this revision of the book, and what lay under the last click there.
 #[derive(Debug, Default)]
 pub(super) struct Lines {
     of: Option<(u64, bool)>,
     drawn: Vec<Drawn>,
+    pub(super) under: Option<Stack>,
 }
 
 impl Pad {
     fn lines(&mut self, all: bool) -> &[Drawn] {
         let of = Some((self.revision, all));
         if self.lines.of != of {
-            self.lines = Lines { of, drawn: figures::drawn(&self.book, all) };
+            self.lines = Lines { of, drawn: figures::drawn(&self.book, all), under: self.lines.under.take() };
         }
         &self.lines.drawn
     }
@@ -134,25 +135,25 @@ impl Pad {
         }
         all.extend(solid.clone().map(Under::Solid));
         let reach = hand.reach_px() * seen.eye.mm_per_px;
-        let again = self.under.as_ref().filter(|was| {
+        let again = self.lines.under.as_ref().filter(|was| {
             was.all.len() == all.len()
                 && was.all.iter().all(|one| all.contains(one))
                 && (was.eye.through - seen.eye.through).length() <= reach
         });
         // The same things, whichever is nearer now: down through them as they were.
         let (all, now) = again.map_or((all, 0), |was| (was.all.clone(), (was.now + 1) % was.all.len().max(1)));
-        self.under = None;
+        self.lines.under = None;
         match all.get(now).cloned() {
             Some(Under::Things(sheet, items)) => self.pick_things(&sheet, items, by),
             _ => self.pick_solid(solid, by),
         }
         // A solid alone has a next of its own: the step of its stair.
-        self.under = (all.len() > 1).then_some(Stack { eye: seen.eye, all, now });
+        self.lines.under = (all.len() > 1).then_some(Stack { eye: seen.eye, all, now });
     }
 
     /// Tab: the next of what lay under the last click in 3D, in place of the one that was picked; whether there is one.
     pub(super) fn next_there(&mut self) -> bool {
-        let Some(mut stack) = self.under.take().filter(|_| self.windows()) else { return false };
+        let Some(mut stack) = self.lines.under.take().filter(|_| self.windows()) else { return false };
         let next = (stack.now + 1) % stack.all.len();
         if self.adds(By::default()) {
             // It was put beside the others: it goes, and they stay.
@@ -160,7 +161,7 @@ impl Pad {
         }
         stack.now = next;
         self.pick_under(stack.all[next].clone());
-        self.under = Some(stack);
+        self.lines.under = Some(stack);
         true
     }
 
@@ -199,7 +200,7 @@ impl Pad {
     /// What a window over a 3D view takes: the solids that the page found in it, and the lines. Of lines on several drawings those of
     /// the one in hand are taken, or else of the one that has most.
     pub(super) fn pick_window(&mut self, solids: Vec<Solid>, by: By, framed: &Framed) {
-        self.under = None;
+        self.lines.under = None;
         if !self.windows() {
             return;
         }

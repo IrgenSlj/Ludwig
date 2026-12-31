@@ -215,9 +215,8 @@ pub struct Pad {
     hands: [u32; 2],
     /// What the last command worked on, for P.
     things: gather::Things,
-    /// The lines that 3D shows, and what lay under the last click there.
+    /// The lines that 3D shows.
     lines: lined::Lines,
-    under: Option<lined::Stack>,
     catalogue: Catalogue,
     /// Which command has the turn and which instruments are out (`ludwig_ops::life`).
     life: ludwig_ops::Lifecycle,
@@ -407,7 +406,6 @@ impl Pad {
             hands: [0; 2],
             things: gather::Things::default(),
             lines: lined::Lines::default(),
-            under: None,
             catalogue: config.catalogue,
             life: ludwig_ops::Lifecycle::new(entry.cmd),
             instruments: desk::Instruments::default(),
