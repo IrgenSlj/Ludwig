@@ -74,5 +74,8 @@ jobs:
       - run: rustup toolchain install --profile minimal # reads rust-toolchain.toml
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo test --release --locked -p ludwig-cli --test cli odd_input -- --show-output # its five slowest calls too
+      # Each of the three hunts, whatever the one before it found.
       - run: cargo test --release --locked -p ludwig-cli --test cli what_was_found -- --ignored --show-output
+        if: success() || failure()
       - run: HAND_FROM="${ODD_SEED}000" cargo test --release --locked -p ludwig-drafting --test drafting a_hand_at_random
+        if: success() || failure()

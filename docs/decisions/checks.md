@@ -33,3 +33,12 @@
 - **Every edit is named** where a person is asked: `summary/edits.rs` for the line they read, `weight.rs` for whether they are asked at all. No
   `_ =>` there, so a new kind of edit does not build until both know it. A removed material went by unasked until then.
 - **Rejected:** the lints for the whole workspace: the test programs in `tests/` would be held to them too, where an `unwrap()` is the check.
+
+## Side by side on GitHub (2026-12-31)
+
+- **Chosen:** the Rust tests run on three machines there (the program's, the kernel's, all others) and the page checks on three (`SHARE=2/3 node
+  tools/pad-check.mjs`); the publish waits for all. From the push to the answer: Rust 407 s, now 172; the site 343 s, now 185. Here all parts run in one go as
+  before, with the same 101 page checks.
+- **The random tool calls** open their damaged books in four tests for each share: the same 2,400 books, none left out. One share alone took 39 s, longer than
+  all other native tests; the longest of the sixteen takes 14. A long hunt (`ODD_CALLS`) and a single book (`ODD_ONLY`) run whole, in the first of the four.
+- **At night** each of the three hunts runs, whatever the one before it found: a red first one had kept the hand at random from running for three nights.

@@ -1,6 +1,7 @@
 // Drives Ludwig's built modules the way the browser client does, and checks their budgets.
 // Run tools/pad.sh first, then: node tools/pad-check.mjs
 // Exits 1 when a check fails, timings included (in CI too). Prints the measurements as JSON.
+// SHARE=2/3 runs the second of three shares, as the site's machines do side by side (docs/decisions/checks.md); without it all run.
 // The parts, in tools/pad-check/: the pen, then the drafting tools with the analysis and files modules, then the
 // page beside a program and, in the system's browser, its proposal and the person's answer, the program itself with the page
 // and an agent, a typed label, a title block, a DXF file read in, the lists of
@@ -15,12 +16,19 @@ const page = (part) => import(`./pad-check/${part}.mjs`).catch((e) => {
 });
 // The timed parts, one after another and before all others. A part waits at its top level, so written as plain imports they ran side by
 // side, and three times in two days the pen's slowest input was timed beside starting browsers: 2 to 3 ms, alone 0.3 (2026-12-25).
-const { lat, p, STROKES, book, loadMs, crossP99, crossKeep } = await page('pad');
-const { dBytes, aBytes, dP99, dimP99, denseP95, fP99, hP99 } = await page('drafting');
-await page('drafting-calls');
-const { fBytes } = await page('files');
-const { regionBench } = await page('regions');
-await page('autosave');
+const [nth, of] = (process.env.SHARE ?? '1/1').split('/').map(Number);
+if (!(nth >= 1 && nth <= of)) throw new Error(`SHARE is ${process.env.SHARE}: say 2/3 for the second of three`);
+/** Whether the part at a place of the list is in this share. */
+const mine = (at) => at % of === nth - 1;
+// The first share has the longest part of all, so these are in the last of three.
+const own = mine(2) && {
+  pad: await page('pad'),
+  drafting: await page('drafting'),
+  calls: await page('drafting-calls'),
+  files: await page('files'),
+  regions: await page('regions'),
+  autosave: await page('autosave'),
+};
 
 // The parts that open a browser come after the timed ones above: six browsers starting beside the pen once made its slowest
 // inputs three times slower (2026-12-22). They run a few at a time. All at once, forty browsers shared the four cores of
@@ -45,34 +53,34 @@ const timed = async (part) => {
   }
 };
 const done = {};
-const left = [...PARTS];
+const left = PARTS.filter((_, at) => mine(at));
 const hand = async () => {
   for (let part; (part = left.shift()); ) done[part] = await timed(part);
 };
 await Promise.all(Array.from({ length: AT_ONCE }, hand));
-const { sBytes, solidReport } = done.solid;
-const { sectionReport } = done.section;
 // Its opening is timed, so it runs after the others: beside some forty browsers it took 20 s on the check's machine (2026-12-24).
-const { houseReport } = await timed('house');
+const house = mine(1) && (await timed('house'));
 // It writes a book of 8.5 MB to the browser's database again and again: 9 s alone, 28 to 75 s beside three others, and twice
 // it had no answer within the minute (2026-12-29).
-const { storeReport } = await timed('store');
+const store = mine(2) && (await timed('store'));
 
 const { sizes } = await page('modules');
 
-const report = {
-  input: { n: lat.length, p50: +p(0.5).toFixed(4), p99: +p(0.99).toFixed(4), max: +lat.at(-1).toFixed(3) },
-  across: { p99: +crossP99.toFixed(4), keep: +crossKeep.toFixed(3) },
-  load: { strokes: STROKES, bookBytes: book.length, ms: +loadMs.toFixed(1) },
-  drafting: { raw: dBytes.length, gzip: sizes.drafting, gzipBudget: DRAFTING_GZIP, hoverP99: +dP99.toFixed(4), dimensionHoverP99: +dimP99.toFixed(4), denseHoverP95: +denseP95.toFixed(4), hatchHoverP99: +hP99.toFixed(4) },
-  analysis: { raw: aBytes.length, gzip: sizes.analysis, gzipBudget: ANALYSIS_GZIP, boundaryHoverP99: +fP99.toFixed(4), regions: await regionBench(aBytes) },
-  files: { raw: fBytes.length, gzip: sizes.files, gzipBudget: FILES_GZIP },
-  solid: { raw: sBytes.length, gzip: sizes.solid, gzipBudget: SOLID_GZIP, ...solidReport, ...sectionReport },
-  house: houseReport,
-  timings,
-  store: storeReport,
-  budget: BUDGET,
-  fails,
-};
+const report = { budget: BUDGET };
+if (own) {
+  const { lat, p, STROKES, book, loadMs, crossP99, crossKeep } = own.pad;
+  const { dBytes, aBytes, dP99, dimP99, denseP95, fP99, hP99 } = own.drafting;
+  report.input = { n: lat.length, p50: +p(0.5).toFixed(4), p99: +p(0.99).toFixed(4), max: +lat.at(-1).toFixed(3) };
+  report.across = { p99: +crossP99.toFixed(4), keep: +crossKeep.toFixed(3) };
+  report.load = { strokes: STROKES, bookBytes: book.length, ms: +loadMs.toFixed(1) };
+  report.drafting = { raw: dBytes.length, gzip: sizes.drafting, gzipBudget: DRAFTING_GZIP, hoverP99: +dP99.toFixed(4), dimensionHoverP99: +dimP99.toFixed(4), denseHoverP95: +denseP95.toFixed(4), hatchHoverP99: +hP99.toFixed(4) };
+  report.analysis = { raw: aBytes.length, gzip: sizes.analysis, gzipBudget: ANALYSIS_GZIP, boundaryHoverP99: +fP99.toFixed(4), regions: await own.regions.regionBench(aBytes) };
+  report.files = { raw: own.files.fBytes.length, gzip: sizes.files, gzipBudget: FILES_GZIP };
+}
+if (done.solid) report.solid = { raw: done.solid.sBytes.length, gzip: sizes.solid, gzipBudget: SOLID_GZIP, ...done.solid.solidReport };
+if (done.section) report.section = done.section.sectionReport;
+if (house) report.house = house.houseReport;
+if (store) report.store = store.storeReport;
+Object.assign(report, { timings, fails });
 console.log(JSON.stringify(report, null, 2));
 process.exit(fails.length ? 1 : 0);
