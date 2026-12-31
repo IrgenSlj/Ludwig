@@ -179,6 +179,11 @@ The index is [DECISIONS.md](../DECISIONS.md).
   as it has where it stands. Dressed otherwise a view is no longer the kept one, as when it is turned.
 - **Rust says what each place is painted with** and how the edges are (`book/src/dress.rs`); the page knows no look, only a colour, how
   much there is of it, and whether it hides the edges behind.
+- **A look has a light (V291, V314):** soft, as from the start; as a drawing's shadows fall, from the upper left and before the picture, which goes with the
+  eye, so a plan and an elevation both have theirs at 45°; or the sun, by where it stands and how high. Rust says the way and both matrices
+  (`engine/src/view/light.rs`). On the ground a shadow is the part itself laid along the light, so it is as exact as an edge at any zoom; on
+  another part it is read from what the light sees, 2,048 px wide over what the screen shows. A post's shadow ends within 0.01 px of the formula in Rust, and
+  within 1.5 px as painted. What is seen through and what lies below the ground throw none; see-through and lines, which have no shade, keep the light and do not show it.
 - **What is of glass is seen through in every look,** and has no colour of an element (see `data.md`). A project that says no material looks as before.
 - **The drawing and 3D show one model (owner, V224, V227, 2026-12-25).** A solid that is moved or turned in 3D takes its lines along, so the drawing has
   it where it stands, as the same solid (`solids/places.rs`, `settled`). A place without lines of its own, such as a copy, is drawn there from the

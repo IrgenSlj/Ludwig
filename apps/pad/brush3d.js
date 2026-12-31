@@ -1,19 +1,27 @@
 // Paints the solids of the 3D views (solid.js): the programs, the buffers of each part's mesh and one view at a time on the
 // canvas that all of them share. The module says what each place of a part looks like (`Host::looks`).
 
-import { Batch, CHOSEN, FEET, LOOK, OWN, TONE } from './batch3d.js';
+import { Batch, CHOSEN, FALLEN, FEET, LOOK, OWN, TONE } from './batch3d.js';
 
 const FOOT = 19;
-/** Floats after them all: the origin's mark, four line ends; the matrix from the model to clip space; how wide and high the picture is, px; how wide the edges are, how
- * strong those behind, and whether the shade on the ground is seen. */
-const [CROSS, MODEL, REST] = [12, 16, 5];
+/** Floats after them all: the origin's mark, four line ends; the matrix from the model to clip space, and from there to the light's (`View::falls`); how far aside a
+ * shade falls for each mm of height, and whether there is a light; how wide and high the picture is, px; how wide the edges are, how strong those behind, and whether
+ * the shade on the ground is seen. */
+const [CROSS, MODEL, LIGHT, REST] = [12, 16, 16, 8];
+/** What a mm of height counts in the depth of a shade on the ground (`view::UP`). */
+const UP = 1e-6;
+/** Texels each way of what the light sees. */
+const SEES = 2048;
 
+/** The colour of a shade on the ground. */
+const GROUND = 'vec3(0.11, 0.106, 0.098)';
 /** A face that looks away has this share of its colour. */
 const AWAY = 'vec3(0.7308, 0.7175, 0.676)';
 /** What is picked, towards us and away. */
 const PICKED = 'vec3(0.663, 0.761, 0.941), vec3(0.361, 0.51, 0.78)';
-// A face is lit by how far it looks at us. `Batch.head` goes before it.
-const FACES = `
+// A face is lit by how far it looks at us; where there is a light, `lights` has it in shadow too. `Batch.head` goes before it.
+const faces = (lights) => `
+${lights ? 'uniform mat4 falls;\nout vec3 inlight;\nout float sunny;' : ''}
 layout(location=0) in vec3 at;
 layout(location=1) in vec3 normal;
 out float facing;
@@ -31,20 +39,40 @@ void main() {
   } else if (colour == ${FEET}) {
     two = vec3[](vec3(1.0), vec3(1.0));
     much = 1.0;
+  } else if (colour == ${FALLEN}) {
+    two = vec3[](${GROUND}, ${GROUND});
+    much = 0.3;
   }
   lit = vec4(two[0] * much, much);
   dark = vec4(two[1] * much, much);
   facing = dot(normal, texel(4).xyz);
-  if (colour != ${FEET}) {
+  if (colour < ${FEET}) {
     gl_Position = seen(at);
+    ${lights ? LIT : ''}
     return;
   }
   // Flat on the ground, and as deep as nothing: only where it falls counts.
   mat4 foot;
   for (int c = 0; c < 4; c++) foot[c] = vec4(texel(4 + c).w, texel(5 + c).xyz);
   gl_Position = foot * vec4(at, 1.0);
-  gl_Position.z = 0.0;
+  // A light throws no shadow of what lies below the ground.
+  gl_Position.z = colour == ${FEET} ? 0.0 : gl_Position.z - gl_Position.w;
 }`;
+// The way to the light, in the part's own coordinates, stands in the matrix that takes them to what the light sees.
+const LIT = `mat4 own = falls * mat4(texel(0), texel(1), texel(2), texel(3));
+    sunny = -dot(normal, normalize(vec3(own[0].z, own[1].z, own[2].z)));
+    vec4 far = falls * gl_Position;
+    inlight = far.xyz / far.w * 0.5 + 0.5;`;
+/** What the light sees: how deep the nearest lies. What was moved past the ends of its depth stays at them. */
+const CASTS = `
+uniform mat4 falls;
+layout(location=0) in vec3 at;
+void main() {
+  gl_Position = falls * seen(at);
+  gl_Position.z = clamp(gl_Position.z, -gl_Position.w, gl_Position.w);
+}`;
+const NOTHING = `#version 300 es
+void main() {}`;
 const FRAGMENT = `#version 300 es
 precision mediump float;
 in float facing;
@@ -52,6 +80,23 @@ flat in vec4 lit;
 flat in vec4 dark;
 out vec4 colour;
 void main() { colour = mix(dark, lit, clamp(facing, 0.0, 1.0)); }`;
+// The same in a light: what it does not reach, or only grazes, has a share of its colour.
+const SUNLIT = `#version 300 es
+precision mediump float;
+uniform highp sampler2DShadow shadows;
+in float facing;
+in highp vec3 inlight;
+in float sunny;
+flat in vec4 lit;
+flat in vec4 dark;
+out vec4 colour;
+void main() {
+  float reached = 0.0;
+  for (int i = 0; i < 4; i++) reached += texture(shadows, inlight + vec3(vec2(i & 1, i >> 1) - 0.5, 0.0) * vec3(${1 / SEES}, ${1 / SEES}, 0.0) - vec3(0.0, 0.0, 0.0004)) * 0.25;
+  reached *= smoothstep(0.0, 0.15, sunny) * mix(0.6, 1.0, clamp(sunny, 0.0, 1.0));
+  colour = mix(dark, lit, mix(0.6, 1.0, clamp(facing, 0.0, 1.0)));
+  colour.rgb *= mix(0.7, 1.0, reached);
+}`;
 // An edge as thin as there is: its ends are read from the list of them all.
 const EDGES = `
 uniform highp sampler2D ends;
@@ -147,7 +192,7 @@ uniform sampler2D soft;
 out vec4 colour;
 void main() {
   float a = texture(soft, gl_FragCoord.xy / (2.0 * vec2(textureSize(soft, 0)))).r;
-  colour = vec4(vec3(0.11, 0.106, 0.098) * a, a);
+  colour = vec4(${GROUND} * a, a);
 }`;
 const INK = [0.118, 0.125, 0.149, 1];
 /** The line round a picture of its own format: ink, half seen through. */
@@ -155,10 +200,12 @@ const FRAME = [0.059, 0.0625, 0.0745, 0.5];
 /** So much of a colour, as the canvas takes it. */
 const thin = ([r, g, b], cover) => [r * cover, g * cover, b * cover, cover];
 
-/** What to paint a place with (`looks`) when it stands `by` further in the model, which `clip` shows. */
-function moved(look, clip, by) {
+/** What to paint a place with (`looks`) when it stands `by` further in the model, which `clip` shows; its shade falls so far `aside` for each mm up. */
+function moved(look, clip, by, [east, north]) {
   const now = look.slice();
-  for (const at of [0, FOOT]) for (let i = 0; i < 4; i++) now[at + 12 + i] += clip[i] * by[0] + clip[4 + i] * by[1] + clip[8 + i] * by[2];
+  const ways = [[0, by], [FOOT, [by[0] - by[2] * east, by[1] - by[2] * north, 0]]];
+  for (const [at, [x, y, z]] of ways) for (let i = 0; i < 4; i++) now[at + 12 + i] += clip[i] * x + clip[4 + i] * y + clip[8 + i] * z;
+  now[FOOT + 14] = look[FOOT + 14] + by[2] * UP; // read in a light alone
   return now;
 }
 
@@ -193,9 +240,11 @@ export class Brush {
       if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(program));
       return { program, ...Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(program, n)])) };
     };
+    this.made = made;
     this.batch = new Batch(gl);
     const lists = ['looks', 'calls', 'call'];
-    this.at = made(this.batch.head() + FACES, FRAGMENT, lists);
+    this.at = made(this.batch.head() + faces(false), FRAGMENT, lists);
+    this.sunlit = null; // made with the first light
     this.thin = made(this.batch.head() + EDGES, FLAT, [...lists, 'ends', 'ink']);
     this.strip = made(this.batch.head() + STRIP, FLAT, [...lists, 'ends', 'size', 'px', 'ink']);
     this.plain = made(PLAIN, FLAT, ['ink']);
@@ -246,6 +295,45 @@ export class Brush {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
+  /** What the light sees of the places in hand, `falls` the matrix to it: the faces painted after it are in its shadow. */
+  shadows(falls, runs) {
+    const { gl, batch } = this;
+    if (!this.sunlit) {
+      const lists = ['looks', 'calls', 'call', 'falls'];
+      this.sunlit = this.made(batch.head() + faces(true), SUNLIT, [...lists, 'shadows']);
+      this.casts = this.made(batch.head() + CASTS, NOTHING, lists);
+      this.sees = { texture: gl.createTexture(), frame: gl.createFramebuffer() };
+      gl.bindTexture(gl.TEXTURE_2D, this.sees.texture);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SEES, SEES);
+      for (const [name, value] of [['MIN_FILTER', 'LINEAR'], ['MAG_FILTER', 'LINEAR'], ['WRAP_S', 'CLAMP_TO_EDGE'], ['WRAP_T', 'CLAMP_TO_EDGE'], ['COMPARE_MODE', 'COMPARE_REF_TO_TEXTURE'], ['COMPARE_FUNC', 'LEQUAL']]) {
+        gl.texParameteri(gl.TEXTURE_2D, gl[`TEXTURE_${name}`], gl[value]);
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.sees.frame);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.sees.texture, 0);
+    }
+    gl.disable(gl.SCISSOR_TEST);
+    gl.enable(gl.DEPTH_TEST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.sees.frame);
+    gl.viewport(0, 0, SEES, SEES);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    for (const { program, falls: at } of [this.sunlit, this.casts]) {
+      gl.useProgram(program);
+      gl.uniformMatrix4fv(at, false, falls);
+    }
+    gl.enable(gl.POLYGON_OFFSET_FILL);
+    gl.polygonOffset(2, 2);
+    batch.paint(this.casts, runs, gl.TRIANGLES);
+    gl.polygonOffset(1, 1);
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.useProgram(this.sunlit.program);
+    gl.uniform1i(this.sunlit.shadows, 4);
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D, this.sees.texture);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.disable(gl.DEPTH_TEST);
+  }
+
   /** The buffer in hand has two ends, x, y, z each, for one strip. */
   pairs() {
     const { gl } = this;
@@ -258,7 +346,7 @@ export class Brush {
 
   /** The matrix from the model to the clip space of a view, by columns. */
   seen({ looks }) {
-    return looks.length ? looks.subarray(-MODEL - REST, -REST) : null;
+    return looks.length ? looks.subarray(-MODEL - LIGHT - REST, -LIGHT - REST) : null;
   }
 
   /** Each place of each part that has a solid: its mesh and what to paint it with in one view. */
@@ -298,6 +386,8 @@ export class Brush {
     const placed = [...this.placed(rows, looks)];
     const went = [...(grid?.went() ?? []), ...sight.marks.went()];
     let clip = this.seen({ looks });
+    const [east, north, light, wide, high, line, behind, ground] = looks.subarray(-REST);
+    let falls = looks.subarray(-LIGHT - REST, -REST);
     if (went.length) {
       const goes = Map.groupBy(went, (s) => `${s.part} ${s.place}`);
       for (const p of [...placed]) {
@@ -306,19 +396,21 @@ export class Brush {
           else p.went = s;
         }
       }
-      for (const p of placed) p.look = roomy(moved(p.look, clip, p.went?.by ?? [0, 0, 0]));
+      for (const p of placed) p.look = roomy(moved(p.look, clip, p.went?.by ?? [0, 0, 0], [east, north]));
       clip = roomy(clip);
+      falls = falls.map((n, i) => (i >> 2 === 2 ? n * 10 : n)); // from those depths
     }
     batch.stand(placed);
     gl.disable(gl.DEPTH_TEST);
-    const [wide, high, line, behind, ground] = looks.subarray(-REST);
-    if (ground) {
+    const casts = batch.runs('indices', (p) => p.look[TONE + 4], (_, all) => [[0, all, light ? FALLEN : FEET]]); // through the others light goes
+    if (light) this.shadows(falls, casts);
+    const soft = ground && !light;
+    if (soft) {
       gl.disable(gl.SCISSOR_TEST);
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.feet.frame);
       gl.viewport(...lies.map((n) => n / 2));
       gl.clear(gl.COLOR_BUFFER_BIT);
-      const falls = (p) => p.look[TONE + 4]; // through the others light goes
-      batch.paint(at, batch.runs('indices', falls, (_, all) => [[0, all, FEET]]), gl.TRIANGLES);
+      batch.paint(at, casts, gl.TRIANGLES);
       gl.bindTexture(gl.TEXTURE_2D, this.feet.texture);
       gl.generateMipmap(gl.TEXTURE_2D);
       // The feet and their shade lie in their textures where the part lies in the window, with a px more round it for the last look.
@@ -334,12 +426,14 @@ export class Brush {
     }
     gl.enable(gl.SCISSOR_TEST);
     gl.scissor(...lies);
-    if (ground) {
+    if (soft) {
       gl.viewport(0, 0, width, height);
       gl.useProgram(this.lays.program);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     gl.viewport(...lies);
+    // Laid on nothing, one shadow over another is as dark as one.
+    if (light && ground) batch.paint(at, casts, gl.TRIANGLES);
     gl.enable(gl.DEPTH_TEST);
     const cover = (p) => p.look[TONE + 3];
     const cuts = ({ row, place, went }, all) => {
@@ -350,7 +444,8 @@ export class Brush {
       const { from, to } = picked;
       return [[0, from, OWN], [to, all, OWN], [from, to, CHOSEN]];
     };
-    const faces = (takes) => batch.paint(at, batch.runs('indices', takes, cuts), gl.TRIANGLES);
+    const lit = light ? this.sunlit : at;
+    const faces = (takes) => batch.paint(lit, batch.runs('indices', takes, cuts), gl.TRIANGLES);
     // The solid ones, then what is seen through over them, which hides nothing yet; then how deep what hides edges lies.
     gl.enable(gl.POLYGON_OFFSET_FILL);
     faces((p) => cover(p) === 1);
@@ -375,12 +470,12 @@ export class Brush {
     this.laying(grid?.lines() ?? [], clip, dpr, lies);
     gl.disable(gl.BLEND);
     this.edges(line * dpr || (bare && dpr > 1 ? dpr / 2 : 0), INK, lies); // in a large picture the thinnest is as thin as on a fine screen
-    if (looks.length >= CROSS + MODEL + REST && !bare) {
+    if (looks.length >= CROSS + MODEL + LIGHT + REST && !bare) {
       gl.useProgram(this.plain.program);
       gl.uniform4fv(this.plain.ink, INK);
       gl.bindVertexArray(this.cross.lines);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.cross.ends);
-      gl.bufferData(gl.ARRAY_BUFFER, looks.subarray(-CROSS - MODEL - REST, -MODEL - REST), gl.DYNAMIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, looks.subarray(-CROSS - MODEL - LIGHT - REST, -MODEL - LIGHT - REST), gl.DYNAMIC_DRAW);
       gl.drawArrays(gl.LINES, 0, 4);
     }
     if (!bare && (wide < w - 1 || high < h - 1)) this.frames(lies, wide * dpr, high * dpr, Math.max(1, Math.round(dpr)));

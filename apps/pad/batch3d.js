@@ -6,8 +6,8 @@
 export const [TONE, LOOK] = [35, 40];
 /** Texels in a row of a texture that is read as a list. */
 const ROW = 2048;
-/** What a call's faces are painted in: the colour of their place, that of what is picked, or nothing but that they are there. */
-export const [OWN, CHOSEN, FEET] = [0, 1, 2];
+/** What a call's faces are painted in: the colour of their place, that of what is picked, nothing but that they are there, or the shadow that a light throws on the ground. */
+export const [OWN, CHOSEN, FEET, FALLEN] = [0, 1, 2, 3];
 
 /** Read by every program that paints places: `texel(k)` is one of the ten of the place in hand, and `seen` a
  * corner in its view. The sum stands written out: as a product of a matrix, the last bit fell otherwise in another program, and px of an edge with it. */

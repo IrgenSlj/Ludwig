@@ -18,6 +18,10 @@ const LOOKS = [
   ['paper', 'Paper', 'Paper and ink'], ['white', 'White', 'White, with thin edges'], ['see-through', 'See-through', 'All seen through, the edges behind faint'],
   ['lines', 'Lines', 'Edges alone, those behind faint'], ['element', 'By element', 'Coloured by what each part says'],
 ];
+/** The light of those that cast a shade, by `shine::Kind`; and the sun's two numbers, degrees. */
+const LIGHTS = [['soft', 'Soft', 'Light from everywhere, a shade on the ground'], ['drawing', 'Drawing', 'From the upper left, as shadows are drawn'], ['sun', 'Sun', 'From where you put the sun']];
+const SUN = [['Round', 0, 360, 'Where the sun stands, round the model'], ['Height', 1, 90, 'How high it stands: low, and shadows are long']];
+const SHADES = ['paper', 'white', 'element'];
 /** Lenses in mm, from a whole room to a far detail; and formats, how wide to how high. */
 const LENSES = [18, 24, 28, 35, 50, 85];
 const FORMATS = [['Window', undefined], ['3:2', [3, 2]], ['16:9', [16, 9]], ['Square', [1, 1]]];
@@ -121,7 +125,7 @@ export class ViewKeys {
     const seen = inSpace(at);
     return {
       sub: windows.name(at),
-      rows: [this.split(), ...(seen ? [this.looks(), this.colours(), this.places(), ...this.camera()] : []), ...this.drawn(), this.shows()],
+      rows: [this.split(), ...(seen ? [this.looks(), this.colours(), ...this.lights(), this.places(), ...this.camera()] : []), ...this.drawn(), this.shows()],
       foot: this.foot(seen),
     };
   }
@@ -176,9 +180,9 @@ export class ViewKeys {
   }
 
   looks() {
-    const { style = 'paper', by = 'role', figures } = this.dress;
+    const { style = 'paper', by = 'role', ...rest } = this.dress;
     return row('Look', LOOKS.map(([id, name, title]) => {
-      const dress = { figures, style: id, ...(id === 'element' && { by }) };
+      const dress = { ...rest, style: id, ...(id === 'element' && { by }) };
       const point = (e) => id !== style && (e.pointerType ?? 'mouse') === 'mouse' && this.point(dress);
       const el = this.look(PERSPECTIVE, dress, { name, title, on: id === style, run: () => this.wear(dress), more: { onpointerenter: point, onpointerleave: () => this.leave(), onblur: () => this.leave() } });
       // The keyboard's focus does as the pointer does; the focus that a press gives does not.
@@ -189,9 +193,26 @@ export class ViewKeys {
 
   /** What the colours go by, where the solids have some. */
   colours() {
-    const { style, by = 'role', figures } = this.dress;
+    const { style, by = 'role', ...rest } = this.dress;
     if (style !== 'element') return null;
-    return row('Colours', this.windows.solids.labels.map(({ id, name }) => key(name, () => this.wear({ figures, style, by: id }), { 'aria-pressed': String(by === id), title: `Coloured by ${name}` })));
+    return row('Colours', this.windows.solids.labels.map(({ id, name }) => key(name, () => this.wear({ ...rest, style, by: id }), { 'aria-pressed': String(by === id), title: `Coloured by ${name}` })));
+  }
+
+  /** Where the light comes from, and for the sun a slider for each way it moves: the view follows while it is drawn. */
+  lights() {
+    const { style = 'paper', light = 'soft', sun = [200, 45], ...rest } = this.dress;
+    if (!SHADES.includes(style)) return [];
+    const lit = (more) => ({ style, light, sun, ...rest, ...more });
+    const keys = LIGHTS.map(([id, name, title]) => key(name, () => this.wear(lit({ light: id })), { 'aria-pressed': String(id === light), title }));
+    if (light !== 'sun') return [row('Light', [joined(keys)])];
+    const sliders = SUN.map(([name, min, max, title], i) => {
+      const to = (e) => lit({ sun: sun.with(i, Number(e.target.value)) });
+      const shown = h('output', {}, `${sun[i]}°`);
+      const oninput = (e) => ((shown.textContent = `${e.target.value}°`), this.windows.solids.wears(this.at, to(e)));
+      const input = h('input', { type: 'range', min, max, step: 1, value: String(Math.round(sun[i])), 'aria-label': `The sun: ${name.toLowerCase()}`, title, oninput, onchange: (e) => this.wear(to(e)) });
+      return row(name, [input, shown]);
+    });
+    return [row('Light', [joined(keys)]), ...sliders];
   }
 
   places() {
