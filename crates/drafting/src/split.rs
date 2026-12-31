@@ -156,9 +156,9 @@ fn line_at(cx: &Cx, at: Point2) -> Option<(ItemId, [Point2; 2])> {
 }
 
 impl Split {
-    fn show(&self, cx: &Cx, more: Option<paint::Part>) -> Outcome {
+    fn show(&self, cx: &Cx, more: Vec<paint::Part>) -> Outcome {
         let of = self.of.as_ref().and_then(|(id, _)| cx.book.part(id));
-        shown(None, of.and_then(|p| outline(cx, p)).into_iter().chain(more))
+        shown(None, of.map_or_else(Vec::new, |p| outline(cx, p)).into_iter().chain(more))
     }
 
     fn cut(&mut self, of: &Part, side: Option<Point2>, at: Point2, cx: &mut Cx) -> Outcome {
@@ -194,17 +194,17 @@ impl Steps for Split {
             (Some((of, side)), true) => self.cut(of, side, at, cx),
             (Some(_), false) => {
                 let line = line_at(cx, at).and_then(|(_, [a, b])| crate::refs::segment(a, b, crate::refs::TOL).ok());
-                self.show(cx, line.map(|line| drawn(cx, line)))
+                self.show(cx, line.map(|line| drawn(cx, line)).into_iter().collect())
             }
             (None, true) => match under(cx, at, None) {
                 Ok(part) => {
                     self.of = Some((part.id(), Some(at)));
-                    self.show(cx, None)
+                    self.show(cx, Vec::new())
                 }
                 Err(why) => Outcome::refusal(why),
             },
             (None, false) => {
-                let hover = under(cx, at, None).ok().and_then(|p| outline(cx, p));
+                let hover = under(cx, at, None).map_or_else(|_| Vec::new(), |p| outline(cx, p));
                 self.show(cx, hover)
             }
         }
@@ -214,7 +214,7 @@ impl Steps for Split {
         match &of_outlines(cx, &items)[..] {
             [one] => {
                 self.of = Some((one.clone(), None));
-                self.show(cx, None)
+                self.show(cx, Vec::new())
             }
             [] => unused(&items, NO_PART),
             _ => Outcome::refusal(ONE),
@@ -232,7 +232,7 @@ impl Steps for Split {
         };
         let Some(picked) = live(cx).find(|p| p.meta.id == id.0) else { return Heard::Not };
         self.of = Some((picked.id(), None));
-        Heard::Done(self.show(cx, None))
+        Heard::Done(self.show(cx, Vec::new()))
     }
 
     fn forget(&mut self) {

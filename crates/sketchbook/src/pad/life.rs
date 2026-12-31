@@ -19,6 +19,7 @@ use ludwig_book::grid::GridId;
 use ludwig_book::model::{Anchor, Sheet, SheetKind};
 use ludwig_book::pen::{Change, Opacity, Outline};
 use ludwig_book::placed::{figures, is_figure, stands};
+use ludwig_ops::modes::DRAGS_SOLIDS;
 use ludwig_ops::table::{ludwig as l, pad as p, shared as s};
 use ludwig_ops::{CommandSpec, Family, Input, Life, REST, Seen, Step, Steps};
 
@@ -530,9 +531,15 @@ impl Pad {
         lines
     }
 
-    /// The line of the grid that is chosen follows the pointer, which pressed it at `from` and is at `to` now.
-    pub(super) fn drags_line(&mut self, from: Point2, to: Point) {
-        if !self.moves_lines() || self.life.current() == REST {
+    /// What was pressed at `from` follows the pointer, which is at `to` now, in hand of the command that moves it: the line of the grid
+    /// that is chosen, or the solids whose lines are picked in a section, with Alt as copies.
+    pub(super) fn drags_on(&mut self, from: Point2, to: Point) {
+        let solids = self.life.current() == REST && !self.modelled().solids.is_empty();
+        if solids {
+            let steps = self.life.step(Input::Lend(DRAGS_SOLIDS[usize::from(to.mods.alt)]));
+            let _ = self.carry(steps, None, "");
+        }
+        if !(solids || self.moves_lines()) || self.life.current() == REST {
             return; // it is locked
         }
         for ev in [Event::Begin { p: Point { at: from, ..to }, count: 1, latched: false }, Event::Move { p: to }] {

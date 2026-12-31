@@ -191,7 +191,7 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
   The outline that a command drew for its solid, as Box does, goes with it; one that was there before stays, and so does one that another solid stands on.
   What a Subtract, a Union or an Intersect used up goes with the result.
 - Section, Elevation and Floor plan draw the solids along a line, from a line, and cut level at a height. They follow every change.
-  A line picked there is its solid for every command that takes solids: Move carries it along the plane of the drawing, so up and down in a section, and Delete deletes it. The look of the line is the drawing's own. By hand a floor plan can be asked for from a page, a section or an elevation: it is cut over the plan the parts are drawn on, and it opens.
+  A line there is its solid for every command that takes solids: Move, or a drag, carries it along the plane of the drawing, so up and down in a section, Subtract takes it out of another, Delete deletes it. It shows on the way. The look of the line is the drawing's own. By hand a floor plan can be asked for from a page, a section or an elevation: it is cut over the plan the parts are drawn on, and it opens.
 - `In 3D`, in the list of a section's or a floor plan's view, shows the solids cut open by its plane, in perspective, with the drawing's own faces and hatches on the cut. A place of 3D shows them whole again.
 - Every project has four elevations and four sections beside 3D's perspective and axonometric. They stand in the menu of a view, show what is
   visible, whole, and are hidden but never deleted. A call to `view` opens one by `standing`: `front`, or `section_front`. Once drawn on, one stays where it is.

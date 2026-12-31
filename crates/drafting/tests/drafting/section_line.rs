@@ -4,14 +4,15 @@
 use crate::rig::Rig;
 use crate::rig::framed::{commit, framed, sid};
 use crate::rig::p;
-use ludwig_book::Point3;
 use ludwig_book::edit::{Edit, follower};
 use ludwig_book::frame::Frame;
 use ludwig_book::json;
 use ludwig_book::model::{Anchor, Body, Book, Definition, How, Item, ItemId, PartId, PlaceId, Sheet};
+use ludwig_book::paint::{Geom, Part, SELECT};
 use ludwig_book::pen::Dash;
 use ludwig_book::placed::{Seen, seen_as};
 use ludwig_book::section::{self, Cut, Loop, views};
+use ludwig_book::{Point3, Vec3};
 use ludwig_drafting::ENTRIES;
 use ludwig_drafting::refs::TOL;
 use ludwig_plane::path::{Path, Span};
@@ -146,6 +147,14 @@ fn what_is_picked_in_a_section_is_the_solid() {
     r.cmd(r#"{"do":"run","id":"move"}"#);
     assert_eq!(r.pad.chrome().current, "move", "{}", notice(&r));
     r.pick(p(0.0, 90.0));
+    r.hover(p(300.0, 290.0));
+    let shown = r.take_draft().unwrap();
+    let goes = |part: &Part| match &part.geom {
+        Geom::Path { path, place, .. } => Some(place.apply(path.start())),
+        _ => None,
+    };
+    let to: Vec<_> = shown.iter().filter_map(goes).collect();
+    assert!(to.iter().any(|at| (*at - p(300.0, 200.0)).length() < 12.0), "it goes along with the pointer: {to:?}");
     r.cmd(r#"{"do":"typed","text":"@300,200"}"#);
     let now = stands(&r).unwrap();
     assert_eq!((now.x - was.0.x, now.y - was.0.y, now.z - was.0.z), (300.0, 0.0, 200.0), "{}", notice(&r));
@@ -164,9 +173,72 @@ fn what_is_picked_in_a_section_is_the_solid() {
     assert_eq!((stands(&r), drawn(&r)), (Some(was.0), Some(was.1)), "and one Undo brings both back");
 
     r.cmd(r#"{"do":"cancel"}"#);
+    r.drag(p(500.0, 90.0), p(800.0, 290.0));
+    let now = stands(&r).unwrap();
+    assert!(
+        (now - was.0 - Vec3::new(300.0, 0.0, 200.0)).length() < 12.0,
+        "a drag does as Move: {now:?} {}",
+        notice(&r)
+    );
+    assert_eq!(r.pad.chrome().current, "select");
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(stands(&r), Some(was.0));
+
+    r.cmd(r#"{"do":"cancel"}"#);
     r.pick(p(500.0, 90.0));
     r.cmd(r#"{"do":"run","id":"delete"}"#);
     assert_eq!(stands(&r), None, "{}", notice(&r));
+}
+
+/// The rig with a post beside the frame, both cut in one section, which is in hand.
+fn cut_in_two() -> Rig {
+    let mut r = rig();
+    let mut def = r.pad.book().part(&PartId("frame".into())).unwrap().def.clone();
+    def.name = "Post".into();
+    commit(&mut r, vec![Edit::AddPart { id: PartId("post".into()), def }]);
+    r.pad.follow_with(follower(|book, _| {
+        let mut all = cut(book);
+        for cut in &mut all {
+            let square =
+                [p(2000.0, 0.0), p(2000.0, 900.0), p(1800.0, 900.0), p(1800.0, 0.0)].map(|to| Span::Line { to });
+            let path = Path::new(p(1800.0, 0.0), &square, TOL).unwrap();
+            cut.loops.push(Loop { part: PartId("post".into()), place: PlaceId(0), path });
+        }
+        Some(all)
+    }));
+    call(&mut r, r#"{"from":[0,700],"to":[1200,700]}"#).unwrap();
+    let section = views(r.pad.book()).next().unwrap().0.id();
+    r.cmd(&format!(r#"{{"do":"select","sheet":"{}"}}"#, section.0));
+    r
+}
+
+/// Every command that changes solids works on one that is picked in a section, and shows it on its way (V398, V412).
+#[test]
+fn each_command_on_solids_works_in_a_section() {
+    for id in ["move", "copy", "rotate", "scale", "mirror", "array"] {
+        let mut r = cut_in_two();
+        r.pick(p(500.0, 90.0));
+        let was = (r.pad.revision(), r.pad.book().parts.clone());
+        r.cmd(&format!(r#"{{"do":"run","id":"{id}"}}"#));
+        r.pick(p(0.0, 0.0));
+        r.take_draft();
+        r.hover(p(300.0, 200.0));
+        let shown = r.take_draft().unwrap_or_default();
+        assert!(!shown.is_empty(), "{id} shows where the solid goes");
+        r.pick(p(300.0, 200.0));
+        r.pick(p(600.0, 500.0));
+        assert!(r.pad.revision() > was.0 && r.pad.book().parts != was.1, "{id}: {}", notice(&r));
+    }
+    let with = |r: &Rig| r.pad.book().part(&PartId("frame".into())).unwrap().def.with.len();
+    for id in ["union", "subtract", "intersect"] {
+        let mut r = cut_in_two();
+        r.cmd(&format!(r#"{{"do":"run","id":"{id}"}}"#));
+        r.pick(p(500.0, 90.0));
+        let marked = |part: &Part| part.colour == SELECT && matches!(part.geom, Geom::Path { .. });
+        assert!(r.take_draft().is_some_and(|d| d.iter().any(marked)), "{id} marks the first solid");
+        r.pick(p(1800.0, 500.0));
+        assert_eq!(with(&r), 1, "{id}: {}", notice(&r));
+    }
 }
 
 /// An engine that cuts a bar as long as the outline is wide, or says why it cannot.

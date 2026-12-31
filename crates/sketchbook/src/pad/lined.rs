@@ -6,14 +6,18 @@ use super::Pad;
 use super::gather::{By, Solid, solid_things};
 use super::sight::Sighted;
 use crate::taps::Pointer;
-use crate::tool::{InSpace, Seeks, Things};
+use crate::tool::{Draft, GUIDE, InSpace, Seeks, Things};
 use crate::{Point3, Vec3};
+use ludwig_book::cache::Derived;
 use ludwig_book::figures::{self, Drawn, Eye, Met, Pyramid};
 use ludwig_book::group;
 use ludwig_book::hit::Window;
 use ludwig_book::json::{Error, Fields, FromJson, Value};
 use ludwig_book::model::{Anchor, ItemId, SheetId};
-use ludwig_book::paint::Part;
+use ludwig_book::paint::{Geom, Part};
+use ludwig_book::section;
+use ludwig_math::sorted::sort_by;
+use ludwig_math::tol::RESOLUTION;
 use ludwig_ops::REST;
 
 /// A point of a 3D view, as the page tells it with the solid that lies there.
@@ -239,6 +243,40 @@ impl Pad {
             return said;
         };
         Some(Box::new(InSpace { edges: figures::shown(frame, parts), ..said.map(|s| *s).unwrap_or_default() }))
+    }
+
+    /// The other way round: what a tool shows in the model, as the section, elevation or floor plan in hand sees it (V412): the lines
+    /// of the solids that go as they are, moved, and the edges of those that turn or change.
+    pub(super) fn seen_flat(&self, draft: &mut Draft, space: Option<&InSpace>) {
+        let Some(space) = space.filter(|_| !self.in_space) else { return };
+        let Some(sheet) = self.book.sheet(&self.sheet).filter(|s| section::follows(s)) else { return };
+        let Anchor::View { frame, .. } = &sheet.head.anchor else { return };
+        let on = |p: Vec3| Some(frame.from_world(Point3::default() + p)? - frame.from_world(Point3::default())?);
+        if !space.went.is_empty() {
+            let mut lines: Vec<_> = sheet.live().filter_map(|i| Some((section::solid_of(sheet, i)?, i))).collect();
+            sort_by(&mut lines, |a, b| a.0.cmp(&b.0));
+            for (part, place, [x, y, z]) in &space.went {
+                let Some(by) = on(Vec3::new(*x, *y, *z)) else { continue };
+                let key = (part.clone(), *place);
+                let first = lines.partition_point(|(of, _)| *of < key);
+                for (_, item) in lines[first..].iter().take_while(|(of, _)| *of == key) {
+                    let shown = Derived::on(&self.book, self.book.print_on(&self.sheet), item);
+                    draft.parts.extend(shown.parts.iter().map(|part| part.moved(by)));
+                    if !space.copies {
+                        draft.hidden.push(ItemId(item.meta.id.clone()));
+                    }
+                }
+            }
+        }
+        let flat = |edge: &[Point3; 2]| {
+            let [a, b] = edge.map(|p| frame.from_world(p));
+            Some([a?, b?]).filter(|[a, b]| (*b - *a).length() > RESOLUTION)
+        };
+        let segs: Vec<_> = space.edges.iter().filter_map(flat).collect();
+        if !segs.is_empty() {
+            let width = 1.0 / self.view.px_per_unit;
+            draft.parts.push(Part { geom: Geom::Lines { segs, width }, colour: GUIDE });
+        }
     }
 
     /// What shows in the model of what is in hand: what the tool says, or else what is selected.

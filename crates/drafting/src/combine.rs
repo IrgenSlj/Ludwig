@@ -11,6 +11,7 @@ use ludwig_book::json::{Fields, Value};
 use ludwig_book::model::{By, Dash, ItemId, Part, PartId, Place, With};
 use ludwig_book::paint::{self, Geom, SELECT};
 use ludwig_book::places::PlaceId;
+use ludwig_book::section;
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field};
@@ -140,7 +141,14 @@ struct Combine {
     called: String,
 }
 
-/// The part whose outline is nearest the pointer. Where two run together, as a door's does along its wall, it is not `of`,
+/// The part that a line of the sheet in hand shows, where that is a section, an elevation or a floor plan.
+fn shown_by<'a>(cx: &Cx<'a>, line: &ItemId) -> Option<&'a Part> {
+    let sheet = cx.active()?;
+    let (part, _) = section::solid_of(sheet, sheet.item(line)?)?;
+    cx.book.part(&part).filter(|p| !p.meta.deleted)
+}
+
+/// The part whose outline is nearest the pointer, or in a section the one whose line is. Where two run together, as a door's does along its wall, it is not `of`,
 /// the one that is picked already; else the last made. Of two halves of one outline it is the one on that side.
 pub(crate) fn under<'a>(cx: &mut Cx<'a>, at: Point2, of: Option<&PartId>) -> Result<&'a Part, &'static str> {
     let curves = crate::refs::curves(cx);
@@ -148,9 +156,13 @@ pub(crate) fn under<'a>(cx: &mut Cx<'a>, at: Point2, of: Option<&PartId>) -> Res
         let own = curves.iter().filter(|(i, _)| curves.key(*i).is_some_and(|c| c.item == p.def.outline));
         own.filter_map(|(_, c)| c.nearest(at)).map(|(_, near)| near.distance(at)).fold(f64::INFINITY, f64::min)
     };
+    let own = live(cx).filter(|p| p.def.of == *cx.sheet && crate::split::keeps(cx, &p.def, at)).map(|p| (far(p), p));
+    let seen = curves.iter().filter_map(|(i, c)| {
+        let part = shown_by(cx, &curves.key(i)?.item)?;
+        Some((c.nearest(at)?.1.distance(at), part))
+    });
     let mut best: Option<(f64, &Part)> = None;
-    for part in live(cx).filter(|p| p.def.of == *cx.sheet && crate::split::keeps(cx, &p.def, at)) {
-        let d = far(part);
+    for (d, part) in own.chain(seen) {
         let first = |p: &Part| of.is_some_and(|id| p.meta.id == id.0);
         if best.is_none_or(|(least, was)| d < least - TOL.mm() || d <= least + TOL.mm() && (first(was) || !first(part)))
         {
@@ -160,10 +172,11 @@ pub(crate) fn under<'a>(cx: &mut Cx<'a>, at: Point2, of: Option<&PartId>) -> Res
     best.filter(|(d, _)| *d <= cx.aperture()).map(|(_, part)| part).ok_or(NO_PART)
 }
 
-/// The parts whose outlines are among these.
+/// The parts whose outlines are among these, or in a section whose lines are.
 pub(crate) fn of_outlines(cx: &Cx, items: &[ItemId]) -> Vec<PartId> {
-    let parts = live(cx).filter(|p| p.def.of == *cx.sheet && items.contains(&p.def.outline));
-    parts.map(Part::id).collect()
+    let own = live(cx).filter(|p| p.def.of == *cx.sheet && items.contains(&p.def.outline)).map(|p| (p.id(), None));
+    let seen = items.iter().filter_map(|id| Some((shown_by(cx, id)?.id(), None)));
+    whole(&own.chain(seen).collect::<Vec<_>>())
 }
 
 /// The parts among these picks, each once.
@@ -180,18 +193,23 @@ pub(crate) fn whole(picks: &[(PartId, Option<PlaceId>)]) -> Vec<PartId> {
 /// How wide the outline of what is in hand is marked, screen px.
 const MARK_PX: f64 = 2.0;
 
-/// The outline of a part of the active sheet, marked as what is picked is: in the pen in hand it would not show on its own line.
-pub(crate) fn outline(cx: &Cx, p: &Part) -> Option<paint::Part> {
-    let item = cx.book.sheet(&p.def.of).filter(|s| s.id() == *cx.sheet)?.item(&p.def.outline)?;
-    let path = crate::extrude::closed(item)?;
-    let geom = Geom::Path { path, place: Place::IDENTITY, width: MARK_PX * cx.units_per_px, dash: Dash::Solid };
-    Some(paint::Part { geom, colour: SELECT })
+/// The outline of a part of the active sheet, or in a section its lines there, marked as what is picked is: in the pen in hand it would
+/// not show on its own line.
+pub(crate) fn outline(cx: &Cx, p: &Part) -> Vec<paint::Part> {
+    let Some(sheet) = cx.active() else { return Vec::new() };
+    let own = sheet.item(&p.def.outline).filter(|_| p.def.of == *cx.sheet);
+    let seen = sheet.live().filter(|i| section::solid_of(sheet, i).is_some_and(|(id, _)| id.0 == p.meta.id));
+    let marked = |path| {
+        let geom = Geom::Path { path, place: Place::IDENTITY, width: MARK_PX * cx.units_per_px, dash: Dash::Solid };
+        paint::Part { geom, colour: SELECT }
+    };
+    own.and_then(crate::extrude::closed).into_iter().chain(seen.filter_map(crate::extrude::laid)).map(marked).collect()
 }
 
 impl Combine {
     fn show(&self, cx: &Cx, hover: Option<&Part>) -> Outcome {
         let of = self.of.as_ref().and_then(|id| cx.book.part(id));
-        shown(None, of.into_iter().chain(hover).filter_map(|p| outline(cx, p)))
+        shown(None, of.into_iter().chain(hover).flat_map(|p| outline(cx, p)))
     }
 
     /// Several are joined at once. Of the other two ways the part to change comes first, and a window has no first.

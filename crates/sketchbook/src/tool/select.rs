@@ -34,6 +34,7 @@ use ludwig_book::model::{Book, Item, ItemId, Place};
 use ludwig_book::paint::{self, CASING, Geom, Part, SELECT};
 use ludwig_book::pen::Pen;
 use ludwig_book::scale::length;
+use ludwig_book::section;
 use ludwig_math::angle;
 
 /// A move held to the nearest of level, plumb and the two diagonals (Shift while moving), its length along it kept.
@@ -80,7 +81,7 @@ pub struct Select {
     /// The line whose name the pointer is on: what lies under the name is not picked.
     name: Option<OfGrid>,
     grip: Option<Grip>,
-    /// Where the drag of the chosen line began.
+    /// Where the drag began of what a command moves: the chosen line of the grid, or a solid by its line in a section.
     drags: Option<Point2>,
     stack: Option<Stack>,
     /// It picks for a command: what is picked adds up, and is not moved, changed or deleted.
@@ -470,6 +471,7 @@ impl Select {
 
     /// A press takes hold of what is selected, of what lies under it, of a line of the grid, or begins a window or a loop.
     fn press(&mut self, p: Point, cx: &mut Cx) -> Outcome {
+        self.drags = None;
         let line = if !p.mods.shift { self.grasped(p.at, cx) } else { None };
         let stays = |of: &OfGrid| p.mods.shift || line.as_ref().is_some_and(|l| l.in_all(of));
         self.grid = self.grid.take().filter(stays);
@@ -507,7 +509,11 @@ impl Select {
         let slop = cx.pointer.slop_px() * cx.units_per_px;
         let own =
             if matches!(self.grip, Some(Grip::Move { moved: false, .. })) { self.carried(cx) } else { Vec::new() };
+        let of_solid = |id| cx.active().and_then(|s| section::solid_of(s, s.item(id)?)).is_some();
         match &mut self.grip {
+            Some(Grip::Move { from, .. }) if p.at.distance(*from) > slop && own.iter().any(of_solid) => {
+                (self.drags, self.stack, self.grip) = (Some(*from), None, None);
+            }
             Some(Grip::Move { from, to, moved, copy, along, .. }) => {
                 *to = if p.mods.shift { *from + held(p.at - *from) } else { p.at };
                 if !*moved && p.at.distance(*from) > slop {

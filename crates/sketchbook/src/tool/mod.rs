@@ -652,7 +652,8 @@ pub trait Tool {
         false
     }
 
-    /// Whether a line of the grid, the one that is chosen, is dragged, and from where: the command that moves lines takes over.
+    /// Whether what is dragged is a command's to move, and from where: the chosen line of the grid, or a solid by its line in a
+    /// section. That command takes over.
     fn drags(&self) -> Option<Point2> {
         None
     }

@@ -211,7 +211,7 @@ impl Finish {
 
     fn show(&self, hover: Option<&Part>, cx: &Cx) -> Outcome {
         let held = self.of.iter().filter_map(|id| cx.book.part(id));
-        shown(None, held.chain(hover).filter_map(|p| outline(cx, p)))
+        shown(None, held.chain(hover).flat_map(|p| outline(cx, p)))
     }
 }
 

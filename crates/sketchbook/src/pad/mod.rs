@@ -679,7 +679,7 @@ impl Pad {
         }
     }
 
-    /// The tool in hand gets the event; one that begins to drag a line of the grid gives it to the command that moves lines.
+    /// The tool in hand gets the event; one that begins to drag what a command moves gives it to that.
     fn feed(&mut self, ev: Event, aim: Aim) {
         if let Some(why) = self.misses(&ev) {
             return self.refuse(why);
@@ -687,7 +687,7 @@ impl Pad {
         let out = self.run(Some(&ev), aim);
         self.apply(out);
         if let (Some(from), Event::Move { p }) = (self.tool.drags(), ev) {
-            self.drags_line(from, p);
+            self.drags_on(from, p);
         }
     }
 
@@ -797,7 +797,8 @@ impl Pad {
                 self.turn_to(id);
             }
         }
-        if let Some(d) = out.draft {
+        if let Some(mut d) = out.draft {
+            self.seen_flat(&mut d, out.space.as_deref());
             self.scene.draft(&self.sheet, &d, &out.aside);
             self.space = self.drafted(&d.parts, out.space);
         }

@@ -96,7 +96,7 @@ impl Steps for DeleteSolid {
         match under(cx, at, None) {
             Ok(part) if take => Outcome::commit(delete(cx, &[part])),
             Err(why) if take => Outcome::refusal(why),
-            hover => shown(None, hover.ok().and_then(|p| outline(cx, p))),
+            hover => shown(None, hover.map_or_else(|_| Vec::new(), |p| outline(cx, p))),
         }
     }
 

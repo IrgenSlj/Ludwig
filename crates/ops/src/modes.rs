@@ -430,6 +430,8 @@ pub static ON_DRAWN: Offers = Offers {
     delete: &s::DELETE,
 };
 pub static ON_SOLIDS: Offers = Offers { works: &[&l::UNION], delete: &l::DELETE_SOLID };
+/// What a drag of a solid on a drawing begins, and what with Alt held.
+pub static DRAGS_SOLIDS: [&C; 2] = [&l::MOVE, &l::COPY];
 
 static USUAL_DRAWN: [&C; 24] = [
     &s::LINE,
