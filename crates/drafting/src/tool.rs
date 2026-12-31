@@ -18,8 +18,8 @@ use crate::{CONTROLS, call, fields};
 use ludwig_book::edit::Edit;
 use ludwig_book::grid::shown;
 use ludwig_book::layer::Ink;
+use ludwig_book::light;
 use ludwig_book::model::{self, Body, ItemId};
-use ludwig_book::paint;
 use ludwig_book::pen::Pen;
 use ludwig_ops::table::{ludwig, shared};
 use ludwig_plane::curve::Curve;
@@ -307,7 +307,7 @@ impl Drafter {
             };
             if let Some(path) = path {
                 let body = model::Path::new(path, l.scale);
-                parts.push(paint::path(&body, cx.style.pen, model::Place::IDENTITY));
+                parts.extend(light::path(&body, cx.style.pen, model::Place::IDENTITY));
             }
         }
         if let Some(s) = &hit {

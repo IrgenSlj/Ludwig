@@ -9,6 +9,9 @@ use crate::json::{self, Error, FromJson, Out, ToJson, Value};
 use crate::outline::Node;
 use crate::pen::Dash;
 
+mod made;
+pub use made::{Layer, MOST, Made};
+
 /// More pieces than this and the line is drawn solid: the pattern would be finer than anyone could see.
 pub(crate) const MAX_PIECES: f64 = 20_000.0;
 
@@ -30,6 +33,9 @@ enum Step {
 }
 
 fn steps(dash: Dash) -> Vec<Step> {
+    if let Dash::Made(made) = dash {
+        return made.steps();
+    }
     let [line, gap] = dash.lengths();
     match dash.usual() {
         Dash::Dashed => vec![Step::On(line), Step::Off(gap)],
@@ -41,6 +47,8 @@ fn steps(dash: Dash) -> Vec<Step> {
 
 /// The names of [`Dash::ALL`], in its order.
 const NAMES: [&str; 4] = ["solid", "dashed", "dotted", "dash_dot"];
+/// What one is called that a hand made (V282), before its pieces.
+const MADE: &str = "made";
 /// How long a line or a gap may be, in hundredths of the line's width.
 const LONGEST: f64 = 50_000.0;
 
@@ -57,6 +65,9 @@ impl Dash {
 
     /// What it is called, whatever its lengths.
     pub fn name(self) -> &'static str {
+        if let Dash::Made(_) = self {
+            return MADE;
+        }
         Self::ALL.iter().position(|&d| d == self.usual()).map_or("", |i| NAMES[i])
     }
 
@@ -64,10 +75,11 @@ impl Dash {
         NAMES.iter().position(|&n| n == name).map(|i| Self::ALL[i])
     }
 
-    /// How long its line and its gap are, in line widths; a dot has no length, and nothing is broken in a solid one.
+    /// How long its line and its gap are, in line widths; a dot has no length, and nothing is broken in a solid one. One made by
+    /// hand has more than these two, and none here.
     pub fn lengths(self) -> [f64; 2] {
         match self {
-            Dash::Solid => [0.0, 0.0],
+            Dash::Solid | Dash::Made(_) => [0.0, 0.0],
             Dash::Dashed => [6.0, 4.0],
             Dash::Dotted => [0.0, 3.0],
             Dash::DashDot => [8.0, 3.0],
@@ -80,6 +92,9 @@ impl Dash {
         let usual = self.usual();
         if usual.is_solid() {
             return Err("a solid line has no gaps");
+        }
+        if let Dash::Made(_) = usual {
+            return Err("a line type made by hand says each of its pieces");
         }
         // As they are kept, so that what is taken here is read again.
         let (line, gap) = ((line * 100.0).round(), (gap * 100.0).round());
@@ -98,14 +113,15 @@ impl Dash {
 
     /// Its name, then the lengths of its own if it has any: `dashed 10 5`, `dotted 4`.
     pub fn said(self) -> String {
+        if let Dash::Made(made) = self {
+            return made.said();
+        }
         let mut said = self.name().to_owned();
         if let Dash::Own { .. } = self {
             let [line, gap] = self.lengths();
             for l in [line, gap].into_iter().filter(|&l| l > 0.0) {
                 said.push(' ');
-                // Trimmed by a text it would bring the search of whole texts into the page's module.
-                let l = json::to_string(&l);
-                said.push_str(l.strip_suffix(".0").unwrap_or(&l));
+                say(&mut said, l);
             }
         }
         said
@@ -114,9 +130,14 @@ impl Dash {
     /// Reads what [`Dash::said`] writes.
     pub fn read_said(said: &str) -> Result<Self, &'static str> {
         const FORM: &str = "a dash is solid, dashed, dotted or dash_dot, then at will how long its line and its gap are, in line \
-                            widths: dashed 10 5, dotted 4";
+                            widths: dashed 10 5, dotted 4; or made and up to 8 pieces, a gap below zero, a dot 0, each with \
+                            its strength in percent if less than 100: made 10 -3 0 -3 6@40 -3";
         let mut words = said.split(' ');
-        let usual = words.next().and_then(Self::named).ok_or(FORM)?;
+        let name = words.next().unwrap_or_default();
+        if name == MADE {
+            return Made::read(words);
+        }
+        let usual = Self::named(name).ok_or(FORM)?;
         let mut next = || words.next().map(|w| json::from_str::<f64>(w).map_err(|_| FORM)).transpose();
         let (first, second) = (next()?, next()?);
         if words.next().is_some() {
@@ -129,6 +150,12 @@ impl Dash {
             _ => Err(FORM),
         }
     }
+}
+
+/// A number without its `.0`. Trimmed by a text it would bring the search of whole texts into the page's module.
+fn say(to: &mut String, l: f64) {
+    let l = json::to_string(&l);
+    to.push_str(l.strip_suffix(".0").unwrap_or(&l));
 }
 
 impl ToJson for Dash {
@@ -189,12 +216,15 @@ pub(crate) fn lerp(a: &Node, b: &Node, t: f64) -> Node {
 /// Cuts a centreline into pieces. A solid dash, a single node or a pattern too fine to see gives the whole line
 /// as one run.
 pub fn split(nodes: &[Node], dash: Dash) -> Vec<Piece> {
-    split_from(nodes, dash, 0.0, Measure::of(nodes))
+    cut(nodes, &steps(dash), 0.0, Measure::of(nodes))
 }
 
-/// [`split`] for a stretch that begins `before` along a line of the measure `whole`: the pattern goes on over a cut.
-pub(crate) fn split_from(nodes: &[Node], dash: Dash, before: f64, whole: Measure) -> Vec<Piece> {
-    cut(nodes, &steps(dash), before, whole)
+/// [`split`] for one layer of a line type, on a stretch that begins `before` along a line of the measure `whole`: the pattern
+/// goes on over a cut.
+pub(crate) fn split_from(nodes: &[Node], Layer { lead, dash, .. }: Layer, before: f64, whole: Measure) -> Vec<Piece> {
+    // It begins `lead` further on, so the line begins that much before the end of a turn.
+    let late = if lead > 0.0 { (sample(dash).iter().sum::<f64>() - lead) * whole.width } else { 0.0 };
+    cut(nodes, &steps(dash), before + late, whole)
 }
 
 /// How many times its width a line's pattern is laid by in 3D, where lines are a pixel wide whatever their pen: a house on a
@@ -351,7 +381,7 @@ mod tests {
                 let mut joined: Vec<(f64, f64)> = Vec::new();
                 for s in crate::outline::stretches(&nodes, &kept) {
                     let start = s.nodes[0].at.x;
-                    for (a, b) in split_from(&s.nodes, dash, s.before, s.whole).iter().map(span) {
+                    for (a, b) in split_from(&s.nodes, dash.layers()[0], s.before, s.whole).iter().map(span) {
                         match joined.last_mut() {
                             Some(last) if a == start && b > a && (last.1 - a).abs() < 1e-9 && last.1 > last.0 => {
                                 last.1 = b
@@ -370,7 +400,7 @@ mod tests {
     fn a_cut_at_the_end_of_a_dash_leaves_no_ink_after_it() {
         // Width 1: the first dash ends at 6, just where the line is cut.
         let after = crate::outline::stretches(&straight(100.0, 0.5), &[[0.0, 0.6], [0.6, 10.0]]).remove(1);
-        let pieces = split_from(&after.nodes, Dash::Dashed, after.before, after.whole);
+        let pieces = split_from(&after.nodes, Dash::Dashed.layers()[0], after.before, after.whole);
         assert_eq!((after.before, span(&pieces[0])), (6.0, (10.0, 16.0)));
     }
 

@@ -12,7 +12,7 @@ use crate::json::{self, Named, Out, ToJson};
 use crate::layer::{self, LayerDef, ruled};
 use crate::loft::{Loft, Top};
 use crate::model::{Along, Body, Book, CAPITAL, Fill, How, Item, ItemId, Note, Part, PartId, PlaceId, SheetId, View};
-use crate::pen::Dash;
+use crate::pen::{Dash, Outline, Pen};
 use crate::placed::{is_block, is_figure};
 use crate::simple::{Simple, simple};
 use ludwig_material::catalogue::Material;
@@ -164,7 +164,7 @@ impl Row {
 
     /// With the lengths of the one dash all of them have.
     fn broken(self, dash: Option<Dash>) -> Self {
-        Self { lengths: dash.filter(|d| !d.is_solid()).map(Dash::lengths), ..self }
+        Self { lengths: dash.map(Dash::lengths).filter(|&[_, gap]| gap > 0.0), ..self }
     }
 }
 
@@ -220,14 +220,21 @@ fn items(book: &Book, in_mm: bool, all: &[&Item]) -> Vec<Row> {
     let on = shared(&mut all.iter().filter(|i| laid(i)).map(|i| layer(i)));
     rows.extend(row("layer", "Layer", on, layers).map(|r| r.set_by("layer", vec![To::Items(named(&laid))])));
 
-    let colour = |i: &Item| book.pen(i).colour.map_or_else(|| "medium".to_owned(), |c| c.to_string());
+    let colour = |i: &Item| match book.pen(i) {
+        Pen { outline: Outline::Alone(_), .. } => "none".to_owned(),
+        pen => pen.colour.map_or_else(|| "medium".to_owned(), |c| c.to_string()),
+    };
     let tone = shared(&mut all.iter().filter(|i| inked(i)).map(|i| colour(i)));
     rows.extend(row("colour", "Colour", tone, Vec::new()).map(|r| r.set_by("restyle", vec![To::Items(named(&inked))])));
 
     let line = || vec![To::Items(named(&|i| ruled(&i.body)))];
-    let dash = shared(&mut lines().map(|i| book.pen(i).dash.name().to_owned()));
+    // One made by hand is what it says: its name alone would give no line type back.
+    let called = |d: Dash| if let Dash::Made(_) = d { d.said() } else { d.name().to_owned() };
+    let dash = shared(&mut lines().map(|i| called(book.pen(i).dash)));
     let same = lines().next().map(|i| book.pen(i).dash).filter(|&d| lines().all(|i| book.pen(i).dash == d));
-    rows.extend(row("dash", "Line", dash, dashes()).map(|r| r.broken(same).set_by("restyle", line())));
+    let by_hand = same.filter(|d| matches!(d, Dash::Made(_))).map(|d| (d.said(), "Made by hand".to_owned()));
+    let choices = dashes().into_iter().chain(by_hand).collect();
+    rows.extend(row("dash", "Line", dash, choices).map(|r| r.broken(same).set_by("restyle", line())));
 
     let thick = shared(&mut lines().map(|i| layer::weight(book.pen(i)).to_string()));
     let one = lines().next().filter(|_| matches!(thick, Shared::One(_))).map(|i| layer::weight(book.pen(i)));

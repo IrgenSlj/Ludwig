@@ -15,12 +15,13 @@ use crate::cache::Derived;
 use crate::dash;
 use crate::frame::Frame;
 use crate::hit::Shape;
-use crate::model::{Anchor, Body, Book, Item, Sheet};
+use crate::model::{Anchor, Body, Book, Item, Place, Sheet};
 use crate::outline::{self, Node};
 use crate::paint::{self, Geom, Part, Rgba};
 use crate::pen::Dash;
 use crate::placed::{self, eye_under};
 use crate::{Point2, Point3};
+use ludwig_plane::path::Path;
 
 /// One straight piece in the model, mm, and its colour.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -95,9 +96,17 @@ fn on<'a>(book: &Book, frame: &Frame, items: impl Iterator<Item = &'a Item>, out
     for item in items {
         let derived = Derived::of(book, item);
         // A line of the hand by its middle, not round its ink.
+        let pen = || book.dressed(item, None).pen();
         if let Shape::Line(nodes) = &derived.shape {
-            let pen = book.dressed(item, None).pen();
+            let pen = pen();
             along(nodes, pen.dash, &mut |ends| put(ends, paint::colour(pen)));
+            continue;
+        }
+        // Nor one of a line type made by hand by its strengths, whose dashes would lie apart where they are laid longer.
+        if let (Body::Path(body), Some(first)) = (&item.body, derived.parts.first())
+            && let (Dash::Made(_), Geom::Path { place, width, .. }) = (pen().dash, &first.geom)
+        {
+            along(&noded(&body.path, *place, *width), pen().dash, &mut |ends| put(ends, paint::colour(pen())));
             continue;
         }
         for Part { geom, colour } in &derived.parts {
@@ -105,9 +114,7 @@ fn on<'a>(book: &Book, frame: &Frame, items: impl Iterator<Item = &'a Item>, out
             match geom {
                 Geom::Lines { segs, .. } => segs.iter().for_each(|ends| put(*ends)),
                 Geom::Path { path, place, width, dash } => {
-                    let node = |p: Point2| Node { at: place.apply(p), r: width / 2.0 };
-                    let nodes: Vec<Node> = outline::points(path).into_iter().map(node).collect();
-                    along(&nodes, *dash, &mut put);
+                    along(&noded(path, *place, *width), *dash, &mut put);
                 }
                 Geom::Ink(ring) => round(ring, &mut put),
                 Geom::Rings(rings) | Geom::Stretches { rings, .. } => rings.iter().for_each(|r| round(r, &mut put)),
@@ -115,6 +122,10 @@ fn on<'a>(book: &Book, frame: &Frame, items: impl Iterator<Item = &'a Item>, out
             }
         }
     }
+}
+
+fn noded(path: &Path, place: Place, width: f64) -> Vec<Node> {
+    outline::points(path).into_iter().map(|p| Node { at: place.apply(p), r: width / 2.0 }).collect()
 }
 
 fn along(nodes: &[Node], dash: Dash, put: &mut impl FnMut([Point2; 2])) {

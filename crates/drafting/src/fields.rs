@@ -8,15 +8,17 @@ pub(crate) const LAYER: Field = (
     "layer",
     r#"{"type":["string","null"],"description":"The layer's name; one not there yet is made. null takes the items off their layers."}"#,
 );
-pub(crate) const COLOUR: Field =
-    ("colour", r##"{"type":"string","description":"As #rrggbb, or medium for the pen's own, or a solid's view's."}"##);
+pub(crate) const COLOUR: Field = (
+    "colour",
+    r##"{"type":"string","description":"As #rrggbb, medium for the pen's own or a solid's view's, or none for a hatch without a fill."}"##,
+);
 pub(crate) const WEIGHT: Field = (
     "weight",
     r#"{"type":"integer","minimum":1,"maximum":211,"description":"How wide its lines are on paper, in hundredths of a mm: 13, 18, 25, 35, 50, 70 and 100 are usual."}"#,
 );
 pub(crate) const DASH: Field = (
     "dash",
-    r#"{"type":"string","pattern":"^(solid|dashed|dotted|dash_dot)( [0-9.]+){0,2}$","description":"solid, dashed, dotted or dash_dot; then at will how long its line and its gap are, in line widths: dashed 10 5, dotted 4."}"#,
+    r#"{"type":"string","pattern":"^((solid|dashed|dotted|dash_dot)( [0-9.]+){0,2}|made( -?[0-9.]+(@[0-9]+)?){1,8})$","description":"solid, dashed, dotted or dash_dot; then at will how long its line and its gap are, in line widths: dashed 10 5, dotted 4. Or made of pieces, a gap below 0, a dot 0, @ percent of strength: made 10 -3 0 -3 6@40 -3."}"#,
 );
 pub(crate) const HIDDEN: Field = (
     "hidden",

@@ -25,7 +25,7 @@ use crate::model::{
 };
 use crate::outline::line_radius;
 use crate::paint::{self, Geom, Part};
-use crate::pen::{Colour, Dash, Outline, Pen};
+use crate::pen::{Colour, Dash, Opacity, Outline, Pen};
 use crate::placed;
 use crate::screen::Pulled;
 use crate::{Point2, Vec2};
@@ -181,7 +181,7 @@ fn shown<'a>(book: &'a Book, page: &'a Sheet) -> impl Iterator<Item = &'a Item> 
 fn in_model(item: &&Item) -> bool {
     match &item.body {
         Body::Path(_) | Body::View(_) => true,
-        Body::Hatch(h) => hatch::families(h).is_empty(),
+        Body::Hatch(h) => matches!(item.outline, Outline::Alone(_)) || hatch::families(h).is_empty(),
         _ => false,
     }
 }
@@ -272,6 +272,10 @@ fn line_type(dash: Dash) -> String {
     };
     match dash {
         Dash::Own { line, gap, .. } => format!("{usual}-{line}-{gap}"),
+        // Its pieces and gaps in turn, in hundredths as the others'.
+        Dash::Made(_) => crate::dash::sample(dash)
+            .iter()
+            .fold("MADE".to_owned(), |name, l| format!("{name}-{}", (l * 100.0).round() as i32)),
         _ => usual.to_owned(),
     }
 }
@@ -279,10 +283,20 @@ fn line_type(dash: Dash) -> String {
 /// The dash that [`line_type`] calls so, where it has lengths of its own.
 fn own_type(name: &str) -> Option<Dash> {
     let mut words = name.split('-');
+    if words.clone().next()?.eq_ignore_ascii_case("MADE") {
+        return Dash::pieced(words.skip(1).map(|w| w.parse().ok()));
+    }
     let usual = [Dash::Dashed, Dash::Dotted, Dash::DashDot];
     let usual = words.next().and_then(|n| usual.into_iter().find(|&d| line_type(d).eq_ignore_ascii_case(n)))?;
     let mut length = || words.next()?.parse::<u16>().ok().map(|l| f64::from(l) / 100.0);
     usual.with([length()?, length()?]).ok()
+}
+
+/// The colour the pen's ink has on white paper where only `part` of it shows.
+fn paled(pen: Pen, part: f64) -> Colour {
+    let ink = paint::colour(pen).0 >> 8;
+    let pale = |shift: u32| (255.0 + (f64::from(ink >> shift & 0xff) - 255.0) * part).round() as u32;
+    Colour(pale(16) << 16 | pale(8) << 8 | pale(0))
 }
 
 /// A line's text for the file: the signs of a drawing (°, Ø, ±, ², accents) as they are in its character set, the marks
@@ -327,6 +341,7 @@ struct Draw<'a> {
 }
 
 /// The layer a thing goes on and what it says of itself; what it does not say is its layer's.
+#[derive(Clone)]
 struct Look {
     layer: String,
     weight: bool,
@@ -418,7 +433,13 @@ impl<'a> Draw<'a> {
             }
             Body::Path(p) => {
                 let look = self.look(item, LINES);
-                if self.path(&look, &p.path, &place, (pen.dash, wide(p.scale))) {
+                let mut several = false;
+                for layer in pen.dash.layers() {
+                    let look = self.faint(item, &look, pen, layer.strong);
+                    let Some(way) = layer.way(&p.path, wide(p.scale) / place.scale()) else { continue };
+                    several |= self.path(&look, &way, &place, (layer.dash, wide(p.scale)));
+                }
+                if several {
                     self.lose(item, "the join of a path's free curves with the rest of it, kept as pieces end to end");
                 }
             }
@@ -440,6 +461,16 @@ impl<'a> Draw<'a> {
                         _ => "a dimension, kept as its lines and its number",
                     },
                 );
+            }
+            Body::Hatch(h) if let Outline::Alone(line) = pen.outline => {
+                let mut look = self.look(item, HATCH);
+                look.colour = Some(line);
+                if line.is_some_and(|c| !colours::exact(c)) {
+                    self.lose(item, "a colour, kept as the nearest one of the format");
+                }
+                for ring in rings(h) {
+                    self.path(&look, &ring, &place, (Dash::Solid, wide(h.scale)));
+                }
             }
             Body::Hatch(h) if hatch::families(h).is_empty() => {
                 self.area(item, h, &place);
@@ -545,6 +576,10 @@ impl<'a> Draw<'a> {
         placed::each(book, view, item.place, &mut |shown| {
             let Body::Hatch(h) = &shown.body else { return told.extend(beyond(shown, shown.pen())) };
             told.extend(beyond(shown, shown.pen()));
+            // Its line lies in the figure behind.
+            if matches!(shown.outline, Outline::Alone(_)) {
+                return;
+            }
             // A solid area lies in the figure behind; one too fine for this scale is a frame here.
             if hatch::families(h).is_empty() {
                 told.extend((shown.pen().outline != Outline::None).then_some(OUTLINE));
@@ -567,11 +602,8 @@ impl<'a> Draw<'a> {
     /// much shows through, so a pale one has the colour it has on white paper.
     fn area(&mut self, item: &Item, hatch: &Hatch, place: &Place) {
         let (mut look, pen) = (self.look(item, HATCH), self.book.pen(item));
-        let part = f64::from(pen.opacity.alpha()) / 255.0;
-        if part < 1.0 {
-            let ink = paint::colour(pen).0 >> 8;
-            let pale = |shift: u32| (255.0 + (f64::from(ink >> shift & 0xff) - 255.0) * part).round() as u32;
-            look.colour = Some(Some(Colour(pale(16) << 16 | pale(8) << 8 | pale(0))));
+        if pen.opacity != Opacity::FULL {
+            look.colour = Some(Some(paled(pen, f64::from(pen.opacity.alpha()) / 255.0)));
             self.lose(item, "how much shows through an area, kept as a paler colour");
         }
         // The format's outline of lines and arcs: a free curve in it is drawn with arcs.
@@ -638,6 +670,18 @@ impl<'a> Draw<'a> {
         if fills {
             self.lose(item, OUTLINE);
         }
+    }
+
+    /// The look of the pieces of a line type that are `strong` percent as strong as the pen: a paler colour, as an area's.
+    fn faint(&mut self, item: &Item, look: &Look, pen: Pen, strong: u8) -> Look {
+        let mut look = look.clone();
+        // One of several is not its layer's line type.
+        look.dash |= matches!(pen.dash, Dash::Made(_));
+        if strong < 100 {
+            look.colour = Some(Some(paled(pen, f64::from(strong) / 100.0)));
+            self.lose(item, "how much shows through a line's faint pieces, kept as a paler colour");
+        }
+        look
     }
 
     /// The groups a line starts with: what it says itself of its dash, its weight, the one nearest to its width on paper,
@@ -716,6 +760,21 @@ impl<'a> Draw<'a> {
     }
 }
 
+/// The line round a ring of an area: straight where `spans` says nothing.
+fn round(ring: &[Point2], spans: &[Span]) -> Option<Path> {
+    let along = ring.iter().cycle().skip(1).take(ring.len()).enumerate().map(|(i, &to)| match spans.get(i) {
+        Some(&Span::Arc { center, ccw }) => Course::Arc { center, to, ccw },
+        Some(&Span::Free { way }) => Course::Free { way, to },
+        Some(Span::Line) | None => Course::Line { to },
+    });
+    Path::new(*ring.first()?, &along.collect::<Vec<_>>(), Tol::RESOLUTION).ok()
+}
+
+/// The lines round an area and round what is cut out of it.
+fn rings(hatch: &Hatch) -> impl Iterator<Item = Path> {
+    hatch::loops(hatch).into_iter().filter_map(|r| round(r.vertices, r.spans.unwrap_or_default()))
+}
+
 /// The area with arcs for each free curve round it, if there is any.
 fn bent(hatch: &Hatch) -> Option<Hatch> {
     if !hatch.spans.iter().flatten().any(|s| matches!(s, Span::Free { .. })) {
@@ -723,14 +782,7 @@ fn bent(hatch: &Hatch) -> Option<Hatch> {
     }
     let mut out = hatch.clone();
     for (ring, spans) in [&mut out.boundary].into_iter().chain(&mut out.holes).zip(&mut out.spans) {
-        let ends = ring.iter().copied().cycle().skip(1);
-        let along = spans.iter().zip(ends).map(|(span, to)| match *span {
-            Span::Line => Course::Line { to },
-            Span::Arc { center, ccw } => Course::Arc { center, to, ccw },
-            Span::Free { way } => Course::Free { way, to },
-        });
-        let along: Vec<Course> = along.collect();
-        let path = Path::new(*ring.first()?, &along, Tol::RESOLUTION).ok()?;
+        let path = round(ring, spans)?;
         let path = biarc::bent(&path, Tol::RESOLUTION).ok()?;
         *ring = path.curves().iter().filter_map(Curve::ends).map(|(at, _)| at).collect();
         *spans = path

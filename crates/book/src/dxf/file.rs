@@ -301,7 +301,7 @@ impl Out {
 
     /// The line type of what is drawn next.
     pub fn breaks(&mut self, dash: Dash) {
-        if matches!(dash, Dash::Own { .. }) && !self.own.contains(&dash) {
+        if matches!(dash, Dash::Own { .. } | Dash::Made(_)) && !self.own.contains(&dash) {
             self.own.push(dash);
         }
         self.group(6, line_type(dash));
@@ -318,7 +318,7 @@ impl Out {
             o.table("VPORT", "AcDbViewportTableRecord", &[], none);
             let mut own = std::mem::take(&mut o.own);
             for dash in o.layers.iter().map(|l| l.def.dash) {
-                if matches!(dash, Dash::Own { .. }) && !own.contains(&dash) {
+                if matches!(dash, Dash::Own { .. } | Dash::Made(_)) && !own.contains(&dash) {
                     own.push(dash);
                 }
             }

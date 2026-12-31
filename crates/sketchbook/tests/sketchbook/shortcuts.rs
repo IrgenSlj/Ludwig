@@ -105,3 +105,28 @@ fn digits_set_the_opacity_and_brackets_step_the_size_the_tool_reads() {
     let top = Size::LADDER[Size::LADDER.len() - 1];
     assert_eq!(top.step(true), top, "the end stop stays");
 }
+
+#[test]
+fn a_hatch_takes_no_colour_and_what_lies_in_it_is_picked() {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"pick","tool":"hatch"}"#);
+    r.cmd(r##"{"do":"style","colour":"#a84a2c","outline":"none"}"##);
+    lasso(&mut r);
+    r.cmd(r#"{"do":"pick","tool":"select"}"#);
+    r.click(150.0, 150.0);
+    r.cmd(r#"{"do":"style","colour":"none"}"#);
+    let h = last(&r);
+    assert_eq!(h.outline, Outline::Alone(Some(RED)), "the colour of the fill goes to the line");
+    assert!(paint::item(&h, &[]).iter().all(|p| matches!(p.geom, Geom::Ink(_))));
+    assert_eq!(r.pad.style().pen.outline, Outline::None, "the pen is not what is selected");
+    r.cmd(r#"{"do":"style","outline":"none"}"#);
+    assert_eq!(last(&r), h, "it is its outline alone");
+    r.click(400.0, 400.0);
+    r.click(150.0, 150.0);
+    assert_eq!(r.pad.chrome().status.selected, 0, "nothing lies there");
+    r.click(150.0, 100.0);
+    assert_eq!(r.pad.chrome().status.selected, 1, "its line does");
+    r.cmd(r#"{"do":"style","colour":"medium"}"#);
+    let h = last(&r);
+    assert_eq!((h.colour, h.outline), (None, Outline::Ink(Some(RED))), "a colour fills it again");
+}

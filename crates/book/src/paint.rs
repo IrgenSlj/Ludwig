@@ -5,7 +5,7 @@
 //! colour of every mark is worked out here, once, so every client paints the same ink.
 
 use crate::collage;
-use crate::dash::{self, Piece};
+use crate::dash::{self, Measure, Piece};
 use crate::dimension;
 use crate::hatch::{self, Mark};
 use crate::hit::{Take, Window};
@@ -187,38 +187,44 @@ impl Part {
 
 /// The ink of a centreline (already placed), broken by the pen's dash.
 pub fn line(nodes: &[Node], pen: Pen) -> Vec<Part> {
-    let colour = colour(pen);
-    let pieces = dash::split(nodes, pen.dash);
-    let mut dots = Vec::new();
-    let mut out: Vec<Part> = Vec::with_capacity(pieces.len());
-    for p in pieces {
-        match p {
-            Piece::Run(run) => out.push(Part { geom: Geom::Ink(outline::outline(&run)), colour }),
-            Piece::Dot(at) => dots.push(at),
+    let whole = Measure::of(nodes);
+    let mut out: Vec<Part> = Vec::new();
+    for layer in pen.dash.layers() {
+        let colour = layer.ink(colour(pen));
+        let mut dots = Vec::new();
+        for p in dash::split_from(nodes, layer, 0.0, whole) {
+            match p {
+                Piece::Run(run) => out.push(Part { geom: Geom::Ink(outline::outline(&run)), colour }),
+                Piece::Dot(at) => dots.push(at),
+            }
         }
-    }
-    if !dots.is_empty() {
-        out.push(Part { geom: Geom::Dots { at: dots, r: dash::width(nodes) / 2.0 }, colour });
+        if !dots.is_empty() {
+            out.push(Part { geom: Geom::Dots { at: dots, r: whole.width / 2.0 }, colour });
+        }
     }
     out
 }
 
 /// The ink of a stroke's stretches on one sheet, broken by the pen's dash as the whole stroke is.
 pub fn stretches(all: &[Kept], pen: Pen) -> Vec<Part> {
-    let colour = colour(pen);
-    let (mut rings, mut dots) = (Vec::new(), Vec::new());
-    for s in all {
-        for piece in dash::split_from(&s.nodes, pen.dash, s.before, s.whole) {
-            match piece {
-                Piece::Run(run) => rings.push(outline::outline(&run)),
-                Piece::Dot(at) => dots.push(at),
+    let r = all.first().map_or(0.0, |s| s.whole.width / 2.0);
+    let mut out = Vec::new();
+    for layer in pen.dash.layers() {
+        let colour = layer.ink(colour(pen));
+        let (mut rings, mut dots) = (Vec::new(), Vec::new());
+        for s in all {
+            for piece in dash::split_from(&s.nodes, layer, s.before, s.whole) {
+                match piece {
+                    Piece::Run(run) => rings.push(outline::outline(&run)),
+                    Piece::Dot(at) => dots.push(at),
+                }
             }
         }
+        let ink = (!rings.is_empty()).then_some(Geom::Stretches { rings, cut: false });
+        let dots = (!dots.is_empty()).then_some(Geom::Dots { at: dots, r });
+        out.extend(ink.into_iter().chain(dots).map(|geom| Part { geom, colour }));
     }
-    let r = all.first().map_or(0.0, |s| s.whole.width / 2.0);
-    let ink = (!rings.is_empty()).then_some(Geom::Stretches { rings, cut: false });
-    let dots = (!dots.is_empty()).then_some(Geom::Dots { at: dots, r });
-    ink.into_iter().chain(dots).map(|geom| Part { geom, colour }).collect()
+    out
 }
 
 /// A stroke's stretches as they are shown on a paper whose edge cuts them.
@@ -392,6 +398,9 @@ pub fn hatch(f: &Hatch, pen: Pen, place: &dyn Fn(Point2) -> Point2, k: f64) -> V
     let rings = hatch::drawn(f, f.scale);
     let rings: Vec<Vec<Point2>> = rings.into_iter().map(|r| r.into_iter().map(place).collect()).collect();
     let mut out = boundary(&rings, pen, f.scale * k);
+    if matches!(pen.outline, Outline::Alone(_)) {
+        return out;
+    }
     if hatch::families(f).is_empty() {
         out.insert(0, Part { geom: Geom::Rings(rings), colour: c });
         return out;
@@ -418,7 +427,7 @@ pub fn hatch(f: &Hatch, pen: Pen, place: &dyn Fn(Point2) -> Point2, k: f64) -> V
 /// A hatch's outline (H10): each placed ring drawn as a closed solid line of the pen at `scale` sheet units per px,
 /// in the outline's colour; nothing when it has none.
 fn boundary(rings: &[Vec<Point2>], pen: Pen, scale: f64) -> Vec<Part> {
-    let Outline::Ink(colour) = pen.outline else { return Vec::new() };
+    let Some(colour) = pen.outline.line() else { return Vec::new() };
     let pen = Pen { colour, dash: Dash::Solid, ..pen };
     rings
         .iter()

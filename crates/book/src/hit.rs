@@ -7,6 +7,7 @@
 use crate::cut;
 use crate::model::{Body, Book, Item, Path, Place, Sheet};
 use crate::outline::{Kept, Node, edgewise, line_nodes, line_radius, stretches, trace};
+use crate::pen::Outline;
 use crate::within::Within;
 use crate::{Point2, Vec2};
 use crate::{dimension, hatch, placed};
@@ -125,6 +126,8 @@ pub enum Shape {
     Path { path: Path, place: Place, radius: f64 },
     /// A fill's rings, the outer one first (even-odd).
     Area(Vec<Vec<Point2>>),
+    /// The rings of a hatch without a fill, each back where it began: what lies inside is under the pointer, not the hatch.
+    Edge(Vec<Vec<Point2>>),
     /// A note's or a dimension's box, as four corners in order.
     Quad([Point2; 4]),
     /// What a placed view shows, each at its place on the page with its box: a press looks closely only at what it
@@ -159,7 +162,11 @@ impl Shape {
             }
             Body::Hatch(f) => {
                 let rings = hatch::drawn(f, f.scale);
-                Shape::Area(rings.into_iter().map(|r| r.into_iter().map(|p| place.apply(p)).collect()).collect())
+                let rings = rings.into_iter().map(|r| r.into_iter().map(|p| place.apply(p)).collect::<Vec<_>>());
+                if !matches!(item.outline, Outline::Alone(_)) {
+                    return Shape::Area(rings.collect());
+                }
+                Shape::Edge(rings.map(|r| [&r[..], r.get(..1).unwrap_or_default()].concat()).collect())
             }
             Body::Note(n) => Shape::Quad(n.corners().map(|c| place.apply(c))),
             Body::Dimension(d) => Shape::Quad(dimension::quad(&d.placed(&place))),
@@ -176,7 +183,7 @@ impl Shape {
                 path_bounds(&path.path, *place).map(|b| b.grow(radius * place.scale()))
             }
             Shape::Quad(c) => Bounds::of(c.iter().copied()),
-            Shape::Area(rings) => Bounds::of(rings.first().into_iter().flatten().copied()),
+            Shape::Area(rings) | Shape::Edge(rings) => Bounds::of(rings.first().into_iter().flatten().copied()),
             Shape::Seen(all) => Bounds::of(all.iter().flat_map(|(b, _)| [b.min, b.max])),
             Shape::Framed(ring, all) => {
                 let (seen, frame) = (Bounds::of(all.iter().flat_map(|(b, _)| [b.min, b.max]))?, Bounds::of(*ring)?);
@@ -217,6 +224,9 @@ impl Shape {
             }
             Shape::Framed(ring, all) => cut::inside(&cut::Ring(ring), [a, b])
                 .is_some_and(|[a, b]| all.iter().any(|(_, s)| s.erased_by(a, b, tol))),
+            Shape::Edge(rings) => {
+                rings.iter().flat_map(|r| r.windows(2)).any(|w| segment_segment(w[0], w[1], a, b) <= tol)
+            }
             Shape::Quad(c) => winding(a, c) != 0 || (0..4).any(|i| segment_segment(c[i], c[(i + 1) % 4], a, b) <= tol),
             Shape::Area(rings) => {
                 let inside = rings.iter().filter(|r| winding(a, r) != 0).count() % 2 == 1;
@@ -241,7 +251,7 @@ impl Shape {
                 .chain(path.path.spans().map(|s| place.apply(s.to())))
                 .collect(),
             Shape::Quad(c) => c.to_vec(),
-            Shape::Area(rings) => rings.first().cloned().unwrap_or_default(),
+            Shape::Area(rings) | Shape::Edge(rings) => rings.first().cloned().unwrap_or_default(),
             Shape::Seen(all) => all.iter().flat_map(|(_, s)| s.points()).collect(),
             // The box of each, brought inside: what is drawn reaches no farther.
             Shape::Framed(ring, all) => {
@@ -376,7 +386,10 @@ pub fn lasso<'a>(book: &Book, sheet: &'a Sheet, path: &[Point2], mode: Take) -> 
             }
             let crosses = || {
                 // Not across the gaps between stretches or the lines of a view.
-                if matches!(shape, Shape::Path { .. } | Shape::Stretches(_) | Shape::Seen(_) | Shape::Framed(..)) {
+                if matches!(
+                    shape,
+                    Shape::Path { .. } | Shape::Stretches(_) | Shape::Edge(_) | Shape::Seen(_) | Shape::Framed(..)
+                ) {
                     (0..path.len()).any(|i| shape.erased_by(path[i], path[(i + 1) % path.len()], 0.0))
                 } else {
                     crosses(&pts)

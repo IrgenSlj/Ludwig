@@ -14,6 +14,7 @@ use crate::json::{Error, Fields, FromJson, Key, Obj, Out, ToJson, Value};
 use crate::layer::{self, Layer};
 use crate::measure;
 use crate::model::{Book, Item, Part, PartPlace, Sheet};
+use crate::pen::Outline;
 
 /// One of the things that are sifted.
 #[derive(Clone, Copy)]
@@ -224,6 +225,7 @@ impl Thing<'_> {
             Self::Item(item) => match by {
                 "kind" => Some((kind(item).to_owned(), capital(&many(kind(item))))),
                 "layer" => book.layer_of(item).map_or_else(on_none, |l| twice(&l.def.name)),
+                "colour" if matches!(item.outline, Outline::Alone(_)) => Some(("none".into(), "No colour".into())),
                 "colour" if inked(item) => match book.pen(item).colour {
                     Some(colour) => twice(&colour.to_string()),
                     None => Some(("medium".into(), "The pen's own".into())),

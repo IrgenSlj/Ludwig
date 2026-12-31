@@ -11,7 +11,7 @@ use ludwig_book::json::{Fields, Named, Value};
 use ludwig_book::light;
 use ludwig_book::model::{self, Body, Fill, Hatch, Item, ItemId, Place};
 use ludwig_book::paint::{self, Geom, Part, Rgba};
-use ludwig_book::pen::{Pen, Size};
+use ludwig_book::pen::{Outline, Pen, Size};
 use ludwig_ops::table::ludwig;
 use ludwig_plane::snip::{self, Ring};
 use ludwig_sketchbook::tool::catalogue::{Call, Control, Entry};
@@ -50,7 +50,10 @@ const NO_AREA: &str = "tap in a closed shape, on a line or a label, or draw one"
 /// Whether the beam can do this to the item: an area is engraved, and only that.
 fn takes(item: &Item, burn: Burn) -> bool {
     match &item.body {
-        Body::Hatch(h) => burn == Burn::Engrave && hatch::families(h).is_empty() && matches!(h.fill, Fill::Pattern(_)),
+        Body::Hatch(h) => {
+            let filled = hatch::families(h).is_empty() && !matches!(item.outline, Outline::Alone(_));
+            burn == Burn::Engrave && filled && matches!(h.fill, Fill::Pattern(_))
+        }
         _ => lamp::takes(item),
     }
 }

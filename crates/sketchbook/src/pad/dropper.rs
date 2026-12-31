@@ -103,8 +103,9 @@ impl Pad {
     pub(super) fn look_of(&mut self, id: &ItemId, of: Option<Of>) {
         let Some(item) = self.book.sheet(&self.sheet).and_then(|s| s.item(id)) else { return };
         let (pen, now) = (self.book.pen(item), self.style());
-        let outlined = matches!(pen.outline, Outline::Ink(_)).then_some(pen.outline);
+        let outlined = pen.outline.line().map(Outline::Ink);
         match of {
+            Some(Of::Colour) if matches!(pen.outline, Outline::Alone(_)) => return self.change(Change::Bare),
             Some(Of::Colour) => return self.change(Change::Colour(seen(pen, now.pen))),
             Some(Of::Outline) => {
                 let line = outlined.unwrap_or_else(|| Outline::Ink(seen(pen, now.pen)));

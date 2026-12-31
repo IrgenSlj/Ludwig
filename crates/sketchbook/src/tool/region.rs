@@ -58,7 +58,7 @@ fn ring(shape: &Shape, tol: f64) -> Option<Ring> {
             exact = laid(path, *place);
             ludwig_book::outline::path_points(path).into_iter().map(|at| place.apply(at)).collect()
         }
-        Shape::Area(rings) => rings.first()?.clone(),
+        Shape::Area(rings) | Shape::Edge(rings) => rings.first()?.clone(),
         // A line round corners goes on from one to the next. A stroke that went on over another paper closes nothing on this one, and what a view shows is hatched on its
         // figure's sheet.
         Shape::Stretches(all) if all.windows(2).all(|w| w[0].nodes.last() == w[1].nodes.first()) => {

@@ -96,9 +96,11 @@ impl Print {
         let mut pen = item.pen();
         pen.colour = Some(print(pen.colour, area));
         item.draw_with(pen);
-        if let Outline::Ink(edge) = item.outline {
-            item.outline = Outline::Ink(Some(print(edge, false)));
-        }
+        item.outline = match item.outline {
+            Outline::None => Outline::None,
+            Outline::Ink(edge) => Outline::Ink(Some(print(edge, false))),
+            Outline::Alone(edge) => Outline::Alone(Some(print(edge, false))),
+        };
     }
 }
 

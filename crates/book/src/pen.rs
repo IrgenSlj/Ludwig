@@ -244,6 +244,8 @@ pub enum Dash {
         gap: u16,
         dot: bool,
     },
+    /// One made by hand of a few pieces, each as strong as one likes (V282).
+    Made(crate::dash::Made),
 }
 
 impl Dash {
@@ -290,14 +292,38 @@ impl FromJson for Colour {
 }
 
 /// What a hatch draws on its boundary (H10): nothing, or a line at the pen's size in the medium's own colour
-/// (`Ink(None)`) or another. Written `"none"`, `"medium"` or `"#rrggbb"`. Only a hatch keeps one
+/// (`Ink(None)`) or another; `Alone` is such a line round a hatch without a fill, so that neither fill nor outline is no
+/// state there is (V281). Written `"none"`, `"medium"` or `"#rrggbb"`, and `"alone medium"`. Only a hatch keeps one
 /// ([`crate::model::Body::keeps`]); its fill is the pen's colour.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Outline {
     #[default]
     None,
     Ink(Option<Colour>),
+    Alone(Option<Colour>),
 }
+
+impl Outline {
+    /// The colour of the line, where there is one.
+    pub fn line(self) -> Option<Option<Colour>> {
+        match self {
+            Outline::None => None,
+            Outline::Ink(c) | Outline::Alone(c) => Some(c),
+        }
+    }
+
+    /// The same with its line in `colour`, or without a line; a hatch without a fill keeps its line.
+    fn drawn(self, to: Outline) -> Outline {
+        match (self, to) {
+            (Outline::Alone(_), Outline::Ink(c)) => Outline::Alone(c),
+            (Outline::Alone(_), Outline::None) => self,
+            _ => to,
+        }
+    }
+}
+
+/// What an outline without a fill says before its colour.
+const ALONE: &str = "alone ";
 
 impl ToJson for Outline {
     fn write(&self, out: &mut Out) {
@@ -305,19 +331,22 @@ impl ToJson for Outline {
             Outline::None => out.str("none"),
             Outline::Ink(None) => out.str("medium"),
             Outline::Ink(Some(c)) => c.write(out),
+            Outline::Alone(None) => out.str("alone medium"),
+            Outline::Alone(Some(c)) => out.str(&[ALONE, &c.to_string()].concat()),
         }
     }
 }
 
 impl FromJson for Outline {
     fn read(v: &Value) -> Result<Self, Error> {
-        match String::read(v)?.as_str() {
-            "none" => Ok(Outline::None),
-            "medium" => Ok(Outline::Ink(None)),
-            s => Colour::parse(s)
-                .map(|c| Outline::Ink(Some(c)))
-                .ok_or_else(|| Error::new("an outline is none, medium or #rrggbb")),
-        }
+        let said = String::read(v)?;
+        let (alone, line) = said.strip_prefix(ALONE).map_or((false, said.as_str()), |line| (true, line));
+        let colour = match line {
+            "none" if !alone => return Ok(Outline::None),
+            "medium" => None,
+            s => Some(Colour::parse(s).ok_or_else(|| Error::new("an outline is none, medium or #rrggbb"))?),
+        };
+        Ok(if alone { Outline::Alone(colour) } else { Outline::Ink(colour) })
     }
 }
 
@@ -344,6 +373,8 @@ pub enum Change {
     Colour(Option<Colour>),
     Opacity(Opacity),
     Outline(Outline),
+    /// No fill, so that what lies under a hatch shows; one without an outline gets one in the colour it was filled with.
+    Bare,
     /// The fill and the outline trade colours (X); with no outline there is nothing to trade.
     Swap,
     /// The medium's own colour for the fill and an outline (D).
@@ -353,11 +384,16 @@ pub enum Change {
 impl Change {
     pub fn apply(self, pen: Pen) -> Pen {
         match self {
-            Change::Colour(colour) => Pen { colour, ..pen },
+            Change::Colour(colour) => {
+                let outline = if let Outline::Alone(line) = pen.outline { Outline::Ink(line) } else { pen.outline };
+                Pen { colour, outline, ..pen }
+            }
+            Change::Bare => Pen { outline: Outline::Alone(pen.outline.line().unwrap_or(pen.colour)), ..pen },
             Change::Opacity(opacity) => Pen { opacity, ..pen },
-            Change::Outline(outline) => Pen { outline, ..pen },
+            Change::Outline(outline) => Pen { outline: pen.outline.drawn(outline), ..pen },
             Change::Swap => match pen.outline {
                 Outline::Ink(c) => Pen { colour: c, outline: Outline::Ink(pen.colour), ..pen },
+                Outline::Alone(c) => Pen { colour: c, outline: Outline::None, ..pen },
                 Outline::None => pen,
             },
             Change::Defaults => Pen { colour: None, outline: Outline::Ink(None), ..pen },
@@ -406,6 +442,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_hatch_without_a_fill_always_has_its_outline() {
+        let red = Some(Colour(0xa8_4a2c));
+        let filled = Pen { colour: red, ..Pen::default() };
+        let bare = Change::Bare.apply(filled);
+        assert_eq!(bare.outline, Outline::Alone(red), "one that had none gets it in the colour of the fill");
+        assert_eq!(Change::Bare.apply(Pen { outline: Outline::Ink(None), ..filled }).outline, Outline::Alone(None));
+        assert_eq!(Change::Outline(Outline::None).apply(bare), bare, "neither fill nor outline is no hatch");
+        assert_eq!(Change::Outline(Outline::Ink(None)).apply(bare).outline, Outline::Alone(None));
+        let again = Change::Colour(None).apply(bare);
+        assert_eq!((again.colour, again.outline), (None, Outline::Ink(red)), "a colour fills it again");
+        assert_eq!(Change::Swap.apply(bare), filled, "X: the line's colour is the fill's");
+    }
+
+    #[test]
     fn x_trades_fill_and_outline_and_d_sets_the_medium_colour_to_both() {
         let red = Some(Colour(0xa8_4a2c));
         let pen = Pen { colour: red, outline: Outline::Ink(None), ..Pen::default() };
@@ -416,7 +466,7 @@ mod tests {
         assert_eq!(Change::Swap.apply(bare), bare, "no outline, nothing to trade");
         let d = Change::Defaults.apply(bare);
         assert_eq!((d.colour, d.outline), (None, Outline::Ink(None)));
-        for o in [Outline::None, Outline::Ink(None), Outline::Ink(red)] {
+        for o in [Outline::None, Outline::Ink(None), Outline::Ink(red), Outline::Alone(None), Outline::Alone(red)] {
             assert_eq!(json::from_str::<Outline>(&json::to_string(&o)), Ok(o));
         }
     }

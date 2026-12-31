@@ -633,10 +633,19 @@ impl ToJson for Notice {
 }
 
 impl Pad {
-    /// The style controls the tool in hand reads; a selection brings opacity and colour, which restyle it.
+    /// The style controls the tool in hand reads; a selection brings opacity and colour, which restyle it, and a
+    /// hatch its outline.
     pub(super) fn controls(&self) -> &'static [Control] {
         match self.entry.kind.controls() {
-            [] if self.tool.held().is_some() => &[Control::Opacity, Control::Colour],
+            [] if let Some(first) = self.tool.held() => {
+                let item = self.book.sheet(&self.sheet).and_then(|s| s.item(first));
+                let hatch = item.is_some_and(|i| matches!(i.body, Body::Hatch(_)));
+                if hatch {
+                    &[Control::Opacity, Control::Colour, Control::Outline]
+                } else {
+                    &[Control::Opacity, Control::Colour]
+                }
+            }
             controls => controls,
         }
     }

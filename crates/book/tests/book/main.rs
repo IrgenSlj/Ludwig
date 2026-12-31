@@ -37,6 +37,7 @@ mod layers;
 mod legend;
 mod levels;
 mod light;
+mod line_types;
 mod list;
 mod lofted;
 mod many;

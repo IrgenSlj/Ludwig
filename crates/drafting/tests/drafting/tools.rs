@@ -96,3 +96,16 @@ fn the_draft_marks_the_target() {
     let draft = r.take_draft().expect("a pick draws the chain");
     assert!(draft.iter().any(|p| p.colour != GUIDE), "the chain shows with the pointer on its last point");
 }
+
+#[test]
+fn a_line_being_drawn_shows_its_made_type_as_it_will_be() {
+    let mut r = rig();
+    let points = refs::points(&r.curves(), &typed(), TOL).unwrap();
+    r.cmd(r#"{"do":"pick","tool":"polyline"}"#);
+    r.cmd(r#"{"do":"style","dash":"made 10@40 -3 0 -3"}"#);
+    r.pick(points[0]);
+    r.pick(points[1]);
+    let draft = r.take_draft().expect("a pick draws the chain");
+    let strengths: Vec<u32> = draft.iter().filter(|p| p.colour != GUIDE).map(|p| p.colour.0 & 0xff).collect();
+    assert!(strengths.contains(&102) && strengths.contains(&255), "faint lines, strong dots: {strengths:?}");
+}

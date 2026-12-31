@@ -6,6 +6,7 @@
 //! the whole tube and over the lamp's face, in closed form. The wall is painted in [`BANDS`] strokes laid over each other,
 //! each as wide as the light is still that strong, so every painter and file shows it without a kind of mark of its own.
 
+use crate::dash::Layer;
 use crate::model::{Line, Path, Place};
 use crate::paint::{self, Geom, Part, Rgba};
 use crate::pen::{Colour, Dash, Medium, Pen, Size};
@@ -130,6 +131,18 @@ pub fn path(body: &Path, pen: Pen, place: Place) -> Vec<Part> {
             burn::lines(&[&body.path], place, *width, pen, burn)
         }
         (Some(light), Geom::Path { width, .. }) => lit(&[&body.path], place, *width, plain.colour, light),
+        (None, Geom::Path { width, .. }) if let Dash::Made(_) = pen.dash => {
+            let along = width / place.scale();
+            let layers = pen.dash.layers().into_iter();
+            let way = |l: &Layer| Some(Path { path: l.way(&body.path, along)?, ..body.clone() });
+            layers
+                .filter_map(|l| Some((way(&l)?, l)))
+                .map(|(body, l)| {
+                    let part = paint::path(&body, Pen { dash: l.dash, ..pen }, place);
+                    Part { colour: l.ink(part.colour), ..part }
+                })
+                .collect()
+        }
         _ => vec![plain],
     }
 }

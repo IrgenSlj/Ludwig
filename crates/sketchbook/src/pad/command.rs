@@ -393,17 +393,23 @@ impl Command {
     }
 }
 
-/// A pen colour as a command gives it: `"medium"` for the medium's own, or `"#rrggbb"`.
+/// A pen colour as a command gives it: `"medium"` for the medium's own, `"#rrggbb"`, or `"none"` for a hatch without a fill.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tint {
+    None,
     Medium,
     Colour(Colour),
 }
 
 impl Tint {
+    /// What it changes of a pen.
+    pub fn change(self) -> Change {
+        if self == Tint::None { Change::Bare } else { Change::Colour(self.colour()) }
+    }
+
     pub(super) fn colour(self) -> Option<Colour> {
         match self {
-            Tint::Medium => None,
+            Tint::None | Tint::Medium => None,
             Tint::Colour(c) => Some(c),
         }
     }
@@ -625,7 +631,7 @@ impl Pad {
         style.pen.size = size.unwrap_or(style.pen.size);
         style.pen.dash = dash.unwrap_or(style.pen.dash);
         self.wear(style);
-        let colour = colour.map(|t| Change::Colour(t.colour()));
+        let colour = colour.map(Tint::change);
         for change in [colour, opacity.map(Change::Opacity), outline.map(Change::Outline)].into_iter().flatten() {
             self.change(change);
         }

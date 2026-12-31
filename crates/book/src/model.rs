@@ -583,7 +583,10 @@ impl Body {
     /// those and an area are burnt; typed letters are ink. What is burnt gives no light, and an area is engraved or nothing.
     pub fn keeps(&self, pen: Pen) -> Pen {
         match self {
-            Body::Hatch(_) => Pen { light: None, burn: pen.burn.filter(|b| *b == Burn::Engrave), ..pen },
+            Body::Hatch(_) => {
+                let bare = matches!(pen.outline, Outline::Alone(_));
+                Pen { light: None, burn: pen.burn.filter(|b| *b == Burn::Engrave && !bare), ..pen }
+            }
             Body::Path(_) | Body::Line(_) | Body::Note(Note { lettered: true, typed: false, .. }) => {
                 Pen { outline: Outline::None, light: pen.light.filter(|_| pen.burn.is_none()), ..pen }
             }

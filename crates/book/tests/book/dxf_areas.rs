@@ -121,3 +121,32 @@ fn what_the_format_cannot_say_of_an_area_is_named() {
     let (_, lost) = written(&book, "page");
     assert_eq!(lost, ["how much shows through an area, kept as a paler colour", "a hatch's dots or outline"], "once");
 }
+
+/// A hatch without a colour is its outline alone: on the page, under the pointer and in the file, arcs kept (2.5, V281).
+#[test]
+fn a_hatch_without_a_fill_is_written_as_its_lines() {
+    use ludwig_book::cache::Derived;
+    use ludwig_book::hit::Shape;
+    use ludwig_book::paint::Geom;
+
+    let mut book = book();
+    let [(_, holed), ..] = areas();
+    let bare = Pen { outline: Outline::Alone(RED), ..Pen::default() };
+    change(&mut book, vec![add("plan", "bare", bare, holed)]);
+    let item = book.sheet(&sid("plan")).unwrap().item(&iid("bare")).unwrap().clone();
+    let drawn = Derived::of(&book, &item);
+    assert!(drawn.parts.iter().all(|p| !matches!(p.geom, Geom::Rings(_))), "nothing covers what lies under it");
+    assert_eq!(drawn.parts.len(), 2, "its line and that of the hole");
+    let shape = Shape::of(&book, &item);
+    assert!(!shape.touches(p(100.0, 500.0), 5.0), "inside it one picks what shows");
+    assert!(shape.touches(p(2.0, 500.0), 5.0) && shape.touches(p(302.0, 500.0), 5.0));
+
+    let count = |text: &str, kind: &str| records(text).iter().filter(|r| r.0 == kind).count();
+    let (text, lost) = written(&book, "plan");
+    assert_eq!((count(&text, "HATCH"), count(&text, "LWPOLYLINE")), (4, 2), "the four others are areas");
+    assert_eq!(lost, [] as [&str; 0]);
+    let round: Vec<_> = records(&text).into_iter().filter(|r| r.0 == "LWPOLYLINE").collect();
+    assert!(round.iter().all(|r| all(r, 62) == ["1"] && all(r, 70) == ["1"]), "red and closed");
+    assert_eq!(all(&round[1], 42).len(), 2, "the hole's arcs stay arcs");
+    assert_eq!(written(&book, "page").1, [] as [&str; 0]);
+}

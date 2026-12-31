@@ -26,6 +26,7 @@ use crate::model::{
 };
 use crate::outline::line_radius;
 use crate::paint::{self, Geom, Part};
+use crate::pen::Dash;
 use crate::prints::Print;
 use crate::section;
 use crate::view::CSS_PX_PER_MM;
@@ -716,10 +717,12 @@ pub fn parts(book: &Book, print: Option<&Print>, view: &View, place: Place, pen:
         let from = out.len();
         out.extend(paint::item(&item, &[]));
         // Set, not scaled down and up again, so the same pen is equal to the bit in every view.
-        if !view.copy
-            && let Some(Part { geom: Geom::Path { width, .. }, .. }) = out.get_mut(from)
-        {
-            *width = 2.0 * line_radius(line.medium, line.size, PAPER);
+        // Of a line type made by hand every strength is one.
+        let strokes = if let Dash::Made(_) = line.dash { crate::dash::MOST } else { 1 };
+        for part in out[from..].iter_mut().take(if view.copy { 0 } else { strokes }) {
+            if let Geom::Path { width, .. } = &mut part.geom {
+                *width = 2.0 * line_radius(line.medium, line.size, PAPER);
+            }
         }
         if met.is_some_and(|m| book.fades(m.by)) {
             paint::faint(&mut out[from..]);

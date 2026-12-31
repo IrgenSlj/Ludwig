@@ -310,6 +310,12 @@ impl Lines {
         let tint = colour.map_or(-1.0, |c| f64::from(c.0));
         let ([line, gap], dot) = (dash.lengths(), f64::from(u8::from(dash.usual() == Dash::DashDot)));
         made.at(&[n, f64::from(def.weight), line, gap, dot, tint, names, past]);
+        if let Dash::Made(_) = dash {
+            dash.layers().iter().for_each(|l| {
+                made.at(&[f64::from(l.strong), l.lead]);
+                made.at(&crate::dash::sample(l.dash));
+            });
+        }
         Self { made, n, on, size, dash, colour, names, past }
     }
 

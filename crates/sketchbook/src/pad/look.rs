@@ -66,7 +66,10 @@ impl Look {
             }
         }
         if let Some(tint) = self.colour {
-            pen.colour = tint.colour();
+            if line && tint == Tint::None {
+                return Err("only a hatch can be without a colour".into());
+            }
+            pen = tint.change().apply(pen);
         }
         pen.opacity = self.opacity.unwrap_or(pen.opacity);
         Ok(pen)

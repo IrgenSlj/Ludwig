@@ -99,12 +99,16 @@ pub struct Filed(pub Option<Kind>);
 impl Relayer {
     /// The fields of a layer that a command or a call gives.
     pub fn read(f: &Fields) -> Result<Self, Error> {
+        let colour = f.opt("colour")?;
+        if colour == Some(Tint::None) {
+            return Err(Error::new("only a hatch can be without a colour"));
+        }
         Ok(Self {
             name: f.opt("name")?,
             kind: f.opt("kind")?,
             weight: f.opt("weight")?,
             dash: f.opt("dash")?,
-            colour: f.opt("colour")?,
+            colour,
             hidden: f.opt("hidden")?,
             faded: f.opt("faded")?,
             locked: f.opt("locked")?,

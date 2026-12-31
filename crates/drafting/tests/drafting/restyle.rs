@@ -4,7 +4,7 @@ use crate::rig::Rig;
 use crate::rig::framed::framed;
 use ludwig_book::json;
 use ludwig_book::model::{Body, Fill, Item, ItemId};
-use ludwig_book::pen::Pen;
+use ludwig_book::pen::{Outline, Pen};
 use ludwig_sketchbook::pad::Request;
 
 fn call(r: &mut Rig, row: &str, args: &str) -> Result<String, String> {
@@ -162,4 +162,17 @@ fn a_program_takes_back_its_own_changes_and_no_others() {
     r.cmd(r#"{"do":"redo"}"#);
     r.cmd(r#"{"do":"redo"}"#);
     assert_eq!(look(&r), dotted, "a person can have them again");
+}
+
+#[test]
+fn a_hatch_is_left_without_a_colour_by_call_and_a_line_is_not() {
+    let (mut r, [a, ..]) = rig();
+    made(&mut r, "rectangle", r#"{"corners":[[0,1000],[200,1200]]}"#);
+    let h = made(&mut r, "hatch", r#"{"at":[100,1100],"material":"LW-TIMBER"}"#);
+    call(&mut r, "restyle", &format!(r#"{{"items":["{h}"],"colour":"none"}}"#)).unwrap();
+    assert!(matches!(pen(&r, &h).outline, Outline::Alone(_)));
+    let why = call(&mut r, "restyle", &format!(r#"{{"items":["{a}"],"colour":"none"}}"#)).unwrap_err();
+    assert!(why.contains("only a hatch can be without a colour"), "{why}");
+    let why = call(&mut r, "layer", r#"{"layer":"Walls","colour":"none"}"#).unwrap_err();
+    assert!(why.contains("only a hatch can be without a colour"), "{why}");
 }

@@ -324,6 +324,7 @@ fn restyle(f: &Fields) -> Result<Restyle, Error> {
 impl FromJson for Tint {
     fn read(v: &Value) -> Result<Self, Error> {
         match String::read(v)?.as_str() {
+            "none" => Ok(Tint::None),
             "medium" => Ok(Tint::Medium),
             s => Colour::parse(s).map(Tint::Colour).ok_or_else(|| Error::new("a colour is \"#rrggbb\"")),
         }
