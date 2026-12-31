@@ -9,6 +9,7 @@ use crate::facts::{self, Fact};
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value, names};
 use crate::model::{Book, Part, PartPlace};
 use crate::pen::Colour;
+use crate::shine::{Kind, Shine};
 use ludwig_material::look::Look;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -25,18 +26,20 @@ pub enum Style {
 
 names!(Style { Paper: "paper", White: "white", Clear: "see-through", Lines: "lines", Element: "element" });
 
-/// A style, the fact the colours of [`Style::Element`] go by, and whether the drawn figures stand among the solids.
+/// A style, the fact the colours of [`Style::Element`] go by, the light, and whether the drawn figures stand among the solids.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Dress {
     pub style: Style,
     pub by: Fact,
+    /// Seen in a style whose solids cast a shade ([`Dress::shines`]).
+    pub light: Shine,
     /// Whether what is drawn on the views of the building is seen in its place ([`crate::figures`]).
     pub figures: bool,
 }
 
 impl Default for Dress {
     fn default() -> Self {
-        Self { style: Style::Paper, by: Fact::Role, figures: false }
+        Self { style: Style::Paper, by: Fact::Role, light: Shine::default(), figures: false }
     }
 }
 
@@ -98,6 +101,11 @@ impl Dress {
             Style::Clear => Drawn { line: 0.0, behind: 0.18, shade: false },
             Style::Lines => Drawn { line: 1.5, behind: 0.14, shade: false },
         }
+    }
+
+    /// The light that is seen: a style without shades has the soft one.
+    pub fn shines(&self) -> Shine {
+        if self.drawn().shade { self.light } else { Shine { kind: Kind::Soft, ..self.light } }
     }
 
     /// What each place of `part` is painted with, in their order; `key` is what [`Dress::key`] gave.
@@ -176,13 +184,17 @@ pub fn labels(book: &Book) -> Vec<(String, String)> {
     all
 }
 
-/// `{"style": "element", "by": "material", "figures": true}`; `by` is a fact, or else the name of a property.
+/// `{"style": "element", "by": "material", "light": "sun", "sun": [200, 45], "figures": true}`; `by` is a fact, or else the name of a
+/// property.
 impl ToJson for Dress {
     fn write(&self, out: &mut Out) {
         let mut o = out.obj();
         // Beside a style without colours of its own it is kept too, for when the elements are coloured again.
         let by = self.style == Style::Element || self.by != Fact::Role;
         o.field("style", &self.style).field_if(by, "by", &self.by.name());
+        let (light, usual) = (&self.light, Shine::default());
+        o.field_if(light.kind != usual.kind, "light", &light.kind);
+        o.field_if(light.kind == Kind::Sun || light.sun != usual.sun, "sun", &light.sun);
         o.field_if(self.figures, "figures", &self.figures);
     }
 }
@@ -191,6 +203,7 @@ impl FromJson for Dress {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
         let by = f.opt::<String>("by")?.map_or(Fact::Role, |name| Fact::named(&name));
-        Ok(Self { style: f.or("style", Style::Paper)?, by, figures: f.or("figures", false)? })
+        let (style, light) = (f.or("style", Style::Paper)?, Shine::read(&f)?);
+        Ok(Self { style, by, light, figures: f.or("figures", false)? })
     }
 }

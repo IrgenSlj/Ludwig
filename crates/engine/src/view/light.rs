@@ -1,0 +1,93 @@
+//! Where a view's light comes from, and the solids as the light sees them: what it does not see is in shadow.
+
+use super::{Parts, View, by_columns, extent};
+use ludwig_book::shine::{Kind, Shine};
+use ludwig_geometry::DVec3;
+use ludwig_math::angle::direction;
+
+/// The least that a light's way rises for a shadow to end on the ground: a little less than the lowest sun.
+const LEAST: f64 = 0.017;
+/// Room round what the light sees, as a share of it.
+const ROOM: f64 = 1.01;
+
+/// How far aside the shade of a point falls on the ground for each mm of its height: against the way to the light, east and north.
+pub(super) fn leans(light: DVec3) -> [f64; 2] {
+    [light.x / light.z, light.y / light.z]
+}
+
+impl View {
+    /// The way to the light, one long; `None` for soft light, which comes from everywhere.
+    pub fn light(&self, shine: &Shine) -> Option<DVec3> {
+        match shine.kind {
+            Kind::Soft => None,
+            Kind::Drawing => {
+                let axes = self.axes();
+                Some((axes.eye - axes.right + axes.eye.cross(axes.right)).normalize())
+            }
+            Kind::Sun => {
+                let [turn, height] = shine.sun.map(|deg| direction(deg).map_or((1.0, 0.0), |d| (d.x(), d.y())));
+                Some(DVec3::new(height.0 * turn.0, height.0 * turn.1, height.1))
+            }
+        }
+    }
+
+    /// Whether the shadows that this light throws on the ground are seen.
+    pub fn throws(&self, light: DVec3) -> bool {
+        light.z > LEAST && self.from_above()
+    }
+
+    /// How far aside a shadow falls on the ground for each mm that what throws it is lifted; none in soft light.
+    pub fn aside(&self, light: Option<DVec3>) -> [f64; 2] {
+        light.map_or([0.0; 2], leans)
+    }
+
+    /// The matrix from this view's clip space to that of the light, by columns: there across and up are the light's own, as wide as
+    /// what is seen of the solids, and the depth goes away from the light past all that may throw a shadow.
+    pub fn falls(&self, parts: &Parts, light: DVec3) -> [f32; 16] {
+        let axes = self.axes();
+        // Any two ways across the light will do; one along the ground, as an upright edge then falls along the other.
+        let across =
+            if light.x.hypot(light.y) < 1e-9 { DVec3::X } else { DVec3::new(-light.y, light.x, 0.0).normalize() };
+        let up = light.cross(across);
+        let lit = |p: DVec3| {
+            let d = p - self.middle;
+            DVec3::new(across.dot(d), up.dot(d), -light.dot(d))
+        };
+        let [mut low, mut high] = extent(parts, lit).unwrap_or([DVec3::NEG_ONE, DVec3::ONE]);
+        // Only what the screen shows need be fine: its eight corners as the light has them.
+        let half = self.size.map(|px| px / (2.0 * self.px_per_mm));
+        let ends = self.ends(parts);
+        let corner = |i: usize| {
+            let side = |bit: usize| if i >> bit & 1 == 0 { -1.0 } else { 1.0 };
+            let deep = ends[i >> 2];
+            let off = self.off(deep);
+            lit(self.middle + axes.at(DVec3::new(side(0) * half[0] * off, side(1) * half[1] * off, deep)))
+        };
+        let seen = (1..8).map(corner).fold([corner(0); 2], |[a, b], p| [a.min(p), b.max(p)]);
+        for k in 0..2 {
+            let (from, to) = (low[k].max(seen[0][k]), high[k].min(seen[1][k]));
+            if to > from {
+                (low[k], high[k]) = (from, to);
+            }
+        }
+        let (mid, half_wide) = ((low + high) / 2.0, ((high - low) / 2.0).max(DVec3::ONE) * ROOM);
+        // A row of the light's matrix is so much of each way of the model from the middle, and a last number. The view's clip space gives
+        // those ways back: across and high by its scale; how near the eye and the 1 by its depth and how far off it is.
+        let [wide, tall] = self.size.map(|px| px / (2.0 * self.px_per_mm));
+        let (deep, least) = self.deep(parts);
+        let nearer = self.away().map_or(0.0, |away| -1.0 / away);
+        // depth = deep * z + least * 1 and off = nearer * z + 1.
+        let whole = deep - least * nearer;
+        let row = |way: DVec3, add: f64, by: f64| {
+            let near = way.dot(axes.out);
+            let (z, one) = ((near - add * nearer) / whole, (add * deep - near * least) / whole);
+            [way.dot(axes.right) * wide * by, way.dot(axes.up) * tall * by, z * by, one * by]
+        };
+        by_columns([
+            row(across, -mid.x, 1.0 / half_wide.x),
+            row(up, -mid.y, 1.0 / half_wide.y),
+            row(-light, -mid.z, 1.0 / half_wide.z),
+            row(DVec3::ZERO, 1.0, 1.0),
+        ])
+    }
+}

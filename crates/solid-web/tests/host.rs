@@ -110,7 +110,7 @@ fn the_page_reads_a_part_its_measures_and_how_they_were_made() {
     let row = follow(&mut host, &book)["parts"][0].clone();
     assert_eq!((&row["refused"], &row["anew"], row.get("volume")), (&json!("path_gone"), &json!(true), None));
     assert!(row["why"].as_str().unwrap().starts_with("Frame: path opening"), "{row}");
-    assert!(host.mesh(0).is_empty() && host.mesh(7).is_empty() && host.looks().len() == 33 * 4);
+    assert!(host.mesh(0).is_empty() && host.mesh(7).is_empty() && host.looks().len() == 52 * 4);
 }
 
 #[test]
@@ -191,8 +191,8 @@ fn the_view_moves_and_the_face_under_the_pointer_is_named() {
     let looks = numbers(&host.looks());
     assert_eq!(
         looks.len(),
-        2 * 40 + 33,
-        "one for each place, the origin's mark, the picture, how the edges are, and whether the ground is seen"
+        2 * 40 + 52,
+        "one for each place, the origin's mark, the light, the picture, how the edges are, and whether the ground is seen"
     );
     assert_eq!(looks.last(), Some(&1.0));
     let pick = |host: &Host, x: f64, y: f64| -> Value {

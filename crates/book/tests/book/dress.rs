@@ -9,10 +9,11 @@ use ludwig_book::json;
 use ludwig_book::layer::{LayerDef, LayerId};
 use ludwig_book::model::{Book, PlaceId};
 use ludwig_book::pen::Colour;
+use ludwig_book::shine::{Kind, Shine};
 use ludwig_material::catalogue::Material;
 
 fn by(name: &str) -> Dress {
-    Dress { style: Style::Element, by: Fact::named(name), figures: false }
+    Dress { style: Style::Element, by: Fact::named(name), ..Dress::default() }
 }
 
 fn tones(book: &Book, part: &str, dress: &Dress) -> Vec<Tone> {
@@ -51,7 +52,7 @@ fn what_is_of_glass_is_seen_through_in_every_style() {
     def.places.about(PlaceId(1)).unwrap().material = Some(Material::Glass.into());
     commit(&mut book, &mut History::default(), vec![Edit::SetPart { id: pid("columns"), def }], st(3)).unwrap();
     for style in [Style::Paper, Style::White, Style::Clear, Style::Lines, Style::Element] {
-        let tones = tones(&book, "columns", &Dress { style, by: Fact::Material, figures: false });
+        let tones = tones(&book, "columns", &Dress { style, by: Fact::Material, ..Dress::default() });
         assert!(tones[1].cover < 0.5 && !tones[1].hides, "{style:?}");
         let through = matches!(style, Style::Clear | Style::Lines);
         assert!(tones.iter().enumerate().all(|(i, t)| i == 1 || (t.hides && (t.cover < 1.0) == through)), "{style:?}");
@@ -70,7 +71,7 @@ fn what_lies_on_a_hidden_layer_is_seen_in_no_style() {
     let edits = vec![Edit::AddLayer { id, def: hidden }, Edit::SetPart { id: pid("columns"), def }];
     commit(&mut book, &mut History::default(), edits, st(3)).unwrap();
     for style in [Style::Paper, Style::White, Style::Clear, Style::Lines, Style::Element] {
-        let tones = tones(&book, "columns", &Dress { style, by: Fact::Material, figures: false });
+        let tones = tones(&book, "columns", &Dress { style, by: Fact::Material, ..Dress::default() });
         assert!(tones.iter().enumerate().all(|(i, t)| (t.cover < 0.0) == (i == 1)), "{style:?}");
         assert!(!tones[1].hides, "{style:?}");
     }
@@ -85,7 +86,7 @@ fn what_lies_on_a_faded_layer_is_seen_thin_and_hides_no_line_behind_it() {
     let faded = LayerDef { faded: true, ..LayerDef::new(name) };
     let edits = vec![Edit::AddLayer { id, def: faded }, Edit::SetPart { id: pid("columns"), def }];
     commit(&mut book, &mut History::default(), edits, st(3)).unwrap();
-    let tones = tones(&book, "columns", &Dress { style: Style::Paper, by: Fact::Material, figures: false });
+    let tones = tones(&book, "columns", &Dress { style: Style::Paper, by: Fact::Material, ..Dress::default() });
     assert!(
         tones.iter().enumerate().all(|(i, t)| (t.cover, t.hides) == if i == 1 { (0.3, false) } else { (1.0, true) })
     );
@@ -98,11 +99,32 @@ fn a_dress_is_kept_in_few_words() {
         (by("material"), r#"{"style":"element","by":"material"}"#),
         (by("Fire rating"), r#"{"style":"element","by":"Fire rating"}"#),
         (Dress { figures: true, ..Dress::default() }, r#"{"style":"paper","figures":true}"#),
+        (lit(Kind::Drawing, [200.0, 45.0]), r#"{"style":"paper","light":"drawing"}"#),
+        (lit(Kind::Sun, [200.0, 45.0]), r#"{"style":"paper","light":"sun","sun":[200.0,45.0]}"#),
+        (lit(Kind::Soft, [90.0, 30.0]), r#"{"style":"paper","sun":[90.0,30.0]}"#),
     ] {
         assert_eq!(json::to_string(&dress), text);
         assert_eq!(json::from_str::<Dress>(text).unwrap(), dress);
     }
     assert!(json::from_str::<Dress>(r#"{"style":"velvet"}"#).is_err());
+    for low in ["[200,0]", "[200,91]", "[200]"] {
+        assert!(
+            json::from_str::<Dress>(&format!(r#"{{"style":"paper","light":"sun","sun":{low}}}"#)).is_err(),
+            "{low}"
+        );
+    }
+}
+
+fn lit(kind: Kind, sun: [f64; 2]) -> Dress {
+    Dress { light: Shine { kind, sun }, ..Dress::default() }
+}
+
+/// What casts no shade shows no light, and keeps its own for when it is dressed otherwise.
+#[test]
+fn a_style_without_shades_has_soft_light() {
+    for (style, kind) in [(Style::White, Kind::Sun), (Style::Lines, Kind::Soft), (Style::Clear, Kind::Soft)] {
+        assert_eq!(Dress { style, ..lit(Kind::Sun, [90.0, 30.0]) }.shines().kind, kind, "{style:?}");
+    }
 }
 
 /// "Front door black": on paper a part is of its own colour, and one place of another; a look that says something else by its colours,
@@ -172,7 +194,7 @@ fn resolved_flags_give_the_same_tones_as_the_layer_records() {
     commit(&mut book, &mut History::default(), edits, st(3)).unwrap();
     let part = book.part(&pid("columns")).unwrap();
     for style in [Style::Paper, Style::White, Style::Clear, Style::Lines, Style::Element] {
-        let dress = Dress { style, by: Fact::Material, figures: false };
+        let dress = Dress { style, by: Fact::Material, ..Dress::default() };
         let key = dress.key(&book);
         let got = dress.tones_with(&book, part, &key, |_, place| (place.id == PlaceId(0), place.id == PlaceId(1)));
         assert_eq!(got, dress.tones(&book, part, &key), "{style:?}");

@@ -494,14 +494,16 @@ impl Host {
     /// What to paint each place of each part with, in order, little endian: the 16 numbers to clip space by columns,
     /// then the way to the eye, then the 16 numbers to the ground under it, then its tone: red, green, blue and how much there
     /// is of it, less than none where a hidden layer hides it, and 1 where it hides the edges behind it, else 0; all `f32`. After them all the origin's mark, four
-    /// line ends of three numbers, the 16 numbers from the model to clip space, how wide and high the picture in the middle is in px, how wide the edges are and how strong those behind a face, and 1 where the shade on
-    /// the ground is seen, else 0.
+    /// line ends of three numbers, the 16 numbers from the model to clip space, those from there to the light's ([`View::falls`]), how far aside a shade
+    /// falls for each mm of height, 1 where there is a light, else 0, how wide and high the picture in the middle is in px, how wide the edges are and
+    /// how strong those behind a face, and 1 where the shade on the ground is seen, else 0.
     pub fn looks(&self) -> Vec<u8> {
         let Sight { view, dress, tones, .. } = &self.views[self.at];
-        let looks = view.looks(self.shown());
+        let light = view.light(&dress.shines());
+        let looks = view.looks_in(self.shown(), light);
         let (all, drawn) = (looks.iter().flatten().zip(tones.iter().flatten()), dress.drawn());
         let one = |yes: bool| f32::from(u8::from(yes));
-        let mut numbers: Vec<f32> = Vec::with_capacity(all.size_hint().0 * 40 + 33);
+        let mut numbers: Vec<f32> = Vec::with_capacity(all.size_hint().0 * 40 + 52);
         for (look, tone) in all {
             numbers.extend(look.clip.iter().chain(&look.eye).chain(&look.foot));
             let part = |shift: u32| (tone.colour.0 >> shift & 0xff) as f32 / 255.0;
@@ -509,8 +511,12 @@ impl Host {
         }
         numbers.extend(view.cross(self.shown()).iter().flatten());
         numbers.extend(view.model(self.shown()));
+        numbers.extend(light.map_or([0.0; 16], |light| view.falls(self.shown(), light)));
+        numbers.extend(view.aside(light).map(|n| n as f32));
+        numbers.push(one(light.is_some()));
         numbers.extend(view.picture().map(|px| px as f32));
-        numbers.extend([drawn.line, drawn.behind, one(drawn.shade && view.from_above())]);
+        let ground = light.map_or(view.from_above(), |light| view.throws(light));
+        numbers.extend([drawn.line, drawn.behind, one(drawn.shade && ground)]);
         numbers.iter().flat_map(|x| x.to_le_bytes()).collect()
     }
 

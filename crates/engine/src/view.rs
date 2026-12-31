@@ -13,6 +13,9 @@
 //! with a shifted lens. Along the picture's `up` a point shows by its height and by how far it lies before the picture
 //! ([`Axes::rise`]), and it is as far off as it lies before the picture ([`Axes::front`]).
 
+mod light;
+
+use self::light::leans;
 use ludwig_book::eye::{LENS, LENSES, STEEPEST, Stand};
 use ludwig_book::frame::Frame;
 use ludwig_book::model::{PartId, PlaceId};
@@ -39,6 +42,8 @@ pub const EYE_LEVEL: f64 = 1600.0;
 const FILM: f64 = 24.0;
 /// In perspective nothing nearer the eye than this share of its way to the middle is painted or picked.
 const NEAR: f64 = 0.01;
+/// What a mm of height counts in the depth of a shade on the ground.
+const UP: f64 = 1e-6;
 
 /// On a walk, how far before the eye the middle of the view is, mm.
 const AHEAD: f64 = 3000.0;
@@ -133,7 +138,8 @@ pub struct Look {
     /// The way to the eye in the part's own coordinates: a face looks at us by its normal's share of it. In perspective
     /// it is the way from the middle, so a plane has one tone all over, as in a parallel view.
     pub eye: [f32; 3],
-    /// As `clip`, for the point of the ground (height 0) straight under each point: where the part's shade falls.
+    /// As `clip`, for the point of the ground (height 0) that each point's shade falls on: straight under it, or along the light. Its depth
+    /// is then the point's height, [`UP`] for each mm: what is below the ground throws no shadow on it.
     pub foot: [f32; 16],
 }
 
@@ -541,20 +547,32 @@ impl View {
 
     /// For each part, in order, what to paint each of its places with; none for a part with no solid.
     pub fn looks(&self, parts: &Parts) -> Vec<Vec<Look>> {
+        self.looks_in(parts, None)
+    }
+
+    /// The same where light comes from that way ([`View::light`]), and shades fall along it.
+    pub fn looks_in(&self, parts: &Parts, light: Option<DVec3>) -> Vec<Vec<Look>> {
         let (eye, rows) = (self.axes().eye, self.rows(parts));
-        let ground = DVec3::new(1.0, 1.0, 0.0);
+        let [east, north] = light.map_or([0.0; 2], leans);
         let look = |place: &Placement| {
             let basis = place.basis();
-            // Each height of the model taken so many times.
-            let clip = |keep: DVec3| -> [f32; 16] {
-                let off = place.origin() * keep - self.middle;
-                by_columns(rows.map(|(axis, k, add)| {
-                    let own = basis.transpose() * (axis * keep) * k;
-                    [own.x, own.y, own.z, axis.dot(off) * k + add]
-                }))
+            let at = place.origin();
+            let row = |axis: DVec3, k: f64, off: f64| {
+                let own = basis.transpose() * axis * k;
+                [own.x, own.y, own.z, off]
             };
+            let clip = rows.map(|(axis, k, add)| row(axis, k, axis.dot(at - self.middle) * k + add));
+            // A height counts by how far its shade falls aside.
+            let fallen = DVec3::new(at.x - at.z * east, at.y - at.z * north, 0.0) - self.middle;
+            let mut foot = rows.map(|(axis, k, add)| {
+                let on = DVec3::new(axis.x, axis.y, -axis.x * east - axis.y * north);
+                row(on, k, axis.dot(fallen) * k + add)
+            });
+            if light.is_some() {
+                foot[2] = row(DVec3::Z, UP, at.z * UP);
+            }
             let eye = basis.transpose() * eye;
-            Look { clip: clip(DVec3::ONE), eye: [eye.x as f32, eye.y as f32, eye.z as f32], foot: clip(ground) }
+            Look { clip: by_columns(clip), eye: [eye.x as f32, eye.y as f32, eye.z as f32], foot: by_columns(foot) }
         };
         let of = |placed: &Placed| placed.places.iter().map(|s| look(&s.at)).collect();
         parts.iter().map(|(_, made)| made.as_ref().map(of).unwrap_or_default()).collect()
@@ -582,13 +600,18 @@ impl View {
     /// than the middle, and so much at the middle. It runs from −1 at the solids' nearest corner to 1 at the farthest,
     /// both a little inside. In perspective it begins no nearer the eye than [`NEAR`].
     fn deep(&self, parts: &Parts) -> (f64, f64) {
+        let [near, far] = self.ends(parts);
+        let deep = (self.off(far) + self.off(near)) / (far - near);
+        (deep, -self.off(near) - deep * near)
+    }
+
+    /// How much nearer the eye than the middle the depth begins and ends.
+    fn ends(&self, parts: &Parts) -> [f64; 2] {
         let front = self.axes().front;
         let depth = extent(parts, |p| DVec3::splat(front.dot(p - self.middle)));
         let (near, far) = depth.map_or((1.0, -1.0), |[low, high]| (high.x + 1.0, low.x - 1.0));
         let near = self.away().map_or(near, |away| near.min(away * (1.0 - NEAR)));
-        let far = far.min(near - 1.0);
-        let deep = (self.off(far) + self.off(near)) / (far - near);
-        (deep, -self.off(near) - deep * near)
+        [near, far.min(near - 1.0)]
     }
 
     /// The mark at 0,0,0 (M2): the ends of two lines on the ground, along x and along y, in clip space. It is as

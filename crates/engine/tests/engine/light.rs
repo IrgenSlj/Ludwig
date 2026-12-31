@@ -1,0 +1,108 @@
+//! The light of a view (V291, V314): which way it comes, where a shadow ends on the ground, and what the light sees.
+
+use crate::linked::{Rig, frame, pid};
+use ludwig_book::edit::Edit;
+use ludwig_book::frame::Frame;
+use ludwig_book::model::Definition;
+use ludwig_book::shine::{Kind, Shine};
+use ludwig_book::{Point3, Vec3};
+use ludwig_engine::view::{From, View};
+use ludwig_geometry::DVec3;
+
+const SIZE: [f64; 2] = [800.0, 600.0];
+
+fn sun(turn: f64, height: f64) -> Shine {
+    Shine { kind: Kind::Sun, sun: [turn, height] }
+}
+
+/// The frames, one of them upright as a post, and a view from one of the places.
+fn standing(at: From) -> (Rig, View) {
+    let mut r = Rig::new();
+    let (u, v) = (Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 0.0, 1.0));
+    let post = Frame::Plane { origin: Point3::new(300.0, 40.0, 0.0), u, v };
+    let def = Definition { places: vec![Frame::plan(Default::default()), post].into(), ..frame() };
+    r.edit(vec![Edit::SetPart { id: pid("frame"), def }]);
+    let mut view = View::new(SIZE[0], SIZE[1]);
+    view.stand(at, r.solids.parts());
+    (r, view)
+}
+
+fn times(m: &[f32; 16], v: [f64; 4]) -> [f64; 4] {
+    std::array::from_fn(|row| (0..4).map(|c| f64::from(m[c * 4 + row]) * v[c]).sum())
+}
+
+fn on_screen([x, y, _, w]: [f64; 4]) -> [f64; 2] {
+    [(x / w + 1.0) / 2.0 * SIZE[0], (1.0 - y / w) / 2.0 * SIZE[1]]
+}
+
+/// A post of height h throws a shadow h / tan(height of the sun) long, away from it.
+#[test]
+fn a_posts_shadow_is_as_long_as_the_formula_says() {
+    for at in [From::Axonometric, From::Perspective, From::Top] {
+        let (r, view) = standing(at);
+        let place = r.solids.parts()[0].1.as_ref().unwrap().places[1].at;
+        for (height, tan) in [(20.0, 0.363_970_234_266), (45.0, 1.0), (70.0, 2.747_477_419_455)] {
+            for (turn, [x, y]) in [(200.0, [-0.939_692_620_786, -0.342_020_143_326]), (90.0, [0.0, 1.0])] {
+                let light = view.light(&sun(turn, height)).unwrap();
+                assert!(view.throws(light));
+                let look = view.looks_in(r.solids.parts(), Some(light))[0][1];
+                // The top of the post, 1450 up.
+                let own = [110.0, 1450.0, 90.0];
+                let top = place.transform_point(DVec3::from_array(own));
+                assert!((top.z - 1450.0).abs() < 1e-9);
+                let long = 1450.0 / tan;
+                let end = view.screen(DVec3::new(top.x - x * long, top.y - y * long, 0.0));
+                let foot = times(&look.foot, [own[0], own[1], own[2], 1.0]);
+                let shown = on_screen(foot);
+                assert!((0..2).all(|k| (shown[k] - end[k]).abs() < 1e-2), "{turn} {height} {shown:?} {end:?}");
+                assert!((foot[2] - 1450.0 * 1e-6).abs() < 1e-9, "its height, for what is below the ground");
+            }
+        }
+    }
+}
+
+/// Points on one line towards the light are one point to it, the nearer one before the other: in a parallel view and in perspective.
+#[test]
+fn the_light_sees_what_lies_nearest_to_it() {
+    for at in [From::Axonometric, From::Perspective, From::EyeLevel, From::Top] {
+        let (r, mut view) = standing(at);
+        for close in [1.0, 6.0] {
+            view.zoom([400.0, 300.0], close);
+            let parts = r.solids.parts();
+            for shine in
+                [sun(200.0, 45.0), sun(10.0, 90.0), sun(75.0, 1.0), Shine { kind: Kind::Drawing, ..sun(0.0, 1.0) }]
+            {
+                let light = view.light(&shine).unwrap();
+                assert!((light.length() - 1.0).abs() < 1e-9);
+                let (model, falls) = (view.model(parts), view.falls(parts, light));
+                let lit = |p: DVec3| {
+                    let [x, y, z, w] = times(&falls, times(&model, [p.x, p.y, p.z, 1.0]));
+                    assert!((w - 1.0).abs() < 1e-3, "{at:?} {shine:?} {w}");
+                    [x, y, z]
+                };
+                for p in [DVec3::new(10.0, 20.0, 0.0), DVec3::new(900.0, 700.0, 90.0), DVec3::new(350.0, 40.0, 1400.0)]
+                {
+                    let (a, b) = (lit(p), lit(p + light * 400.0));
+                    assert!((0..2).all(|k| (a[k] - b[k]).abs() < 4e-3), "{at:?} {shine:?} {a:?} {b:?}");
+                    assert!(b[2] < a[2] - 0.01 && a[2].abs() < 1.0, "{at:?} {shine:?} {a:?} {b:?}");
+                }
+            }
+        }
+    }
+}
+
+/// As a draughtsman has it: from the upper left, at 45° in a plan and in an elevation alike.
+#[test]
+fn a_drawings_light_comes_over_the_left_shoulder() {
+    let drawing = Shine { kind: Kind::Drawing, ..Shine::default() };
+    for at in [From::Top, From::Front] {
+        let (_, view) = standing(at);
+        let light = view.light(&drawing).unwrap();
+        let (from, to) = (view.screen(light * 100.0), view.screen(DVec3::ZERO));
+        let [aside, down] = [to[0] - from[0], to[1] - from[1]];
+        assert!(aside > 0.0 && (aside - down).abs() < 1e-6 * aside, "{at:?} {aside} {down}");
+        assert!(light.z > 0.5, "from above");
+    }
+    let (_, view) = standing(From::Axonometric);
+    assert_eq!(view.light(&Shine::default()), None);
+}

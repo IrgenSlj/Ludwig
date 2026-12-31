@@ -10,6 +10,7 @@ mod finish;
 mod floor_plans;
 mod hatched;
 mod joined;
+mod light;
 mod linked;
 mod lofted;
 mod piped;
