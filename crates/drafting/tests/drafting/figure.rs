@@ -17,7 +17,7 @@ fn a_program_makes_the_figure_a_hand_makes() {
         layer: None,
     };
     let proposal = call.pad.propose(ask("Frame")).unwrap();
-    assert_eq!(proposal.summary("new_figure", "sheet-1"), "new_figure on sheet-1: makes the figure Frame; no checks.");
+    assert_eq!(proposal.summary("new_figure", "sheet-1"), "new_figure on sheet-1: makes the drawing Frame; no checks.");
     let id = proposal.id.clone();
     assert_eq!(call.pad.book().sheets.len(), before, "a proposal changes nothing");
     call.pad.commit_proposal(call.pad.revision(), &id).unwrap();

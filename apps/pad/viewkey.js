@@ -10,7 +10,7 @@ import { DISPLAY } from './screen.js';
 import { PLACES, SHAPES, drawings, flat, inSpace, standing } from './setup.js';
 import { ViewSets, picture } from './viewsets.js';
 
-const KINDS = [['plan', 'Plans'], ['section', 'Sections'], ['elevation', 'Elevations'], [undefined, 'Sheets']];
+const KINDS = [['plan', 'Plans'], ['section', 'Sections'], ['elevation', 'Elevations'], [undefined, 'Other']];
 const PERSPECTIVE = 4;
 const TITLES = { 3: 'From the front left and above, with parallel lines', 4: 'From the front left and above, as a camera sees it' };
 /** What the solids look like in 3D, by `dress::Style`. */
@@ -294,8 +294,8 @@ export class ViewKeys {
 
   figures(cls) {
     const { figures, ...dress } = this.dress;
-    return key('Figures', () => this.wear({ style: 'paper', ...dress, figures: !figures }), {
-      class: cls, 'aria-pressed': String(!!figures), 'aria-label': 'Show drawn figures', title: 'What is drawn on the plans, sections and elevations, in its place',
+    return key('Drawings', () => this.wear({ style: 'paper', ...dress, figures: !figures }), {
+      class: cls, 'aria-pressed': String(!!figures), 'aria-label': 'Show the drawings', title: 'What is drawn on the plans, sections and elevations, in its place',
     });
   }
 

@@ -304,5 +304,5 @@ fn the_command_line_issues_the_pages_named_once_and_in_order() {
     assert!(run(&[&section, &plan, &plan]).stdout == all.stdout, "the order of the book, each page once");
     assert!(receipt(&run(&[&section]).stdout).contains(r#""file":"01-Section.pdf""#));
     let none = run(&["nowhere"]);
-    assert!(!none.status.success() && String::from_utf8_lossy(&none.stderr).contains("no page"));
+    assert!(!none.status.success() && String::from_utf8_lossy(&none.stderr).contains("no paper"));
 }

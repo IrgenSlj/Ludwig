@@ -563,7 +563,7 @@ fn an_answer_leaves_out_what_is_as_usual() {
     let mut t = table().in_one();
     let page = call(&mut t, &mut doc, "inspect", json!({"what": "sheets"}));
     let first = page["sheet"].clone();
-    assert_eq!(page["record"]["rows"], json!([{"anchor": {"on": "page"}, "id": first, "name": "Sheet 1"}]));
+    assert_eq!(page["record"]["rows"], json!([{"anchor": {"on": "page"}, "id": first, "name": "Paper 1"}]));
     let steps = json!([
         {"row": "rectangle", "sheet": "step:0", "args": {"corners": [[0, 0], [300, 200]]}},
         {"row": "extrude", "sheet": "step:0", "args": {"outline": "step:1", "depth": 20}},

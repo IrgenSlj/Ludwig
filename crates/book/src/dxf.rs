@@ -164,7 +164,7 @@ pub fn dxf(book: &Book, sheet: &Sheet) -> Result<Dxf, Unwritten> {
     if let print @ Some(_) = book.print_on(&sheet.id()) {
         for item in shown(book, sheet) {
             if Derived::on(book, print, item).parts != Derived::of(book, item).parts {
-                draw.lose(item, "the colours of the page's print look: the file has those drawn");
+                draw.lose(item, "the colours of the paper's print look: the file has those drawn");
             }
         }
     }

@@ -477,9 +477,9 @@ fn a_space_goes_on_with_a_name_of_two_words_and_ends_a_whole_one() {
         assert_eq!(r.pad.chrome().line.goes_on, goes_on, "{text:?}");
     }
     let sheets = r.pad.chrome().sheets.len();
-    typed(&mut r, "new figure");
+    typed(&mut r, "new drawing");
     assert_eq!(r.pad.chrome().sheets.len(), sheets + 1);
-    assert!(answer(&r).starts_with("New figure"), "{}", answer(&r));
+    assert!(answer(&r).starts_with("New drawing"), "{}", answer(&r));
 }
 
 /// A first word that is a command itself has run by the space: the second one makes it the longer one.

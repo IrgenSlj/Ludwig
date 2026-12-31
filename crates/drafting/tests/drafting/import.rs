@@ -43,7 +43,7 @@ fn a_file_becomes_a_figure_at_true_size_in_one_undo() {
     let p = r.pad.propose(ask(&file("9 $INSUNITS 70 6 ", WALL), "Site", None)).unwrap();
     assert_eq!(
         p.summary("import_dxf", "sheet-1"),
-        "import_dxf on sheet-1: makes the figure Site with 2 items, makes 2 layers: walls, notes; 3000 by 0 mm, as \
+        "import_dxf on sheet-1: makes the drawing Site with 2 items, makes 2 layers: walls, notes; 3000 by 0 mm, as \
          the file says 1 of its units is 1000 mm; not read: WIPEOUT (2); the file states no line weight for some; by \
          colour: medium 0.25 mm (1); no checks."
     );
@@ -156,7 +156,9 @@ fn a_big_file_makes_a_short_proposal() {
         .collect();
     let start = std::time::Instant::now();
     let p = r.pad.propose(ask(&file("9 $INSUNITS 70 4 ", &all), "Site", None)).unwrap();
-    assert!(p.summary("import_dxf", "sheet-1").contains("makes the figure Site with 20000 items, makes the layer a; "));
+    assert!(
+        p.summary("import_dxf", "sheet-1").contains("makes the drawing Site with 20000 items, makes the layer a; ")
+    );
     assert!(p.notes[1].ends_with("and 280 more kinds"), "{:?}", p.notes);
     let out = json::to_string(p);
     assert!(out.len() < 4096, "{}", out.len());
@@ -309,7 +311,7 @@ fn a_file_s_blocks_come_in_as_blocks() {
     let before = r.pad.book().clone();
     let p = r.pad.propose(ask(&lines(text), "Leaf", None)).unwrap();
     let said = p.summary("import_dxf", "sheet-1");
-    assert!(said.contains("makes the figure Leaf with 2 items") && said.contains("drawn once"), "{said}");
+    assert!(said.contains("makes the drawing Leaf with 2 items") && said.contains("drawn once"), "{said}");
     assert!(json::to_string(p).contains(r#""figures":[{"id":"#));
     commit(&mut r);
     let book = r.pad.book();

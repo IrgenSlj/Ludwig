@@ -40,7 +40,9 @@ How the Pad's tools, instruments and keys behave in the hand. The index is [DECI
     choose the list, the chosen one with an outline as a key has it.
   - A mode only decides which list shows first: Sketch the sketches, 2D the drawings, 3D the layers. What a person chose stays for that mode.
   - A sketch keeps all its settings in its row, as it had on the pad, and the share of a screen stands with them. A drawing's row is its name,
-    eye, lock and Edit; its opacity and its place in the stack are under Edit. Pages and blocks are listed under the drawings.
+    eye, lock and Edit; its opacity and its place in the stack are under Edit. Blocks, and what is on paper, are listed under the drawings.
+  - **The words** (V268, ON2, 2026-12-31): a person reads project, drawing, sketch and paper. "Page" and "Sheet 1" are gone; a new paper is
+    "Paper 1". The file and the agents' fields keep `sheet` and `figure`, as renaming them would break kept books and calls for no gain.
   - The grid is a row among the layers, for its lines lie on one. The row opens the grid's window beside this one.
   - A drawing that is pressed comes to the view, from 3D as well.
 - **Why:** the owner's direction, and the corner: with four keys at the foot the switch of the modes stands at the same place in every mode, down to

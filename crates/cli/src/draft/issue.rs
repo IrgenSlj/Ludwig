@@ -16,7 +16,7 @@ pub fn run(args: &[String]) -> Done {
     let book = super::read(path)?;
     let mut set = issue::pages(&book);
     if let Some(id) = pages.iter().find(|id| !set.iter().any(|page| page.0 == ***id)) {
-        return Err(Fail::refused("no_page", format!("no page {id:?} to issue")));
+        return Err(Fail::refused("no_page", format!("no paper {id:?} to issue")));
     }
     set.retain(|page| pages.is_empty() || pages.iter().any(|id| **id == page.0));
     let mut solids = ludwig_engine::solids::Solids::new(Box::new(ludwig_kernel::SolidKernel::default()));

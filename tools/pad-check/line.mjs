@@ -348,7 +348,7 @@ try {
   await on(tab, () => window.pad.send({ do: 'mode', mode: 'design' }));
   await type('newsheet ');
   const named = () => { const c = window.pad.pad.chrome(); return c.sheets.find((s) => s.id === c.sheet).name; };
-  await until(tab, named, (s) => /^Sheet \d+$/.test(s), 'line: New sheet makes a page');
+  await until(tab, named, (s) => /^Paper \d+$/.test(s), 'line: New paper makes one');
   await on(tab, () => window.pad.send({ do: 'undo' }));
 
   // It is there at the next visit; closed, one key acts at once again.

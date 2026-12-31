@@ -111,7 +111,7 @@ export class SheetSettings {
           ? { text: 'Make drawing', icon: 'paper', title: 'Turn this sketch into a drawing: it hides what lies below', run: () => look({ kind: 'paper' }) }
           : { text: 'Make sketch', icon: 'trace', title: 'Turn this drawing into a sketch: what lies below shows through', run: () => look({ kind: 'trace' }) },
         ...(trace ? [] : this.steps(sh)),
-        { text: 'Edit paper', title: hand ?? 'Drag a corner, an edge, or the sheet', disabled: hand !== null, run: () => this.edit(sh) },
+        { text: 'Edit paper', title: hand ?? 'Drag a corner, an edge, or the paper', disabled: hand !== null, run: () => this.edit(sh) },
         { text: 'Remove', icon: 'remove', danger: true, disabled: top === 0, title: 'The solids made on it stay', run: () => this.send({ do: 'delete_sheet', sheet: sh.id }) },
       ]),
     ];
@@ -174,7 +174,7 @@ export class SheetSettings {
       ...layers.filter((l) => !own.but.some((b) => b.layer === l.id)).map((l) => [`layer ${l.id}`, l.name]),
       ...this.state.layers.kinds.filter((k) => !own.but.some((b) => b.kind === k)).map((k) => [`kind ${k}`, `Every ${k}`]),
     ];
-    const add = keys('', [{ value: null, text: 'Touch a thing', title: 'Then touch something on the page, to say how its layer prints' }], () => this.touch(sh));
+    const add = keys('', [{ value: null, text: 'Touch a thing', title: 'Then touch something on the paper, to say how its layer prints' }], () => this.touch(sh));
     add.append(choose('Another line', [['', 'Another line'], ...free], '', (v) => {
       const at = v.indexOf(' ');
       set({ but: [{ [v.slice(0, at)]: v.slice(at + 1), colour: 'drawn' }] });
@@ -238,7 +238,7 @@ export class SheetSettings {
 
   /** Every drawing of the building on the page, or its own views in order again. */
   views(sh) {
-    const title = 'All views of this page, or every section, elevation and floor plan, at the largest scale that fits';
+    const title = 'All views on this paper, or every section, elevation and floor plan, at the largest scale that fits';
     return keys('Views', [{ text: 'Lay out', title }], () => this.send({ do: 'row', id: 'lay_out', sheet: sh.id, args: {} }));
   }
 
@@ -258,7 +258,7 @@ export class SheetSettings {
         words[name] = text;
         send(words);
       });
-    return [...rows, ...WORDS.map(word), note('The drawing\'s title is the sheet\'s name. The scale and the paper are the sheet\'s own.')];
+    return [...rows, ...WORDS.map(word), note('The drawing\'s title is its name. The scale and the paper are its own.')];
   }
 
   /** Edit paper on this sheet: it becomes the one drawn on, and the windows make way. */

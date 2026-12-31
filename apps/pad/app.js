@@ -500,7 +500,7 @@ async function main() {
   const answer = (question) => {
     const asked = JSON.parse(question);
     // What lies where in the window is this page's to say.
-    if (asked.ask === 'views') return JSON.stringify(windows?.asked(asked) ?? { refused: { code: 'no_view', message: 'the pad shows one sheet at a time' } });
+    if (asked.ask === 'views') return JSON.stringify(windows?.asked(asked) ?? { refused: { code: 'no_view', message: 'one drawing shows at a time' } });
     const { text, bits } = pad.answer(question);
     fx(bits);
     // What holds for the project stands beside its book, which the pad does not read.

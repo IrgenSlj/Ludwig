@@ -186,7 +186,7 @@ try {
     const { pad, send } = window.pad;
     const call = (id, args) => pad.commit(pad.call({ id, args }));
     const plan = pad.chrome().sheet;
-    send({ do: 'new_sheet', kind: 'paper', name: 'Sheet 1' });
+    send({ do: 'new_sheet', kind: 'paper', name: 'Paper 1' });
     call('place_view', { figure: plan, scale: 50, middle: [200, 150] });
     send({ do: 'pick', tool: 'select' });
   });

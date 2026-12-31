@@ -269,7 +269,7 @@ export class Agent {
     // It may be on a sheet that is not open: the person can go there to look, which is no yes.
     if (open.on !== sheet) {
       const go = () => (open.on === ai.away ? this.along() : this.send({ do: 'select', sheet: open.on }));
-      row.append(h('button', { type: 'button', class: 'there does', onclick: go }, word('Go to its sheet')));
+      row.append(h('button', { type: 'button', class: 'there does', onclick: go }, word('Go to its drawing')));
     }
     this.box.replaceChildren(said, row);
     this.question.append(h('span', { class: 'f-about', title: open.summary }, `${esc([what.split(' on ')[0], /\S+ × \S+ mm/.exec(more)?.[0]].filter(Boolean).join(' '))}?`), ...this.answers(open));

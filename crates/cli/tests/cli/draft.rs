@@ -347,7 +347,7 @@ fn the_cli_reads_a_dxf_file_into_a_saved_book() {
     let made = run(&["import", &book, &file], "");
     let said = String::from_utf8(made.stderr).unwrap();
     assert!(made.status.success(), "{said}");
-    assert!(said.contains("makes the figure Site plan with "), "{said}");
+    assert!(said.contains("makes the drawing Site plan with "), "{said}");
     let id = String::from_utf8(made.stdout).unwrap().trim().to_owned();
     let again = run(&["dxf", &book, &id], "");
     assert!(again.status.success());
@@ -361,7 +361,7 @@ fn the_cli_reads_a_dxf_file_into_a_saved_book() {
     assert_eq!(curves(&again), curves(golden));
 
     let named = run(&["import", &book, &bare, "--unit", "m", "--name", "Big"], "");
-    assert!(String::from_utf8(named.stderr).unwrap().contains("makes the figure Big with "));
+    assert!(String::from_utf8(named.stderr).unwrap().contains("makes the drawing Big with "));
 
     // A weight the file leaves open is asked for by colour, and answered the same way.
     std::fs::write(&bare, "0 SECTION 2 ENTITIES 0 LINE 62 1 10 0 20 0 11 9 21 0 0 ENDSEC 0 EOF".replace(' ', "\n"))

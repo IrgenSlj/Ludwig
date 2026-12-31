@@ -153,15 +153,15 @@ pub static BOUNDARY: C = op("boundary", "Boundary", F::Sketch, T::Draw, "BO")
     .keys(&[Key::canvas("n")])
     .words("region room contour outline trace");
 /// Makes a figure: a sheet drawn in model mm, on the plan. By hand it is a key of the sheets.
-pub static NEW_FIGURE: C = C::new("new_figure", "New figure", F::Sheet, T::Make, L::Instant)
+pub static NEW_FIGURE: C = C::new("new_figure", "New drawing", F::Sheet, T::Make, L::Instant)
     .alias("NF")
     .needs(Needs::WRITE)
-    .words("drawing model sheet plan new start");
+    .words("figure model sheet plan new start");
 /// Makes a page: paper with a size, to issue drawings on. By hand it is a key of the sheets too.
-pub static NEW_SHEET: C = C::new("new_sheet", "New sheet", F::Sheet, T::Make, L::Instant)
+pub static NEW_SHEET: C = C::new("new_sheet", "New paper", F::Sheet, T::Make, L::Instant)
     .alias("NS")
     .needs(Needs::WRITE)
-    .words("page paper layout new start sketch trace tracing overlay");
+    .words("page sheet layout new start sketch trace tracing overlay");
 /// Makes a figure of a DXF file's model, at true size. By hand the file is opened as a book is, or dropped on the page.
 pub static IMPORT_DXF: C = C::new("import_dxf", "Import DXF", F::Sheet, T::Make, L::Instant)
     .alias("DXFIN")
@@ -173,8 +173,8 @@ pub static TITLE_BLOCK: C = C::new("title_block", "Title block", F::Sheet, T::Ma
     .needs(Needs::WRITE)
     .words("stamp name project number revision cartouche");
 /// Hides, locks, moves or deletes a sheet. By hand it is in the list of sheets.
-pub static SHEET: C =
-    C::new("sheet", "Sheet", F::Sheet, T::Change, L::Instant).words("page hide show lock order stack delete remove");
+pub static SHEET: C = C::new("sheet", "Drawing settings", F::Sheet, T::Change, L::Instant)
+    .words("page hide show lock order stack delete remove");
 /// Says how a page prints: in black, in grey or as drawn, but for the layers and kinds named. By hand it is in the
 /// sheet's settings.
 pub static PRINT_LOOK: C = C::new("print_look", "Print look", F::Sheet, T::Make, L::Instant)

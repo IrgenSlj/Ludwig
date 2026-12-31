@@ -106,17 +106,17 @@ try {
 
   // On a page at 1:10 the cut is 145 mm wide.
   const id = await on(tab, () => window.pad.pad.chrome().sheets.find((s) => s.name === 'Section 1').id);
-  await on(tab, send, { do: 'new_sheet', kind: 'paper', name: 'Sheet 1' });
+  await on(tab, send, { do: 'new_sheet', kind: 'paper', name: 'Paper 1' });
   // It starts at 0, 0, all of it is in sight, and the list of views has it.
   const page = await on(tab, () => {
-    const { rect } = JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Sheet 1').head;
+    const { rect } = JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Paper 1').head;
     const [a, b, c, d, e, f] = window.pad.pad.view();
     const px = [[rect[0], rect[1]], [rect[2], rect[3]]].map(([x, y]) => [a * x + c * y + e, b * x + d * y + f]);
     return { rect, whole: px.every(([x, y]) => x >= 0 && y >= 0 && x <= innerWidth && y <= innerHeight) };
   });
   check(page.rect.join() === '0,0,420,297' && page.whole, `section: a new sheet starts at 0, 0 and is shown whole: ${JSON.stringify(page)}`);
   await on(tab, () => document.querySelector('#views').classList.contains('on') || document.querySelector('.view-key').click());
-  await until(tab, listed, (v) => v.endsWith('Sheets 1*, Sheet 1*'), 'the sheet stands in the list of views');
+  await until(tab, listed, (v) => v.endsWith('Other 1*, Paper 1*'), 'the sheet stands in the list of views');
   await on(tab, () => document.querySelector('.view-key').click());
   const middle = [210, 148.5];
   await on(tab, call, 'place_view', { figure: id, scale: 10, middle });
@@ -144,15 +144,15 @@ try {
   check(ms < 8, `section: a change and its cut take ${ms.toFixed(2)} ms`);
 
   // The key in the sheet's settings lays the page's view out: 1:5 is the largest scale at which it fits.
-  await on(tab, send, { do: 'select', sheet: await on(tab, () => window.pad.pad.chrome().sheets.find((s) => s.name === 'Sheet 1').id) });
+  await on(tab, send, { do: 'select', sheet: await on(tab, () => window.pad.pad.chrome().sheets.find((s) => s.name === 'Paper 1').id) });
   await on(tab, () => document.querySelector('#layers.on') || document.querySelector('#layers-key').click());
   const inHand = () => document.querySelector('.sheet:not(.layer).on')?.textContent ?? '';
-  await until(tab, inHand, (t) => t.includes('Sheet 1'), 'section: the sheet is listed');
+  await until(tab, inHand, (t) => t.includes('Paper 1'), 'section: the sheet is listed');
   await on(tab, () => document.querySelector('.sheet:not(.layer).on .edit').click());
   const layOut = () => [...document.querySelectorAll('#sheet-settings [aria-label=Views] button')].map((b) => b.textContent).join();
   await until(tab, layOut, (t) => t === 'Lay out', 'section: its settings have the key');
   await on(tab, () => document.querySelector('#sheet-settings [aria-label=Views] button').click());
-  const scales = () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Sheet 1').items
+  const scales = () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Paper 1').items
     .filter((i) => i.body.kind === 'view' && !i.meta.deleted).map((i) => i.body.scale).join();
   await until(tab, scales, (s) => s === '5', 'section: laid out, its view is at 1:5');
   if (process.env.SHOT4) (await import('node:fs')).writeFileSync(process.env.SHOT4, Buffer.from(await tab.shot(), 'base64'));

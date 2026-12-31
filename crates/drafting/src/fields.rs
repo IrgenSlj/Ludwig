@@ -34,11 +34,11 @@ pub(crate) const OTHERS: Field = (
 );
 pub(crate) const SCALE: Field = (
     "scale",
-    r#"{"anyOf":[{"type":"number","exclusiveMinimum":0},{"type":"null"}],"description":"N in 1:N, or null for a page without a model scale.","for":{"lay_out":"Omit it: the largest standard scale at which all views fit."}}"#,
+    r#"{"anyOf":[{"type":"number","exclusiveMinimum":0},{"type":"null"}],"description":"N in 1:N, or null for paper without a model scale.","for":{"lay_out":"Omit it: the largest standard scale at which all views fit."}}"#,
 );
 pub(crate) const VIEW: Field = (
     "view",
-    r#"{"type":"string","minLength":1,"description":"The id of a placed view on this sheet.","for":{"move_edge leader level_mark":"Curves and points are then those of the figure it shows, in model mm.","dimension":"Curves and points (a, b, c) are then those of the figure it shows, in model mm; its line stays on the page.","layer":"Change only whether this view shows it."}}"#,
+    r#"{"type":"string","minLength":1,"description":"The id of a placed view on this sheet.","for":{"move_edge leader level_mark":"Curves and points are then those of the figure it shows, in model mm.","dimension":"Curves and points (a, b, c) are then those of the figure it shows, in model mm; its line stays on the paper.","layer":"Change only whether this view shows it."}}"#,
 );
 pub(crate) const MIDDLE: Field = (
     "middle",
@@ -90,7 +90,7 @@ pub(crate) const NUMBER: Field = (
 );
 pub(crate) const REMOVE: Field = (
     "remove",
-    r#"{"type":"boolean","for":{"title_block":"Take it off this page.","sheet":"Delete it.","layer":"Remove it; its items stay as they look.","print_look":"Remove it, once no page prints in it.","view":"Remove the kept view.","material":"Remove it, once nothing is of it.","named_value block_type":"Remove it, once no copy uses it.","union subtract intersect":"Have the part made with those others no more.","part_list":"Take the list of that role off the page.","level grid":"Remove it."}}"#,
+    r#"{"type":"boolean","for":{"title_block":"Take it off this paper.","sheet":"Delete it.","layer":"Remove it; its items stay as they look.","print_look":"Remove it, once no paper prints in it.","view":"Remove the kept view.","material":"Remove it, once nothing is of it.","named_value block_type":"Remove it, once no copy uses it.","union subtract intersect":"Have the part made with those others no more.","part_list":"Take the list of that role off the paper.","level grid":"Remove it."}}"#,
 );
 pub(crate) const NAME: Field = (
     "name",
@@ -107,7 +107,7 @@ pub(crate) const CLOSED: Field =
 pub(crate) const CENTER: Field = ("center", r##"{"$ref":"#/$defs/ref"}"##);
 pub(crate) const HEIGHT: Field = (
     "height",
-    r#"{"type":"number","exclusiveMinimum":0,"for":{"text typewriter":"How high a label's capitals are, in the sheet's units: 3.5 on a page is usual. With an item and no text, that label's letters become so high. Label a figure on the page that shows it: a view shows no text.","box cylinder cone loft helix":"In model mm."}}"#,
+    r#"{"type":"number","exclusiveMinimum":0,"for":{"text typewriter":"How high a label's capitals are, in the sheet's units: 3.5 on paper is usual. With an item and no text, that label's letters become so high. Label a figure on the paper that shows it: a view shows no text.","box cylinder cone loft helix":"In model mm."}}"#,
 );
 pub(crate) const RADIUS: Field = ("radius", r#"{"type":"number","exclusiveMinimum":0}"#);
 pub(crate) const CCW: Field = (
@@ -160,7 +160,7 @@ pub(crate) const TO: Field = (
 );
 pub(crate) const AT: Field = (
     "at",
-    r##"{"$ref":"#/$defs/ref","for":{"cut_paper screen_print laser offset boundary area hatch":"A point inside the region, whose islands count.","break":"Where on the path.","sweep":"In place of rise: the point of the outline's drawing that runs on the path.","loft":"In place of item: the point it goes up to.","place_block":"Where its origin goes.","leader":"Where its words stand, on the page.","level_mark":"Where its mark stands, on the page.","part_list":"Its top left corner; left out, the page's."}}"##,
+    r##"{"$ref":"#/$defs/ref","for":{"cut_paper screen_print laser offset boundary area hatch":"A point inside the region, whose islands count.","break":"Where on the path.","sweep":"In place of rise: the point of the outline's drawing that runs on the path.","loft":"In place of item: the point it goes up to.","place_block":"Where its origin goes.","leader":"Where its words stand, on the paper.","level_mark":"Where its mark stands, on the paper.","part_list":"Its top left corner; left out, the paper's."}}"##,
 );
 pub(crate) const GAP: Field = (
     "gap",
@@ -221,7 +221,7 @@ pub(crate) const FORMAT: Field =
     ("format", r#"{"type":"string","description":"A paper size by name, such as A3, or endless."}"#);
 pub(crate) const SKETCH: Field = (
     "sketch",
-    r#"{"type":"boolean","description":"Tracing paper over the sheet of the call instead of a page, to sketch on."}"#,
+    r#"{"type":"boolean","description":"Tracing paper over the sheet of the call instead of paper, to sketch on."}"#,
 );
 pub(crate) const LANDSCAPE: Field =
     ("landscape", r#"{"type":"boolean","description":"Lying or standing. Left out, as it is; a new sheet lies."}"#);

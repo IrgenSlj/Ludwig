@@ -236,7 +236,7 @@ fn a_line_begins_on_the_selected_sheet_and_may_bend_on_a_paper_above() {
     let notice = |r: &Rig| r.pad.chrome().notice.map(|n| n.text).unwrap_or_default();
 
     tap(&mut r, on_top);
-    assert_eq!(notice(&r), "Sheet 1 is under Top");
+    assert_eq!(notice(&r), "Paper 1 is under Top");
     tap(&mut r, start);
     tap(&mut r, on_top);
     r.cmd(r#"{"do":"finish"}"#);
@@ -246,7 +246,7 @@ fn a_line_begins_on_the_selected_sheet_and_may_bend_on_a_paper_above() {
     tap(&mut r, start);
     tap(&mut r, on_top);
     r.cmd(r#"{"do":"finish"}"#);
-    assert_eq!((counts(&r), notice(&r)), (vec![1, 1, 1], "Sheet 1 is under Top".to_owned()));
+    assert_eq!((counts(&r), notice(&r)), (vec![1, 1, 1], "Paper 1 is under Top".to_owned()));
 }
 
 /// A paper put out of sight, or deleted, takes no ink: past the selected paper's edge the line goes to the one below.

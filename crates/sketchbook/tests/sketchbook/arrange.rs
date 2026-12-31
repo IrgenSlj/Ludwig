@@ -185,19 +185,19 @@ fn sheets_reorder_rename_veil_and_delete_down_to_one() {
     r.cmd(r#"{"do":"new_sheet","kind":"trace","name":"Trace 1"}"#);
     r.cmd(r#"{"do":"new_sheet","kind":"trace","name":"Trace 2"}"#);
     let names = |r: &Rig| r.pad.chrome().sheets.iter().map(|s| s.name.clone()).collect::<Vec<_>>();
-    assert_eq!(names(&r), ["Sheet 1", "Trace 1", "Trace 2"]);
+    assert_eq!(names(&r), ["Paper 1", "Trace 1", "Trace 2"]);
     let top = r.pad.chrome().sheet;
     r.cmd(&format!(r#"{{"do":"move_sheet","sheet":"{top}","by":-2}}"#));
-    assert_eq!(names(&r), ["Trace 2", "Sheet 1", "Trace 1"]);
+    assert_eq!(names(&r), ["Trace 2", "Paper 1", "Trace 1"]);
     r.cmd(&format!(r#"{{"do":"move_sheet","sheet":"{top}","by":1}}"#));
-    assert_eq!(names(&r), ["Sheet 1", "Trace 2", "Trace 1"]);
+    assert_eq!(names(&r), ["Paper 1", "Trace 2", "Trace 1"]);
     r.cmd(&format!(r#"{{"do":"rename_sheet","sheet":"{top}","name":"  Overlay  "}}"#));
     r.cmd(&format!(r#"{{"do":"look","sheet":"{top}","veil":0.7}}"#));
     let overlay = r.pad.chrome().sheets.into_iter().find(|s| s.id == top).unwrap();
     assert_eq!((overlay.name.as_str(), overlay.veil), ("Overlay", 0.7));
 
     r.cmd(&format!(r#"{{"do":"delete_sheet","sheet":"{top}"}}"#));
-    assert_eq!(names(&r), ["Sheet 1", "Trace 1"]);
+    assert_eq!(names(&r), ["Paper 1", "Trace 1"]);
     assert_eq!(r.pad.chrome().sheet, "sheet-1", "the active sheet passes to the one below");
     r.cmd(r#"{"do":"undo"}"#);
     assert_eq!(names(&r).len(), 3);

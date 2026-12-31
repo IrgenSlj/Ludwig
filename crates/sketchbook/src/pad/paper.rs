@@ -223,7 +223,7 @@ impl Pad {
     pub(super) fn new_sheet(&mut self, kind: SheetKind, name: String) -> Result<(), PadError> {
         let name = match kind {
             SheetKind::Trace => self.or_next(name, "Sketch", |s| s.head.kind == SheetKind::Trace),
-            _ => self.or_next(name, "Sheet", |s| s.head.kind != SheetKind::Trace && !is_figure(s)),
+            _ => self.or_next(name, "Paper", |s| s.head.kind != SheetKind::Trace && !is_figure(s)),
         };
         let anchor = match self.book.sheet(&self.sheet) {
             Some(s) if kind == SheetKind::Trace || !is_figure(s) => s.head.anchor.clone(),
@@ -244,7 +244,7 @@ impl Pad {
     /// in Ludwig a figure on the plan, in the modelling space.
     pub(super) fn first_sheet(&mut self) {
         let (name, anchor) =
-            if std::ptr::eq(self.program, &LUDWIG) { ("Plan", plan()) } else { ("Sheet 1", Anchor::PAGE) };
+            if std::ptr::eq(self.program, &LUDWIG) { ("Plan", plan()) } else { ("Paper 1", Anchor::PAGE) };
         // A new id where a loaded book has a removed sheet of that name.
         let taken = !self.book.sheets.is_empty();
         self.sheet =
@@ -264,7 +264,7 @@ impl Pad {
         self.add_sheet(SheetKind::Paper, name, plan(), None)
     }
 
-    /// The name given, or else its kind and number: the third page is `Sheet 3`, or the next number that is free.
+    /// The name given, or else its kind and number: the third page is `Paper 3`, or the next number that is free.
     pub(super) fn or_next(&self, name: String, word: &str, alike: fn(&Sheet) -> bool) -> String {
         if !name.trim().is_empty() {
             return name;

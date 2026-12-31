@@ -279,7 +279,7 @@ fn a_proposal_shows_until_the_person_answers_it() {
     assert_eq!(sent(&mut r), (vec![accent], 0));
     let said = r.pad.chrome().agent;
     assert_eq!((said.len(), said[0].stand, said[0].ok), (1, Stand::Open, true));
-    assert_eq!(said[0].summary, "Line on Sheet 1: makes 1 item (length 5000); no checks.");
+    assert_eq!(said[0].summary, "Line on Paper 1: makes 1 item (length 5000); no checks.");
     // The program asks to commit, and is told to wait as often as it asks.
     for _ in 0..2 {
         assert_eq!(commit(&mut r, &p), (r#"{"waiting":true}"#.to_owned(), Effects::default()));

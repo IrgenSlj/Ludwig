@@ -17,7 +17,7 @@ const BOOK = /\.(mies|json)$/i;
 const FORMATS = {
   pdf: ['PDF', 'For print, true to scale'], image: ['Image', 'PNG of this view'], svg: ['SVG', 'Lines, for other drawing programs'],
   dxf: ['DXF', 'Lines, for other CAD programs'], step: ['STEP', 'Solids, for other CAD programs'], laser: ['For laser', 'Cutting lines, with the width of the beam'],
-  text: ['Text', 'All of the drawing, on the clipboard'], issue: ['Issue', 'All pages as PDF, checked against the model'],
+  text: ['Text', 'All of the drawing, on the clipboard'], issue: ['Issue', 'All that is on paper as PDF, checked against the model'],
 };
 /** A picture of a project, px, as sharp as a fine screen shows it. */
 const PICTURE = [286, 184];
@@ -374,7 +374,7 @@ export class FileWindow extends Hanging {
   // ---- ways out
 
   does(kind) {
-    return { laser: 'Export for laser', text: 'Copy text', issue: 'Issue all pages' }[kind] ?? `Export ${FORMATS[kind][0]}`;
+    return { laser: 'Export for laser', text: 'Copy text', issue: 'Issue all papers' }[kind] ?? `Export ${FORMATS[kind][0]}`;
   }
 
   /** The formats in place of the projects, or those again. */

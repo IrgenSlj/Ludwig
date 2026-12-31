@@ -11,7 +11,7 @@ use ludwig_math::sorted::sort_by;
 use serde_json::json;
 
 /// The page a project starts with, and its name once the title block has one.
-const PAGE: &str = "Sheet 1";
+const PAGE: &str = "Paper 1";
 const SHEET: &str = "Plan, section and elevations";
 /// Between the building and the line it is seen from, mm.
 const OFF: f64 = 1000.0;

@@ -9,7 +9,7 @@ use ludwig_book::inspect::Shape;
 use ludwig_book::json;
 use ludwig_book::list;
 use ludwig_book::loft::Top;
-use ludwig_book::model::{Anchor, Body, Definition, How, PartId, Place, SheetId, WHOLE_TURN};
+use ludwig_book::model::{Body, Definition, How, PartId, Place, SheetId, WHOLE_TURN};
 use ludwig_book::placed::holds_outlines;
 
 /// Up to how many lengths the line spells out: more are no reading.
@@ -49,21 +49,15 @@ impl Proposal {
             makes.push_str(&format!(" ({noun} {}{size})", joined(&shown, ", ")));
         }
         let on = self.layer.as_ref().map(|l| format!(" on the layer {l}")).unwrap_or_default();
-        let page = |of: &SheetId| {
-            self.edits.iter().any(|e| matches!(e, Edit::AddSheet { id, anchor: Anchor::Page { .. }, .. } if id == of))
-        };
         // A sheet that only holds what solids are made from is no drawing, so nothing is said of it.
         let hidden = |of: &SheetId| {
             self.edits
                 .iter()
                 .any(|e| matches!(e, Edit::AddSheet { id, anchor, .. } if id == of && holds_outlines(anchor)))
         };
-        effects.extend(self.figures().filter(|(id, _)| !hidden(id)).map(|(id, name)| {
-            let kind = if page(id) { "page" } else { "figure" };
-            match self.items_on(id) {
-                0 => format!("makes the {kind} {name}"),
-                n => format!("makes the {kind} {name} with {}", count(n, "item")),
-            }
+        effects.extend(self.figures().filter(|(id, _)| !hidden(id)).map(|(id, name)| match self.items_on(id) {
+            0 => format!("makes the drawing {name}"),
+            n => format!("makes the drawing {name} with {}", count(n, "item")),
         }));
         // New marks lie on the sheets there were, or else on a figure made with them.
         if let Some(first) = effects.first_mut() {
@@ -195,21 +189,21 @@ impl Proposal {
                     effects.push(format!("the grid has {} lines across and {} up", def.across.len(), def.up.len()));
                 }
                 Edit::DeleteGrid { .. } => effects.push("removes the grid".into()),
-                Edit::PrintIn { print: Some(_), .. } => effects.push("prints the page in that look".into()),
-                Edit::PrintIn { print: None, .. } => effects.push("prints the page as drawn".into()),
-                Edit::LegendSheet { legend: true, .. } => effects.push("stands a legend on the page".into()),
+                Edit::PrintIn { print: Some(_), .. } => effects.push("prints the paper in that look".into()),
+                Edit::PrintIn { print: None, .. } => effects.push("prints the paper as drawn".into()),
+                Edit::LegendSheet { legend: true, .. } => effects.push("stands a legend on the paper".into()),
                 Edit::LegendSheet { legend: false, .. } => effects.push("takes off the legend".into()),
                 Edit::ListParts { of, at, .. } => {
                     let what = list::kind(of).to_ascii_lowercase();
                     effects.push(match at {
-                        Some(_) => format!("lists the {what} on the page"),
-                        None => format!("takes the list of {what} off the page"),
+                        Some(_) => format!("lists the {what} on the paper"),
+                        None => format!("takes the list of {what} off the paper"),
                     });
                 }
                 Edit::SetFamily { .. } => effects.push("changes the named values or types of the block".into()),
                 Edit::FitView { .. } => effects.push("gives a copy another type or other values".into()),
-                Edit::Resize { .. } => effects.push("shows a figure at another size or mirrored".into()),
-                Edit::ShowWithin { .. } => effects.push("changes which part of its figure a view shows".into()),
+                Edit::Resize { .. } => effects.push("shows a drawing at another size or mirrored".into()),
+                Edit::ShowWithin { .. } => effects.push("changes which part of its drawing a view shows".into()),
                 Edit::TitleView { titled: true, .. } => effects.push("writes a view's name and scale under it".into()),
                 Edit::TitleView { titled: false, .. } => effects.push("takes the title off a view".into()),
                 _ => {}

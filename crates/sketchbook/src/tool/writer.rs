@@ -43,7 +43,7 @@ pub enum Writes {
 }
 
 pub(crate) const NOT_LETTERED: &str =
-    "the lettering lacks a character here: the label stays in the hand's font, and a page leaves it out";
+    "the lettering lacks a character here: the label stays in the hand's font, and paper leaves it out";
 
 /// The machine under the line being typed: its scale, a mark to a cell and a long one to every tenth, and the guide's two
 /// ears beside the cell that is struck next.

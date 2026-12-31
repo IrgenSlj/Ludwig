@@ -76,11 +76,11 @@ leader 0: c63f8 aaf9d feb4e f3812 7b3fc e7161 0aab3 65ec7 cb02f 21af1 2eeab
 level_mark 0: c20ba 845d1 c8a15 05dce 6d6e7 2d763 5ad44 f4627 86849 3661d 3661d
 level_mark 1: 1ae82 3541e 797ce 39fc5 e9065 72b56 d78df 8413c ac0f4 9dc55 1a219
 text 0: f4b17 7c52a 8cebb 4ddb6 691eb 37a6b ef4b7 edff6 96a55 09fe7 aeb95
-place_view 0: a8932 a8932 7a2c9 7a2c9 964eb 0b708 e9346 164af 58648 a3ff3 a3ff3
-place_view 1: 30ea1 30ea1 a87ea a87ea 49586 cf85a 2de4f 511a5 fef77 a3ff3 a3ff3
-place_view 2: 4a2e3 4a2e3 f0e6e f0e6e 63724 47783 26de0 839e9 f744e a3ff3 a3ff3
-part_list 0: 4aef3 4aef3 6c772 6c772 a0d81 7b044 acdd3 4e68d 9b2fc 91160 91160
-part_list 1: 7bb62 7bb62 3f363 3f363 c99cc fd79d 5ea32 95924 1f058 91160 91160
+place_view 0: bb28e bb28e 4799c 4799c 3092f 41dfc 4916a fad72 07db1 5a4f8 5a4f8
+place_view 1: 8beb3 8beb3 6ea75 6ea75 88f1e 6cda0 121e4 4c4c2 9c859 5a4f8 5a4f8
+place_view 2: 26485 26485 da463 da463 2f12d bb399 0d7a8 7674e ac382 5a4f8 5a4f8
+part_list 0: 90b51 90b51 0cdf8 0cdf8 f50fd a031e 01b4c d53d0 93329 1ffcf 1ffcf
+part_list 1: 5c5eb 5c5eb 9083e 9083e fa99a 8c204 7d8c5 48942 95e28 1ffcf 1ffcf
 make_block 0: 93de6 8329a 2b00a 8efeb 4adc6 f606f 7aacf 89f9a 89f9a 184f2 7c522
 place_block 0: 260a7 55e59 94573 d22ad b0563 32e70 8ca41 8ce61 16b5b ed9d4 ed9d4
 take_apart 0: e2ce7 e2ce7 e9aa1 e9aa1 bcea2 56ef2 fa29c f691e dc093 d34c5 d34c5

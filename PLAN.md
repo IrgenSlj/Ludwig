@@ -38,7 +38,7 @@ typing comes before any new one (V398). What waits for their hand or eye is one 
 
 | Round | Steps | Why here |
 |---|---|---|
-| H1 | 2.6, 2.14 | What the hand meets in every command: the keys at hand (V398, V400) |
+| H1 | 2.14 | What the hand meets in every command: the keys at hand (V398, V400) |
 | G2 | 4.7 | The section cut in 3D |
 | H1b | 2.3, 2.4, 2.5 | The other aids for the hand |
 | H2 | 2.7, 2.8, 2.9 with 3.7, 2.10, 4.10 | Windows: the settings hold the switches of H1; then the groups (V368); the clean window goes with them |
@@ -57,7 +57,6 @@ Code: `plane/src/snap.rs`, `sketchbook` (tool, instrument, pad), `apps/pad`. Che
 | 2.3 | Choose by, one window and one key: take out, like this one, several values, bigger or smaller (V286) | Each by hand and in one call |
 | 2.4 | A line goes on round an instrument's corner: after about 10 px along the next edge, 14 for a finger, and nearer to it; never through a lens (V280) | Round a set square: three sharp corners, one undo |
 | 2.5 | No colour, for a hatch's ground. Line types of one's own: lengths of line, gap and dot, each as strong as one likes (V281, V282) | The same on the page and in a DXF; a line type made on a phone in ten taps |
-| 2.6 | The keys at hand: Match in three places, more colours, keys only for what is selected; a press on a dimension's number changes it; the last old words, page and "Sheet N" (OC4, LC1, ON2) | A key that can do nothing is not in sight |
 | 2.7 | A sketch holds what belongs to it: layers, files, pictures, links. Its background is renamed and deleted with it; its opacity and that of what is under it are linked or apart. A layer's eye for one drawing alone, or for 3D alone (V284, ON3, ON5, ON11) | A sketch is hidden, locked, copied and deleted with all that is in it |
 | 2.8 | One sees what the agent does: its proposal in 3D too; what it reads lights up; its last steps are a list; it points at things; after a step everyone hears the same short record. With it the command Ask (N3.7g, N3.7h, OC17) | A person asks, sees and answers in one place; no module keeps a list of changes of its own |
 | 2.9 | Settings: one table, read by one window, the search, the command line and agents (V259, DS12) | No kept value without a row; an agent never changes its own limits, keys or models |

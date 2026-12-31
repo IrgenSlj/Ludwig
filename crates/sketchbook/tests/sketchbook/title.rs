@@ -33,7 +33,7 @@ fn the_settings_show_what_was_typed_and_what_is_lent() {
     let mut r = paper();
     assert_eq!(view(&r, 0).title, None);
     r.cmd(r#"{"do":"title","sheet":"sheet-1","title":{"studio":"North","number":"1"}}"#);
-    r.cmd(r#"{"do":"new_sheet","kind":"paper","name":"Sheet 2"}"#);
+    r.cmd(r#"{"do":"new_sheet","kind":"paper","name":"Paper 2"}"#);
     let second = view(&r, 1).id;
     r.cmd(&format!(r#"{{"do":"title","sheet":"{second}","title":{{"number":"2"}}}}"#));
     let own = title(r#"{"number":"2"}"#);

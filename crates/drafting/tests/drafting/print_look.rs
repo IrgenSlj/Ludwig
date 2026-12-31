@@ -44,7 +44,7 @@ fn a_page_is_given_a_look_line_by_line() {
     let said = print(&mut r, r#"{"look":"Fire plan"}"#);
     assert_eq!(
         said,
-        "print_look on sheet-1: makes the print look Fire plan, prints the page in that look; Fire plan prints in black; no checks."
+        "print_look on sheet-1: makes the print look Fire plan, prints the paper in that look; Fire plan prints in black; no checks."
     );
     // Without a name it is the page's own.
     let but = r##"{"but":[{"layer":"fire","colour":"#c02020"},{"kind":"window","colour":"drawn"}]}"##;
@@ -65,14 +65,14 @@ fn a_look_serves_many_pages_and_goes_when_none_has_it() {
     print(&mut r, r#"{"look":"Plan"}"#);
     r.cmd(r#"{"do":"new_sheet","kind":"paper","name":"Two"}"#);
     let said = print(&mut r, r#"{"look":"plan"}"#);
-    assert!(said.contains("prints the page in that look; Plan prints in black"), "{said}");
+    assert!(said.contains("prints the paper in that look; Plan prints in black"), "{said}");
     assert_eq!(r.pad.book().live_prints().filter(|p| p.def.name == "Plan").count(), 1);
     let said = propose(&mut r, "print_look", r#"{"rest":"grey"}"#).unwrap();
     assert!(said.contains("shows on 1 other sheet"), "{said}");
     let why = propose(&mut r, "print_look", r#"{"look":"Plan","remove":true}"#).unwrap_err();
-    assert!(why.contains("a page prints in this look"), "{why}");
+    assert!(why.contains("a paper prints in this look"), "{why}");
     let said = print(&mut r, r#"{"look":null}"#);
-    assert!(said.contains("prints the page as drawn"), "{said}");
+    assert!(said.contains("prints the paper as drawn"), "{said}");
     assert_eq!(look(&r), None);
 }
 
@@ -205,7 +205,7 @@ fn a_touch_says_how_a_thing_prints_and_why() {
     print(&mut r, r##"{"but":[{"layer":"Glass","colour":"#112233"}]}"##);
     assert_eq!(prints(&r).1, "Glass prints in a colour of its own, by its own line");
     print(&mut r, r#"{"look":null}"#);
-    assert_eq!(prints(&r).1, "Glass prints as drawn, as all of the page does");
+    assert_eq!(prints(&r).1, "Glass prints as drawn, as all of the paper does");
     r.cmd(r#"{"do":"select","sheet":"sheet-1"}"#);
     assert_eq!(prints(&r).1, "", "it was asked on another page");
     r.cmd(&format!(r#"{{"do":"select","sheet":"{page}"}}"#));

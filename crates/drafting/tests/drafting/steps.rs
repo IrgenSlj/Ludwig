@@ -69,7 +69,7 @@ fn the_line_for_the_person_tells_of_a_new_figure_drawn_on_a_layer() {
     let call = r#"{"id":"new_figure","args":{"name":"Roof"},"then":[
         {"id":"rectangle","args":{"corners":[[0,0],[10,10]]},"sheet":"step:0","layer":"Walls"}]}"#;
     let said = propose(&mut r, call).unwrap().summary("new_figure, rectangle", "frame");
-    assert!(said.contains("the figure Roof with 1 item on the layer Walls"), "{said}");
+    assert!(said.contains("the drawing Roof with 1 item on the layer Walls"), "{said}");
 }
 
 #[test]

@@ -12,12 +12,12 @@ use ludwig_sketchbook::tool::Cx;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Fills in a page's title block: project, number, date.",
+    "Fills in a paper's title block: project, number, date.",
     Entry::program(&ludwig::TITLE_BLOCK, Call::new(call, r#"{"project":"House","number":"A-101","revision":"B"}"#)),
     &[
         (
             "studio",
-            r#"{"type":"string","description":"Whose drawing it is. Studio, project and drawn_by are typed on one page: left empty, a page shows those of the book's first page that has them. The scale and the paper's size are read from the page."}"#,
+            r#"{"type":"string","description":"Whose drawing it is. Studio, project and drawn_by are typed on one paper: left empty, another shows those of the book's first paper that has them. The scale and the paper's size are read from the paper."}"#,
         ),
         ("project", r#"{"type":"string"}"#),
         ("drawn_by", r#"{"type":"string"}"#),
@@ -32,7 +32,7 @@ pub(crate) const COMMAND: Command = Command::new(
     ],
 );
 
-const NOT_PAPER: &str = "a title block stands on paper with a size; edit_paper gives a page one";
+const NOT_PAPER: &str = "a title block stands on paper with a size; edit_paper gives it one";
 
 /// `{"studio", "project", "drawn_by", "number", "revision", "date", "title"}`, each a text and each left as it is when
 /// left out; the title is the sheet's name. `{"remove": true}` takes the strip off. A note tells all it then says.

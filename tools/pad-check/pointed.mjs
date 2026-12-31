@@ -58,10 +58,10 @@ try {
 
   // On the page, through its view.
   const figure = await on(tab, () => window.pad.pad.chrome().sheets.find((s) => s.name === 'Section').id);
-  await on(tab, send, { do: 'new_sheet', kind: 'paper', name: 'Sheet 1' });
-  const id = await on(tab, () => window.pad.pad.chrome().sheets.find((s) => s.name === 'Sheet 1').id);
+  await on(tab, send, { do: 'new_sheet', kind: 'paper', name: 'Paper 1' });
+  const id = await on(tab, () => window.pad.pad.chrome().sheets.find((s) => s.name === 'Paper 1').id);
   await on(tab, send, { do: 'look', sheet: id, format: 'A4' });
-  const [x0, y0, x1, y1] = await on(tab, () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Sheet 1').head.rect);
+  const [x0, y0, x1, y1] = await on(tab, () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Paper 1').head.rect);
   const middle = [(x0 + x1) / 2, (y0 + y1) / 2];
   await on(tab, call, 'place_view', { figure, scale: 50, middle });
   await on(tab, send, { do: 'home' });

@@ -117,9 +117,9 @@ try {
   const said = () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Floor plan 1')
     .items.filter((i) => !i.meta.deleted && i.body.kind === 'dimension').map((i) => i.body.text).join();
   check((await on(tab, said)) === '900', `floor plan: the door is 900 wide on it: ${await on(tab, said)}`);
-  await on(tab, send, { do: 'new_sheet', kind: 'paper', name: 'Sheet 1' });
+  await on(tab, send, { do: 'new_sheet', kind: 'paper', name: 'Paper 1' });
   const middle = await on(tab, () => {
-    const [x0, y0, x1, y1] = JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Sheet 1').head.rect;
+    const [x0, y0, x1, y1] = JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Paper 1').head.rect;
     return [(x0 + x1) / 2, (y0 + y1) / 2];
   });
   await on(tab, call, 'place_view', { figure: jamb.sheet, scale: 20, middle });

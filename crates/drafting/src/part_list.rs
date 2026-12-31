@@ -34,7 +34,7 @@ pub(crate) const COMMAND: Command = Command::new(
     ],
 );
 
-const NOT_PAPER: &str = "a list of parts stands on paper with a size; edit_paper gives a page one";
+const NOT_PAPER: &str = "a list of parts stands on paper with a size; edit_paper gives it one";
 const NO_PART: &str = "the book has no part to list yet: Extrude makes one";
 
 fn paper<'a>(book: &'a Book, active: &SheetId) -> Result<&'a Sheet, &'static str> {

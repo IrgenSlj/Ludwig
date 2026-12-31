@@ -293,7 +293,7 @@ fn a_change_on_a_sheet_that_is_not_open_waits_for_a_yes() {
     };
     let base = read(&mut doc);
     let made = doc.propose(&base, &line(50.0, 50.0)).unwrap();
-    assert!(live(&mut doc).chrome().agent.last().unwrap().summary.starts_with("Line on Sheet 1"));
+    assert!(live(&mut doc).chrome().agent.last().unwrap().summary.starts_with("Line on Paper 1"));
     assert_eq!(doc.commit(&base, &made.id).unwrap_err().code, "not_answered");
     // The person goes there to look: that is no yes.
     let figure = live(&mut doc).active_sheet().0.clone();
@@ -518,7 +518,7 @@ fn a_step_of_many_rows_is_told_in_one_line() {
     let made = doc.propose(&base, &step).unwrap();
     assert_eq!(
         live(&mut doc).chrome().agent.last().unwrap().summary,
-        "Line ×8, Rectangle on Sheet 1: makes 9 items; 1 check passed."
+        "Line ×8, Rectangle on Paper 1: makes 9 items; 1 check passed."
     );
     assert!(made.summary.starts_with("line ×8, rectangle on "), "{}", made.summary);
 }

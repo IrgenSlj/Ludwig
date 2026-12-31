@@ -187,7 +187,7 @@ fn views(h: &mut House) {
 
 /// All the views on one sheet, laid out by one command.
 fn sheet(h: &mut House) {
-    h.open("Sheet 1");
+    h.open("Paper 1");
     h.call("edit_paper", &json!({ "format": "A1", "landscape": true, "scale": null }));
     let title = json!({ "project": "Concrete house", "title": "Plans, sections, elevations", "number": "1" });
     h.call("title_block", &title);

@@ -15,7 +15,7 @@ use ludwig_sketchbook::tool::Cx;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "How a page prints by layer: black, grey or as drawn.",
+    "How paper prints by layer: black, grey or as drawn.",
     Entry::program(
         &ludwig::PRINT_LOOK,
         Call::new(call, r##"{"look":"Fire plan","rest":"black","but":[{"kind":"structure","colour":"#c02020"}]}"##),
@@ -23,7 +23,7 @@ pub(crate) const COMMAND: Command = Command::new(
     &[
         (
             "look",
-            r#"{"type":["string","null"],"description":"The name of the print look this page prints in; one not there yet is made. Omit it to change the one the page has. null prints the page as drawn."}"#,
+            r#"{"type":["string","null"],"description":"The name of the print look this paper prints in; one not there yet is made. Omit it to change the one the paper has. null prints the paper as drawn."}"#,
         ),
         (
             "rest",
@@ -36,7 +36,7 @@ pub(crate) const COMMAND: Command = Command::new(
         fields::NAME,
         (
             "legend",
-            r#"{"type":"boolean","description":"Whether the page has a legend, in its bottom right corner over the title block: a sample and the name of each layer on it that its look prints otherwise."}"#,
+            r#"{"type":"boolean","description":"Whether the paper has a legend, in its bottom right corner over the title block: a sample and the name of each layer on it that its look prints otherwise."}"#,
         ),
         fields::REMOVE,
     ],
@@ -87,9 +87,9 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         Some(None) if plain && legend.is_none() && !remove => {
             return Ok(of.map(|_| print_in(None)).into_iter().collect());
         }
-        Some(None) => return Err("`look`: null prints the page as drawn, and is given alone".into()),
+        Some(None) => return Err("`look`: null prints the paper as drawn, and is given alone".into()),
         Some(Some(name)) => cx.book.print_named(&name, None).ok_or(name),
-        None => Ok(cx.print().ok_or("`look`: the name of the look, as this page prints as drawn")?),
+        None => Ok(cx.print().ok_or("`look`: the name of the look, as this paper prints as drawn")?),
     };
     if remove {
         let print = found.map_err(|name| format!("no print look is called {name}"))?;

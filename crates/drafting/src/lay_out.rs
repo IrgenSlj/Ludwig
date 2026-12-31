@@ -24,18 +24,18 @@ use ludwig_sketchbook::tool::Cx;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Puts all the building's drawings on a page at one scale.",
+    "Puts all the building's drawings on paper at one scale.",
     Entry::program(&ludwig::LAY_OUT, Call::new(call, r#"{"figures":["plan"],"scale":100}"#)),
     &[
         (
             "figures",
-            r#"{"type":"array","items":{"type":"string"},"minItems":1,"description":"The ids of the drawings to lay out, in their order, beside the views on the page. Omit for the page's own views, or on a page without one for all sections, elevations and floor plans."}"#,
+            r#"{"type":"array","items":{"type":"string"},"minItems":1,"description":"The ids of the drawings to lay out, in their order, beside the views on the paper. Omit for the paper's own views, or on paper without one for all sections, elevations and floor plans."}"#,
         ),
         fields::SCALE,
     ],
 );
 
-const NO_PAGE: &str = "views are laid out on paper with a size and no scale of its own; edit_paper gives a page one";
+const NO_PAGE: &str = "views are laid out on paper with a size and no scale of its own; edit_paper gives it one";
 const NO_VIEW: &str = "there is no section, elevation or floor plan to lay out yet; `figures` names other drawings";
 const EMPTY: &str = "the drawings to lay out are empty";
 
@@ -106,7 +106,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let put = |n: f64| put(&all, n, &rect, &taken);
     let largest = || STOPS.iter().find_map(|&n| Some((n, put(n)?)));
     let (n, places) = match scale {
-        None => largest().ok_or("no standard scale shows them all on this page")?,
+        None => largest().ok_or("no standard scale shows them all on this paper")?,
         Some(n) => (n, put(n).ok_or_else(|| off(n, largest().map(|(n, _)| n)))?),
     };
     let count = if all.len() == 1 { "1 view".into() } else { format!("{} views", all.len()) };
@@ -132,7 +132,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 
 fn off(n: f64, fits: Option<f64>) -> String {
     let then = fits.map(|n| format!("; {} does", ratio(n))).unwrap_or_default();
-    format!("{} does not fit on the page{then}", ratio(n))
+    format!("{} does not fit on the paper{then}", ratio(n))
 }
 
 /// What is laid out, in order: as asked for, else plans, sections, then elevations.

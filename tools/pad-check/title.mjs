@@ -42,10 +42,10 @@ try {
   await ready(tab);
   const sheet = () => on(tab, () => window.pad.pad.chrome().sheet);
   const settings = () => on(tab, () => document.querySelector('.sheet.on .edit').click());
-  await on(tab, send, { do: 'new_sheet', kind: 'paper', name: 'Sheet 1' });
+  await on(tab, send, { do: 'new_sheet', kind: 'paper', name: 'Paper 1' });
   await on(tab, send, { do: 'look', sheet: await sheet(), format: 'A4' });
   await on(tab, () => document.querySelector('#layers-key').click());
-  await until(tab, listed, 'Sheet 1');
+  await until(tab, listed, 'Paper 1');
   await settings();
   await until(tab, () => !!document.querySelector('.popup.on [aria-label="Title block"]'), true);
   await on(tab, strip, 'Bottom right');
@@ -82,9 +82,9 @@ try {
   const all = { ...first, revision: 'B', date: 'May' };
   await expect(tab, typed, [all], 'fields left one right after the other are both kept');
 
-  await on(tab, send, { do: 'new_sheet', kind: 'paper', name: 'Sheet 2' });
+  await on(tab, send, { do: 'new_sheet', kind: 'paper', name: 'Paper 2' });
   await on(tab, send, { do: 'look', sheet: await sheet(), format: 'A4' });
-  await until(tab, listed, 'Sheet 2');
+  await until(tab, listed, 'Paper 2');
   await settings();
   await on(tab, strip, 'Bottom right');
   const lent = [['', 'North'], ['', 'House'], ['', '']];

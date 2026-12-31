@@ -78,7 +78,7 @@ try {
     file.out();
     [...file.el.querySelectorAll('button')].find((b) => b.querySelector('b')?.textContent === 'Issue').click();
   });
-  await on(tab, press, 'Issue all pages');
+  await on(tab, press, 'Issue all papers');
   await until(tab, differs, (s) => s.includes('the solids are not ready'), 'issue: the window says that the solids are not ready');
   await until(tab, reached, Boolean, 'issue: the choice can be reached');
   await shot(tab, 'differs');

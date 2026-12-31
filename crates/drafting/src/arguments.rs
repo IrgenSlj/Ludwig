@@ -10,7 +10,7 @@ pub const ARGUMENTS: Arguments = Arguments { references: crate::call::REFERENCES
 // Rows of the session itself, which have no module here.
 const EDIT_PAPER: Takes = Takes {
     id: "edit_paper",
-    does: "Sets a page's paper format, direction and scale.",
+    does: "Sets the paper's format, direction and scale.",
     reads: false,
     fields: &[fields::FORMAT, fields::LANDSCAPE, fields::SCALE],
 };

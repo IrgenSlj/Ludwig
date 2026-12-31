@@ -182,7 +182,7 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
   building (`alone` and `loose` say no, `binds` says who). Its window lists every line with its distance and a lock; a step that changes pushes the lines behind it, up to the first locked one. Explode makes plain lines of it, Restore a grid again of those lines as they lie now.
 - **Blocks:** a block is a drawing, and each copy shows it. Lines that solids are made of stay where they are, for the solids would go with them. With named values it is a family whose copies differ by numbers.
 
-**On the page**
+**On paper**
 - Place view shows a figure or the model at 1:N. Dimension and Move edge reach through a view to the figure's own lines. A list of parts counts a role, or all.
 
 **Sketch**
@@ -192,4 +192,4 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
 
 ## Coordinates
 
-x to the right, y up, angles from x counter-clockwise, lengths in mm; in 3D z is up. A figure is in model mm, a page in paper mm. A sketch over a drawing keeps the drawing's frame: its point (x, y) is origin + x·u + y·v in the model. A sketch over a perspective has no scale.
+x to the right, y up, angles from x counter-clockwise, lengths in mm; in 3D z is up. A drawing is in model mm (agents call it a figure), paper in its own mm. A sketch over a drawing keeps the drawing's frame: its point (x, y) is origin + x·u + y·v in the model. A sketch over a perspective has no scale.

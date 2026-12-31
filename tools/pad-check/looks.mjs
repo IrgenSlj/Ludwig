@@ -147,10 +147,10 @@ try {
   await on(tab, call, 'line', { refs: [[-3000, -2000], [7000, 5000]] });
   await until(tab, () => window.pad.solids.stale, (stale) => !stale, 'looks: 3D follows the line');
   const plain = await on(tab, painted);
-  await press(tab, '#views .foot button', 'Figures');
+  await press(tab, '#views .foot button', 'Drawings');
   const drawn = await on(tab, painted);
   check(drawn.error === 0 && drawn.sum !== plain.sum && drawn.half + drawn.all > plain.half + plain.all, `looks: the figures are seen: ${JSON.stringify([plain, drawn])}`);
-  await until(tab, () => document.querySelector('#views .foot [aria-label="Show drawn figures"]').ariaPressed, (on) => on === 'true', 'looks: the key of the figures is on');
+  await until(tab, () => document.querySelector('#views .foot [aria-label="Show the drawings"]').ariaPressed, (on) => on === 'true', 'looks: the key of the figures is on');
   check((await on(tab, row, 'Look')).endsWith('Lines*,By element'), `looks: beside the look: ${await on(tab, row, 'Look')}`);
   await wait(600);
   await tab.open(url());

@@ -47,7 +47,7 @@ is refused by name. The tools, the list and one row stay under 20,000 bytes, whi
 - `place_view` takes `within`, a part of the figure in its own mm. `section`, `elevation` and `floor_plan` make figures whose lines follow the parts and can't be moved.
 - `make_block`, `place_block`, `take_apart`: to change every copy, `inspect` the block's own sheet and draw there. There `named_value` and `block_type` make a family of it.
 - `layer` with a `view` changes only what that view leaves out. A call that makes marks may name their `layer`; a hidden or locked one is refused.
-- `print_look` says how a page prints. It never recolours the drawing.
+- `print_look` says how paper prints. It never recolours the drawing.
 - `undo` takes back the program's own last change while nothing has changed since.
 
 ## Who says yes

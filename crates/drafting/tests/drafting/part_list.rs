@@ -27,7 +27,7 @@ fn rig() -> (Rig, SheetId) {
         about: About { role: Some(Role::Door), ..About::default() },
     };
     commit(&mut r, vec![Edit::AddPart { id: PartId("frame".into()), def }]);
-    r.cmd(r#"{"do":"new_sheet","kind":"paper","name":"Sheet 1"}"#);
+    r.cmd(r#"{"do":"new_sheet","kind":"paper","name":"Paper 1"}"#);
     let page = r.pad.active_sheet().clone();
     r.cmd(&format!(r#"{{"do":"look","sheet":"{}","format":"A4"}}"#, page.0));
     let head = &r.pad.book().sheet(&page).unwrap().head;
@@ -41,7 +41,7 @@ fn lists(r: &Rig, page: &SheetId) -> Vec<List> {
 
 fn call(r: &mut Rig, args: &str) -> Result<String, String> {
     let made = r.pad.call("part_list", &json::parse(args).unwrap(), vec![]).map_err(|e| e.to_string())?;
-    let (base, id, said) = (made.base, made.id.clone(), made.summary("List of parts", "Sheet 1"));
+    let (base, id, said) = (made.base, made.id.clone(), made.summary("List of parts", "Paper 1"));
     r.pad.commit_proposal(base, &id).map(|_| said).map_err(|e| e.to_string())
 }
 
@@ -71,13 +71,13 @@ fn a_pick_puts_all_parts_on_the_page_and_tab_those_of_one_role() {
 fn a_call_puts_it_moves_it_and_takes_it_off() {
     let (mut r, page) = rig();
     let said = call(&mut r, r#"{"role":"door"}"#).unwrap();
-    assert!(said.contains("lists the doors on the page") && said.contains("it has one row"), "{said}");
+    assert!(said.contains("lists the doors on the paper") && said.contains("it has one row"), "{said}");
     call(&mut r, r#"{"role":"door","at":[20,200]}"#).unwrap();
     let put = List { of: Some(Role::Door).into(), at: Point2::new(20.0, 200.0) };
     assert_eq!(lists(&r, &page), [put]);
     assert!(call(&mut r, r#"{"role":"stair","at":[20,100]}"#).unwrap().contains("no part yet"));
     let said = call(&mut r, r#"{"role":"door","remove":true}"#).unwrap();
-    assert!(said.contains("takes the list of doors off the page"), "{said}");
+    assert!(said.contains("takes the list of doors off the paper"), "{said}");
     assert_eq!(lists(&r, &page).len(), 1);
     // The settings of the sheet read what it can list, and what it does.
     let chrome = json::to_string(&r.pad.chrome());
@@ -87,7 +87,7 @@ fn a_call_puts_it_moves_it_and_takes_it_off() {
 
     // Any question lists its parts, and the line for the person says how the list is headed.
     let said = call(&mut r, r#"{"asks":{"role":"door","material":null},"at":[20,60]}"#).unwrap();
-    assert!(said.contains("lists the doors on the page") && said.contains("Doors: no material"), "{said}");
+    assert!(said.contains("lists the doors on the paper") && said.contains("Doors: no material"), "{said}");
     let said = call(&mut r, r#"{"asks":{"props":[{"name":"Fire rating","to":"30 min"}]},"at":[20,40]}"#).unwrap();
     assert!(said.contains("Parts: Fire rating 30 min") && said.contains("no part yet"), "{said}");
     let both = call(&mut r, r#"{"role":"door","asks":{"material":null}}"#).unwrap_err();
