@@ -59,13 +59,15 @@ try {
   // They can be put off, and stay so (V247).
   const seen = () => getComputedStyle(document.querySelector('#column.on .key kbd')).display !== 'none';
   check(await on(tab, seen), 'shortcuts: the letters show at first');
-  const box = () => {
-    const row = [...document.querySelectorAll('label.row')].find((l) => l.textContent === 'Letters beside the keys');
-    row.querySelector('input').click();
-    return localStorage.getItem('ludwig.letters/1');
+  const box = () => [...document.querySelectorAll('label.row')].find((l) => l.textContent === 'Letters beside the keys').querySelector('input').click();
+  const kept = () => {
+    const at = Object.keys(localStorage).find((k) => k.startsWith('ludwig.prefs/1'));
+    return [getComputedStyle(document.querySelector('#column.on .key kbd')).display !== 'none', JSON.parse(localStorage.getItem(at)).display.shown.letters].join();
   };
-  check((await on(tab, box)) === 'off' && !(await on(tab, seen)), 'shortcuts: a setting puts them off, and is kept');
-  check((await on(tab, box)) === 'on' && (await on(tab, seen)), 'shortcuts: and on again');
+  await on(tab, box);
+  await until(tab, kept, (s) => s === 'false,false', 'shortcuts: a setting puts them off, and is kept');
+  await on(tab, box);
+  await until(tab, kept, (s) => s === 'true,true', 'shortcuts: and on again');
 
   // Each sign has its name in sight, and a press on the name is one on the key (OC18d).
   const plain = () => [...document.querySelectorAll('#column.on .key .name')].filter((n) => getComputedStyle(n).opacity !== '1').length;
