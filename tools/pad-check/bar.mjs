@@ -62,6 +62,9 @@ try {
   await until(tab, hint, (t) => t.includes('Pick where it ends'), 'bar: then where it ends');
   await tab.click(...(await on(tab, place, 4000, 0)));
   await until(tab, () => document.getElementById('toast').textContent, (t) => /Part 2 is made/.test(t), 'bar: the part is made');
+  // A click that went elsewhere is told here by its place, not by a volume later.
+  const stands = await on(tab, () => { const { places: [p], depth } = JSON.parse(window.pad.pad.book()).parts.at(-1); return [p.origin, p.u, p.v, depth].flat().map((n) => Math.round(n * 1000) / 1000).join(); });
+  check(stands === '0,0,0,0,1,0,-0.6,0,0.8,5000', `bar: it goes from one end of the line to the other: ${stands}, the view ${await on(tab, () => window.pad.pad.view().join())}`);
   await on(tab, send, { do: 'mode', mode: '3d' });
   // π (100² − 90²) × 5000 mm³.
   const said = await until(tab, facts, (t) => /0\.0298/.test(t), 'bar: 3D measures the leaning tube');

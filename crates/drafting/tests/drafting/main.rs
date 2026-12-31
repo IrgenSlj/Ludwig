@@ -103,6 +103,7 @@ mod scale;
 mod section;
 mod section_line;
 mod seen_whole;
+mod settings;
 mod shapes;
 mod sheet;
 mod shortcuts;

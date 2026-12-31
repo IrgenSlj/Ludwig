@@ -85,6 +85,28 @@ impl Value {
         Some(fields)
     }
 
+    /// The value at `path`, names with dots between.
+    pub fn at(&self, path: &str) -> Option<&Value> {
+        path.split('.').try_fold(self, |v, key| v.get(key))
+    }
+
+    /// Puts `to` at `path`, names with dots between, in place of what is there. What is no object on the way becomes one.
+    pub fn put(&mut self, path: &str, to: Value) {
+        let mut v = self;
+        for key in path.split('.') {
+            if !matches!(v, Value::Obj(_)) {
+                *v = Value::Obj(Vec::new());
+            }
+            let Value::Obj(fields) = v else { return };
+            let at = fields.iter().position(|(k, _)| k == key).unwrap_or_else(|| {
+                fields.push((key.into(), Value::Null));
+                fields.len() - 1
+            });
+            v = &mut fields[at].1;
+        }
+        *v = to;
+    }
+
     /// Refuses the first field that no record asked for, by its path.
     pub fn all_read(&self) -> Result<(), Error> {
         match self {

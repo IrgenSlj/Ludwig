@@ -118,11 +118,7 @@ pub struct AiKept {
 
 impl ToJson for AiKept {
     fn write(&self, out: &mut Out) {
-        out.obj()
-            .field("open", &self.open)
-            .field("tab", &self.tab)
-            .field_if(self.model.is_some(), "model", &self.model)
-            .field_if(self.ask.is_some(), "ask", &self.ask);
+        out.obj().field("open", &self.open).field("tab", &self.tab).field("model", &self.model).field("ask", &self.ask);
     }
 }
 

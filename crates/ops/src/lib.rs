@@ -10,6 +10,7 @@
 //! - [`modes`]: which groups of rows each mode shows (Sketch, Design, 3D), and the modes each program offers.
 //! - [`display`]: the display settings both programs read: how the keys look and how large, when they rest and
 //!   wake, motion and contrast.
+//! - [`settings`]: every value a person can set, as a row; the window, the search, the line and the agents read them.
 //!
 //! The crate depends on nothing, so the pad's wasm links only the rows it binds.
 
@@ -19,6 +20,7 @@
 pub mod display;
 pub mod life;
 pub mod modes;
+pub mod settings;
 pub mod spec;
 pub mod table;
 

@@ -191,6 +191,8 @@ impl Pad {
     /// Takes a stored record: what is valid in it applies, the rest stays. A fresh book's first sheet is cut as
     /// paper was last cut, at the scale last drawn at, and the view goes home at the screen's calibration.
     pub(super) fn take_prefs(&mut self, p: Prefs) {
+        self.take_choices(&p);
+        self.display.rest = self.display.rest.renewed();
         self.settings = p.settings;
         self.set_own_modes(p.own_modes);
         self.own_keys = p.own_keys;
@@ -213,19 +215,6 @@ impl Pad {
         }
         // The tool it opens with was in hand before what is kept of it was known.
         self.recall();
-        self.lift = p.lift;
-        self.display = p.display.valid();
-        self.line.kept = p.line;
-        self.ai = p.ai;
-        self.assist.now = p.assist;
-        self.display.rest = self.display.rest.renewed();
-        self.recognizer.set_lift(p.lift);
-        if (TAP_GAP_RANGE.0..=TAP_GAP_RANGE.1).contains(&p.tap_gap_ms) {
-            self.recognizer.gap_ms = p.tap_gap_ms;
-        }
-        if PX_PER_MM.contains(&p.px_per_mm) {
-            self.px_per_mm = p.px_per_mm;
-        }
         self.blanks = [p.paper.valid(SheetKind::Paper), p.trace.valid(SheetKind::Trace)];
         if let Some(id) = p.sheet.map(SheetId) {
             self.work_on(id);
@@ -233,8 +222,6 @@ impl Pad {
         self.away.clear(); // the book is just loaded: no sheet was looked at yet
         self.layer = p.layer.map(LayerId);
         self.instruments.desk = Desk::from_records(&p.desk);
-        self.instruments.alignment = p.instrument_edge;
-        self.stabilization = p.stabilization.filter(|&n| n <= 100);
         // One instrument at a time: of a desk kept with several, the top one stays out.
         let desk = &mut self.instruments.desk;
         let laid: Vec<_> = desk.kinds().collect();
@@ -262,6 +249,24 @@ impl Pad {
         } else {
             self.go_home();
         }
+    }
+
+    /// What the settings' table has (`ludwig_ops::settings`), of a record: what is valid applies, the rest stays.
+    pub(super) fn take_choices(&mut self, p: &Prefs) {
+        self.lift = p.lift;
+        self.recognizer.set_lift(p.lift);
+        self.display = p.display.valid();
+        self.line.kept = p.line.clone();
+        self.ai = p.ai.clone();
+        self.assist.now = p.assist;
+        if (TAP_GAP_RANGE.0..=TAP_GAP_RANGE.1).contains(&p.tap_gap_ms) {
+            self.recognizer.gap_ms = p.tap_gap_ms;
+        }
+        if PX_PER_MM.contains(&p.px_per_mm) {
+            self.px_per_mm = p.px_per_mm;
+        }
+        self.instruments.alignment = p.instrument_edge;
+        self.stabilization = p.stabilization.filter(|&n| n <= 100);
     }
 
     /// A book nothing has been done to: one sheet, empty, as the pad made it.
@@ -305,12 +310,27 @@ impl Pad {
 
 impl ToJson for Prefs {
     fn write(&self, out: &mut Out) {
+        self.fields(out, false);
+    }
+}
+
+/// The record with every value, those too that are left out where they are the default.
+pub(super) struct Whole<'a>(pub &'a Prefs);
+
+impl ToJson for Whole<'_> {
+    fn write(&self, out: &mut Out) {
+        self.0.fields(out, true);
+    }
+}
+
+impl Prefs {
+    fn fields(&self, out: &mut Out, all: bool) {
         out.obj()
             .field("tool", &self.tool)
             .field("last", &self.last)
             .field("mode", &self.mode)
-            .field_if(!self.own_modes.is_empty(), "own_modes", &self.own_modes)
-            .field_if(!self.own_keys.is_empty(), "own_keys", &self.own_keys)
+            .field_if(all || !self.own_modes.is_empty(), "own_modes", &self.own_modes)
+            .field_if(all || !self.own_keys.is_empty(), "own_keys", &self.own_keys)
             .field("style", &self.style)
             .field("lift", &self.lift)
             .field("tap_gap_ms", &self.tap_gap_ms)
@@ -320,14 +340,14 @@ impl ToJson for Prefs {
             .field("scale", &self.scale)
             .field("desk", &self.desk)
             .field("instrument_edge", &self.instrument_edge)
-            .field_if(self.stabilization.is_some(), "stabilization", &self.stabilization)
+            .field_if(all || self.stabilization.is_some(), "stabilization", &self.stabilization)
             .field("sheet", &self.sheet)
-            .field_if(self.layer.is_some(), "layer", &self.layer)
+            .field_if(all || self.layer.is_some(), "layer", &self.layer)
             .field("display", &Stored(self.display))
-            .field_if(self.line != LineKept::default(), "line", &self.line)
-            .field_if(self.ai != AiKept::default(), "ai", &self.ai)
-            .field_if(self.assist != Assist::default(), "assist", &self.assist)
-            .field_if(!self.settings.is_empty(), "settings", &self.settings);
+            .field_if(all || self.line != LineKept::default(), "line", &self.line)
+            .field_if(all || self.ai != AiKept::default(), "ai", &self.ai)
+            .field_if(all || self.assist != Assist::default(), "assist", &self.assist)
+            .field_if(all || !self.settings.is_empty(), "settings", &self.settings);
     }
 }
 

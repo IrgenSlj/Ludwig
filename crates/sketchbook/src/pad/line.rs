@@ -41,7 +41,7 @@ impl ToJson for LineKept {
     fn write(&self, out: &mut Out) {
         let mut o = out.obj();
         o.field("open", &self.open).field("sketch", &self.sketch);
-        o.field_if(!self.used.is_empty(), "used", &self.used);
+        o.field("used", &self.used);
     }
 }
 
@@ -176,7 +176,7 @@ impl Line {
         used.truncate(USED);
     }
 
-    fn say(&mut self, typed: bool, text: impl Into<String>) {
+    pub(super) fn say(&mut self, typed: bool, text: impl Into<String>) {
         if self.said.len() == KEPT {
             self.said.remove(0);
         }
@@ -574,7 +574,7 @@ impl Pad {
             self.line.answer(text, answer);
             return Ok(true);
         }
-        if let Some(answer) = self.assist_typed(text) {
+        if let Some(answer) = self.setting_typed(text).or_else(|| self.assist_typed(text)) {
             self.line.answer(text, answer);
             return Ok(true);
         }

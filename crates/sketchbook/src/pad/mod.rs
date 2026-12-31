@@ -50,6 +50,7 @@ mod checks;
 mod choose;
 mod chosen;
 mod chrome;
+mod cockpit;
 mod command;
 mod desk;
 mod display;

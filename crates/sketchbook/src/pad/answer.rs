@@ -10,6 +10,7 @@
 //! | `{"ask":"commit","at":AT,"proposal":ID,"person":true or left out}` | `{"revision"}`; `{"waiting":true}` until the person says yes, where it waits for that ([`Ask`](super::agent::Ask)) |
 //! | `{"ask":"receipt","proposal":ID}` | `{"revision"}`, null when this session never committed it |
 //! | `{"ask":"views","shape":SHAPE or null,"show":[SHEET or a view's name] or null}` | the page's own, which knows what lies where (`windows.js`): `{"shape","show"}` as in sight, and a `"note"` |
+//! | `{"ask":"settings","id":ID or null,"to":TEXT or null,"reset":true or left out}` | `{"settings":[ROW]}`, all of them or the one named, as it stands once it was set ([`Row`](super::cockpit::Row)) |
 //! | `{"ask":"look","mode":MODE or null,"sheet":SHEET or null}` | what the page asks before it lays those views out: `{"set":true}`, or `{"waiting":true}` until the person goes along |
 //!
 //! A read tells the person's `"hand"` too: `{"items":[ID],"count","solid":{"part","place"},"solids":[the same],"holds":COMMAND}`, what they have selected, the solid
@@ -171,6 +172,13 @@ impl Pad {
                 let set = self.show_views(part("mode")?.as_deref(), part("sheet")?.as_deref())?;
                 effects = self.finish_call();
                 answer(&[(if set { "set" } else { "waiting" }, &true)])
+            }
+            "settings" => {
+                let part = |key| f.opt::<String>(key).map_err(bad);
+                let reset = f.or("reset", false).map_err(bad)?;
+                let rows = self.settings_for(part("id")?.as_deref(), part("to")?.as_deref(), reset)?;
+                effects = self.finish_call();
+                answer(&[("settings", &rows)])
             }
             "receipt" => answer(&[("revision", &self.receipt(&text("proposal")?))]),
             _ => return Err(PadError::Question("an unknown question".into())),

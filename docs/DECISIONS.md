@@ -204,6 +204,8 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - Every check in every round, at level 1, by one command (V350, 2026-12-29)
 - Two lints hold the code's own rules (V403, 2026-12-31)
 
+## Settings, one table for all of them: [decisions/settings.md](decisions/settings.md)
+
 ## How big the pages' modules may grow: [decisions/size.md](decisions/size.md)
 
 - Ludwig Pad's module budget (V28, 2026-12-16)

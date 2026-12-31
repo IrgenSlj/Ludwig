@@ -12,6 +12,8 @@ commands in one mode.
 - **Area** answers in the line's list too, also for a place that was pressed.
 - **Assist** opens the window. `ortho`, `polar` and `osnap` switch each aid, `line_weights` (`WT`) the thickness of lines in a drawing. Add `on` or `off` to
   set one explicitly. `polar 30` enables 30° steps. See [Assist](SKETCHBOOK.md#assist).
+- **`set`** names any setting: `set double tap 800`, `set double tap` for how it stands and what it takes, `set double tap reset`; `set` alone lists what
+  is no longer as at first.
 - **In 3D** a word of the drawing's own, such as `line`, goes back to 2D and starts there (V263).
 - **As a terminal** (V191): the up and down arrows bring back what was typed, on this visit and before, to be changed or sent again; then
   what was being typed. What was typed and answered, a thousand lines of it, is read back with the wheel, a finger or the page keys, and stays
