@@ -3,13 +3,14 @@
 
 import { Batch, CHOSEN, FALLEN, FEET, LOOK, OWN, TONE } from './batch3d.js';
 
-const FOOT = 19;
+export const FOOT = 19;
 /** Floats after them all: the origin's mark, four line ends; the matrix from the model to clip space, and from there to the light's (`View::falls`); how far aside a
  * shade falls for each mm of height, and whether there is a light; how wide and high the picture is, px; how wide the edges are, how strong those behind, and whether
  * the shade on the ground is seen. */
-const [CROSS, MODEL, LIGHT, REST] = [12, 16, 16, 8];
+export const [CROSS, MODEL, LIGHT, REST] = [12, 16, 16, 8];
+export const TAIL = CROSS + MODEL + LIGHT + REST;
 /** What a mm of height counts in the depth of a shade on the ground (`view::UP`). */
-const UP = 1e-6;
+export const UP = 1e-6;
 /** Texels each way of what the light sees. */
 const SEES = 2048;
 
@@ -165,7 +166,7 @@ out vec4 colour;
 void main() { colour = ink; }`;
 // The shade the solids cast on the ground (M2): their feet, painted flat into a texture, then softly into another one, which is
 // laid behind them. Both have half the window's px: the forty looks at the feet for every whole px were most of a picture's time.
-const WINDOW = `#version 300 es
+export const WINDOW = `#version 300 es
 void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0.0, 1.0); }`;
 const SHADE = `#version 300 es
 precision highp float;
@@ -222,6 +223,7 @@ export class Brush {
     this.canvas = canvas;
     this.gl = null; // once 3D was opened
     this.batch = null; // the meshes of the parts, and the calls that paint them
+    this.onto = null; // the frame that a view is painted into: the canvas
   }
 
   /** The programs, made once and again when the browser has taken the graphics context away. */
@@ -325,7 +327,7 @@ export class Brush {
     batch.paint(this.casts, runs, gl.TRIANGLES);
     gl.polygonOffset(1, 1);
     gl.disable(gl.POLYGON_OFFSET_FILL);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.onto);
     gl.useProgram(this.sunlit.program);
     gl.uniform1i(this.sunlit.shadows, 4);
     gl.activeTexture(gl.TEXTURE4);
@@ -375,14 +377,21 @@ export class Brush {
     if (this.drawn) this.drawn.ends = this.loose.ends = null;
   }
 
-  /** Paints one view of `Solids` into its part of the canvas: its `rows`, with those marked that are picked. `dpr` is how many px of the
-   * canvas one px of the box has; `bare`, for a picture, leaves the origin's mark out. */
-  view({ box: [x, y, w, h], looks, dress }, { rows, lit: chosen, looked, picked, works, figures, sight, grid, bare }, dpr = this.canvas.width / this.canvas.clientWidth) {
-    const { gl, at, batch } = this;
-    const { width, height } = this.canvas;
+  /** Where the box of a view lies on the canvas, px of it from the left and the bottom, as the graphics count, then how wide and high. */
+  lies([x, y, w, h], dpr = this.canvas.width / this.canvas.clientWidth) {
     const [left, right] = [x, x + w].map((n) => Math.round(n * dpr));
     const [top, bottom] = [y, y + h].map((n) => Math.round(n * dpr));
-    const lies = [left, height - bottom, right - left, bottom - top]; // from the bottom, as the graphics count
+    return [left, this.canvas.height - bottom, right - left, bottom - top];
+  }
+
+  /** Paints one view of `Solids` into its part of the canvas: its `rows`, with those marked that are picked. `dpr` is how many px of the
+   * canvas one px of the box has; `bare`, for a picture, leaves the origin's mark out. With `into`, a view with a light goes to the part `lies` of a `frame`. */
+  view({ box, looks, dress }, { rows, lit: chosen, looked, picked, works, figures, sight, grid, bare }, dpr = this.canvas.width / this.canvas.clientWidth, into = null) {
+    const { gl, at, batch } = this;
+    const [, , w, h] = box;
+    const { width, height } = this.canvas;
+    const lies = into?.lies ?? this.lies(box, dpr);
+    this.onto = into?.frame ?? null;
     const placed = [...this.placed(rows, looks)];
     const went = [...(grid?.went() ?? []), ...sight.marks.went()];
     let clip = this.seen({ looks });
@@ -470,12 +479,12 @@ export class Brush {
     this.laying(grid?.lines() ?? [], clip, dpr, lies);
     gl.disable(gl.BLEND);
     this.edges(line * dpr || (bare && dpr > 1 ? dpr / 2 : 0), INK, lies); // in a large picture the thinnest is as thin as on a fine screen
-    if (looks.length >= CROSS + MODEL + LIGHT + REST && !bare) {
+    if (looks.length >= TAIL && !bare) {
       gl.useProgram(this.plain.program);
       gl.uniform4fv(this.plain.ink, INK);
       gl.bindVertexArray(this.cross.lines);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.cross.ends);
-      gl.bufferData(gl.ARRAY_BUFFER, looks.subarray(-CROSS - MODEL - LIGHT - REST, -MODEL - LIGHT - REST), gl.DYNAMIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, looks.subarray(-TAIL, CROSS - TAIL), gl.DYNAMIC_DRAW);
       gl.drawArrays(gl.LINES, 0, 4);
     }
     if (!bare && (wide < w - 1 || high < h - 1)) this.frames(lies, wide * dpr, high * dpr, Math.max(1, Math.round(dpr)));

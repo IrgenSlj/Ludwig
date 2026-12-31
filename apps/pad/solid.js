@@ -12,6 +12,7 @@ import { MOVE } from './pointer3d.js';
 import { Sight } from './sight.js';
 import { ROUND, Trips } from './trip.js';
 import { SPARE } from './picture3d.js';
+import { Settle } from './settle3d.js';
 
 const SOLID_WASM = new URL('./solid.wasm', import.meta.url);
 /** As many parts as have room for their notes under the model. */
@@ -93,11 +94,14 @@ export class Solids {
     this.anew = false; // a person opened the book, and 3D has not shown it yet
     this.rows = [];
     this.brush = new Brush(this.canvas);
+    this.settle = new Settle(this);
     [this.portraits, this.sitters] = [new Map(), []]; // the small pictures of the views' menu, and those still to be painted
     this.picked = null;
     this.told = '[]'; // the colours of elements that are told
     this.canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
     this.canvas.addEventListener('webglcontextrestored', () => {
+      this.settle.drop();
+      this.settle = new Settle(this);
       this.brush.start();
       this.changed();
     });
@@ -584,11 +588,21 @@ export class Solids {
     return this.brush.batch.meshes;
   }
 
+  /** What is shown changed. */
   draw() {
+    this.settle.again();
+    this.paint();
+  }
+
+  /** Paints all views; the one that stands as fine as it is by now. */
+  paint() {
     const { gl } = this;
     if (gl.isContextLost()) return;
     this.brush.clear();
-    for (const v of this.views) if (v.looks) this.brush.view(v, this);
+    for (const v of this.views) {
+      if (v.looks && this.settle.share(v) < 1) this.brush.view(v, this);
+      this.settle.lay(v);
+    }
     gl.bindVertexArray(null);
     this.grid?.draw(this.views);
   }
@@ -630,7 +644,7 @@ export class Solids {
       canvas.getContext('2d').drawImage(done, 0, 0);
     }
     if (eye) this.x.solid_look(eye.n);
-    this.draw();
+    this.paint();
   }
 
   /** Whether a click there, px of the view on `el`, picks a solid. */

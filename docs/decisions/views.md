@@ -184,6 +184,11 @@ The index is [DECISIONS.md](../DECISIONS.md).
   (`engine/src/view/light.rs`). On the ground a shadow is the part itself laid along the light, so it is as exact as an edge at any zoom; on
   another part it is read from what the light sees, 2,048 px wide over what the screen shows. A post's shadow ends within 0.01 px of the formula in Rust, and
   within 1.5 px as painted. What is seen through and what lies below the ground throw none; see-through and lines, which have no shade, keep the light and do not show it.
+- **While a view with a light stands, its picture grows finer (4.11):** after 200 ms of rest the same painter paints it 64 times more, one a frame, each
+  moved by a share of a px and lit from another spot of the sun's disc (`settle3d.js`). The passes are added up in whole numbers of 16 bits, so the same view
+  twice is the same to the bit; half-precision sums grow dark. It fades over in 32 passes, and after the last nothing runs. No program of the graphics
+  knows of it: the numbers that a view is painted with are moved. It costs 24 bytes for each px of the view, held only while it stands. A view
+  in soft light stays as it was. 64 passes took 1.2 s in the test browser at 1,200 by 800 px, 200 ms of them the wait.
 - **What is of glass is seen through in every look,** and has no colour of an element (see `data.md`). A project that says no material looks as before.
 - **The drawing and 3D show one model (owner, V224, V227, 2026-12-25).** A solid that is moved or turned in 3D takes its lines along, so the drawing has
   it where it stands, as the same solid (`solids/places.rs`, `settled`). A place without lines of its own, such as a copy, is drawn there from the

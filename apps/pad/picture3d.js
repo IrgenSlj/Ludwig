@@ -66,6 +66,6 @@ export function picture(solids, { view, place, through, near, size: shown, dress
     if (view) solids.view(v, MOVE.RESIZE, ...view.box.slice(2));
     if (trip) trips.step(view, trip, performance.now());
     if (solids.eye) x.solid_look(solids.eye.n);
-    if (solids.on) solids.draw();
+    if (solids.on) solids.paint();
   }
 }
