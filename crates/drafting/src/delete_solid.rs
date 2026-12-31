@@ -1,5 +1,5 @@
-//! Delete solid, by one pick each and by one call for several: a part goes, in 2D by its outline or in 3D by any face. Its figure stays,
-//! and what was made with it is made without it, in the same step.
+//! Delete solid, by one pick each and by one call for several: a part goes, in 2D by its outline or in 3D by any face. What came with
+//! it goes along ([`gone::delete`]), and what was made with it is made without it, in the same step.
 
 use crate::combine::{NO_PART, live, of_outlines, outline, part, under, whole};
 use crate::solids::{Fault, named};
@@ -10,24 +10,26 @@ use ludwig_book::gone;
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::model::{ItemId, Part, PartId};
 use ludwig_book::places::PlaceId;
-use ludwig_book::solids::said;
+use ludwig_book::solids::{goes_along, said};
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Outcome};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Removes solids on the person's yes; their figure stays.",
+    "Removes solids and their own lines on the person's yes.",
     Entry::tool(&ludwig::DELETE_SOLID, || hand(DeleteSolid), Call::new(call, r#"{"part":"part"}"#)),
     &[fields::PART, fields::PARTS, fields::PLACE],
 );
 
-/// All of `gone` go; what was made with one of them is made without it, and that is told.
+/// All of `gone` go, with what was used up in them; what was made with one of them is made without it. Both are told.
 fn delete(cx: &mut Cx, gone: &[&Part]) -> Vec<Edit> {
-    for (of, lets_go) in gone::made_with(cx.book, gone) {
+    let all = gone::along(cx.book, gone);
+    cx.notes.extend(goes_along(&all, gone.len()));
+    for (of, lets_go) in gone::made_with(cx.book, &all) {
         cx.notes.push(format!("makes {} without {}", of.def.name, said(lets_go.into_iter(), false)));
     }
-    gone::delete(cx.book, gone)
+    gone::delete(cx.book, gone, &[])
 }
 
 /// One place of a solid goes alone, or all of it does.

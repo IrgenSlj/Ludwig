@@ -164,6 +164,8 @@ pub struct Definition {
 pub struct Part {
     pub meta: Meta,
     pub def: Definition,
+    /// The lines of its figure that came with it, and go with it. The book notes them ([`crate::edit`]); no command sets them.
+    pub own: Vec<ItemId>,
 }
 
 impl Part {
@@ -383,7 +385,9 @@ fn straight(figure: &Sheet, id: &ItemId) -> Result<(), EditError> {
 
 impl ToJson for Part {
     fn write(&self, out: &mut Out) {
-        self.def.fields(out.obj().field("meta", &self.meta));
+        let mut o = out.obj();
+        self.def.fields(o.field("meta", &self.meta));
+        o.field_if(!self.own.is_empty(), "own", &self.own.iter().map(|l| &l.0).collect::<Vec<_>>());
     }
 }
 
@@ -450,6 +454,7 @@ impl FromJson for Part {
             halves: f.or("halves", Vec::new())?,
             about: About { part_type: f.opt("part_type")?.map(crate::types::TypeId), ..About::read(&f)? },
         };
-        Ok(Self { meta: f.req("meta")?, def })
+        let own = f.or("own", Vec::new())?.into_iter().map(ItemId).collect();
+        Ok(Self { meta: f.req("meta")?, def, own })
     }
 }

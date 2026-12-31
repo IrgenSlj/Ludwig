@@ -340,7 +340,8 @@ impl Pad {
         if !bodiless.is_empty() {
             let whose = if bodiless.len() == 1 { "its solid goes" } else { "their solids go" };
             notes.push(format!("{whose} too: {}", solids::said(bodiless.iter().copied(), true)));
-            edits.extend(gone::delete(&self.book, &bodiless));
+            notes.extend(solids::goes_along(&gone::along(&self.book, &bodiless), bodiless.len()));
+            edits.extend(gone::delete(&self.book, &bodiless, &edits));
         }
         let laid = |e: &Edit| matches!(e, Edit::Add { layer: Some(on), .. } if Some(on) == layer.as_ref());
         let layer = layer.as_ref().filter(|_| edits.iter().any(laid)).and_then(|id| self.book.layer(id));

@@ -90,6 +90,7 @@ impl Book {
         }
         book.sort();
         check_constructions(&mut book);
+        crate::edit::recall(&mut book);
         Ok(book)
     }
 }

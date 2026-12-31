@@ -12,6 +12,7 @@ mod heads;
 mod index;
 mod items;
 mod named;
+mod own;
 mod recut;
 mod writer;
 
@@ -41,6 +42,7 @@ use crate::view::Home;
 
 use change::change_for;
 use index::Index;
+pub(crate) use own::recall;
 pub use recut::{Followed, Follower, follower, recut, stale};
 
 /// Steps kept for undo.

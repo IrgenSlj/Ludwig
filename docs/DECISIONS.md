@@ -156,6 +156,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - The AI window asks, talks and remembers (N3.8, V178, 2026-12-24)
 - An agent draws a step in one call (OC11f, V211, 2026-12-24)
 - A solid goes with its outline: moved, copied and deleted with it (OC11d, V211, 2026-12-24)
+- A solid takes along what was made for it alone (2.26, V415, V424, 2026-12-31)
 - The house is played from a file of its calls (FH6, V151, 2026-12-24)
 - G4, commands with one core: its receipt (V155, 2026-12-24)
 - The AI window: no AI at first, a model on this computer, or another program (T5, T6, 2026-12-24)

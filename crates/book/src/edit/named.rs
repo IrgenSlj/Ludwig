@@ -16,17 +16,19 @@ use crate::types::{PartType, TypeDef, TypeId};
 type Changed = Result<Change, EditError>;
 
 impl<'a> Writer<'a> {
-    pub fn add_part(&self, id: &PartId, def: Definition) -> Changed {
+    pub fn add_part(&mut self, id: &PartId, def: Definition) -> Changed {
         free(self.book.part(id).is_some(), &id.0)?;
         def.check(id, self.book)?;
         let meta = self.first(&id.0, self.book.parts.last().map(|p| &p.meta))?;
-        Ok(made(State::Part(Part { meta, def })))
+        let own = self.own(id, &def);
+        Ok(made(State::Part(Part { meta, def, own })))
     }
 
-    pub fn set_part(&self, id: &PartId, def: Definition) -> Changed {
-        let part = self.live_part(id)?;
+    pub fn set_part(&mut self, id: &PartId, def: Definition) -> Changed {
+        let part = self.live_part(id)?.clone();
         def.check(id, self.book)?;
-        Ok(self.rewritten(part.clone(), State::Part, |p| p.def = def))
+        let own = self.own(id, &def);
+        Ok(self.rewritten(part, State::Part, |p| (p.def, p.own) = (def, own)))
     }
 
     pub fn delete_part(&self, id: &PartId) -> Changed {

@@ -913,7 +913,7 @@ impl Pad {
     /// Commit an edit batch and publish the resulting book and scene changes. A solid whose outline goes, goes with it.
     fn commit(&mut self, mut edits: Vec<Edit>) -> bool {
         let stamp = self.stamp();
-        edits.extend(gone::delete(&self.book, &gone::bodiless(&self.book, &edits)));
+        edits.extend(gone::delete(&self.book, &gone::bodiless(&self.book, &edits), &edits));
         edits.extend(gone::emptied(&self.book, &edits, &self.sheet));
         self.marks_end();
         match edit::commit(&mut self.book, &mut self.history, edits, stamp) {

@@ -109,6 +109,21 @@ How an agent reaches Ludwig, what it may do and where it runs. The index is [DEC
 - **Rejected:** a note alone, see above; copying what a solid needs unasked, which draws lines that nobody named.
 - **Would reverse:** people who often copy an outline to draw something else from it and then have to delete its solid.
 
+## A solid takes along what was made for it alone (2.26, V415, V424, 2026-12-31)
+
+- **Decision:** a line that is made in one step with a solid is that solid's own, and goes when the solid is deleted: the foot of a
+  box, the section of a bar, the half of a ball. A line that was there before stays, and so does one that a solid that stays is drawn by, or that
+  lies on a locked layer. A solid that was used up in a Subtract, a Union or an Intersect goes with the result, unless another solid is still
+  made with it. One undo has all of it back.
+- **How it is known:** the book notes `own` with a solid as it is written, from the step that made the line; a solid that shares an own line owns
+  it too. No command and no copy says so itself, so none can forget it. In a book saved before, line and solid are known by the step in
+  their records while neither was changed since; a box that was moved in such a book leaves its outline.
+- **Why:** a box that was deleted left a rectangle that nobody drew, and a deleted Subtract brought back the solid it had used up.
+- **Where:** `crates/book/src/edit/own.rs`, `delete` and `along` in `crates/book/src/gone.rs`.
+- **Rejected:** a mark that each command sets, which twelve of them and every copy would have to carry; the name "Box 3" as proof.
+- **An agent's step** of several rows is one step: an outline drawn and extruded in it is the solid's own.
+- **Would reverse:** people who delete a solid to keep its foot.
+
 ## The house is played from a file of its calls (FH6, V151, 2026-12-24)
 
 - **Decision.** The house's chapters are kept as the calls that made them (`apps/pad/steel-house-steps.json`), written by the tests

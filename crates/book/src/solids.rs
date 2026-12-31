@@ -143,6 +143,13 @@ impl ToJson for Kind<'_> {
     }
 }
 
+/// What goes along when the first `n` of these go: `Post goes along`.
+pub fn goes_along(all: &[&Part], n: usize) -> Option<String> {
+    let used = &all[n..];
+    let goes = if used.len() == 1 { "goes" } else { "go" };
+    (!used.is_empty()).then(|| format!("{} {goes} along", said(used.iter().copied(), true)))
+}
+
 /// Their names, each once, with how many are called so where that is asked and more than one.
 pub fn said<'a>(parts: impl Iterator<Item = &'a Part>, counted: bool) -> String {
     let mut names: Vec<(&str, usize)> = Vec::new();
