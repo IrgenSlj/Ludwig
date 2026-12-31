@@ -11,11 +11,13 @@
 //! A tap on a line of the building's grid takes that line, after the things that lie there, and the next tap there all of the
 //! grid (DS6). Shift adds a line or takes it away again. A drag from a line moves it: the command Move takes over there.
 //!
+//! A press on the number of a dimension that is already the one thing selected opens it for typing, as the dimension tool does ([`Dimensioner`]).
+//!
 //! A command that works on things, started with none selected, first has them picked by this same tool ([`Select::for_command`]):
 //! each tap and each window adds, nothing moves, and Enter goes on.
 
 use super::talk::{Talk, Where};
-use super::{Act, Cx, Draft, Event, Outcome, Status, Tool, matcher, region, under, within};
+use super::{Act, Cx, Dimensioner, Draft, Event, Outcome, Status, Tool, matcher, region, under, within};
 use crate::taps::{NEAR_PX, Pointer};
 use crate::{Dir2, Point2, Vec2};
 use ludwig_book::card::joined;
@@ -85,6 +87,8 @@ pub struct Select {
     light: Option<(Vec<ItemId>, Vec<ItemId>)>,
     /// The next thing clicked gives its look to those that are lit ([`Act::Like`]).
     likens: bool,
+    /// The number of the selected dimension, while it is typed.
+    number: Dimensioner,
 }
 
 /// What a tap at `p` can pick.
@@ -218,6 +222,9 @@ impl Select {
         self.grid = self.grid.take().and_then(|of| of.left(cx.book));
         let Some(sheet) = cx.active() else { return self.selected.clear() };
         self.selected.retain(|id| sheet.item(id).is_some_and(|i| !i.meta.deleted));
+        if self.selected.is_empty() {
+            self.number = Dimensioner::new();
+        }
     }
 
     /// Those of the selected that a change is for: all of them, or those that alone stay lit.
@@ -240,6 +247,20 @@ impl Select {
         self.likens = false;
         let refusal = edits.is_empty().then_some("they look like that already".into());
         Outcome { edits, said, refusal, ..self.show(cx) }
+    }
+
+    /// The number of the one dimension selected, where `p` is on it; a locked one is refused.
+    fn opens(&mut self, p: Point2, cx: &mut Cx) -> Option<Outcome> {
+        let [id] = &self.selected[..] else { return None };
+        let opened = self.number.open_number(id, p, cx)?;
+        let mut free = vec![id.clone()];
+        let locked = group::free(cx.book, cx.active()?, &mut free);
+        if free.is_empty() {
+            self.number = Dimensioner::new();
+            return Some(Outcome { refusal: locked.map(Into::into), ..self.show(cx) });
+        }
+        self.stack = None;
+        Some(opened)
     }
 
     /// What a drag from here moves of the grid, where nothing else lies there: the line, and with it the picked ones of its row where
@@ -440,6 +461,10 @@ impl Tool for Select {
         if self.likens {
             return self.liken(ev, cx);
         }
+        if self.number.busy() {
+            // A press away keeps what was typed, and nothing else.
+            return if matches!(ev, Event::Begin { .. }) { self.finish(cx) } else { Outcome::default() };
+        }
         match *ev {
             Event::Begin { p, .. } if self.gathers => {
                 self.grip = Some(Grip::Window(Window { from: p.at, to: p.at }));
@@ -524,6 +549,12 @@ impl Tool for Select {
                         return Outcome { edits: moved.edits, said: moved.said, ..self.show(cx) };
                     }
                     Some(Grip::Move { added, .. }) => {
+                        if added.is_empty()
+                            && !shift
+                            && let Some(opened) = self.opens(p.at, cx)
+                        {
+                            return opened;
+                        }
                         // A tap: undo what the press assumed, then pick as a tap does.
                         self.selected.retain(|s| !added.contains(s));
                         self.tap(p.at, shift, cx);
@@ -558,11 +589,18 @@ impl Tool for Select {
         }
     }
 
-    fn finish(&mut self, _cx: &mut Cx) -> Outcome {
+    fn finish(&mut self, cx: &mut Cx) -> Outcome {
+        if self.number.busy() {
+            let kept = self.number.finish(cx);
+            return Outcome { edits: kept.edits, ..self.show(cx) };
+        }
         self.abort()
     }
 
     fn abort(&mut self) -> Outcome {
+        if self.number.busy() {
+            return self.number.abort(); // the dimension stays selected
+        }
         if std::mem::take(&mut self.likens) {
             return Outcome::default(); // what is selected stays
         }
@@ -587,12 +625,13 @@ impl Tool for Select {
     }
 
     fn follow(&mut self, cx: &mut Cx) -> Option<Draft> {
-        self.grip.is_none().then(|| self.draft(cx))
+        (self.grip.is_none() && !self.number.busy()).then(|| self.draft(cx))
     }
 
     fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
         self.prune(cx);
         match act {
+            Act::Text { .. } => self.number.act(act, cx),
             Act::Light(lit) => {
                 self.light = Some((self.selected.clone(), lit.clone()));
                 self.show(cx)
@@ -664,7 +703,6 @@ impl Tool for Select {
             Act::Plane(_)
             | Act::Edge(_)
             | Act::Position(_)
-            | Act::Text { .. }
             | Act::Close
             | Act::Reference
             | Act::Measure(_)
@@ -679,10 +717,14 @@ impl Tool for Select {
             (status.grid, status.grid_lines) = (Some(of.grid.clone()), of.lines.clone());
         }
         status.likens = self.likens;
+        status.editing = self.number.status().editing;
         status
     }
 
     fn talk(&self, at: &Where) -> Talk {
+        if self.number.busy() {
+            return self.number.talk(at);
+        }
         let talk = match self.selected.len() {
             0 if self.gathers => Talk::new("Pick what to work on, or drag a window round it · Esc cancels"),
             n if self.gathers => Talk::picked(n, false),
@@ -713,6 +755,7 @@ impl Tool for Select {
     fn hand(&mut self, items: Vec<ItemId>, cx: &mut Cx) -> Outcome {
         self.selected = items;
         (self.grid, self.stack, self.drags, self.likens) = (None, None, None, false);
+        self.number = Dimensioner::new();
         self.prune(cx);
         Outcome::draft(self.draft(cx))
     }

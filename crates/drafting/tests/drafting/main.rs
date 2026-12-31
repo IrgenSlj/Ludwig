@@ -69,6 +69,7 @@ mod move_drawing;
 mod move_edge;
 mod move_solid;
 mod new_page;
+mod number_by_hand;
 mod offset;
 mod one_place;
 mod open_book;

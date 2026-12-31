@@ -26,7 +26,8 @@ export class Writer {
       if (e.key === 'Escape' || enter) {
         e.preventDefault();
         e.stopPropagation();
-        this.send({ do: 'finish' });
+        // A number is let go by Escape as it was; a note keeps what was written.
+        this.send({ do: e.key === 'Escape' && this.editing?.line ? 'cancel' : 'finish' });
       }
     });
   }

@@ -5,6 +5,7 @@
 
 use super::talk::{Talk, Where};
 use super::{Act, Cx, Draft, Editing, Event, Outcome, Status, Tool, under};
+use crate::taps::NEAR_PX;
 use crate::{Point2, Vec2};
 use ludwig_book::dimension;
 use ludwig_book::edit::Edit;
@@ -54,6 +55,21 @@ impl Dimensioner {
     pub fn open(&mut self, id: ItemId, dim: Dimension, pen: Pen) -> Outcome {
         self.open = Some(Open { id, was: dim.text.clone(), dim, pen });
         self.draft()
+    }
+
+    /// Opens the number of the dimension `id` where `p` is on it, for the tool that selects.
+    pub(super) fn open_number(&mut self, id: &ItemId, p: Point2, cx: &Cx) -> Option<Outcome> {
+        let item = cx.active()?.item(id)?;
+        let Body::Dimension(d) = &item.body else { return None };
+        let dim = d.placed(&item.place);
+        let [top, right, _, base] = dimension::slot(&dim).corners;
+        let near = NEAR_PX * cx.units_per_px;
+        let on = |to: Point2| {
+            let (side, at) = (to - top, p - top);
+            let along = at.dot(side) / side.length();
+            along >= -near && along <= side.length() + near
+        };
+        (on(right) && on(base)).then(|| self.open(id.clone(), dim, cx.book.pen(item)))
     }
 
     fn drag(a: Point2, b: Point2, cx: &Cx) -> Outcome {
