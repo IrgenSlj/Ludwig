@@ -35,7 +35,7 @@ fn only_the_sheets_that_lie_with_the_active_one_show() {
     let trace = r.pad.active_sheet().clone();
     assert_eq!(r.pad.book().sheet(&trace).unwrap().head.anchor, r.pad.book().sheet(&figure).unwrap().head.anchor);
     assert_eq!(papers(&mut r), Some(2));
-    r.cmd(r#"{"do":"new_sheet","kind":"paper","name":"Paper 2"}"#);
+    r.cmd(r#"{"do":"new_sheet","kind":"paper","name":"Sheet 2"}"#);
     let second = r.pad.active_sheet().clone();
     assert_eq!(r.pad.book().sheet(&second).unwrap().head.anchor, Anchor::PAGE);
     assert_eq!(papers(&mut r), Some(2), "the two pages");

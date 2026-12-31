@@ -189,15 +189,15 @@ impl Proposal {
                     effects.push(format!("the grid has {} lines across and {} up", def.across.len(), def.up.len()));
                 }
                 Edit::DeleteGrid { .. } => effects.push("removes the grid".into()),
-                Edit::PrintIn { print: Some(_), .. } => effects.push("prints the paper in that look".into()),
-                Edit::PrintIn { print: None, .. } => effects.push("prints the paper as drawn".into()),
-                Edit::LegendSheet { legend: true, .. } => effects.push("stands a legend on the paper".into()),
+                Edit::PrintIn { print: Some(_), .. } => effects.push("prints the sheet in that look".into()),
+                Edit::PrintIn { print: None, .. } => effects.push("prints the sheet as drawn".into()),
+                Edit::LegendSheet { legend: true, .. } => effects.push("stands a legend on the sheet".into()),
                 Edit::LegendSheet { legend: false, .. } => effects.push("takes off the legend".into()),
                 Edit::ListParts { of, at, .. } => {
                     let what = list::kind(of).to_ascii_lowercase();
                     effects.push(match at {
-                        Some(_) => format!("lists the {what} on the paper"),
-                        None => format!("takes the list of {what} off the paper"),
+                        Some(_) => format!("lists the {what} on the sheet"),
+                        None => format!("takes the list of {what} off the sheet"),
                     });
                 }
                 Edit::SetFamily { .. } => effects.push("changes the named values or types of the block".into()),

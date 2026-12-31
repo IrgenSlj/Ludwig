@@ -98,12 +98,12 @@ impl Play {
 }
 
 impl Pad {
-    /// Opens the drawing that a script is played on, in this one's place: one empty page, `Paper 1`, in every program.
+    /// Opens the drawing that a script is played on, in this one's place: one empty page, `Sheet 1`, in every program.
     pub fn stage(&mut self, play: &Play) -> Result<Effects, PadError> {
         let mut book = Book::new(play.project.clone());
         let page = Edit::AddSheet {
             id: SheetId("sheet-1".into()),
-            name: "Paper 1".into(),
+            name: "Sheet 1".into(),
             kind: SheetKind::Paper,
             anchor: Anchor::PAGE,
         };

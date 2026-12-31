@@ -15,7 +15,7 @@ const NEW = [
   ['Section', 'figure', 'Cut from the solids along a line', { do: 'pick', tool: 'section' }],
   ['Elevation', 'figure', 'The solids, seen from a line', { do: 'pick', tool: 'elevation' }],
   ['Empty drawing', 'figure', 'Drawn by hand, in the size of the model', { do: 'new_figure' }],
-  ['Paper', 'paper', 'Paper of a size, to show drawings on', { do: 'new_sheet', kind: 'paper' }],
+  ['Sheet', 'paper', 'Paper of a size, to show drawings on', { do: 'new_sheet', kind: 'paper' }],
 ];
 const sketch = (sh) => sh.kind === 'trace';
 
@@ -77,7 +77,7 @@ export class SheetList {
     } else {
       const [drawings, blocks, pages] = [of((sh) => !sketch(sh) && !sh.page && !sh.block), of((sh) => sh.block), of((sh) => sh.page && !sketch(sh))];
       sub.textContent = `${drawings.length + pages.length}`;
-      const parts = [['Drawings', drawings], ['Blocks', blocks], ['On paper', pages]].filter(([, held]) => held.length);
+      const parts = [['Drawings', drawings], ['Blocks', blocks], ['Sheets', pages]].filter(([, held]) => held.length);
       rows.replaceChildren(...parts.flatMap(([name, held]) => [...(parts.length > 1 ? [head(name)] : []), list(name, held)]));
     }
     rows.scrollTop = scrollTop;
@@ -97,7 +97,7 @@ export class SheetList {
         ...this.keys.map(([button]) => button),
       );
     } else {
-      const add = h('button', { title: 'A plan, a section, an elevation or paper', 'aria-haspopup': 'dialog' }, 'New drawing');
+      const add = h('button', { title: 'A plan, a section, an elevation or a sheet', 'aria-haspopup': 'dialog' }, 'New drawing');
       add.addEventListener('click', () => this.more.show(add, () => 'New drawing', () => this.kinds(), [this.el]));
       does.append(add);
     }

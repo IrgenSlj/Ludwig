@@ -35,7 +35,7 @@ fn a_look_cuts_the_next_sheet_of_its_kind_the_same_way() {
     r.cmd(r#"{"do":"look","sheet":"sheet-1","landscape":false}"#);
     assert_eq!((active(&r).format, active(&r).landscape), ("A3", false));
 
-    r.cmd(r#"{"do":"new_sheet","kind":"paper","name":"Paper 2"}"#);
+    r.cmd(r#"{"do":"new_sheet","kind":"paper","name":"Sheet 2"}"#);
     let s = active(&r);
     assert_eq!((s.paper, s.format, s.landscape, s.edge), (Stock::Satin, "A3", false, Edge::Taped), "as last cut");
     r.cmd(r#"{"do":"undo"}"#);
@@ -170,11 +170,11 @@ fn notice(r: &Rig) -> String {
 #[test]
 fn a_sheet_under_paper_is_not_drawn_on_blind() {
     let mut r = Rig::new();
-    r.cmd(r#"{"do":"new_sheet","kind":"paper","name":"Paper 2"}"#);
+    r.cmd(r#"{"do":"new_sheet","kind":"paper","name":"Sheet 2"}"#);
     let top = active(&r).id;
     r.cmd(r#"{"do":"select","sheet":"sheet-1"}"#);
     r.drag((100.0, 300.0), (300.0, 300.0));
-    assert_eq!((r.items(), notice(&r)), (0, "Paper 1 is under Paper 2".to_owned()));
+    assert_eq!((r.items(), notice(&r)), (0, "Sheet 1 is under Sheet 2".to_owned()));
     // A trace sheet above lets what is under it show.
     r.cmd(&format!(r#"{{"do":"sheet_state","sheet":"{top}","hidden":true}}"#));
     r.drag((100.0, 300.0), (300.0, 300.0));
@@ -230,7 +230,7 @@ fn the_torn_edge_leaves_the_paper_below_writable_up_to_its_visible_boundary() {
     assert_eq!(r.items(), 1, "the torn strip exposes the underlying paper");
     r.drag(px(x, inside), px(x + 20.0, inside));
     assert_eq!(r.items(), 1, "the opaque paper still covers its interior");
-    assert_eq!(notice(&r), "Paper 1 is under Torn paper");
+    assert_eq!(notice(&r), "Sheet 1 is under Torn paper");
 }
 
 /// A sheet turned into a trace is the same sheet with its drawing, but what lies under it shows; the trace's own
@@ -292,7 +292,7 @@ fn a_sheet_turns_into_a_trace_and_back_with_its_drawing() {
 #[test]
 fn a_load_works_on_the_top_sheet_and_a_record_on_the_last_one() {
     let mut r = Rig::new();
-    r.cmd(r#"{"do":"new_sheet","kind":"paper","name":"Paper 2"}"#);
+    r.cmd(r#"{"do":"new_sheet","kind":"paper","name":"Sheet 2"}"#);
     r.cmd(r#"{"do":"new_sheet","kind":"trace","name":"Trace 1"}"#);
     let trace = active(&r).id;
     r.cmd(&format!(r#"{{"do":"sheet_state","sheet":"{trace}","hidden":true}}"#));
@@ -303,7 +303,7 @@ fn a_load_works_on_the_top_sheet_and_a_record_on_the_last_one() {
 
     let mut next = Rig::new();
     next.pad.command(Command::Load { book: book.clone() }).unwrap();
-    assert_eq!(active(&next).name, "Paper 2", "the topmost that shows, not the bottom one");
+    assert_eq!(active(&next).name, "Sheet 2", "the topmost that shows, not the bottom one");
     next.pad.command(Command::Prefs { prefs: Box::new(prefs.clone()) }).unwrap();
     assert_eq!(active(&next).id, "sheet-1", "the record takes it back");
 
@@ -311,7 +311,7 @@ fn a_load_works_on_the_top_sheet_and_a_record_on_the_last_one() {
     gone.pad.command(Command::Load { book }).unwrap();
     let elsewhere = Prefs { sheet: Some("sheet-404".into()), ..prefs };
     gone.pad.command(Command::Prefs { prefs: Box::new(elsewhere) }).unwrap();
-    assert_eq!(active(&gone).name, "Paper 2", "a sheet the book lacks is not taken");
+    assert_eq!(active(&gone).name, "Sheet 2", "a sheet the book lacks is not taken");
 }
 
 /// Edit paper: a corner and an edge resize the paper alone, a drag inside moves a page with its drawing; each drag

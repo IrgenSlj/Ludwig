@@ -158,7 +158,7 @@ fn space_shows_it_once_and_the_file_has_it() {
 fn a_view_is_drawn_anew_when_the_grid_or_its_layer_changes() {
     let mut r = rig();
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
-    r.cmd(r#"{"do":"new_sheet","kind":"paper","name":"Paper 1"}"#);
+    r.cmd(r#"{"do":"new_sheet","kind":"paper","name":"Sheet 1"}"#);
     let page = r.pad.active_sheet().clone();
     let view = Body::View(View::whole(sid("sill"), 50.0));
     let pen = r.pad.style().pen;
@@ -232,7 +232,7 @@ fn a_click_lands_on_a_crossing_and_on_a_line_of_the_grid() {
 fn a_dimension_on_a_page_reads_from_one_line_of_the_grid_to_the_next() {
     let mut r = rig();
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
-    r.cmd(r#"{"do":"new_sheet","kind":"paper","name":"Paper 1"}"#);
+    r.cmd(r#"{"do":"new_sheet","kind":"paper","name":"Sheet 1"}"#);
     let page = r.pad.active_sheet().clone();
     let view = View::whole(sid("sill"), 100.0);
     let place = Place::translate(ludwig_book::Vec2::new(100.0, 100.0));

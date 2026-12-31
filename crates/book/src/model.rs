@@ -679,7 +679,7 @@ impl Anchor {
 
     pub fn check(&self) -> Result<(), &'static str> {
         match self {
-            Anchor::Page { scale: Some(n) } if !(n.is_finite() && *n > 0.0) => Err("a paper's scale must be positive"),
+            Anchor::Page { scale: Some(n) } if !(n.is_finite() && *n > 0.0) => Err("a sheet's scale must be positive"),
             Anchor::View { frame, .. } => frame.check(),
             _ => Ok(()),
         }

@@ -225,7 +225,7 @@ fn a_page_is_made_by_its_name_and_by_a_call() {
     r.cmd(r#"{"do":"mode","mode":"design"}"#);
     r.cmd(r#"{"do":"line","open":true}"#);
     let named = |r: &Rig| r.sheet().head.name.clone();
-    for (typed, name) in [("new sheet", "Paper 2"), ("ns", "Paper 3"), ("new figure", "Drawing 3")] {
+    for (typed, name) in [("new sheet", "Sheet 2"), ("ns", "Sheet 3"), ("new figure", "Drawing 3")] {
         r.cmd(&format!(r#"{{"do":"typed","text":"{typed}"}}"#));
         assert_eq!(named(&r), name);
     }
@@ -234,7 +234,7 @@ fn a_page_is_made_by_its_name_and_by_a_call() {
     let open = r.pad.active_sheet().clone();
     page(&mut r, r#"{"name":"Plans"}"#).unwrap();
     assert_eq!(r.pad.active_sheet(), &open, "a program's page does not turn the person's");
-    let (hand, call) = (sheet(&r, "Paper 3"), sheet(&r, "Plans"));
+    let (hand, call) = (sheet(&r, "Sheet 3"), sheet(&r, "Plans"));
     assert_eq!((hand.rect, hand.paper, hand.print, hand.edge), (call.rect, call.paper, call.print, call.edge));
     page(&mut r, r#"{"name":"Tall","format":"A4","landscape":false}"#).unwrap();
     assert_eq!(<[f64; 4]>::from(sheet(&r, "Tall").rect.unwrap()), [0.0, 0.0, 210.0, 297.0]);

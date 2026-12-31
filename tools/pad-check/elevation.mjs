@@ -98,9 +98,9 @@ try {
   check(layer === 'dashed', `elevation: hidden lines have a dashed layer of their own: ${layer}`);
 
   const id = await on(tab, () => window.pad.pad.chrome().sheets.find((s) => s.name === 'Elevation 1').id);
-  await on(tab, send, { do: 'new_sheet', kind: 'paper', name: 'Paper 1' });
+  await on(tab, send, { do: 'new_sheet', kind: 'paper', name: 'Sheet 1' });
   const middle = await on(tab, () => {
-    const [x0, y0, x1, y1] = JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Paper 1').head.rect;
+    const [x0, y0, x1, y1] = JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Sheet 1').head.rect;
     return [(x0 + x1) / 2, (y0 + y1) / 2];
   });
   await on(tab, call, 'place_view', { figure: id, scale: 50, middle });

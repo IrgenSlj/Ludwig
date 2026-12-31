@@ -285,7 +285,7 @@ acceptance.command({ do: 'resize', width: 900, height: 700 });
 acceptance.command({ do: 'calibrate', px_per_mm: 4 });
 acceptance.command({ do: 'home' });
 // Ludwig opens in the modelling space (M1); this sheet is a page to scale.
-acceptance.command({ do: 'new_sheet', kind: 'paper', name: 'Paper 1' });
+acceptance.command({ do: 'new_sheet', kind: 'paper', name: 'Sheet 1' });
 acceptance.command({ do: 'look', sheet: acceptance.chrome().sheet, format: 'A4', landscape: false });
 acceptance.command({ do: 'scale', sheet: acceptance.chrome().sheet, n: 50 });
 // The page opened fitted; at its printed size 4 px are 1 mm, so each click is on a round number.

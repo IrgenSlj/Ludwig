@@ -24,7 +24,7 @@ try {
     send({ do: 'new_layer', name: 'Layer 1' });
     call('line', { refs: [[0, 0], [2000, 0]] });
     const plan = pad.chrome().sheet;
-    send({ do: 'new_sheet', kind: 'paper', name: 'Paper 1' });
+    send({ do: 'new_sheet', kind: 'paper', name: 'Sheet 1' });
     call('place_view', { figure: plan, scale: 50, middle: [200, 150] });
     send({ do: 'pick', tool: 'select' });
     // Where the middle of the line is on screen: well inside the page, whose corner is 0, 0.

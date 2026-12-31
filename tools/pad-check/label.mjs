@@ -55,7 +55,7 @@ try {
     told = await on(tab, () => document.querySelector('#toast, .toast')?.textContent ?? '');
   }
   check(/in the model.*on a sheet/.test(told), `a drawing in the model is not a page: ${told}`);
-  await on(tab, send, { do: 'new_sheet', kind: 'paper', name: 'Paper 1' });
+  await on(tab, send, { do: 'new_sheet', kind: 'paper', name: 'Sheet 1' });
 
   // What the keys hand the browser to save, in place of a download.
   await on(tab, send, { do: 'look', sheet: (await on(tab, () => window.pad.pad.chrome().sheet)), format: 'A4' });

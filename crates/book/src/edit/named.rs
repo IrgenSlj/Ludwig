@@ -68,7 +68,7 @@ impl<'a> Writer<'a> {
     pub fn delete_print(&self, id: &PrintId) -> Changed {
         let print = self.live_print(id)?;
         if self.book.sheets.iter().any(|s| !s.head.meta.deleted && s.head.print.as_ref() == Some(id)) {
-            return Err(EditError::Invalid("a paper prints in this look: give it another one first"));
+            return Err(EditError::Invalid("a sheet prints in this look: give it another one first"));
         }
         Ok(self.rewritten(print.clone(), State::Print, |p| p.meta.deleted = true))
     }

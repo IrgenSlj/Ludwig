@@ -217,8 +217,8 @@ fn the_example_of_the_paper_row_leads_to_a_page_that_takes_a_view() {
     assert_eq!(
         told([100, 0]),
         [
-            "the view lies partly off the paper: it takes [70, -36.25, 130, 36.25] and the paper is [-105, -148.5, 105, 148.5]"
+            "the view lies partly off the sheet: it takes [70, -36.25, 130, 36.25] and the sheet is [-105, -148.5, 105, 148.5]"
         ]
     );
-    assert!(told([400, 0])[0].starts_with("the view lies off the paper"));
+    assert!(told([400, 0])[0].starts_with("the view lies off the sheet"));
 }

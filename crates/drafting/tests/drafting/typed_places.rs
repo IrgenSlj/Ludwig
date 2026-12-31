@@ -538,7 +538,7 @@ fn a_shape_marks_its_first_place_and_a_typed_height_can_be_confirmed() {
 #[test]
 fn a_name_that_only_a_program_calls_says_where_a_hand_finds_it() {
     let mut r = ready(Mode::Design, "select", 0);
-    assert_eq!(said(&mut r, "sheet"), "Drawing settings: New paper (NS).");
+    assert_eq!(said(&mut r, "sheet"), "Drawing settings: New sheet (NS).");
     assert_eq!(said(&mut r, "level"), "Level: Level mark (LM).");
     assert_eq!(said(&mut r, "title block"), "Title block is set in Edit, at its row under Drawings in Layers.");
     assert_eq!(said(&mut r, "describe"), "Describe is set in Properties, with something selected.");

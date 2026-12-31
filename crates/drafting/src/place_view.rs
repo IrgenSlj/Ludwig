@@ -22,7 +22,7 @@ use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Outcome, Status, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Shows a figure on paper at a scale.",
+    "Shows a figure on a sheet at a scale.",
     Entry::tool(&ludwig::PLACE_VIEW, tool, Call::new(call, r#"{"figure":"plan","scale":50,"middle":[105,150]}"#)),
     &[
         (
@@ -68,7 +68,7 @@ fn off_paper(cx: &Cx, figure: &Sheet, view: &View, at: Point2) -> Option<String>
         _ => "off",
     };
     let said = |b: &Bounds| [b.min.x, b.min.y, b.max.x, b.max.y].map(mm).join(", ");
-    Some(format!("the view lies {how} the paper: it takes [{}] and the paper is [{}]", said(&view), said(&page)))
+    Some(format!("the view lies {how} the sheet: it takes [{}] and the sheet is [{}]", said(&view), said(&page)))
 }
 
 fn on_paper(cx: &Cx) -> Result<(), &'static str> {

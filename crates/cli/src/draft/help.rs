@@ -23,13 +23,13 @@ const COMMANDS: [(&str, &str, &str); 20] = [
     ("layers", "BOOK [OFFSET]", "Lists the layers."),
     ("svg", "BOOK SHEET_ID", "Writes a paper sheet as SVG."),
     ("pdf", "BOOK SHEET_ID", "Writes a paper sheet as PDF."),
-    ("dxf", "BOOK SHEET_ID", "Writes a figure or a paper as DXF, and says what is lost."),
+    ("dxf", "BOOK SHEET_ID", "Writes a figure or a sheet as DXF, and says what is lost."),
     ("laser", "BOOK SHEET_ID [--beam MM]", "Writes what a laser cuts, scores and engraves, as DXF."),
     ("step", "BOOK", "Writes the solids as STEP."),
     (
         "issue",
         "BOOK [SHEET_ID...] [--partial]",
-        "Writes all that is on paper, or these papers, as one zip: a PDF each and a receipt. It is refused where a drawing is not as the model has it.",
+        "Writes all sheets, or these, as one zip: a PDF each and a receipt. It is refused where a drawing is not as the model has it.",
     ),
     (
         "import",

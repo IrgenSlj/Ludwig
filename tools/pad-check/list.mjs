@@ -11,7 +11,7 @@ const call = (id, args) => {
   const { pad } = window.pad;
   return pad.commit(pad.call({ id, args }));
 };
-const lists = () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Paper 1').head.lists
+const lists = () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Sheet 1').head.lists
   ?.map((l) => `${l.role ?? 'all'} ${l.at.map(Math.round)}`).join('; ') ?? '';
 const hint = () => document.querySelector('#hint span').textContent;
 const place = (x, y) => {
@@ -43,12 +43,12 @@ try {
   await on(tab, call, 'describe', { part: ids[2], role: 'door', about: [{ name: 'Glazed', to: true }] });
   await on(tab, call, 'subtract', { part: ids[0], with: [ids[1], ids[2]] });
 
-  await on(tab, send, { do: 'new_sheet', kind: 'paper', name: 'Paper 1' });
-  const id = await on(tab, () => window.pad.pad.chrome().sheets.find((s) => s.name === 'Paper 1').id);
+  await on(tab, send, { do: 'new_sheet', kind: 'paper', name: 'Sheet 1' });
+  const id = await on(tab, () => window.pad.pad.chrome().sheets.find((s) => s.name === 'Sheet 1').id);
   await on(tab, send, { do: 'look', sheet: id, format: 'A4' });
   await on(tab, send, { do: 'home' });
   const [x, y] = await on(tab, () => {
-    const [x0, , , y1] = JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Paper 1').head.rect;
+    const [x0, , , y1] = JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Sheet 1').head.rect;
     return [x0, y1];
   });
   await on(tab, send, { do: 'pick', tool: 'part_list' });

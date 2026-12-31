@@ -158,7 +158,7 @@ pub static NEW_FIGURE: C = C::new("new_figure", "New drawing", F::Sheet, T::Make
     .needs(Needs::WRITE)
     .words("figure model sheet plan new start");
 /// Makes a page: paper with a size, to issue drawings on. By hand it is a key of the sheets too.
-pub static NEW_SHEET: C = C::new("new_sheet", "New paper", F::Sheet, T::Make, L::Instant)
+pub static NEW_SHEET: C = C::new("new_sheet", "New sheet", F::Sheet, T::Make, L::Instant)
     .alias("NS")
     .needs(Needs::WRITE)
     .words("page sheet layout new start sketch trace tracing overlay");

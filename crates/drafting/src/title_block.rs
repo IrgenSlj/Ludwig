@@ -12,12 +12,12 @@ use ludwig_sketchbook::tool::Cx;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Fills in a paper's title block: project, number, date.",
+    "Fills in a sheet's title block: project, number, date.",
     Entry::program(&ludwig::TITLE_BLOCK, Call::new(call, r#"{"project":"House","number":"A-101","revision":"B"}"#)),
     &[
         (
             "studio",
-            r#"{"type":"string","description":"Whose drawing it is. Studio, project and drawn_by are typed on one paper: left empty, another shows those of the book's first paper that has them. The scale and the paper's size are read from the paper."}"#,
+            r#"{"type":"string","description":"Whose drawing it is. Studio, project and drawn_by are typed on one sheet: left empty, another shows those of the book's first sheet that has them. The scale and the paper's size are read from the sheet."}"#,
         ),
         ("project", r#"{"type":"string"}"#),
         ("drawn_by", r#"{"type":"string"}"#),

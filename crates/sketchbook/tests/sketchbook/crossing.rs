@@ -299,7 +299,7 @@ fn a_locked_paper_leaves_a_gap_and_no_stroke_begins_on_a_covering_one() {
     r.drag((400.0, 300.0), (150.0, 300.0));
     r.cmd(r#"{"do":"finish"}"#);
     assert_eq!(strokes(&r).iter().map(|s| s.0).collect::<Vec<_>>(), [0], "the dot alone");
-    assert_eq!(r.pad.chrome().notice.unwrap().text, "Paper 1 is under Top");
+    assert_eq!(r.pad.chrome().notice.unwrap().text, "Sheet 1 is under Top");
     r.cmd(r#"{"do":"undo"}"#);
 
     r.cmd(&format!(r#"{{"do":"sheet_state","sheet":"{top}","locked":true}}"#));

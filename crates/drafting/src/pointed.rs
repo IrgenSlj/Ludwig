@@ -73,7 +73,7 @@ struct Args {
 }
 
 const APART: &str = "the words stand off the point they are about";
-const NO_ZERO: &str = "paper has no zero to count heights from: read the point through a view, or say what is zero";
+const NO_ZERO: &str = "a sheet has no zero to count heights from: read the point through a view, or say what is zero";
 const LOOSE: &str = "what counts as zero is a point of a line, so that it stays there";
 
 pub(crate) fn leader_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {

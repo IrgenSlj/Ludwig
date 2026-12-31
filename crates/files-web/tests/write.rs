@@ -128,7 +128,7 @@ fn a_set_goes_out_whole_or_by_choice() {
     assert!(String::from_utf8_lossy(&chosen.bytes).contains(r#""whole":false"#));
 
     let none = Book::new("p").to_json();
-    assert!(issued("partial", "", &none).unwrap_err().starts_with("nothing is on paper yet"));
+    assert!(issued("partial", "", &none).unwrap_err().starts_with("there is no sheet to issue"));
     assert!(issued("", "no solids", BOOK).is_err());
     assert_eq!(write("issue\n").unwrap_err(), "an issue is a choice, the solids and a book");
 }

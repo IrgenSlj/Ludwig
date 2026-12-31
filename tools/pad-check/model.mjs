@@ -49,21 +49,21 @@ try {
   got = await on(tab, mark);
   check(same(got, [32, 0, 0]), `and goes with the view: ${JSON.stringify(got)}`);
   // Mixed in the stack: Plan, a page, a drawing, a page.
-  await make(tab, 'Paper');
-  await expect(tab, [['Drawings', ['Plan']], ['On paper', ['Paper 1']]], 'a page goes to the pages');
+  await make(tab, 'Sheet');
+  await expect(tab, [['Drawings', ['Plan']], ['Sheets', ['Sheet 1']]], 'a page goes to the pages');
   check((await on(tab, mark))[0] === 0, 'a page has no such mark');
   await make(tab, 'Empty drawing');
-  await expect(tab, [['Drawings', ['Drawing 2', 'Plan']], ['On paper', ['Paper 1']]], 'a drawing to the drawings');
-  await make(tab, 'Paper');
-  await expect(tab, [['Drawings', ['Drawing 2', 'Plan']], ['On paper', ['Paper 2', 'Paper 1']]], 'the last made on top');
+  await expect(tab, [['Drawings', ['Drawing 2', 'Plan']], ['Sheets', ['Sheet 1']]], 'a drawing to the drawings');
+  await make(tab, 'Sheet');
+  await expect(tab, [['Drawings', ['Drawing 2', 'Plan']], ['Sheets', ['Sheet 2', 'Sheet 1']]], 'the last made on top');
   const step = async (name, way) => {
     await on(tab, edit, name);
     await on(tab, press, way, '#sheet-settings');
   };
   await step('Plan', 'Up');
-  await expect(tab, [['Drawings', ['Plan', 'Drawing 2']], ['On paper', ['Paper 2', 'Paper 1']]], 'a step up passes the next of its kind');
-  await step('Paper 2', 'Down');
-  await expect(tab, [['Drawings', ['Plan', 'Drawing 2']], ['On paper', ['Paper 1', 'Paper 2']]], 'and so does a step down');
+  await expect(tab, [['Drawings', ['Plan', 'Drawing 2']], ['Sheets', ['Sheet 2', 'Sheet 1']]], 'a step up passes the next of its kind');
+  await step('Sheet 2', 'Down');
+  await expect(tab, [['Drawings', ['Plan', 'Drawing 2']], ['Sheets', ['Sheet 1', 'Sheet 2']]], 'and so does a step down');
 
   // A name of two words is read whole, and eight drawings are in sight at once.
   const more = ['North elevation', 'South elevation', 'West elevation', 'East elevation'];
@@ -87,7 +87,7 @@ try {
   const row = () => [...document.querySelectorAll('#layers .sheet > :is(input, .ib, .edit)')].map((el) => el.className.replace('ib', '').trim() || el.title).join();
   check((await on(tab, row)) === 'fade,Hide,Lock,Up the stack,Down the stack,edit', `its row sets it: ${await on(tab, row)}`);
   await list(tab, 'drawings');
-  await expect(tab, [['Drawings', ['Plan', 'Drawing 2']], ['On paper', ['Paper 1', 'Paper 2']]], 'and it is none of the drawings');
+  await expect(tab, [['Drawings', ['Plan', 'Drawing 2']], ['Sheets', ['Sheet 1', 'Sheet 2']]], 'and it is none of the drawings');
 
   // Each mode has the list it was left with: Sketch begins with the sketches, 3D with the layers.
   const shows = async (mode, want, what) => {

@@ -76,7 +76,7 @@ impl Pad {
         let name = &layer.def.name;
         let how = |colour: &Option<_>| if colour.is_some() { "in a colour of its own" } else { "as drawn" };
         let said = match self.book.print_on(on).map(|p| (&p.def, p.line(layer))) {
-            None => format!("{name} prints as drawn, as all of the paper does"),
+            None => format!("{name} prints as drawn, as all of the sheet does"),
             Some((_, Some(But { of: Of::Layer(_), colour }))) => {
                 format!("{name} prints {}, by its own line", how(colour))
             }

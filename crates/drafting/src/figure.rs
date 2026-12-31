@@ -19,7 +19,7 @@ pub(crate) const COMMAND: Command = Command::new(
 );
 
 pub(crate) const SHEET: Command = Command::new(
-    "Adds paper of a size, for views, or a sketch over the sheet.",
+    "Adds a sheet of a size, for views, or a sketch over the sheet.",
     Entry::program(&ludwig::NEW_SHEET, Call::new(sheet_call, r#"{"name":"Plans","format":"A1"}"#)),
     &[fields::NAME, fields::FORMAT, fields::LANDSCAPE, fields::SKETCH],
 );
@@ -33,7 +33,7 @@ fn sheet_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     };
     let (name, format, landscape, sketch) = read().map_err(|e| e.to_string())?;
     if name.trim().is_empty() {
-        return Err("paper needs a name to be found by".into());
+        return Err("a sheet needs a name to be found by".into());
     }
     if sketch {
         if format.is_some() || landscape.is_some() {

@@ -174,7 +174,7 @@ export class SheetSettings {
       ...layers.filter((l) => !own.but.some((b) => b.layer === l.id)).map((l) => [`layer ${l.id}`, l.name]),
       ...this.state.layers.kinds.filter((k) => !own.but.some((b) => b.kind === k)).map((k) => [`kind ${k}`, `Every ${k}`]),
     ];
-    const add = keys('', [{ value: null, text: 'Touch a thing', title: 'Then touch something on the paper, to say how its layer prints' }], () => this.touch(sh));
+    const add = keys('', [{ value: null, text: 'Touch a thing', title: 'Then touch something on the sheet, to say how its layer prints' }], () => this.touch(sh));
     add.append(choose('Another line', [['', 'Another line'], ...free], '', (v) => {
       const at = v.indexOf(' ');
       set({ but: [{ [v.slice(0, at)]: v.slice(at + 1), colour: 'drawn' }] });
@@ -238,7 +238,7 @@ export class SheetSettings {
 
   /** Every drawing of the building on the page, or its own views in order again. */
   views(sh) {
-    const title = 'All views on this paper, or every section, elevation and floor plan, at the largest scale that fits';
+    const title = 'All views on this sheet, or every section, elevation and floor plan, at the largest scale that fits';
     return keys('Views', [{ text: 'Lay out', title }], () => this.send({ do: 'row', id: 'lay_out', sheet: sh.id, args: {} }));
   }
 

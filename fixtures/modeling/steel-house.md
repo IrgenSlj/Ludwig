@@ -14,7 +14,7 @@ the sheets ask for a credit to the survey, the National Park Service, the drafte
 - The house in words: its landmark form,
   <https://npgallery.nps.gov/GetAsset/bdafd4cc-bd13-457f-92d5-24df171df7b6>
 
-Paper 3 is the plan, 4 and 5 the elevations and sections, 6 the core, 7 the wardrobe and stairs, 8 the
+Sheet 3 is the plan, 4 and 5 the elevations and sections, 6 the core, 7 the wardrobe and stairs, 8 the
 details. No sheet is copied here; the drawings Ludwig makes are its own.
 
 ## How sure each number is

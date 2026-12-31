@@ -64,7 +64,7 @@ impl fmt::Display for Fault {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let s = |n: &usize| if *n == 1 { "" } else { "s" };
         match self {
-            Fault::NoPages => f.write_str("nothing is on paper yet: show a drawing on one"),
+            Fault::NoPages => f.write_str("there is no sheet to issue: show a drawing on one"),
             Fault::NoSolids => f.write_str("the solids are not ready, so the drawings cannot be checked"),
             Fault::Unpaged { page, why } => write!(f, "{page}: {why}"),
             Fault::Stale { page, drawing } => write!(f, "{page}: {drawing} is not up to date with the model"),

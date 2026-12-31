@@ -169,7 +169,7 @@ impl Writer<'_> {
     pub fn scale_sheet(&self, sheet: &SheetId, scale: Option<f64>) -> Changed {
         let page = live_sheet(self.book, sheet)?;
         let Anchor::Page { .. } = page.head.anchor else {
-            return Err(EditError::Invalid("only paper has a scale of its own"));
+            return Err(EditError::Invalid("only a sheet has a scale of its own"));
         };
         let anchor = Anchor::Page { scale };
         anchor.check().map_err(EditError::Invalid)?;
