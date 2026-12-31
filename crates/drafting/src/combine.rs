@@ -8,8 +8,8 @@ use crate::refs::TOL;
 use crate::steps::{Found, Heard, Steps, Takes, hand, shown, unused};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Fields, Value};
-use ludwig_book::model::{By, ItemId, Part, PartId, Path, Place, With};
-use ludwig_book::paint;
+use ludwig_book::model::{By, Dash, ItemId, Part, PartId, Place, With};
+use ludwig_book::paint::{self, Geom, SELECT};
 use ludwig_book::places::PlaceId;
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::Point2;
@@ -177,11 +177,15 @@ pub(crate) fn whole(picks: &[(PartId, Option<PlaceId>)]) -> Vec<PartId> {
     parts
 }
 
-/// The outline of a part of the active sheet, in the pen in hand.
+/// How wide the outline of what is in hand is marked, screen px.
+const MARK_PX: f64 = 2.0;
+
+/// The outline of a part of the active sheet, marked as what is picked is: in the pen in hand it would not show on its own line.
 pub(crate) fn outline(cx: &Cx, p: &Part) -> Option<paint::Part> {
     let item = cx.book.sheet(&p.def.of).filter(|s| s.id() == *cx.sheet)?.item(&p.def.outline)?;
     let path = crate::extrude::closed(item)?;
-    Some(paint::path(&Path::new(path, cx.nib()), cx.style.pen, Place::IDENTITY))
+    let geom = Geom::Path { path, place: Place::IDENTITY, width: MARK_PX * cx.units_per_px, dash: Dash::Solid };
+    Some(paint::Part { geom, colour: SELECT })
 }
 
 impl Combine {

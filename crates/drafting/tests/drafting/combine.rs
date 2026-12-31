@@ -5,6 +5,7 @@ use crate::rig::framed::{framed, sid};
 use crate::rig::p;
 use ludwig_book::json;
 use ludwig_book::model::{By, Definition, PartId, With};
+use ludwig_book::paint::SELECT;
 use ludwig_sketchbook::pad::Request;
 
 fn propose(r: &mut Rig, row: &str, args: &str) -> Result<String, String> {
@@ -58,6 +59,8 @@ fn the_hand_and_the_call_take_one_part_out_of_another_in_one_step() {
     assert_eq!(step(&r), 0);
     r.pick(p(1200.0, 700.0));
     assert_eq!((step(&r), with(&r)), (1, vec![]), "the first pick is the part to change");
+    let marked = r.take_draft().unwrap_or_default();
+    assert!(marked.iter().any(|part| part.colour == SELECT), "and is marked, as 3D marks it: {marked:?}");
     r.pick(p(1200.0, 700.0));
     assert!(notice(&r).contains("another part"), "{}", notice(&r));
     r.pick(p(1090.0, 700.0));
