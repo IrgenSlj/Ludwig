@@ -4,6 +4,7 @@ use ludwig_book::extent;
 use ludwig_book::hit::Bounds;
 use ludwig_book::model::{Anchor, Book, ItemId, PartId, SheetId};
 use ludwig_book::places::PlaceId;
+use ludwig_book::section;
 
 /// A solid, at one of its places or whole.
 pub type Spot = (PartId, Option<PlaceId>);
@@ -49,6 +50,20 @@ impl Things {
                 self.solids.push(spot);
             }
         }
+    }
+
+    /// With the solid in place of each line that shows it: what is drawn of the solids in a section or an elevation is theirs, so
+    /// what is done to it there is done to them (V412).
+    pub(crate) fn of_model(self, book: &Book, sheet: &SheetId) -> Self {
+        let Some(on) = book.sheet(sheet) else { return self };
+        let mut all = Self { items: Vec::new(), solids: self.solids };
+        for id in self.items {
+            match on.item(&id).and_then(|i| section::solid_of(on, i)) {
+                Some((part, place)) => all.add(Self { items: Vec::new(), solids: vec![(part, Some(place))] }),
+                None => all.items.push(id),
+            }
+        }
+        all
     }
 
     /// These in place of what there is, or with `more` beside it; with that, all of them once more are let go.

@@ -8,7 +8,7 @@ use ludwig_book::Point3;
 use ludwig_book::edit::{Edit, follower};
 use ludwig_book::frame::Frame;
 use ludwig_book::json;
-use ludwig_book::model::{Anchor, Body, Book, Definition, How, ItemId, PartId, PlaceId, Sheet};
+use ludwig_book::model::{Anchor, Body, Book, Definition, How, Item, ItemId, PartId, PlaceId, Sheet};
 use ludwig_book::pen::Dash;
 use ludwig_book::placed::{Seen, seen_as};
 use ludwig_book::section::{self, Cut, Loop, views};
@@ -119,6 +119,54 @@ fn what_gives_no_section_is_refused_by_reason() {
         r.cmd(&format!(r#"{{"do":"select","sheet":"{}"}}"#, id.0));
         assert!(refused(&mut r, r#"{"from":[0,0],"to":[9,9]}"#).contains("line of a figure"));
     }
+}
+
+/// A line that is picked in a section is the solid it is of: Move takes the solid along the section's plane, up too, with the lines
+/// drawn there by hand, and Delete deletes it. It was refused, after the pointer had carried it (V412).
+#[test]
+fn what_is_picked_in_a_section_is_the_solid() {
+    let mut r = rig();
+    r.pad.follow_with(follower(|book, _| Some(cut(book))));
+    call(&mut r, r#"{"from":[0,700],"to":[1200,700]}"#).unwrap();
+    let section = views(r.pad.book()).next().unwrap().0.id();
+    r.cmd(&format!(r#"{{"do":"select","sheet":"{}"}}"#, section.0));
+    run(&mut r, "line", r#"{"refs":[[0,300],[600,300]]}"#).unwrap();
+    let starts = |item: &Item| {
+        if let Body::Path(path) = &item.body { Some(item.place.apply(path.path.start())) } else { None }
+    };
+    // Its outline's first corner in the building: along its own figure a solid goes with its lines, and up with its place.
+    let stands = |r: &Rig| {
+        let part = r.pad.book().part(&PartId("frame".into())).filter(|p| !p.meta.deleted)?;
+        let corner = starts(r.pad.book().sheet(&sid("frame"))?.item(&part.def.outline)?)?;
+        part.def.places.iter().next()?.pose.frame.to_world(corner)
+    };
+    let drawn = |r: &Rig| starts(r.pad.book().sheet(&section)?.live().last()?);
+    let was = (stands(&r).unwrap(), drawn(&r).unwrap());
+    r.pick(p(500.0, 90.0));
+    r.cmd(r#"{"do":"run","id":"move"}"#);
+    assert_eq!(r.pad.chrome().current, "move", "{}", notice(&r));
+    r.pick(p(0.0, 90.0));
+    r.cmd(r#"{"do":"typed","text":"@300,200"}"#);
+    let now = stands(&r).unwrap();
+    assert_eq!((now.x - was.0.x, now.y - was.0.y, now.z - was.0.z), (300.0, 0.0, 200.0), "{}", notice(&r));
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(stands(&r), Some(was.0));
+
+    r.drag(p(-200.0, 500.0), p(1400.0, -200.0));
+    assert_eq!(r.pad.chrome().status.selected, 2, "the window takes both");
+    r.cmd(r#"{"do":"run","id":"move"}"#);
+    r.pick(p(0.0, 90.0));
+    r.cmd(r#"{"do":"typed","text":"@300,200"}"#);
+    let (now, line) = (stands(&r).unwrap(), drawn(&r).unwrap());
+    assert_eq!((now.x - was.0.x, now.z - was.0.z), (300.0, 200.0), "{}", notice(&r));
+    assert_eq!(line - was.1, ludwig_book::Vec2::new(300.0, 200.0), "one Move takes both");
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!((stands(&r), drawn(&r)), (Some(was.0), Some(was.1)), "and one Undo brings both back");
+
+    r.cmd(r#"{"do":"cancel"}"#);
+    r.pick(p(500.0, 90.0));
+    r.cmd(r#"{"do":"run","id":"delete"}"#);
+    assert_eq!(stands(&r), None, "{}", notice(&r));
 }
 
 /// An engine that cuts a bar as long as the outline is wide, or says why it cannot.

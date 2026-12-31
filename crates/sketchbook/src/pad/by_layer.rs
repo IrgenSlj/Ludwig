@@ -151,7 +151,7 @@ impl Pad {
     /// does nothing.
     pub(super) fn erase_solids(&mut self, key: &str) -> Result<(), PadError> {
         let Some(own) = self.catalogue.find_in(self.mode, ON_SOLIDS.delete.id) else { return Ok(()) };
-        let Things { mut items, solids } = self.held_things();
+        let Things { mut items, solids } = self.modelled();
         if solids.is_empty() {
             if key.len() <= 1 {
                 self.start(own);

@@ -113,7 +113,9 @@ impl Pad {
     /// Those of these things that a command can work on; what is said of the rest shows as a notice. For one that knows no solids a
     /// solid is its outline, where that lies on the drawing in hand.
     fn usable(&mut self, op: &dyn Tool, mut things: Things) -> Things {
-        if op.solids().is_none() && !things.solids.is_empty() {
+        if op.solids().is_some() {
+            things = things.of_model(&self.book, &self.sheet);
+        } else if !things.solids.is_empty() {
             let left = things.not_whole(&self.book, &self.sheet);
             let outlines = things.outlines(&self.book, &self.sheet);
             things = Things { items: things.items, solids: Vec::new() };
@@ -150,6 +152,11 @@ impl Pad {
     /// What is picked, or what the command in hand works on.
     pub(super) fn held_things(&self) -> Things {
         Things { items: self.tool.selection(), solids: self.lit().into_iter().map(Spot::from).collect() }
+    }
+
+    /// The same, with the solid in place of each line that shows it.
+    pub(super) fn modelled(&self) -> Things {
+        self.held_things().of_model(&self.book, &self.sheet)
     }
 
     /// What stays picked as the tool in hand goes down: a command that is done lets its solids go, and the lines with them.

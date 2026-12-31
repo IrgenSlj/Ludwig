@@ -185,6 +185,13 @@ pub fn is_cut(sheet: &Sheet, item: &Item) -> bool {
     [CUT, SEEN, HIDDEN, FILL].iter().any(|kind| item.meta.id.starts_with(kind)) && follows(sheet)
 }
 
+/// The solid that a line or a hatch of a section, an elevation or a floor plan is of, at its place.
+pub fn solid_of(sheet: &Sheet, item: &Item) -> Option<(PartId, PlaceId)> {
+    let of = [CUT, SEEN, HIDDEN, FILL].iter().find_map(|kind| item.meta.id.strip_prefix(kind));
+    let mut names = of.filter(|_| follows(sheet))?.split('/');
+    Some((PartId(names.next()?.into()), PlaceId(names.next()?.parse().ok()?)))
+}
+
 /// What the ids of a loop begin with: its part and the part's place. Which loop it is there follows, so while the cut has the
 /// same loops they keep their ids.
 pub(crate) fn loop_id(l: &Loop) -> String {
