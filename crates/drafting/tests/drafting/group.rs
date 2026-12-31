@@ -272,3 +272,36 @@ fn a_dimension_in_a_group_stays_in_it_when_what_it_reads_becomes_a_block() {
     let dimension = r.sheet().live().find(|i| matches!(i.body, Body::Dimension(_))).unwrap();
     assert!(was.is_some() && dimension.tied == was);
 }
+
+/// V189: a key that would do nothing is not in the list of the rail.
+#[test]
+fn the_rail_lists_group_and_the_order_only_where_they_do_something() {
+    let listed = |r: &Rig| -> Vec<&'static str> {
+        let groups = r.pad.chrome().groups;
+        let select = groups.iter().find(|g| g.id == "select").unwrap();
+        let four = ["group", "ungroup", "to_front", "to_back"];
+        select.entries.iter().map(|e| e.id).filter(|id| four.contains(id)).collect()
+    };
+    let mut r = rig();
+    assert!(listed(&r).is_empty(), "nothing is selected");
+    let select = |r: &mut Rig, of: &[u32]| {
+        for (n, line) in of.iter().enumerate() {
+            r.mods = Mods { shift: n > 0, ..Mods::default() };
+            r.pick(p(1500.0, f64::from(*line) * 500.0));
+        }
+        r.mods = Mods::default();
+        assert_eq!(r.pad.chrome().status.selected, of.len());
+    };
+    select(&mut r, &[0]);
+    assert_eq!(listed(&r), ["to_front"], "the lowest one goes up");
+    select(&mut r, &[1]);
+    assert_eq!(listed(&r), ["to_front", "to_back"]);
+    select(&mut r, &[2]);
+    assert_eq!(listed(&r), ["to_back"]);
+    select(&mut r, &[0, 1]);
+    assert_eq!(listed(&r), ["group", "to_front"]);
+    select(&mut r, &[0, 1, 2]);
+    assert_eq!(listed(&r), ["group"], "all of them lie where they lie");
+    r.cmd(r#"{"do":"run","id":"group"}"#);
+    assert_eq!(listed(&r), ["ungroup"]);
+}

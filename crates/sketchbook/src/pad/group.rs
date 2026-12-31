@@ -5,7 +5,9 @@ use crate::tool::Cx;
 use ludwig_book::edit::Edit;
 use ludwig_book::group;
 use ludwig_book::json::{Fields, Value};
-use ludwig_book::model::{Body, GroupId, ItemId, Sheet};
+use ludwig_book::model::{Body, GroupId, Item, ItemId, Sheet};
+use ludwig_ops::CommandSpec;
+use ludwig_ops::table::shared as s;
 
 const FEW: &str = "a group is two items or more, not all of one group already";
 const NONE: &str = "none of these is in a group";
@@ -74,7 +76,32 @@ pub(crate) fn back_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> 
     Ok(back(sheet, &items))
 }
 
+/// Whether these lie together at the end that `from_there` starts at, so that sending them there changes nothing.
+fn lie_there<'a>(mut from_there: impl Iterator<Item = &'a Item>, items: &[ItemId]) -> bool {
+    let held = |i: &Item| items.iter().any(|id| id.0 == i.meta.id);
+    from_there.by_ref().take(items.len()).all(held)
+}
+
 impl Pad {
+    /// Whether the row would change something of what is selected, for the four that do nothing else (V189): their keys are in sight
+    /// only then. Every other row can ask for what it needs, and in 3D these lead to the drawing.
+    pub(super) fn has_use(&self, row: &CommandSpec) -> bool {
+        let Some(of) = [&s::GROUP, &s::UNGROUP, &s::TO_FRONT, &s::TO_BACK].iter().position(|r| *r == row) else {
+            return true;
+        };
+        if !self.profile().on_drawing() {
+            return true;
+        }
+        let items = self.tool.selection();
+        let Some(sheet) = self.book.sheet(&self.sheet).filter(|_| !items.is_empty()) else { return false };
+        match of {
+            0 => !group::tie(sheet, &GroupId(String::new()), &items).is_empty(),
+            1 => !group::dissolve(sheet, &items).is_empty(),
+            2 => !lie_there(sheet.live().rev(), &items),
+            _ => !lie_there(sheet.live(), &items),
+        }
+    }
+
     /// Lays what is selected above or under everything else. It stays selected.
     pub(super) fn reorder(&mut self, to: fn(&Sheet, &[ItemId]) -> Vec<Edit>) {
         let (items, said) = self.free();

@@ -43,6 +43,8 @@ A mode is a list of groups in `ludwig_ops::modes`; each group is one key with it
 The rail follows Select, Draw, Transform, Edit, Tools, Annotate, More. A group with no tools stays hidden.
 In Sketch, Shapes sits beside Draw so the last pen and the last exact shape are both one tap away (V347).
 Tools holds the instruments in Sketch and the solid commands in 2D.
+On a drawing, Select lists Group, Ungroup, Bring to front and Send to back only while they would change something of what is
+selected (V189).
 
 In 3D, Draw offers Bar, Types, the simple shapes and the commands that start with a drawing. Extrude, Revolve, Sweep, Loft, Roof, Stair
 and Split open 2D for the picks. Split keeps a solid picked before the command and asks for the cutting line.

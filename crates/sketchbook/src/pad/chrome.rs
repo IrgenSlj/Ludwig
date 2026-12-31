@@ -662,7 +662,7 @@ impl Pad {
                 last: last.id,
                 on,
                 used,
-                entries: self.entries_of(g).map(view).collect(),
+                entries: self.entries_of(g).filter(|e| e.id == last.id || self.has_use(e.cmd)).map(view).collect(),
             })
         };
         self.rail().filter_map(group).collect()
