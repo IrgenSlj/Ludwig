@@ -164,6 +164,26 @@ proptest! {
     }
 }
 
+/// The inner side of a bar that leans with its climb is twisted: no straight line on it goes nearer to the axis than the bar does.
+#[test]
+fn a_leaning_side_is_drawn_as_near_as_asked() {
+    let c = Coil { out: 2.0, angle: 6.5, climb: -0.7 };
+    let body = c.made(&[straight(&rect(-0.36, -0.86, 0.6, 0.86))]).unwrap();
+    for bow in [0.05, 0.01, 0.002] {
+        let mut near = f64::MAX;
+        for f in body.draw(Fineness { bow, turn: 0.1 }).unwrap().faces {
+            for [a, b, c] in f.triangles.iter().map(|t| t.map(|i| f.points[i])) {
+                near = [(a, b), (b, c), (c, a)]
+                    .map(|(p, q)| p.lerp(q, 0.5))
+                    .iter()
+                    .fold(near, |n, p| n.min(p.x.hypot(p.y)));
+            }
+        }
+        // A diagonal bows once along the way and once by the twist.
+        assert!(near > 1.64 - 2.0 * bow, "{near} at {bow}");
+    }
+}
+
 #[test]
 #[ignore = "a measurement"]
 fn how_long_a_spring_takes() {

@@ -18,7 +18,7 @@ use ludwig_math::num::{asin, sin};
 use ludwig_math::predicates::{Orientation, orient2d};
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::RESOLUTION;
-use ludwig_math::vec::{Dir3, Point2, Point3};
+use ludwig_math::vec::{Dir3, Point2, Point3, Vec2};
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 use std::ops::Range;
@@ -80,13 +80,17 @@ impl Fineness {
         (4.0 * asin(s.sqrt())).min(self.turn)
     }
 
-    /// The number of rows between two helices on one face: `near` and `far` from the axis, both rising by `climb` a
-    /// radian.
-    fn rows(&self, climb: f64, near: f64, far: f64) -> usize {
+    /// The number of rows between two helices on one face, each rising by `climb` a radian: `near` and `far` from the axis, and
+    /// `aside` from one to the other across the way out.
+    fn rows(&self, climb: f64, [near, far]: [f64; 2], aside: f64) -> usize {
         // Two parts `a` wide at `r` and at `r + d` go up by the same, but the line across them is not at the same angle
         // all along: it lies off by climb · a/2 · d / (2r + d).
-        let steep = 0.5 * climb.abs() * self.widest(near) / self.bow;
-        (0.5 * (steep - 1.0) * (far - near) / near - 1e-6).ceil().clamp(1.0, TWISTS) as usize
+        let part = self.widest(near);
+        let steep = 0.5 * climb.abs() * part / self.bow;
+        let out = 0.5 * (steep - 1.0) * (far - near) / near;
+        // Its two ends turn by `a`, so a part `s` aside is twisted by a · s, and lies off by a quarter of that.
+        let twist = 0.25 * part * aside / self.bow;
+        (out.max(twist) - 1e-6).ceil().clamp(1.0, TWISTS) as usize
     }
 }
 
@@ -230,8 +234,9 @@ impl Body {
         }
         let rows = |face: usize| {
             let Surface::Rising(r) = &self.faces[face].surface else { return 1 };
-            let [a, b] = [c.from, self.coedges[c.next].from].map(|v| r.unwound(self.vertices[v].at).0.x);
-            fine.rows(r.climb, a.min(b), a.max(b))
+            let [a, b] = [c.from, self.coedges[c.next].from].map(|v| r.of.axis.to_local(self.vertices[v].at));
+            let [p, q] = [a, b].map(|p| Vec2::new(p.x, p.y).length());
+            fine.rows(r.climb, [p.min(q), p.max(q)], 2.0 * (a.x * b.y - a.y * b.x).abs() / (p + q))
         };
         rows(c.face).max(rows(self.coedges[c.twin].face))
     }
