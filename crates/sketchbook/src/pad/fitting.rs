@@ -1,5 +1,5 @@
-//! The keys that fit what is chosen (V246): a quick click of the right button on it, or two fingers tapped on glass, opens them
-//! where it happened, the last command on top. With nothing chosen the right button takes that command at once (V418). On a drawing each command is tried on what is chosen, as a program's call, and
+//! The keys that fit what is chosen (V246): a click of the wheel, or two fingers tapped on glass, opens them where it happened, the
+//! last command on top. The right button takes that command at once, on what is chosen (V438). On a drawing each command is tried on what is chosen, as a program's call, and
 //! has a key only where it would change something. Nothing of the trial is kept. The windows that say what is chosen and narrow it
 //! have theirs while they are shut (V289).
 
@@ -71,8 +71,8 @@ impl ToJson for FitsView {
 
 impl Pad {
     /// A quick secondary click at `at`, screen px, over the solid `on` in a 3D view. With something in progress it finishes that
-    /// ([`Pad::aside`]); at rest with nothing chosen it is the last command again (V418), else it opens the keys that fit. Two
-    /// `fingers` open them with nothing chosen too, as glass has no wheel, but in Sketch.
+    /// ([`Pad::aside`]); at rest it is the last command again, whatever is chosen (V438). Where there is none, and for two `fingers`, as
+    /// glass has no wheel, it opens the keys that fit, in Sketch only for what is chosen.
     pub(super) fn secondary(&mut self, at: Point2, on: Option<Solid>, fingers: bool) {
         let resting = self.life.current() == REST;
         let waits = self.zoom_waiting() || self.layer_waits() || self.gathering || self.values_at.is_some();
@@ -83,7 +83,7 @@ impl Pad {
         if none && self.mode == Mode::Sketch {
             return self.aside();
         }
-        if none && !fingers && self.again() {
+        if !fingers && self.again() {
             return;
         }
         self.choose_under(at, on);

@@ -187,7 +187,7 @@ pub enum Gesture {
     },
     View(ViewMove),
     /// A quick secondary click (the right button, two fingers on a trackpad): finishes and leaves the command, and at rest
-    /// starts the last one again (B25) or opens the keys that fit what is chosen (V246). Never a contact: it draws nothing.
+    /// starts the last one again (B25, V438); two fingers open the keys that fit what is chosen (V246). Never a contact: it draws nothing.
     Aside {
         at: Point2,
     },

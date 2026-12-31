@@ -293,8 +293,8 @@ impl Pad {
     }
 
     /// Enter in the empty command line, and a quick secondary click with something in progress, the same in every mode: it finishes
-    /// the command and leaves it, and at rest starts the last one again, on what is selected (B25, V149); there a click opens
-    /// the keys that fit in Ludwig ([`Pad::secondary`]). Held, the button brings the values (C7), and a quick click sends them home.
+    /// the command and leaves it, and at rest starts the last one again, on what is selected (B25, V149, V438); two fingers
+    /// there open the keys that fit in Ludwig ([`Pad::secondary`]). Held, the button brings the values (C7), and a quick click sends them home.
     pub(super) fn aside(&mut self) {
         let resting = self.life.current() == REST;
         if self.zoom_ends()

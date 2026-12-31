@@ -1,4 +1,4 @@
-// The keys that fit what is chosen (T7, V246): the right button opens them where it was pressed, in 2D and in 3D, two fingers
+// The keys that fit what is chosen (T7, V246): the wheel opens them where it was pressed, in 2D and in 3D, two fingers
 // on glass do too, and the space bar takes the last command again.
 
 import { writeFileSync } from 'node:fs';
@@ -40,6 +40,7 @@ try {
     await tab.mouse('mouseReleased', x, y, { button, modifiers, clickCount: 1 });
   };
   const right = (at) => press(at, 'right', 2);
+  const wheel = (at) => press(at, 'middle', 4);
   await tab.size(1200, 800);
   await tab.open(url());
   await ready(tab);
@@ -54,6 +55,17 @@ try {
   await on(tab, send, { do: 'run', id: 'zoom_fit' });
   const [up, over, apart, free] = [await on(tab, place, [0, 1000]), await on(tab, place, [1500, 2000]), await on(tab, place, [4000, 1000]), await on(tab, place, [1500, 2900])];
 
+  // Pressed twice between two pictures of a busy page, the wheel shows all and its window stays away.
+  await on(tab, () => {
+    const sheet = document.body.appendChild(document.createElement('canvas')); // like a drawing, with no other listener
+    for (const detail of [1, 2]) {
+      sheet.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse', button: 1, buttons: 4 }));
+      sheet.dispatchEvent(new PointerEvent('auxclick', { bubbles: true, pointerType: 'mouse', button: 1, detail }));
+    }
+    sheet.remove();
+  });
+  check((await on(tab, () => window.pad.pad.chrome().fits ?? null)) === null, 'fits: the wheel pressed twice at once opens no window');
+
   // With nothing chosen a right click is the last command again, over a thing as well (V418); the next one leaves it.
   for (const at of [free, up]) {
     await right(at);
@@ -62,9 +74,19 @@ try {
     await right(at);
     await until(tab, tool, (t) => t === 'select', 'fits: and the next one leaves it');
   }
-  await press(over, 'left', 1);
-  await right(up);
-  await until(tab, reads, (t) => t?.startsWith('1 chosen, Move Space'), 'fits: with something chosen it chooses what lies there, the last command on top');
+  // With something chosen it takes it on that, beside it and over it, and opens no window (V438).
+  for (const at of [free, over, up]) {
+    await press(over, 'left', 1);
+    await until(tab, chosen, (n) => n === 1, 'fits: one is chosen');
+    await right(at);
+    await until(tab, tool, (t) => t === 'move', 'fits: with something chosen a right click takes the last command');
+    check((await on(tab, reads)) === null && (await on(tab, chosen)) === 1, 'fits: on what is chosen, with no window');
+    await tab.key('Escape');
+    await tab.key('Escape');
+  }
+  await press(up, 'left', 1);
+  await wheel(up);
+  await until(tab, reads, (t) => t?.startsWith('1 chosen') && t.includes('Move Space'), 'fits: the wheel has the keys for what is chosen, the last command on top');
   await press(free, 'left', 1);
   await until(tab, reads, (t) => t === null, 'fits: a press beside them puts them away');
   await wait(400);
@@ -74,12 +96,12 @@ try {
   await until(tab, chosen, (n) => n === 2, 'fits: two are chosen');
   await press(apart, 'left', 1, 8);
   await until(tab, chosen, (n) => n === 3, 'fits: all three are chosen');
-  await right(free);
+  await wheel(free);
   await until(tab, reads, (t) => t?.startsWith('3 chosen') && t.includes('Group') && t.includes('Delete') && !t.includes('Ungroup'), 'fits: beside everything the choice stays');
   await shot('SHOT');
   await tab.click(...(await on(tab, row, 'group')));
   await until(tab, reads, (t) => t === null, 'fits: a key pressed puts them away');
-  await right(apart);
+  await wheel(apart);
   await until(tab, reads, (t) => t?.startsWith('3 chosen') && t.includes('Ungroup'), 'fits: and it grouped them');
   await tab.key('ArrowUp');
   await until(tab, () => document.activeElement?.dataset.run, (id) => id === 'delete', 'fits: the arrows go round');
@@ -95,13 +117,13 @@ try {
   await tab.click(...over);
   // Its windows are a key away, and by Ctrl 1 without it (V289).
   const about = () => document.getElementById('properties').checkVisibility();
-  await right(over);
+  await wheel(over);
   await until(tab, reads, (t) => t?.includes('Properties Ctrl 1, Choose by Ctrl 2, Delete'), 'fits: Properties and Choose by, with their shortcuts');
   await tab.click(...(await on(tab, row, 'properties')));
   await until(tab, about, Boolean, 'fits: Properties opens');
   await tab.key('1', 2);
   await until(tab, about, (s) => !s, 'fits: and Ctrl 1 puts it away');
-  await right(over);
+  await wheel(over);
   await until(tab, reads, Boolean, 'fits: they come again');
   await tab.click(...(await on(tab, row, 'delete')));
   await until(tab, things, (n) => n === 0, 'fits: Delete takes the group away');
@@ -163,8 +185,8 @@ try {
   await until(tab, tiles, (t) => t.startsWith('box cylinder'), 'fits: the wheel in 3D brings the solids');
   await tab.key('Escape');
   await press(px, 'left', 1);
-  await right(px);
-  await until(tab, reads, (t) => t?.startsWith('1 chosen') && t.includes('Delete'), 'fits: in 3D on a chosen solid');
+  await wheel(px);
+  await until(tab, reads, (t) => t?.startsWith('1 chosen') && t.includes('Delete'), 'fits: in 3D the wheel has the keys for a chosen solid');
   await shot('SHOT3');
   await tab.key('Escape');
   await until(tab, reads, (t) => t === null, 'fits: Escape in 3D');

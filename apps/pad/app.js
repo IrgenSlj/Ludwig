@@ -432,7 +432,7 @@ async function main() {
     if (!e.target.closest('canvas, .eye')) return;
     const zero = canvas.getBoundingClientRect();
     send({ do: 'aside', at: [e.clientX - zero.left, e.clientY - zero.top], wheel: true });
-  });
+  }, () => send({ do: 'aside' }));
   canvas.addEventListener('auxclick', (e) => e.button === 1 && e.detail === 2 && send({ do: 'run', id: 'zoom_all' })); // the wheel pressed twice
   // Keys come from the command table (`chrome.keys`); `act` says which the page runs. While the command line is open a
   // letter typed on the sheet, or on a key just pressed, goes to it.

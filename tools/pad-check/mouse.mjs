@@ -92,7 +92,7 @@ try {
     check(now[0] === from[0] && Math.hypot(now[4] - from[4] + 8, now[5] - from[5] + 20) < 0.01, `mouse: ${mode}: a trackpad moves the sheet as ever`);
   }
 
-  // The right button: a click opens the keys that fit, a drag scrolls the sheet with a hand on it and puts them away.
+  // The wheel clicked opens the keys that fit; a drag with the right button scrolls the sheet with a hand on it and puts them away.
   await on(tab, send, { do: 'run', id: 'zoom_all' });
   await on(tab, send, { do: 'pick', tool: 'select' });
   const right = { button: 'right', clickCount: 1 };
@@ -107,10 +107,14 @@ try {
     return [e + 2000 * a, f + 3000 * d]; // on the side of the rectangle
   });
   const open = () => document.getElementById('fits').classList.contains('on');
+  const wheel = async ([x, y]) => {
+    await tab.mouse('mouseMoved', x, y);
+    await tab.mouse('mousePressed', x, y, { button: 'middle', buttons: 4, clickCount: 1 });
+    await tab.mouse('mouseReleased', x, y, { button: 'middle', clickCount: 1 });
+  };
   await tab.click(...line);
-  await down(line);
-  await up(line);
-  await until(tab, open, Boolean, 'mouse: a right click on what is chosen opens the keys that fit');
+  await wheel(line);
+  await until(tab, open, Boolean, 'mouse: the wheel clicked opens the keys that fit');
   await shot(tab, 'SHOT_FITS');
   const was = await on(tab, view);
   await drag([400, 500], [520, 440]);
@@ -122,8 +126,8 @@ try {
   await until(tab, () => document.getElementById('pad').classList.contains('held'), (is) => !is, 'mouse: let go');
 
   // The wheel pressed moves it any way, with those keys out too; it does not zoom under the finger, and pressed twice it shows all.
-  await down(line);
-  await up(line);
+  await pause(); // else it is a second press of the wheel, which shows all
+  await wheel(line);
   await until(tab, open, Boolean, 'mouse: the keys that fit are out again');
   await tab.pan([400, 500], [520, 440]);
   await until(tab, view, (v) => Math.hypot(v[4] - now[4] - 120, v[5] - now[5] + 60) < 0.01, 'mouse: the wheel pressed moves the sheet');
@@ -235,8 +239,8 @@ try {
   await until(tab, picked, (n) => n === 1, 'mouse: the block is still picked');
   await press('right', 2, [600, 700], [602, 701], [601, 702], [602, 700], [600, 702], [602, 702]);
   await release('right', [602, 702]);
-  await until(tab, open, Boolean, 'mouse: a right click opens the keys that fit, though the hand trembles');
-  check((await kinds()) === '', 'mouse: and turns nothing');
+  await until(tab, () => window.pad.pad.chrome().tool, (t) => t === 'line', 'mouse: a right click takes the last command, though the hand trembles');
+  check((await kinds()) === '' && !(await on(tab, open)), 'mouse: it turns nothing and opens nothing');
   await tab.key('Escape');
 
   // A trackpad has no other button to turn with: two fingers do, with Shift they move the view, and a pinch comes closer.
@@ -254,6 +258,9 @@ try {
 
   // A tool that waits for a place has it where the button is let go.
   await on(tab, () => window.pad.solids.keys.zoom_all());
+  await on(tab, send, { do: 'pick', tool: 'select' });
+  await tab.click(...(await until(tab, solid, Boolean, 'mouse: the block is in sight')));
+  await until(tab, picked, (n) => n === 1, 'mouse: a click picks it');
   await on(tab, send, { do: 'run', id: 'move' });
   await until(tab, () => window.pad.pad.chrome().aims, Boolean, 'mouse: Move has the block and waits for a place');
   await on(tab, moved);

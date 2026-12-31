@@ -1,6 +1,5 @@
-// The keys that fit what is chosen (T7, V246): a quick click of the right button at rest, or two fingers tapped, opens them where
-// it happened, the last command on top. The wheel clicked opens the same with the usual commands of the mode as pictures and the latest
-// ones as rows (V393). By Change they are the person's own: a picture pressed goes out, a row pressed comes in. While a tool looks for
+// The window of commands at the pointer (T7, V246, V438): the wheel clicked opens it where it happened, with the usual commands of the mode
+// as pictures, then the last command, what fits what is chosen, and the latest ones as rows (V393). Two fingers tapped bring it too. By Change they are the person's own: a picture pressed goes out, a row pressed comes in. While a tool looks for
 // a place it has the snaps for that one place instead (V402). The pad says which (crates/sketchbook/src/pad/fitting.rs, own_keys.rs);
 // this file paints them.
 
@@ -23,13 +22,15 @@ const tile = (e, run) =>
 
 const snap = (id, name, inside, run) => h('button', { class: 'tile snap', 'data-snap': id, title: `${name}, for the next place`, onclick: run }, `${inside}<span>${esc(name)}</span>`);
 
-/** Tells of the wheel clicked on `el`: let go where it was pressed, at once, and not twice. `tell` has the event. */
-export function wheelClicks(el, tell) {
+/** Tells of the wheel clicked on `el`: let go where it was pressed, at once. `tell` has the event; pressed twice it is `twice` instead, as
+ * the window of the first press may not be on the page yet. */
+export function wheelClicks(el, tell, twice) {
   let from = null;
   el.addEventListener('pointerdown', (e) => { from = e.pointerType === 'mouse' && e.button === 1 ? e : null; });
   el.addEventListener('pointermove', (e) => { if (from && Math.hypot(e.clientX - from.clientX, e.clientY - from.clientY) > TAP) from = null; });
   el.addEventListener('auxclick', (e) => {
-    if (e.button === 1 && e.detail < 2 && from && e.timeStamp - from.timeStamp < QUICK) tell(e);
+    if (e.button === 1 && e.detail > 1) twice();
+    else if (e.button === 1 && from && e.timeStamp - from.timeStamp < QUICK) tell(e);
     from = null;
   });
 }
@@ -48,7 +49,7 @@ export class Fits extends Popup {
       e.stopPropagation();
     });
     // A press beside them only puts them away: on the sheet and on a view it does nothing more, but for the wheel, which moves those.
-    // The right button opens them anew, and a drag with it, which scrolls the sheet or turns the view, puts them away.
+    // The right button takes the last command, and a drag with it, which scrolls the sheet or turns the view, puts them away.
     window.addEventListener('pointerdown', (e) => {
       if (!this.open || this.el.contains(e.target)) return;
       const over = e.target instanceof Element && e.target.closest('canvas, .eye');

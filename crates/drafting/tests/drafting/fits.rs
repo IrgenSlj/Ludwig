@@ -1,4 +1,5 @@
-//! The keys that fit what is chosen (V246): a quick click of the right button at rest, or two fingers tapped on glass, opens them.
+//! The keys that fit what is chosen (V246): a click of the wheel, or two fingers tapped on glass, opens them; a quick click of the right
+//! button takes the last command at once (V438).
 //! Each key that shows changes something, the last command is on top, and the letters stand beside the names.
 
 use crate::rig::Rig;
@@ -71,16 +72,16 @@ fn only_what_changes_something_has_a_key() {
     let mut r = rig();
     let (common, end) = (["make_block", "to_front", "to_back", "put_on_layer"], ["properties", "choose", "delete"]);
     choose(&mut r, &[A, B]);
-    let two = click(&mut r, BESIDE).unwrap();
+    let two = wheel(&mut r, BESIDE).unwrap();
     assert_eq!(two.chosen, 2, "beside everything the choice stays");
     assert_eq!(ids(&two), [&["join", "group"], &common[..], &end].concat());
     // The ends of these do not meet, and one of them lies on a layer.
     choose(&mut r, &[A, C]);
-    let apart = click(&mut r, BESIDE).unwrap();
+    let apart = wheel(&mut r, BESIDE).unwrap();
     assert_eq!(ids(&apart), [&["group"], &common[..], &["hide_layer", "layer_alone"], &end].concat());
     r.cmd(r#"{"do":"run","id":"group"}"#);
     assert_eq!(r.pad.chrome().fits, None, "a command puts the keys away");
-    let tied = click(&mut r, BESIDE).unwrap();
+    let tied = wheel(&mut r, BESIDE).unwrap();
     assert_eq!(ids(&tied)[0], "ungroup", "one group is not tied again");
 }
 
@@ -90,12 +91,12 @@ fn only_what_changes_something_has_a_key() {
 fn what_is_chosen_goes_on_to_its_windows() {
     let mut r = rig();
     choose(&mut r, &[A, B]);
-    let fits = click(&mut r, BESIDE).unwrap();
+    let fits = wheel(&mut r, BESIDE).unwrap();
     let by = |id: &str| fits.keys.iter().find(|k| k.id == id).map(|k| k.by.clone());
     assert_eq!((by("properties").as_deref(), by("choose").as_deref()), (Some("Ctrl 1"), Some("Ctrl 2")));
     for id in ["choose", "properties"] {
         r.cmd(&format!(r#"{{"do":"run","id":"{id}"}}"#));
-        assert!(!ids(&click(&mut r, BESIDE).unwrap()).contains(&id), "{id} is open");
+        assert!(!ids(&wheel(&mut r, BESIDE).unwrap()).contains(&id), "{id} is open");
     }
     let now = r.pad.chrome();
     assert!(now.properties && now.choose.is_some());
@@ -111,7 +112,7 @@ fn a_block_is_made_of_things_and_a_copy_is_taken_apart() {
     r.cmd(r#"{"do":"cancel"}"#);
     r.cmd(r#"{"do":"cancel"}"#);
     choose(&mut r, &[A]);
-    let copy = ids(&click(&mut r, BESIDE).unwrap());
+    let copy = ids(&wheel(&mut r, BESIDE).unwrap());
     assert!(copy.contains(&"take_apart") && !copy.contains(&"make_block"), "{copy:?}");
 }
 
@@ -120,7 +121,7 @@ fn each_key_does_what_it_says() {
     for (key, left) in [("join", 2), ("group", 3), ("to_front", 3), ("to_back", 3), ("delete", 1)] {
         let mut r = rig();
         choose(&mut r, &[A, B]);
-        assert!(ids(&click(&mut r, BESIDE).unwrap()).contains(&key));
+        assert!(ids(&wheel(&mut r, BESIDE).unwrap()).contains(&key));
         let was = r.pad.book().clone();
         r.cmd(&format!(r#"{{"do":"run","id":"{key}"}}"#));
         assert!(*r.pad.book() != was, "{key} changes something");
@@ -134,21 +135,21 @@ fn trying_keeps_nothing() {
     choose(&mut r, &[A, B]);
     r.cmd(r#"{"do":"run","id":"group"}"#);
     let was = r.pad.book().clone();
-    click(&mut r, BESIDE).unwrap();
+    wheel(&mut r, BESIDE).unwrap();
     assert!(*r.pad.book() == was);
     r.cmd(r#"{"do":"undo"}"#);
     assert!(*r.pad.book() != was, "and is no step to undo");
 }
 
 #[test]
-fn a_click_on_something_else_chooses_it() {
+fn two_fingers_on_something_else_choose_it() {
     let mut r = rig();
     choose(&mut r, &[A, B]);
-    let one = click(&mut r, C).unwrap();
+    let one = fingers(&mut r, C).unwrap();
     assert_eq!((one.chosen, r.pad.chrome().status.selected), (1, 1));
     assert!(!ids(&one).contains(&"join") && !ids(&one).contains(&"group"), "one thing alone");
     choose(&mut r, &[A, B]);
-    assert_eq!(click(&mut r, A).unwrap().chosen, 2, "one that is chosen keeps the others");
+    assert_eq!(fingers(&mut r, A).unwrap().chosen, 2, "one that is chosen keeps the others");
 }
 
 #[test]
@@ -157,11 +158,54 @@ fn the_last_command_is_on_top_and_escape_puts_them_away() {
     r.cmd(r#"{"do":"pick","tool":"polyline"}"#);
     r.cmd(r#"{"do":"cancel"}"#);
     choose(&mut r, &[A]);
-    let fits = click(&mut r, BESIDE).unwrap();
+    let fits = wheel(&mut r, BESIDE).unwrap();
     let again = fits.again.unwrap();
     assert_eq!((again.id, again.by.as_str(), fits.chosen), ("polyline", "P", 1));
     r.cmd(r#"{"do":"cancel"}"#);
     assert_eq!((r.pad.chrome().fits, r.pad.chrome().tool), (None, "select"));
+}
+
+/// The wheel clicked there, which brings the window.
+fn wheel(r: &mut Rig, (x, y): (f64, f64)) -> Option<FitsView> {
+    let at = r.pad.viewport().to_screen(p(x, y));
+    r.cmd(&format!(r#"{{"do":"aside","at":[{},{}],"wheel":true}}"#, at.x, at.y));
+    r.pad.chrome().fits
+}
+
+/// Two fingers tapped there.
+fn fingers(r: &mut Rig, (x, y): (f64, f64)) -> Option<FitsView> {
+    r.two_fingers(r.pad.viewport().to_screen(p(x, y)));
+    r.pad.chrome().fits
+}
+
+/// Whatever is chosen, a right click is the last command again, and that has what is chosen: beside it, on it and over something else,
+/// on a drawing and in 3D (V438). It opens no window.
+#[test]
+fn with_something_chosen_a_right_click_takes_the_last_command_on_it() {
+    let mut r = rig();
+    r.cmd(r#"{"do":"pick","tool":"move"}"#);
+    for place in [BESIDE, A, C] {
+        for _ in 0..2 {
+            r.cmd(r#"{"do":"cancel"}"#);
+        }
+        choose(&mut r, &[A, B]);
+        assert_eq!(click(&mut r, place), None, "{place:?}");
+        assert_eq!((r.pad.chrome().tool, r.pad.chrome().status.selected), ("move", 2), "{place:?}");
+    }
+    let mut r = rig();
+    r.cmd(r#"{"do":"row","id":"rectangle","sheet":"sill","args":{"corners":[[0,1000],[400,1400]]}}"#);
+    let outline = r.drawn().pop().unwrap().meta.id;
+    r.cmd(&format!(r#"{{"do":"row","id":"extrude","sheet":"sill","args":{{"outline":"{outline}","depth":300,"holes":[],"name":"Block"}}}}"#));
+    let part = r.pad.book().parts.last().unwrap().meta.id.clone();
+    r.in_3d();
+    r.cmd(r#"{"do":"pick","tool":"move"}"#);
+    for _ in 0..2 {
+        r.cmd(r#"{"do":"cancel"}"#);
+    }
+    r.cmd(&format!(r#"{{"do":"part","part":"{part}"}}"#));
+    r.cmd(&format!(r#"{{"do":"aside","at":[300,200],"on":{{"part":"{part}"}}}}"#));
+    let now = r.pad.chrome();
+    assert_eq!((now.tool, now.solids.len(), now.fits), ("move", 1, None));
 }
 
 /// With nothing chosen a right click is the last command again, in 2D and in 3D and also over a thing (V418). Two fingers on glass, which
@@ -201,7 +245,7 @@ fn the_space_bar_takes_the_last_command_on_what_is_chosen() {
 
 /// Sketch is drawn in by hand: there a click with nothing chosen goes on with the last tool at once (V149).
 #[test]
-fn in_sketch_the_last_tool_comes_back_and_keys_open_only_for_what_is_chosen() {
+fn in_sketch_the_last_tool_comes_back_and_the_wheel_has_the_keys() {
     let mut r = rig();
     r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
     r.cmd(r#"{"do":"pick","tool":"pen"}"#);
@@ -211,7 +255,10 @@ fn in_sketch_the_last_tool_comes_back_and_keys_open_only_for_what_is_chosen() {
     assert_eq!(r.pad.chrome().tool, "pen");
     r.cmd(r#"{"do":"pick","tool":"select"}"#);
     choose(&mut r, &[A]);
-    assert!(ids(&click(&mut r, BESIDE).expect("keys for what is chosen")).contains(&"delete"));
+    assert!(ids(&wheel(&mut r, BESIDE).expect("keys for what is chosen")).contains(&"delete"));
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert!(click(&mut r, BESIDE).is_none());
+    assert_eq!(r.pad.chrome().tool, "pen", "a right click is the last tool there too (V438)");
 }
 
 #[test]
@@ -249,8 +296,7 @@ fn the_wheel_brings_the_usual_commands_and_the_latest_ones() {
     assert!(ids(&solid.usual).starts_with(&["box", "cylinder"]), "{:?}", ids(&solid.usual));
 }
 
-/// Two fingers beside everything bring the same, as glass has no wheel; over what is chosen they bring what fits that alone, and so
-/// does the right button.
+/// Two fingers beside everything bring the same, as glass has no wheel; over what is chosen they bring what fits that alone.
 #[test]
 fn with_nothing_chosen_two_fingers_bring_the_same_as_the_wheel() {
     let mut r = rig();
@@ -258,7 +304,7 @@ fn with_nothing_chosen_two_fingers_bring_the_same_as_the_wheel() {
     let beside = r.pad.chrome().fits.expect("the usual commands");
     assert_eq!((beside.chosen, beside.usual.len()), (0, 24));
     choose(&mut r, &[A]);
-    let on = click(&mut r, A).expect("the keys that fit");
+    let on = fingers(&mut r, A).expect("the keys that fit");
     assert_eq!((on.chosen, on.usual.len(), on.latest.len()), (1, 0, 0));
 }
 
