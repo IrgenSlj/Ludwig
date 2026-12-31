@@ -114,7 +114,14 @@ try {
   const first = await until(tab, seen, Boolean, 'move solid: the first post is in sight', 0);
   await tab.click(...first);
   await until(tab, () => window.pad.pad.chrome().solids?.length, (n) => n === 1, 'move solid: one post is picked');
-  await tab.key('Delete');
+  await tab.key('Escape');
+  await on(tab, () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))));
+  // The pick and the key within one frame, as a quick hand on a slow device does it.
+  await on(tab, () => {
+    const { part, place } = window.pad.solids.rows.flatMap((r) => r.places.map((place) => ({ part: r.id, place })))[0];
+    window.pad.send({ do: 'part', part, place });
+    dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', code: 'Delete' }));
+  });
   await until(tab, () => window.pad.solids.rows.map((r) => r.places?.length ?? 0).join(), (t) => t === '2', 'move solid: Delete takes the post that is picked');
 } finally {
   await close();

@@ -456,6 +456,7 @@ async function main() {
     const at = e.target instanceof Element ? e.target : document.body; // a key sent to the window has no element
     const passed = chrome.line.passes(e);
     if (at.closest(TYPED) && !passed) return;
+    if (pending & FX.CHROME) keys = pad.chrome().keys; // a key right after a click comes before the frame that brings its commands
     const onSheet = passed || !at.closest('button, label, select, input');
     const k = chord(e);
     if (chrome.scenes.steps(k)) return e.preventDefault();
