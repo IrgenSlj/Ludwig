@@ -707,6 +707,10 @@ impl Steps for Transform {
         self.spins() || self.op == Operation::Copy && self.base.is_some()
     }
 
+    fn one_step(&self) -> bool {
+        self.op == Operation::Copy
+    }
+
     fn refers(&self) -> bool {
         self.spins() && self.base.is_some() && !self.refer
     }

@@ -150,7 +150,6 @@ fn widen_by_hand(pad: &mut Pad) {
     act(pad, r#"{"do":"run","id":"move_edge"}"#);
     click(pad, Point2::new(1900.0, 225.0));
     act(pad, r#"{"do":"typed","text":"100"}"#);
-    click(pad, Point2::new(2300.0, 225.0));
 }
 
 #[test]

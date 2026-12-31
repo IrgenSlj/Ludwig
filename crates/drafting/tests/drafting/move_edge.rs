@@ -1,6 +1,7 @@
 //! Move edge (L3): the hand's two picks and the call make one path, one undo takes it back, and what is kept on the
 //! edges follows.
 
+use crate::rig::line::typed;
 use crate::rig::p;
 use crate::rig::{Rig, path};
 use ludwig_book::json;
@@ -90,6 +91,46 @@ fn an_opening_widens_about_its_centre_by_hand_and_by_call_in_one_undo() {
     );
     hand.cmd(r#"{"do":"undo"}"#);
     assert_eq!((geometry(&hand, &id), spread(&hand)), (was, (-190.0, -60.0, false)), "one undo takes back all of it");
+}
+
+/// A distance typed for the edge in hand and Enter move it outward, and with a minus sign inward (V440, V444).
+#[test]
+fn a_typed_distance_goes_outward_and_with_a_minus_inward() {
+    let ((mut hand, id), (mut called, _)) = (opening(), opening());
+    let was = geometry(&hand, &id);
+    for (at, by, wide) in
+        [(-60.0, 10.0, (-190.0, -50.0)), (-50.0, -25.0, (-190.0, -75.0)), (-190.0, 10.0, (-200.0, -75.0))]
+    {
+        let span = if at == -190.0 { 3 } else { 1 };
+        run(&mut called, "move_edge", &edges(&id, &[span], by)).unwrap();
+        hand.cmd(r#"{"do":"pick","tool":"move_edge"}"#);
+        hand.pick(p(at, -45.0));
+        typed(&mut hand, &by.to_string());
+        assert_eq!(width(&hand, &id), wide, "{by}: {:?}", hand.pad.chrome().notice);
+        assert_eq!(geometry(&hand, &id), geometry(&called, &id), "the same bits by hand and by call");
+    }
+    for _ in 0..3 {
+        hand.cmd(r#"{"do":"undo"}"#);
+    }
+    assert_eq!(geometry(&hand, &id), was);
+}
+
+/// Typed before there is an edge, the distance waits for one: Enter then takes it outward, and a click still says the side.
+#[test]
+fn a_distance_typed_first_waits_for_the_edge() {
+    for (enter, wide) in [(true, -50.0), (false, -70.0)] {
+        let (mut r, id) = opening();
+        r.cmd(r#"{"do":"pick","tool":"move_edge"}"#);
+        typed(&mut r, "10");
+        r.pick(p(-60.0, -45.0));
+        assert_eq!(width(&r, &id), (-190.0, -60.0), "it waits");
+        if enter {
+            typed(&mut r, "")
+        } else {
+            r.pick(p(-100.0, -45.0))
+        }
+        assert_eq!(width(&r, &id), (-190.0, wide), "{:?}", r.pad.chrome().notice);
+    }
 }
 
 #[test]

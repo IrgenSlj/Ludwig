@@ -2,6 +2,7 @@
 
 use crate::rig::Rig;
 use crate::rig::framed::framed;
+use crate::rig::line::typed;
 use crate::rig::p;
 use ludwig_book::json;
 use ludwig_book::model::{Definition, PartId};
@@ -60,8 +61,11 @@ fn the_side_that_is_picked_keeps_the_name_and_one_undo_makes_it_whole() {
     r.cmd(r#"{"do":"pick","tool":"split"}"#);
     r.pick(p(1200.0, 700.0));
     assert_eq!(r.pad.chrome().status.choice.map(|c| c[0]), Some(1));
+    // Beside every line it is the first of two places, which undo lets go: the part stays in hand.
     r.pick(p(1200.0, 400.0));
-    assert!(notice(&r).contains("straight line"), "{}", notice(&r));
+    assert_eq!(halves(&r), whole);
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(r.pad.chrome().status.choice.map(|c| c[0]), Some(1));
     r.pick(p(600.0, 700.0));
     let made = vec![("Leaf".to_owned(), vec![false]), ("Leaf 2".to_owned(), vec![true])];
     assert_eq!(halves(&r), made, "{}", notice(&r));
@@ -69,6 +73,64 @@ fn the_side_that_is_picked_keeps_the_name_and_one_undo_makes_it_whole() {
     assert!(notice(&r).contains("Leaf 2 is made"), "{}", notice(&r));
     r.cmd(r#"{"do":"undo"}"#);
     assert_eq!(halves(&r), whole);
+}
+
+/// Two places cut as a line through them does, and draw that line, which both halves follow (V440, V444).
+#[test]
+fn two_places_cut_as_a_line_through_them_does() {
+    let mut by_line = rig();
+    let id = line(&mut by_line.0, 600.0);
+    call(&mut by_line.0, "split", &format!(r#"{{"part":"{}","by_line":"{id}","keep":"right"}}"#, by_line.1));
+    let cut = |(r, _): &(Rig, String)| {
+        let sheet = r.pad.book().sheet(&crate::rig::framed::sid("frame")).unwrap();
+        let of = |id| ludwig_book::json::to_string(&sheet.item(id).unwrap().body);
+        parts(r).iter().map(|(_, d)| (d.name.clone(), d.halves[0].left, of(&d.halves[0].line))).collect::<Vec<_>>()
+    };
+    let (mut clicked, mut told, mut called) = (rig(), rig(), rig());
+    let (whole, lines) = (halves(&clicked.0), clicked.0.sheet().live().count());
+    for r in [&mut clicked.0, &mut told.0] {
+        r.cmd(r#"{"do":"pick","tool":"split"}"#);
+        r.pick(p(1200.0, 700.0));
+    }
+    clicked.0.pick(p(600.0, -200.0));
+    assert_eq!(halves(&clicked.0), whole, "one place is no line");
+    clicked.0.pick(p(600.0, 2000.0));
+    typed(&mut told.0, "600,-200");
+    typed(&mut told.0, "600,2000");
+    let places = format!(r#"{{"part":"{}","through":[[600,-200],[600,2000]],"keep":"right"}}"#, called.1);
+    call(&mut called.0, "split", &places);
+    // A click lands on a whole pixel, so only what is typed and called gives the same bits.
+    assert_eq!(halves(&clicked.0), halves(&by_line.0), "{}", notice(&clicked.0));
+    for (r, how) in [(&told, "typed"), (&called, "called")] {
+        assert_eq!(cut(r), cut(&by_line), "{how}: {}", notice(&r.0));
+    }
+    clicked.0.cmd(r#"{"do":"undo"}"#);
+    assert_eq!((halves(&clicked.0), clicked.0.sheet().live().count()), (whole, lines), "one undo takes the line too");
+}
+
+#[test]
+fn places_that_cut_nothing_are_refused_and_draw_no_line() {
+    let (mut r, leaf) = rig();
+    let id = line(&mut r, 600.0);
+    let had = r.sheet().live().count();
+    for (more, why) in [
+        (r#""through":[[5000,0],[5000,900]]"#.to_owned(), "does not run through"),
+        (r#""through":[[600,0],[600,0]]"#.to_owned(), "two places"),
+        (format!(r#""through":[[600,0],[600,900]],"by_line":"{id}""#), "`by_line` or `through`"),
+        (r#""name":"Other""#.to_owned(), "`by_line` or `through`"),
+    ] {
+        let said = propose(&mut r, "split", &format!(r#"{{"part":"{leaf}",{more}}}"#)).unwrap_err();
+        assert!(said.contains(why), "{more}: {said}");
+    }
+    r.cmd(r#"{"do":"pick","tool":"split"}"#);
+    r.pick(p(1200.0, 700.0));
+    r.pick(p(5000.0, 0.0));
+    r.pick(p(5000.0, 900.0));
+    assert!(notice(&r).contains("does not run through"), "{}", notice(&r));
+    assert_eq!(r.sheet().live().count(), had);
+    r.pick(p(300.0, -200.0));
+    r.pick(p(300.0, 2000.0));
+    assert_eq!(parts(&r).len(), 2, "the part is still in hand: {}", notice(&r));
 }
 
 /// Both halves have the whole outline; the one on the side of the pick is meant.

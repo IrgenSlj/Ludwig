@@ -76,6 +76,7 @@ mod play;
 mod prefs;
 mod prints;
 mod record;
+mod run;
 mod scenes;
 mod settings;
 mod sheets;
@@ -256,8 +257,8 @@ pub struct Pad {
     apart: Option<Pen>,
     /// The revision that turning a size made last of what the tool in hand has made.
     turned: Option<u64>,
-    /// The revision that a tool made last: what ends it joins its step, if nothing changed in between ([`Outcome::ends`]).
-    made: Option<u64>,
+    /// What the tool in hand has made so far.
+    run_made: run::Run,
     /// The floor plan that was in hand last, for what is made on one alone.
     plan: Option<SheetId>,
     /// Where the view was on the stacks of sheets left before.
@@ -429,7 +430,7 @@ impl Pad {
             own: Default::default(),
             apart: None,
             turned: None,
-            made: None,
+            run_made: Default::default(),
             plan: None,
             px_per_mm: CSS_PX_PER_MM,
             blanks: [Blank::for_kind(SheetKind::Paper), Blank::for_kind(SheetKind::Trace)],
@@ -789,13 +790,14 @@ impl Pad {
     fn apply(&mut self, out: Outcome) {
         self.scene.frame(&self.book, &self.sheet, self.tool.framing());
         let kept = !out.edits.is_empty();
-        let ends = out.ends && self.made == Some(self.revision);
+        let before = self.revision;
+        let ends = out.ends && self.run_made.is_last(before);
         if !kept || self.commit(out.edits) {
             if kept {
                 if ends {
                     self.history.join();
                 }
-                self.made = Some(self.revision);
+                self.run_made.made(ends, before, self.revision);
             }
             self.spent |= kept;
             if let Some(said) = out.said {

@@ -280,7 +280,7 @@ fn transform_parts(args: &Value, cx: &mut Cx, op: Operation) -> Result<Vec<Edit>
 }
 
 /// The edit the hand's pick makes: the path on the active sheet, in the style's pen at the view's scale.
-fn add(cx: &Cx, id: ItemId, path: Path) -> Edit {
+pub(crate) fn add(cx: &Cx, id: ItemId, path: Path) -> Edit {
     let body = Body::Path(model::Path::new(path, cx.nib()));
     Edit::Add { sheet: cx.sheet.clone(), id, pen: cx.style.pen, layer: cx.layer.clone(), body }
 }

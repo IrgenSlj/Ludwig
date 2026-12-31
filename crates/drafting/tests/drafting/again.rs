@@ -58,6 +58,42 @@ fn copy_goes_on_from_the_same_point_until_enter_and_undo_takes_one_back() {
     assert_eq!(r.pad.chrome().tool, "select", "Enter is done");
 }
 
+/// While Copy runs, undo takes back the last copy alone; once it is done, all it made is one step (V440, V444).
+#[test]
+fn once_copy_is_done_one_undo_takes_back_all_its_copies() {
+    let mut r = rig("copy");
+    for y in [6000.0, 7000.0, 8000.0, 9000.0] {
+        r.tap(p(5000.0, y));
+    }
+    r.cmd(r#"{"do":"undo"}"#);
+    let three = [(55, 50), (55, 60), (55, 70), (55, 80)];
+    assert_eq!(lines(&r), three, "the last one alone");
+    typed(&mut r, "");
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(lines(&r), [(55, 50)]);
+    r.cmd(r#"{"do":"redo"}"#);
+    assert_eq!(lines(&r), three);
+}
+
+/// What a call draws while Copy runs is no copy: it is a step of its own, and so are the copies after it.
+#[test]
+fn a_call_between_two_copies_stays_a_step_of_its_own() {
+    let mut r = rig("copy");
+    r.tap(p(5000.0, 6000.0));
+    let line = json::parse(r#"{"refs":[[9000,9000],[10000,9000]]}"#).unwrap();
+    let made = r.pad.call("line", &line, vec![]).unwrap();
+    let (base, id) = (made.base, made.id.clone());
+    r.pad.commit_proposal(base, &id).unwrap();
+    for y in [7000.0, 8000.0] {
+        r.tap(p(5000.0, y));
+    }
+    typed(&mut r, "");
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(lines(&r), [(55, 50), (55, 60), (95, 90)]);
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(lines(&r), [(55, 50), (55, 60)]);
+}
+
 #[test]
 fn copies_typed_make_a_row_and_the_next_pick_makes_one_again() {
     let mut r = rig("copy");

@@ -614,6 +614,11 @@ pub trait Tool {
         self.closes()
     }
 
+    /// Whether all it made is one undo step once it is put away; until then each one can be undone alone.
+    fn one_step(&self) -> bool {
+        false
+    }
+
     /// Whether [`Act::Close`] is its own now: a line in progress runs back to its first point, a turn makes a copy.
     fn closes(&self) -> bool {
         false

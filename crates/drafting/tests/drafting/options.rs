@@ -87,7 +87,7 @@ const PICKED: &[(&str, &[&str])] = &[
     ("subtract", &["part", "with"]),
     ("intersect", &["part", "with"]),
     // The half where the part was picked keeps its name.
-    ("split", &["part", "by_line", "keep"]),
+    ("split", &["part", "by_line", "through", "keep"]),
     ("shell", &["part"]),
     ("rim", &["part"]),
     ("delete_solid", &["part"]),

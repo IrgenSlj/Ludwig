@@ -815,7 +815,7 @@ impl Pad {
         if !(back && self.tool.stays()) {
             self.put_down();
         }
-        let (stamp, drawing) = (self.stamp(), self.on_a_drawing());
+        let (stamp, drawing, before) = (self.stamp(), self.on_a_drawing(), self.revision);
         let done = if back {
             edit::undo(&mut self.book, &mut self.history, stamp)
         } else {
@@ -824,6 +824,7 @@ impl Pad {
         if done {
             self.cut_again(stamp);
             self.book_changed();
+            self.run_made.went(back, before, self.revision);
             self.scene.sync(&self.book, &self.sheet, &mut self.cache);
             self.stay(drawing);
         }
@@ -858,6 +859,7 @@ impl Pad {
         self.book_changed();
         self.opened += 1;
         self.history = Default::default();
+        self.run_made = Default::default();
         self.marks.clear();
         let stamp = self.stamp();
         self.cut_again(stamp);

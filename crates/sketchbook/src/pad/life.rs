@@ -229,6 +229,7 @@ impl Pad {
             if entry.kind != self.entry.kind
                 && let Some(tool) = entry.make()
             {
+                self.end_run();
                 self.tool = tool;
             }
             self.entry = entry;
@@ -481,6 +482,7 @@ impl Pad {
         self.keep_things();
         // What the tool going down drew goes with it (edit paper's handles after Esc).
         self.apply(Outcome::clear());
+        self.end_run();
         self.values_home();
         (self.line.asks, self.line.counted) = (None, None);
         self.line.lent = false;

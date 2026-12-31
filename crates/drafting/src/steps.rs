@@ -191,6 +191,11 @@ pub(crate) trait Steps {
         false
     }
 
+    /// Whether all it made is one undo step once it is put away ([`Tool::one_step`]).
+    fn one_step(&self) -> bool {
+        false
+    }
+
     /// Whether a click in a 3D view is for the next step ([`Tool::aims`]): so it is unless the tool waits for a solid.
     fn aims(&self) -> bool {
         !self.picks_solids()
@@ -374,6 +379,10 @@ impl Tool for Hand {
 
     fn stays(&self) -> bool {
         self.steps.stays()
+    }
+
+    fn one_step(&self) -> bool {
+        self.steps.one_step()
     }
 
     fn abort(&mut self) -> Outcome {

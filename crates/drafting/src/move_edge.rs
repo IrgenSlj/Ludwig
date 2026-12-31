@@ -21,7 +21,7 @@ use ludwig_plane::path::Path;
 use ludwig_plane::snap::{On, Snap};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
-use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
+use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Outcome, Status, Tool};
 use std::borrow::Cow;
 
@@ -165,7 +165,8 @@ struct Picked {
     key: CurveRef,
 }
 
-/// Pick an edge, then where it goes: it follows the pointer, or lies the typed distance to the pointer's side.
+/// Pick an edge, then where it goes: it follows the pointer. A distance typed for it goes outward, or inward below zero; one
+/// set before waits for Enter, or for a pick that says the side.
 struct MoveEdge {
     edge: Option<Picked>,
     /// The number typed; `None` follows the pointer.
@@ -188,11 +189,11 @@ impl MoveEdge {
         let hit = look.target(at, cx, None);
         let to = hit.as_ref().map_or_else(|| look.there(at), |s| s.at);
         let made = Source::new(&look, cx, key).and_then(|source| {
-            let (edges, left) = self.going(&source, key, to)?;
+            let left = self.beside(&source, key, to)?;
             if left == 0.0 {
                 return Ok(None);
             }
-            let path = source.moved(&edges, left).map_err(|fault| why(fault).0)?;
+            let path = self.moved(&source, key, left)?;
             Ok(Some((source, path)))
         });
         match made {
@@ -229,26 +230,51 @@ impl MoveEdge {
         }
     }
 
-    /// The edges that move and how far, to the left of the way the path runs.
-    fn going(&self, source: &Source, key: &CurveRef, to: Point2) -> Result<(Vec<usize>, f64), &'static str> {
+    /// The edge in hand goes this far outward at once, or inward below zero, wherever the pointer is.
+    fn outward(&mut self, by: f64, cx: &mut Cx) -> Outcome {
+        let Some(Picked { view, key, .. }) = self.edge.as_ref().filter(|e| e.sheet == *cx.sheet) else {
+            return Outcome::refusal("pick an edge");
+        };
+        if !by.is_finite() || by == 0.0 {
+            return Outcome::refusal("type how far: above zero outward, below zero inward");
+        }
+        let edit = Look::at(cx, view.as_ref()).and_then(|look| {
+            let source = Source::new(&look, cx, key)?;
+            Ok(source.edit(self.moved(&source, key, by * edge::outside(&source.path))?))
+        });
+        match edit {
+            Ok(edit) => {
+                self.edge = None;
+                Outcome::commit(vec![edit])
+            }
+            Err(message) => Outcome::refusal(message),
+        }
+    }
+
+    /// The path with the edge moved to the left of the way it runs, and the one opposite too where that is asked for.
+    fn moved(&self, source: &Source, key: &CurveRef, left: f64) -> Result<Path, &'static str> {
         let span = source.index(key)?;
         let mut edges = vec![span];
         if self.both {
             edges.push(edge::opposite(&source.path, span).ok_or(NO_OPPOSITE)?);
         }
-        let off = match &source.path.curves()[span] {
+        source.moved(&edges, left).map_err(|fault| why(fault).0)
+    }
+
+    /// How far the pointer has the edge go, to the left of the way the path runs: to itself, or as far as was typed.
+    fn beside(&self, source: &Source, key: &CurveRef, to: Point2) -> Result<f64, &'static str> {
+        let off = match &source.path.curves()[source.index(key)?] {
             Curve::Seg(edge) => (to - edge.a()).dot(edge.tangent(0.0).vec().perp()),
             // Towards the centre is to the left of an arc that runs counter-clockwise.
             Curve::Arc(arc) => (arc.radius() - to.distance(arc.center())) * if arc.ccw() { 1.0 } else { -1.0 },
             Curve::Circle(circle) => circle.radius() - to.distance(circle.center()),
             Curve::Free(_) => return Err("an ellipse or a smooth curve has no edge to move beside itself"),
         };
-        let left = match self.distance {
+        Ok(match self.distance {
             _ if off.abs() <= TOL.mm() => 0.0,
             Some(typed) => typed.copysign(off),
             None => off,
-        };
-        Ok((edges, left))
+        })
     }
 
     /// The first pick: the edge nearest the pointer, marked while it is only pointed at.
@@ -284,15 +310,21 @@ impl Steps for MoveEdge {
         unused(&items, "pick the edge itself: what was selected does not count here")
     }
 
-    fn heard(&mut self, act: &Act, _cx: &mut Cx) -> Heard {
+    fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {
         match act {
             Act::Text { text, .. } => {
-                self.distance = json::from_str::<f64>(text).ok().filter(|n| n.is_finite() && *n > 0.0);
+                self.distance = json::from_str::<f64>(text).ok().filter(|n| n.is_finite() && *n != 0.0);
             }
+            Act::Measure(by) if self.edge.is_some() => return Heard::Done(self.outward(*by, cx)),
             Act::Cycle => self.both = !self.both,
             _ => return Heard::Not,
         }
         Heard::Again
+    }
+
+    fn enter(&mut self, cx: &mut Cx) -> Option<Outcome> {
+        self.edge.as_ref()?;
+        Some(self.outward(self.distance?, cx))
     }
 
     fn forget(&mut self) {
@@ -312,11 +344,12 @@ impl Steps for MoveEdge {
     }
 
     fn talk(&self, _at: &Where) -> Talk {
-        let wants = match self.edge {
-            Some(_) => "Pick where it goes to",
-            None => "Pick the edge to move",
+        let (wants, step) = match (&self.edge, self.distance) {
+            (Some(_), Some(_)) => ("Enter moves it outward, or pick the side", Step::Own("Distance")),
+            (Some(_), None) => ("Pick where it goes to, or type how far out", Step::Own("Distance")),
+            (None, _) => ("Pick the edge to move", Step::default()),
         };
-        let by = Number::length(self.distance).or_pointer();
-        Talk::new(wants).is(&["edges"], "Opposite edge too", self.both).number(&["by"], "Distance", by)
+        let by = Number::offset(self.distance).or_pointer();
+        Talk::new(wants).step(step).is(&["edges"], "Opposite edge too", self.both).number(&["by"], "Distance", by)
     }
 }
