@@ -68,6 +68,8 @@ struct Sight {
     trip: Option<Trip>,
     /// The section whose plane cuts it open.
     section: Option<SheetId>,
+    /// The boxes of the lines it paints beside the solids ([`Host::lines`]).
+    lines: Vec<Corners>,
     dress: Dress,
     /// The layers it leaves out, and while there are some the solids as it shows them; else they are as the book has them.
     without: Vec<LayerId>,
@@ -85,6 +87,7 @@ impl Sight {
             left: None,
             trip: None,
             section: None,
+            lines: Vec::new(),
             dress: Dress::default(),
             without: Vec::new(),
             shown: None,
@@ -158,8 +161,9 @@ pub enum Move {
         width: f64,
         height: f64,
     },
+    /// All in sight that the view shows, the lines too.
     Fit,
-    /// To a place, all of the solids in sight.
+    /// To a place, the same in sight.
     Stand(From),
     /// To the kept view at a place in the report's list.
     Kept(usize),
@@ -434,7 +438,7 @@ impl Host {
             sight.section = None;
             sight.open(&self.book);
         }
-        let Sight { view, before, left, trip, shown, .. } = sight;
+        let Sight { view, before, left, trip, shown, lines, .. } = sight;
         let parts = shown.as_deref().unwrap_or(self.solids.parts());
         match by {
             Move::Orbit { dx, dy } => view.orbit(dx, dy, parts),
@@ -442,9 +446,12 @@ impl Host {
             Move::Pan { dx, dy } => view.pan(dx, dy),
             Move::Zoom { x, y, by } => view.zoom([x, y], by),
             Move::Resize { width, height } => view.resize(width, height),
-            Move::Fit => view.fit(parts),
+            Move::Fit => view.fit_with(parts, lines),
             Move::Part(i) => view.fit(parts.get(i..=i).unwrap_or(parts)),
-            Move::Stand(at) => view.stand(at, parts),
+            Move::Stand(at) => {
+                view.stand(at, parts);
+                view.fit_with(parts, lines);
+            }
             Move::Keep => {
                 let now = view.kept();
                 if before.last() != Some(&now) {
@@ -495,6 +502,16 @@ impl Host {
                 }
             }
         }
+    }
+
+    /// The lines that this view paints beside the solids, which the session has: the box of each thing, its least corner and its greatest, six
+    /// `f32`. A move that shows everything shows them too.
+    pub fn lines(&mut self, boxes: &[u8]) {
+        let (boxes, _) = boxes.as_chunks::<4>();
+        let numbers: Vec<f64> = boxes.iter().map(|b| f32::from_le_bytes(*b).into()).collect();
+        let (boxes, _) = numbers.as_chunks::<6>();
+        let of = |[a, b, c, d, e, f]: &[f64; 6]| corners([[*a, *b, *c], [*d, *e, *f]]);
+        self.views[self.at].lines = boxes.iter().map(of).collect();
     }
 
     /// Names what [`Move::Near`] and [`Move::About`] mean: how many solids in sight it is, each place counted. With 0 they move nothing.

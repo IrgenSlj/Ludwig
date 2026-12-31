@@ -479,7 +479,12 @@ impl View {
     /// Shows all of the solids, in the middle. With none, the view stays. An eye that looks level in perspective stands
     /// at a person's height, and as far back as it takes.
     pub fn fit(&mut self, parts: &Parts) {
-        self.come_near(&self.stands_in(parts));
+        self.fit_with(parts, &[]);
+    }
+
+    /// Shows all of the solids and what is drawn beside them, by its boxes.
+    pub fn fit_with(&mut self, parts: &Parts, lines: &[Corners]) {
+        self.come_near(&self.left_of(stand(parts).chain(lines.iter().copied()).collect()));
     }
 
     /// The same of these boxes alone.

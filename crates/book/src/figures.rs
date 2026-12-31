@@ -43,6 +43,20 @@ pub fn loose(book: &Book) -> Vec<Piece3> {
     painted(book, false)
 }
 
+/// The box in the model, from its least corner to its greatest, of each thing that 3D paints: `all` as in [`pieces`], or as in [`loose`].
+/// What a view shows when it is to show everything. The building's grid has none, as on a drawing.
+pub fn reach(book: &Book, all: bool) -> Vec<[Point3; 2]> {
+    let both = |a: Point3, b: Point3, of: fn(f64, f64) -> f64| Point3::new(of(a.x, b.x), of(a.y, b.y), of(a.z, b.z));
+    let (mut boxes, mut its) = (Vec::new(), Vec::new());
+    each(book, all, &mut |_, frame, item| {
+        its.clear();
+        on(book, frame, std::iter::once(item), &mut its);
+        let ends = its.iter().flat_map(|piece: &Piece3| piece.ends).map(|p| [p, p]);
+        boxes.extend(ends.reduce(|[a, b], [c, d]| [both(a, c, f64::min), both(b, d, f64::max)]));
+    });
+    boxes
+}
+
 fn painted(book: &Book, all: bool) -> Vec<Piece3> {
     let mut out = Vec::new();
     each(book, all, &mut |_, frame, item| on(book, frame, std::iter::once(item), &mut out));

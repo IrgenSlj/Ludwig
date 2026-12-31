@@ -246,6 +246,11 @@ export class Pad {
     return this.bytes(this.x.pad_figures(all ? 1 : 0)).slice();
   }
 
+  /** The drafting module only: the boxes of those lines, for the 3D module (`figures::reach`). */
+  reach(all) {
+    return this.bytes(this.x.pad_reach(all ? 1 : 0)).slice();
+  }
+
   /** The drafting module only: where the section of this id cuts the solids, in the model (`figures::section`); nothing where it is none. */
   section(id) {
     return this.bytes(this.x.pad_section(this.put(id))).slice();

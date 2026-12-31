@@ -5,7 +5,7 @@ use crate::copies::figure;
 use crate::parts::{frame, pid};
 use crate::views::{iid, sid, st};
 use ludwig_book::edit::{Edit, History, commit};
-use ludwig_book::figures::{bytes, loose, pieces};
+use ludwig_book::figures::{bytes, loose, pieces, reach};
 use ludwig_book::frame::Frame;
 use ludwig_book::layer::{LayerDef, LayerId};
 use ludwig_book::model::{Anchor, Body, Book, Definition, Path, SheetKind, View};
@@ -102,6 +102,33 @@ fn a_block_stands_where_it_is_copied() {
     ]);
     let ends: Vec<_> = pieces(&book).iter().map(|q| q.ends).collect();
     assert_eq!(ends, [[Point3::new(100.0, 0.0, 55.0), Point3::new(100.0, 50.0, 55.0)]]);
+}
+
+/// What a view of 3D brings into sight when it shows everything (2.32): the box of each thing it paints, and of nothing else.
+#[test]
+fn all_that_is_painted_has_a_box_to_be_brought_into_sight() {
+    let (line, far) = (straight((40.0, 0.0), (90.0, 30.0)), straight((0.0, 900.0), (10.0, 900.0)));
+    let away = LayerDef { hidden: true, ..LayerDef::new("Away".into()) };
+    let mut book = with(vec![
+        Edit::AddLayer { id: LayerId("away".into()), def: away },
+        on("side", "line", Pen::default(), line),
+        Edit::Add {
+            sheet: sid("side"),
+            id: iid("far"),
+            pen: Pen::default(),
+            layer: Some(LayerId("away".into())),
+            body: far,
+        },
+    ]);
+    let line = [Point3::new(100.0, 40.0, 50.0), Point3::new(100.0, 90.0, 80.0)];
+    assert_eq!(
+        (reach(&book, false), reach(&book, true)),
+        (vec![line], vec![line]),
+        "a hidden layer counts for nothing"
+    );
+    let hides = Edit::SheetState { sheet: sid("side"), hidden: true, locked: false, opacity: 1.0 };
+    commit(&mut book, &mut History::default(), vec![hides], st(9)).unwrap();
+    assert!(reach(&book, false).is_empty(), "nor a hidden drawing, where 3D paints it not");
 }
 
 /// The lines that make no solid are in the model without the switch: 3D and the drawing show one model (V227).

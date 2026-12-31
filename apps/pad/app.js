@@ -257,7 +257,7 @@ async function main() {
   });
 
   solids = new Solids(document, {
-    send, space: () => pad.space(), parts: () => pad.parts(), figures: (all) => pad.figures(all), section: (id) => pad.section(id), meets: (seen) => pad.meets(seen), say: (text) => chrome.toast(text), wakes: (e) => chrome.rest.wakes(e), came: () => fx(pad.follow()), named: () => windows.keep(),
+    send, space: () => pad.space(), parts: () => pad.parts(), figures: (all) => pad.figures(all), reach: (all) => pad.reach(all), section: (id) => pad.section(id), meets: (seen) => pad.meets(seen), say: (text) => chrome.toast(text), wakes: (e) => chrome.rest.wakes(e), came: () => fx(pad.follow()), named: () => windows.keep(),
     pick: (picked, by) => send({ do: 'part', part: picked?.part, place: picked?.place, ...by }), open: (part) => windows.open(part), framed: () => send({ do: 'cancel' }),
   });
   const row = (args) => send({ do: 'row', id: 'view', sheet: pad.chrome().sheet, args });

@@ -505,6 +505,13 @@ impl Bridge {
         self.put(&lines)
     }
 
+    /// Writes the box of each thing among them ([`ludwig_book::figures::reach`]), its least corner and its greatest, six `f32`; returns the length.
+    pub fn reach(&mut self, all: bool) -> u32 {
+        let boxes = figures::reach(self.pad.book(), all);
+        let numbers = boxes.iter().flatten().flat_map(|p| [p.x, p.y, p.z]);
+        self.put(&numbers.flat_map(|n| (n as f32).to_le_bytes()).collect::<Vec<u8>>())
+    }
+
     /// Writes where the section whose id is the buffer's first `n` bytes cuts the solids ([`ludwig_book::figures::section`]); returns the length, 0
     /// where that is no section.
     pub fn section(&mut self, n: usize) -> u32 {

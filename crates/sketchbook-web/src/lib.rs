@@ -200,6 +200,13 @@ pub extern "C" fn pad_figures(all: u32) -> u32 {
     with(|b| b.figures(all != 0))
 }
 
+/// Writes the boxes of those lines, for a 3D view that shows everything (`Bridge::reach`).
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pad_reach(all: u32) -> u32 {
+    with(|b| b.reach(all != 0))
+}
+
 /// Writes where a section cuts the solids, for the 3D view (`Bridge::section`).
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]

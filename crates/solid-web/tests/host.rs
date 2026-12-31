@@ -253,6 +253,42 @@ fn the_view_moves_and_the_face_under_the_pointer_is_named() {
     assert_eq!(Move::of(17, 0.0, 0.0, 0.0), None);
 }
 
+/// Everything in sight is the lines too, which the session has and tells (2.32): beside a solid, and alone.
+#[test]
+fn a_line_far_from_the_solids_is_brought_into_sight_with_them() {
+    let told = |ends: [f32; 6]| ends.iter().flat_map(|n| n.to_le_bytes()).collect::<Vec<u8>>();
+    let (mut host, _) = opened();
+    // From above, 800 by 600 px: the solids alone, then with a line 20 m east of them.
+    host.turn(Move::of(5, 0.0, 0.0, 0.0).unwrap());
+    let shows = |host: &Host, x: f64, y: f64| {
+        let sight: Value = serde_json::from_str(&host.sight(0.0, 0.0, 0.0)).unwrap();
+        let of = |k: usize| sight["through"][k].as_f64().unwrap();
+        let scale = sight["mm_per_px"].as_f64().unwrap();
+        let at = [(x - of(0)) / scale, (of(1) - y) / scale];
+        (0.0..=800.0).contains(&at[0]) && (0.0..=600.0).contains(&at[1])
+    };
+    assert!(shows(&host, 0.0, 0.0) && !shows(&host, 22_000.0, 500.0));
+    host.lines(&told([20_000.0, 500.0, 0.0, 22_000.0, 500.0, 0.0]));
+    host.turn(Move::Fit);
+    assert!(shows(&host, 0.0, 0.0) && shows(&host, 2550.0, 1450.0) && shows(&host, 22_000.0, 500.0));
+    // A place to look from has them in sight as well, and each view its own.
+    host.turn(Move::of(1, 5000.0, 0.0, 0.0).unwrap());
+    host.turn(Move::of(5, 0.0, 0.0, 0.0).unwrap());
+    assert!(shows(&host, 0.0, 0.0) && shows(&host, 22_000.0, 500.0));
+    host.lines(&[]);
+    host.turn(Move::Fit);
+    assert!(!shows(&host, 22_000.0, 500.0), "and none that went");
+    // With no solid at all they fill the view.
+    let mut bare = Host::default();
+    follow(&mut bare, &Book::new("Lines"));
+    bare.turn(Move::of(3, 800.0, 600.0, 0.0).unwrap());
+    bare.lines(&told([20_000.0, 0.0, 0.0, 22_000.0, 500.0, 0.0]));
+    bare.turn(Move::of(5, 0.0, 0.0, 0.0).unwrap());
+    assert!(shows(&bare, 20_000.0, 0.0) && shows(&bare, 22_000.0, 500.0) && !shows(&bare, 0.0, 0.0));
+    let sight: Value = serde_json::from_str(&bare.sight(0.0, 0.0, 0.0)).unwrap();
+    assert!(sight["mm_per_px"].as_f64().unwrap() < 4.0, "2 m fill 800 px");
+}
+
 /// Four views of a split window: each is moved on its own, over one set of solids.
 #[test]
 fn each_view_keeps_its_own_place_over_the_same_solids() {

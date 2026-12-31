@@ -149,6 +149,15 @@ pub extern "C" fn solid_view(kind: u32, a: f64, b: f64, c: f64) -> u32 {
     }))
 }
 
+/// The lines the view paints beside the solids, by their boxes in the buffer's first `n` bytes ([`Host::lines`]).
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn solid_lines(n: u32) {
+    let mut boxes = IO.with(|io| std::mem::take(&mut *io.borrow_mut()));
+    boxes.truncate(n as usize);
+    HOST.with(|h| h.borrow_mut().lines(&boxes));
+}
+
 /// Names what the next move is about ([`Host::name`]), as the JSON in the buffer's first `n` bytes says, and leaves how many solids it
 /// is; its length, or [`REFUSED`] plus the length of the reason.
 #[allow(unsafe_code)]

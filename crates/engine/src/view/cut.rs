@@ -6,7 +6,7 @@ use ludwig_book::eye::LENS;
 use ludwig_book::frame::Frame;
 use ludwig_geometry::DVec3;
 
-use super::{Corners, NEAR, Parts, View, extent, stand};
+use super::{Corners, NEAR, Parts, View, extent};
 
 /// How much of a mm the eye must come nearer the plane for each mm of its look, or the plane is seen on edge and cuts nothing.
 const EDGE: f64 = 1e-3;
@@ -111,10 +111,5 @@ impl View {
         // A little more, as the farthest corner is to be seen.
         let twice = 2.0 / (far.max(1.0) * 1.001);
         Some((cut.into * twice - front * nearer, 1.0, twice * cut.behind(self.middle) - 1.0))
-    }
-
-    /// The boxes a view is fitted to.
-    pub(super) fn stands_in(&self, parts: &Parts) -> Vec<Corners> {
-        self.left_of(stand(parts).collect())
     }
 }

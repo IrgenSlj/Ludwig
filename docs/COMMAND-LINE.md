@@ -62,7 +62,7 @@ parts or Split. A name goes before another command's other name, and so does a n
   A count typed
   after a count is the next one: the columns of an array, then its rows (V385).
 - **Zoom** (V423): `z`, then `a` all, `e` extents, `s` selection, `w` window, `h` home, `p` the view before, or as one word, `ze`; Enter alone is
-  the selection, or with nothing selected the extents. All is a page with its paper, the extents only what is drawn. With the line closed the
+  the selection, or with nothing selected the extents. All is a page with its paper, the extents only what is drawn. In 3D the extents are all that shows there: the solids and the lines, and not the grid. With the line closed the
   key Z does at once what `z` and Enter do. In 3D each moves the view of the solids.
 - **More that takes a place or words** (V385): Zoom its two corners, Delete what stands there, Text its words once it was placed. Enter says
   why nothing was done.

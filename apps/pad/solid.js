@@ -39,19 +39,19 @@ const REFUSED = 0x80000000;
  */
 export class Solids {
   /**
-   * `parts()` gives the book's parts as the module takes them, `figures(all)` the lines that make no solid, or all that is drawn on its views, `section(id)` where that section cuts them; `say(text)` tells the person something; `came()` is called
+   * `parts()` gives the book's parts as the module takes them, `figures(all)` the lines that make no solid, or all that is drawn on its views, `reach(all)` their boxes, `section(id)` where that section cuts them; `say(text)` tells the person something; `came()` is called
    * when the module has come and a section waits to be cut; `named()` when the kept views or a view's name have changed;
    * `pick(picked, { more, touch, seen })` at a click: the part that lies there, `{ part, place }`, or null, with `more` beside the others, by a finger or not, and the point itself, as a line may lie before the part;
    * `meets(seen)` whether a line lies there;
    * `open(part)` when it is pressed twice;
    * `framed()` when the window that Zoom waits for is drawn; `send(command)` and `space()` as `Sight` takes them.
    */
-  constructor(doc, { parts, figures, section, meets, say, wakes, came, named, pick, open, framed, send, space }) {
+  constructor(doc, { parts, figures, reach, section, meets, say, wakes, came, named, pick, open, framed, send, space }) {
     this.canvas = doc.getElementById('solid');
     this.words = doc.getElementById('solid-facts');
     this.facts = new Facts(this.words, () => this.faults());
     this.body = doc.body;
-    Object.assign(this, { parts, figures, section, meets, say, wakes, came, named, pick, open, framed });
+    Object.assign(this, { parts, figures, reach, section, meets, say, wakes, came, named, pick, open, framed });
     this.views = []; // those in sight
     this.eye = null; // the one last touched
     this.alone = false; // no 2D view is in sight
@@ -327,8 +327,17 @@ export class Solids {
   /** Moves a view and reads what to paint it with. */
   view(v, kind, a = 0, b = 0, c = 0) {
     this.x.solid_look(v.n);
+    // Everything it is to show is the lines too, which the session has.
+    if (kind === MOVE.FIT || kind === MOVE.STAND) this.lines(v);
     const len = this.x.solid_view(kind, a, b, c);
     v.looks = new Float32Array(this.bytes(len).slice().buffer);
+  }
+
+  /** Tells the module how far the lines go that the view paints. */
+  lines(v) {
+    const boxes = this.reach(this.drawings(v));
+    new Uint8Array(this.x.memory.buffer, this.x.io_reserve(boxes.length), boxes.length).set(boxes);
+    this.x.solid_lines(boxes.length);
   }
 
   /** Where a view looks from, for a sketch to lie over it: `{ frame, half }`. */
