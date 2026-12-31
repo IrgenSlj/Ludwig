@@ -138,6 +138,7 @@ impl Pad {
     /// tool in hand, tapped again, puts it down: the pad rests in select.
     pub(super) fn pick(&mut self, name: &str) -> Result<(), PadError> {
         self.zoom_ends();
+        self.look_ends();
         self.layer_ends();
         let entry = self
             .catalogue
@@ -391,6 +392,7 @@ impl Pad {
         if self.fits_end()
             || self.ask_ends()
             || self.zoom_ends()
+            || self.look_ends()
             || self.layer_ends()
             || self.line.asks.take().is_some()
             || self.places.let_half_go()

@@ -5,6 +5,7 @@
 
 use super::agent::{Ask, Tab};
 use super::assist::Reassist;
+use super::dropper::Of;
 use super::gather::{By, Solid};
 use super::mode::{ModeState, OwnMode};
 use super::sight::Sighted;
@@ -342,9 +343,11 @@ pub enum Command {
     Kind {
         kind: Option<String>,
     },
-    /// The next thing clicked gives its look to what is chosen, or to the kind that is shown; or that is let go.
+    /// The next thing clicked gives its look to what is chosen, or to the kind that is shown; or, with `of`, to the pen
+    /// ([`Pad::like`]); or that is let go.
     Like {
         on: bool,
+        of: Option<Of>,
     },
     /// Ask how what lies at a point of the screen prints, and why.
     TouchPrint {
@@ -641,7 +644,7 @@ impl Pad {
                 self.tell(&Act::Name(line));
             }
             Command::Kind { kind } => self.show_kind(kind),
-            Command::Like { on } => self.act(&Act::Like(on)),
+            Command::Like { on, of } => self.like(on, of),
             Command::Arrow(way) => {
                 if self.moves_lines() && self.life.current() != ludwig_ops::REST {
                     self.act(&Act::Arrow(way));

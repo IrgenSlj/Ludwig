@@ -53,6 +53,7 @@ mod chrome;
 mod command;
 mod desk;
 mod display;
+mod dropper;
 mod envelope;
 mod fitting;
 mod gather;
@@ -248,6 +249,8 @@ pub struct Pad {
     led: Option<sheets::Opened>,
     /// Zoom waits for what to show.
     zooming: Option<zooming::Zooming>,
+    /// The next thing clicked gives the pen its look.
+    dropper: Option<dropper::Dropper>,
     /// The views before this one.
     been: been::Been,
     /// A layer command waits for what tells its layer.
@@ -361,6 +364,7 @@ impl Pad {
             fitted: None,
             led: None,
             zooming: None,
+            dropper: None,
             been: Default::default(),
             asking: None,
             properties: false,
@@ -522,7 +526,12 @@ impl Pad {
         if input.phase == Phase::Down {
             self.hand_on();
         }
-        if self.wakes(input) || self.zoom_input(input) || self.desk_input(input) || self.tune_input(input) {
+        if self.wakes(input)
+            || self.zoom_input(input)
+            || self.look_input(input)
+            || self.desk_input(input)
+            || self.tune_input(input)
+        {
             return self.finish_call();
         }
         self.contact(input);
@@ -768,6 +777,9 @@ impl Pad {
                     self.line.reads = Some(said.clone());
                 }
                 self.refuse(self.seen_here(said));
+            }
+            if let Some(id) = &out.wears {
+                self.look_of(id, None);
             }
             if let Some(id) = out.opens {
                 self.led = Some(sheets::Opened { sheet: id.clone(), from: self.sheet.clone(), empty: true });

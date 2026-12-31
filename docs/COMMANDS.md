@@ -80,7 +80,11 @@ One key starts a command while the command line is shut. While it is open letter
 ## Windows that tell and change
 
 **Properties** (`PR`, V235) tells what the chosen things have in common, "Several" where they differ, and a change goes to all that have it, as one step. Keys on top narrow it to one kind ("Lines 4"). What follows from the rest, such as a length, has a lock. A layer, colour, line or material is typed by name into a list that
-shortens, or pressed. The rows and the call behind each come from the book (`chosen.rs`). **Match** at its foot takes the look of a thing one clicks; the command `match` gives the look of the chosen thing to each one clicked.
+shortens, or pressed. The rows and the call behind each come from the book (`chosen.rs`). **Match** at its foot takes the look of a thing one clicks; the command `match` gives the look of the chosen thing to each one clicked,
+and what is drawn next has it too.
+
+**Match stands in two more places** (V188). The key under the values of a tool waits for a click on a thing, then the tool draws with all of its look, on its layer; the one in the
+window of a colour takes that colour alone. A line in progress goes on, and is laid with the look that is set when it ends. With something selected, the key gives the look to that.
 
 **Select all** (`ALL`, Ctrl or Cmd `A`) chooses all that a click could: the lines of the drawing, or in 3D the solids. A command that asks what it works on takes them (V398).
 

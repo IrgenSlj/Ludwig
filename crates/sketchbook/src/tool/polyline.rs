@@ -11,13 +11,11 @@ use ludwig_book::edit::Edit;
 use ludwig_book::model::{Body, Line, SheetId};
 use ludwig_book::outline::line_nodes;
 use ludwig_book::paint;
-use ludwig_book::pen::Pen;
 use ludwig_book::route::Papers;
 
 /// A line in progress.
 #[derive(Clone, Debug)]
 struct Live {
-    pen: Pen,
     scale: f64,
     vertices: Vec<Point2>,
 }
@@ -43,8 +41,9 @@ impl Live {
     }
 
     fn draft(&self, rubber: Option<Point2>, cx: &Cx) -> Outcome {
+        let pen = cx.style.pen;
         let vertices = self.vertices.iter().copied().chain(rubber).collect();
-        let ink = |line| paint::line(&line_nodes(self.pen.medium, self.pen.size, &line), self.pen);
+        let ink = |line| paint::line(&line_nodes(pen.medium, pen.size, &line), pen);
         Outcome::laid(cx.sheet, self.pieces(vertices, false, cx).into_iter().map(|(sheet, line)| (sheet, ink(line))))
     }
 
@@ -61,7 +60,7 @@ impl Live {
         let pieces = self.pieces(vertices, closed, cx);
         let add = |(sheet, line): (SheetId, Line)| {
             let id = cx.ids.item(cx.book.sheet(&sheet));
-            Edit::Add { sheet, id, pen: self.pen, layer: cx.layer.clone(), body: Body::Line(line) }
+            Edit::Add { sheet, id, pen: cx.style.pen, layer: cx.layer.clone(), body: Body::Line(line) }
         };
         pieces.into_iter().map(add).collect()
     }
@@ -79,7 +78,7 @@ impl Polyline {
     }
 
     fn place(&mut self, at: Point2, cx: &Cx) -> Outcome {
-        let live = self.live.get_or_insert_with(|| Live { pen: cx.style.pen, scale: cx.nib(), vertices: vec![] });
+        let live = self.live.get_or_insert_with(|| Live { scale: cx.nib(), vertices: vec![] });
         live.add(at);
         live.draft(None, cx)
     }

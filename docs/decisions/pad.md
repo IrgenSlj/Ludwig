@@ -134,11 +134,16 @@ A tap on an item takes its pen (and a hatch's pattern); each later tap on anothe
 (`Edit::Restyle`, and `Edit::Repattern` for a hatch's pattern). The size goes over only between two notes or two
 marks, since a note's size is its lettering; `Body::keeps` drops the outline from anything but a hatch. A tap on
 empty paper, on the item it took from, or Esc lets the style go. It is a tool, not an operator: it stays in hand
-for as many taps as needed, so the lifecycle table lists it with the tools. It leaves the pen in hand alone.
+for as many taps as needed, so the lifecycle table lists it with the tools. What it takes is
+also set for the pen in hand, with its layer, so what is drawn next looks the same (V188, 2026-12-31).
 In Ludwig the item also goes on the layer the style came from; in the pad it does not, as the pad has no layers (V119,
 2026-12-22).
 
-- **Rejected:** taking the style into the pen in hand as well (an eyedropper); asked of the owner.
+- **Two keys take a look for the hand alone** (V188): one under a tool's values, one in the window of a colour. They are no tools:
+  they wait for one click (`pad/dropper.rs`), so the tool in hand and a line in progress go on. Pen values are shared by all tools,
+  so the look is set for all of them, as turning a value key does.
+- **A line has the look that is set when it is laid** (2026-12-31), as every other mark. It kept the one of its first point, so a
+  colour or dash chosen half way was ignored.
 - **Size:** an `expect` on a result whose error holds text links string escaping and its Unicode tables into the
   pad (about 5 KB gzip); the first sheet's commit asserts instead, and `tools/pad-check.mjs` fails when the module
   links them.

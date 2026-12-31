@@ -276,7 +276,7 @@ impl FromJson for Command {
                 words: f.or("words", String::new())?,
             },
             Verb::TouchPrint => Command::TouchPrint { x: f.req("x")?, y: f.req("y")? },
-            Verb::Like => Command::Like { on: f.req("on")? },
+            Verb::Like => Command::Like { on: f.req("on")?, of: f.opt("of")? },
             Verb::Kind => Command::Kind { kind: f.opt("kind")? },
         })
     }

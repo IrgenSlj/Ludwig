@@ -4,6 +4,7 @@ use super::agent::{AiView, Said};
 use super::ask::AskView;
 use super::assist::AssistView;
 use super::choose::ChooseView;
+use super::dropper::Of;
 use super::fitting::FitsView;
 use super::gather::Solid;
 use super::line::LineView;
@@ -262,6 +263,8 @@ pub struct Chrome {
     pub presenting: bool,
     /// Zoom waits for a letter, or for a window drawn over a view: the page takes one over the solids.
     pub zooming: bool,
+    /// What the next thing clicked sets of the pen.
+    pub likes: Option<Of>,
     /// Whether a click in a 3D view is a place for the command in hand; else it picks a solid.
     pub aims: bool,
     /// Which geometric reference the next place needs.
@@ -470,6 +473,7 @@ impl ToJson for Chrome {
             .field("full", &self.full)
             .field("presenting", &self.presenting)
             .field_if(self.zooming, "zooming", &true)
+            .field_if(self.likes.is_some(), "likes", &self.likes)
             .field_if(self.aims, "aims", &true)
             .field_if(self.reference.is_some(), "reference", &self.reference)
             .field_if(self.begun, "begun", &true)
@@ -711,6 +715,7 @@ impl Pad {
             full: self.full,
             presenting: self.presenting,
             zooming: self.zoom_waiting(),
+            likes: self.look_waits(),
             aims: self.aims(),
             reference: self.tool.plane_pick().filter(|_| self.aims()).map(|pick| pick as u32),
             begun: self.life.current() != ludwig_ops::REST && (self.tool.busy() || !self.tool.selection().is_empty()),

@@ -508,6 +508,8 @@ pub struct Outcome {
     pub said: Option<String>,
     /// That was read off the drawing, so it stays in the command line as well.
     pub read: bool,
+    /// The item whose look and layer the pen takes from now on.
+    pub wears: Option<ItemId>,
     /// The sheet that the edits made and that the hand goes on with.
     pub opens: Option<SheetId>,
 }

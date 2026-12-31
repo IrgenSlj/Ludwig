@@ -70,6 +70,9 @@ impl Pad {
         if self.zoom_waiting() {
             return self.zoom_talk(touch);
         }
+        if let Some(talk) = self.look_talk() {
+            return if touch { talk.by_finger(false) } else { talk };
+        }
         if let Some(wants) = self.layer_wants() {
             let talk = Talk::new(wants);
             return if touch { talk.by_finger(false) } else { talk };

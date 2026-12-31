@@ -2,7 +2,7 @@
 //! edit each. The pen goes over whole, except that a size goes over only between notes or between marks (a note's
 //! size is its lettering), and only a hatch keeps an outline; a hatch given to a hatch takes its pattern too. The
 //! item goes on the layer the style came from (V119). A tap on empty paper or on the item it took from, or Escape, lets
-//! the style go, and the next tap takes again. The item it took from is outlined while it holds the style.
+//! the style go, and the next tap takes again. What is drawn from then on has that look too, and goes on that layer (V188). The item it took from is outlined while it holds the style.
 
 use super::talk::{Talk, Where};
 use super::{Cx, Draft, Event, Outcome, Tool, under};
@@ -30,6 +30,11 @@ pub struct Matcher {
 impl Matcher {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// What the pen looks like from now on.
+    fn source(&self) -> Option<ItemId> {
+        self.taken.as_ref().map(|t| t.from.clone())
     }
 
     /// The item the style came from, outlined.
@@ -122,8 +127,9 @@ impl Tool for Matcher {
     fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
         match *ev {
             Event::End { p, tap: Some(_) } => {
+                let had = self.taken.is_some();
                 let edits = self.tap(p.at, cx);
-                Outcome { edits, ..Outcome::draft(self.draft(cx)) }
+                Outcome { edits, wears: self.source().filter(|_| !had), ..Outcome::draft(self.draft(cx)) }
             }
             _ => Outcome::default(),
         }
@@ -137,7 +143,7 @@ impl Tool for Matcher {
         let [id] = &items[..] else { return Outcome::refusal("the look comes from one thing: click it") };
         let one = cx.book.sheet(cx.sheet).and_then(|s| s.item(id));
         self.taken = one.map(|item| take(item, cx.book));
-        Outcome::draft(self.draft(cx))
+        Outcome { wears: self.source(), ..Outcome::draft(self.draft(cx)) }
     }
 
     fn abort(&mut self) -> Outcome {
@@ -151,7 +157,7 @@ impl Tool for Matcher {
 
     fn talk(&self, _at: &Where) -> Talk {
         Talk::new(match self.taken {
-            None => "Click what to take the look from",
+            None => "Click what to take the look from; what you draw next has it too",
             Some(_) => "Click each thing to give it to · Esc lets it go",
         })
     }

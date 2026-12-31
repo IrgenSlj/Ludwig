@@ -88,7 +88,6 @@ pub enum Shape {
 /// A chain in progress: its points as resolved, and the references they came from.
 #[derive(Clone, Debug)]
 struct Live {
-    pen: Pen,
     scale: f64,
     start: Point2,
     last: Point2,
@@ -190,7 +189,6 @@ impl Drafter {
         let Placed { at: p, of: r, .. } = self.pick(at, cx);
         let Some(live) = &mut self.live else {
             self.live = Some(Live {
-                pen: cx.style.pen,
                 scale: cx.nib(),
                 start: p,
                 last: p,
@@ -228,7 +226,7 @@ impl Drafter {
             Shape::Polyline | Shape::Smooth => Vec::new(),
             Shape::Line => {
                 let Ok(path) = Path::new(last, &[Span::of(&curve)], TOL) else { return Outcome::clear() };
-                let piece = add(cx, live.pen, live.scale, path);
+                let piece = add(cx, cx.style.pen, live.scale, path);
                 if let Edit::Add { id, .. } = &piece {
                     live.made.push(id.clone());
                 }
@@ -255,7 +253,7 @@ impl Drafter {
             _ => refs::polyline_with_tangents(&curves, &live.refs, closed, &live.tangent_ends, TOL),
         };
         match made {
-            Ok(path) => Outcome::commit(vec![add(cx, live.pen, live.scale, path)]),
+            Ok(path) => Outcome::commit(vec![add(cx, cx.style.pen, live.scale, path)]),
             Err(_) => Outcome::clear(),
         }
     }
@@ -287,10 +285,10 @@ impl Drafter {
             }
             return self.end(true, cx);
         }
-        let (pen, scale) = (live.pen, live.scale);
+        let scale = live.scale;
         self.live = None;
         let path = refs::link(last, start, None, TOL).ok().and_then(|c| Path::new(last, &[Span::of(&c)], TOL).ok());
-        path.map_or_else(Outcome::clear, |path| Outcome::commit(vec![add(cx, pen, scale, path)]))
+        path.map_or_else(Outcome::clear, |path| Outcome::commit(vec![add(cx, cx.style.pen, scale, path)]))
     }
 
     /// The draft: the chain so far, the rubber band to the target and the target's mark.
@@ -308,7 +306,7 @@ impl Drafter {
             };
             if let Some(path) = path {
                 let body = model::Path::new(path, l.scale);
-                parts.push(paint::path(&body, l.pen, model::Place::IDENTITY));
+                parts.push(paint::path(&body, cx.style.pen, model::Place::IDENTITY));
             }
         }
         if let Some(s) = &hit {

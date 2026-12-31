@@ -130,6 +130,10 @@ export class Values {
     const list = s.controls.join();
     if (list !== this.list) this.build(s, list);
     this.float(s.values_at);
+    const says = s.status.selected ? 'Match: what is selected takes the look of the next thing clicked' : 'Match: this tool takes the look of the next thing clicked';
+    this.match.title = says;
+    this.match.setAttribute('aria-label', says);
+    this.match.setAttribute('aria-pressed', String(s.likes === 'tool' || Boolean(s.status.likens)));
     for (const [c, k] of this.keys) {
       this.face(c, k, s);
       if (!this.column.shows(k)) continue;
@@ -142,6 +146,8 @@ export class Values {
     this.list = list;
     this.column.close();
     this.keys.clear();
+    this.match = key(false, { class: 'key s', 'data-match': 'tool' }, keyIcon('match'));
+    this.match.addEventListener('click', () => this.like('tool'));
     this.tray.replaceChildren(
       ...s.controls.flatMap((c) => {
         const k = key(false, { class: c === 'colour' || PAPERS[c] ? 'key s swatch' : 'key s', 'aria-haspopup': 'true' });
@@ -157,7 +163,15 @@ export class Values {
         swap.addEventListener('click', () => this.send({ do: 'run', id: 'swap_colours' }));
         return [k, swap];
       }),
+      ...(s.controls.length ? [this.match] : []),
     );
+  }
+
+  /** The next thing clicked gives its look (V188): to the tool in hand or what is selected, or only its colour. Once more lets that go. */
+  like(of) {
+    this.column.close();
+    const s = this.state;
+    this.send({ do: 'like', on: of === 'tool' && s.status.likens ? false : s.likes !== of, of });
   }
 
   /** The keys beside `at` (CSS px), kept in the window, or back in the rail. */
@@ -275,6 +289,7 @@ export class Values {
       opt('medium', OWN, '', { class: 'key s swatch own', style: `--c:${s.own}` }),
       ...[...s.palette, ...more()].map((p) => opt(p.colour, p.name, '', swatch(p.colour))),
       any,
+      key(false, { class: 'key s any', title: 'Take the colour of a thing you click', 'aria-label': 'Match the colour', 'data-match': c, onclick: () => this.like(c) }, keyIcon('match')),
       next,
     ];
   }

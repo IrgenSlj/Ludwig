@@ -21,10 +21,9 @@ fn call(r: &mut Rig, id: &str, data: &str) {
 fn rig() -> Rig {
     let mut r = Rig::new(Catalogue::with(&ENTRIES));
     r.cmd(r#"{"do":"new_figure","name":"Plan"}"#);
-    for (id, data) in [
-        ("line", r#"{"refs":[[0,0],[4000,0]]}"#),
-        ("dimension", r#"{"a":[0,0],"b":[4000,0],"line":[2000,500]}"#),
-    ] {
+    for (id, data) in
+        [("line", r#"{"refs":[[0,0],[4000,0]]}"#), ("dimension", r#"{"a":[0,0],"b":[4000,0],"line":[2000,500]}"#)]
+    {
         call(&mut r, id, data);
     }
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
