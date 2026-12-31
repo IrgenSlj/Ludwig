@@ -7,6 +7,7 @@ use crate::measure::volume;
 use crate::surface::covers;
 use ludwig_math::curve::{Circle2, Line2};
 use ludwig_math::intersect::{Hits2, line_circle_2d};
+use ludwig_math::interval::Box3;
 use ludwig_math::num::{atan2, cos, sin};
 use ludwig_math::tol::{RESOLUTION, Tol};
 use ludwig_math::vec::{Point2, Point3, Vec3};
@@ -38,13 +39,16 @@ pub(super) fn sides(body: &mut Body) -> Vec<Fault> {
         f.shell = s;
     }
     body.shells = first.len();
+    let boxes = if first.len() > 1 { boxes(body) } else { vec![] };
     let mut faults = vec![];
     for (s, &face) in first.iter().enumerate() {
         let vertex = body.coedges[body.faces[face].loops[0].start].from;
         let p = body.vertices[vertex].at;
         let unjudged = |t: usize| Fault::Unjudged { a: Part::Vertex(vertex), b: Part::Face(first[t]) };
         let round = |t: usize| goes_round(body, t, p).ok_or(unjudged(t));
-        match (0..first.len()).filter(|t| *t != s).map(round).collect::<Result<Vec<_>, _>>() {
+        // A row of posts is a thousand shells: only those whose box holds the point are asked.
+        let holds = |t: &usize| *t != s && boxes[*t].is_some_and(|b| b.contains(p, Tol::RESOLUTION));
+        match (0..first.len()).filter(holds).map(round).collect::<Result<Vec<_>, _>>() {
             Err(fault) => faults.push(fault),
             Ok(outer) => {
                 let depth = outer.iter().filter(|o| **o).count();
@@ -55,6 +59,16 @@ pub(super) fn sides(body: &mut Body) -> Vec<Fault> {
         }
     }
     faults
+}
+
+/// The box of each shell.
+fn boxes(body: &Body) -> Vec<Option<Box3>> {
+    let mut all: Vec<Option<Box3>> = vec![None; body.shells];
+    for f in &body.faces {
+        let own = body.face_box(f, &body.flat(f));
+        all[f.shell] = Some(all[f.shell].map_or(own, |b| b.union(own)));
+    }
+    all
 }
 
 /// Whether a shell goes round a point that is not on it; `None` when that cannot be told.

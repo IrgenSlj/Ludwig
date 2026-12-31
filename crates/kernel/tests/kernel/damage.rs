@@ -262,6 +262,22 @@ fn a_shell_with_its_solid_on_the_wrong_side_is_named_once() {
     assert_eq!(Body::new(with(prism(&rect(9.0, 0.0, 12.0, 1.0), &[], 0.0, 1.0), inside_out(small))), first(6..12));
 }
 
+/// Each shell asked about each, over all faces every time, was most of the 15 s in which a union of many posts gave no answer (a
+/// night's find). Among them one post has a cavity with a solid in it, and each of the three is still seen to lie as it does.
+#[test]
+fn a_thousand_shells_lie_beside_each_other_and_in_one_another() {
+    let post = |k: u32, from: f64, to: f64| {
+        let (x, y) = (f64::from(k % 40) * 20.0, f64::from(k / 40) * 20.0);
+        prism(&rect(x + from, y + from, x + to, y + to), &[], from, to - from)
+    };
+    let mut posts = (0..1200).map(|k| post(k, 0.0, 9.0)).reduce(with).unwrap();
+    posts = with(with(posts, inside_out(post(618, 1.0, 8.0))), post(618, 2.0, 7.0));
+    let body = Body::new(posts.clone()).unwrap();
+    assert_eq!((body.counts().shells, body.solids()), (1202, 1201));
+    let face = posts.faces.len();
+    assert_eq!(Body::new(with(posts, post(618, 3.0, 6.0))).unwrap_err(), [Fault::InsideOut { face }]);
+}
+
 #[test]
 fn a_fault_reads_as_a_sentence() {
     let mut d = cuboid();
