@@ -5,7 +5,7 @@
 //! freehand loop that picks what it touches and adds it. A tap picks the topmost item under it; a second tap at the same spot, or Tab,
 //! steps down through the items there. An item of a group is picked with all of it ([`group`]), and by itself at the next step. Shift adds to or takes from the selection; Alt while dragging leaves the
 //! originals and moves copies; Shift held while moving keeps the move level, plumb or on a diagonal ([`held`]). A move
-//! is one undo step. The selection is outlined in the draft and lives only in
+//! is one undo step. The selection shows in its own colour in the draft ([`picked`]) and lives only in
 //! the tool: undo drops what no longer exists.
 //!
 //! A tap on a line of the building's grid takes that line, after the things that lie there, and the next tap there all of the
@@ -13,14 +13,15 @@
 //!
 //! A press on the number of a dimension that is already the one thing selected opens it for typing, as the dimension tool does ([`Dimensioner`]).
 //!
-//! Solids are picked with the things, in 3D ([`Things`]): on the drawing each shows as its box, and Shift on its outline lets it go.
+//! Solids are picked with the things, in 3D ([`Things`]): on the drawing the lines of each are lit, and Shift on its outline lets it go.
 //!
 //! A command that works on things, started with none selected, first has them picked by this same tool ([`Select::for_command`]):
 //! each tap and each window adds, nothing moves, and Enter goes on.
 
 use super::talk::{Talk, Where};
 use super::{
-    Act, Cx, Dimensioner, Draft, Event, Outcome, Point, Spot, Status, Things, Tool, matcher, region, under, within,
+    Act, Cx, Dimensioner, Draft, Event, Outcome, Point, Spot, Status, Things, Tool, matcher, picked, region, under,
+    within,
 };
 use crate::taps::{NEAR_PX, Pointer};
 use crate::{Dir2, Point2, Vec2};
@@ -307,28 +308,13 @@ impl Select {
             _ => (Vec2::ZERO, false, &[][..]),
         };
         let moving = d != Vec2::ZERO;
-        let lit = if moving { self.carried(cx) } else { self.lit().to_vec() };
-        for item in sheet.live().filter(|i| lit.iter().chain(along).any(|s| s.0 == i.meta.id)) {
-            let derived = cx.cache.get(cx.book, cx.sheet, item);
-            if moving {
-                draft.parts.extend(derived.parts.iter().map(|p| p.moved(d)));
-                if !copy {
-                    draft.hidden.push(ItemId(item.meta.id.clone()));
-                }
-            }
-            // A line without end has no box: it is drawn again in the selection's colour.
-            if derived.endless() {
-                draft.parts.extend(derived.parts.iter().map(|p| Part { colour: SELECT, ..p.moved(d) }));
-            }
-            if let Some(b) = derived.extent() {
-                let ring = hit::Bounds { min: b.min + d, max: b.max + d }.ring();
-                draft.parts.push(Part { geom: Geom::Frame(ring), colour: SELECT });
-            }
+        let mut lit = if moving { self.carried(cx) } else { self.lit().to_vec() };
+        lit.extend(along.iter().cloned());
+        if moving && !copy {
+            draft.hidden = lit.iter().filter(|id| sheet.item(id).is_some_and(|i| !i.meta.deleted)).cloned().collect();
         }
-        if !moving {
-            let boxes = self.picked.boxes(cx.book, cx.sheet).into_iter();
-            draft.parts.extend(boxes.map(|b| Part { geom: Geom::Frame(b.ring()), colour: SELECT }));
-        }
+        let solids = if moving { Vec::new() } else { self.picked.solids.clone() };
+        draft.parts = picked::parts(cx.book, cx.sheet, &Things { items: lit, solids }, d, cx.cache);
         if let Some(of) = &self.grid {
             // On a light casing, which carries it on a dark sheet.
             let segs = shown::lines(cx.book, sheet, &of.grid, &of.lines);

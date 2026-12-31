@@ -122,10 +122,11 @@ fn a_thickness_between_those_offered_is_kept_as_it_is_typed() {
     }
 }
 
-/// How many of the chosen things are framed on the drawing.
-fn framed_now(r: &mut Rig) -> usize {
+/// How many of the chosen things are lit on the drawing: each by its own line, with no box round it (V433).
+fn lit_now(r: &mut Rig) -> usize {
     let parts = r.take_draft().expect("what is chosen is shown");
-    parts.iter().filter(|p| matches!(p.geom, ludwig_book::paint::Geom::Frame(_))).count()
+    assert!(!parts.iter().any(|p| matches!(p.geom, ludwig_book::paint::Geom::Frame(_))), "no boxes");
+    parts.iter().filter(|p| !matches!(p.geom, ludwig_book::paint::Geom::Lit(_))).count()
 }
 
 /// DS5: of several kinds one is shown and changed alone; all stay chosen, and only those stay lit.
@@ -139,10 +140,10 @@ fn one_kind_of_what_is_chosen_is_shown_and_changed_alone() {
     };
     r.take_draft();
     r.drag(p(450.0, 600.0), p(-50.0, 100.0));
-    assert_eq!((title(&r), framed_now(&mut r)), ("4 things".into(), 4));
+    assert_eq!((title(&r), lit_now(&mut r)), ("4 things".into(), 4));
 
     r.cmd(r#"{"do":"kind","kind":"circle"}"#);
-    assert_eq!((title(&r), framed_now(&mut r)), ("1 of 4".into(), 1));
+    assert_eq!((title(&r), lit_now(&mut r)), ("1 of 4".into(), 1));
     assert_eq!(r.pad.chrome().status.selected, 4, "all stay chosen");
     let row = row(&r, "weight");
     let to = &row.get("to").and_then(Value::as_array).unwrap()[0];
@@ -153,14 +154,14 @@ fn one_kind_of_what_is_chosen_is_shown_and_changed_alone() {
     assert_eq!((weights(&r), title(&r)), (was, "1 of 4".into()), "and it goes on with that kind");
 
     r.cmd(r#"{"do":"kind"}"#);
-    assert_eq!((title(&r), framed_now(&mut r)), ("4 things".into(), 4));
+    assert_eq!((title(&r), lit_now(&mut r)), ("4 things".into(), 4));
 
     // Something else chosen is told whole.
     r.cmd(r#"{"do":"kind","kind":"line"}"#);
     assert_eq!(title(&r), "3 of 4");
     r.cmd(r#"{"do":"cancel"}"#);
     r.drag(p(250.0, 600.0), p(-50.0, 100.0));
-    assert_eq!((title(&r), framed_now(&mut r)), ("3 things".into(), 3));
+    assert_eq!((title(&r), lit_now(&mut r)), ("3 things".into(), 3));
 }
 
 /// DS5: Match in the window copies the other way round: the thing clicked gives its look to all that is chosen, as one step.

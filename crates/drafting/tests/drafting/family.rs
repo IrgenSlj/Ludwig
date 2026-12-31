@@ -7,7 +7,7 @@ use ludwig_book::edit::{self, Edit, History, Stamp};
 use ludwig_book::family::Family;
 use ludwig_book::json;
 use ludwig_book::model::{Body, Item, ItemId, SheetId};
-use ludwig_book::paint::{Geom, Part};
+use ludwig_book::paint::{Part, SELECT};
 use ludwig_book::placed;
 use ludwig_drafting::ENTRIES;
 use ludwig_drafting::refs::TOL;
@@ -353,20 +353,19 @@ fn the_page_and_a_program_read_the_values_as_drawn() {
     assert!(told(&r).contains(r#""type":"900","values":{}"#));
 }
 
-/// The outline of what is picked is drawn again when a row, or an agent, changes the picked thing.
+/// What is picked is lit anew when a row, or an agent, changes the picked thing.
 #[test]
-fn the_outline_of_a_picked_copy_follows_its_values() {
+fn a_picked_copy_is_lit_as_its_values_have_it() {
     let (mut r, _) = typed_door();
     let plan = open(&mut r, "Plan");
     let item = copy(&r).meta.id;
     r.cmd(r#"{"do":"run","id":"zoom_fit"}"#);
     r.cmd(r#"{"do":"pick","tool":"select"}"#);
     r.drag(p(-300.0, 1200.0), p(1300.0, -300.0));
-    // The outline stands a little off the lines.
     let top = |r: &mut Rig| {
         let parts = r.pad.take_scene().draft.expect("drawn again").parts;
-        let [Part { geom: Geom::Frame(ring), .. }] = &parts[..] else { panic!("one outline: {parts:?}") };
-        ring.iter().map(|q| q.y).fold(f64::NEG_INFINITY, f64::max)
+        assert!(!parts.is_empty() && parts.iter().all(|p| p.colour == SELECT), "its own lines are lit: {parts:?}");
+        parts.iter().flat_map(Part::points).map(|q| q.y).fold(f64::NEG_INFINITY, f64::max)
     };
     assert!((top(&mut r) - 900.0).abs() < 40.0);
     let args = format!(r#"{{"items":["{item}"],"values":[{{"name":"width","to":1100}}]}}"#);

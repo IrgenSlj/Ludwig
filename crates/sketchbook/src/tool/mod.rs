@@ -18,6 +18,7 @@ mod hand;
 mod hatcher;
 mod look;
 mod matcher;
+pub(crate) mod picked;
 mod polyline;
 mod region;
 pub(crate) mod select;

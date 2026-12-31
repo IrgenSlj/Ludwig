@@ -542,6 +542,13 @@ export class Solids {
     what === 'zoom' ? this.closer(k) : this.move(MOVE.PAN, dx, dy);
   }
 
+  /** What a zoom key does, in every view of 3D; each keeps how it stood, to go back to. */
+  everywhere(id) {
+    const was = this.eye;
+    for (const v of this.views) (this.eye = v), (this.moved = 0), this.keys[id]?.();
+    this.eye = was;
+  }
+
   /** Zoom waits in the session for a window (`pad/zooming.rs`), or it does no more. */
   wait(on) {
     if (this.waits !== on) this.drop();
@@ -554,8 +561,8 @@ export class Solids {
     this.frame = null;
   }
 
-  /** A quick click of the right button, or a tap of two `fingers`, at `at` of the view on `el`: the session has the last command, or the
-   * keys that fit. */
+  /** A quick click of the right button, or a tap of two `fingers`, at `at` of the view on `el`: the session has the last command for the
+   * one, and the window of commands for the other. */
   aside(el, at, fingers) {
     if (!this.x) return;
     this.x.solid_look(this.eye.n);

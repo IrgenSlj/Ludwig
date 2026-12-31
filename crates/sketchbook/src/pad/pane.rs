@@ -1,16 +1,18 @@
 //! A pane: another 2D view of the pad's book beside the one worked on (W3). It has a sheet, a view and a scene of its own,
-//! and nothing that writes: no tool, no draft, no desk. It reads the book when it is painted, so the pad knows nothing of
+//! and nothing that writes: no tool, no desk. It reads the book and what is picked when it is painted, so the pad knows nothing of
 //! it, and an input on the worked view costs no more with four panes than with none.
 
-use super::zoom::{Fitted, extent, fitted, opening, standing};
+use super::zoom::{Fitted, drawn, extent, fitted, opening, standing};
 use super::{Effects, Pad};
 use crate::gesture::{Mods, ViewMove};
 use crate::scene::{Delta, Scene};
+use crate::tool::{Draft, Things, picked};
 use crate::{Point2, Vec2};
 use ludwig_book::cache::Cache;
 use ludwig_book::hit::Bounds;
 use ludwig_book::model::SheetId;
 use ludwig_book::view::{CSS_PX_PER_MM, Viewport};
+use ludwig_ops::table::shared as s;
 
 pub struct Pane {
     sheet: SheetId,
@@ -21,6 +23,10 @@ pub struct Pane {
     cache: Cache,
     /// The revision of the book its scene was made from; none after a change of its sheet.
     seen: Option<u64>,
+    /// What it shows as picked: the solids, and the lines where it is another view of the sheet in hand (V437).
+    lit: Things,
+    /// How it stood before each zoom that all views made together.
+    before: Vec<Viewport>,
 }
 
 impl Default for Pane {
@@ -33,6 +39,8 @@ impl Default for Pane {
             scene: Scene::new(),
             cache: Cache::default(),
             seen: None,
+            lit: Things::default(),
+            before: Vec::new(),
         }
     }
 }
@@ -65,6 +73,7 @@ impl Pane {
             }
             self.sheet = id;
             self.seen = None;
+            self.before.clear();
         }
         true
     }
@@ -93,7 +102,8 @@ impl Pane {
         if other {
             self.scene.suggest(suggested.cloned());
         }
-        if other || self.seen != Some(pad.revision) {
+        let fresh = other || self.seen != Some(pad.revision);
+        if fresh {
             self.seen = Some(pad.revision);
             self.scene.sync(&pad.book, &self.sheet, &mut self.cache);
             if (self.fitted.is_none() || Fitted::again(self.fitted, &self.view).is_some())
@@ -102,8 +112,44 @@ impl Pane {
                 self.fit(b);
             }
         }
+        let lit = pad.held_things().elsewhere(&pad.book, &pad.sheet, &self.sheet);
+        if lit != self.lit || fresh && !lit.is_empty() {
+            let parts = picked::parts(&pad.book, &self.sheet, &lit, Vec2::ZERO, &mut self.cache);
+            self.scene.draft(&self.sheet, &Draft { parts, ..Draft::default() }, &[]);
+            self.lit = lit;
+        }
         self.scene.thin(&pad.book, &self.sheet, pad.shows_thin());
         self.scene.take()
+    }
+
+    /// Goes a way of Zoom, as all views do together (V437). Home, where none is kept, is all that is there.
+    pub fn zoom(&mut self, pad: &Pad, id: &str) {
+        let was = self.view;
+        if id == s::ZOOM_PREVIOUS.id {
+            if let Some(before) = self.before.pop() {
+                self.view = Viewport { at: self.view.at, ..before };
+            }
+            return;
+        }
+        if id == s::ZOOM_IN.id || id == s::ZOOM_OUT.id {
+            if let Some(px) = pad.stepped(&self.sheet, &self.view, id == s::ZOOM_IN.id) {
+                self.view = ViewMove::Zoom { about: self.view.at, k: px / self.view.px_per_unit }.of(self.view);
+            }
+        } else if id == s::ZOOM_HOME.id && pad.has_home(&self.sheet) {
+            self.view = pad.home_of(&self.sheet, self.view.at);
+        } else {
+            let held = [s::ZOOM_SELECTION.id, s::ZOOM_FIT.id].contains(&id);
+            let lit = pad.held_things().elsewhere(&pad.book, &pad.sheet, &self.sheet);
+            let picked = held.then(|| picked::bounds(&pad.book, &self.sheet, &lit, &mut self.cache)).flatten();
+            let paper = [s::ZOOM_ALL.id, s::ZOOM_HOME.id].contains(&id);
+            let marks = picked.or_else(|| drawn(&pad.book, &self.sheet, &mut self.cache).filter(|_| !paper));
+            if let Some(b) = marks.or_else(|| extent(&pad.book, &self.sheet, &mut self.cache)) {
+                self.fit(b);
+            }
+        }
+        if self.view != was {
+            self.before.push(was);
+        }
     }
 
     /// A wheel or trackpad scroll over it: it moves on its own.
@@ -118,6 +164,18 @@ impl Pane {
 }
 
 impl Pad {
+    /// Goes a way of Zoom in the drawing in hand, as the panes do: home, where none is kept, asks for nothing here.
+    pub fn zoom_too(&mut self, id: &str) -> Effects {
+        let bare = id == s::ZOOM_HOME.id && !self.has_home(&self.sheet);
+        // A word that is no command moves nothing.
+        let _ = self.run_id(if bare { s::ZOOM_ALL.id } else { id }, "");
+        self.finish_call()
+    }
+
+    fn has_home(&self, sheet: &SheetId) -> bool {
+        self.book.sheet(sheet).is_some_and(|s| s.head.home.is_some())
+    }
+
     /// Works on what the pane shows, from where it shows it; the pane shows what was worked on. The page then says how
     /// large each is now. It is the person's hand, but where the window went along with a program to the sheet the pane shows.
     /// In another view of the same drawing what is begun goes on.
@@ -142,6 +200,7 @@ impl Pad {
             (pane.sheet, pane.view) = (was.0, Viewport { at: pane.view.at, ..was.1 });
             std::mem::swap(&mut pane.fitted, &mut self.fitted);
             pane.seen = None;
+            pane.before.clear();
         }
         self.finish_call()
     }

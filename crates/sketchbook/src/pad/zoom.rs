@@ -7,6 +7,7 @@ use super::command::PadError;
 use super::prefs::PX_PER_MM;
 use super::sketch::Under;
 use crate::gesture::ViewMove;
+use crate::tool::picked;
 use crate::{Point2, Vec2};
 use ludwig_book::beside;
 use ludwig_book::cache::Cache;
@@ -31,7 +32,7 @@ pub(super) fn extent(book: &Book, id: &SheetId, cache: &mut Cache) -> Option<Bou
 }
 
 /// All that is drawn on it, without its paper.
-fn drawn(book: &Book, id: &SheetId, cache: &mut Cache) -> Option<Bounds> {
+pub(super) fn drawn(book: &Book, id: &SheetId, cache: &mut Cache) -> Option<Bounds> {
     let sheet = book.sheet(id)?;
     let whole = beside::of_figure(book, sheet, None);
     let each = sheet.live().chain(&whole).filter_map(|item| cache.get(book, id, item).extent());
@@ -236,7 +237,12 @@ impl Pad {
             .filter(|item| !item.meta.deleted)
             .filter_map(|item| self.cache.get(&self.book, &self.sheet, item).extent())
             .flat_map(|b| [b.min, b.max]);
-        let Some(b) = Bounds::of(corners) else { return false };
+        let held = Bounds::of(corners);
+        // A solid that is picked, where this is a view of it.
+        let Some(b) = held.or_else(|| picked::bounds(&self.book, &self.sheet, &self.held_things(), &mut self.cache))
+        else {
+            return false;
+        };
         self.fit(b);
         true
     }
@@ -261,27 +267,34 @@ impl Pad {
 
     /// Px per sheet unit at a zoom of one: as large as life, or over a view of the model as it is at home.
     fn life(&self) -> f64 {
-        if self.over_the_model() {
-            return self.home_of(&self.sheet, self.view.at).px_per_unit;
+        self.life_of(&self.sheet, self.view.at)
+    }
+
+    fn life_of(&self, sheet: &SheetId, at: Point2) -> f64 {
+        let on = self.book.sheet(sheet);
+        if on.is_some_and(|s| eye_under(s).is_some()) {
+            return self.home_of(sheet, at).px_per_unit;
         }
-        self.px_per_mm * self.anchor().paper_per_unit().unwrap_or(1.0)
+        self.px_per_mm * on.and_then(|s| s.head.anchor.paper_per_unit()).unwrap_or(1.0)
+    }
+
+    /// How large a unit of this sheet is one step finer or coarser than `view` has it, px; `None` past either end.
+    pub(super) fn stepped(&self, sheet: &SheetId, view: &Viewport, finer: bool) -> Option<f64> {
+        let anchor = self.book.sheet(sheet).map_or(&PAGE, |s| &s.head.anchor);
+        match view.shown_scale(anchor, self.px_per_mm) {
+            Some(n) => scale::next(&STOPS, n, !finer).map(|m| view.at_scale(anchor, self.px_per_mm, m).px_per_unit),
+            None => {
+                let life = self.life_of(sheet, view.at);
+                scale::next(&ZOOMS, view.px_per_unit / life, finer).map(|z| z * life)
+            }
+        }
     }
 
     /// One step finer (closer) or coarser through the standard scales, or the zoom steps where the sheet is not to
     /// scale. Past either end nothing moves. Not inlined: the command table runs it too.
     #[inline(never)]
     pub(super) fn step(&mut self, finer: bool) {
-        let anchor = self.anchor();
-        let to = match self.shown_scale() {
-            Some(n) => {
-                scale::next(&STOPS, n, !finer).map(|m| self.view.at_scale(anchor, self.px_per_mm, m).px_per_unit)
-            }
-            None => {
-                let paper = self.life();
-                scale::next(&ZOOMS, self.zoom(), finer).map(|z| z * paper)
-            }
-        };
-        if let Some(px) = to {
+        if let Some(px) = self.stepped(&self.sheet, &self.view, finer) {
             self.move_view(ViewMove::Zoom { about: self.view.at, k: px / self.view.px_per_unit });
         }
     }

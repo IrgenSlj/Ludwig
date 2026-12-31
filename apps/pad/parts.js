@@ -12,6 +12,8 @@ export const NOTE_LINE = 1.3;
 const BASELINE = 1.0;
 /** The finest line drawn, CSS px; finer ones are drawn this wide and fainter. */
 const HAIRLINE = 0.6;
+/** The finest line that is picked, CSS px, as 3D has it (brush3d.js). */
+const PICKED = 2.5;
 /** The finest width a broken line's pattern is laid by, CSS px. */
 const FINE = 1.5;
 
@@ -23,7 +25,7 @@ export function css(rgba) {
 export function build(parts) {
   return parts.map(({ kind, rgba, width, runs, text, hash, dash, start, closed, spans, both, at: from, along }) => {
     if (kind === KIND.ENDLESS) return { kind, colour: css(rgba), both, at: from, along };
-    if (kind === KIND.PRESS) return { kind, on: width === 1 };
+    if (kind === KIND.PRESS || kind === KIND.LIT) return { kind, on: width === 1 };
     if (kind === KIND.IMAGE) {
       const [x0, y0, x1, y1, x2, y2, x3, y3] = runs[0];
       const path = new Path2D(); // its outline, drawn until its bytes arrive
@@ -139,8 +141,13 @@ function pattern({ dash, width }, px) {
  * kept pictures (pictures.js); `outline` is the sheet's paper in canvas px, which cut ink stays inside; `thin` draws every line one CSS px
  * wide, whatever it prints. */
 export function draw(g, parts, px, pictures, outline, thin) {
+  let lit = false;
   for (const p of parts) {
     switch (p.kind) {
+      // The lines after one are picked, until one that is off.
+      case KIND.LIT:
+        lit = p.on;
+        break;
       case KIND.INK:
       case KIND.DOTS:
         g.fillStyle = p.colour;
@@ -177,7 +184,7 @@ export function draw(g, parts, px, pictures, outline, thin) {
       case KIND.PATH:
         g.save();
         g.strokeStyle = p.colour;
-        g.lineWidth = thin ? px : Math.max(p.width, HAIRLINE * px); // a drawn line is seen at any zoom; only a hatch fades (V392)
+        g.lineWidth = lit ? Math.max(thin ? 0 : p.width, PICKED * px) : thin ? px : Math.max(p.width, HAIRLINE * px); // a drawn line is seen at any zoom; only a hatch fades (V392)
         g.lineCap = 'round';
         g.lineJoin = 'round';
         g.setLineDash(pattern(p, px));

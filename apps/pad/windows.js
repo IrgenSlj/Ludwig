@@ -722,6 +722,14 @@ export class Windows {
     this.ground();
   }
 
+  /** A way of Zoom, by its command's id, in every view (V437); returns effect bits of the drawing in hand. */
+  zoomEach(id) {
+    const bits = this.pad.zoomEach(id);
+    this.panes.forEach(({ painter, part }, at) => part && (painter.setView(this.pad.paneView(at)), this.named(painter, at, part)));
+    this.solids.everywhere(id);
+    return bits;
+  }
+
   /** Paints the other drawings: only what changed in them is read. */
   frame() {
     this.panes.forEach(({ painter, part }, at) => {

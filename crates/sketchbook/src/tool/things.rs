@@ -123,6 +123,36 @@ impl Things {
         self.solids.len() < had
     }
 
+    /// These as another sheet has them (V437): the solids, those too whose line or outline on `from` is picked, and no line of it.
+    pub(crate) fn elsewhere(self, book: &Book, from: &SheetId, to: &SheetId) -> Self {
+        if from == to {
+            return self;
+        }
+        let Self { items, solids } = self.of_model(book, from);
+        let mut all = Self { items: Vec::new(), solids };
+        let based =
+            book.parts.iter().filter(|p| !p.meta.deleted && p.def.of == *from && items.contains(&p.def.outline));
+        based.for_each(|p| all.add(Self { items: Vec::new(), solids: vec![(PartId(p.meta.id.clone()), None)] }));
+        all
+    }
+
+    /// The solids that no line of this sheet shows, each at the places where that is so. A section, an elevation or a floor plan has the
+    /// lines of all that is to be seen there; any other drawing has the outline of a solid that is held whole, at its first place.
+    pub(crate) fn undrawn(&self, book: &Book, sheet: &SheetId) -> Self {
+        if book.sheet(sheet).is_none_or(section::follows) {
+            return Self::default();
+        }
+        let whole = self.outlines(book, sheet);
+        let mut left = Vec::new();
+        for (id, only) in &self.solids {
+            let Some(def) = book.part(id).map(|p| &p.def) else { continue };
+            let drawn = def.of == *sheet && whole.contains(&def.outline);
+            let places = def.places.iter().skip(usize::from(drawn)).filter(|p| only.is_none_or(|at| at == p.id));
+            left.extend(places.map(|p| (id.clone(), Some(p.id))));
+        }
+        Self { items: Vec::new(), solids: left }
+    }
+
     /// The box of each solid as the sheet sees it, where that is a view of the model.
     pub(crate) fn boxes(&self, book: &Book, sheet: &SheetId) -> Vec<Bounds> {
         let Some(Anchor::View { frame, .. }) = book.sheet(sheet).map(|s| &s.head.anchor) else { return Vec::new() };

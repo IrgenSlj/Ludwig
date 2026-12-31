@@ -47,6 +47,8 @@ pub enum Geom {
     Clip(Vec<Point2>),
     /// What follows is printed: each ink multiplies with what lies under it, until this says no more.
     Press(bool),
+    /// The lines that follow are picked, until this says no more: on the screen each is wide enough to stand out at any zoom.
+    Lit(bool),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -66,7 +68,7 @@ impl Part {
                 std::iter::once(place.apply(path.start()))
                     .chain(path_bounds(path, *place).into_iter().flat_map(|b| [b.min, b.max])),
             ),
-            Geom::Press(_) => Box::new(std::iter::empty()),
+            Geom::Press(_) | Geom::Lit(_) => Box::new(std::iter::empty()),
             Geom::Endless { at, .. } => Box::new(std::iter::once(*at)),
             Geom::Text { frame, corners, .. } => Box::new(frame.iter().chain(corners).copied()),
             Geom::Lens { c, r, .. } => Box::new([*c - Vec2::new(*r, *r), *c + Vec2::new(*r, *r)].into_iter()),
@@ -83,6 +85,7 @@ impl Part {
             Geom::Frame(p) => Geom::Frame(all(p)),
             Geom::Clip(p) => Geom::Clip(all(p)),
             Geom::Press(on) => Geom::Press(*on),
+            Geom::Lit(on) => Geom::Lit(*on),
             Geom::Rings(rings) => Geom::Rings(rings.iter().map(|r| all(r)).collect()),
             Geom::Stretches { rings, cut } => {
                 Geom::Stretches { rings: rings.iter().map(|r| all(r)).collect(), cut: *cut }

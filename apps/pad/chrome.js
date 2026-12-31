@@ -40,7 +40,7 @@ import { Full } from './full.js';
 import { bindZoom } from './zoom.js';
 
 /** The zoom key's choices, each its command, whose sign it shows, and its name: on a page to scale a step is the next standard scale, else
- * the next zoom. In brackets what is typed for the same (`pad/zooming.rs`). */
+ * the next zoom. In brackets what is typed for the same (`pad/zooming.rs`). A right click does it in every view (V437). */
 const ZOOMS = [
   ['zoom_in', 'Closer (=)'],
   ['zoom_out', 'Farther (-)'],
@@ -51,6 +51,9 @@ const ZOOMS = [
   ['zoom_previous', 'Previous (ZP)'],
   ['calibrate', 'Screen size'],
 ];
+
+/** A window is drawn on one view, and the size of the screen is no view's. */
+const ONE_VIEW = ['zoom_window', 'calibrate'];
 
 /** A number as it stands in a field; nothing where there is none. */
 const shown = (n) => (n == null ? '' : String(Number(n.toPrecision(10))));
@@ -146,18 +149,23 @@ export class Chrome {
     const plain = (id, title, onclick) => key(false, { title, 'aria-label': title, onclick }, keyIcon(id));
     this.undo = plain('undo', 'Undo (Ctrl Z)', () => this.send({ do: 'undo' }));
     this.redo = plain('redo', 'Redo (Ctrl Shift Z)', () => this.send({ do: 'redo' }));
-    this.zoom = key(false, { 'aria-haspopup': 'true', title: 'Drag up or down to zoom, left or right to pan · double-tap to fit' });
+    this.zoom = key(false, { 'aria-haspopup': 'true', title: 'Drag up or down to zoom, left or right to pan · double-tap to fit · right click: all in every view' });
+    const each = (id) => (e) => (e.preventDefault(), this.on.zoomEach(id));
+    this.zoom.oncontextmenu = each('zoom_extents');
     const act = (id) => () => {
-      if (['zoom_window', 'calibrate'].includes(id)) this.column.close(); // it is in the way
+      if (ONE_VIEW.includes(id)) this.column.close(); // it is in the way
       id === 'calibrate' ? this.calibrate.toggle(this.zoom) : this.on.act(id);
     };
+    const sign = (id, name) => `${keyIcon(id)}<span class="name">${esc(name)}</span>`;
     const zoomTo = (focus) =>
       this.column.shows(this.zoom)
         ? this.column.close()
         : this.column.show(
             this.zoom,
             ZOOMS.map(([id, name]) =>
-              key(false, { 'aria-label': name, onclick: act(id) }, `${keyIcon(id)}<span class="name">${esc(name)}</span>`),
+              ONE_VIEW.includes(id)
+                ? key(false, { 'aria-label': name, onclick: act(id) }, sign(id, name))
+                : key(false, { 'aria-label': name, title: 'Right click: in every view', onclick: act(id), oncontextmenu: each(id) }, sign(id, name)),
             ),
             { named: true, focus, label: 'Zoom' },
           );

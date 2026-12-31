@@ -235,6 +235,8 @@ async function main() {
     here(...numbers);
     if (solids.waits) send({ do: 'cancel' }); // the letter that Zoom waited for in the session
   };
+  /** A way of Zoom in every view in sight (V437). */
+  const zoomEach = (id) => fx(windows.zoomEach(id));
   /** Zooms and pans the view last touched by a drag. */
   const steer = (cmd) => (solids.near ? solids.steer(cmd) : send(cmd));
 
@@ -251,7 +253,7 @@ async function main() {
     return cutOut(seen, box, seen.width / canvas.clientWidth);
   };
   const chrome = new Chrome(document, send, pad, canvas, screen, {
-    solids: () => Boolean(solids?.on), views: () => windows, act, steer, files, fx, beyond: () => changed(), step: () => solids.step(), built: () => solids.built(), pictures: painter.pictures, book: program ? null : STORE, shown: SHOWN && !SHOWN.given ? SHOWN : shown.show, beside: program && shown.beside, view, draw: (sheet) => windows.draw(sheet), over: () => windows.solid && windows.sketch(true), behind: keepBehind, sized: () => Boolean(solids?.near), slot: STORE,
+    solids: () => Boolean(solids?.on), views: () => windows, act, zoomEach, steer, files, fx, beyond: () => changed(), step: () => solids.step(), built: () => solids.built(), pictures: painter.pictures, book: program ? null : STORE, shown: SHOWN && !SHOWN.given ? SHOWN : shown.show, beside: program && shown.beside, view, draw: (sheet) => windows.draw(sheet), over: () => windows.solid && windows.sketch(true), behind: keepBehind, sized: () => Boolean(solids?.near), slot: STORE,
   });
 
   solids = new Solids(document, {

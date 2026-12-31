@@ -140,7 +140,12 @@ fn ink(geom: &Geom, rect: &Rect) -> Result<Option<Ink>, Refused> {
         Geom::Dots { at, r } => Ink::Dots { at: all(at), r: *r },
         Geom::Clip(ring) => Ink::Clip(all(ring)),
         Geom::Press(on) => Ink::Press(*on),
-        Geom::Endless { .. } | Geom::Text { .. } | Geom::Image { .. } | Geom::Frame(_) | Geom::Lens { .. } => {
+        Geom::Endless { .. }
+        | Geom::Text { .. }
+        | Geom::Image { .. }
+        | Geom::Frame(_)
+        | Geom::Lens { .. }
+        | Geom::Lit(_) => {
             return Ok(None);
         }
     }))

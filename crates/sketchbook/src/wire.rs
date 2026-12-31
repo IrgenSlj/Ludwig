@@ -151,6 +151,7 @@ impl<'a> Writer<'a> {
                 Geom::Clip(_) => (11, 0.0),
                 Geom::Endless { .. } => (12, 0.0),
                 Geom::Press(on) => (13, f64::from(u8::from(*on))),
+                Geom::Lit(on) => (14, f64::from(u8::from(*on))),
             };
             self.u32(kind);
             self.u32(part.colour.0);
@@ -160,7 +161,7 @@ impl<'a> Writer<'a> {
                     self.u32(1);
                     self.run(o, p.iter().copied());
                 }
-                Geom::Press(_) => self.u32(0),
+                Geom::Press(_) | Geom::Lit(_) => self.u32(0),
                 Geom::Lens { c, r, edge, .. } => {
                     self.u32(1);
                     self.run(o, [*c, *c + Vec2::new(*r, 0.0), *c + Vec2::new(*r - *edge, 0.0)].into_iter());
@@ -727,6 +728,13 @@ impl Bridge {
                 self.panes[i].wheel(at, delta, keys);
             }
         }
+    }
+
+    /// Goes the way of Zoom that is named in the first `len` bytes of the buffer in every 2D view (V437); returns the effects' bits.
+    pub fn zoom_each(&mut self, len: usize) -> u32 {
+        let Ok(id) = self.text(len).map(str::to_owned) else { return 0 };
+        self.panes.iter_mut().for_each(|pane| pane.zoom(&self.pad, &id));
+        self.pad.zoom_too(&id).bits()
     }
 
     /// Works on what pane `i` shows, and has it show what was worked on ([`Pad::work_in`]); returns the effects' bits.

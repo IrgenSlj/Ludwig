@@ -314,6 +314,13 @@ pub extern "C" fn pane_wheel(i: u32, x: f64, y: f64, dx: f64, dy: f64, mods: u32
     });
 }
 
+/// Goes a way of Zoom in every 2D view (`Bridge::zoom_each`), its id in the first `len` bytes of the buffer; returns effect bits.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn zoom_each(len: u32) -> u32 {
+    with(|b| b.zoom_each(len as usize))
+}
+
 /// Works on what the view shows (`Bridge::pane_work`); returns effect bits.
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]

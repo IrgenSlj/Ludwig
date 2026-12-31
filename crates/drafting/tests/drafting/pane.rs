@@ -6,6 +6,7 @@ use crate::rig::framed::{commit, framed, sid};
 use crate::rig::p;
 use ludwig_book::edit::Edit;
 use ludwig_book::model::ItemId;
+use ludwig_book::paint::{Geom, Part, SELECT};
 use ludwig_sketchbook::Vec2;
 use ludwig_sketchbook::gesture::{Mods, Phase};
 use ludwig_sketchbook::pad::Pane;
@@ -195,4 +196,75 @@ fn a_solid_picked_in_3d_stays_in_hand_on_the_drawing_beside_it() {
     r.pad.work_in(&mut beside);
     r.in_2d();
     assert_eq!((r.pad.chrome().tool, r.pad.chrome().solids.len()), ("select", 1));
+}
+
+/// What a view of the window shows as picked.
+fn lit(other: &mut Pane, r: &Rig) -> Option<Vec<Part>> {
+    let parts = other.take_scene(&r.pad).draft?.parts;
+    assert!(parts.iter().all(|p| p.colour == SELECT), "all in the colour of picking");
+    Some(parts)
+}
+
+/// A line that is picked is lit in another view of its drawing too, with the same colour, and sent once (V437).
+#[test]
+fn a_line_picked_in_one_view_is_lit_in_the_other_of_its_drawing() {
+    let mut r = rig();
+    r.cmd(r#"{"do":"program","program":"ludwig"}"#);
+    r.in_2d();
+    r.cmd(r#"{"do":"row","id":"line","sheet":"sill","args":{"refs":[[2000,2000],[3000,2000]]}}"#);
+    r.cmd(r#"{"do":"pick","tool":"select"}"#);
+    let (mut same, mut else_where) = (pane(&r, "sill"), pane(&r, "frame"));
+    for other in [&mut same, &mut else_where] {
+        assert!(lit(other, &r).is_none(), "nothing is picked");
+    }
+    r.pick(p(2500.0, 2000.0));
+    assert_eq!(r.pad.chrome().status.selected, 1);
+    let here = r.take_draft().expect("lit where it was picked");
+    assert_eq!(lit(&mut same, &r).as_deref(), Some(&here[..]), "the same in both");
+    assert!(lit(&mut same, &r).is_none(), "and sent once");
+    assert!(lit(&mut else_where, &r).is_none(), "it is no line of the other drawing");
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert_eq!(lit(&mut same, &r).map(|p| p.len()), Some(0), "let go, it is let go in both");
+}
+
+/// A solid is lit in each view that shows it, picked by itself or by its outline.
+#[test]
+fn a_solid_is_lit_in_every_view_that_shows_it() {
+    let mut r = rig();
+    r.cmd(r#"{"do":"program","program":"ludwig"}"#);
+    r.cmd(r#"{"do":"row","id":"extrude","sheet":"frame","args":{"outline":"outline","depth":10,"holes":[],"name":"Leaf"}}"#);
+    let leaf = r.pad.book().parts.last().unwrap().meta.id.clone();
+    let mut on = pane(&r, "frame");
+    lit(&mut on, &r);
+    r.in_3d();
+    r.cmd(&format!(r#"{{"do":"part","part":"{leaf}"}}"#));
+    assert_eq!(
+        lit(&mut on, &r).map(|p| p.iter().filter(|p| matches!(p.geom, Geom::Path { .. })).count()),
+        Some(1),
+        "its outline on the drawing it was made on"
+    );
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert_eq!(lit(&mut on, &r).map(|p| p.len()), Some(0));
+}
+
+/// A right click on a zoom key goes for every view (V437): each shows its own, and goes back by itself.
+#[test]
+fn every_view_goes_a_way_of_zoom_with_the_others() {
+    let r = rig();
+    let mut other = pane(&r, "frame");
+    let home = other.view();
+    other.zoom(&r.pad, "zoom_in");
+    let near = other.view();
+    assert!(near[0] > home[0], "closer");
+    other.wheel(p(150.0, 100.0), p(400.0, 300.0), Mods::default());
+    other.zoom(&r.pad, "zoom_extents");
+    let all = other.view();
+    let at = |x: f64, y: f64| p(all[0] * x + all[2] * y + all[4], all[1] * x + all[3] * y + all[5]);
+    let (low, high) = (at(0.0, 0.0), at(1200.0, 1450.0));
+    assert!((low.y - high.y - 160.0).abs() < 1.0 && ((low.x + high.x) / 2.0 - 150.0).abs() < 1.0, "{low:?} {high:?}");
+    other.zoom(&r.pad, "zoom_previous");
+    other.zoom(&r.pad, "zoom_previous");
+    assert_eq!(other.view(), home, "each step back is its own");
+    other.zoom(&r.pad, "zoom_previous");
+    assert_eq!(other.view(), home, "and before the first there is none");
 }

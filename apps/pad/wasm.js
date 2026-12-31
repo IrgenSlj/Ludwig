@@ -330,6 +330,12 @@ export class Pad {
   paneWheel(i, x, y, dx, dy, mods) {
     this.x.pane_wheel(i, x, y, dx, dy, mods);
   }
+  /** Goes a way of Zoom, by its command's id, in every 2D view; returns effect bits. */
+  zoomEach(id) {
+    const bytes = enc.encode(id);
+    new Uint8Array(this.x.memory.buffer, this.x.io_reserve(bytes.length), bytes.length).set(bytes);
+    return this.x.zoom_each(bytes.length);
+  }
   /** Works on what it shows, and it shows what was worked on; returns effect bits. */
   paneWork(i) {
     return this.x.pane_work(i);
