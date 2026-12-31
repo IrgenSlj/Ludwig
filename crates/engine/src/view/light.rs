@@ -9,7 +9,7 @@ use ludwig_math::angle::direction;
 const LEAST: f64 = 0.017;
 /// Room round what the light sees, as a share of it.
 const ROOM: f64 = 1.01;
-/// Texels each way of the coarsest map of what a light sees: the sky's, half as many as the sun's (`SEES` in `apps/pad/brush3d.js`).
+/// Texels each way of the coarsest map of what a light sees: the sky's, a quarter of the sun's (`SKY` and `SEES` in `apps/pad/brush3d.js`).
 const TEXELS: f64 = 1024.0;
 /// Times that the map is halved for a view from nearby, at most.
 const HALVED: i32 = 12;

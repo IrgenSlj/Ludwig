@@ -10,8 +10,8 @@ import { standing } from './zerocross.js';
  * the shade on the ground is seen. */
 export const [MODEL, LIGHT, REST] = [16, 16, 9];
 export const TAIL = MODEL + LIGHT + REST;
-/** Texels each way of what the light sees. */
-const SEES = 2048;
+/** Texels each way of what the sun sees, and of what one spot of the sky sees. With 2,048 for the sun a slanting edge was a stair of 1.5 px. */
+const [SEES, SKY] = [4096, 1024];
 
 /** A face that looks away has this share of its colour. */
 const AWAY = 'vec3(0.7308, 0.7175, 0.676)';
@@ -56,8 +56,8 @@ void main() {
   facing = dot(normal, texel(4).xyz);
   if (colour < ${FALLEN}) {
     gl_Position = seen(at);
-    ${lights ? LIT('own', 'falls', 'sunny', 'inlight') + MIRRORS : ''}
-    ${sky ? each((i) => LIT(`over${i}`, `skies[${i}]`, `open[${i}]`, `insky[${i}]`)) : ''}
+    ${lights ? LIT('own', 'falls', 'sunny', 'inlight', SEES) + MIRRORS : ''}
+    ${sky ? each((i) => LIT(`over${i}`, `skies[${i}]`, `open[${i}]`, `insky[${i}]`, SKY)) : ''}
     return;
   }
   // Flat on the ground. Its depth is the point's height, and what is less than none is cut off: nothing below the ground leaves a shade on it.
@@ -68,10 +68,15 @@ void main() {
 }`;
 // The way to the light, in the part's own coordinates, stands in the matrix that takes them to what the light sees.
 const each = (of) => Array.from({ length: SPOTS }, (_, i) => of(i)).join('\n    ');
-const LIT = (own, falls, faces, lies) => `mat4 ${own} = ${falls} * mat4(texel(0), texel(1), texel(2), texel(3));
+// Where a point is looked up lies off its face by as many px of what the light sees, `wide` in all, as the filter reaches: more where the light grazes it.
+const [NEAR, ASIDE] = ['0.25', '2.0'];
+const LIT = (own, falls, faces, lies, wide) => `mat4 ${own} = ${falls} * mat4(texel(0), texel(1), texel(2), texel(3));
     ${faces} = -dot(normal, normalize(vec3(${own}[0].z, ${own}[1].z, ${own}[2].z)));
     vec4 ${own}Far = ${falls} * gl_Position;
-    ${lies} = ${own}Far.xyz / ${own}Far.w * 0.5 + 0.5;`;
+    mat3 ${own}Way = mat3(${own});
+    mat3 ${own}Row = transpose(${own}Way);
+    float ${own}Off = 2.0 / (${wide}.0 * min(length(${own}Row[0]), length(${own}Row[1]))) * (${NEAR} + ${ASIDE} * sqrt(max(0.0, 1.0 - ${faces} * ${faces})));
+    ${lies} = (${own}Far.xyz / ${own}Far.w + ${own}Way * normal * ${own}Off) * 0.5 + 0.5;`;
 // What a face mirrors: how near to the light and how high the way goes there, and how straight it looks at us. The way up stands in the matrix to the ground.
 const MIRRORS = `
     vec3 to = texel(4).xyz, up = normalize(vec3(texel(5).y, texel(6).y, texel(7).y)), back = reflect(-to, normal);
@@ -96,7 +101,7 @@ out vec4 colour;
 void main() { colour = mix(dark, lit, clamp(facing, 0.0, 1.0)); }`;
 // Four times the mean, as a face sees any spot of the whole ball with a quarter of its strength.
 const CLOSES = `float shut = 0.0;
-  ${each((i) => `shut += max(open[${i}], 0.0) * (1.0 - texture(heights, vec3((clamp(insky[${i}].xy, 0.001, 0.999) + vec2(${i % 2}, ${i >> 1})) * 0.5, insky[${i}].z - 0.0008)));`)}
+  ${each((i) => `shut += max(open[${i}], 0.0) * (1.0 - texture(heights, vec3((clamp(insky[${i}].xy, 0.001, 0.999) + vec2(${i % 2}, ${i >> 1})) * 0.5, insky[${i}].z)));`)}
   colour.rgb *= 1.0 - ${((4 * CLOSED) / SPOTS).toFixed(4)} * shut;`;
 // The same in a light: what it does not reach, or only grazes, has a share of its colour.
 const SUNLIT = (sky) => `#version 300 es
@@ -113,7 +118,16 @@ flat in vec4 dark;
 out vec4 colour;
 void main() {
   float reached = 0.0;
-  for (int i = 0; i < 4; i++) reached += texture(shadows, inlight + vec3(vec2(i & 1, i >> 1) - 0.5, 0.0) * vec3(${1 / SEES}, ${1 / SEES}, 0.0) - vec3(0.0, 0.0, 0.0004)) * 0.25;
+  // Sixteen px weighted as a smooth curve has them, so an edge is no stair. The graphics mix each two by two, so four looks do.
+  vec2 px = inlight.xy * ${SEES}.0 - 0.5, part = fract(px), rest = 1.0 - part;
+  vec2 low = (rest * rest * rest + 4.0 + 3.0 * part * part * (part - 2.0)) / 6.0, high = 1.0 - low;
+  vec2 first = floor(px) + 0.5 - 1.0 + (4.0 + 3.0 * part * part * (part - 2.0)) / (6.0 * low);
+  vec2 last = floor(px) + 0.5 + 1.0 + part * part * part / (6.0 * high);
+  for (int i = 0; i < 4; i++) {
+    bvec2 far = bvec2(i & 1, i >> 1);
+    vec2 much = mix(low, high, vec2(far));
+    reached += much.x * much.y * texture(shadows, vec3(mix(first, last, vec2(far)) / ${SEES}.0, inlight.z));
+  }
   reached *= smoothstep(0.0, 0.15, sunny) * mix(0.6, 1.0, clamp(sunny, 0.0, 1.0));
   colour = mix(dark, lit, mix(0.6, 1.0, clamp(facing, 0.0, 1.0)));
   colour.rgb *= mix(0.7, 1.0, reached);
@@ -330,7 +344,7 @@ export class Brush {
     gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.polygonOffset(2, 2);
     const see = (map, unit, name, falls, wide) => {
-      const { texture, frame } = (this.sees[map] ??= this.deep());
+      const { texture, frame } = (this.sees[map] ??= this.deep(falls.length > 1 ? 2 * wide : wide));
       gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
       gl.clear(gl.DEPTH_BUFFER_BIT);
       falls.forEach((matrix, i) => {
@@ -347,7 +361,7 @@ export class Brush {
       gl.activeTexture(gl.TEXTURE0);
     };
     see('shadows', 4, 'falls', [falls], SEES);
-    if (sky) see('heights', 6, 'skies', sky.map((spot) => spot.falls), SEES / 2);
+    if (sky) see('heights', 6, 'skies', sky.map((spot) => spot.falls), SKY);
     gl.polygonOffset(1, 1);
     gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.onto);
@@ -356,11 +370,11 @@ export class Brush {
   }
 
   /** What a light sees: how deep the nearest lies. */
-  deep() {
+  deep(wide) {
     const { gl } = this;
     const [texture, frame] = [gl.createTexture(), gl.createFramebuffer()];
     gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SEES, SEES);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, wide, wide);
     for (const [name, value] of [['MIN_FILTER', 'LINEAR'], ['MAG_FILTER', 'LINEAR'], ['WRAP_S', 'CLAMP_TO_EDGE'], ['WRAP_T', 'CLAMP_TO_EDGE'], ['COMPARE_MODE', 'COMPARE_REF_TO_TEXTURE'], ['COMPARE_FUNC', 'LEQUAL']]) {
       gl.texParameteri(gl.TEXTURE_2D, gl[`TEXTURE_${name}`], gl[value]);
     }

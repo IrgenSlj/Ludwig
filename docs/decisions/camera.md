@@ -72,8 +72,10 @@ What a drawing of the building shows is in [views.md](views.md). The index is [D
 - **A look has a light (V291, V314):** soft, as from the start; as a drawing's shadows fall, from the upper left and before the picture, which goes with the
   eye, so a plan and an elevation both have theirs at 45°; or the sun, by where it stands and how high. Rust says the way and both matrices
   (`engine/src/view/light.rs`). On the ground a shadow is the part itself laid along the light, so it is as exact as an edge at any zoom; on
-  another part it is read from what the light sees, 2,048 px wide over the model, or over a half, a quarter and so on of it as one comes nearer, laid by whole
-  px from the model's zero, so an edge stands still while the view turns and shifts (2.30 a; before, the box was cut to what the screen shows and every edge crawled). A post's shadow ends within 0.01 px of the formula in Rust, and
+  another part it is read from what the light sees, 4,096 px wide over the model, or over a half, a quarter and so on of it as one comes nearer, laid by whole
+  px from the model's zero, so an edge stands still while the view turns and shifts (2.30 a; before, the box was cut to what the screen shows and every edge crawled).
+  Sixteen of its px are weighted for each point, which is looked up a little off its face, by their size: a wall that a sun of 5° grazes is clean, and an edge is
+  straight to a px (2.30 b; with 2,048 px it was a stair of 1.5 px; a frame of the sample house costs the same). A post's shadow ends within 0.01 px of the formula in Rust, and
   within 1.5 px as painted. What is seen through and what lies below the ground throw none; see-through and lines, which have no shade, keep the light and do not show it.
 - **While a view with a light stands, its picture grows finer (4.11):** after 200 ms of rest the same painter paints it 64 times more, one a frame, each
   moved by a share of a px and lit from another spot of the sun's disc and from four of the sky (`settle3d.js`). The passes are added up in whole
