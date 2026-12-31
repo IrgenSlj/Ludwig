@@ -3,13 +3,15 @@
 //! flat region bounded by lines and arcs, seen from outside the solid. A turned one's are the angle and the way along the
 //! meridian, where a circle round the axis is level and a meridian upright.
 
+use crate::ball::Lies;
 use crate::body::{Body, Course, Face};
 use crate::draft::{Cylinder, Rising, Surface};
-use crate::oval::Wave;
+use crate::oval::{Slant, Wave};
 use crate::turned::{RADIAN, half, spoke};
 use ludwig_math::area::{Span, loop_area, loop_winding};
 use ludwig_math::interval::Box3;
 use ludwig_math::num::atan2;
+use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::{MAX_TOL, REACH, RESOLUTION, Tol};
 use ludwig_math::vec::{Dir3, Point2, Point3, Vec2, Vec3};
 use std::f64::consts::TAU;
@@ -29,7 +31,7 @@ pub(crate) struct Flat {
     pub spans: Vec<Span>,
     /// Whether it comes back to where it started, and not a turn farther round.
     pub closed: bool,
-    /// On a cylinder, the edges that are parts of an ellipse or a helix, in order.
+    /// On a cylinder, the edges that are parts of an ellipse or a helix, in order; on a ball the circles that slant to its axis.
     pub waves: Vec<(usize, Wave)>,
 }
 
@@ -40,7 +42,7 @@ impl Flat {
     }
 
     /// Each edge from its first point to the next, with its wave.
-    fn edges(&self) -> impl Iterator<Item = ([Point2; 2], Option<&Wave>)> {
+    pub fn edges(&self) -> impl Iterator<Item = ([Point2; 2], Option<&Wave>)> {
         let next = self.points.iter().cycle().skip(1);
         self.points.iter().zip(next).enumerate().map(|(i, (a, b))| ([*a, *b], self.wave(i)))
     }
@@ -128,14 +130,20 @@ impl Body {
         face.loops
             .iter()
             .map(|l| {
-                let flat = match &face.surface {
+                let mut flat = match &face.surface {
                     Surface::Plane(plane) => self.on_plane(l.clone(), |p| plane.to_uv(p), plane.normal().vec()),
                     Surface::Cylinder(c) => self.on_cylinder(l.clone(), c, middle.unwrap_or(0.0)),
                     Surface::Turned(t) => self.on_turned(l.clone(), &(*t).into()),
                     Surface::Rising(r) => self.on_turned(l.clone(), r),
                 };
                 // The holes go in the same turn as the outline.
-                middle.get_or_insert_with(|| across(&flat).map_or(0.0, |(a, b)| 0.5 * (a + b)));
+                let own = across(&flat).map_or(0.0, |(a, b)| 0.5 * (a + b));
+                if let (Surface::Turned(_), Some(x)) = (&face.surface, middle) {
+                    // A circle on a ball is the same in every turn.
+                    let by = ((x - own) / (TAU * RADIAN)).round() * TAU * RADIAN;
+                    flat.points.iter_mut().for_each(|p| p.x += by);
+                }
+                middle.get_or_insert(own);
                 flat
             })
             .collect()
@@ -162,12 +170,12 @@ impl Body {
                 Course::Straight(_) => continue,
                 Course::Round(arc) => (arc.circle.frame.z().vec(), arc.sweep),
                 Course::Helix(h) => {
-                    waves.push((points.len() - 1, Wave::climbing(c, &h, points[points.len() - 1])));
+                    waves.push((points.len() - 1, Wave::Slant(Slant::climbing(c, &h, points[points.len() - 1]))));
                     (h.axis.z().vec(), h.sweep)
                 }
                 Course::Oval(arc) => {
                     let normal = arc.long.cross(arc.short);
-                    waves.push((points.len() - 1, Wave::new(c, arc.center, normal)));
+                    waves.push((points.len() - 1, Wave::Slant(Slant::new(c, arc.center, normal))));
                     (normal, arc.sweep)
                 }
             };
@@ -183,7 +191,7 @@ impl Body {
     fn on_turned(&self, l: std::ops::Range<usize>, r: &Rising) -> Flat {
         let (t, round) = (&r.of, TAU * RADIAN);
         let pole = |v: usize| half(&t.axis, self.vertices[v].at).0.x <= self.vertices[v].tol.mm();
-        let mut points: Vec<Point2> = vec![];
+        let (mut points, mut waves): (Vec<Point2>, _) = (vec![], vec![]);
         let mut last: Option<(Point2, bool)> = None;
         for i in l.clone() {
             let from = self.coedges[i].from;
@@ -200,6 +208,9 @@ impl Body {
             };
             let step = self.step(i, r);
             points.push(start);
+            if let Course::Round(arc) = self.course(i) {
+                waves.extend(t.lap(&arc, start.y).map(|w| (points.len() - 1, Wave::Lap(w))));
+            }
             if pole(self.coedges[self.coedges[i].next].from) {
                 points.push(start + step);
             }
@@ -208,7 +219,7 @@ impl Body {
         let off = last.map_or(Vec2::ZERO, |(p, _)| p - points[0]);
         let closed =
             off.y.abs() < 0.5 * t.meridian.round() && (off.x.abs() < 0.5 * round || pole(self.coedges[l.start].from));
-        Flat { spans: vec![Span::Line; points.len()], points, closed, waves: vec![] }
+        Flat { spans: vec![Span::Line; points.len()], points, closed, waves }
     }
 
     /// How far an edge of a turned face goes in the face's coordinates: round the axis, or along the meridian.
@@ -218,6 +229,14 @@ impl Body {
             Course::Straight([a, b]) => {
                 let from = t.meridian.place(r.unwound(a).0, 0.0);
                 Vec2::new(0.0, t.meridian.place(r.unwound(b).0, from) - from)
+            }
+            Course::Round(arc)
+                if r.climb == 0.0 && t.lies(arc.circle.frame.origin, arc.circle.frame.z()) == Lies::Wave =>
+            {
+                let [from, to] = arc.ends().map(|p| half(&t.axis, p).0);
+                let from = t.meridian.place(from, 0.0);
+                let step = Vec2::new(t.runs(&arc) * RADIAN, t.meridian.place(to, from) - from);
+                if self.along(coedge) { step } else { -step }
             }
             Course::Round(arc) => {
                 let n = arc.circle.frame.z();
@@ -244,7 +263,9 @@ impl Body {
         let f = &self.faces[face];
         let flat = self.flat(f);
         let (low, high) = corners(&flat[0]);
-        Chart::new(&f.surface, &flat[0]).solid(low.midpoint(high))
+        // The middle of its box may lie outside an outline of its own.
+        let own = if self.trimmed(f, &flat) { wide_open(&flat, 0.5) } else { None };
+        Chart::new(&f.surface, &flat[0]).solid(own.unwrap_or(low.midpoint(high)))
     }
 
     /// The least and the greatest of `n · p` over a face.
@@ -290,12 +311,33 @@ pub(crate) fn across(l: &Flat) -> Option<(f64, f64)> {
     l.points.iter().fold(None, |r, p| Some(r.map_or((p.x, p.x), |(a, b): (f64, f64)| (a.min(p.x), b.max(p.x)))))
 }
 
-/// The corners of the box round a loop's points.
+/// The corners of the box round a loop's points, and round where a ball's edges are highest and lowest.
 pub(crate) fn corners(l: &Flat) -> (Point2, Point2) {
     let first = l.points.first().copied().unwrap_or(Point2::ORIGIN);
-    l.points.iter().fold((first, first), |(a, b), p| {
+    let crests = l.edges().flat_map(|([a, b], wave)| {
+        let lap = if let Some(Wave::Lap(w)) = wave { Some(w) } else { None };
+        lap.into_iter().flat_map(move |w| w.crests(a.x, b.x).map(move |y| Point2::new(a.x, y)))
+    });
+    l.points.iter().copied().chain(crests).fold((first, first), |(a, b), p| {
         (Point2::new(a.x.min(p.x), a.y.min(p.y)), Point2::new(b.x.max(p.x), b.y.max(p.y)))
     })
+}
+
+/// The widest of some stretches.
+pub(crate) fn widest(all: impl Iterator<Item = [f64; 2]>) -> Option<[f64; 2]> {
+    all.max_by(|a, b| (a[1] - a[0]).total_cmp(&(b[1] - b[0])))
+}
+
+/// A point well inside a region whose edges each run one way, on an upright line between two corners: that share of the way along
+/// the widest stretch, and as much up it.
+pub(crate) fn wide_open(flat: &[Flat], share: f64) -> Option<Point2> {
+    let middle = |[a, b]: [f64; 2]| a + share * (b - a);
+    let mut stops: Vec<f64> = flat.iter().flat_map(|l| l.points.iter().map(|p| p.x)).collect();
+    sort_by(&mut stops, f64::total_cmp);
+    let x = middle(widest(stops.windows(2).map(|w| [w[0], w[1]]))?);
+    let mut cross: Vec<f64> = flat.iter().flat_map(|l| l.heights(x)).collect();
+    sort_by(&mut cross, f64::total_cmp);
+    Some(Point2::new(x, middle(widest(cross.chunks_exact(2).map(|w| [w[0], w[1]]))?)))
 }
 
 /// A face's coordinates, for its points and edges: a round one's in the turn its outline lies in.
@@ -347,11 +389,14 @@ impl<'a> Chart<'a> {
         }
     }
 
-    /// A part of an ellipse or a helix on an unrolled cylinder.
+    /// A part of an ellipse or a helix on an unrolled cylinder, or of a circle on a ball.
     pub fn wave(&self, edge: &Course) -> Option<Wave> {
         match (self.surface, edge) {
-            (Surface::Cylinder(c), Course::Oval(arc)) => Some(Wave::new(c, arc.center, arc.long.cross(arc.short))),
-            (Surface::Cylinder(c), Course::Helix(h)) => Some(Wave::climbing(c, h, self.flat(h.middle()))),
+            (Surface::Cylinder(c), Course::Oval(arc)) => {
+                Some(Wave::Slant(Slant::new(c, arc.center, arc.long.cross(arc.short))))
+            }
+            (Surface::Cylinder(c), Course::Helix(h)) => Some(Wave::Slant(Slant::climbing(c, h, self.flat(h.middle())))),
+            (Surface::Turned(t), Course::Round(arc)) => t.lap(arc, self.middle.y).map(Wave::Lap),
             _ => None,
         }
     }

@@ -608,6 +608,9 @@ impl Placed {
         for (face, f) in body.faces.iter().enumerate() {
             if let Some(of) = f.surface.patch() {
                 let lines = match &f.surface {
+                    Surface::Turned(t) if body.trimmed(f, &placed.flats[face]) => {
+                        Some(turned::horizon(body, face, t, &placed.flats[face], &to, eye))
+                    }
                     Surface::Turned(t) => turned::outline(face, t, &placed.flats[face], &to, eye),
                     _ => None,
                 };

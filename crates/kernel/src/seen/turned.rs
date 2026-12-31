@@ -1,16 +1,19 @@
 //! Where a turned face turns away from the eye, and where a line of sight meets it: along its axis or square to it.
 
 use super::{BESIDE, Flat, NEAR, SMOOTH, Strand, round, tilted};
-use crate::draft::{Meridian, Turned};
-use crate::surface::{SLANT, corners};
+use crate::body::Body;
+use crate::check::{Way, meets};
+use crate::draft::{Meridian, Surface, Turned};
+use crate::surface::{SLANT, corners, covers};
 use crate::turned::{RADIAN, half, spoke};
-use ludwig_math::curve::{Arc3, Circle2, Line2};
+use ludwig_math::curve::{Arc3, Circle2, Line2, Plane};
 use ludwig_math::intersect::{Hits2, line_circle_2d};
-use ludwig_math::num::{atan2, normalize_angle};
+use ludwig_math::num::{atan2, cos, normalize_angle, sin};
+use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::Tol;
-use ludwig_math::transform::Transform;
+use ludwig_math::transform::{Frame, Transform};
 use ludwig_math::vec::{Dir2, Dir3, Point2, Point3, Vec2, Vec3};
-use std::f64::consts::PI;
+use std::f64::consts::{PI, TAU};
 
 /// The lines along which a face turns away from the eye. `None` for a ring seen at a slant, which is for `rising.rs`.
 pub(super) fn outline(face: usize, t: &Turned, flats: &[Flat], to: &Transform, eye: Vec3) -> Option<Vec<Strand>> {
@@ -59,6 +62,39 @@ pub(super) fn outline(face: usize, t: &Turned, flats: &[Flat], to: &Transform, e
         }
     }
     Some(all)
+}
+
+/// The circle along which a ball turns away from the eye, where a face of any outline has it.
+pub(super) fn horizon(body: &Body, face: usize, t: &Turned, flats: &[Flat], to: &Transform, eye: Vec3) -> Vec<Strand> {
+    let f = &body.faces[face];
+    let (Some((middle, radius)), Some(axis)) = (t.ball(), Dir3::new(eye)) else { return vec![] };
+    let round = Frame::new(middle, axis, None);
+    let plane = Surface::Plane(Plane::new(middle, axis));
+    let mut stops = vec![];
+    for c in f.loops.iter().cloned().flatten() {
+        // An edge along the horizon is a line of its own.
+        let Way::At(places) = meets(&body.course(c), &plane, NEAR) else { continue };
+        stops.extend(places.into_iter().map(|p| {
+            let q = round.to_uv(p);
+            atan2(q.y, q.x)
+        }));
+    }
+    if stops.is_empty() {
+        stops.extend([0.0, PI]);
+    }
+    sort_by(&mut stops, f64::total_cmp);
+    let at = |angle: f64| round.to_world(Point3::new(radius * cos(angle), radius * sin(angle), 0.0));
+    let next = stops.iter().skip(1).copied().chain([stops[0] + TAU]);
+    let arcs = stops.iter().zip(next).filter(|(a, b)| (b - *a) * radius > BESIDE);
+    let arcs = arcs.map(|(a, b)| {
+        // Of a whole turn each half by itself.
+        let parts = if b - a > PI + 1e-6 { 2 } else { 1 };
+        let step = (b - a) / f64::from(parts);
+        let part = |k: i32| Arc3::between(middle, axis, at(a + step * f64::from(k)), at(a + step * f64::from(k + 1)));
+        (0..parts).filter_map(part).collect::<Vec<_>>()
+    });
+    let there = |arc: &Arc3| covers(&f.surface, flats, arc.middle());
+    arcs.flatten().filter(there).flat_map(|arc| super::round([face; 2], &arc, to, eye)).collect()
 }
 
 impl Turned {

@@ -41,8 +41,8 @@ impl Sight {
 }
 
 impl Turned {
-    /// The centre of a ball.
-    fn ball(&self) -> Option<(Point3, f64)> {
+    /// The centre and the radius of a ball, or of a ring so narrow that it looks like one.
+    fn as_ball(&self) -> Option<(Point3, f64)> {
         match &self.meridian {
             Meridian::Arc { circle, .. } if circle.center.x.abs() <= RESOLUTION => {
                 Some((self.axis.origin + self.axis.z() * circle.center.y, circle.radius))
@@ -59,7 +59,7 @@ impl Turned {
     }
 
     fn sight(&self, p: Point3, eye: Vec3) -> Option<Sight> {
-        if let Some((center, radius)) = self.ball() {
+        if let Some((center, radius)) = self.as_ball() {
             let d = p - center;
             return Some(Sight { a: 1.0, b: d.dot(eye), c: (d.length() - radius) * (d.length() + radius) });
         }
@@ -81,7 +81,7 @@ impl Turned {
     /// Whether its outline from this eye has to be followed: a ring's at a slant to its axis.
     pub(super) fn follows(&self, eye: Vec3) -> bool {
         let z = self.axis.z().vec();
-        let ring = matches!(self.meridian, Meridian::Arc { .. }) && self.ball().is_none();
+        let ring = matches!(self.meridian, Meridian::Arc { .. }) && self.as_ball().is_none();
         ring && z.cross(eye).length() > SLANT && z.dot(eye).abs() > SLANT
     }
 
@@ -117,7 +117,7 @@ pub(super) fn outline(face: usize, t: &Turned, flats: &[Flat], to: &Transform, e
         });
         return Some(lines.collect());
     }
-    let (center, radius) = t.ball()?;
+    let (center, radius) = t.as_ball()?;
     let u = z.cross(eye);
     let u = u * (1.0 / u.length());
     let v = eye.cross(u);

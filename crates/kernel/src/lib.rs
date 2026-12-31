@@ -26,6 +26,7 @@
 
 mod adapter;
 mod along;
+mod ball;
 mod band;
 mod between;
 mod body;

@@ -1,6 +1,7 @@
 //! Cones, spheres and rings: one curve carried round an axis. What is asked of the surface is asked in the half plane out of
 //! the axis, where the curve is a line or a circle.
 
+use crate::ball::{Rim, Shared};
 use crate::body::Course;
 use crate::draft::{Cylinder, Meridian, Surface, Turned};
 use crate::surface::{SLANT, parallel};
@@ -220,6 +221,13 @@ impl Turned {
             (Course::Straight([a, b]), Meridian::Line(_)) => self.off(a.lerp(*b, 0.5)),
             (Course::Straight(_), Meridian::Arc { .. }) => f64::INFINITY,
             (Course::Round(arc), m) => {
+                if let Some((middle, radius)) = self.ball() {
+                    // Any circle on a ball is on it: this far off where it comes nearest to the middle or gets farthest.
+                    let to = arc.circle.frame.to_local(middle);
+                    let aside = Vec2::new(to.x, to.y).length();
+                    let off = [aside, -aside].map(|x| (Vec2::new(arc.circle.radius + x, to.z).length() - radius).abs());
+                    return off[0].max(off[1]);
+                }
                 let (low, high) = arc.reach(z);
                 let center = arc.circle.frame.origin;
                 let (c, _) = half(&self.axis, center);
@@ -393,6 +401,8 @@ fn between(value: impl Fn(f64) -> f64, turns: Vec<f64>, far: f64) -> Vec<f64> {
 pub(crate) fn ends(one: &Surface, two: &Surface, limit: f64) -> bool {
     match (one, two) {
         (Surface::Rising(r), other) | (other, Surface::Rising(r)) => r.ends(other, limit),
+        // They touch or keep clear.
+        _ if matches!(Rim::of(one, two, limit), Shared::Nothing) => true,
         (Surface::Turned(t), Surface::Plane(p)) | (Surface::Plane(p), Surface::Turned(t)) => {
             let (slope, off) = (p.normal().dot(t.axis.z()).abs(), p.signed_distance(t.axis.origin).abs());
             parallel(p.normal(), t.axis.z()) || slope <= SLANT && off <= limit

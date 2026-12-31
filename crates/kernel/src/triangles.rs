@@ -4,12 +4,14 @@
 //! A round face is unrolled first, and there the corner that is narrowest round the axis goes first: no triangle is then
 //! much wider than a part of an arc, so all lie as close to the face as its arcs do. A turned face is drawn in rows.
 
+mod ball;
+
 use crate::body::{Body, Course, Face, Joint};
 use crate::draft::{Cylinder, Rising, Surface};
 use crate::surface::{Flat, corners};
 use crate::turned::RADIAN;
 use ludwig_math::curve::Plane;
-use ludwig_math::num::asin;
+use ludwig_math::num::{asin, sin};
 use ludwig_math::predicates::{Orientation, orient2d};
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::RESOLUTION;
@@ -88,18 +90,25 @@ impl Fineness {
 impl Body {
     /// This fineness, or the finest under it with which the body has no more than about [`MOST`] triangles.
     pub fn eased(&self, mut fine: Fineness) -> Fineness {
-        // Of each such face how wide it is, how far round it goes, and its edges from row to row.
+        // Of each such face how wide it is, how far round it goes, its edges from row to row, and how high it is on a ball that these
+        // do not tell.
         let turned = |f: &Face| {
             let r = f.surface.patch()?;
-            let (from, to) = corners(&self.flat(f)[0]);
+            let flat = self.flat(f);
+            let (from, to) = corners(&flat[0]);
+            let high = if self.trimmed(f, &flat) { Some((to.y - from.y) / r.of.ball()?.1) } else { None };
             let wide = |k: u8| r.wide(r.of.meridian.at(from.y + (to.y - from.y) * f64::from(k) / 4.0));
             let rows: Vec<usize> = f.loops[0].clone().filter(|c| self.step(*c, &r).y != 0.0).collect();
-            Some(((0..=4).map(wide).fold(0.0, f64::max), (to.x - from.x) / RADIAN, rows))
+            Some(((0..=4).map(wide).fold(0.0, f64::max), (to.x - from.x) / RADIAN, rows, high))
         };
         let faces: Vec<_> = self.faces.iter().filter_map(turned).collect();
         let count = |fine: &Fineness| -> usize {
             let rows = |all: &[usize]| all.iter().map(|c| self.parts(*c, fine)).max().unwrap_or(1);
-            faces.iter().map(|(wide, turn, edges)| 2 * rows(edges) * fine.count(*wide, *turn)).sum()
+            let each = faces.iter().map(|(wide, turn, edges, high)| {
+                let rows = high.map_or_else(|| rows(edges), |angle| fine.count(*wide, angle));
+                2 * rows * fine.count(*wide, *turn)
+            });
+            each.sum()
         };
         while fine.bow.is_finite() && count(&fine) > MOST {
             fine.bow *= 2.0;
@@ -124,6 +133,11 @@ impl Body {
         match &f.surface {
             Surface::Plane(p) => flat(p, &loops, points),
             Surface::Cylinder(c) => self.bent(f, c, fine, points),
+            Surface::Turned(t) if self.trimmed(f, &self.flat(f)) => {
+                let (_, radius) = t.ball()?;
+                // A triangle of equal sides so long bows as far as a square cell of a patch.
+                ball::trimmed(t, &loops, 2.4 * sin(0.5 * fine.widest(radius)))
+            }
             Surface::Turned(t) => self.patch(f, &(*t).into(), fine),
             Surface::Rising(r) => self.patch(f, r, fine),
         }

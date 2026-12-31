@@ -1,7 +1,9 @@
 //! What a body measures: exact formulas for flat and round faces, summed with their rounding kept apart.
 
+use crate::ball::measured;
 use crate::body::{Body, Face};
 use crate::draft::{Meridian, Rising, Surface, Turned};
+use crate::oval::Wave;
 use crate::surface::{Flat, across, corners};
 use crate::turned::{RADIAN, spoke};
 use ludwig_math::area::loop_moments;
@@ -22,10 +24,10 @@ pub struct Measures {
 
 /// What one face adds: its area, and the volume of the cone from a tip to it with that volume's moment about the tip,
 /// positive when the face looks away from the tip.
-struct Cone {
-    area: f64,
-    volume: f64,
-    moment: Vec3,
+pub(crate) struct Cone {
+    pub area: f64,
+    pub volume: f64,
+    pub moment: Vec3,
 }
 
 impl Body {
@@ -86,6 +88,7 @@ fn cone(body: &Body, f: &Face, tip: Point3) -> Cone {
     match &f.surface {
         Surface::Plane(p) => of_plane(p, &flat, tip),
         Surface::Cylinder(c) => of_round(&c.turned(), &flat, [c.way() / c.radius, c.way()], tip),
+        Surface::Turned(t) if body.trimmed(f, &flat) => measured(body, f, t, &flat, tip),
         Surface::Turned(t) => of_round(t, &flat, [1.0 / RADIAN, 1.0], tip),
         Surface::Rising(r) => of_rising(r, &flat[0], tip),
     }
@@ -138,7 +141,8 @@ fn of_round(t: &Turned, flat: &[Flat], [wide, high]: [f64; 2], tip: Point3) -> C
     for l in flat {
         for (i, p) in l.points.iter().enumerate() {
             let q = l.points[(i + 1) % l.points.len()];
-            if let Some(wave) = l.wave(i) {
+            // A ball's other waves are told in `ball.rs`.
+            if let Some(Wave::Slant(wave)) = l.wave(i) {
                 // It rises as it goes round, evenly or by sines of up to three times the angle.
                 let turn = (q.x - p.x) * wide;
                 gauss(&TWELVE, p.x, q.x, (turn.abs() / FRAC_PI_2 - 1e-9).ceil().max(1.0), |x, step| {
@@ -204,7 +208,7 @@ fn of_rising(r: &Rising, flat: &Flat, tip: Point3) -> Cone {
 /// polynomial of degree 3 without error, which is all a line asks.
 const TWO: [(f64, f64); 1] = [(0.577_350_269_189_625_8, 1.0)];
 /// Twelve are off by less than rounding for sines of up to four times the angle over a quarter of a circle: by 10⁻¹⁸ at most.
-const TWELVE: [(f64, f64); 6] = [
+pub(crate) const TWELVE: [(f64, f64); 6] = [
     (0.125_233_408_511_468_9, 0.249_147_045_813_402_8),
     (0.367_831_498_998_180_2, 0.233_492_536_538_354_8),
     (0.587_317_954_286_617_4, 0.203_167_426_723_065_9),
@@ -228,7 +232,7 @@ fn along(m: &Meridian, from: f64, to: f64, mut f: impl FnMut(Point2, Vec2, f64))
 }
 
 /// Calls `f` with places from one end to the other, in so many parts, and what each stands for.
-fn gauss(places: &[(f64, f64)], from: f64, to: f64, parts: f64, mut f: impl FnMut(f64, f64)) {
+pub(crate) fn gauss(places: &[(f64, f64)], from: f64, to: f64, parts: f64, mut f: impl FnMut(f64, f64)) {
     let step = 0.5 * (to - from) / parts;
     for k in 0..parts as usize {
         let middle = from + step * (2 * k + 1) as f64;

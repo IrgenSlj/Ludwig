@@ -2,6 +2,7 @@
 //! circle, so its angle is the angle round the axis, and on the face unrolled it is a wave that only ever runs forward. Where it meets
 //! a plane, a cylinder, a cone or a ball is one equation of the second degree in the cosine and sine of that angle.
 
+use crate::ball::Lap;
 use crate::body::Course;
 use crate::draft::{Bend, Cylinder, DraftArc, Meridian, Surface};
 use ludwig_math::curve::{Arc3, Plane};
@@ -18,7 +19,7 @@ pub(crate) const STEEP: f64 = 1e4;
 /// An edge on an unrolled cylinder: as high as `level + cos · cos(x · per) + sin · sin(x · per) + tilt · x`. An ellipse
 /// has no tilt, and a helix nothing but one.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Wave {
+pub(crate) struct Slant {
     pub level: f64,
     pub cos: f64,
     pub sin: f64,
@@ -26,19 +27,44 @@ pub(crate) struct Wave {
     pub tilt: f64,
 }
 
+/// An edge that is no straight line in its face's own coordinates.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Wave {
+    Slant(Slant),
+    /// A circle on a ball.
+    Lap(Lap),
+}
+
 impl Wave {
+    pub fn at(&self, x: f64) -> f64 {
+        match self {
+            Wave::Slant(w) => w.at(x),
+            Wave::Lap(w) => w.at(x),
+        }
+    }
+
+    /// The area under it from one x to another.
+    pub fn under(&self, from: f64, to: f64) -> f64 {
+        match self {
+            Wave::Slant(w) => w.under(from, to),
+            Wave::Lap(w) => w.under(from, to),
+        }
+    }
+}
+
+impl Slant {
     /// The wave a plane cuts in a cylinder it slants to.
-    pub fn new(c: &Cylinder, center: Point3, normal: Vec3) -> Wave {
+    pub fn new(c: &Cylinder, center: Point3, normal: Vec3) -> Slant {
         let [x, y, z] = [c.axis.x(), c.axis.y(), c.axis.z()].map(|a| normal.dot(a.vec()));
         let off = normal.dot(c.axis.origin - center);
-        Wave { level: -off / z, cos: -c.radius * x / z, sin: -c.radius * y / z, per: c.way() / c.radius, tilt: 0.0 }
+        Slant { level: -off / z, cos: -c.radius * x / z, sin: -c.radius * y / z, per: c.way() / c.radius, tilt: 0.0 }
     }
 
     /// The straight slant a helix about its axis is, unrolled, through a point of it there.
-    pub fn climbing(c: &Cylinder, helix: &Helix, through: Point2) -> Wave {
+    pub fn climbing(c: &Cylinder, helix: &Helix, through: Point2) -> Slant {
         let per = c.way() / c.radius;
         let tilt = helix.climb * per;
-        Wave { level: through.y - tilt * through.x, cos: 0.0, sin: 0.0, per, tilt }
+        Slant { level: through.y - tilt * through.x, cos: 0.0, sin: 0.0, per, tilt }
     }
 
     pub fn at(&self, x: f64) -> f64 {
@@ -186,6 +212,12 @@ fn places(arc: &OvalArc, stops: &[f64], inside: impl Fn(Point3) -> bool) -> Opti
     }
     let ends = [arc.from, arc.from + arc.sweep];
     (found != [ends]).then(|| found.into_iter().map(|[a, b]| arc.at(0.5 * (a + b))).collect())
+}
+
+/// A part of a circle as one of an ellipse as wide as long.
+pub(crate) fn rounded(arc: &Arc3) -> OvalArc {
+    let (frame, wide) = (&arc.circle.frame, arc.circle.radius);
+    OvalArc { center: frame.origin, long: frame.x() * wide, short: frame.y() * wide, from: 0.0, sweep: arc.sweep }
 }
 
 /// Where it meets a surface within `limit`: the outer `None` is a ring, which is not judged, the inner one an arc that keeps to the
