@@ -32,10 +32,7 @@ export class Column {
     this.leave = 0;
     this.coming = null; // listens while the pointer is on its way to a preview
     el.addEventListener('keydown', (e) => this.keydown(e));
-    el.addEventListener('pointerenter', () => {
-      this.stay();
-      el.classList.remove('peek');
-    });
+    el.addEventListener('pointerenter', () => this.stay());
     el.addEventListener('pointerleave', () => this.away());
   }
 
@@ -43,7 +40,7 @@ export class Column {
    * Shows `items` beside `anchor`; `grid` lays them so many across, or as many as the window has room for, `rows` one row a group, each row's keys and then
    * its name (a `.group`); `named` keeps each key's name in sight; `focus` moves the keyboard in. A `wheel` among
    * them takes the hold that opened the column (`grab`, `drag`, `release`) instead of a walk through the keys.
-   * `preview` shows it at half size, to close again when the pointer goes.
+   * A `preview` closes again when the pointer goes.
    */
   show(anchor, items, { grid = false, rows = false, named = false, focus = false, label = '', wheel = null, preview = false } = {}) {
     if (this.anchor !== anchor) this.close();
@@ -56,7 +53,6 @@ export class Column {
     if (grid) this.el.style.setProperty('--across', grid);
     this.el.classList.toggle('rows', rows);
     this.el.classList.toggle('named', named);
-    this.el.classList.toggle('peek', preview);
     this.el.classList.add('on');
     this.el.setAttribute('aria-label', label);
     anchor.setAttribute('aria-expanded', 'true');
@@ -132,10 +128,23 @@ export class Column {
     return rows[to][Math.min(c, rows[to].length - 1)];
   }
 
+  /** A list with its names that is taller than the window stands in as many columns as it needs, read row by row. */
+  folds() {
+    const { el } = this;
+    el.classList.remove('folded');
+    const room = innerHeight - document.getElementById('modes').getBoundingClientRect().bottom - 16;
+    if (!el.classList.contains('named') || el.offsetHeight <= room) return;
+    const names = [...el.querySelectorAll('.name')].map((n) => n.offsetWidth);
+    el.style.setProperty('--across', Math.ceil(el.offsetHeight / room));
+    el.style.setProperty('--name', `${Math.max(...names) + 26}px`);
+    el.classList.add('folded');
+  }
+
   /** Centred on the anchor, clear of the rail and of the switch of the modes, inside the window. */
   place() {
     const k = this.anchor.getBoundingClientRect();
-    const height = this.el.offsetHeight; // laid out at full size, whatever the preview's scale
+    this.folds();
+    const height = this.el.offsetHeight;
     const top = Math.min(k.top + k.height / 2 - height / 2, innerHeight - height - 8);
     // Beside the rail, or beside a key floating out of it (the values at the pointer), on the side with room.
     let left = Math.max(railEdge(), k.right) + 14;
@@ -244,7 +253,7 @@ export class Column {
 /**
  * Wires a rail key: a quick tap calls `tap(keyboard)`; holding calls `open(false)` and starts a walk through the
  * open column, and letting go picks where it rests. Enter and Space tap, the right arrow opens. With `preview`, a
- * mouse or pen resting on the key calls `preview()` to show its column at half size.
+ * mouse or pen resting on the key calls `preview()` to show its column.
  */
 export function bind(el, column, { tap, open, preview = null }) {
   let hold = null;
