@@ -176,7 +176,7 @@ impl Pad {
             sheet: Some(self.sheet.0.clone()),
             layer: self.layer.as_ref().map(|l| l.0.clone()),
             display: self.display,
-            line: self.line.kept,
+            line: self.line.kept.clone(),
             ai: self.ai.clone(),
             assist: self.assist.now,
             settings: self.settings.clone(),

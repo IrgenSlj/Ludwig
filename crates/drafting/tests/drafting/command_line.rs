@@ -3,10 +3,11 @@
 use crate::rig::Rig;
 use crate::rig::framed::framed;
 use crate::rig::line::{answer, typed};
+use ludwig_book::json;
 use ludwig_ops::modes::Mode;
 use ludwig_ops::table::{self, pad as p, shared as s};
 use ludwig_ops::{CommandSpec, Family};
-use ludwig_sketchbook::pad::hosted;
+use ludwig_sketchbook::pad::{Command, hosted};
 use std::collections::BTreeMap;
 
 /// The program that has the mode, in it, with the line open.
@@ -488,4 +489,35 @@ fn the_second_word_of_a_name_takes_the_longer_command() {
     typed(&mut r, "move");
     typed(&mut r, "edge");
     assert_eq!(r.pad.chrome().current, "move_edge", "{}", answer(&r));
+}
+
+/// V322: what was typed lately stands before the others that begin so, also after a visit; what Enter takes stays as it was.
+#[test]
+fn the_offers_learn_from_what_is_typed() {
+    let mut r = ludwig("design");
+    let first = offered(&mut r, "c");
+    let (enter, late) = (first[0], "Chamfer");
+    assert_ne!(first[1], late);
+    typed(&mut r, late);
+    r.cmd(r#"{"do":"cancel"}"#);
+    r.cmd(r#"{"do":"cancel"}"#);
+    let now = offered(&mut r, "c");
+    assert_eq!((now[0], now[1]), (enter, late), "{first:?} became {now:?}");
+    let kept = json::to_string(&r.pad.chrome().prefs);
+    let mut next = ludwig("design");
+    next.pad.command(Command::Prefs { prefs: Box::new(json::from_str(&kept).unwrap()) }).unwrap();
+    next.cmd(r#"{"do":"mode","mode":"design"}"#);
+    assert_eq!(offered(&mut next, "c")[1], late, "the next visit knows it");
+}
+
+/// A number asked for by its name says the value that an empty Enter keeps (2.2).
+#[test]
+fn a_question_says_the_value_it_keeps() {
+    let mut r = ludwig("design");
+    typed(&mut r, "fillet");
+    typed(&mut r, "radius 250");
+    typed(&mut r, "radius");
+    assert_eq!(r.pad.chrome().line.takes, "Radius 250: Enter keeps it");
+    typed(&mut r, "");
+    assert_eq!(answer(&r), "Radius 250");
 }

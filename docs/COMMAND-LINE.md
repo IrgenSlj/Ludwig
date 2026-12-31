@@ -18,7 +18,7 @@ commands in one mode.
   where it is read while the drawing goes on; the next line typed shows the end again. This computer's browser keeps the last 200 lines
   typed, in no file.
 - **Esc** clears a word being typed; with none it is Esc on the sheet.
-- **While a word is typed** up to six commands it may become are offered, each a key: names that begin so, then what everyday words mean, as
+- **While a word is typed** up to six commands it may become are offered, each a key: names that begin so, the ones typed last first, then what everyday words mean, as
   `window` means Subtract. The words are data of each row (`words`), and an agent's search reads the same ones. Tab and the down arrow go to
   the next one offered, Shift Tab and the up arrow to the one before, and Enter takes the one marked (V322).
 - **A wrong word** changes nothing and is answered with up to three names near it; a command of another mode, with that mode.
@@ -40,7 +40,7 @@ commands in one mode.
 
   A typed place is taken as it is, whatever lies near it. The hand and the line take turns inside one command. A number alone is first
   what the tool measures itself at that step (a circle's radius, the angle to rotate by, a factor to scale by), then a setting that the
-  pointer gives, then a length, then the tool's first number. The empty line says which: "Radius, or a place".
+  pointer gives, then a length, then the tool's first number. The empty line says which, with the value it keeps: "Radius 25, or a place".
   An angle, a count and a factor may be a sum too, and have no unit. After a length Tab puts the `<` for its angle.
   A number alone after the first corner of a box or a rectangle is its first side, along x, and the next one the other: `box 0,0 3000 2000 900`.
   The first side stands while the second one follows the pointer, so a click takes both (V398).

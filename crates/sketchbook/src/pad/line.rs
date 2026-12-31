@@ -22,27 +22,33 @@ const NEAR: usize = 3;
 const DEGREES: &str = "30, or 30,15 to rise too";
 /// How many commands are offered while a word is typed.
 const OFFERS: usize = 6;
+/// How many of the commands typed last stand before the others that begin so.
+const USED: usize = 8;
 /// Among how many of the first words a command's name is looked for.
 const LONGEST: usize = 5;
 
 /// What is kept of it between visits.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LineKept {
     pub open: bool,
     /// Whether it is open in Sketch, which is drawn in by hand, often on a small screen: that is asked for there.
     pub sketch: bool,
+    /// The commands typed last, by id, the newest first.
+    pub used: Vec<String>,
 }
 
 impl ToJson for LineKept {
     fn write(&self, out: &mut Out) {
-        out.obj().field("open", &self.open).field("sketch", &self.sketch);
+        let mut o = out.obj();
+        o.field("open", &self.open).field("sketch", &self.sketch);
+        o.field_if(!self.used.is_empty(), "used", &self.used);
     }
 }
 
 impl FromJson for LineKept {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
-        Ok(Self { open: f.or("open", false)?, sketch: f.or("sketch", false)? })
+        Ok(Self { open: f.or("open", false)?, sketch: f.or("sketch", false)?, used: f.or("used", Vec::new())? })
     }
 }
 
@@ -160,6 +166,14 @@ impl Line {
     fn ask_page(&mut self, id: &'static str, with: Vec<f64>) {
         self.ask = Some((self.ask.map_or(1, |(n, _)| n.wrapping_add(1)), id));
         self.with = with;
+    }
+
+    /// It was typed: the next time it is offered before others that begin so.
+    fn learn(&mut self, id: &str) {
+        let used = &mut self.kept.used;
+        used.retain(|was| was != id);
+        used.insert(0, id.to_owned());
+        used.truncate(USED);
     }
 
     fn say(&mut self, typed: bool, text: impl Into<String>) {
@@ -316,8 +330,8 @@ impl Pad {
         self.changed.chrome = true;
     }
 
-    /// The commands that the letters typed so far may become: the one of that name, those that begin so, then those that
-    /// everyday words mean. None for a number or a place, nor where the tool in hand has a word that begins so.
+    /// The commands that the letters typed so far may become: the one of that name, those that begin so with the
+    /// ones typed last before the others (V322), then those that everyday words mean. None for a number or a place, nor where the tool in hand has a word that begins so.
     fn offers(&self) -> Vec<Offer> {
         let word = plain(&self.line.typing);
         if word.is_empty() || Self::is_place(&self.line.typing) || self.talk().begins(&word) {
@@ -332,8 +346,10 @@ impl Pad {
         let own = self.own_word(&self.line.typing).map(|c| Named { id: c.id, name: c.name, row: c });
         let taken = own.or(taken);
         let begun = here.iter().filter(|n| n.begins(&word)).copied();
+        let used = self.line.kept.used.iter().filter_map(|id| begun.clone().find(|n| n.id == id));
         let mut offers: Vec<Offer> = Vec::new();
-        for n in taken.into_iter().chain(begun).chain(Self::meant(&self.line.typing, &here, OFFERS)) {
+        for n in taken.into_iter().chain(used).chain(begun.clone()).chain(Self::meant(&self.line.typing, &here, OFFERS))
+        {
             if offers.len() < OFFERS && !offers.iter().any(|o| o.name == n.name) {
                 offers.push(Offer { name: n.name, short: n.short(), taken: offers.is_empty() && taken.is_some() });
             }
@@ -637,6 +653,7 @@ impl Pad {
             self.line.say(false, ways);
             return Ok(());
         }
+        self.line.learn(id);
         let at_once = super::life::is_clients(row) || super::life::is_instant(row);
         self.line.at_once = at_once.then_some(named);
         // Its files are the client's, and so is the zoom of a mode that shows no drawing.

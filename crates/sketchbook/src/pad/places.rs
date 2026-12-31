@@ -419,12 +419,23 @@ impl Pad {
         if self.places.half.is_some() {
             return "The second number".into();
         }
+        let now = |name: &str| {
+            let of = |s: &Setting| matches!(&s.value, Val::Number(n) if s.name == name && n.now.is_some());
+            talk.settings.iter().position(of).map(|i| self.set_to(i))
+        };
+        // Asked for by its name, it says what an empty Enter keeps.
+        if let Some(kept) = self.line.asks.and_then(now) {
+            return format!("{kept}: Enter keeps it");
+        }
         if self.line.asks.is_some() || !self.works() || talk.wants.is_empty() {
             return String::new();
         }
         match self.means(talk) {
             Means::Own(name) | Means::Bare(name) | Means::First(name) => format!("{name}, or a place"),
-            Means::Set(i) => format!("{}, or a place", talk.settings[i].name),
+            Means::Set(i) => {
+                let name = talk.settings[i].name;
+                format!("{}, or a place", now(name).unwrap_or_else(|| name.into()))
+            }
             Means::Corner => "Its first side, or @4000,3000".into(),
             Means::Length(name, _) if self.places.turned.is_some() => format!("{name} at that angle, or a click"),
             Means::Length(name, _) => format!("{name}, @500,200 or 3000<45"),

@@ -408,8 +408,8 @@ fn the_empty_line_says_what_can_be_typed() {
     assert_eq!(after("circle", 1, &["500,200"]), "Diameter, @500,200 or 3000<45");
     assert_eq!(after("rectangle", 0, &["500,200"]), "Its first side, or @4000,3000");
     assert_eq!(after("rectangle", 0, &["500,200", "400"]), "The second number");
-    assert_eq!(after("fillet", 0, &[]), "Radius, or a place");
-    assert_eq!(after("fillet", 0, &["radius"]), "", "it is asked for by name");
+    assert_eq!(after("fillet", 0, &[]), "Radius 25, or a place", "it says what it keeps");
+    assert_eq!(after("fillet", 0, &["radius"]), "Radius 25: Enter keeps it", "it is asked for by name");
     assert_eq!(after("rotate", 0, &["0,0"]), "Angle, or a place");
 }
 
