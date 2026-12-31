@@ -141,3 +141,24 @@ fn a_wall_made_thinner_says_that_it_is_not_as_its_type() {
     assert_eq!(notes(&mut r, 2), ["Wall is no longer 200 mm wide, as its type Wall is"]);
     assert!(notes(&mut r, 1).is_empty(), "shorter, it is as wide as before");
 }
+
+/// A stair starts at the height of the place that is picked, as a box does: on a platform it stands on that, and climbs from there.
+#[test]
+fn a_stair_stands_on_what_its_foot_is_picked_on() {
+    let low = |r: &Rig| {
+        let stair = r.pad.book().parts.iter().rfind(|p| !p.meta.deleted && p.def.name.starts_with("Stair")).unwrap();
+        let tops = stair.def.places.iter().map(|p| p.frame.to_world(Point2::default()).unwrap().z);
+        tops.min_by(f64::total_cmp).unwrap()
+    };
+    let mut feet = Vec::new();
+    for high in [0., 500.] {
+        let mut r = posts();
+        run(&mut r, "stair");
+        corner(&mut r, [3000., 0., high]);
+        sight(&mut r, [3000., 4000., 0.], false, false);
+        assert!(r.pad.space().is_some_and(|s| !s.edges.is_empty()), "it shows before the click");
+        tap(&mut r, [3000., 4000., 0.]);
+        feet.push(low(&r));
+    }
+    assert_eq!(feet[1] - feet[0], 500.);
+}

@@ -300,17 +300,17 @@ fn plane(frame: &Frame) -> Result<f64, &'static str> {
     }
 }
 
-/// The edits that make it, and what is said of it.
+/// The edits that make it, and what is said of it. Where no level is named that it starts on, it starts so `high` over the figure.
 fn made(
     cx: &mut Cx,
     ends: [Point2; 2],
     [from, to]: [Option<&Level>; 2],
-    storey: Option<f64>,
+    (high, storey): (f64, Option<f64>),
     (wants, name): (&Wants, Option<String>),
 ) -> Result<(Vec<Edit>, Vec<String>), &'static str> {
     let (sheet, frame) = figure(cx)?;
     let zero = plane(&frame)?;
-    let foot = from.map_or(zero, |l| l.def.height);
+    let foot = from.map_or(zero + high, |l| l.def.height);
     let high = storey.or(to.map(|l| l.def.height - foot)).ok_or(NO_HEIGHT)?;
     let laid = treads(ends, foot - zero, high, wants)?;
     let up = laid.steps(zero + wants.thick);
@@ -419,7 +419,7 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         }
         None => next(book, plane(&figure(cx)?.1)?),
     };
-    let (edits, told) = made(cx, ends, levels, storey, (&wants, name))?;
+    let (edits, told) = made(cx, ends, levels, (0.0, storey), (&wants, name))?;
     cx.notes.extend(told);
     Ok(edits)
 }
@@ -432,7 +432,15 @@ const GAP: f64 = 100.0;
 
 pub(crate) fn tool() -> Box<dyn Tool> {
     let numbers = [Some(WIDE), Some(RISE), None, Some(THICK)];
-    hand(Stair { from: None, to: None, way: 0, numbers, corner: [None, Some(GAP), None], storey: Some(2800.0) })
+    hand(Stair {
+        from: None,
+        high: 0.0,
+        to: None,
+        way: 0,
+        numbers,
+        corner: [None, Some(GAP), None],
+        storey: Some(2800.0),
+    })
 }
 
 /// The ways of the hand tool, by their number.
@@ -445,6 +453,8 @@ const WINDERS: usize = 3;
 /// step reaches.
 struct Stair {
     from: Option<Point2>,
+    /// How high over the figure that is, picked in 3D on what stands there.
+    high: f64,
     /// Which way it goes, once that is picked and it waits for where it goes on.
     to: Option<Point2>,
     way: usize,
@@ -474,7 +484,7 @@ impl Stair {
 
     /// The levels it joins, and how high it climbs where there is none over it.
     fn climbs<'a>(&self, book: &'a Book, frame: &Frame) -> Result<([Option<&'a Level>; 2], Option<f64>), &'static str> {
-        let levels = next(book, plane(frame)?);
+        let levels = next(book, plane(frame)? + self.high);
         Ok((levels, if levels[1].is_some() { None } else { self.storey }))
     }
 
@@ -482,7 +492,8 @@ impl Stair {
     fn drawn(&self, ends: [Point2; 2], on: Point2, cx: &Cx) -> Result<Vec<[Point2; 2]>, &'static str> {
         let frame = figure(cx)?.1;
         let ([_, to], storey) = self.climbs(cx.book, &frame)?;
-        let high = storey.or(to.map(|l| l.def.height - plane(&frame).unwrap_or_default())).ok_or(NO_HEIGHT)?;
+        let high =
+            storey.or(to.map(|l| l.def.height - plane(&frame).unwrap_or_default() - self.high)).ok_or(NO_HEIGHT)?;
         let laid = treads(ends, 0.0, high, &self.wants(on).ok_or(NUMBERS)?)?;
         let sides = |path: &Path| path.curves().iter().map(|c| [c.at(0.0), c.at(1.0)]).collect::<Vec<_>>();
         let tread = sides(&laid.first);
@@ -503,7 +514,7 @@ impl Steps for Stair {
 
     fn step(&mut self, Found { at, mark, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
         let Some(from) = self.from else {
-            self.from = take.then_some(at);
+            (self.from, self.high) = (take.then_some(at), cx.high.unwrap_or_default());
             return shown(mark, None);
         };
         let to = self.to.unwrap_or(at);
@@ -518,9 +529,10 @@ impl Steps for Stair {
             self.to = Some(to);
             return shown(mark, None);
         }
+        let high = self.high;
         let make = |cx: &mut Cx| {
             let (levels, storey) = self.climbs(cx.book, &figure(cx)?.1)?;
-            made(cx, [from, to], levels, storey, (&self.wants(at).ok_or(NUMBERS)?, None))
+            made(cx, [from, to], levels, (high, storey), (&self.wants(at).ok_or(NUMBERS)?, None))
         };
         match make(cx) {
             Ok((edits, told)) => {

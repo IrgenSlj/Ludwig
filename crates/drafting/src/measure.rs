@@ -296,7 +296,9 @@ impl Steps for Measuring {
                 let lines = self.told.take();
                 let out = self.built(picks, true, cx);
                 self.told = match (lines, self.told.take()) {
-                    (Some(lines), Some(told)) => Some(format!("{lines} · {}", told.trim_start_matches(BEFORE))),
+                    (Some(lines), Some(told)) => {
+                        Some(format!("{lines} · {}", told.strip_prefix(BEFORE).unwrap_or(&told)))
+                    }
                     (lines, told) => told.or(lines),
                 };
                 Heard::Done(out)

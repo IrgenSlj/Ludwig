@@ -197,11 +197,7 @@ impl FromJson for Command {
             Verb::Aside => Command::Aside {
                 at: f.opt::<[f64; 2]>("at")?.map(|[x, y]| Point2::new(x, y)),
                 on: f.opt("on")?,
-                by: match (f.or("wheel", false)?, f.or("fingers", false)?) {
-                    (true, _) => Clicked::Wheel,
-                    (_, true) => Clicked::Fingers,
-                    _ => Clicked::Right,
-                },
+                by: Clicked::read(v)?,
             },
             Verb::OwnKey => Command::OwnKey { id: f.opt("id")?, on: f.or("on", true)? },
             Verb::Once => Command::Once { kind: f.opt("kind")? },
@@ -302,6 +298,17 @@ impl FromJson for Command {
 /// One `layer`, or several `layers` in one step.
 fn layers(f: &Fields) -> Result<Vec<String>, Error> {
     f.opt("layers")?.map_or_else(|| Ok(vec![f.req("layer")?]), Ok)
+}
+
+impl FromJson for Clicked {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        Ok(match (f.or("wheel", false)?, f.or("fingers", false)?) {
+            (true, _) => Clicked::Wheel,
+            (_, true) => Clicked::Fingers,
+            _ => Clicked::Right,
+        })
+    }
 }
 
 fn style(f: &Fields) -> Result<Command, Error> {
