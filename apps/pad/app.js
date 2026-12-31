@@ -274,7 +274,7 @@ async function main() {
     } catch (e) {
       return chrome.toast(e.message);
     }
-    const whole = () => send({ do: 'run', id: 'zoom_selection' });
+    const whole = () => send({ do: 'run', id: 'zoom_all' });
     const next = () => {
       const played = pad.play();
       if (played) fx(played.bits);
