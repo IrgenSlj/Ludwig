@@ -2,7 +2,7 @@
 //! of the page can read the file and another make the figure.
 
 use crate::Vec2;
-use crate::hit::{Bounds, path_bounds};
+use crate::bounds::{Bounds, path_bounds};
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use crate::keyed::Keyed;
 use crate::layer::LayerDef;

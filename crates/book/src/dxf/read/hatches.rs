@@ -5,8 +5,8 @@
 
 use super::blocks::Map;
 use super::{DAMAGED, Entity, Outline, Why, curves, drawn_as_arcs, number, placed_at, polyline_in, sound, turned};
+use crate::bounds::{Bounds, path_bounds};
 use crate::hatch::{self, Pattern};
-use crate::hit::{Bounds, path_bounds};
 use crate::keyed::Keyed;
 use crate::model::{Body, Fill, Hatch, Place, Section, Size, Span as Edge};
 use crate::{Point2, Vec2, placed, scale};

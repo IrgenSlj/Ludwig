@@ -1,11 +1,11 @@
 //! A project keeps the sizes to use for the next part of each building type.
 //! A part names its type by id and keeps its own geometry and material.
 use crate::about::Role;
-use crate::edit::EditError;
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use crate::layer::LayerId;
 use crate::matter::MadeOf;
 use crate::model::{Book, Meta};
+use crate::refused::EditError;
 use ludwig_math::tol::{EXTENT, RESOLUTION};
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]

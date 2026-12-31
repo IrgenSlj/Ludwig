@@ -1,11 +1,11 @@
 //! What of its look a grid has of its own (G6): what it does not say is its layer's.
 
 use super::shown::LAYER;
-use crate::edit::EditError;
 use crate::json::{Error, Fields, Obj};
 use crate::layer::LayerDef;
 use crate::model::Book;
 use crate::pen::{Colour, Dash};
+use crate::refused::EditError;
 
 /// How high a name is lettered where the grid does not say, in mm on paper.
 pub const HEIGHT: f64 = 3.5;

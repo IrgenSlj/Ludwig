@@ -6,11 +6,11 @@
 //! edge, and a piece cut again keeps its old tear. Fibres are laid the same way: they belong to the paper, not to its outline.
 //! Integer hashing and plain arithmetic, so the same on every target.
 
+use crate::drawn::{Geom, Part, Rgba, colour};
 use crate::grain::{ease, hash3, lerp};
 use crate::hatch;
 use crate::json::names;
 use crate::model::{Fill, Hatch};
-use crate::paint::{Geom, Part, Rgba, colour};
 use crate::pen::{Colour, Opacity, Pen};
 use crate::screen::{cells, sized};
 use crate::{Point2, Vec2};

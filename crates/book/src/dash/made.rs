@@ -5,8 +5,8 @@
 
 use super::{LONGEST, Step};
 use crate::json;
-use crate::paint::Rgba;
 use crate::pen::Dash;
+use crate::rgba::Rgba;
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::Curve;
 use ludwig_plane::parts::{Spot, cut};

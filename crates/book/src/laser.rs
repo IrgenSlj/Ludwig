@@ -2,10 +2,10 @@
 //! job, in the order a machine does them. A line to cut is moved by half the beam, a part's outline outward and a hole's
 //! inward, so what is left has the size drawn. Of the cuts the innermost come first: a part cut free no longer lies still.
 
+use crate::bounds::path_bounds;
 use crate::burn::Burn;
 use crate::dxf::{Dxf, dxf};
 use crate::frame::Frame;
-use crate::hit::path_bounds;
 use crate::layer::{Layer, LayerDef, LayerId, Layered, Own};
 use crate::model::{Anchor, Body, Book, Edge, Item, ItemId, Meta, Path, Place, Sheet, SheetHead, SheetKind};
 use crate::order::OrderKey;

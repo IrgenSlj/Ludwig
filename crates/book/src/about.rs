@@ -1,14 +1,14 @@
 //! What a part is and what is known of it (K2e, G2): a number, its role in the building, its material, its layer, and
 //! properties by name. No solid is made of them. What a fact says is read by [`crate::facts`].
 
-use crate::edit::EditError;
+use crate::ids::LevelId;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::layer::LayerId;
-use crate::level::LevelId;
 use crate::matter::MadeOf;
 use crate::measure::{self, Measure, plain};
 use crate::model::Book;
 use crate::pen::Colour;
+use crate::refused::EditError;
 
 /// What a part is in the building.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

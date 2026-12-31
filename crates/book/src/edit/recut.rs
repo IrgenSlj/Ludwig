@@ -2,9 +2,9 @@
 //! ask for: it follows from the parts, as a dimension's number follows from its curves.
 
 use super::{Change, EditError, History, Stamp, State, bump, follow, fresh, index::Index, put, writer};
+use crate::bounds::{Bounds, path_bounds};
 use crate::facts;
 use crate::hatch::{self, PX_PER_MM};
-use crate::hit::{Bounds, path_bounds};
 use crate::layer::{LayerDef, LayerId, Layered, Own};
 use crate::model::{Body, Book, Hatch, Item, Path, Pen, Place, Sheet, SheetHead, SheetId};
 use crate::pen::{Dash, Medium, Size};

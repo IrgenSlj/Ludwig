@@ -4,11 +4,11 @@
 //! How deep an engraving goes is the pen's size, from a mark to a relief. No watts and no speed: the same depth takes other
 //! numbers on every machine and in every wood, so those are set at the machine.
 
+use crate::bounds::Bounds;
+use crate::drawn::{Geom, Part, Rgba};
 use crate::hatch;
-use crate::hit::Bounds;
 use crate::json::names;
 use crate::model::{Hatch, Place};
-use crate::paint::{Geom, Part, Rgba};
 use crate::pen::{Dash, Medium, Pen, Size};
 use crate::{Point2, Vec2, screen};
 use ludwig_plane::path::Path;

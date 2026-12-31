@@ -13,11 +13,12 @@
 use crate::Point2;
 use crate::Vec2;
 use crate::beside;
+use crate::bounds::{Bounds, path_bounds};
 use crate::family::{self, Fit, Shift};
 use crate::frame::{AXIS_TOL, Frame};
 use crate::grid;
 use crate::hatch;
-use crate::hit::{Bounds, Shape, path_bounds, winding};
+use crate::hit::{Shape, winding};
 use crate::layer::{Layer, LayerId, Layered, Own};
 
 use crate::model;

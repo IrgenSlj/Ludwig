@@ -5,11 +5,11 @@
 //! moved by the same hair, which follows from its colour. Inks are transparent, so one over another multiplies. Dust leaves
 //! pinholes. A tone is dots on a turned grid, as large as the tone asks, cut off by the stencil.
 
+use crate::bounds::Bounds;
+use crate::drawn::{Geom, Part, colour};
 use crate::grain::hash3;
 use crate::hatch;
-use crate::hit::Bounds;
 use crate::model::{Fill, Hatch};
-use crate::paint::{Geom, Part, colour};
 use crate::pen::Pen;
 use crate::{Point2, Vec2};
 use ludwig_math::area::polygon_area;

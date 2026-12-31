@@ -4,17 +4,15 @@
 
 use crate::Point3;
 use crate::dress::Dress;
-use crate::edit::EditError;
+pub use crate::ids::EyeId;
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use crate::layer::LayerId;
 use crate::model::{Book, Meta};
+use crate::refused::EditError;
 use crate::walk::Walk;
 
 /// The name of the kept view a book opens on, in any case.
 pub const HOME: &str = "Home";
-
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct EyeId(pub String);
 
 /// Where an eye stands and what it sees.
 #[derive(Clone, Copy, Debug, PartialEq)]

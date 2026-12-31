@@ -6,7 +6,7 @@ use crate::facts::Question;
 use crate::family::Told;
 use crate::frame::Frame;
 use crate::grid::{Grid, GridDef, GridId, GridLine};
-use crate::json::{self, Obj, Out, ToJson};
+use crate::json::{self, Obj, Out, Short, ToJson};
 use crate::layer::Layer;
 use crate::level::{Level, LevelDef};
 use crate::model::{Anchor, Body, Book, Fill, Hatch, Item, Meta, Part, Place, PlaceId, Sheet, View};
@@ -265,16 +265,6 @@ impl ToJson for Laid<'_> {
             o.field("of", &view.of.0).field_if(view.fit.kind.is_some(), "type", &view.fit.kind);
             o.field_if(!view.fit.values.0.is_empty(), "values", &view.fit.values);
         }
-    }
-}
-
-/// A length rounded to a tenth, to be read and not drawn from. A whole one is written without its point: a list has many.
-pub struct Short(pub f64);
-
-impl ToJson for Short {
-    fn write(&self, out: &mut Out) {
-        let tenths = (self.0 * 10.0).round();
-        if tenths % 10.0 == 0.0 { out.int((tenths / 10.0) as i64) } else { (tenths / 10.0).write(out) }
     }
 }
 

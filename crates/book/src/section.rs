@@ -10,7 +10,7 @@
 
 use crate::card::joined;
 use crate::frame::Frame;
-use crate::inspect::Short;
+use crate::json::Short;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::model::{self, Anchor, Body, Book, Item, PartId, PlaceId, Sheet, SheetId};
 use crate::placed::{self, Seen};

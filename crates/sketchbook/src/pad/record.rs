@@ -3,7 +3,8 @@
 
 use super::Proposal;
 use super::call::length;
-use ludwig_book::inspect::{Shape, Short};
+use ludwig_book::inspect::Shape;
+use ludwig_book::json::Short;
 use ludwig_book::json::{self, Out, ToJson};
 use ludwig_book::model::{Body, Book, Definition, ItemId, PartId, Place, SheetId};
 use ludwig_book::section::{Apart, Bulk};

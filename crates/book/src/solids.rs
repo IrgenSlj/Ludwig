@@ -3,7 +3,7 @@
 
 use crate::card::joined;
 use crate::extent;
-use crate::inspect::Short;
+use crate::json::Short;
 use crate::json::{Out, ToJson, names};
 use crate::model::{Body, Book, Item, ItemId, Part, SheetId};
 use crate::places::Pose;

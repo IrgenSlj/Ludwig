@@ -12,6 +12,7 @@ pub use crate::finish::{End, Finish, Rim, Shell};
 use crate::frame::Frame;
 use crate::grid::Grid;
 use crate::hatch::Pattern;
+pub use crate::ids::{ItemId, SheetId};
 use crate::json::names;
 pub use crate::layer::{Layer, LayerId, Layered};
 use crate::level::Level;
@@ -46,14 +47,6 @@ use ludwig_plane::snap::On;
 
 /// The format tag written into every book.
 pub const FORMAT: &str = "ludwig.sketch/1";
-
-/// A sheet's id, chosen by the client (unique within the book).
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct SheetId(pub String);
-
-/// An item's id, chosen by the client (unique within its sheet).
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct ItemId(pub String);
 
 /// The name the items of a group share, on one sheet.
 #[derive(Clone, Debug, PartialEq, Eq)]

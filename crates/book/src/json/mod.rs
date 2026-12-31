@@ -18,6 +18,7 @@ mod write;
 
 pub use read::parse;
 use std::cell::Cell;
+pub use values::Short;
 pub use write::{Obj, Out};
 
 /// A parsed value. Numbers keep whether they were written as integers, so a count can refuse `1.5` and a large

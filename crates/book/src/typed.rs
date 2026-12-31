@@ -7,10 +7,10 @@
 //!
 //! The strokes are gathered by how strong they are, so a page of text is a few marks and not one for each stroke.
 
+use crate::drawn::{Geom, Part, Rgba};
 use crate::grain::{ease, hash3, lerp};
 use crate::model::Place;
 use crate::note::{BASELINE, CAPITAL, NOTE_LINE, Note};
-use crate::paint::{Geom, Part, Rgba};
 use crate::pen::Size;
 use crate::{Point2, Vec2};
 use ludwig_plane::curve::Curve;

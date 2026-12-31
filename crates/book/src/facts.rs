@@ -6,9 +6,9 @@
 
 use crate::about::{About, Role, Said};
 use crate::card::joined;
+use crate::ids::LevelId;
 use crate::json::{Error, Fields, FromJson, Key, Named, Out, ToJson, Value};
 use crate::layer::{Layer, LayerId};
-use crate::level::LevelId;
 use crate::matter::{MadeOf, MatterId};
 use crate::model::{Book, Item, ItemId, Part, PartId, PartPlace, PlaceId, SheetId};
 use crate::part::Definition;

@@ -48,3 +48,13 @@ impl FromJson for Dir2 {
         Dir2::new(Vec2::read(v)?).ok_or_else(|| Error::new("expected a direction, found a zero vector"))
     }
 }
+
+/// A length rounded to a tenth, to be read and not drawn from. A whole one is written without its point: a list has many.
+pub struct Short(pub f64);
+
+impl ToJson for Short {
+    fn write(&self, out: &mut Out) {
+        let tenths = (self.0 * 10.0).round();
+        if tenths % 10.0 == 0.0 { out.int((tenths / 10.0) as i64) } else { (tenths / 10.0).write(out) }
+    }
+}

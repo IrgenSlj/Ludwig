@@ -3,7 +3,7 @@
 
 use super::look::{self, HEIGHT};
 use super::{Grid, GridDef, Row};
-use crate::inspect::Short;
+use crate::json::Short;
 use crate::json::{Out, ToJson};
 use crate::level::Level;
 use crate::model::Book;

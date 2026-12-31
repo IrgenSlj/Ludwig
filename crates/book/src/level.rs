@@ -2,15 +2,13 @@
 //! was said of it, else the one its foot tells.
 
 use crate::about::Role;
-use crate::edit::EditError;
 use crate::extent::heights;
 use crate::facts;
+pub use crate::ids::LevelId;
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use crate::model::{Book, Meta, Part, PartPlace};
+use crate::refused::EditError;
 use ludwig_math::tol::RESOLUTION;
-
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct LevelId(pub String);
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct LevelDef {

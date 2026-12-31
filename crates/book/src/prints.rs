@@ -2,15 +2,13 @@
 //! layers or kinds of layer print otherwise. A sheet names the look it prints in, and is shown in it; the drawing keeps
 //! its own colours. A layer's line beats its kind's, and a kind's beats the base, so there is no order to keep.
 
-use crate::edit::EditError;
+pub use crate::ids::PrintId;
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value, names};
 use crate::layer::{Kind, Layer, LayerId};
 use crate::media;
 use crate::model::{Body, Book, Item, Meta, SheetId};
 use crate::pen::{Colour, Medium, Outline};
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PrintId(pub String);
+use crate::refused::EditError;
 
 /// How all that a look does not name prints.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

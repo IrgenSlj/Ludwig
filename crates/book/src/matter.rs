@@ -1,20 +1,18 @@
 //! The materials of a project (4.6, V291): each has a name of its own, is one of the catalogue's kinds, and says how it looks.
 //! The kind gives the hatch where a part of it is cut. A part says one of them, or a kind and no more.
 
-use crate::edit::EditError;
 use crate::facts;
+pub use crate::ids::MatterId;
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use crate::model::{Book, Meta, Part, PartId, PlaceId};
 use crate::pen::Colour;
+use crate::refused::EditError;
 use crate::sift::{self, Thing};
 use ludwig_material::catalogue::Material;
 use ludwig_material::look::{Known, Look};
 
 /// How each name of a kind begins, and no id or name of a project's own.
 const CATALOGUE: &str = "LW-";
-
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct MatterId(pub String);
 
 /// What a part is made of.
 #[derive(Clone, Debug, PartialEq)]

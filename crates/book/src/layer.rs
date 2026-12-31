@@ -1,17 +1,15 @@
 //! Layers (V113): one table for the project. A layer says what lies on it, how that is drawn and whether it shows. An
 //! item names its layer and is drawn with the layer's look, but for what is its own ([`Book::pen`]).
 
-use crate::edit::EditError;
+pub use crate::ids::LayerId;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::media;
 use crate::model::{Body, Book, Item, ItemId, Meta, SheetId};
 use crate::pen::{Colour, Dash, Medium, Pen, Size};
 use crate::placed::PAPER;
 use crate::prints::Print;
+use crate::refused::EditError;
 use std::borrow::Cow;
-
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct LayerId(pub String);
 
 /// What lies on a layer, for the tools and calls that look for one by it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

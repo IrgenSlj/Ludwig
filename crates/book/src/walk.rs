@@ -3,12 +3,12 @@
 //! the lens, how far up or down along a line, the picture. The engine works out where the eye is at each moment.
 
 use crate::Point3;
-use crate::edit::EditError;
 use crate::eye::EyeId;
 use crate::frame::Frame;
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use crate::model::{Anchor, Body, Book, Item, ItemId, Sheet, SheetId};
 use crate::placed;
+use crate::refused::EditError;
 use ludwig_math::vec::Point2;
 
 /// How high the eye is above a line, mm, as of a standing person, and how fast it goes, m a second.

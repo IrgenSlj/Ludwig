@@ -2,9 +2,10 @@
 //! key that is never given again, so what names it keeps it through another name, another place and lines added between.
 
 use crate::Point2;
-use crate::edit::EditError;
+pub use crate::ids::GridId;
 use crate::json::{self, Error, Fields, FromJson, Out, ToJson, Value, names};
 use crate::model::{Book, Meta, Part, PartPlace};
+use crate::refused::EditError;
 use look::Look;
 use ludwig_math::tol::RESOLUTION;
 use std::ops::Range;
@@ -19,9 +20,6 @@ pub const MOST: usize = 200;
 pub const NAME: &str = "Grid";
 /// The letters that name lines: I and O would be read as 1 and 0.
 const LETTERS: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ";
-
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct GridId(pub String);
 
 /// The two rows of lines.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

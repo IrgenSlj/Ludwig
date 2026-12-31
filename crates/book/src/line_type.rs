@@ -1,13 +1,11 @@
 //! The line types that a project keeps, each by a name (2.18, V403). A line keeps the pieces it is drawn with: what is changed or
 //! removed here is what the next line is offered, and a layer is what changes many lines at once.
 
-use crate::edit::EditError;
+pub use crate::ids::LineTypeId;
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use crate::model::{Book, Meta};
 use crate::pen::Dash;
-
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct LineTypeId(pub String);
+use crate::refused::EditError;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct LineTypeDef {

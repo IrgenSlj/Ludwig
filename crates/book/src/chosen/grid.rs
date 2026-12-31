@@ -4,7 +4,7 @@
 use super::{Chosen, Row, Shared, To, dashes, row, weights};
 use crate::grid::look::{self, PAST};
 use crate::grid::{Binds, GridId};
-use crate::inspect::Short;
+use crate::json::Short;
 use crate::json::{self, Named};
 use crate::model::Book;
 

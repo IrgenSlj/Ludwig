@@ -5,9 +5,9 @@
 use crate::Point2;
 use crate::about::About;
 use crate::along::Along;
-use crate::edit::EditError;
 use crate::finish::Finish;
 use crate::frame::Frame;
+pub use crate::ids::PartId;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::loft::{Loft, Top};
 use crate::model::{Body, Book, Item, ItemId, Meta, Sheet, SheetHead, SheetId};
@@ -15,13 +15,11 @@ use crate::pipe::Pipe;
 use crate::placed;
 use crate::places::Places;
 use crate::refs::CurveRef;
+use crate::refused::EditError;
 use crate::roof::Roof;
 use crate::section;
 use ludwig_math::tol::RESOLUTION;
 use std::collections::{HashMap, HashSet};
-
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct PartId(pub String);
 
 /// What is made of a part and another one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -6,7 +6,7 @@
 
 use crate::edit;
 use crate::file::{digest, zip};
-use crate::inspect::Short;
+use crate::json::Short;
 use crate::json::{self, Out, ToJson};
 use crate::list::{self, Row};
 use crate::model::{Body, Book, Dimension, DimensionKind, PartId, Sheet, SheetId, SheetKind};
