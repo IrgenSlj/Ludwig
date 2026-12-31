@@ -1,5 +1,5 @@
 // A sketch over the model (ON5 b): Sketch, pressed in 3D, lays a sheet over the view, and what is under it stands where it stood in 3D.
-// The model under it is always as it is now, and nothing of the picture is kept.
+// The model under it is as it is now while the sketch is in hand; as one turns from it, it keeps what it was drawn over (2.7, V402).
 
 import { check } from './common.mjs';
 import { list, on, ready, served, until, wait } from './page.mjs';
@@ -72,6 +72,17 @@ try {
     await tab.drag(...Array.from({ length: 16 }, (_, i) => [420 + 20 * i, 380 + 6 * i]));
     await until(tab, () => JSON.parse(window.pad.pad.book()).sheets.at(-1).items.length, (n) => n === 1, 'over3d: one draws on it');
   }
+
+  // The first sketch was left: it has its picture by itself, and a light one.
+  const left = await until(tab, () => {
+    const sheet = JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Sketch 1');
+    return sheet.items.filter((i) => i.body.kind === 'image' && !i.meta.deleted).map((i) => i.body.hash);
+  }, (all) => all.length === 1, 'over3d: a sketch that is left keeps what it was drawn over');
+  const { type, size } = await on(tab, async (hash) => {
+    const { type, size } = await window.pad.windows.painter.pictures.blob(hash);
+    return { type, size };
+  }, left[0]);
+  check(type === 'image/webp' && size < 150_000, `over3d: as a light picture: ${type}, ${size} bytes`);
 
   // What is behind is kept with the sketch, by the list's key: the model may change, and the sketch shows what it showed.
   await list(tab, 'sketches');

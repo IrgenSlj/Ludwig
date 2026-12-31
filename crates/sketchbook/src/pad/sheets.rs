@@ -62,7 +62,9 @@ impl Pad {
             return Err(PadError::Invalid("a sheet needs a name"));
         }
         let sheet = self.live_sheet(sheet)?.id();
-        self.sheet_edit(Edit::RenameSheet { sheet: sheet.clone(), name })?;
+        let along = self.renames_its_background(&sheet, &name);
+        let edits = std::iter::once(Edit::RenameSheet { sheet: sheet.clone(), name }).chain(along);
+        self.commit_or_refuse(edits.collect())?;
         self.tell_unlettered(&sheet);
         Ok(())
     }
@@ -122,9 +124,10 @@ impl Pad {
         if live.iter().all(|s| *s == id) {
             return Err(PadError::Invalid("a book keeps at least one sheet"));
         }
-        let edits = gone::drawing(&self.book, &id);
+        let mut edits = gone::drawing(&self.book, &id).map_err(PadError::Invalid)?;
+        edits.extend(self.drops_its_background(&id));
         self.put_down();
-        self.commit_or_refuse(edits.map_err(PadError::Invalid)?)?;
+        self.commit_or_refuse(edits)?;
         if self.sheet == id {
             let next = match live.iter().position(|s| *s == id) {
                 Some(i) => live.get(if i > 0 { i - 1 } else { 1 }).cloned(),

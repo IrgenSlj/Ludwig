@@ -178,12 +178,8 @@ impl Pad {
             on.into_iter().flat_map(|on| kept(&self.book, on)).map(|(i, _)| ItemId(i.meta.id.clone())).collect();
         let new = had.is_none();
         let (layer, def) = had.unwrap_or_else(|| {
-            let (mut free, mut n) = (name.to_owned(), 1);
-            while self.book.layer_named(&free, None).is_some() {
-                n += 1;
-                free = format!("{name} {n}");
-            }
-            (self.ids.layer(&self.book), LayerDef { system: Some(BEHIND.to_owned()), ..LayerDef::new(free) })
+            let def = LayerDef::new(self.free_for(name, None));
+            (self.ids.layer(&self.book), LayerDef { system: Some(BEHIND.to_owned()), ..def })
         });
         let id = self.ids.item(None);
         let shut = LayerDef { hidden: false, locked: true, ..def };
@@ -199,6 +195,40 @@ impl Pad {
             Edit::SetLayer { id: layer, def: shut },
         ]);
         edits
+    }
+
+    /// What the background of a sketch called `name` is called: the same, with a number where another layer has that name.
+    fn free_for(&self, name: &str, own: Option<&LayerId>) -> String {
+        let (mut free, mut n) = (name.to_owned(), 1);
+        while self.book.layer_named(&free, own).is_some() {
+            n += 1;
+            free = format!("{name} {n}");
+        }
+        free
+    }
+
+    /// The layer of the background of `sheet`, if nothing of another sheet lies there: it is the sketch's own (ON11).
+    fn own_background(&self, sheet: &SheetId) -> Option<&Layer> {
+        let behind = Behind::of(&self.book, self.book.sheet(sheet)?)?;
+        let there = |i: &Item| self.book.layer_of(i).is_some_and(|l| l.id() == behind.layer);
+        let mut others = self.book.sheets.iter().filter(|s| !s.head.meta.deleted && s.id() != *sheet);
+        if others.any(|s| s.live().any(there)) {
+            return None;
+        }
+        self.book.layer(&behind.layer)
+    }
+
+    /// Called `name`, a sketch has its background called so too.
+    pub(super) fn renames_its_background(&self, sheet: &SheetId, name: &str) -> Option<Edit> {
+        let layer = self.own_background(sheet)?;
+        let id = layer.id();
+        let def = LayerDef { name: self.free_for(name, Some(&id)), ..layer.def.clone() };
+        (def != layer.def).then_some(Edit::SetLayer { id, def })
+    }
+
+    /// A sketch that goes takes its background along.
+    pub(super) fn drops_its_background(&self, sheet: &SheetId) -> Option<Edit> {
+        self.own_background(sheet).map(|layer| Edit::DeleteLayer { id: layer.id() })
     }
 
     /// Whether the sheet in hand lies over a view of the model.

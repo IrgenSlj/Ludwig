@@ -8,7 +8,7 @@ import { BookAutosave, BookStore } from './autosave.js';
 import { FileBook } from './filebook.js';
 import { ScreenLayer, DISPLAY } from './screen.js';
 import { picture } from './picture3d.js';
-import { Pictures } from './pictures.js';
+import { Pictures, png, small } from './pictures.js';
 import { Beside, token } from './beside.js';
 import { wheelClicks } from './fits.js';
 import { Solids } from './solid.js';
@@ -77,9 +77,9 @@ async function main() {
     fx(FX.VIEW);
   });
   /** Stores a picture's bytes, then has the pad keep it where it showed, if `cmd` still has a place for it. */
-  const keepPicture = async (what, frame, cmd) => {
+  const keepPicture = async (what, frame, cmd, packed = png) => {
     try {
-      const blob = await new Promise((ok) => frame.toBlob(ok, 'image/png'));
+      const blob = await packed(frame);
       if (!blob) throw new Error('the picture could not be made');
       const { hash, w, h } = await painter.pictures.put(blob);
       const to = cmd(w);
@@ -95,7 +95,7 @@ async function main() {
     const seen = painter.behind(windows?.worked?.box ?? [0, 0, canvas.clientWidth, canvas.clientHeight], video);
     if (!seen) return told && chrome.toast('Nothing of the sketch is in sight');
     const there = () => pad.chrome().sheets.some((s) => s.id === sheet);
-    const kept = await keepPicture('What is behind', seen.canvas, (w) => there() && { do: 'keep_behind', sheet, place: seen.place(w) });
+    const kept = await keepPicture('What is behind', seen.canvas, (w) => there() && { do: 'keep_behind', sheet, place: seen.place(w) }, small);
     if (kept && told) chrome.toast('Kept with the sketch: it stays as it is now');
   };
   // A share's last frame is the background of the sketch in hand, if it has none, or of a sketch of its own where it showed (N6c).
@@ -109,7 +109,7 @@ async function main() {
       return { do: 'keep', at: [at[0] - r.left, at[1] - r.top], across, name: `${source} ${n}` };
     });
   };
-  /** A sketch that one turns from while another window shows under it keeps what it was drawn over (V284). */
+  /** A sketch over the model, or over another window, keeps what it was drawn over as one turns from it (V284, V402). */
   const parting = () => {
     const was = chrome.state?.sheet;
     const { sheet, sheets } = pad.chrome();
@@ -332,7 +332,9 @@ async function main() {
     if (pad.over) return;
     if (bits & (FX.SCENE | FX.VIEW | FX.CHROME)) atPointer.show();
     if (bits & FX.SCENE) {
-      if (screen.live && screen.visible) parting(); // while the painter has it as it was
+      const hand = bits & FX.CHROME ? chrome.state?.sheets.find((s) => s.id === chrome.state.sheet) : null;
+      const over = hand?.under && !hand.behind && windows.beneath.sees(hand.under);
+      if (over || (screen.live && screen.visible)) parting(); // while the painter has it as it was
       painter.apply(pad.scene());
       solids?.sight.show();
     }

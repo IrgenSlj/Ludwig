@@ -411,18 +411,20 @@ drew like a primary one before; no requested gesture used it). On a short window
   move: the sheet's units are the view's own, a camera's (its half height is 1) or the plane's of a parallel view, in mm.
 - The sheet's anchor is `View` with the name `eye` (`placed::eye_anchor`), so no drawing lies there and it is no figure: it is not placed
   on a page and does not show in 3D.
-- The page paints the model under it (`under3d.js`), always as it is now and in the look of the view last seen in 3D. The project keeps
-  the place, never the picture; it is painted again 150 ms after a change or a zoom.
+- The page paints the model under it (`under3d.js`), as it is now and in the look of the view last seen in 3D, again 150 ms after a
+  change or a zoom, until the sketch is left. Then it keeps the picture it had, as its background (below).
 - One only sketches there: leaving Sketch takes up the drawing from before. An empty one goes; a project keeps at least one drawing
   beside them.
-- **Why:** the owner's choice: follow the model. A picture kept would grow old in silence.
+- **Why:** the owner's choices: follow the model while one draws (2026-12-27), and keep what was drawn over (V402, 2026-12-31): the marks
+  of a sketch lose their sense when the model under them moves on. Its background's eye, shut, shows the model of now.
 - **Its background** (ON5 c, V284): a key in the list of sketches keeps what shows behind the sketch in hand, a drawing, the model or a
-  shared screen, as one sees it through the paper. A shared screen is kept without asking, when one turns from the sketch or the sharing
-  ends, unless the sketch has a background already. The picture lies on the sketch itself, under its marks, on a locked layer of its own
+  shared screen, as one sees it through the paper. The model and a shared screen are kept without asking, when one turns from the sketch
+  or the sharing ends, unless the sketch has a background already. It is one step with the last mark, so undo asks for no press more.
+  The picture is packed for the eye: 76 KB of a window of 1,350 by 810 dots, where one right to the dot takes 1.77 MB. The picture lies on the sketch itself, under its marks, on a locked layer of its own
   (in the system "Behind"); taken again, it takes the place of the one before. The list shows it as a row under the sketch with its own eye
-  and lock; hidden or locked, the sketch takes it along. It is never one of the drawings: there it stayed when its sketch was hidden, which
+  and lock; hidden, locked, renamed or deleted, the sketch takes it along. It is never one of the drawings: there it stayed when its sketch was hidden, which
   the owner met in the first test. It shows while its sketch is in hand and not otherwise (`Scene::sync`): over a drawing, or over another
   sketch, it would hide what one works on. The marks of the sketch still show there.
-- **Rejected:** a picture laid into the sketch by itself; drawing on the canvas of 3D, where no pen,
+- **Rejected:** drawing on the canvas of 3D, where no pen,
   layer or file reaches.
 - **Would reverse:** sketches that should turn with the model, which are drawings on a plane in it.

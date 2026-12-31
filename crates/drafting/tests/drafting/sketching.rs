@@ -344,6 +344,35 @@ fn each_sketch_has_a_background_of_its_own() {
     assert_eq!((stack(&r).as_str(), told(&r).len()), ("Plan 0*, Sketch 1 1", 0));
 }
 
+/// ON11: a sketch is a small project of its own: what is behind it is called as it is, and goes and comes back with it.
+#[test]
+fn a_background_is_renamed_and_deleted_with_its_sketch() {
+    let mut r = ludwig();
+    let mut on = vec![];
+    for (hash, anew) in [('a', ""), ('b', r#","anew":true"#)] {
+        over(&mut r, CAMERA, 1.0, anew);
+        stroke(&mut r, (0.4, 0.4), (0.6, 0.5));
+        on.push(r.pad.active_sheet().clone());
+        let picture = keep(&r, &on[on.len() - 1], hash);
+        r.pad.command(picture).unwrap();
+    }
+    let layers = |r: &Rig| behind(r, &on[0]).2;
+    let named =
+        |sheet: &SheetId, name: &str| format!(r#"{{"do":"rename_sheet","sheet":"{}","name":"{name}"}}"#, sheet.0);
+    r.cmd(&named(&on[0], "Entrance"));
+    assert_eq!(layers(&r), "Behind/Entrance true,Behind/Sketch 2 true");
+    // Another layer has that name: a number tells them apart, and one press takes both names back.
+    r.cmd(r#"{"do":"new_layer","name":"Roof"}"#);
+    r.cmd(&named(&on[1], "Roof"));
+    assert_eq!(layers(&r), "Behind/Entrance true,Behind/Roof 2 true,-/Roof false");
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(layers(&r), "Behind/Entrance true,Behind/Sketch 2 true,-/Roof false");
+    r.cmd(&format!(r#"{{"do":"delete_sheet","sheet":"{}"}}"#, on[0].0));
+    assert_eq!(layers(&r), "Behind/Sketch 2 true,-/Roof false");
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(behind(&r, &on[0]), (1, true, "Behind/Entrance true,Behind/Sketch 2 true,-/Roof false".into()));
+}
+
 /// V284: it is the ground of its sketch: over a drawing, or over another sketch, it would hide what is in hand.
 #[test]
 fn a_background_shows_with_its_sketch_in_hand_alone() {

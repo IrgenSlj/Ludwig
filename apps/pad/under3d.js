@@ -48,6 +48,11 @@ export class Beneath {
     }
   }
 
+  /** Whether the model stands painted under a sketch there, for a picture to be kept of it. */
+  sees(under) {
+    return Boolean(this.places.get(JSON.stringify(under))?.seen);
+  }
+
   /** Whether 3D can paint at once. */
   get stands() {
     return Boolean(this.solids.x && this.solids.gl && !this.solids.stale);

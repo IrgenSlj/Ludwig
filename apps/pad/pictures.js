@@ -8,6 +8,15 @@ const STORE = 'pictures';
 /** What a picture is called in a saved file, before its hash. */
 export const MEDIA = 'media/';
 
+const pack = (canvas, type, q) => new Promise((ok) => canvas.toBlob(ok, type, q));
+/** A canvas as a picture that is right to the dot. */
+export const png = (canvas) => pack(canvas, 'image/png');
+/** The same for the eye, in a twentieth of the bytes or less: the grain of the paper is heavy. A browser that writes no WebP says so by a PNG. */
+export async function small(canvas) {
+  const blob = await pack(canvas, 'image/webp', 0.9);
+  return blob?.type === 'image/webp' ? blob : pack(canvas, 'image/jpeg', 0.9);
+}
+
 let opened = null;
 const open = () =>
   (opened ??= new Promise((ok, no) => {
