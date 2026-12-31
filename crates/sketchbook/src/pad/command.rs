@@ -564,19 +564,7 @@ impl Pad {
                 self.keep_behind(&sheet, Image { hash, w, h }, place)?
             }
             Command::Keep { hash, w, h, at, across, name } => self.keep(Image { hash, w, h }, at, across, name)?,
-            Command::Select { sheet } => {
-                let id = SheetId(sheet);
-                if self.book.sheet(&id).is_none_or(|s| s.head.meta.deleted) {
-                    return Err(PadError::NoSheet(id.0));
-                }
-                self.put_down();
-                self.drops_the_sketch(Some(&id));
-                self.turn_to(id);
-                // Over the model one only sketches: a tool of 2D would find no drawing there.
-                if self.over_the_model() && self.mode != Mode::Sketch {
-                    self.set_mode(Mode::Sketch.id())?;
-                }
-            }
+            Command::Select { sheet } => self.open_sheet(SheetId(sheet))?,
             Command::RenameSheet { sheet, name } => self.rename_sheet(&sheet, name)?,
             Command::SheetState { sheet, hidden, locked, opacity } => {
                 self.sheet_state(&sheet, hidden, locked, opacity)?
@@ -603,6 +591,21 @@ impl Pad {
             | Command::Ai { .. }
             | Command::Answer { .. }
             | Command::TouchPrint { .. }) => self.exec_drawing(drawing)?,
+        }
+        Ok(())
+    }
+
+    /// Opens a sheet there is.
+    fn open_sheet(&mut self, id: SheetId) -> Result<(), PadError> {
+        if self.book.sheet(&id).is_none_or(|s| s.head.meta.deleted) {
+            return Err(PadError::NoSheet(id.0));
+        }
+        self.put_down();
+        self.drops_the_sketch(Some(&id));
+        self.turn_to(id);
+        // Over the model one only sketches: a tool of 2D would find no drawing there.
+        if self.over_the_model() && self.mode != Mode::Sketch {
+            self.set_mode(Mode::Sketch.id())?;
         }
         Ok(())
     }

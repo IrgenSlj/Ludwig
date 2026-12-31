@@ -83,6 +83,7 @@ mod steps;
 mod summary;
 mod tune;
 mod values;
+mod weight;
 mod zoom;
 mod zooming;
 
@@ -353,6 +354,7 @@ pub struct Pad {
 }
 
 impl Pad {
+    #[expect(clippy::too_many_lines, reason = "one line for each field of the session")]
     pub fn new(config: Config) -> Self {
         let seed = config.seed.max(1);
         let mode = if config.catalogue.hosted() { Mode::Design } else { Mode::Sketch };

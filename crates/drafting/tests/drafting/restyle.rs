@@ -176,3 +176,15 @@ fn a_hatch_is_left_without_a_colour_by_call_and_a_line_is_not() {
     let why = call(&mut r, "layer", r#"{"layer":"Walls","colour":"none"}"#).unwrap_err();
     assert!(why.contains("only a hatch can be without a colour"), "{why}");
 }
+
+#[test]
+fn a_person_is_told_of_a_hatch_made_wider_and_of_another_text() {
+    let (mut r, _) = rig();
+    made(&mut r, "rectangle", r#"{"corners":[[0,1000],[200,1200]]}"#);
+    let hatch = made(&mut r, "hatch", r#"{"at":[100,1100],"material":"LW-TIMBER"}"#);
+    let label = made(&mut r, "text", r#"{"text":"Hall","middle":[100,1500],"height":100}"#);
+    let said = call(&mut r, "scale", &format!(r#"{{"items":["{hatch}"],"base":[0,0],"factor":[2,1]}}"#)).unwrap();
+    assert_eq!(said, "scale on sheet: changes 1 item; no checks.");
+    let said = call(&mut r, "text", &format!(r#"{{"item":"{label}","text":"Living room"}}"#)).unwrap();
+    assert_eq!(said, "text on sheet: gives 1 item another text; no checks.");
+}

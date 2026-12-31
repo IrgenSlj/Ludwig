@@ -1,5 +1,8 @@
 //! A proposal in one line, for the person who approves it: what it makes, changes and removes, and its checks.
 
+mod edits;
+mod solids;
+
 use super::Proposal;
 use super::call::length;
 use super::checks::failure;
@@ -7,9 +10,7 @@ use ludwig_book::card::joined;
 use ludwig_book::edit::Edit;
 use ludwig_book::inspect::Shape;
 use ludwig_book::json;
-use ludwig_book::list;
-use ludwig_book::loft::Top;
-use ludwig_book::model::{Body, Definition, How, PartId, Place, SheetId, WHOLE_TURN};
+use ludwig_book::model::{Body, Definition, PartId, Place, SheetId};
 use ludwig_book::placed::holds_outlines;
 
 /// Up to how many lengths the line spells out: more are no reading.
@@ -34,6 +35,37 @@ impl Proposal {
 
     /// `line on sheet-1: makes 1 item (length 50); 1 check passed.`
     pub fn summary(&self, row: &str, sheet: &str) -> String {
+        let mut effects = self.items();
+        effects.extend(self.drawings());
+        // New marks lie on the sheets there were, or else on a figure made with them.
+        if let (Some(first), Some(layer)) = (effects.first_mut(), &self.layer) {
+            first.push_str(&format!(" on the layer {layer}"));
+        }
+        effects.extend(solids::made(&self.parts().map(|(_, part)| part).collect::<Vec<&Definition>>()));
+        effects.extend(self.page());
+        effects.extend(self.told());
+        effects.extend(self.counted());
+        effects.extend(self.reached());
+        if self.back {
+            effects.insert(0, "takes back the last change".into());
+        }
+        let nothing = effects.is_empty() && self.notes.is_empty();
+        debug_assert!(!nothing || self.edits.is_empty(), "nobody is told of {:?}", self.edits);
+        if nothing {
+            effects.push("changes nothing".into());
+        }
+        let unresolved = |body: &Body| matches!(body, Body::Dimension(d) if d.unresolved);
+        let unresolved = self.changed.iter().filter(|c| unresolved(&c.body)).count();
+        if unresolved > 0 {
+            effects.push(format!("leaves {} unresolved", count(unresolved, "dimension")));
+        }
+        let effects = Some(joined(&effects, ", ")).filter(|all| !all.is_empty());
+        let all: Vec<String> = effects.into_iter().chain(self.notes.iter().cloned()).chain([self.checked()]).collect();
+        format!("{row} on {sheet}: {}.", joined(&all, "; "))
+    }
+
+    /// The items on the sheets there are: how many it makes, changes and removes, and the lengths of a few new ones.
+    fn items(&self) -> Vec<String> {
         let made: Vec<_> = self.made().map(|(id, _)| id).collect();
         let changed = self.changed.iter().filter(|c| !made.contains(&&c.id)).count();
         let mut effects: Vec<_> = [("makes", made.len()), ("changes", changed), ("removes", self.removed().count())]
@@ -48,182 +80,77 @@ impl Proposal {
             let size = self.size().map(|size| format!("; {size}")).unwrap_or_default();
             makes.push_str(&format!(" ({noun} {}{size})", joined(&shown, ", ")));
         }
-        let on = self.layer.as_ref().map(|l| format!(" on the layer {l}")).unwrap_or_default();
-        // A sheet that only holds what solids are made from is no drawing, so nothing is said of it.
+        effects
+    }
+
+    /// The drawings it makes, by name. A sheet that only holds what solids are made from is none, so nothing is said of it.
+    fn drawings(&self) -> impl Iterator<Item = String> {
         let hidden = |of: &SheetId| {
             self.edits
                 .iter()
                 .any(|e| matches!(e, Edit::AddSheet { id, anchor, .. } if id == of && holds_outlines(anchor)))
         };
-        effects.extend(self.figures().filter(|(id, _)| !hidden(id)).map(|(id, name)| match self.items_on(id) {
+        self.figures().filter(move |(id, _)| !hidden(id)).map(|(id, name)| match self.items_on(id) {
             0 => format!("makes the drawing {name}"),
             n => format!("makes the drawing {name} with {}", count(n, "item")),
-        }));
-        // New marks lie on the sheets there were, or else on a figure made with them.
-        if let Some(first) = effects.first_mut() {
-            first.push_str(&on);
-        }
-        let made: Vec<&Definition> = self.parts().map(|(_, part)| part).collect();
-        // Many bars of one profile are told in one breath.
-        for group in made.chunk_by(|a, b| (&a.of, &a.outline, &a.holes) == (&b.of, &b.outline, &b.holes)) {
-            if let [first, _, _, .., last] = group {
-                let places = count(group.iter().map(|part| part.places.len()).sum(), "place");
-                let called = if first.name == last.name {
-                    first.name.clone()
-                } else {
-                    format!("{} to {}", first.name, last.name)
-                };
-                effects.push(format!("makes {} solids, {called}, in {places}", group.len()));
-                continue;
-            }
-            for part in group {
-                let holes = if part.holes.is_empty() {
-                    String::new()
-                } else {
-                    format!(" with {}", count(part.holes.len(), "hole"))
-                };
-                let how = match &part.how {
-                    How::Depth(depth) => format!("{} mm deep", short(*depth)),
-                    How::Turn(turn) if turn.rise == 0.0 => {
-                        format!("turned {} degrees about a line", short(turn.degrees))
-                    }
-                    How::Turn(turn) => {
-                        let (degrees, rise) = (short(turn.degrees), short(turn.rise));
-                        format!("turned {degrees} degrees about a line and {rise} mm along it")
-                    }
-                    How::Along(along) if along.climb != 0.0 => {
-                        format!("carried along a path and {} mm up on the way", short(along.climb))
-                    }
-                    How::Along(_) => "carried along a path".into(),
-                    How::Pipe(pipe) => match pipe.coiled() {
-                        Some([radius, degrees, climb]) => {
-                            let (turns, radius) = (short(degrees.abs() / WHOLE_TURN), short(radius));
-                            format!("wound {turns} times round at a radius of {radius} mm, {} mm up", short(climb))
-                        }
-                        None => format!("along a way in space of {}", count(pipe.legs.len(), "leg")),
-                    },
-                    How::Loft(loft) => {
-                        let to = match loft.top {
-                            Top::Path { .. } => "to another outline".into(),
-                            Top::Point(_) => "to a point".into(),
-                            Top::Lean(by) => format!("its sides leaning {} degrees", short(by)),
-                        };
-                        format!("{} mm up {to}", short(loft.height))
-                    }
-                    How::Roof(roof) => match roof.sides.len() {
-                        0 => format!("a roof with every side at {} degrees", short(roof.slope)),
-                        n => format!("a roof at {} degrees, {} otherwise", short(roof.slope), count(n, "side")),
-                    },
-                };
-                let places = count(part.places.len(), "place");
-                effects.push(format!("makes a solid, {}, {how}{holes}, in {places}", part.name));
-            }
-        }
-        if let Some(paper) = &self.paper {
-            let size = paper.rect.map_or_else(
-                || "endless paper".to_owned(),
-                |r| {
-                    let size = r.max - r.min;
-                    format!("{} × {} mm", short(size.x), short(size.y))
-                },
-            );
-            let scale = paper
-                .anchor
-                .world_per_unit()
-                .map_or_else(|| " without a model scale".into(), |n| format!(" at 1:{}", number(n)));
-            effects.push(format!("sets {size}{scale}"));
-        }
-        let layers: Vec<&str> = self
-            .edits
-            .iter()
+        })
+    }
+
+    /// The paper and the scale it sets.
+    fn page(&self) -> Option<String> {
+        let paper = self.paper.as_ref()?;
+        let size = paper.rect.map_or_else(
+            || "endless paper".to_owned(),
+            |r| {
+                let size = r.max - r.min;
+                format!("{} × {} mm", short(size.x), short(size.y))
+            },
+        );
+        let scale = paper
+            .anchor
+            .world_per_unit()
+            .map_or_else(|| " without a model scale".into(), |n| format!(" at 1:{}", number(n)));
+        Some(format!("sets {size}{scale}"))
+    }
+
+    /// The layers it makes, then what else each edit does, in order; the same words are said once, as of a drawing and the
+    /// tracing paper over it.
+    fn told(&self) -> Vec<String> {
+        let layers: Vec<&str> = (self.edits.iter())
             .filter_map(|e| if let Edit::AddLayer { def, .. } = e { Some(&*def.name) } else { None })
             .collect();
-        match &layers[..] {
-            [] => {}
-            [one] => effects.push(format!("makes the layer {one}")),
-            all => effects.push(format!("makes {}: {}", count(all.len(), "layer"), joined(all, ", "))),
-        }
-        for edit in &self.edits {
-            match edit {
-                Edit::RenameSheet { name, .. } => effects.push(format!("names the sheet {name}")),
-                // The tracing paper over a drawing goes with it.
-                Edit::PlaceSheet { .. } => {
-                    let said = "puts the drawing on another plane";
-                    if !effects.iter().any(|e| e == said) {
-                        effects.push(said.into());
-                    }
-                }
-                Edit::SetShows { beyond, hidden, .. } => effects.push(match (beyond, hidden) {
-                    (true, true) => "shows what lies beyond the cut, and shows hidden lines".into(),
-                    (true, false) => "shows what lies beyond the cut, without hidden lines".into(),
-                    (false, _) => "shows the cut alone".into(),
-                }),
-                Edit::TitleSheet { title: Some(_), .. } => effects.push("sets the title block".into()),
-                Edit::TitleSheet { title: None, .. } => effects.push("takes off the title block".into()),
-                Edit::SetLayer { def, .. } if !layers.contains(&&*def.name) => {
-                    effects.push(format!("changes the layer {}", def.name))
-                }
-                Edit::DeleteLayer { .. } => effects.push("removes a layer".into()),
-                Edit::LeaveOut { .. } => effects.push("changes what a view leaves out".into()),
-                Edit::AddPrint { def, .. } => effects.push(format!("makes the print look {}", def.name)),
-                Edit::SetPrint { def, .. } => effects.push(format!("changes the print look {}", def.name)),
-                Edit::DeletePrint { .. } => effects.push("removes a print look".into()),
-                Edit::AddEye { def, .. } => {
-                    let kind = if def.walk.is_some() { "walk" } else { "view" };
-                    effects.push(format!("keeps the {kind} {}", def.name));
-                }
-                Edit::SetEye { def, .. } => effects.push(format!("changes the kept view {}", def.name)),
-                Edit::DeleteEye { .. } => effects.push("removes a kept view".into()),
-                Edit::MoveEye { .. } => effects.push("sorts the kept views".into()),
-                Edit::AddType { def, .. } => effects.push(format!("keeps the part type {}", def.name)),
-                Edit::SetType { def, .. } => effects.push(format!("changes {} for the next part", def.name)),
-                Edit::AddMaterial { def, .. } => effects.push(format!("makes the material {}", def.name)),
-                Edit::SetMaterial { def, .. } => {
-                    effects.push(format!("changes the material {} and all that is of it", def.name));
-                }
-                Edit::DeleteMaterial { .. } => effects.push("removes a material".into()),
-                Edit::AddLevel { def, .. } => effects.push(format!("names the level {}", def.name)),
-                Edit::SetLevel { def, .. } => effects.push(format!("changes the level {}", def.name)),
-                Edit::DeleteLevel { .. } => effects.push("removes a level".into()),
-                Edit::AddGrid { def, .. } | Edit::SetGrid { def, .. } => {
-                    effects.push(format!("the grid has {} lines across and {} up", def.across.len(), def.up.len()));
-                }
-                Edit::DeleteGrid { .. } => effects.push("removes the grid".into()),
-                Edit::PrintIn { print: Some(_), .. } => effects.push("prints the sheet in that look".into()),
-                Edit::PrintIn { print: None, .. } => effects.push("prints the sheet as drawn".into()),
-                Edit::LegendSheet { legend: true, .. } => effects.push("stands a legend on the sheet".into()),
-                Edit::LegendSheet { legend: false, .. } => effects.push("takes off the legend".into()),
-                Edit::ListParts { of, at, .. } => {
-                    let what = list::kind(of).to_ascii_lowercase();
-                    effects.push(match at {
-                        Some(_) => format!("lists the {what} on the sheet"),
-                        None => format!("takes the list of {what} off the sheet"),
-                    });
-                }
-                Edit::SetFamily { .. } => effects.push("changes the named values or types of the block".into()),
-                Edit::FitView { .. } => effects.push("gives a copy another type or other values".into()),
-                Edit::Resize { .. } => effects.push("shows a drawing at another size or mirrored".into()),
-                Edit::ShowWithin { .. } => effects.push("changes which part of its drawing a view shows".into()),
-                Edit::TitleView { titled: true, .. } => effects.push("writes a view's name and scale under it".into()),
-                Edit::TitleView { titled: false, .. } => effects.push("takes the title off a view".into()),
-                _ => {}
+        let mut out = match &layers[..] {
+            [] => Vec::new(),
+            [one] => vec![format!("makes the layer {one}")],
+            all => vec![format!("makes {}: {}", count(all.len(), "layer"), joined(all, ", "))],
+        };
+        for said in self.edits.iter().filter_map(|e| edits::said(e, &layers)) {
+            if !out.contains(&said) {
+                out.push(said);
             }
         }
+        out
+    }
+
+    /// What is told by its number: solids that go, and items that lie or look otherwise.
+    fn counted(&self) -> Vec<String> {
         let of = |is: fn(&Edit) -> bool| self.edits.iter().filter(|e| is(e)).count();
+        let mut out = Vec::new();
         match of(|e| matches!(e, Edit::DeletePart { .. })) {
             0 => {}
-            1 => effects.push("removes a solid".into()),
-            n => effects.push(format!("removes {n} solids")),
+            1 => out.push("removes a solid".into()),
+            n => out.push(format!("removes {n} solids")),
         }
         for (n, does, how) in [
             (of(|e| matches!(e, Edit::Lay { .. })), "puts", "on another layer"),
             (of(|e| matches!(e, Edit::Restyle { .. })), "gives", "another look"),
             (of(|e| matches!(e, Edit::Refill { .. })), "gives", "another hatch"),
+            (of(|e| matches!(e, Edit::Retext { .. })), "gives", "another text"),
             (of(|e| matches!(e, Edit::Raise { .. })), "lays", "on top"),
             (of(|e| matches!(e, Edit::Lower { .. })), "lays", "at the bottom"),
         ] {
             if n > 0 {
-                effects.push(format!("{does} {} {how}", count(n, "item")));
+                out.push(format!("{does} {} {how}", count(n, "item")));
             }
         }
         // What a cut or a copy leaves in a group is no news.
@@ -232,44 +159,39 @@ impl Proposal {
             .collect();
         if let Some(&on) = tied.first().filter(|_| tied.len() == self.edits.len()) {
             let items = count(tied.len(), "item");
-            effects.push(if on { format!("ties {items} in a group") } else { format!("takes {items} out of a group") });
+            out.push(if on { format!("ties {items} in a group") } else { format!("takes {items} out of a group") });
         }
-        let reach = &self.reach;
+        out
+    }
+
+    /// The edges it moves, and the solids and the other sheets that follow.
+    fn reached(&self) -> Vec<String> {
+        let (reach, mut out) = (&self.reach, Vec::new());
         if !reach.edges.is_empty() {
-            effects.push(format!("moves {}", count(reach.edges.len(), "edge")));
+            out.push(format!("moves {}", count(reach.edges.len(), "edge")));
         }
         // One that goes is told as removed, not as changed.
         let goes = |id: &PartId| self.edits.iter().any(|e| matches!(e, Edit::DeletePart { id: gone } if gone == id));
         let changed: Vec<_> = reach.parts.iter().filter(|p| !goes(&p.id)).collect();
-        if let [_, _, _, ..] = changed[..] {
-            effects.push(format!("changes {} solids", changed.len()));
-        } else {
-            for part in changed {
-                effects.push(format!("changes the solid {} in {}", part.name, count(part.places, "place")));
-            }
+        match changed[..] {
+            [_, _, _, ..] => out.push(format!("changes {} solids", changed.len())),
+            _ => out.extend(
+                changed.iter().map(|p| format!("changes the solid {} in {}", p.name, count(p.places, "place"))),
+            ),
         }
         if !reach.sheets.is_empty() {
-            effects.push(format!("shows on {}", count(reach.sheets.len(), "other sheet")));
+            out.push(format!("shows on {}", count(reach.sheets.len(), "other sheet")));
         }
-        if self.back {
-            effects.insert(0, "takes back the last change".into());
-        }
-        if effects.is_empty() {
-            effects.push("changes nothing".into());
-        }
-        let unresolved = |body: &Body| matches!(body, Body::Dimension(d) if d.unresolved);
-        let unresolved = self.changed.iter().filter(|c| unresolved(&c.body)).count();
-        if unresolved > 0 {
-            effects.push(format!("leaves {} unresolved", count(unresolved, "dimension")));
-        }
+        out
+    }
+
+    fn checked(&self) -> String {
         let failed: Vec<_> = self.verdicts.iter().filter(|v| !v.ok()).map(failure).collect();
-        let checks = match (self.verdicts.len(), failed.len()) {
+        match (self.verdicts.len(), failed.len()) {
             (0, _) => "no checks".to_owned(),
             (n, 0) => format!("{} passed", count(n, "check")),
             (n, f) => format!("{f} of {} failed: {}", count(n, "check"), joined(&failed, "; ")),
-        };
-        let notes: String = self.notes.iter().map(|note| format!("{note}; ")).collect();
-        format!("{row} on {sheet}: {}; {notes}{checks}.", joined(&effects, ", "))
+        }
     }
 }
 

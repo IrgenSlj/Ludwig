@@ -171,6 +171,7 @@ names!(Verb {
 });
 
 impl FromJson for Command {
+    #[expect(clippy::too_many_lines, reason = "one table: each verb with its fields")]
     fn read(v: &Value) -> Result<Command, Error> {
         let f = Fields::of(v)?;
         Ok(match f.req("do")? {

@@ -29,6 +29,7 @@ fn a_sheet_is_hidden_locked_and_moved_by_call() {
     r.cmd(r#"{"do":"select","sheet":"sill"}"#);
     let (said, deletes) = call(&mut r, r#"{"hidden":true,"locked":true}"#).unwrap();
     assert!(said.contains("hides the sheet") && said.contains("locks the sheet") && !deletes, "{said}");
+    assert!(!said.contains("changes nothing"), "{said}");
     assert!(head(&r, "sill").hidden && head(&r, "sill").locked);
     call(&mut r, r#"{"locked":false}"#).unwrap();
     assert!(head(&r, "sill").hidden && !head(&r, "sill").locked, "what is left out stays");

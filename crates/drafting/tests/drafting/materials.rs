@@ -110,7 +110,11 @@ fn a_material_is_made_changed_and_removed_by_its_row() {
         assert!(said.contains(why), "{args}: {said}");
     }
     call(&mut r, "describe", r#"{"parts":["Post"],"material":null}"#);
-    call(&mut r, "material", r#"{"material":"Old larch","remove":true}"#);
+    let said = propose(&mut r, "material", r#"{"material":"Old larch","remove":true}"#).unwrap();
+    let asked = r.pad.proposal().unwrap();
+    assert!(asked.deletes() && said.contains("removes a material"), "a person says yes to it first: {said}");
+    let id = asked.id.clone();
+    r.pad.commit_proposal(r.pad.revision(), &id).unwrap();
     assert_eq!((of(&r, "Post"), r.pad.book().live_materials().count()), (None, 0));
 }
 

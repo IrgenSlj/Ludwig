@@ -15,6 +15,7 @@ use super::agent::Stand;
 use super::checks::{Check, Outcome, Verdict};
 use super::layers::closed;
 use super::steps::Steps;
+use super::weight::{deletes, drafts_on};
 use super::{Effects, Look, Pad, PadError};
 use crate::taps::Pointer;
 use crate::tool::Cx;
@@ -259,26 +260,6 @@ impl Ran {
     }
 }
 
-/// Whether one row's edits take something out ([`Proposal::deletes`]).
-fn deletes(edits: &[Edit]) -> bool {
-    let gives_way = |on: &SheetId| {
-        let makes = |e: &Edit| matches!(e, Edit::Add { sheet, .. } | Edit::RebuildPath { sheet, .. } if sheet == on);
-        edits.iter().any(makes)
-    };
-    edits.iter().any(|e| match e {
-        Edit::Delete { sheet, .. } => !gives_way(sheet),
-        Edit::DeletePart { .. }
-        | Edit::DeleteSheet { .. }
-        | Edit::KeepOutlines { .. }
-        | Edit::DeleteLayer { .. }
-        | Edit::DeletePrint { .. }
-        | Edit::DeleteEye { .. }
-        | Edit::DeleteLevel { .. }
-        | Edit::DeleteGrid { .. } => true,
-        _ => false,
-    })
-}
-
 /// A path's exact length: the sum of its curves'.
 pub(super) fn length(body: &Body) -> Option<f64> {
     match body {
@@ -474,8 +455,11 @@ impl Pad {
     fn changed_by(&self, edits: &[Edit], copy: &Book) -> Vec<ProposedChange> {
         let mut changed = Vec::new();
         for edit in edits {
-            let (Edit::Reshape { sheet, id, .. } | Edit::RebuildPath { sheet, id, .. } | Edit::Place { sheet, id, .. }) =
-                edit
+            let (Edit::Reshape { sheet, id, .. }
+            | Edit::RebuildPath { sheet, id, .. }
+            | Edit::Recut { sheet, id, .. }
+            | Edit::Place { sheet, id, .. }
+            | Edit::TurnOver { sheet, id, .. }) = edit
             else {
                 continue;
             };
@@ -694,68 +678,6 @@ fn back_to_a_grid(edit: &Edit, edits: &[Edit], book: &Book) -> bool {
     let of = |group: &GroupId| book.grids.iter().any(|g| g.meta.deleted && g.meta.id == group.0);
     let item = book.sheet(sheet).and_then(|s| s.item(id));
     item.and_then(|i| i.tied.as_ref()).is_some_and(of) && edits.iter().any(|e| matches!(e, Edit::AddGrid { .. }))
-}
-
-/// Whether an edit makes, moves or restyles marks on `sheet`, sets that sheet up, or makes a new part of it, a new
-/// figure, a layer, a print look or a kept view. Every edit is named, so the compiler asks about a new one.
-fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
-    match edit {
-        Edit::Add { sheet, .. }
-        | Edit::Place { sheet, .. }
-        | Edit::Delete { sheet, .. }
-        | Edit::MoveSheet { sheet, .. }
-        | Edit::DeleteSheet { sheet }
-        | Edit::KeepOutlines { sheet }
-        | Edit::SheetState { sheet, .. }
-        | Edit::Reshape { sheet, .. }
-        | Edit::RebuildPath { sheet, .. }
-        | Edit::Restyle { sheet, .. }
-        | Edit::Refill { sheet, .. }
-        | Edit::Recut { sheet, .. }
-        | Edit::Retext { sheet, .. }
-        | Edit::Above { sheet, .. }
-        | Edit::Raise { sheet, .. }
-        | Edit::Lower { sheet, .. }
-        | Edit::StyleSheet { sheet, .. }
-        | Edit::ScaleSheet { sheet, .. }
-        | Edit::SetShows { sheet, .. }
-        | Edit::StandView { sheet, .. }
-        | Edit::RenameSheet { sheet, .. }
-        | Edit::TitleSheet { sheet, .. }
-        | Edit::Lay { sheet, .. }
-        | Edit::Tie { sheet, .. }
-        | Edit::LeaveOut { sheet, .. }
-        | Edit::ShowWithin { sheet, .. }
-        | Edit::TitleView { sheet, .. }
-        | Edit::Resize { sheet, .. }
-        | Edit::TurnOver { sheet, .. }
-        | Edit::LegendSheet { sheet, .. }
-        | Edit::ListParts { sheet, .. }
-        | Edit::SetFamily { sheet, .. }
-        | Edit::FitView { sheet, .. }
-        | Edit::PrintIn { sheet, .. } => sheet == on,
-        // A new part leaves every sheet as it is, and so does a new figure or page.
-        Edit::AddPart { def, .. } => def.of == *on,
-        // A part made with others may be of another figure than they are.
-        Edit::SetPart { .. } | Edit::DeletePart { .. } => true,
-        Edit::AddSheet { .. } | Edit::AddView { .. } => true,
-        // The layers and the print looks are the project's: what their look reaches is told ([`Reach`]).
-        Edit::AddLayer { .. } | Edit::SetLayer { .. } | Edit::DeleteLayer { .. } => true,
-        Edit::AddPrint { .. } | Edit::SetPrint { .. } | Edit::DeletePrint { .. } => true,
-        // So are the kept views, which no sheet shows.
-        Edit::AddEye { .. } | Edit::SetEye { .. } | Edit::DeleteEye { .. } | Edit::MoveEye { .. } => true,
-        Edit::AddType { .. } | Edit::SetType { .. } => true,
-        // And the materials, which the hatch of a cut goes by.
-        Edit::AddMaterial { .. } | Edit::SetMaterial { .. } | Edit::DeleteMaterial { .. } => true,
-        // And the levels, which the parts stand on.
-        Edit::AddLevel { .. } | Edit::SetLevel { .. } | Edit::DeleteLevel { .. } => true,
-        // And the grid, which every plan shows.
-        Edit::AddGrid { .. } | Edit::SetGrid { .. } | Edit::DeleteGrid { .. } => true,
-        // A drawing goes to another plane with the tracing paper over it.
-        Edit::PlaceSheet { .. } => true,
-        // How a sheet is framed on the screen, and whether it is paper or a trace, is the person's.
-        Edit::SetHome { .. } | Edit::TurnSheet { .. } => false,
-    }
 }
 
 /// A program's call as it sends it: the row, its arguments, the checks, and the layer its new marks go on, by name.
