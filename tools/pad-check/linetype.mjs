@@ -30,6 +30,7 @@ try {
       was = now;
       return rests;
     }, `${css} can be tapped`, css);
+    if (!at) throw new Error(`${css} cannot be tapped: it is not there, or something lies over it`);
     taps += 1;
     await tab.tap(...at);
   };
@@ -45,8 +46,7 @@ try {
   await tap('#line-type .pieces button:nth-child(1)');
   await tap('#line-type .pieces button:nth-child(1)');
   await until(tab, () => document.querySelector('#line-type .pieces button')?.className, (c) => c === 'line', 'three taps go round: dot, gap, line');
-  const at = await on(tab, spot, '#line-type .slider:last-of-type input');
-  check(at, 'a slider says how strong the piece is');
+  const at = await until(tab, spot, Boolean, 'a slider says how strong the piece is', '#line-type .slider:last-of-type input');
   taps += 1;
   await tab.tap(at[0] - 30, at[1]);
   if (process.env.LINETYPE) writeFileSync(process.env.LINETYPE, Buffer.from(await tab.shot(), 'base64'));
@@ -64,6 +64,7 @@ try {
   const piece = await until(tab, spot, Boolean, 'the strip opens with it', '#line-type .pieces button:nth-child(1)');
   await tab.touch('touchStart', piece);
   for (let i = 1; i <= 5; i++) await tab.touch('touchMove', [piece[0] + 8 * i, piece[1]]);
+  await wait(200); // it rests where it is right: one that leaves in full swing takes the next tap along on Linux (2026-12-31)
   await tab.touch('touchEnd');
   await wait(100);
   await tap('#line-type .actions .inked');
