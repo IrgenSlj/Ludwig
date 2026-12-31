@@ -4,12 +4,10 @@
 //! within the circle through a triangle's three, in the flat as on the ball. The halves are taken in the flat too, where a
 //! straight line between two corners never leaves the triangles beside it.
 
+use super::net::Net;
 use super::{Facets, Rings};
 use crate::draft::Turned;
 use ludwig_math::vec::{Dir3, Point2, Point3, Vec3};
-
-/// No triangle on that side.
-const NONE: usize = usize::MAX;
 
 /// A face with so many triangles is drawn as it is: `eased` keeps a body far below.
 const MANY: usize = 4 * super::MOST;
@@ -19,9 +17,7 @@ struct Flat {
     points: Vec<Point2>,
     /// The same on the ball of radius one.
     round: Vec<Vec3>,
-    triangles: Vec<[usize; 3]>,
-    /// Of each triangle, the one across each of its sides; none along the outline.
-    beside: Vec<[usize; 3]>,
+    net: Net,
     /// Seen from where the flat lies as drawn: along, up it, and out of the ball.
     axes: [Vec3; 3],
     /// 1 where the flat is seen from outside the ball, -1 from inside.
@@ -35,80 +31,25 @@ impl Flat {
         (x * (2.0 * p.x) + y * (2.0 * p.y) + up * (1.0 - far)) * (1.0 / (1.0 + far))
     }
 
-    /// Finds the triangle across each side anew.
-    fn join(&mut self) {
-        self.beside = vec![[NONE; 3]; self.triangles.len()];
-        // Of each corner, the sides that end there and at a later one, as a chain through `after`.
-        let (mut last, mut after) = (vec![NONE; self.points.len()], vec![NONE; 3 * self.triangles.len()]);
-        for i in 0..self.triangles.len() {
-            for k in 0..3 {
-                let ends = |side: usize| {
-                    let t = self.triangles[side / 3];
-                    let (a, b) = (t[side % 3], t[(side % 3 + 1) % 3]);
-                    (a.min(b), a.max(b))
-                };
-                let (low, high) = ends(3 * i + k);
-                let mut side = last[low];
-                while side != NONE && ends(side).1 != high {
-                    side = after[side];
-                }
-                if side == NONE {
-                    (after[3 * i + k], last[low]) = (last[low], 3 * i + k);
-                } else {
-                    (self.beside[i][k], self.beside[side / 3][side % 3]) = (side / 3, i);
-                }
-            }
-        }
-    }
-
-    /// From a side of a triangle, its three sides' corners and what lies across them.
-    fn from(&self, i: usize, k: usize) -> ([usize; 3], [usize; 3]) {
-        let turned = |all: &[usize; 3]| [all[k], all[(k + 1) % 3], all[(k + 2) % 3]];
-        (turned(&self.triangles[i]), turned(&self.beside[i]))
-    }
-
-    /// The triangle across a side, and which side of that one it is.
-    fn across(&self, i: usize, k: usize) -> Option<(usize, usize)> {
-        let j = self.beside[i][k];
-        Some((j, self.beside.get(j)?.iter().position(|n| *n == i)?))
-    }
-
-    /// Tells a triangle that another one than before lies across one of its sides.
-    fn told(&mut self, of: usize, was: usize, now: usize) {
-        if let Some(side) = self.beside.get_mut(of).and_then(|b| b.iter_mut().find(|n| **n == was)) {
-            *side = now;
-        }
-    }
-
     /// Changes sides between two triangles, of these and those that come to lie beside them, until no corner beyond one lies in the
     /// circle through a triangle's three.
-    fn fuller(&mut self, mut open: Vec<(usize, usize)>) {
-        // Each change makes the triangles fuller, so they end; as many as this no face needs.
-        for _ in 0..200 * self.triangles.len() {
-            let Some((i, k)) = open.pop() else { return };
-            let Some((j, m)) = self.across(i, k) else { continue };
-            let (([a, b, c], [_, bc, ca]), ([.., d], [_, ad, db])) = (self.from(i, k), self.from(j, m));
+    fn fuller(&mut self, open: Vec<(usize, usize)>) {
+        let Flat { points, round, net, out, .. } = self;
+        net.change(open, |[a, b, c, d]| {
             // On the ball that corner lies beyond the triangle's plane.
-            let at = |i: usize| self.round[i];
-            let n = (at(b) - at(a)).cross(at(c) - at(a)) * self.out;
+            let at = |i: usize| round[i];
+            let n = (at(b) - at(a)).cross(at(c) - at(a)) * *out;
             let left = |t: [usize; 3]| {
-                let [a, b, c] = t.map(|i| self.points[i]);
+                let [a, b, c] = t.map(|i| points[i]);
                 (b - a).cross(c - a) > 0.0
             };
-            if (at(d) - at(a)).dot(n) <= 1e-12 * n.length() || !left([a, d, c]) || !left([d, b, c]) {
-                continue;
-            }
-            (self.triangles[i], self.triangles[j]) = ([a, d, c], [d, b, c]);
-            (self.beside[i], self.beside[j]) = ([ad, j, ca], [db, bc, i]);
-            self.told(ad, j, i);
-            self.told(bc, i, j);
-            open.extend([(i, 0), (i, 2), (j, 0), (j, 1)]);
-        }
+            (at(d) - at(a)).dot(n) > 1e-12 * n.length() && left([a, d, c]) && left([d, b, c])
+        });
     }
 
     /// A triangle's longest side and how long that is; of two as long always the same.
     fn longest(&self, i: usize) -> (usize, (f64, usize, usize)) {
-        let t = self.triangles[i];
+        let t = self.net.triangles[i];
         let long = |k: usize| {
             let (a, b) = (t[k], t[(k + 1) % 3]);
             ((self.round[a] - self.round[b]).length_squared(), a.min(b), a.max(b))
@@ -121,18 +62,18 @@ impl Flat {
 
     /// Halves the side between two triangles.
     fn halve(&mut self, (i, k): (usize, usize), (j, m): (usize, usize)) {
-        let (([a, b, c], [_, bc, ca]), ([.., d], [_, ad, db])) = (self.from(i, k), self.from(j, m));
-        let (p, u, v) = (self.points.len(), self.triangles.len(), self.triangles.len() + 1);
+        let (([a, b, c], [_, bc, ca]), ([.., d], [_, ad, db])) = (self.net.from(i, k), self.net.from(j, m));
+        let (p, u, v) = (self.points.len(), self.net.triangles.len(), self.net.triangles.len() + 1);
         // In the flat it stays within the two, wherever the outline runs.
         let middle = self.points[a].midpoint(self.points[b]);
         self.round.push(self.over(middle));
         self.points.push(middle);
-        (self.triangles[i], self.triangles[j]) = ([a, p, c], [b, p, d]);
-        self.triangles.extend([[p, b, c], [p, a, d]]);
-        (self.beside[i], self.beside[j]) = ([v, u, ca], [u, v, db]);
-        self.beside.extend([[j, bc, i], [i, ad, j]]);
-        self.told(bc, i, u);
-        self.told(ad, j, v);
+        (self.net.triangles[i], self.net.triangles[j]) = ([a, p, c], [b, p, d]);
+        self.net.triangles.extend([[p, b, c], [p, a, d]]);
+        (self.net.beside[i], self.net.beside[j]) = ([v, u, ca], [u, v, db]);
+        self.net.beside.extend([[j, bc, i], [i, ad, j]]);
+        self.net.told(bc, i, u);
+        self.net.told(ad, j, v);
         self.fuller(vec![(i, 2), (u, 1), (j, 2), (v, 1)]);
     }
 
@@ -142,10 +83,10 @@ impl Flat {
         let mut i = 0;
         // A change may leave a triangle that was done with a long side again.
         let mut again = false;
-        while i < self.triangles.len() {
+        while i < self.net.triangles.len() {
             let (mut at, mut side) = (i, self.longest(i));
-            while side.1.0 > most * most && self.triangles.len() < MANY {
-                let Some((j, m)) = self.across(at, side.0) else { break };
+            while side.1.0 > most * most && self.net.triangles.len() < MANY {
+                let Some((j, m)) = self.net.across(at, side.0) else { break };
                 let next = self.longest(j);
                 if next.0 == m {
                     self.halve((at, side.0), (j, m));
@@ -156,7 +97,7 @@ impl Flat {
                 }
             }
             i += 1;
-            if i == self.triangles.len() && again {
+            if i == self.net.triangles.len() && again {
                 (i, again) = (0, false);
             }
         }
@@ -192,18 +133,21 @@ pub(super) fn trimmed(t: &Turned, loops: &[Vec<Point3>], most: f64) -> Option<Fa
         rest = more;
     }
     let triangles = Rings::joined(&flat)?.split()?;
-    let mut now = Flat { points, round, triangles, beside: vec![], axes, out };
-    now.join();
-    now.fuller((0..now.triangles.len()).flat_map(|i| [0, 1, 2].map(|k| (i, k))).collect());
+    let mut now = Flat { points, round, net: Net::new(triangles), axes, out };
+    now.fuller(now.net.sides());
     now.halved(most);
     let looks = |t: &[usize; 3]| {
         let [a, b, c] = t.map(|i| now.round[i]);
         (b - a).cross(c - a).dot(a + b + c) * out > 0.0
     };
-    if !now.triangles.iter().all(looks) {
+    if !now.net.triangles.iter().all(looks) {
         return None;
     }
     let normals = now.round.iter().map(|p| Dir3::new(*p * out)).collect::<Option<_>>()?;
     let inner = now.round[first..].iter().map(|p| middle + *p * radius);
-    Some(Facets { points: loops.iter().flatten().copied().chain(inner).collect(), normals, triangles: now.triangles })
+    Some(Facets {
+        points: loops.iter().flatten().copied().chain(inner).collect(),
+        normals,
+        triangles: now.net.triangles,
+    })
 }

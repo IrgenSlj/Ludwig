@@ -162,6 +162,22 @@ fn a_tapered_chimney_through_two_slopes() {
     }
 }
 
+/// One part of an edge close to the tip goes far round. A side from there to the foot lies near the cone only where it goes straight
+/// down; one along the foot cut half a millimetre off.
+#[test]
+fn a_cone_cut_close_to_its_tip_is_drawn_as_near_as_asked() {
+    let (r, high) = (21.372_127, 28.806_918);
+    let slant = |at: f64, lean: f64, about: f64| above(at * high, (lean * high / r).atan().to_degrees(), about);
+    let cut = |a: &Body, b: &Body, how: Join| join(a, b, how).unwrap().body;
+    let first = cut(&cone(r, 0.0, high), &slant(0.929_179, 0.890_074, 213.476_727), Join::Cut);
+    let body = cut(&first, &slant(0.852_826, 0.892_47, 23.801_148), Join::Common);
+    let m = body.measures();
+    for bow in [0.2, 0.1, 0.05, 0.02, 0.01, 0.005] {
+        let v = closed_but(&body.draw(Fineness { bow, turn: 0.4 }).unwrap(), 2.0 * bow);
+        assert!((v - m.volume).abs() < bow * m.area, "{v} for {} at {bow}", m.volume);
+    }
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(200))]
 
@@ -204,7 +220,7 @@ proptest! {
         for body in [Some(first), common.as_ref(), cut.as_ref()].into_iter().flatten() {
             let d = body.draw(Fineness { bow: 0.02, turn: 0.4 }).ok_or_else(|| TestCaseError::fail("not drawn"))?;
             let (m, v) = (body.measures(), closed_but(&d, 0.04));
-            prop_assert!((v - m.volume).abs() < 0.04 * m.area, "{v} for {}", m.volume);
+            prop_assert!((v - m.volume).abs() < 0.02 * m.area, "{v} for {}", m.volume);
         }
         let over = |k: usize, p: Point3| {
             let (at, lean, about) = slants[k];

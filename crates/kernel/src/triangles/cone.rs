@@ -1,10 +1,13 @@
 //! A cone's face with an outline of its own, unrolled: its sides stay straight, so triangles from edge to edge lie as close to it as
 //! the edges' own parts. At the tip it is as wide as elsewhere there, and gets a point for every place round it that an edge has.
+//! Close to the tip one part of an edge may go far round, so the sides between triangles are then changed for nearer ones.
 
-use super::{Facets, Fineness, LOW, Rings, steady};
+use super::net::Net;
+use super::{Facets, Fineness, LOW, Rings, left, steady};
 use crate::body::{Body, Face};
 use crate::draft::Turned;
 use crate::turned::{RADIAN, half, spoke};
+use ludwig_math::num::cos;
 use ludwig_math::sorted::sort_by;
 use ludwig_math::vec::{Dir3, Point2, Point3};
 use std::f64::consts::TAU;
@@ -83,12 +86,10 @@ pub(super) fn trimmed(body: &Body, f: &Face, t: &Turned, fine: &Fineness) -> Opt
     }
     let rings: Vec<Vec<Point2>> = loops.iter().map(|l| l.iter().map(|p| p.on).collect()).collect();
     let all: Vec<Spot> = loops.into_iter().flatten().collect();
-    // Three points of one ellipse lie in its plane, not on the cone.
-    let flat = |[a, b, c]: [usize; 3]| {
-        let on = |w: &Option<usize>| w.is_some() && all[b].waves.contains(w) && all[c].waves.contains(w);
-        all[a].waves.iter().any(on)
-    };
-    let mut triangles = Rings::joined(&rings)?.narrow(flat)?;
+    let n = t.meridian.front(t.side()?.origin);
+    let normal = |p: &Spot| Dir3::new(spoke(&t.axis, p.on.x / RADIAN) * n.x + t.axis.z() * n.y);
+    let normals = all.iter().map(normal).collect::<Option<Vec<_>>>()?;
+    let mut triangles = near(t, &rings, &all, &normals)?;
     // Between two places of the tip there is nothing.
     triangles.retain(|t| {
         let [a, b, c] = t.map(|i| all[i].at);
@@ -96,15 +97,41 @@ pub(super) fn trimmed(body: &Body, f: &Face, t: &Turned, fine: &Fineness) -> Opt
     });
     let mut own = vec![usize::MAX; all.len()];
     let mut drawn = Facets::default();
-    let n = t.meridian.front(t.side()?.origin);
     for i in triangles.iter_mut().flatten() {
         if own[*i] == usize::MAX {
             own[*i] = drawn.points.len();
             drawn.points.push(all[*i].at);
-            drawn.normals.push(Dir3::new(spoke(&t.axis, all[*i].on.x / RADIAN) * n.x + t.axis.z() * n.y)?);
+            drawn.normals.push(normals[*i]);
         }
         *i = own[*i];
     }
     drawn.triangles = triangles;
     Some(drawn)
+}
+
+/// The triangles between the spots, their sides as near to the cone as may be.
+fn near(t: &Turned, rings: &[Vec<Point2>], all: &[Spot], normals: &[Dir3]) -> Option<Vec<[usize; 3]>> {
+    // Three points of one ellipse lie in its plane, not on the cone. And a side to the tip goes straight up from its other end, wherever
+    // round the tip it is drawn: a triangle that it takes out of the face folds back.
+    let bad = |[a, b, c]: [usize; 3]| {
+        let on = |w: &Option<usize>| w.is_some() && all[b].waves.contains(w) && all[c].waves.contains(w);
+        let looks = (all[b].at - all[a].at).cross(all[c].at - all[a].at);
+        all[a].waves.iter().any(on) || [a, b, c].iter().any(|i| looks.dot(normals[*i].vec()) < -1e-9 * looks.length())
+    };
+    let mut net = Net::new(Rings::joined(rings)?.narrow(bad)?);
+    let wide: Vec<(f64, f64)> = all.iter().map(|p| (half(&t.axis, p.at).0.x.max(0.0), p.on.x / RADIAN)).collect();
+    // How far a straight line between two places round the axis lies from the cone, at most.
+    let off = |a: usize, b: usize| {
+        let ((r, at), (s, to)) = (wide[a], wide[b]);
+        let roots = r.sqrt() + s.sqrt();
+        if roots > 0.0 { r * s / (roots * roots) * (1.0 - cos(to - at)) } else { 0.0 }
+    };
+    // The narrowest corner first is not always the nearest to the cone: close to its tip a side may go far round, at its foot not.
+    let turns = |[a, b, c]: [usize; 3]| left(all[a].on, all[b].on, all[c].on);
+    net.change(net.sides(), |[a, b, c, d]| {
+        let count = |x: [usize; 3], y: [usize; 3]| usize::from(bad(x)) + usize::from(bad(y));
+        let (now, then) = (count([a, b, c], [a, d, b]), count([a, d, c], [d, b, c]));
+        turns([a, d, c]) && turns([d, b, c]) && (then < now || then == now && off(c, d) < off(a, b))
+    });
+    Some(net.triangles)
 }

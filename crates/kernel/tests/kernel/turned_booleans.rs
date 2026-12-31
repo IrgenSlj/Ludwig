@@ -254,6 +254,16 @@ proptest! {
     }
 }
 
+/// A narrow wedge under a plate, hollowed by a cone with its tip in the wedge: close to the tip the cone's face is narrow, then goes
+/// far round. A side of a triangle from there to the tip leaves the face.
+#[test]
+fn a_cone_narrow_at_its_tip_and_wide_above_is_drawn() {
+    let wedge = Shape::Side { degrees: 2.0 };
+    let steps =
+        [(Shape::Slab { z: (1.05, 3.05) }, Join::Union), (Shape::Cone { z: (0.05, 2.05), r: (0.0, 1.05) }, Join::Cut)];
+    assert_eq!(agrees(&wedge, &steps, &Transform::IDENTITY, |_| false).unwrap(), 2);
+}
+
 fn near(b: &Body, want: f64) {
     let v = b.measures().volume;
     assert!((v / want - 1.0).abs() < 1e-12, "{v} for {want}");

@@ -7,6 +7,7 @@
 
 mod ball;
 mod cone;
+mod net;
 
 use crate::body::{Body, Course, Face, Joint};
 use crate::draft::{Cylinder, Rising, Surface};
