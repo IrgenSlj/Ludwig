@@ -9,6 +9,10 @@ use ludwig_math::angle::direction;
 const LEAST: f64 = 0.017;
 /// Room round what the light sees, as a share of it.
 const ROOM: f64 = 1.01;
+/// Texels each way of the coarsest map of what a light sees: the sky's, half as many as the sun's (`SEES` in `apps/pad/brush3d.js`).
+const TEXELS: f64 = 1024.0;
+/// Times that the map is halved for a view from nearby, at most.
+const HALVED: i32 = 12;
 
 /// So many times as far as a solid is high its shade from the sky is followed on the ground: farther out it is too thin to see.
 const REACH: f64 = 2.0;
@@ -68,19 +72,18 @@ impl View {
         light.map_or([0.0; 2], leans)
     }
 
-    /// The matrix from this view's clip space to that of the light, by columns: there across and up are the light's own, as wide as
-    /// what is seen of the solids, and the depth goes away from the light past all that may throw a shadow.
+    /// The matrix from this view's clip space to that of the light, by columns: there across and up are the light's own, and the
+    /// depth goes away from the light past all that may throw a shadow. It is as wide as the model, or half of that, or a quarter, as long as
+    /// what the screen shows of the solids has room, and lies by whole texels from the model's zero: so the edge of a shadow stands still while
+    /// the view turns and shifts.
     pub fn falls(&self, parts: &Parts, light: DVec3) -> [f32; 16] {
         let axes = self.axes();
         // Any two ways across the light will do; one along the ground, as an upright edge then falls along the other.
         let across =
             if light.x.hypot(light.y) < 1e-9 { DVec3::X } else { DVec3::new(-light.y, light.x, 0.0).normalize() };
         let up = light.cross(across);
-        let lit = |p: DVec3| {
-            let d = p - self.middle;
-            DVec3::new(across.dot(d), up.dot(d), -light.dot(d))
-        };
-        let [mut low, mut high] = extent(parts, lit).unwrap_or([DVec3::NEG_ONE, DVec3::ONE]);
+        let lit = |p: DVec3| DVec3::new(across.dot(p), up.dot(p), -light.dot(p));
+        let [low, high] = extent(parts, lit).unwrap_or([DVec3::NEG_ONE, DVec3::ONE]);
         // Only what the screen shows need be fine: its eight corners as the light has them.
         let half = self.size.map(|px| px / (2.0 * self.px_per_mm));
         let ends = self.ends(parts);
@@ -91,13 +94,20 @@ impl View {
             lit(self.middle + axes.at(DVec3::new(side(0) * half[0] * off, side(1) * half[1] * off, deep)))
         };
         let seen = (1..8).map(corner).fold([corner(0); 2], |[a, b], p| [a.min(p), b.max(p)]);
+        let (mut mid, mut half_wide) = ((low + high) / 2.0, ((high - low) / 2.0).max(DVec3::ONE) * ROOM);
         for k in 0..2 {
             let (from, to) = (low[k].max(seen[0][k]), high[k].min(seen[1][k]));
+            let texel = |wide: f64| 2.0 * wide / TEXELS;
             if to > from {
-                (low[k], high[k]) = (from, to);
+                // Laid by whole texels it is up to half of one aside.
+                let fits = |wide: f64| (to - from) / 2.0 * ROOM + texel(wide) <= wide;
+                let halved = (1..=HALVED).map(|n| half_wide[k] * 0.5_f64.powi(n)).take_while(|wide| fits(*wide)).last();
+                if let Some(wide) = halved {
+                    (mid[k], half_wide[k]) = ((from + to) / 2.0, wide);
+                }
             }
+            mid[k] = (mid[k] / texel(half_wide[k])).round() * texel(half_wide[k]);
         }
-        let (mid, half_wide) = ((low + high) / 2.0, ((high - low) / 2.0).max(DVec3::ONE) * ROOM);
         // A row of the light's matrix is so much of each way of the model from the middle, and a last number. The view's clip space gives
         // those ways back: across and high by its scale; how near the eye and the 1 by its depth and how far off it is.
         let [wide, tall] = self.size.map(|px| px / (2.0 * self.px_per_mm));
@@ -113,9 +123,9 @@ impl View {
             [(way.dot(axes.right) - z * aside) * wide * by, (way.dot(axes.up) - z * high) * tall * by, z * by, one * by]
         };
         by_columns([
-            row(across, -mid.x, 1.0 / half_wide.x),
-            row(up, -mid.y, 1.0 / half_wide.y),
-            row(-light, -mid.z, 1.0 / half_wide.z),
+            row(across, across.dot(self.middle) - mid.x, 1.0 / half_wide.x),
+            row(up, up.dot(self.middle) - mid.y, 1.0 / half_wide.y),
+            row(-light, -light.dot(self.middle) - mid.z, 1.0 / half_wide.z),
             row(DVec3::ZERO, 1.0, 1.0),
         ])
     }

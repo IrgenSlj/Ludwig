@@ -177,3 +177,50 @@ fn the_ground_from_above_holds_the_solids_and_their_shade() {
     });
     assert!(right[0] > 0.0 && right[1].abs() < 1e-9 && up[0].abs() < 1e-9 && (up[1] - right[0]).abs() < 1e-9);
 }
+
+/// Where the light has the model's zero and a way along it, in texels of its map, and how wide a texel is there.
+fn texels(rig: &Rig, view: &View, light: DVec3) -> ([f64; 2], [f64; 2]) {
+    let (model, falls) = (view.model(rig.solids.parts()), view.falls(rig.solids.parts(), light));
+    let at = |p: DVec3| {
+        let [x, y, _, w] = times(&falls, times(&model, [p.x, p.y, p.z, 1.0]));
+        [x / w * MAP / 2.0, y / w * MAP / 2.0]
+    };
+    let (zero, along) = (at(DVec3::ZERO), at(DVec3::new(1000.0, 0.0, 0.0)));
+    (zero, [along[0] - zero[0], along[1] - zero[1]])
+}
+/// Texels each way of the coarsest map of what a light sees.
+const MAP: f64 = 1024.0;
+
+#[test]
+fn a_view_that_turns_and_shifts_leaves_the_lights_texels_where_they_are() {
+    for at in [From::Axonometric, From::Perspective] {
+        let (rig, mut view) = standing(at);
+        let light = view.light(&sun(210.0, 40.0)).unwrap();
+        let whole = texels(&rig, &view, light).1;
+        // A parallel view near by sees less of the model; an eye that comes nearer still sees all of it.
+        let parallel = matches!(at, From::Axonometric);
+        for (near, finer) in [(1.0, false), (4.0, false), (8.0, parallel)] {
+            view.zoom([400.0, 300.0], near);
+            let mut widths = Vec::new();
+            for step in 0..40 {
+                view.turned(1.0, 0.0, rig.solids.parts());
+                view.pan(1.3, -0.7);
+                let (zero, way) = texels(&rig, &view, light);
+                let times = [0, 1].map(|k| (way[k] / whole[k]).log2());
+                assert!(
+                    times.iter().all(|n| (n - n.round()).abs() < 1e-3),
+                    "{at:?}, {near} nearer, step {step}: a texel is 2^{times:?} finer"
+                );
+                let off = zero.map(|n| (n - n.round()).abs());
+                assert!(
+                    off.iter().all(|n| *n < 0.02),
+                    "{at:?}, {near} nearer, step {step}: the texels lie {off:?} off"
+                );
+                widths.push(times.map(f64::round));
+            }
+            assert!(!finer || widths.iter().all(|n| n[0].max(n[1]) > 0.0), "{at:?}: near by it is finer: {widths:?}");
+            widths.dedup();
+            assert!(widths.len() < 6, "{at:?}, {near} nearer: it seldom changes: {widths:?}");
+        }
+    }
+}
