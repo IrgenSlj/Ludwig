@@ -4,7 +4,7 @@
 
 use crate::turns_occt::{arc, baluster, line, p, pin, polygon, profile};
 use ludwig_geometry::DVec3;
-use ludwig_geometry::kernel::{Combine, KernelAdapter, ShapeKey, StepPart};
+use ludwig_geometry::kernel::{Combine, Ease, KernelAdapter, ShapeKey, StepPart, Surface};
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::Profile;
 use ludwig_geometry::units::PositiveDepthMm;
@@ -145,6 +145,26 @@ fn turned_parts_come_back_as_they_went() {
     let half = up(k, &rect((0.0, -10.0), (200.0, 700.0)), &[], -200.0, 400.0);
     let cut = k.cut(post, half).unwrap();
     round_trip("a baluster halved", k, cut);
+}
+
+/// The top of a box and of a plate with an inner corner, rounded all along: at each sharp corner the edge is part of an ellipse.
+#[test]
+fn mitred_rims_come_back_as_they_went() {
+    let k = &mut SolidKernel::default();
+    let step = polygon(&[p(0.0, 0.0), p(90.0, 0.0), p(90.0, 40.0), p(50.0, 55.0), p(35.0, 80.0), p(0.0, 80.0)]);
+    for (what, outline) in [("a rounded box", rect((0.0, 0.0), (90.0, 60.0))), ("a rounded step", step)] {
+        let made = up(k, &outline, &[], 0.0, 30.0);
+        let top = k
+            .faces(made)
+            .unwrap()
+            .iter()
+            .position(|f| matches!(f.surface, Surface::Plane { normal, .. } if normal[2] > 0.5))
+            .unwrap();
+        let eased = k.ease(made, top, Ease::Round(6.0)).unwrap().shape;
+        round_trip(what, k, eased);
+        let leant = k.place(eased, &lean()).unwrap();
+        round_trip(&format!("{what} leaning"), k, leant);
+    }
 }
 
 /// A ball cut by flat faces and by a ball: its faces have outlines of circles that lie any way, also round its own pole.

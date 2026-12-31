@@ -64,7 +64,7 @@ z = 45 mm, the opening from (110, 200) to (1090, 1380) mm. The edit moves the ja
 | `section` | The closed loops of any plane, each piece with its face | Exact; a ring, a rising face and a hyperbola as cubics, within 0.002 mm |
 | `seen` | The lines of any number of bodies seen from anywhere, with what is hidden | In closed form, no triangles; a ring or a rising face at a slant within 0.002 mm |
 | `moved` | Each face out or in by its own distance; a layer is one copy cut out of another | What would shrink to nothing is refused |
-| `eased` | Edges rounded or cut on the body itself | Uprights and rims, one radius; a sharp corner has its upright edge rounded first |
+| `eased` | Edges rounded or cut on the body itself | Any edge between flat faces, one radius: ends on slanting flat faces, sharp corners by a mitre, corners of three edges by a piece of a ball. Rims round an axis. At a sharp corner beside an arc that corner is rounded first |
 | `gap` | How two bodies stand: apart by so much, touching, clashing in so much, or not judged | Between two real points of the faces, never of triangles |
 | `measure` | Volume, area, centroid | Closed forms, or a rule closer than rounding |
 | `triangles` | Triangles and lines for the screen | As near as is asked for, the same on both sides of an edge; never kept |
@@ -102,7 +102,7 @@ A yes names a part of a building that needs it. What is only usual in such kerne
 
 | To be built | For | Plan |
 |---|---|---|
-| A cone's face with any outline; one edge between flat faces rounded or cut, also where it ends at a slant | A hopper in a wall; a worktop, a step's nose | 6.4 |
+| A cone's face with any outline; one picked edge as a value of a part, with a name that lasts | A hopper in a wall; a worktop, a step's nose | 6.4, 6.9 |
 | An edge that is a fitted curve and tells how far off it is | A tapered column in a wall, unequal pipes, a round dormer, a ramp that widens on a turn | 6.11 |
 | Reading STEP | A consultant's part, a maker's window | 6.7 |
 | Free surfaces, with a use | A twisted panel, a shell roof, ground over points | 6.10 |

@@ -1,6 +1,6 @@
 //! Edges rounded and cut off, against the volumes and areas their shapes have by formula.
 
-use crate::rig::{circle, prism, rect, round_prism};
+use crate::rig::{circle, faces, prism, rect, round_prism};
 use crate::round_booleans::place;
 use crate::turns::{about_y, half};
 use ludwig_kernel::{Body, Ease, Eased, EasedFrom, Join, Uneased, join};
@@ -145,12 +145,56 @@ fn an_inner_corner_is_filled() {
     near("mitred", made.body.measures().volume, b.measures().volume - way * 18.0 + 4.0 * 72.0);
 }
 
+/// How far the middle of what a round takes off a square edge is from either side of it, as a share of the radius. A round
+/// takes the same as a rod of that section would, and a rod cut off by planes holds its section times its length there.
+const DEEP: f64 = (10.0 - 3.0 * PI) / (12.0 - 3.0 * PI);
+
+/// A block on a rectangle from the origin, with this height at its lower end and at its upper one.
+fn leaning([a, b]: [f64; 2], high: impl Fn(usize, f64, f64) -> f64) -> Body {
+    let plan = [(0.0, 0.0), (a, 0.0), (a, b), (0.0, b)];
+    let at: Vec<_> = (0..2).flat_map(|k| plan.map(|(x, y)| (x, y, high(k, x, y)))).collect();
+    let sides: [&[usize]; 6] =
+        [&[3, 2, 1, 0], &[4, 5, 6, 7], &[0, 1, 5, 4], &[1, 2, 6, 5], &[2, 3, 7, 6], &[3, 0, 4, 7]];
+    Body::new(faces(&at, &sides)).unwrap()
+}
+
+/// The body between four corners.
+fn four(corners: &[Point3]) -> Body {
+    let at: Vec<_> = corners.iter().map(|p| (p.x, p.y, p.z)).collect();
+    let [a, b, c] = [1, 2, 3].map(|i| corners[i] - corners[0]);
+    let sides: [&[usize]; 4] = if a.cross(b).dot(c) > 0.0 {
+        [&[0, 2, 1], &[0, 1, 3], &[1, 2, 3], &[2, 0, 3]]
+    } else {
+        [&[0, 1, 2], &[0, 3, 1], &[1, 3, 2], &[2, 3, 0]]
+    };
+    Body::new(faces(&at, &sides)).unwrap()
+}
+
+/// The top of a box with sharp corners: two rounds meet at each in the plane that halves it.
+#[test]
+fn a_rim_turns_sharp_corners() {
+    let (b, r) = (block(100.0, 60.0, 40.0), 9.0);
+    let top = at(&b, |p| p.z == 40.0);
+    let made = b.with_edges_eased(&top, Ease::Round(r)).unwrap();
+    assert_eq!(made.sources.len(), 10);
+    let lost = (1.0 - PI / 4.0) * r * r * (2.0 * (100.0 + 60.0) - 8.0 * DEEP * r);
+    near("the rim", made.body.measures().volume, 240_000.0 - lost);
+    // Two of the four, which meet in one corner and end at two others.
+    let two = [at(&b, |p| p.z == 40.0 && p.x == 0.0), at(&b, |p| p.z == 40.0 && p.y == 0.0)].concat();
+    let made = b.with_edges_eased(&two, Ease::Round(r)).unwrap();
+    near("two", made.body.measures().volume, 240_000.0 - (1.0 - PI / 4.0) * r * r * (160.0 - 2.0 * DEEP * r));
+    // An inner corner as well: there the round is longer.
+    let step = [(0.0, 0.0), (90.0, 0.0), (90.0, 40.0), (50.0, 40.0), (50.0, 80.0), (0.0, 80.0)];
+    let b = Body::new(prism(&step.to_vec(), &[], 0.0, 30.0)).unwrap();
+    let made = b.with_edges_eased(&at(&b, |p| p.z == 30.0), Ease::Round(6.0)).unwrap();
+    let lost = (1.0 - PI / 4.0) * 36.0 * (2.0 * (90.0 + 80.0) - 8.0 * DEEP * 6.0);
+    near("in and out", made.body.measures().volume, b.measures().volume - lost);
+}
+
 #[test]
 fn what_it_does_not_take_is_named() {
     let b = block(100.0, 60.0, 40.0);
     let top = at(&b, |p| p.z == 40.0);
-    // Two rounds would meet in part of an ellipse at each corner.
-    assert!(matches!(b.with_edges_eased(&top, Ease::Round(5.0)), Err(Uneased::Corner { .. })));
     assert!(b.with_edges_eased(&top, Ease::Cut(5.0)).is_ok());
     assert!(matches!(b.with_edges_eased(&all(&b), Ease::Round(20.0)), Err(Uneased::Gone(_))));
     assert!(b.with_edges_eased(&top, Ease::Cut(41.0)).is_err());
@@ -170,6 +214,55 @@ fn what_it_does_not_take_is_named() {
 }
 
 proptest! {
+    /// One edge of a block whose ends lean any way: what goes is its section times its length through that section's middle.
+    #[test]
+    fn a_round_ends_on_a_slanting_face(
+        lean in prop::array::uniform4(-0.9..0.9f64), r in 1.0..25.0f64, long in 200.0..400.0f64, place in place(),
+    ) {
+        let ends = [[lean[0], lean[1]], [lean[2], lean[3]]];
+        let high = |k: usize, x: f64, y: f64| if k == 0 { 0.0 } else { long } + ends[k][0] * x + ends[k][1] * y;
+        let b = leaning([50.0, 40.0], high).placed(&place).unwrap();
+        let back = place.inverse();
+        let edge = at(&b, |p| { let p = back.apply_point(p); p.x.abs() < 1e-6 && p.y.abs() < 1e-6 });
+        prop_assert_eq!(edge.len(), 1);
+        for (ease, section, deep) in [(Ease::Round(r), (1.0 - PI / 4.0) * r * r, DEEP * r), (Ease::Cut(r), r * r / 2.0, r / 3.0)] {
+            let made = b.with_edges_eased(&edge, ease);
+            let Ok(made) = made else { return Err(TestCaseError::fail(format!("{ease:?}: {}", made.unwrap_err()))) };
+            let want = b.measures().volume - section * (high(1, deep, deep) - high(0, deep, deep));
+            let got = made.body.measures().volume;
+            prop_assert!((got - want).abs() <= 1e-7 * want, "{ease:?}: {got} for {want}");
+        }
+    }
+
+    /// A body of four faces rounded all over is a smaller one carried out by a ball, whatever its corners.
+    #[test]
+    fn any_corner_of_three_is_rounded(
+        ways in prop::array::uniform4(prop::array::uniform3(-0.35..0.35f64)), share in 0.02..0.9f64, place in place(),
+    ) {
+        let even = [[1.0, 1.0, 1.0], [1.0, -1.0, -1.0], [-1.0, 1.0, -1.0], [-1.0, -1.0, 1.0]];
+        let corner: Vec<Point3> = (0..4).map(|i| {
+            let [x, y, z] = [0, 1, 2].map(|k| 100.0 * (even[i][k] + ways[i][k]));
+            Point3::new(x, y, z)
+        }).collect();
+        let b = four(&corner).placed(&place).unwrap();
+        let (whole, sides) = (b.measures().volume, b.measures().area);
+        // The ball that touches all four sides; the body inside, all as far in as the round goes, has the same shape.
+        let most = 3.0 * whole / sides;
+        let r = share * most;
+        let k = 1.0 - share;
+        let edges: f64 = (0..4).flat_map(|i| (i + 1..4).map(move |j| (i, j))).map(|(i, j)| {
+            let [p, q] = { let o: Vec<usize> = (0..4).filter(|k| *k != i && *k != j).collect(); [corner[o[0]], corner[o[1]]] };
+            let along = corner[j] - corner[i];
+            let (m, n) = (along.cross(p - corner[i]), along.cross(q - corner[i]));
+            along.length() * (PI - m.cross(n).length().atan2(m.dot(n)))
+        }).sum();
+        let want = k * k * k * whole + k * k * sides * r + 0.5 * k * edges * r * r + 4.0 / 3.0 * PI * r * r * r;
+        let made = b.with_edges_eased(&all(&b), Ease::Round(r));
+        let Ok(made) = made else { return Err(TestCaseError::fail(format!("{r} of {most}: {}", made.unwrap_err()))) };
+        let got = made.body.measures().volume;
+        prop_assert!((got - want).abs() <= 1e-7 * want, "{got} for {want}");
+    }
+
     #[test]
     fn rounded_boxes_anywhere(size in prop::array::uniform3(20.0..400.0f64), r in 0.01..0.48f64, place in place()) {
         let r = r * size.iter().copied().fold(f64::MAX, f64::min);

@@ -200,8 +200,10 @@ and holes wound as before. The wall with an off-centre door in `engine/tests/eng
 - **Why:** a round touches its two faces without crossing them, and that is where a cut between two bodies is least certain. Built in
   place, every new corner follows from the edge, the radius and the two faces, and each face keeps its name.
 - **Rejected:** a cut with a shaped rod (touching faces everywhere); a layer in and out again (it rounds every edge or none).
-- **Left, refused by name:** edges of balls and rings, edges along a round side, a round that turns a sharp corner (it needs part of
-  an ellipse), and corners where more than three faces meet.
+- **Since 6.4 (2026-12-31):** a round may end on a slanting flat face and turn a sharp corner between flat faces: its edge is part of an ellipse there. Three rounds
+  meet in a piece of a ball at any corner of three flat faces.
+- **Left, refused by name:** edges of balls and rings, edges along a round side, a sharp corner beside a round side, two rounds that run down a third edge
+  to different depths, and corners where more than three faces meet.
 
 ## A shell and eased rims are values of the part (K5a, K5b, 2026-12-23)
 
@@ -213,7 +215,7 @@ and holes wound as before. The wall with an off-centre door in `engine/tests/eng
 - **Names:** a face inside a wall is called after the face it runs along, a rim's face after the end and the side it lies between.
 - **Rejected:** a list of picked edges on the part. Each would need a name that lives through every change of the outline; it can
   still be added beside this. Easing after the joins: the rim would change with every part that is cut out.
-- **Refused before anything is made:** a round where the outline has a sharp corner, a rim on a turned part, an open end on a part turned
+- **Refused before anything is made:** a round where the outline has a sharp corner beside an arc, a rim on a turned part, an open end on a part turned
   all the way round. What only the solid can tell, such as a wall thicker than the part, shows with the part in 3D.
 
 ## A corner is stored, a face keeps its plane (K1, 2026-12-21)

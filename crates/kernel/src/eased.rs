@@ -1,8 +1,9 @@
 //! Edges rounded with a constant radius, or cut off at the same distance on either side.
 //!
-//! Between two flat faces the round is part of a cylinder, between faces round one axis part of a ring, and where three square
-//! rounds meet part of a ball: a ball of that radius rolls along the edge and touches both faces all the way. So nothing is
-//! approximated. The body is not cut by another: each edge gives way to a face, and the faces next to it end where it begins.
+//! Between two flat faces the round is part of a cylinder, between faces round one axis part of a ring, and where three
+//! rounds meet part of a ball: a ball of that radius rolls along the edge and touches both faces all the way. Where a round ends
+//! on a slanting flat face, or meets the next at a sharp corner in the plane that halves it, its edge is part of an ellipse. So
+//! nothing is approximated. The body is not cut by another: each edge gives way to a face, and the faces next to it end where it begins.
 //! What is not one of these shapes is refused by name, and the body's own checks judge the rest.
 
 use crate::body::{Body, Course};
@@ -10,10 +11,12 @@ use crate::draft::{Bend, Cylinder, DraftArc, DraftFace, Meridian, Step, Surface,
 use crate::fault::{Fault, Part};
 use crate::oval::Turn;
 use ludwig_math::curve::{Circle2, Line2, Plane};
+use ludwig_math::num::{cos, sin};
 use ludwig_math::tol::{MAX_TOL, RESOLUTION, Tol};
 use ludwig_math::transform::Frame;
 use ludwig_math::vec::{Dir3, Point2, Point3, Vec3};
 use std::collections::BTreeMap;
+use std::f64::consts::PI;
 use std::fmt;
 
 /// What becomes of an edge.
@@ -60,7 +63,7 @@ pub enum Uneased {
     Bent {
         faces: [usize; 2],
     },
-    /// Here the edge ends at a face that is not square to it.
+    /// Here the edge ends at a round face, or almost along a flat one.
     Slanting {
         vertex: usize,
     },
@@ -87,10 +90,13 @@ impl fmt::Display for Uneased {
             Uneased::Smooth { faces: [a, b] } => write!(f, "faces {a} and {b} go on into each other without an edge"),
             Uneased::Bent { faces: [a, b] } => write!(f, "face {a} or {b} bends across the edge"),
             Uneased::Slanting { vertex } => {
-                write!(f, "the edge ends on a face that is not square to it (vertex {vertex})")
+                write!(f, "the edge ends on a round face, or almost along a flat one (vertex {vertex})")
             }
             Uneased::Corner { vertex } => {
-                write!(f, "it cannot turn a sharp corner: round that corner first, or cut the edge (vertex {vertex})")
+                write!(
+                    f,
+                    "it cannot turn this corner, where round sides meet or the edges go different ways: round the corner first (vertex {vertex})"
+                )
             }
             Uneased::Crowded { vertex } => write!(f, "more than three faces meet in one corner (vertex {vertex})"),
             Uneased::Gone(part) => write!(f, "there is no room: {part} would be used up"),
@@ -286,14 +292,41 @@ impl Section {
 /// What stands where a vertex was.
 #[derive(Clone, Copy)]
 enum Corner {
-    /// The one edge eased here ends on this face, along the line across it.
-    End(usize),
-    /// One new face goes on into the next.
-    On,
+    /// The one edge eased here ends on this face, along the line across it. A round ends in this plane if it is not square to it.
+    End(usize, Option<Plane>),
+    /// One new face goes on into the next. Two rounds that turn a sharp corner meet in this plane.
+    On(Option<Plane>),
     /// Three slopes meet in this new vertex.
     Tip(usize),
     /// Three rounds leave part of a ball round this point.
     Ball(Point3, bool),
+}
+
+impl Edge {
+    /// The arc across the new face at one end of the edge: its middle and its shape.
+    fn end(&self, v: usize, corner: Corner) -> (Point3, Bend) {
+        match (corner, &self.surface) {
+            (Corner::Ball(at, _), _) => (at, Bend::Circle),
+            (Corner::End(_, Some(plane)) | Corner::On(Some(plane)), Surface::Cylinder(c)) => {
+                Turn::cut(c, &plane).map_or((c.axis.origin, Bend::Circle), |t| (t.center, t.bend))
+            }
+            _ => (self.at[usize::from(self.ends[1] == v)].centre, Bend::Circle),
+        }
+    }
+}
+
+/// The axis for a piece of a ball between these three ways: square to its middle, so that the poles lie outside, and as far as
+/// may be from the great circles its edges run on.
+fn clear([a, b, c]: [Vec3; 3]) -> Option<Dir3> {
+    let level = Frame::new(Point3::ORIGIN, Dir3::new(a + b + c)?, None);
+    let edges = [(a, b), (b, c), (c, a)].map(|(p, q)| Dir3::new(p.cross(q)));
+    let [Some(d), Some(e), Some(f)] = edges else { return None };
+    let ways = (0..12).filter_map(|i| {
+        let turn = f64::from(i) * PI / 12.0;
+        Dir3::new(level.x() * cos(turn) + level.y() * sin(turn))
+    });
+    let near = |way: &Dir3| [d, e, f].iter().fold(1.0, |least: f64, n| least.min(way.dot(*n).abs()));
+    ways.max_by(|p, q| near(p).total_cmp(&near(q)))
 }
 
 impl Making<'_> {
@@ -348,12 +381,11 @@ impl Making<'_> {
                     let at = if square {
                         on(edge, f)
                     } else {
-                        let all = sloped && planes().is_some();
-                        all.then(|| run(edge, f, ends)).flatten().ok_or(Uneased::Slanting { vertex: v })?
+                        planes().and_then(|_| run(edge, f, ends)).ok_or(Uneased::Slanting { vertex: v })?
                     };
                     self.vertex(v, at, &[f]);
                 }
-                Ok(Corner::End(last))
+                Ok(Corner::End(last, (!square && !sloped).then_some(ends)))
             }
             [first, second] => {
                 let corner = Uneased::Corner { vertex: v };
@@ -364,7 +396,7 @@ impl Making<'_> {
                 let smooth = near(on(first, both), on(second, both)) && near(on(first, b), on(second, c));
                 let (at, down) = if smooth {
                     (Some(on(first, both)), Some(on(first, b)))
-                } else if let (true, Some(_)) = (sloped, planes()) {
+                } else if planes().is_some() {
                     let at = beside(second, both).and_then(|by| run(first, both, by));
                     let down = [plane(c).and_then(|p| run(first, b, p)), plane(b).and_then(|p| run(second, c, p))];
                     let [Some(p), Some(q)] = down else { return Err(corner) };
@@ -372,10 +404,17 @@ impl Making<'_> {
                 } else {
                     (None, None)
                 };
-                let (at, down) = (at.ok_or(corner.clone())?, down.ok_or(corner)?);
+                let (at, down) = (at.ok_or(corner.clone())?, down.ok_or(corner.clone())?);
+                // The two cylinders are equal and touch the face they share, so the plane they cross in is square to it.
+                let halves = if smooth || sloped {
+                    None
+                } else {
+                    let across = plane(both).and_then(|p| Dir3::new(p.normal().vec().cross(down - at)));
+                    Some(Plane::new(at, across.ok_or(corner)?))
+                };
                 self.vertex(v, at, &[both]);
                 self.vertex(v, down, &[b, c]);
-                Ok(Corner::On)
+                Ok(Corner::On(halves))
             }
             _ => {
                 let corner = Uneased::Corner { vertex: v };
@@ -386,11 +425,10 @@ impl Making<'_> {
                 }
                 if let Ease::Round(r) = ease {
                     let n: Vec<Vec3> = flat.iter().map(|p| p.normal().vec()).collect();
-                    if [(0, 1), (1, 2), (2, 0)].iter().any(|(i, j)| n[*i].dot(n[*j]).abs() > 1e-9) {
-                        return Err(corner);
-                    }
                     let out = if convex { r } else { -r };
-                    let centre = body.vertices[v].at - (n[0] + n[1] + n[2]) * out;
+                    // As far inside each of the three as the ball is wide.
+                    let inside = |i: usize| Plane::new(body.vertices[v].at - n[i] * out, flat[i].normal());
+                    let centre = Body::meeting([0, 1, 2].map(inside)).ok_or(corner)?;
                     for (f, n) in faces.iter().zip(n) {
                         self.vertex(v, centre + n * out, &[*f]);
                     }
@@ -414,14 +452,14 @@ impl Making<'_> {
         self.moved.get(&(v, face)).copied().unwrap_or(v)
     }
 
-    /// The arc across a new face between two of its vertices.
-    fn across(&mut self, a: usize, b: usize, centre: Point3) -> Option<usize> {
+    /// The arc across a new face between two of its vertices, the short way: round this point, or this way round.
+    fn across(&mut self, a: usize, b: usize, center: Point3, bend: Bend) -> Option<usize> {
         let key = [a.min(b), a.max(b)];
         if let Some(arc) = self.across.get(&key) {
             return Some(*arc);
         }
-        let axis = Dir3::new((self.vertices[a].at - centre).cross(self.vertices[b].at - centre))?;
-        self.arcs.push(DraftArc { center: centre, axis, ends: [a, b], bend: Bend::Circle });
+        let axis = Dir3::new((self.vertices[a].at - center).cross(self.vertices[b].at - center))?;
+        self.arcs.push(DraftArc { center, axis, ends: [a, b], bend });
         self.across.insert(key, self.arcs.len() - 1);
         Some(self.arcs.len() - 1)
     }
@@ -435,11 +473,6 @@ impl Making<'_> {
     ) -> Result<Eased, Uneased> {
         let body = self.body;
         let rounded = matches!(ease, Ease::Round(_));
-        // The middle of the arc across an eased edge where it ends.
-        let centre = |e: &Edge, v: usize| match corners[&v] {
-            Corner::Ball(at, _) => at,
-            _ => e.at[usize::from(e.ends[1] == v)].centre,
-        };
         // Where each use of an edge runs now.
         let mut arcs: BTreeMap<(usize, usize), usize> = BTreeMap::new();
         for (c, it) in body.coedges.iter().enumerate() {
@@ -447,11 +480,11 @@ impl Making<'_> {
             let other = body.coedges[it.twin].face;
             let part = it.arc.map_or(Part::Edge([it.from.min(to), it.from.max(to)]), Part::Arc);
             // An edge that stays ends where the face that is eased beside it does.
-            let end = |v: usize| match corners.get(&v) {
-                Some(Corner::End(last)) if *last == it.face => self.place(v, other),
+            let stop = |v: usize| match corners.get(&v) {
+                Some(Corner::End(last, _)) if *last == it.face => self.place(v, other),
                 _ => self.place(v, it.face),
             };
-            let (a, b) = (end(it.from), end(to));
+            let (a, b) = (stop(it.from), stop(to));
             let eased = by_coedge.contains_key(&c);
             let [p, q] = [a, b].map(|v| self.vertices[v].at);
             let Some(arc) = it.arc else {
@@ -497,12 +530,12 @@ impl Making<'_> {
                 for c in l.clone() {
                     let (it, before) = (&body.coedges[c], if c == l.start { l.end - 1 } else { c - 1 });
                     let mut from = self.place(it.from, f);
-                    if matches!(corners.get(&it.from), Some(Corner::End(last)) if *last == f) {
+                    if matches!(corners.get(&it.from), Some(Corner::End(last, _)) if *last == f) {
                         let sides = [before, c].map(|c| body.coedges[body.coedges[c].twin].face);
                         let ends = sides.map(|side| self.place(it.from, side));
                         let edge = eased.iter().find(|e| e.ends.contains(&it.from) && e.faces.contains(&sides[0]));
-                        let at = centre(edge.expect("one edge is eased here"), it.from);
-                        let arc = if rounded { self.across(ends[0], ends[1], at) } else { None };
+                        let (at, bend) = edge.expect("one edge is eased here").end(it.from, corners[&it.from]);
+                        let arc = if rounded { self.across(ends[0], ends[1], at, bend) } else { None };
                         steps.push(Step { from: ends[0], arc });
                         from = ends[1];
                     }
@@ -518,7 +551,8 @@ impl Making<'_> {
             let [av, aw, bv, bw] = [(v, a), (w, a), (v, b), (w, b)].map(|(v, f)| self.place(v, f));
             let mut steps = vec![Step { from: aw, arc: bow(e.coedge) }];
             for (v, from, to, along) in [(v, av, bv, bow(body.coedges[e.coedge].twin)), (w, bw, aw, None)] {
-                let arc = if rounded { self.across(from, to, centre(e, v)) } else { None };
+                let (at, bend) = e.end(v, corners[&v]);
+                let arc = if rounded { self.across(from, to, at, bend) } else { None };
                 steps.push(Step { from, arc });
                 if let Corner::Tip(tip) = corners[&v] {
                     steps.push(Step { from: tip, arc: None });
@@ -547,12 +581,15 @@ impl Making<'_> {
         let mut from = pairs[0][0];
         while let Some(i) = pairs.iter().position(|p| p[0] == from) {
             let [a, b] = pairs.swap_remove(i);
-            steps.push(Step { from: a, arc: self.across(a, b, at) });
+            steps.push(Step { from: a, arc: self.across(a, b, at, Bend::Circle) });
             from = b;
         }
-        let way = |v: usize| Dir3::new(self.vertices[v].at - at);
-        let (up, out) = (way(steps[0].from), way(steps[1].from));
-        let radius = self.vertices[steps[0].from].at.distance(at);
+        let ways: Vec<Vec3> = steps.iter().map(|s| self.vertices[s.from].at - at).collect();
+        let [a, b, c] = ways[..] else { return Err(Uneased::Corner { vertex: v }) };
+        let radius = a.length();
+        // Between three square rounds it is a patch from one corner to the edge across from it.
+        let square = [(a, b), (b, c), (c, a)].iter().all(|(p, q)| p.dot(*q).abs() <= 1e-9 * radius * radius);
+        let (up, out) = if square { (Dir3::new(a), Dir3::new(b)) } else { (clear([a, b, c]), Dir3::new(a + b + c)) };
         let meridian = Meridian::Arc { circle: Circle2 { center: Point2::ORIGIN, radius }, ccw: convex };
         let axis = Frame::new(at, up.ok_or(Uneased::Size)?, out);
         Ok(DraftFace { surface: Surface::Turned(Turned { axis, meridian }), loops: vec![steps] })
