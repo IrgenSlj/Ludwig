@@ -19,7 +19,8 @@ use ludwig_book::edit::Edit;
 use ludwig_book::grid::shown;
 use ludwig_book::layer::Ink;
 use ludwig_book::light;
-use ludwig_book::model::{self, Body, ItemId};
+use ludwig_book::made;
+use ludwig_book::model::{self, Body, Item, ItemId};
 use ludwig_book::pen::Pen;
 use ludwig_ops::table::{ludwig, shared};
 use ludwig_plane::curve::Curve;
@@ -354,6 +355,15 @@ pub(crate) fn add(cx: &mut Cx, pen: Pen, scale: f64, path: Path) -> Edit {
 pub(crate) fn add_in(cx: &mut Cx, Ink { pen, layer }: Ink, scale: f64, path: Path) -> Edit {
     let id = cx.ids.item(cx.book.sheet(cx.sheet));
     Edit::Add { sheet: cx.sheet.clone(), id, pen, layer, body: Body::Path(model::Path::new(path, scale)) }
+}
+
+/// The edits that keep a path as a new item: in the ink of what it is made `of`, and as high; else in the ink in hand.
+pub(crate) fn add_of(cx: &mut Cx, of: Option<&Item>, scale: f64, path: Path) -> Vec<Edit> {
+    let ink = of.map_or_else(|| cx.ink(), |of| cx.book.ink(of));
+    let add = add_in(cx, ink, scale, path);
+    let Edit::Add { id, .. } = &add else { return vec![add] };
+    let level = of.zip(cx.book.sheet(cx.sheet)).and_then(|(of, sheet)| made::level(sheet, of, id));
+    std::iter::once(add).chain(level).collect()
 }
 
 impl Tool for Drafter {

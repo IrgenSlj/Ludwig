@@ -4,9 +4,9 @@ use crate::Command;
 use crate::refs::{CurveRef, Curves, TOL};
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, unused};
 use ludwig_book::edit::{Edit, Went};
-use ludwig_book::group;
 use ludwig_book::json::{self, Fields, Value};
 use ludwig_book::layer::Ink;
+use ludwig_book::made;
 use ludwig_book::model::{self, Body, Item, ItemId};
 use ludwig_book::paint;
 use ludwig_math::sorted;
@@ -170,8 +170,9 @@ impl Change {
             let body = Body::Path(model::Path::new(piece.path, self.scale));
             let Ink { pen, layer } = self.ink.clone();
             edits.push(Edit::Add { sheet: cx.sheet.clone(), id: id.clone(), pen, layer, body });
-            let item = cx.active().and_then(|s| s.item(&self.id));
-            edits.extend(item.and_then(|item| group::kept(cx.sheet, item, &id)));
+            if let Some((sheet, item)) = cx.active().and_then(|s| Some((s, s.item(&self.id)?))) {
+                edits.extend(made::piece(sheet, item, &id));
+            }
         }
         let (sheet, id) = (cx.sheet.clone(), self.id);
         edits.insert(0, Edit::RebuildPath { sheet, id, path: first.path, kept, moved });

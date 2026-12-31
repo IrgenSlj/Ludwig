@@ -5,7 +5,7 @@ use super::{again as dimensions, carried, lay};
 use crate::refs::CurveRef;
 use ludwig_book::edit::Edit;
 use ludwig_book::model::{Body, Item, ItemId, Sheet};
-use ludwig_book::{group, placed};
+use ludwig_book::{made, placed};
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::tool::Cx;
 
@@ -37,7 +37,7 @@ pub(crate) fn again(cx: &mut Cx, sheet: &Sheet, items: &[ItemId]) -> Option<(Vec
     let mut edits: Vec<Edit> =
         left.iter().map(|(i, _)| Edit::Delete { sheet: sheet.id(), id: ItemId(i.meta.id.clone()) }).collect();
     edits.extend(lay(cx, &sheet.id(), id.clone(), was.clone()));
-    edits.extend(group::kept(&sheet.id(), was, &id));
+    edits.extend(made::piece(sheet, was, &id));
     let now = |c: &CurveRef| {
         let (_, of) = left.iter().find(|(i, _)| i.meta.id == c.item.0)?;
         Some(CurveRef { item: of.clone(), ..c.clone() })

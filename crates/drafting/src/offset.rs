@@ -11,11 +11,10 @@ use crate::region::{Lack, asked};
 use crate::region::{region, region_at};
 use crate::shapes::shape;
 use crate::steps::{Found, Heard, Steps, Takes, hand, shown, unused};
-use crate::tool::{add, add_in};
+use crate::tool::{add, add_of};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{self, Error, Fields, Value};
-use ludwig_book::layer::Ink;
-use ludwig_book::model::{self, Body, ItemId, SheetId};
+use ludwig_book::model::{self, Body, Item, ItemId, SheetId};
 use ludwig_book::paint;
 use ludwig_ops::table::ludwig;
 use ludwig_plane::curve::Refusal;
@@ -58,10 +57,10 @@ const JOINS: [(&str, Join); 3] =
 const COLLAPSED: &str = "nothing is left at this distance on that side";
 const DISTANCE: &str = "enter a distance above zero";
 
-/// The path to offset, with the pen its offsets take.
+/// The path to offset, and the item whose pen and height its offsets take.
 struct Source<'a> {
     path: Cow<'a, Path>,
-    ink: Ink,
+    item: &'a Item,
     scale: f64,
 }
 
@@ -79,7 +78,7 @@ impl<'a> Source<'a> {
         } else {
             Cow::Owned(placed_path(item, &body.path)?)
         };
-        Ok(Self { path, ink: cx.book.ink(item), scale: body.scale })
+        Ok(Self { path, item, scale: body.scale })
     }
 
     /// The offsets `side` times the distance to the path's left.
@@ -183,8 +182,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let made = source
         .offsets(side, distance, join)
         .map_err(|why| up_to(why, COLLAPSED, distance, |d| source.offsets(side, d, join).is_ok()))?;
-    let Source { ink, scale, .. } = source;
-    Ok(made.into_iter().map(|path| add_in(cx, ink.clone(), scale, path)).collect())
+    Ok(made.into_iter().flat_map(|path| add_of(cx, Some(source.item), source.scale, path)).collect())
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {
@@ -218,12 +216,11 @@ impl OffsetTool {
     fn side(&mut self, at: Point2, place: bool, cx: &mut Cx) -> Outcome {
         let Some((_, of)) = &self.source else { return Outcome::default() };
         let join = JOINS[self.join].1;
-        let ink = Ink { pen: cx.style.pen, layer: cx.layer.clone() };
         let made = match of {
             Of::Region(loops) => {
                 let far = || region_through(loops, at, join);
                 let made = self.far(cx, far).and_then(|d| around(loops, outside(loops, at) * d, join));
-                made.map(|made| (made, ink, cx.nib()))
+                made.map(|made| (made, None, cx.nib()))
             }
             Of::Item(id) => Source::new(cx, id).and_then(|source| {
                 let side = offset::side(&source.path, at);
@@ -233,16 +230,17 @@ impl OffsetTool {
                 } else {
                     source.offsets(side, self.far(cx, || offset::through(&source.path, at, join))?, join)?
                 };
-                Ok((made, source.ink, source.scale))
+                Ok((made, Some(source.item), source.scale))
             }),
         };
         match made {
             Ok((made, ..)) if place && made.is_empty() => Outcome::refusal("pick to one side of the path"),
-            Ok((made, ink, scale)) if place => {
+            Ok((made, of, scale)) if place => {
                 self.source = None;
-                Outcome::commit(made.into_iter().map(|path| add_in(cx, ink.clone(), scale, path)).collect())
+                Outcome::commit(made.into_iter().flat_map(|path| add_of(cx, of, scale, path)).collect())
             }
-            Ok((made, ink, scale)) => {
+            Ok((made, of, scale)) => {
+                let ink = of.map_or_else(|| cx.ink(), |of| cx.book.ink(of));
                 let part = |path| paint::path(&model::Path::new(path, scale), ink.pen, model::Place::IDENTITY);
                 Outcome::draft(Draft { parts: made.into_iter().map(part).collect(), ..Draft::default() })
             }

@@ -31,6 +31,7 @@ use ludwig_book::grid::{GridId, shown};
 use ludwig_book::group;
 use ludwig_book::hit::{self, Take, Window};
 use ludwig_book::layer::Ink;
+use ludwig_book::made;
 use ludwig_book::model::{Book, Item, ItemId, Place};
 use ludwig_book::paint::{self, CASING, Geom, Part, SELECT};
 use ludwig_book::pen::Pen;
@@ -424,7 +425,7 @@ impl Select {
             edits.push(Edit::Place { sheet: cx.sheet.clone(), id, place });
         }
         if copy {
-            edits.extend(group::copied(cx.sheet, &copies));
+            edits.extend(made::copies(sheet, &copies));
             self.picked = Things { items: copies.into_iter().map(|(_, id)| id).collect(), solids: Vec::new() };
         } else {
             edits.extend(cx.along(&own, d).1);

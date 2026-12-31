@@ -71,6 +71,7 @@ pub mod light;
 pub mod line_type;
 pub mod list;
 pub mod loft;
+pub mod made;
 pub mod matter;
 pub mod measure;
 pub mod media;

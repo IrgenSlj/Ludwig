@@ -6,9 +6,9 @@ use crate::Command;
 use crate::fields;
 use ludwig_book::collage::{self, Craft};
 use ludwig_book::edit::Edit;
-use ludwig_book::group;
 use ludwig_book::json::{Fields, Value};
 use ludwig_book::layer;
+use ludwig_book::made;
 use ludwig_book::model::{Body, Fill, Hatch, Item, ItemId};
 use ludwig_book::paint::{self, Geom, Part, Rgba};
 use ludwig_math::num::{cos, sin};
@@ -83,14 +83,14 @@ fn parted(item: &Item, line: &[Point2], closed: bool, torn: bool, cx: &mut Cx) -
     let piece = |rings| collage::piece(rings, cut.texture, *scale);
     let (sheet, of) = (cx.sheet.clone(), ItemId(item.meta.id.clone()));
     let mut edits = vec![Edit::Recut { sheet: sheet.clone(), id: of.clone(), hatch: piece(pieces.next()?) }];
-    let ink = cx.book.ink(item);
+    let (ink, on) = (cx.book.ink(item), cx.book.sheet(cx.sheet)?);
     for rings in pieces {
-        let id = cx.ids.item(cx.book.sheet(cx.sheet));
+        let id = cx.ids.item(Some(on));
         let (pen, layer, body) = (ink.pen, ink.layer.clone(), Body::Hatch(piece(rings)));
         edits.push(Edit::Add { sheet: sheet.clone(), id: id.clone(), pen, layer, body });
         edits.push(Edit::Place { sheet: sheet.clone(), id: id.clone(), place: item.place });
         edits.push(Edit::Above { sheet: sheet.clone(), id: id.clone(), of: of.clone() });
-        edits.extend(group::kept(cx.sheet, item, &id));
+        edits.extend(made::piece(on, item, &id));
     }
     Some(edits)
 }

@@ -16,6 +16,7 @@ use ludwig_book::gone;
 use ludwig_book::group;
 use ludwig_book::json::{self, Fields, Value};
 use ludwig_book::layer::{Ink, LayerId};
+use ludwig_book::made;
 use ludwig_book::model::{Anchor, Body, Dimension, Item, ItemId, Path, Place, Sheet, SheetId, SheetKind, View};
 use ludwig_book::placed;
 use ludwig_math::angle;
@@ -64,6 +65,7 @@ const NOT_A_FIGURE: &str = "a block is made and placed on a figure, in model mm;
 const NO_BLOCK: &str = "the book has no block to place here yet: Make block makes one from what is selected";
 const OF_SOLIDS: &str =
     "solids are made of these lines and would go with them: copy the lines, then make the block of the copy";
+const FLAT: &str = "a block is flat: what lay at other heights is now at that of the first";
 const NOTHING: &str = "select the lines, hatches or copies the block is made of";
 
 fn figure<'a>(cx: &Cx<'a>) -> Result<&'a Sheet, &'static str> {
@@ -108,7 +110,7 @@ fn again(
         let id = cx.ids.item(Some(sheet));
         edits.push(Edit::Delete { sheet: sheet.id(), id: ItemId(item.meta.id.clone()) });
         edits.extend(lay(cx, &sheet.id(), id.clone(), Item { body: Body::Dimension(d), ..item.clone() }));
-        edits.extend(group::kept(&sheet.id(), item, &id));
+        edits.extend(made::piece(sheet, item, &id));
     }
     edits
 }
@@ -155,7 +157,11 @@ fn make(cx: &mut Cx, items: &[ItemId], base: Point2, name: Option<String>) -> Re
         edits.push(Edit::Delete { sheet: sheet.id(), id });
     }
     edits.extend(copied(cx, copy.clone(), &block, Laid { at: base, turn: 0.0, size: 1.0, mirrored: false }, None)?);
-    // What was drawn of one group leaves the copy in it.
+    // A block is flat, and its copy lies as high as the first of what was drawn. Of one group, it is in that.
+    edits.extend(made::level(sheet, goes[0], &copy));
+    if goes.iter().any(|i| i.high != goes[0].high) {
+        cx.notes.push(FLAT.into());
+    }
     if goes.iter().all(|i| i.tied == goes[0].tied) {
         edits.extend(group::kept(&sheet.id(), goes[0], &copy));
     }
@@ -211,7 +217,8 @@ pub(crate) fn apart(cx: &mut Cx, id: &ItemId) -> Result<Vec<Edit>, String> {
         ids.push((item.meta.id.clone(), to.clone()));
         edits.extend(lay(cx, &sheet.id(), to, carried(item, &Motion::IDENTITY)?));
     }
-    // In the copy's group if it is in one, else in groups of their own as in the block.
+    // As high as the copy, and in its group if it is in one, else in groups of their own as in the block.
+    edits.extend(ids.iter().filter_map(|(_, to)| made::level(sheet, copy, to)));
     if copy.tied.is_some() {
         edits.extend(ids.iter().filter_map(|(_, to)| group::kept(&sheet.id(), copy, to)));
     } else {

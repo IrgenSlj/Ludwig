@@ -11,9 +11,9 @@ use crate::refs::{CurveRef, TOL};
 use crate::region::{Lack, asked};
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, unused};
 use ludwig_book::edit::{Edit, Went};
-use ludwig_book::group;
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::layer::Ink;
+use ludwig_book::made;
 use ludwig_book::model::{self, Body, Item, ItemId, SheetId};
 use ludwig_ops::table::ludwig;
 use ludwig_plane::curve::Curve;
@@ -135,7 +135,7 @@ fn combine(cx: &mut Cx, ids: &[ItemId], how: How) -> Result<Vec<Edit>, &'static 
         let Ink { pen, layer } = cx.book.ink(first.item);
         let body = Body::Path(model::Path::new(path, first.body.scale));
         edits.push(Edit::Add { sheet: on.clone(), id: id.clone(), pen, layer, body });
-        edits.extend(group::kept(on, first.item, id));
+        edits.extend(cx.active().into_iter().flat_map(|sheet| made::piece(sheet, first.item, id)));
     }
     for ((shape, id), moved) in of.into_iter().zip(ids).skip(1).zip(moves) {
         let kept = (0..shape.body.count()).map(Some).collect();

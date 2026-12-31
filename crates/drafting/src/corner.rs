@@ -11,6 +11,7 @@ use ludwig_book::edit::Edit;
 use ludwig_book::group;
 use ludwig_book::json::{self, Fields, Value};
 use ludwig_book::layer::Ink;
+use ludwig_book::made;
 use ludwig_book::model::{self, Body, Item, ItemId, Sheet, SheetId};
 use ludwig_book::paint;
 use ludwig_math::num;
@@ -181,16 +182,16 @@ struct Change {
 }
 
 impl CornerEdit {
-    /// The edits; a connector between two items of one group is in it.
+    /// The edits; a connector lies as high as the first of its two items, and between two of one group it is in that.
     fn edits(self, cx: &mut Cx) -> Vec<Edit> {
         let on = cx.book.sheet(cx.sheet);
-        let tied = |c: &Change| on.and_then(|s| s.item(c.id.as_ref()?)).filter(|i| i.tied.is_some());
-        let of: Vec<&Item> = self.changes.iter().filter_map(tied).collect();
-        let whole = of.len() > 1 && of.iter().all(|i| i.tied == of[0].tied);
-        let sheet = cx.sheet.clone();
+        let of: Vec<&Item> = self.changes.iter().filter_map(|c| on?.item(c.id.as_ref()?)).collect();
         let mut edits: Vec<Edit> = self.changes.into_iter().map(|change| change.edit(cx)).collect();
         let new = edits.iter().find_map(|e| if let Edit::Add { id, .. } = e { Some(id.clone()) } else { None });
-        edits.extend(new.filter(|_| whole).and_then(|id| group::kept(&sheet, of[0], &id)));
+        if let (Some(id), Some(on), [first, second, ..]) = (new, on, of.as_slice()) {
+            edits.extend(made::level(on, first, &id));
+            edits.extend(group::kept(cx.sheet, first, &id).filter(|_| first.tied == second.tied));
+        }
         edits
     }
 }

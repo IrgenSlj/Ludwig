@@ -16,9 +16,9 @@ use crate::taps::Pointer;
 use ludwig_book::cache::Derived;
 use ludwig_book::cut::{self, Capsule, Convex, Left, Rect};
 use ludwig_book::edit::Edit;
-use ludwig_book::group;
 use ludwig_book::hit::{Bounds, Take, Window};
 use ludwig_book::layer::Ink;
+use ludwig_book::made;
 use ludwig_book::model::{Body, Item, ItemId};
 use ludwig_book::paint::{self, Geom, Part, Rgba};
 use ludwig_math::angle;
@@ -191,14 +191,15 @@ impl Eraser {
         let mut edits = Vec::new();
         let mut free: Vec<ItemId> = self.taken.iter().map(|t| ItemId(t.item.meta.id.clone())).collect();
         let said = cx.free(&mut free);
+        let Some(sheet) = cx.book.sheet(cx.sheet) else { return Outcome::default() };
         for t in self.taken.drain(..).filter(|t| free.iter().any(|id| id.0 == t.item.meta.id)) {
             let ink = cx.book.ink(&t.item);
             edits.push(Edit::Delete { sheet: cx.sheet.clone(), id: ItemId(t.item.meta.id.clone()) });
             for body in t.left {
-                let id = cx.ids.item(cx.book.sheet(cx.sheet));
+                let id = cx.ids.item(Some(sheet));
                 let Ink { pen, layer } = ink.clone();
                 edits.push(Edit::Add { sheet: cx.sheet.clone(), id: id.clone(), pen, layer, body });
-                edits.extend(group::kept(cx.sheet, &t.item, &id));
+                edits.extend(made::piece(sheet, &t.item, &id));
                 edits.push(Edit::Place { sheet: cx.sheet.clone(), id, place: t.item.place });
             }
         }

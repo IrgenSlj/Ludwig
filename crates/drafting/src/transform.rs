@@ -10,8 +10,8 @@
 use crate::refs::Fault;
 use crate::sizes::{self, By};
 use ludwig_book::edit::Edit;
-use ludwig_book::group;
 use ludwig_book::layer::Ink;
+use ludwig_book::made;
 use ludwig_book::model::{self, Body, Book, Item, ItemId, Place, Sheet, SheetId, View};
 use ludwig_book::placed;
 use ludwig_book::turned;
@@ -72,7 +72,7 @@ pub(crate) fn carry_by(
             edits.push(relay(&on, item, placed));
         }
     }
-    edits.extend(group::copied(&on, &copies));
+    edits.extend(made::copies(sheet, &copies));
     Ok(edits)
 }
 
