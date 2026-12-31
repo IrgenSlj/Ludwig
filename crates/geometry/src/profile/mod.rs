@@ -12,6 +12,7 @@ use std::fmt;
 use glam::DVec2;
 use ludwig_math::area::{LoopError, Span, loop_winding};
 use ludwig_math::interval::Box2;
+use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::{MAX_TOL, RESOLUTION, Tol};
 use ludwig_math::vec::Point2;
 use ludwig_plane::curve::{Arc, Refusal, Seg};
@@ -190,6 +191,27 @@ fn apart(a: &Box2, b: &Box2) -> f64 {
     x.max(a.min.y - b.max.y).max(b.min.y - a.max.y)
 }
 
+/// The pairs of boxes no more than `tol` apart, the earlier one first, in order. Along the longer side of them all each box is held
+/// only against those that begin before it ends: a curve made much larger comes in more pieces than every pair of them can be asked.
+fn near(boxes: &[Box2], tol: f64) -> Vec<(usize, usize)> {
+    let side = |along: fn(Point2) -> f64| {
+        let least = boxes.iter().map(|b| along(b.min)).fold(f64::INFINITY, f64::min);
+        boxes.iter().map(|b| along(b.max)).fold(f64::NEG_INFINITY, f64::max) - least
+    };
+    let along: fn(Point2) -> f64 = if side(|p| p.x) >= side(|p| p.y) { |p| p.x } else { |p| p.y };
+    let mut order: Vec<usize> = (0..boxes.len()).collect();
+    sort_by(&mut order, |&a, &b| along(boxes[a].min).total_cmp(&along(boxes[b].min)));
+    let mut pairs = Vec::new();
+    for (k, &a) in order.iter().enumerate() {
+        let end = along(boxes[a].max) + tol;
+        // What begins within a rounding of the end is still asked: `apart` decides.
+        let ahead = order[k + 1..].iter().take_while(|&&b| along(boxes[b].min) <= end.next_up());
+        pairs.extend(ahead.filter(|&&b| apart(&boxes[a], &boxes[b]) <= tol).map(|&b| (a.min(b), a.max(b))));
+    }
+    sort_by(&mut pairs, Ord::cmp);
+    pairs
+}
+
 /// The corners, and how the boundary goes on from each.
 fn ring(segments: &[Segment]) -> (Vec<Point2>, Vec<Span>) {
     segments.iter().map(|s| (point(s.start()), s.curve.way())).unzip()
@@ -239,24 +261,19 @@ impl Profile {
         }
         let tol = tolerance(tol_mm);
         let boxes: Vec<Box2> = segments.iter().map(|s| s.curve.bbox()).collect();
-        for i in 0..n {
-            for j in (i + 1)..n {
-                if apart(&boxes[i], &boxes[j]) > tol.mm() {
-                    continue;
-                }
-                let (a, b) = (&segments[i], &segments[j]);
-                // Neighbours meet where they join, and a pair of two segments at both ends.
-                let next = (j == i + 1).then(|| a.end());
-                let last = (i == 0 && j == n - 1).then(|| a.start());
-                let joint = |p: Point2| [next, last].into_iter().flatten().any(|q| point(q).distance(p) <= tol_mm);
-                let off = hits(&a.curve, &b.curve, tol).into_iter().find_map(|h| match h {
-                    Hit::Cross { at, .. } | Hit::Touch { at, .. } => (!joint(at)).then_some(at),
-                    Hit::Overlap { at, .. } => Some(at.into_iter().find(|&p| !joint(p)).unwrap_or(at[0])),
-                });
-                if let Some(at) = off {
-                    let at = DVec2::new(at.x, at.y);
-                    return Err(ProfileError::SelfIntersection { a: a.id.clone(), b: b.id.clone(), at });
-                }
+        for (i, j) in near(&boxes, tol.mm()) {
+            let (a, b) = (&segments[i], &segments[j]);
+            // Neighbours meet where they join, and a pair of two segments at both ends.
+            let next = (j == i + 1).then(|| a.end());
+            let last = (i == 0 && j == n - 1).then(|| a.start());
+            let joint = |p: Point2| [next, last].into_iter().flatten().any(|q| point(q).distance(p) <= tol_mm);
+            let off = hits(&a.curve, &b.curve, tol).into_iter().find_map(|h| match h {
+                Hit::Cross { at, .. } | Hit::Touch { at, .. } => (!joint(at)).then_some(at),
+                Hit::Overlap { at, .. } => Some(at.into_iter().find(|&p| !joint(p)).unwrap_or(at[0])),
+            });
+            if let Some(at) = off {
+                let at = DVec2::new(at.x, at.y);
+                return Err(ProfileError::SelfIntersection { a: a.id.clone(), b: b.id.clone(), at });
             }
         }
         let signed_area = area::signed_area(&ring(&segments), tol_mm).map_err(|e| {
@@ -415,6 +432,37 @@ mod tests {
             }
             other => panic!("unexpected {other:?}"),
         }
+    }
+
+    /// Every pair near each other is found, in the order of asking each with each.
+    #[test]
+    fn near_finds_the_pairs_that_asking_all_finds() {
+        for (wide, high) in [(900.0, 40.0), (40.0, 900.0), (0.0, 300.0)] {
+            // Places without order, from a step that never comes round.
+            let boxes: Vec<Box2> = (0..300)
+                .map(|k| {
+                    let part = |by: f64| (f64::from(k) * by).fract();
+                    let min = Point2::new(part(0.618_034) * wide, part(0.414_214) * high);
+                    Box2 { min, max: Point2::new(min.x + part(0.732_051) * 9.0, min.y + part(0.236_068) * 9.0) }
+                })
+                .collect();
+            let all = (0..300).flat_map(|i| (i + 1..300).map(move |j| (i, j)));
+            let all: Vec<_> = all.filter(|&(i, j)| apart(&boxes[i], &boxes[j]) <= TOL).collect();
+            assert!(!all.is_empty());
+            assert_eq!(near(&boxes, TOL), all, "{wide} by {high}");
+        }
+    }
+
+    /// A smooth curve scaled by 2100 came in so many pieces that asking each with each took over 15 s (a night's find).
+    #[test]
+    fn an_outline_of_very_many_pieces_is_read() {
+        const N: u32 = 200_000;
+        let at = |k: u32| {
+            let turn = f64::from(k % N) / f64::from(N) * core::f64::consts::TAU;
+            (1e7 * turn.cos(), 1e7 * turn.sin())
+        };
+        let round = Profile::new((0..N).map(|k| line(&k.to_string(), at(k), at(k + 1))).collect(), TOL).unwrap();
+        assert!((round.area() / (core::f64::consts::PI * 1e14) - 1.0).abs() < 1e-6);
     }
 
     #[test]
