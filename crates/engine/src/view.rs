@@ -570,13 +570,12 @@ impl View {
             let clip = rows.map(|(axis, k, add)| row(axis, k, axis.dot(at - self.middle) * k + add));
             // A height counts by how far its shade falls aside.
             let fallen = DVec3::new(at.x - at.z * east, at.y - at.z * north, 0.0) - self.middle;
-            let mut foot = rows.map(|(axis, k, add)| {
-                let on = DVec3::new(axis.x, axis.y, -axis.x * east - axis.y * north);
-                row(on, k, axis.dot(fallen) * k + add)
-            });
-            if light.is_some() {
-                foot[2] = row(DVec3::Z, UP, at.z * UP);
-            }
+            let on = |(axis, k, add): (DVec3, f64, f64)| {
+                let leant = DVec3::new(axis.x, axis.y, -axis.x * east - axis.y * north);
+                row(leant, k, axis.dot(fallen) * k + add)
+            };
+            let [x, y, _, w] = rows;
+            let foot = [on(x), on(y), row(DVec3::Z, UP, at.z * UP), on(w)];
             let eye = basis.transpose() * eye;
             Look { clip: by_columns(clip), eye: [eye.x as f32, eye.y as f32, eye.z as f32], foot: by_columns(foot) }
         };

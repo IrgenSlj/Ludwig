@@ -65,12 +65,11 @@ void main() {
     ${sky ? each((i) => LIT(`over${i}`, `skies[${i}]`, `open[${i}]`, `insky[${i}]`)) : ''}
     return;
   }
-  // Flat on the ground, and as deep as nothing: only where it falls counts.
+  // Flat on the ground. Its depth is the point's height, and what is less than none is cut off: nothing below the ground leaves a shade on it.
   mat4 foot;
   for (int c = 0; c < 4; c++) foot[c] = vec4(texel(4 + c).w, texel(5 + c).xyz);
   gl_Position = foot * vec4(at, 1.0);
-  // A light throws no shadow of what lies below the ground.
-  gl_Position.z = colour == ${FEET} ? 0.0 : gl_Position.z - gl_Position.w;
+  gl_Position.z -= gl_Position.w;
 }`;
 // The way to the light, in the part's own coordinates, stands in the matrix that takes them to what the light sees.
 const each = (of) => Array.from({ length: SPOTS }, (_, i) => of(i)).join('\n    ');
@@ -253,7 +252,7 @@ function moved(look, clip, by, [east, north]) {
   const now = look.slice();
   const ways = [[0, by], [FOOT, [by[0] - by[2] * east, by[1] - by[2] * north, 0]]];
   for (const [at, [x, y, z]] of ways) for (let i = 0; i < 4; i++) now[at + 12 + i] += clip[i] * x + clip[4 + i] * y + clip[8 + i] * z;
-  now[FOOT + 14] = look[FOOT + 14] + by[2] * UP; // read in a light alone
+  now[FOOT + 14] = look[FOOT + 14] + by[2] * UP;
   return now;
 }
 

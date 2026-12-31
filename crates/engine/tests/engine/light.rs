@@ -61,6 +61,24 @@ fn a_posts_shadow_is_as_long_as_the_formula_says() {
     }
 }
 
+/// What lies below the ground leaves no shade on it (V433, V447), so each point's height goes along with its foot in every look, also in one with
+/// no light, whose shade is straight under the solid.
+#[test]
+fn a_foot_has_the_height_of_its_point_with_a_light_and_without() {
+    for at in [From::Axonometric, From::Perspective, From::Top] {
+        let (r, view) = standing(at);
+        let light = view.light(&sun(200.0, 45.0));
+        for light in [None, light] {
+            let look = view.looks_in(r.solids.parts(), light)[0][1];
+            // The post stands on the ground: its own height is the model's.
+            for own in [[110.0, 1450.0, 90.0], [110.0, 0.0, 90.0], [0.0, -300.0, 0.0]] {
+                let foot = times(&look.foot, [own[0], own[1], own[2], 1.0]);
+                assert!((foot[2] - own[1] * 1e-6).abs() < 1e-9, "{light:?} {own:?}: {foot:?}");
+            }
+        }
+    }
+}
+
 /// Points on one line towards the light are one point to it, the nearer one before the other: in a parallel view and in perspective.
 #[test]
 fn the_light_sees_what_lies_nearest_to_it() {

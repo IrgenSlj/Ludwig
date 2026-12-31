@@ -22,7 +22,7 @@ The index is [DECISIONS.md](../DECISIONS.md).
   stands with what it is laid over.
 - **Built (M2, 2026-12-22):** the engine's view gives where each part's foot falls at height 0 and where the cross lies; the
   page paints them. The cross is as large at every zoom. In 2D it lay over the drawing until V417 and is not in it, so no file or print
-  has it. From below there is no shade. 3D stands on the plan's white.
+  has it. From below there is no shade, and what lies below the ground leaves none on it, in any look (V433). 3D stands on the plan's white.
 - **The pad** always draws on sheets and traces, never in the empty space.
 - **Why:** one models a building in one place and issues it on paper; today both kinds stand mixed in one list.
 - **Would reverse:** a project whose drawings must not share one origin.
