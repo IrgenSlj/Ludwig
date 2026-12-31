@@ -73,8 +73,15 @@ fn the_owners_keys_are_kept() {
     }
 }
 
-const OWNERS: [(&str, &str); 6] =
-    [("v", "select"), ("e", "eraser"), ("f", "full_screen"), ("x", "swap_colours"), ("c", "copy"), ("p", "polyline")];
+const OWNERS: [(&str, &str); 7] = [
+    ("v", "select"),
+    ("e", "eraser"),
+    ("f", "full_screen"),
+    ("x", "swap_colours"),
+    ("c", "copy"),
+    ("p", "polyline"),
+    ("z", "zoom_selection"), // pressed it is at once, typed it waits for a letter (V423)
+];
 
 /// A letter means one command, typed with Enter or pressed alone: where a one-letter short name runs, that letter is its
 /// key or no one's, but for the owner's.

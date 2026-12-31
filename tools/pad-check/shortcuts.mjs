@@ -77,23 +77,29 @@ try {
   await tab.key('Escape');
   await press('v', 'select');
 
-  // Zoom (V190): Z waits, and says for what: a letter, or a window drawn over the sheet. The menu of the zoom key has the same.
+  // Zoom (V190) waits, and says for what: a letter, or a window drawn over the sheet. The menu of the zoom key has the same. The key
+  // Z waits for nothing: it shows the selection, or all that is drawn (V423).
   const zoom = () => window.pad.pad.chrome().zoom;
   const waits = () => window.pad.pad.chrome().keys.some((k) => k.chord === 'a' && k.id === 'zoom_all');
   const hint = () => [getComputedStyle(document.getElementById('hint')).opacity, document.getElementById('hint').firstElementChild.textContent];
   const z = async () => {
-    await tab.key('z');
-    await until(tab, waits, (s) => s, 'shortcuts: Z waits for a letter');
+    await on(tab, () => void window.pad.send({ do: 'run', id: 'zoom' }));
+    await until(tab, waits, (s) => s, 'shortcuts: Zoom waits for a letter');
     await drawn();
   };
   await z();
-  await until(tab, hint, ([seen, says]) => seen === '1' && says.includes('Draw a window'), 'shortcuts: the hint says what Z waits for');
+  await until(tab, hint, ([seen, says]) => seen === '1' && says.includes('Draw a window'), 'shortcuts: the hint says what Zoom waits for');
   await tab.key('a');
   await until(tab, waits, (s) => !s, 'shortcuts: a letter is enough');
   const whole = await on(tab, zoom);
+  await tab.key('=');
+  await until(tab, zoom, (n) => n > whole, 'shortcuts: = comes closer, though a key of the rail has the focus');
+  await tab.key('z');
+  await until(tab, zoom, (n) => Math.abs(n / whole - 1) < 1e-9, 'shortcuts: Z alone shows all that is drawn');
+  check(!(await on(tab, waits)), 'shortcuts: and waits for nothing');
   await z();
   await tab.drag([500, 300], [800, 500]);
-  await until(tab, zoom, (n) => n > 2 * whole, 'shortcuts: a window drawn after Z fills the view');
+  await until(tab, zoom, (n) => n > 2 * whole, 'shortcuts: a window drawn after Zoom fills the view');
   check((await on(tab, tool)) === 'select' && !(await on(tab, waits)), 'shortcuts: then the tool goes on');
   const choose = async (name) => {
     // The menu stays open after a choice, for the next one.
@@ -160,7 +166,7 @@ try {
     const r = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '3D').getBoundingClientRect();
     return [(r.left + r.right) / 2, (r.top + r.bottom) / 2];
   })));
-  await until(tab, () => window.pad.solids.alone, (s) => s, 'shortcuts: 3D has the window');
+  await until(tab, () => window.pad.pad.chrome().keys.some((k) => k.chord === 's' && k.id === 'subtract'), (is) => is, 'shortcuts: the keys are those of 3D');
   await press('s', 'subtract');
   await tab.key('Escape');
 

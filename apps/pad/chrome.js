@@ -40,15 +40,15 @@ import { Full } from './full.js';
 import { bindZoom } from './zoom.js';
 
 /** The zoom key's choices, each its command, whose sign it shows, and its name: on a page to scale a step is the next standard scale, else
- * the next zoom. Z and a letter do the same (`pad/zooming.rs`). */
+ * the next zoom. In brackets what is typed for the same (`pad/zooming.rs`). */
 const ZOOMS = [
   ['zoom_in', 'Closer (=)'],
   ['zoom_out', 'Farther (-)'],
-  ['zoom_all', 'All (Z A)'],
-  ['zoom_selection', 'Selection (Z S)'],
-  ['zoom_window', 'Window (Z W)'],
-  ['zoom_home', 'Home (Z H)'],
-  ['zoom_previous', 'Previous (Z P)'],
+  ['zoom_all', 'All (ZA)'],
+  ['zoom_selection', 'Selection (ZS)'],
+  ['zoom_window', 'Window (ZW)'],
+  ['zoom_home', 'Home (ZH)'],
+  ['zoom_previous', 'Previous (ZP)'],
   ['calibrate', 'Screen size'],
 ];
 

@@ -1,4 +1,4 @@
-//! Zoom as a command (V190): Z, then a letter, or a window drawn by hand. Only the view moves: what is in hand stays.
+//! Zoom as a command (V190): Z typed, then a letter, or a window drawn by hand; the key Z alone is at once (V423). Only the view moves: what is in hand stays.
 
 use crate::rig::Rig;
 use crate::rig::framed::framed;
@@ -51,35 +51,94 @@ const HOUSE: [f64; 4] = [0.0, 0.0, 12000.0, 9000.0];
 const ANNEX: [f64; 4] = [14000.0, 0.0, 20000.0, 6000.0];
 const BOTH: [f64; 4] = [0.0, 0.0, 20000.0, 9000.0];
 
+/// With the line closed the key Z waits for nothing (V423): what is selected, or with nothing selected all that is drawn.
 #[test]
-fn z_and_a_letter_shows_all_or_the_selection() {
+fn the_key_z_shows_the_selection_or_the_extents_at_once() {
     let mut r = drawn(&[HOUSE, ANNEX]);
     r.cmd(r#"{"do":"zoom","k":3}"#);
-    let near = view(&r);
     key(&mut r, "z");
-    assert_eq!(view(&r), near, "it waits for the letter");
-    assert!(r.pad.chrome().talk.wants.contains("window"), "and says so: {:?}", r.pad.chrome().talk);
-    key(&mut r, "a");
     assert!(fills(&view(&r), BOTH), "{:?}", view(&r));
-    assert!(
-        !r.pad.chrome().keys.iter().any(|k| k.chord == "a" && k.id == "zoom_all"),
-        "the letters are the tools' again"
-    );
-
+    assert!(!r.pad.chrome().zooming, "it waits for no letter");
     r.pick(Point2::new(14000.0, 3000.0));
     assert_eq!(r.pad.chrome().status.selected, 1);
     key(&mut r, "z");
-    key(&mut r, "s");
     assert!(fills(&view(&r), ANNEX), "{:?}", view(&r));
-    // Twice, or with Enter, it is the selection, or all where nothing is selected.
-    key(&mut r, "z");
-    key(&mut r, "z");
-    assert!(fills(&view(&r), ANNEX));
-    r.cmd(r#"{"do":"cancel"}"#);
-    r.cmd(r#"{"do":"cancel"}"#);
-    key(&mut r, "z");
-    r.cmd(r#"{"do":"finish"}"#);
-    assert!(fills(&view(&r), BOTH));
+    assert_eq!(r.pad.chrome().status.selected, 1, "it stays selected");
+}
+
+/// Typed, Z begins Zoom, which takes a letter: A, E, S, H or P.
+#[test]
+fn z_typed_and_a_letter_shows_all_the_extents_or_the_selection() {
+    let mut r = drawn(&[HOUSE, ANNEX]);
+    r.cmd(r#"{"do":"line","open":true}"#);
+    r.cmd(r#"{"do":"zoom","k":3}"#);
+    let near = view(&r);
+    typed(&mut r, "z");
+    assert_eq!(view(&r), near, "it waits for the letter");
+    let takes = r.pad.chrome().line.takes;
+    for way in ["window", "A all", "E extents", "S selection", "H home", "P previous"] {
+        assert!(takes.contains(way), "and says so: {takes}");
+    }
+    typed(&mut r, "a");
+    assert!(fills(&view(&r), BOTH), "{:?}", view(&r));
+    typed(&mut r, "z");
+    typed(&mut r, "p");
+    assert_eq!(view(&r), near);
+    r.pick(Point2::new(14000.0, 3000.0));
+    for (letter, shown) in [("s", ANNEX), ("e", BOTH), ("", ANNEX)] {
+        typed(&mut r, "z");
+        typed(&mut r, letter);
+        assert!(fills(&view(&r), shown), "{letter}: {:?}", view(&r));
+    }
+}
+
+/// On a page all is its paper too, and the extents only what is drawn; an empty page shows its paper for both.
+#[test]
+fn the_extents_of_a_page_are_what_is_drawn_on_it() {
+    let mut r = drawn(&[]);
+    r.cmd(r#"{"do":"new_sheet","kind":"paper","name":"Page"}"#);
+    r.cmd(&format!(r#"{{"do":"look","sheet":"{}","format":"A1"}}"#, r.pad.active_sheet().0));
+    typed(&mut r, "za");
+    let paper = view(&r);
+    r.cmd(r#"{"do":"zoom","k":3}"#);
+    typed(&mut r, "ze");
+    assert!((view(&r).px_per_unit / paper.px_per_unit - 1.0).abs() < 1e-9, "nothing is drawn: {}", answer(&r));
+    let args = ludwig_book::json::parse(r#"{"corners":[[100,100],[200,150]]}"#).unwrap();
+    let made = r.pad.call("rectangle", &args, vec![]).unwrap();
+    let (base, id) = (made.base, made.id.clone());
+    r.pad.commit_proposal(base, &id).unwrap();
+    typed(&mut r, "ze");
+    assert!(fills(&view(&r), [100.0, 100.0, 200.0, 150.0]), "{:?}", view(&r));
+    typed(&mut r, "za");
+    assert!((view(&r).px_per_unit / paper.px_per_unit - 1.0).abs() < 1e-9);
+}
+
+/// With a view of 3D in hand each way is the page's to go, and the drawing behind it stays.
+#[test]
+fn in_3d_the_letters_are_for_the_view_of_the_solids() {
+    let mut r = drawn(&[HOUSE, ANNEX]);
+    r.cmd(r#"{"do":"in_view","space":true}"#);
+    r.cmd(r#"{"do":"line","open":true}"#);
+    let still = view(&r);
+    for (letter, id) in [
+        ("a", "zoom_all"),
+        ("e", "zoom_extents"),
+        ("s", "zoom_selection"),
+        ("", "zoom_selection"),
+        ("h", "zoom_home"),
+        ("p", "zoom_previous"),
+    ] {
+        typed(&mut r, "z");
+        let before = r.pad.chrome().line.ask.map(|a| a.0);
+        typed(&mut r, letter);
+        let ask = r.pad.chrome().line.ask;
+        assert_eq!(ask.map(|a| a.1), Some(id), "{letter}");
+        assert_ne!(ask.map(|a| a.0), before, "{letter} is asked for once more");
+        assert!(!r.pad.chrome().zooming, "{letter}: it is done");
+    }
+    typed(&mut r, "ze");
+    assert_eq!(r.pad.chrome().line.ask.map(|a| a.1), Some("zoom_extents"));
+    assert_eq!(view(&r), still);
 }
 
 #[test]
@@ -191,7 +250,7 @@ fn a_window_drawn_after_z_fills_the_view_and_what_is_in_hand_goes_on() {
     let before = (r.pad.book().to_json(), view(&r));
     let (a, b) = (Point2::new(400.0, 150.0), Point2::new(600.0, 250.0));
     let ends = [a, b].map(|p| before.1.to_sheet(p));
-    key(&mut r, "z");
+    run(&mut r, "zoom");
     let _ = r.take_draft();
     r.ev(Phase::Move, a);
     r.ev(Phase::Down, a);
@@ -217,7 +276,7 @@ fn two_clicks_draw_the_window_and_escape_lets_it_go() {
     let mut r = drawn(&[HOUSE]);
     run(&mut r, "zoom_all");
     let was = view(&r);
-    key(&mut r, "z");
+    run(&mut r, "zoom");
     key(&mut r, "w");
     let (a, b) = (Point2::new(600.0, 500.0), Point2::new(400.0, 350.0));
     r.ev(Phase::Down, a);
@@ -240,7 +299,17 @@ fn two_clicks_draw_the_window_and_escape_lets_it_go() {
 fn the_same_is_typed_whole_or_in_two_words() {
     let mut r = drawn(&[HOUSE, ANNEX]);
     r.cmd(r#"{"do":"line","open":true}"#);
-    for words in [&["za"][..], &["z", "a"], &["Z", ""], &["zoom all"], &["z", "all"], &["zs"]] {
+    for words in [
+        &["za"][..],
+        &["z", "a"],
+        &["Z", ""],
+        &["zoom all"],
+        &["z", "all"],
+        &["zs"],
+        &["ze"],
+        &["zoom extends"],
+        &["z", "e"],
+    ] {
         r.cmd(r#"{"do":"zoom","k":3}"#);
         for word in words {
             typed(&mut r, word);
@@ -271,7 +340,7 @@ fn p_goes_back_through_the_views_that_stood() {
         r.pad.wheel(Point2::new(300.0, 200.0), Point2::new(0.0, -40.0), Mods::default(), r.t);
     }
     assert_ne!(view(&r), annex);
-    key(&mut r, "z");
+    run(&mut r, "zoom");
     key(&mut r, "p");
     assert_eq!(view(&r), annex, "all of the wheel's turn at once");
     typed(&mut r, "zp");

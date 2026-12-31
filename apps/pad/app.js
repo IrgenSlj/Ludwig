@@ -452,8 +452,8 @@ async function main() {
     if (way && onSheet && !passed && !e.altKey && pad.chrome().status.grid_lines?.length) return e.preventDefault(), send({ do: 'arrow', way });
     if (!passed && !at.closest('select') && chrome.line.takes(e, onSheet)) return;
     const letter = /^(shift\+)?[a-z]$/.test(k);
-    // A button just pressed keeps the focus, and needs only Enter and the space bar: a letter goes on to its command.
-    const free = onSheet || (letter && !at.closest('select'));
+    // A button just pressed keeps the focus, and needs only Enter and the space bar: a letter or a sign, as `=`, goes on to its command.
+    const free = onSheet || ((letter || /^\S$/.test(k)) && !at.closest('select'));
     // What the table has no row for: the project under another name, and an empty one.
     const own = { 'primary+shift+s': 'saveAs', 'primary+n': 'fresh' }[k];
     if (own) return e.preventDefault(), chrome.file[own]();

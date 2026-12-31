@@ -26,11 +26,16 @@ static PAGE: Anchor = Anchor::PAGE;
 
 /// All that is on a sheet, a page with its paper.
 pub(super) fn extent(book: &Book, id: &SheetId, cache: &mut Cache) -> Option<Bounds> {
+    let paper = book.sheet(id)?.head.rect.map(|r| Bounds { min: r.min, max: r.max });
+    Bounds::of(drawn(book, id, cache).into_iter().chain(paper).flat_map(|b| [b.min, b.max]))
+}
+
+/// All that is drawn on it, without its paper.
+fn drawn(book: &Book, id: &SheetId, cache: &mut Cache) -> Option<Bounds> {
     let sheet = book.sheet(id)?;
     let whole = beside::of_figure(book, sheet, None);
-    let drawn = sheet.live().chain(&whole).filter_map(|item| cache.get(book, id, item).extent());
-    let paper = sheet.head.rect.map(|r| Bounds { min: r.min, max: r.max });
-    Bounds::of(drawn.chain(paper).flat_map(|b| [b.min, b.max]))
+    let each = sheet.live().chain(&whole).filter_map(|item| cache.get(book, id, item).extent());
+    Bounds::of(each.flat_map(|b| [b.min, b.max]))
 }
 
 /// What a sheet opens with where no home was set: all that is on it, a page with its paper; of drawings that lie far apart, the
@@ -180,6 +185,14 @@ impl Pad {
         }
     }
 
+    /// Shows all that is drawn; on an empty page its paper.
+    pub(super) fn show_extents(&mut self) {
+        match drawn(&self.book, &self.sheet, &mut self.cache) {
+            Some(b) => self.fit(b),
+            None => self.show_sheet(),
+        }
+    }
+
     /// Where a sheet is at home on this screen, its middle at `at`.
     pub(super) fn home_of(&self, sheet: &SheetId, at: Point2) -> Viewport {
         let sheet = self.book.sheet(sheet);
@@ -202,12 +215,12 @@ impl Pad {
         }
     }
 
-    /// Fits what is selected on the active sheet in the window, or with nothing selected all that is on it, a page with
-    /// its paper. The view keeps its rotation.
+    /// Fits what is selected on the active sheet in the window, or with nothing selected all that is drawn (V423). The view keeps
+    /// its rotation.
     #[inline(never)]
     pub(super) fn show_all(&mut self) {
         if !self.zoom_selection() {
-            self.show_sheet();
+            self.show_extents();
         }
     }
 

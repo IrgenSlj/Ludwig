@@ -186,4 +186,5 @@ pub const CAME: &[&str] = &[
     "fainter",
     "stronger",
     "opacity",
+    "zoom_extents",
 ];

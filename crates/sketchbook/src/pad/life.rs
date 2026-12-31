@@ -164,9 +164,8 @@ impl Pad {
     pub(super) fn run_id(&mut self, id: &str, key: &str) -> Result<(), PadError> {
         self.fits_end();
         self.ask_ends();
-        // Z twice.
         let for_home = self.home_waits();
-        let id = if self.zoom_ends() && id == s::ZOOM.id { s::ZOOM_SELECTION.id } else { id };
+        self.zoom_ends();
         let row = self.catalogue.of(self.mode).find(|e| e.cmd.id == id);
         if id == s::DELETE.id && self.solids_rest() {
             return self.erase_solids(key);
@@ -312,11 +311,8 @@ impl Pad {
 
     /// Enter.
     pub(super) fn enter(&mut self) {
-        if self.home_here() {
+        if self.zoom_entered() {
             return;
-        }
-        if self.zoom_ends() {
-            return self.show_all();
         }
         if self.layer_goes()
             || self.go_on()

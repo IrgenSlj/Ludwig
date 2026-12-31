@@ -131,13 +131,16 @@ try {
   // The zoom keys are for the view last touched (V190): here a 3D one, and a window is drawn over it.
   const held = () => Boolean(window.pad.solids.waits);
   const z = async (...then) => {
-    await tab.key('z');
-    await until(tab, held, (s) => s, 'windows: Z waits over a 3D view as well');
+    await on(tab, () => void window.pad.send({ do: 'run', id: 'zoom' }));
+    await until(tab, held, (s) => s, 'windows: Zoom waits over a 3D view as well');
     for (const key of then) await tab.key(key);
   };
   const flat = await on(tab, () => window.pad.pad.chrome().zoom);
-  await z('a');
-  const [fitted, other] = await until(tab, looks, ([, b]) => b === two, 'windows: Z A shows all of the solids');
+  await tab.key('z');
+  await until(tab, looks, ([a, b]) => a !== one && b === two, 'windows: the key Z shows all of the solids at once, in the view last touched');
+  check(!(await on(tab, held)), 'windows: and waits for nothing');
+  await z('e');
+  const [fitted, other] = await until(tab, looks, ([, b]) => b === two, 'windows: Zoom and E show all of the solids');
   await until(tab, held, (s) => !s, 'windows: and Z is done');
   await z();
   await tab.drag([200, 550], [400, 700]);

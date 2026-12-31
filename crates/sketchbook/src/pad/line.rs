@@ -163,7 +163,7 @@ pub(super) struct Line {
 
 impl Line {
     /// Has the page run a command that only it can.
-    fn ask_page(&mut self, id: &'static str, with: Vec<f64>) {
+    pub(super) fn ask_page(&mut self, id: &'static str, with: Vec<f64>) {
         self.ask = Some((self.ask.map_or(1, |(n, _)| n.wrapping_add(1)), id));
         self.with = with;
     }

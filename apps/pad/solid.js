@@ -78,6 +78,7 @@ export class Solids {
       zoom_out: () => this.closer(1 / CLOSER),
       zoom_fit: fit,
       zoom_all: fit,
+      zoom_extents: fit,
       zoom_selection: () => {
         const at = this.rows.findIndex((r) => r.id === (this.picked ?? this.lit.at(-1))?.part);
         at < 0 ? fit() : this.move(MOVE.PART, at);

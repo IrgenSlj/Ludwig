@@ -8,14 +8,18 @@ pub static SELECT: C =
 pub static PAN: C = C::new("pan", "Pan", F::View, T::Look, L::Tool).alias("PA").keys(&[Key::canvas_shift("p")]);
 pub static ZOOM_FIT: C =
     C::new("zoom_fit", "Zoom fit", F::View, T::Look, L::Instant).alias("ZF").keys(&[Key::primary("0")]);
-/// Waits for a letter, A, S, W or H, for the four below, or for a window drawn by hand; again, or with Enter, it is the
-/// selection or all. The pad does that at once.
-pub static ZOOM: C = C::new("zoom", "Zoom", F::View, T::Look, L::Instant).alias("Z").keys(&[Key::canvas("z")]);
+/// Typed, it waits for a letter, A, E, S, W, H or P, for those below, or for a window drawn by hand; with Enter it is what the
+/// key Z does at once: the selection, or the extents (V423).
+pub static ZOOM: C = C::new("zoom", "Zoom", F::View, T::Look, L::Instant).alias("Z");
 /// All that is on the sheet, a page with its paper.
 pub static ZOOM_ALL: C = C::new("zoom_all", "Zoom all", F::View, T::Look, L::Instant).alias("ZA");
-/// What is selected in the window, or with nothing selected all that is on the sheet.
-pub static ZOOM_SELECTION: C =
-    C::new("zoom_selection", "Show selection or all", F::View, T::Look, L::Instant).alias("ZS").words("zoom selected");
+/// All that is drawn, without the paper of a page.
+pub static ZOOM_EXTENTS: C = C::new("zoom_extents", "Zoom extents", F::View, T::Look, L::Instant).alias("ZE");
+/// What is selected in the window, or with nothing selected the extents.
+pub static ZOOM_SELECTION: C = C::new("zoom_selection", "Zoom selection or extents", F::View, T::Look, L::Instant)
+    .alias("ZS")
+    .words("zoom selected show all")
+    .keys(&[Key::canvas("z")]);
 /// The part of the drawing in a window drawn by hand, as large as it can be seen.
 pub static ZOOM_WINDOW: C = C::new("zoom_window", "Zoom window", F::View, T::Look, L::Instant).alias("ZW");
 /// The view a drawing opens with: what the person set, else a page whole, or the main drawing of a model.
@@ -114,6 +118,7 @@ pub static ROWS: &[&C] = &[
     &ZOOM_FIT,
     &ZOOM,
     &ZOOM_ALL,
+    &ZOOM_EXTENTS,
     &ZOOM_SELECTION,
     &ZOOM_WINDOW,
     &ZOOM_HOME,

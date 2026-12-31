@@ -55,6 +55,9 @@ commands in one mode.
   Of several words the first that is not understood stops the rest: nothing is made without it. `pad-check/typed.mjs` builds a pavilion this way.
   A count typed
   after a count is the next one: the columns of an array, then its rows (V385).
+- **Zoom** (V423): `z`, then `a` all, `e` extents, `s` selection, `w` window, `h` home, `p` the view before, or as one word, `ze`; Enter alone is
+  the selection, or with nothing selected the extents. All is a page with its paper, the extents only what is drawn. With the line closed the
+  key Z does at once what `z` and Enter do. In 3D each moves the view of the solids.
 - **More that takes a place or words** (V385): Zoom its two corners, Delete what stands there, Text its words once it was placed. Enter says
   why nothing was done.
 - **Several at once** (V322): `line 0,0 3000,0 3m,2m`, pasted or brought back, is typed one word after the other, up to the first that is not

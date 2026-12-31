@@ -1,12 +1,13 @@
-//! Zoom as a command (V190): Z waits for a letter, A for all of the sheet, S for what is selected, H for home, P for the view
-//! before (V238), or for a window drawn by hand, from corner to corner or by two clicks. Only the view moves: the tool in
+//! Zoom as a command (V190): typed, Z waits for a letter, A for all of the sheet, E for all that is drawn, S for what is
+//! selected, H for home, P for the view before (V238), or for a window drawn by hand, from corner to corner or by two clicks. With
+//! the line closed the key Z waits for nothing: it is S (V423). Only the view moves: the tool in
 //! hand rests meanwhile, and a line in progress goes on after it. Home, where none is kept, waits in the same way for what is to
 //! be home (V238): a window, all, what is selected, a share of all, a sheet's size, or the view as it stands.
 
-use super::Pad;
 use super::life::Instant;
 use super::places;
 use super::zoom::extent;
+use super::{Pad, PadError};
 use crate::Point2;
 use crate::Vec2;
 use crate::gesture::{Button, Phase, PointerInput, ViewMove};
@@ -21,6 +22,7 @@ use ludwig_ops::table::shared as s;
 /// What it can be told, each by its first letter.
 pub(super) static WAYS: &[(&str, Instant)] = &[
     ("all", (&s::ZOOM_ALL, Some(|p, _| p.show_sheet()))),
+    ("extents", (&s::ZOOM_EXTENTS, Some(|p, _| p.show_extents()))),
     ("selection", (&s::ZOOM_SELECTION, Some(|p, _| p.show_all()))),
     ("window", (&s::ZOOM_WINDOW, Some(|p, _| p.zoom_waits()))),
     ("home", (&s::ZOOM_HOME, Some(|p, _| p.zoom_home()))),
@@ -28,12 +30,12 @@ pub(super) static WAYS: &[(&str, Instant)] = &[
 ];
 
 /// What it says while it waits.
-const WANTS: &str = "Draw a window, or A all · S selection · H home · P previous";
+const WANTS: &str = "Draw a window, or A all · E extents · S selection · H home · P previous";
 const HOME_WANTS: &str =
     "No home yet: draw its window · A all · Enter as it is · 80 for 80 % of all · A3 or 600x400 a sheet";
 /// A number and a sheet are typed, so with the line closed or by finger there are these.
 const HOME_TAPS: &str = "No home yet: draw its window · A all · Enter as it is";
-const TAPS: &str = "Draw a window · A all · S selection · H home · P previous";
+const TAPS: &str = "Draw a window · A all · E extents · S selection · H home · P previous";
 
 /// It waits: the first corner of the window, on the sheet, once there is one.
 #[derive(Clone, Copy, Debug, Default)]
@@ -44,7 +46,7 @@ pub(super) struct Zooming {
 }
 
 impl Pad {
-    /// Z: waits for what to show.
+    /// Zoom: waits for what to show.
     pub(super) fn zoom_waits(&mut self) {
         // A pen that stays down would go on drawing under the window.
         if self.recognizer.latched() {
@@ -78,7 +80,7 @@ impl Pad {
     pub(super) fn home_chosen(&mut self, id: &str) {
         if id == s::ZOOM_WINDOW.id {
             self.zooming = Some(Zooming { from: None, home: true });
-        } else if [s::ZOOM_ALL.id, s::ZOOM_SELECTION.id].contains(&id) {
+        } else if [s::ZOOM_ALL.id, s::ZOOM_EXTENTS.id, s::ZOOM_SELECTION.id].contains(&id) {
             self.keep_home();
         }
     }
@@ -179,10 +181,27 @@ impl Pad {
         let row = match word.as_str() {
             "" => s::ZOOM_SELECTION,
             "fit" => s::ZOOM_FIT,
+            "extends" => s::ZOOM_EXTENTS, // as it is often written
             _ => *WAYS.iter().find(|(n, _)| n.starts_with(&word))?.1.0,
         };
-        self.run_id(row.id, "").ok()?;
+        self.zoom_by(row.id).ok()?;
         Some(row.name.into())
+    }
+
+    /// Goes one of its ways, in the view in hand: a view of 3D is the page's to move.
+    fn zoom_by(&mut self, id: &'static str) -> Result<(), PadError> {
+        if !self.in_space || id == s::ZOOM_WINDOW.id {
+            return self.run_id(id, "");
+        }
+        self.zoom_ends();
+        self.line.ask_page(id, Vec::new());
+        self.changed.chrome = true;
+        Ok(())
+    }
+
+    /// Enter while it waits: the selection, or the extents. Whether it waited.
+    pub(super) fn zoom_entered(&mut self) -> bool {
+        self.home_here() || self.zoom_waiting() && self.zoom_by(s::ZOOM_SELECTION.id).is_ok()
     }
 
     /// Shows the window between two places of the sheet.
