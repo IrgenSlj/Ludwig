@@ -91,7 +91,7 @@ impl Aim {
         Self { last: Cell::new(sight), ..Self::default() }
     }
 
-    /// The tool looks: it draws from `from`, and would take `at`.
+    /// The tool looks: it draws from `from`, and would take `at`. A call says its places so too: what it makes lies as high as the first.
     pub fn saw(&self, from: Option<Point2>, at: Point2) {
         let sight = Some(Sight { from, at });
         if self.first.get().is_none() {
@@ -112,6 +112,11 @@ impl Aim {
     /// Where the pointer is, as the tool saw it last.
     pub fn at(&self) -> Option<Point2> {
         self.last.get().map(|s| s.at)
+    }
+
+    /// The place it took, which is what it saw first.
+    pub(crate) fn took(&self) -> Option<Point2> {
+        self.first.get().map(|s| s.at)
     }
 
     /// What it saw first, which is the place it took, and last, which is what it shows.

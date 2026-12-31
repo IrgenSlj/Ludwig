@@ -100,7 +100,7 @@ fn read(args: &Value, cx: &Cx) -> Result<(Drawn, u32), Error> {
     let fields = Fields::of(args)?;
     let curves = crate::refs::curves(cx);
     let place = |key: &str, r: Ref| {
-        curves.resolve(&r, TOL).ok_or_else(|| Error::new("reference does not resolve").in_field(key))
+        crate::refs::place(cx, &curves, &r).ok_or_else(|| Error::new("reference does not resolve").in_field(key))
     };
     let (center, from) = (place("center", fields.req("center")?)?, place("from", fields.req("from")?)?);
     let (turns, pitch) = (fields.opt::<f64>("turns")?, fields.opt::<f64>("pitch")?);

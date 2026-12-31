@@ -14,9 +14,12 @@ use crate::json::Short;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::model::{self, Anchor, Body, Book, Item, PartId, PlaceId, Sheet, SheetId};
 use crate::placed::{self, Seen};
+use crate::refs::Curves;
 use crate::{Point2, Point3, Vec2, Vec3};
 use ludwig_math::tol::Tol;
+use ludwig_plane::curve::Curve;
 use ludwig_plane::path::Path;
+use ludwig_plane::snap::On;
 
 /// What the anchor of a view is called, before its sheet's id.
 const VIEW: &str = "view:";
@@ -197,6 +200,28 @@ pub fn height(sheet: &Sheet, item: &Item) -> Option<f64> {
     let Frame::Plane { origin, u, v } = plane_of(sheet, item)? else { return None };
     let Frame::Plane { origin: zero, .. } = zero(sheet)? else { return None };
     Some((origin - zero).dot(u.cross(v)))
+}
+
+/// How high what is seen at a place of a drawing lies over its zero, the nearest to the eye: a line that goes through it, or is bent round
+/// it. `None` where nothing is that lies at one height.
+pub fn height_at(book: &Book, sheet: &Sheet, at: Point2) -> Option<f64> {
+    let tol = Tol::RESOLUTION;
+    let there = |item: &Item| {
+        let mut curves = Curves::default();
+        curves.item(item, &Vec::new(), tol);
+        let round = |c: &Curve| On::Centre { curve: () }.locate(|()| Some(c), None, tol);
+        curves
+            .iter()
+            .any(|(_, c)| c.point_on(at, tol).is_some() || round(c).is_some_and(|m| m.distance(at) <= tol.mm()))
+    };
+    let mut nearest = None;
+    for item in sheet.live().filter(|item| !book.passes(item)) {
+        let Some(high) = height(sheet, item) else { continue };
+        if nearest.is_none_or(|n| high > n) && there(item) {
+            nearest = Some(high);
+        }
+    }
+    nearest
 }
 
 /// How high an item that says a height lies over the drawing's own plane, wherever its zero is.

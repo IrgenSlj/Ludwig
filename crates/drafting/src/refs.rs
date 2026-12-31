@@ -24,6 +24,13 @@ pub(crate) fn curves(cx: &Cx) -> Curves {
     cx.active().map(|s| Curves::shown(cx.book, s, TOL)).unwrap_or_default()
 }
 
+/// A place that a call of a drawing command names, said as the hand's is: what is new lies as high as what is there at the first.
+pub(crate) fn place(cx: &Cx, curves: &Curves, r: &Ref) -> Option<Point2> {
+    let at = curves.resolve(r, TOL)?;
+    cx.aim.saw(None, at);
+    Some(at)
+}
+
 /// The curves that a place or a pick is drawn to.
 pub(crate) struct Reach<'a> {
     pub all: &'a Curves,

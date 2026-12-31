@@ -4,8 +4,8 @@
 use crate::CONTROLS;
 use crate::Command;
 use crate::fields;
+use crate::refs::Ref;
 use crate::refs::curves;
-use crate::refs::{Ref, TOL};
 use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Fields, Value};
@@ -42,8 +42,9 @@ fn add(cx: &mut Cx, line: Construction) -> Edit {
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let f = Fields::of(args).map_err(|e| e.to_string())?;
     let sheet = curves(cx);
-    let find =
-        |key: &str, at: Ref| sheet.resolve(&at, TOL).ok_or(format!("{key} does not resolve on the sheet's curves"));
+    let find = |key: &str, at: Ref| {
+        crate::refs::place(cx, &sheet, &at).ok_or(format!("{key} does not resolve on the sheet's curves"))
+    };
     let from = find("from", f.req("from").map_err(|e| e.to_string())?)?;
     let to = f.opt::<Ref>("to").map_err(|e| e.to_string())?;
     let degrees = f.opt::<f64>("degrees").map_err(|e| e.to_string())?;

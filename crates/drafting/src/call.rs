@@ -26,6 +26,7 @@ use ludwig_sketchbook::{Point2, Vec2};
 pub fn line(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let refs: Vec<Ref> = Fields::of(args).and_then(|f| f.req("refs")).map_err(|e| e.to_string())?;
     let mut curves = curves(cx);
+    begins(cx, &curves, &refs);
     let sheet = cx.book.sheet(cx.sheet);
     let made = refs::lines(&mut curves, &refs, || cx.ids.item(sheet), TOL).map_err(why)?;
     Ok(made.into_iter().map(|(id, path)| add(cx, id, path)).collect())
@@ -37,7 +38,9 @@ pub fn polyline(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         Ok::<_, Error>((f.req::<Vec<Ref>>("refs")?, f.or("closed", false)?, f.or("tangent_ends", Vec::<u32>::new())?))
     };
     let (refs, closed, tangent_ends) = Fields::of(args).and_then(read).map_err(|e| e.to_string())?;
-    let path = refs::polyline_with_tangents(&curves(cx), &refs, closed, &tangent_ends, TOL).map_err(why)?;
+    let curves = curves(cx);
+    begins(cx, &curves, &refs);
+    let path = refs::polyline_with_tangents(&curves, &refs, closed, &tangent_ends, TOL).map_err(why)?;
     let id = cx.ids.item(cx.book.sheet(cx.sheet));
     Ok(vec![add(cx, id, path)])
 }
@@ -46,9 +49,16 @@ pub fn polyline(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 pub(crate) fn smooth_curve(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let read = |f: Fields| Ok::<_, Error>((f.req::<Vec<Ref>>("refs")?, f.or("closed", false)?));
     let (refs, closed) = Fields::of(args).and_then(read).map_err(|e| e.to_string())?;
-    let path = refs::smooth(&curves(cx), &refs, closed, TOL).map_err(why)?;
+    let curves = curves(cx);
+    begins(cx, &curves, &refs);
+    let path = refs::smooth(&curves, &refs, closed, TOL).map_err(why)?;
     let id = cx.ids.item(cx.book.sheet(cx.sheet));
     Ok(vec![add(cx, id, path)])
+}
+
+/// Says where what is drawn through these begins.
+fn begins(cx: &Cx, curves: &Curves, refs: &[Ref]) {
+    refs.first().and_then(|first| refs::place(cx, curves, first));
 }
 
 fn transform(args: &Value, cx: &mut Cx, op: Operation) -> Result<Vec<Edit>, String> {

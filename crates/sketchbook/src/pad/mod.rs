@@ -132,7 +132,7 @@ use ludwig_book::gone;
 use ludwig_book::layer::{LayerId, Own};
 use ludwig_book::model::{Book, SheetId, SheetKind};
 use ludwig_book::pen::Pen;
-use ludwig_book::section::Built;
+use ludwig_book::section::{self, Built};
 use ludwig_book::view::{CSS_PX_PER_MM, Viewport};
 use ludwig_ops::modes::{Mode, Program};
 
@@ -747,7 +747,8 @@ impl Pad {
             _ => {}
         }
         // What begins with this event: what it seeks, asked before the tool goes on to the next step.
-        let (begins, flat) = ((!self.tool.busy()).then_some(self.seeks), self.flat());
+        let begins = ((!self.tool.busy()).then_some(self.seeks), self.flat());
+        let draws = !self.in_space && self.draws();
         let guide = self.guide();
         let edge_ink = self.edge_ink();
         let stabilization = if self.held() { None } else { self.stabilization };
@@ -756,7 +757,9 @@ impl Pad {
         let out = self.tool.on(ev, &mut cx);
         // A click at rest selects: it is no place to measure from.
         if self.life.current() != ludwig_ops::REST {
-            self.places.note(ev, &cx.aim, self.tool.anchor(), begins, flat);
+            let (book, sheet) = (&self.book, &self.sheet);
+            let there = |at| section::height_at(book, book.sheet(sheet).filter(|_| draws)?, at);
+            self.places.note(ev, &cx.aim, self.tool.anchor(), begins, there);
         }
         out
     }

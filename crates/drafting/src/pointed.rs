@@ -96,6 +96,7 @@ fn call(args: &Value, leader: bool, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     }
     let look = Look::at(cx, view.as_ref())?;
     let d = made(&args, leader, &look, cx)?;
+    cx.aim.saw(None, d.a);
     if d.text.is_empty() {
         let why =
             if leader { "a leader needs its words" } else { "the sheet is not to scale: give the height as text" };

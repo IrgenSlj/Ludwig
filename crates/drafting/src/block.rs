@@ -267,7 +267,7 @@ pub(crate) fn place_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String>
             format!("no block {name}; one of {}", known.join(", "))
         });
     };
-    let at = curves(cx).resolve(&at, TOL).ok_or("at does not resolve on the sheet's curves")?;
+    let at = crate::refs::place(cx, &curves(cx), &at).ok_or("at does not resolve on the sheet's curves")?;
     let id = cx.ids.item(cx.book.sheet(cx.sheet));
     let mut edits = copied(cx, id.clone(), &block, Laid { at, turn, size, mirrored }, cx.layer.clone())?;
     if !fit.is_drawn() {

@@ -23,6 +23,7 @@ mod construction_line;
 mod corner;
 mod cut;
 mod delete_solid;
+mod depths;
 mod describe;
 mod dimension;
 mod dimension_kinds;

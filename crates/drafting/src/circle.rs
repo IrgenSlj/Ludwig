@@ -91,7 +91,7 @@ fn read(args: &Value, cx: &Cx) -> Result<Path, Error> {
     let fields = Fields::of(args)?;
     let Value::Obj(keys) = args else { unreachable!("Fields requires an object") };
     let curves = crate::refs::curves(cx);
-    let resolve = |r: &Ref| curves.resolve(r, TOL).ok_or_else(|| Error::new("reference does not resolve"));
+    let resolve = |r: &Ref| crate::refs::place(cx, &curves, r).ok_or_else(|| Error::new("reference does not resolve"));
     let path = match keys.as_slice() {
         [_, _] if args.get("tangent").is_some() && args.get("radius").is_some() => {
             return crate::tangent_circle::read(fields, &curves);

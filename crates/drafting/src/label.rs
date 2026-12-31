@@ -3,7 +3,7 @@
 
 use crate::Command;
 use crate::fields;
-use crate::refs::{Ref, TOL};
+use crate::refs::Ref;
 use crate::selection::carry_selection;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Fields, Value};
@@ -106,7 +106,8 @@ fn write(args: &Value, cx: &mut Cx, typed: bool) -> Result<Vec<Edit>, String> {
     let em = height / CAPITAL;
     let note = if typed { Note::typed } else { Note::label }(text, Point2::ORIGIN, em);
     let resolve = |r: &Ref, name: &str| {
-        crate::refs::curves(cx).resolve(r, TOL).ok_or(format!("{name} does not resolve on the sheet's curves"))
+        crate::refs::place(cx, &crate::refs::curves(cx), r)
+            .ok_or(format!("{name} does not resolve on the sheet's curves"))
     };
     let at = match (start, middle) {
         // From the box's top left to the start of the first base line, and to the box's middle.

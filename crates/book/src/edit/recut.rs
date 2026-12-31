@@ -146,7 +146,8 @@ fn changes(book: &Book, sheet: &Sheet, cut: &Cut, stamp: Stamp) -> Vec<Change> {
         _ => 0.0,
     };
     let lines = cut.lines.iter().map(|l| {
-        let high = l.depth.map(|depth| off + depth);
+        // To a billionth of a mm, without the dust of the sum.
+        let high = l.depth.map(|depth| ((off + depth) * 1e9).round() / 1e9 + 0.0);
         (section::line_id(l), Drawn::Line(&l.path), if l.hidden { &hidden } else { &seen }, high)
     });
     let mut out = Vec::new();

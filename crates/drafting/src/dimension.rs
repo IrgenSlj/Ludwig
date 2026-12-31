@@ -120,6 +120,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let (view, args) = read(fields).map_err(|e| e.to_string())?;
     let look = Look::at(cx, view.as_ref())?;
     let d = dimension(&args, &look, cx)?;
+    cx.aim.saw(None, d.a);
     if d.text.is_empty() {
         return Err("the sheet is not to scale, so the number cannot be measured: give it as text".into());
     }

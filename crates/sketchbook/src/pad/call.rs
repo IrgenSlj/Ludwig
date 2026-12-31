@@ -293,7 +293,10 @@ impl Pad {
         let kept = (all.len() > 1).then(|| (self.book.clone(), std::mem::take(&mut self.cache)));
         let copied = kept.is_some();
         let mut one = |args: &Value| {
-            let edits = run(args, &mut Cx { sheet: &sheet, ..self.call_cx(entry) }).map_err(PadError::Call)?;
+            let mut cx = Cx { sheet: &sheet, ..self.call_cx(entry) };
+            let mut edits = run(args, &mut cx).map_err(PadError::Call)?;
+            let took = cx.aim.took();
+            edits.extend(self.as_high_there(&sheet, entry.cmd, took, &edits));
             if copied {
                 let stamp = Stamp { nonce: 0, at_ms: 0 };
                 edit::commit(&mut self.book, &mut History::default(), edits.clone(), stamp)
@@ -332,10 +335,11 @@ impl Pad {
             cx.layer = Some(layer.id());
         }
         let mut edits = run(args, &mut cx).map_err(PadError::Call)?;
-        let (mut notes, layer) = (cx.notes, cx.layer);
+        let (mut notes, layer, took) = (cx.notes, cx.layer, cx.aim.took());
         if let Some(look) = look {
             look.dress(&mut edits, id).map_err(PadError::Call)?;
         }
+        edits.extend(self.as_high_there(&self.sheet, entry.cmd, took, &edits));
         let bodiless = gone::bodiless(&self.book, &edits);
         if !bodiless.is_empty() {
             let whose = if bodiless.len() == 1 { "its solid goes" } else { "their solids go" };

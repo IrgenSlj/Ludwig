@@ -46,7 +46,7 @@ fn read(args: &Value, cx: &Cx) -> Result<Path, Error> {
     let fields = Fields::of(args)?;
     let Value::Obj(keys) = args else { unreachable!("Fields requires an object") };
     let curves = crate::refs::curves(cx);
-    let resolve = |r: Ref| curves.resolve(&r, TOL).ok_or_else(|| Error::new("reference does not resolve"));
+    let resolve = |r: Ref| crate::refs::place(cx, &curves, &r).ok_or_else(|| Error::new("reference does not resolve"));
     let point = |key| resolve(fields.req(key)?).map_err(|e| e.in_field(key));
     let has = |key| args.get(key).is_some();
     let arc = match keys.len() {

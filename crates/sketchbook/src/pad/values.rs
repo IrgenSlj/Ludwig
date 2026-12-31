@@ -1,5 +1,5 @@
 //! The small line beside the pointer (V368, V400): how far and at what angle the place under it is, or the two sides of a box, each as
-//! it can be typed, and what is typed in its place. Only a mouse or a pen has it: a finger would lie on it.
+//! it can be typed, and what is typed in its place; on a flat view also how deep what is drawn lies, where that is not on 0 (V438). Only a mouse or a pen has it: a finger would lie on it.
 
 use super::Pad;
 use super::places::Means;
@@ -8,7 +8,7 @@ use ludwig_math::angle;
 use ludwig_ops::REST;
 
 /// To a tenth: a length that is not whole is seen to be none.
-fn short(n: f64) -> String {
+pub(super) fn short(n: f64) -> String {
     mm((n * 10.0).round() / 10.0)
 }
 
@@ -18,6 +18,16 @@ impl Pad {
         if !self.assist.now.values || self.places.pointer.is_none() || self.life.current() == REST {
             return String::new();
         }
+        let far = self.how_far();
+        match self.deep() {
+            Some(deep) if far.is_empty() => deep,
+            Some(deep) => far + "  " + &deep,
+            None => far,
+        }
+    }
+
+    /// How far and at what angle, or the two sides, or what is typed.
+    fn how_far(&self) -> String {
         let typed = self.line.typing.trim();
         let by = self.places.sight().zip(self.base()).map(|(sight, from)| sight.at - from);
         // A number alone goes with what the pointer says of the rest; all else says all there is.

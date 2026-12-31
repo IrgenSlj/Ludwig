@@ -121,7 +121,8 @@ fn call(shape: Shape, fields: Fields, key: &str, cx: &mut Cx) -> Result<Vec<Edit
         .iter()
         .enumerate()
         .map(|(i, r)| {
-            curves.resolve(r, TOL).ok_or_else(|| Error::new("reference does not resolve").in_element(i).in_field(key))
+            crate::refs::place(cx, &curves, r)
+                .ok_or_else(|| Error::new("reference does not resolve").in_element(i).in_field(key))
         })
         .collect::<Result<Vec<_>, _>>()
         .map_err(|e| e.to_string())?;

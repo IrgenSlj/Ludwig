@@ -245,8 +245,16 @@ impl Places {
     }
 
     /// Notes what an event was to the tool: `seen` where it looked, else its `anchor` and the place itself. `begins` says what the
-    /// tool sought there, where nothing was begun before; `flat`, that it draws level, as high as its first place.
-    pub(super) fn note(&mut self, ev: &Event, aim: &Aim, anchor: Option<Point2>, begins: Option<Seeks>, flat: bool) {
+    /// tool sought there, where nothing was begun before; `flat`, that it draws level, as high as its first place; `there`, how high what
+    /// is at a place of the drawing lies, where the pointer says no height.
+    pub(super) fn note(
+        &mut self,
+        ev: &Event,
+        aim: &Aim,
+        anchor: Option<Point2>,
+        (begins, flat): (Option<Seeks>, bool),
+        there: impl FnOnce(Point2) -> Option<f64>,
+    ) {
         let (p, taken) = match *ev {
             Event::Begin { p, count, .. } => (p.at, count == 1),
             Event::End { p, tap } => (p.at, tap.is_none() || aim.seen().is_some()),
@@ -262,7 +270,7 @@ impl Places {
         if taken {
             self.last = Some(first.at);
             if begins.is_some() || !flat {
-                self.level = self.high().unwrap_or(0.0);
+                self.level = self.high().or_else(|| there(first.at)).unwrap_or(0.0);
             }
             if let Some(sought) = begins {
                 self.begun = sought != Seeks::Line;
@@ -330,8 +338,10 @@ impl Pad {
             return format!("{} works flat on the drawing: type two numbers, such as 0,0.", self.current().name);
         }
         let high = match form {
-            // Without a height it lies on the figure, also after a place that was over it.
-            Form::At(_) if !(flat && self.tool.busy()) => high.or(self.places.held().map(|_| 0.0)),
+            // Without a height it lies on the figure, also after a place that was over it; on a flat view, on what is there.
+            Form::At(_) if !(flat && self.tool.busy()) => {
+                high.or(self.places.held().filter(|_| self.in_space).map(|_| 0.0))
+            }
             Form::At(_) => high.or(self.places.held()),
             _ => high.map(|h| self.places.level + h).or(self.places.held()),
         };
