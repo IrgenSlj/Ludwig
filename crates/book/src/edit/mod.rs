@@ -379,6 +379,12 @@ pub enum Edit {
         id: ItemId,
         group: Option<GroupId>,
     },
+    /// Lay an item so high over the zero of its drawing, mm, towards who looks at it.
+    Lift {
+        sheet: SheetId,
+        id: ItemId,
+        high: f64,
+    },
     /// The layers a placed view leaves out.
     LeaveOut {
         sheet: SheetId,

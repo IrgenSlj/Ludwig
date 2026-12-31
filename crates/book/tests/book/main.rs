@@ -30,6 +30,7 @@ mod frames;
 mod free;
 mod golden;
 mod grid;
+mod heights;
 mod inspect;
 mod kinds;
 mod laser;

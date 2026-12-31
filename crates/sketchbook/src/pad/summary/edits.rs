@@ -22,6 +22,7 @@ pub(super) fn said(edit: &Edit, made: &[&str]) -> Option<String> {
         | Edit::Lower { .. }
         | Edit::Lay { .. }
         | Edit::Tie { .. }
+        | Edit::Lift { .. }
         | Edit::AddPart { .. }
         | Edit::SetPart { .. }
         | Edit::DeletePart { .. }

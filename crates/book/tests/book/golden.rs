@@ -46,6 +46,7 @@ fn item(id: &str, order: &str, body: Body) -> Item {
         burn: None,
         on: None,
         tied: None,
+        high: None,
         place: Place::IDENTITY,
         body,
     }

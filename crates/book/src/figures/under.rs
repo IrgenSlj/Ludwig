@@ -59,10 +59,7 @@ pub fn drawn(book: &Book, all: bool) -> Vec<Drawn> {
 
 /// The pieces of one item of a sheet in the model; none where the sheet stands on no plane of it.
 pub fn edges(book: &Book, sheet: &Sheet, item: &Item) -> Vec<[Point3; 2]> {
-    match &sheet.head.anchor {
-        crate::model::Anchor::View { frame: frame @ Frame::Plane { .. }, .. } => in_model(book, frame, item),
-        _ => Vec::new(),
-    }
+    crate::section::plane_of(sheet, item).map_or_else(Vec::new, |plane| in_model(book, &plane, item))
 }
 
 fn in_model(book: &Book, frame: &Frame, item: &Item) -> Vec<[Point3; 2]> {

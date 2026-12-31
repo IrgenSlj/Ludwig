@@ -13,7 +13,9 @@ use crate::model::{
 use crate::order::OrderKey;
 use crate::pen::Pen;
 use crate::placed;
+use crate::section;
 use crate::spans;
+use ludwig_math::tol::EXTENT;
 
 type Changed = Result<Change, EditError>;
 
@@ -68,8 +70,22 @@ impl Writer<'_> {
         let Pen { medium, size, dash, colour, opacity, outline, light, burn } = pen;
         let meta = fresh(&id.0, top(s)?, self.stamp);
         let place = Place::IDENTITY;
-        let item =
-            Item { meta, medium, size, dash, colour, opacity, outline, light, burn, on, tied: None, place, body };
+        let item = Item {
+            meta,
+            medium,
+            size,
+            dash,
+            colour,
+            opacity,
+            outline,
+            light,
+            burn,
+            on,
+            tied: None,
+            high: None,
+            place,
+            body,
+        };
         Ok(made(State::Item(sheet.clone(), item)))
     }
 
@@ -192,6 +208,20 @@ impl Writer<'_> {
     pub fn tie(&mut self, sheet: &SheetId, id: &ItemId, group: Option<GroupId>) -> Changed {
         let item = self.live_item(sheet, id)?;
         Ok(self.item(sheet, item, |i| i.tied = group))
+    }
+
+    /// On a drawing whose own plane is its zero, 0 is no height at all.
+    pub fn lift(&mut self, sheet: &SheetId, id: &ItemId, high: f64) -> Changed {
+        let on = live_sheet(self.book, sheet)?;
+        if section::zero(on).is_none() {
+            return Err(EditError::Invalid("what lies on a page has no height"));
+        }
+        if high.is_nan() || high.abs() > EXTENT {
+            return Err(EditError::Invalid("a height is a number of mm in the model"));
+        }
+        let high = Some(high).filter(|high| *high != 0.0 || on.head.stands.is_some());
+        let item = self.live_item(sheet, id)?;
+        Ok(self.item(sheet, item, |i| i.high = high))
     }
 
     pub fn leave_out(&mut self, sheet: &SheetId, id: &ItemId, without: Vec<LayerId>) -> Changed {

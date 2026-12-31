@@ -152,6 +152,26 @@ pub fn level(on: &Frame, height: f64) -> Option<Frame> {
     frame.check().is_ok().then_some(frame)
 }
 
+/// The plane from which the heights of what is drawn on a sheet are measured: its own. A view that every project has goes with the solids, so
+/// there it is the plane through 0,0,0 that is seen the same way. `None` on a page.
+pub fn zero(sheet: &Sheet) -> Option<Frame> {
+    let Anchor::View { frame: frame @ Frame::Plane { origin, u, v }, .. } = &sheet.head.anchor else { return None };
+    match sheet.head.stands {
+        Some(_) => level(frame, -origin.to_vec().dot(u.cross(*v))),
+        None => Some(*frame),
+    }
+}
+
+/// The plane an item of a sheet lies on in the model: so high over the zero of its drawing, or without a height the drawing's own, as
+/// what was drawn before there were heights does. `None` on a page.
+pub fn plane_of(sheet: &Sheet, item: &Item) -> Option<Frame> {
+    match (item.high, &sheet.head.anchor) {
+        (Some(high), _) => level(&zero(sheet)?, high),
+        (None, Anchor::View { frame: frame @ Frame::Plane { .. }, .. }) => Some(*frame),
+        _ => None,
+    }
+}
+
 /// The plane that stands upright on the plane of a figure along the line from `a` to `b`: x runs from `a` towards `b`, y the
 /// way the figure is seen from, and it is looked at from the right of the line, so it shows what lies to its left. `None`
 /// for a line without a length, or on a figure that is no plane.

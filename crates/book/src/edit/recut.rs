@@ -266,6 +266,7 @@ fn made(id: &str, drawn: Drawn, scale: f64, look: &Look, stamp: Stamp) -> Item {
         burn: None,
         on: on.clone().map(|layer| Layered { layer, own: Own::default() }),
         tied: None,
+        high: None,
         place: Place::IDENTITY,
         body: drawn.body(scale),
     }

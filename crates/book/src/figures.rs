@@ -17,11 +17,12 @@ use crate::cache::Derived;
 use crate::dash;
 use crate::frame::Frame;
 use crate::hit::Shape;
-use crate::model::{Anchor, Body, Book, Item, Place, Sheet};
+use crate::model::{Body, Book, Item, Place, Sheet};
 use crate::outline::{self, Node};
 use crate::paint::{self, Geom, Part, Rgba};
 use crate::pen::Dash;
 use crate::placed::{self, eye_under};
+use crate::section;
 use crate::{Point2, Point3};
 use ludwig_plane::path::Path;
 
@@ -64,13 +65,12 @@ fn painted(book: &Book, all: bool) -> Vec<Piece3> {
     out
 }
 
-/// What 3D shows of what is drawn, item by item: `all` of it, or only what makes no solid.
-fn each<'a>(book: &'a Book, all: bool, take: &mut impl FnMut(&'a Sheet, &'a Frame, &'a Item)) {
+/// What 3D shows of what is drawn, item by item with the plane it lies on: `all` of it, or only what makes no solid.
+fn each<'a>(book: &'a Book, all: bool, take: &mut impl FnMut(&'a Sheet, &Frame, &'a Item)) {
     let shown = |s: &&Sheet| placed::seen_as(s).is_some() && (all || s.head.shows.is_none() && !s.head.hidden);
     for sheet in placed::figures(book).filter(shown) {
         // A sketch over a view of the model is seen from there alone, not in it.
-        let Anchor::View { frame: frame @ Frame::Plane { .. }, .. } = &sheet.head.anchor else { continue };
-        if eye_under(sheet).is_some() {
+        if section::zero(sheet).is_none() || eye_under(sheet).is_some() {
             continue;
         }
         let mut made = Vec::new();
@@ -79,7 +79,11 @@ fn each<'a>(book: &'a Book, all: bool, take: &mut impl FnMut(&'a Sheet, &'a Fram
         }
         let line = |i: &&Item| matches!(i.body, Body::Stroke(_) | Body::Line(_) | Body::Path(_) | Body::View(_));
         let free = |i: &&Item| all || line(i) && !made.contains(&&i.meta.id);
-        sheet.live().filter(free).for_each(|item| take(sheet, frame, item));
+        for item in sheet.live().filter(free) {
+            if let Some(plane) = section::plane_of(sheet, item) {
+                take(sheet, &plane, item);
+            }
+        }
     }
 }
 

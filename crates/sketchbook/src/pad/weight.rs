@@ -76,6 +76,7 @@ fn takes_out(edit: &Edit) -> bool {
         | Edit::ListParts { .. }
         | Edit::Lay { .. }
         | Edit::Tie { .. }
+        | Edit::Lift { .. }
         | Edit::LeaveOut { .. }
         | Edit::ShowWithin { .. }
         | Edit::TitleView { .. }
@@ -112,6 +113,7 @@ pub(super) fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         | Edit::TitleSheet { sheet, .. }
         | Edit::Lay { sheet, .. }
         | Edit::Tie { sheet, .. }
+        | Edit::Lift { sheet, .. }
         | Edit::LeaveOut { sheet, .. }
         | Edit::ShowWithin { sheet, .. }
         | Edit::TitleView { sheet, .. }

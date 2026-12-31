@@ -90,6 +90,7 @@ impl Made {
             burn: None,
             on: None,
             tied: None,
+            high: None,
             place: Place::IDENTITY,
             body,
         });

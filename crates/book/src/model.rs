@@ -502,6 +502,9 @@ pub struct Item {
     pub on: Option<Layered>,
     /// The group it is in, whatever layer it lies on ([`crate::group`]).
     pub tied: Option<GroupId>,
+    /// How high over the zero of its drawing it lies, mm, towards who looks at it ([`crate::section::plane_of`]); none on the drawing's
+    /// own plane.
+    pub high: Option<f64>,
     pub place: Place,
     pub body: Body,
 }

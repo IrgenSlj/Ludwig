@@ -97,6 +97,7 @@ const WAYS: &[(&str, Hand, &str)] = &[
     ("ListParts", Run("part_list"), "part_list"),
     ("Lay", Layers("do: 'pick_layer'"), "layer"),
     ("Tie", Run("group"), "group"),
+    ("Lift", Run("move"), "move"),
     ("LeaveOut", Layers("do: 'leave_out'"), "layer"),
     ("ShowWithin", Run("place_view"), "place_view"),
     ("TitleView", Layers("titled: !titled"), "place_view"),

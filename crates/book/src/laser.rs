@@ -203,6 +203,7 @@ fn drawing(jobs: [Vec<(ItemId, Body, Place)>; 3]) -> Book {
             burn: None,
             on: Some(Layered { layer: LayerId(name.into()), own: Own::default() }),
             tied: None,
+            high: None,
             place,
             body,
         }));

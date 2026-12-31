@@ -306,6 +306,7 @@ impl ToJson for Item {
             .field_if(self.on.is_some(), "layer", &self.on.as_ref().map(|on| &on.layer.0))
             .field_if(own != Own::default(), "own", &own)
             .field_if(self.tied.is_some(), "group", &self.tied.as_ref().map(|group| &group.0))
+            .field_if(self.high.is_some(), "high", &self.high)
             .field_if(!self.place.is_identity(), "place", &self.place)
             .field("body", &self.body);
     }
@@ -328,6 +329,7 @@ impl FromJson for Item {
             burn: f.opt("burn")?,
             on: f.opt("layer")?.map(|id| Layered { layer: LayerId(id), own }),
             tied: f.opt("group")?.map(GroupId),
+            high: f.opt("high")?,
             place: f.or("place", Place::IDENTITY)?,
             body: f.req("body")?,
         })
