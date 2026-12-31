@@ -355,7 +355,22 @@ impl Pad {
             self.look();
         }
         let talk = self.talk();
-        match (self.means(&talk), no_place) {
+        let means = self.means(&talk);
+        // Nothing is nought wide: where no place is picked yet, a nought that cannot be the size asked for is the place 0,0.
+        if n == 0.0 && no_place.is_none() && self.base().is_none() && !self.tool.busy() {
+            let nought = match means {
+                Means::First(_) | Means::Nothing => true,
+                Means::Set(i) => match self.set_number(&talk, self.after(&talk, i), typed) {
+                    Ok(said) => return said,
+                    Err(_) => true,
+                },
+                _ => false,
+            };
+            if nought {
+                return self.place(Form::At(Point2::ORIGIN), None);
+            }
+        }
+        match (means, no_place) {
             (Means::Set(i), _) => {
                 let i = self.after(&talk, i);
                 self.numbered(&talk, i, typed)

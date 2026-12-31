@@ -59,18 +59,20 @@ try {
   await on(tab, call, 'bar', { radius: 60, name: 'Climb', lines: [climb] });
   await on(tab, send, { do: 'home' });
   await on(tab, send, { do: 'pick', tool: 'bar' });
-  await until(tab, hint, (t) => t.includes('Pick where it starts'), 'bar: the hint asks where it starts');
+  await until(tab, hint, (t) => t.startsWith('Round: pick where it starts'), 'bar: the hint says the section and asks where it starts');
   // Without a bend each two places are a bar of their own.
-  const start = 'Radius, mm 50 · Wall, mm 0 · Start height, mm 0 · End height, mm 3000 · Bend, mm ';
+  const start = 'Radius, mm 50 · Start height, mm 0 · End height, mm  · Height, mm 3000 · Bend, mm ';
   check((await on(tab, numbers)) === start, `bar: each number has its field: ${await on(tab, numbers)}`);
+  await on(tab, send, { do: 'cycle' });
+  await until(tab, numbers, (t) => t === start.replace(' · ', ' · Wall, mm 5 · '), 'bar: a tube has a wall');
   for (const [name, n] of [['Radius', '100'], ['Wall', '10'], ['End height', '3000']]) {
     await tab.click(...(await until(tab, still, Boolean, `bar: the field ${name} stands still under the pointer`, name)));
     await on(tab, field, name);
     await tab.type(n);
   }
-  check((await on(tab, numbers)) === 'Radius, mm 100 · Wall, mm 10 · Start height, mm 0 · End height, mm 3000 · Bend, mm ', `bar: they are typed: ${await on(tab, numbers)}`);
+  check((await on(tab, numbers)) === 'Radius, mm 100 · Wall, mm 10 · Start height, mm 0 · End height, mm 3000 · Height, mm 3000 · Bend, mm ', `bar: they are typed: ${await on(tab, numbers)}`);
   const made = await on(tab, () => JSON.parse(window.pad.pad.book()).parts.length);
-  check(made === 1 && (await on(tab, hint)).includes('Pick where it starts'), `bar: a click on a field is none on the drawing: ${made} parts, ${await on(tab, hint)}`);
+  check(made === 1 && (await on(tab, hint)).startsWith('Tube: pick where it starts'), `bar: a click on a field is none on the drawing: ${made} parts, ${await on(tab, hint)}`);
   await shot(tab, 'fields');
   // Both ends of the line, which the pick is drawn to.
   await tab.click(...(await on(tab, place, 0, 0)));
@@ -90,9 +92,12 @@ try {
   // The other way takes an outline: no radius to type, and the fields that are left keep their numbers.
   await hands(tab, 'design');
   await on(tab, send, { do: 'pick', tool: 'bar' });
+  await until(tab, hint, (t) => t.startsWith('Tube'), 'bar: the last section stays');
   await on(tab, send, { do: 'cycle' });
-  await until(tab, numbers, (t) => t === 'Start height, mm 0 · End height, mm 3000 · Bend, mm ', 'bar: an outline has no radius');
-  await until(tab, hint, (t) => t.includes('Pick the outline'), 'bar: it is picked first');
+  await until(tab, numbers, (t) => t.startsWith('Width, mm 50 · Depth, mm 100 · '), 'bar: a rectangle has two sides');
+  await on(tab, send, { do: 'cycle' });
+  await until(tab, numbers, (t) => t === 'Start height, mm 0 · End height, mm  · Height, mm 3000 · Bend, mm ', 'bar: an outline has no radius, and the height of an end was for one bar');
+  await until(tab, hint, (t) => t.startsWith('Outline: pick it'), 'bar: it is picked first');
   await on(tab, send, { do: 'pick', tool: 'select' });
   await until(tab, numbers, (t) => t === '', 'bar: and none is left beside another tool');
 } finally {

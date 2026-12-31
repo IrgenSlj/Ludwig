@@ -142,10 +142,12 @@ pub struct Number {
     /// None while it is not set or what was typed is none.
     pub now: Option<f64>,
     pub least: Option<f64>,
+    /// It is more than `least`, never that itself.
+    pub above: bool,
     pub unit: Unit,
     /// With nothing typed the pointer says.
     pub pointer: bool,
-    /// The project supplies this value each time the tool starts.
+    /// It is not kept for the next time the tool starts: the project supplies it then, or it was for one thing alone.
     pub in_book: bool,
 }
 
@@ -165,11 +167,16 @@ pub enum Unit {
 
 impl Number {
     const fn new(now: Option<f64>, least: Option<f64>, unit: Unit) -> Self {
-        Self { now, least, unit, pointer: false, in_book: false }
+        Self { now, least, above: false, unit, pointer: false, in_book: false }
     }
 
     pub const fn length(now: Option<f64>) -> Self {
         Self::new(now, Some(0.0), Unit::Length)
+    }
+
+    /// A length without which there is no thing, such as how thick a wall is.
+    pub const fn size(now: Option<f64>) -> Self {
+        Self { above: true, ..Self::length(now) }
     }
 
     /// A length that may go either way: up or, below nothing, down.
@@ -197,6 +204,11 @@ impl Number {
         Self { in_book: true, ..self }
     }
 
+    /// For the thing in hand alone.
+    pub const fn once(self) -> Self {
+        Self { in_book: true, ..self }
+    }
+
     /// The same, with the pointer saying it while nothing is typed.
     pub const fn or_pointer(self) -> Self {
         Self { pointer: true, ..self }
@@ -204,7 +216,9 @@ impl Number {
 
     /// Whether it can be `n`.
     pub fn takes(&self, n: f64) -> bool {
-        n.is_finite() && self.least.is_none_or(|l| n >= l) && (self.unit != Unit::Count || n.fract() == 0.0)
+        n.is_finite()
+            && self.least.is_none_or(|l| if self.above { n > l } else { n >= l })
+            && (self.unit != Unit::Count || n.fract() == 0.0)
     }
 }
 

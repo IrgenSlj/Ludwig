@@ -1,5 +1,5 @@
 //! Bar by two picks and by call (OC15a): a profile drawn up along the straight line between two points in space, such as a
-//! strut, a leaning post or a rail. It is an extrusion that stands in a place of its own, square to its line, so the file and
+//! strut, a post or a rail: round, a tube, a rectangle or an outline that is drawn. It is an extrusion that stands in a place of its own, square to its line, so the file and
 //! the kernel know nothing new. With a bend, a row of points is one bar round its corners, such as a handrail or a pipe. Bars
 //! alike that are made together are one part in many places, and a part list counts them.
 
@@ -18,10 +18,11 @@ use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::model::{How, ItemId, Sheet};
 use ludwig_book::paint::{Geom, Part as Drawn};
 use ludwig_book::pipe::{Leg, Pipe};
-use ludwig_book::{Point3, Vec3};
+use ludwig_book::{Point3, Vec2, Vec3};
 use ludwig_math::interval::Box2;
 use ludwig_math::tol::EXTENT;
 use ludwig_ops::table::ludwig;
+use ludwig_plane::build::rectangle;
 use ludwig_plane::curve::Circle;
 use ludwig_plane::path::Path as Laid;
 use ludwig_sketchbook::Point2;
@@ -30,7 +31,7 @@ use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, GUIDE, InSpace, Outcome, Status, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Bars by points in space: a post, a bent handrail.",
+    "Bars by points: a post, a bent handrail.",
     Entry::tool(&ludwig::BAR, tool, Call::new(call, r#"{"radius":40,"lines":[[[0,0,0],[1000,0,3000]]]}"#)),
     &[
         (
@@ -42,6 +43,10 @@ pub(crate) const COMMAND: Command = Command::new(
             r#"{"type":"number","minimum":0,"description":"Each row of more than two points is then one bar round its corners, bent to this radius in mm, to its middle; 0 leaves them sharp."}"#,
         ),
         fields::RADIUS,
+        (
+            "rectangle",
+            r#"{"type":"array","items":{"type":"number","exclusiveMinimum":0},"minItems":2,"maxItems":2,"description":"Width and depth in mm of a rectangular bar; the depth is upright on one that lies."}"#,
+        ),
         (
             "wall",
             r#"{"type":"number","exclusiveMinimum":0,"description":"With `radius`, how thick the wall of a tube is. Omit for a solid bar."}"#,
@@ -66,9 +71,20 @@ const OUTSIDE: &str = "a bar leaves model space";
 const ALONG: &str = "`up` runs along a bar: name a way across it";
 const RADIUS: &str = "a bar's radius is a number above zero";
 const WALL: &str = "a tube's wall is above zero and thinner than its radius";
-const ONE_OF: &str = "give `outline` or `radius`, one of the two";
+const ONE_OF: &str = "give `outline`, `radius` or `rectangle`, one of the three";
+const SIDES: &str = "a bar's width and depth are numbers above zero";
 const TIGHT: &str = "the bend is tighter than the bar is thick: give it a larger radius, or 0 for sharp corners";
-const ROUND: &str = "a bent bar has two ends: `sweep` carries an outline round a closed path";
+const NO_ENDS: &str = "a bent bar has two ends: `sweep` carries an outline round a closed path";
+
+/// A profile that Bar draws itself.
+#[derive(Clone, Copy)]
+enum Section {
+    Round(f64),
+    /// Its radius and how thick its wall is.
+    Tube(f64, f64),
+    /// How wide and how deep it is.
+    Rectangle([f64; 2]),
+}
 
 /// What a bar is drawn up from, with what it takes to draw it first.
 struct Profile {
@@ -82,27 +98,30 @@ struct Profile {
 }
 
 impl Profile {
-    /// A circle where the first bar starts, so the plan shows its foot; and one in it for a tube.
-    fn round(cx: &mut Cx, frame: Frame, at: Point3, radius: f64, wall: Option<f64>) -> Result<Self, &'static str> {
-        if !(radius.is_finite() && radius > 0.0) {
-            return Err(RADIUS);
-        }
-        if wall.is_some_and(|w| !(w > 0.0 && w < radius)) {
-            return Err(WALL);
-        }
+    /// Drawn where the first bar starts, so the plan shows its foot: a circle, with one in it for a tube, or a rectangle.
+    fn made(cx: &mut Cx, frame: Frame, at: Point3, section: Section) -> Result<Self, &'static str> {
+        let above = |n: f64| n.is_finite() && n > 0.0;
         let middle = frame.from_world(at).ok_or(OUTSIDE)?;
-        let mut draws = Vec::new();
-        let mut circle = |radius: f64, why| {
+        let circle = |radius: f64, why| {
             let path = Circle::new(middle, radius, TOL).and_then(|c| Laid::from_circle(c, TOL).map_err(|r| r.why));
-            let made = add(cx, cx.style.pen, cx.nib(), path.map_err(|_| why)?);
-            let Edit::Add { id, .. } = &made else { return Err(why) };
-            let id = id.clone();
-            draws.push(made);
-            Ok(id)
+            path.map_err(|_| why)
         };
-        let outline = circle(radius, RADIUS)?;
-        let holes = wall.map(|w| circle(radius - w, WALL)).transpose()?.into_iter().collect();
-        Ok(Self { outline, holes, middle, half: radius, draws })
+        let (paths, half) = match section {
+            Section::Round(radius) | Section::Tube(radius, _) if !above(radius) => return Err(RADIUS),
+            Section::Tube(radius, wall) if !(above(wall) && wall < radius) => return Err(WALL),
+            Section::Rectangle(sides) if !sides.into_iter().all(above) => return Err(SIDES),
+            Section::Round(radius) => (vec![circle(radius, RADIUS)?], radius),
+            Section::Tube(radius, wall) => (vec![circle(radius, RADIUS)?, circle(radius - wall, WALL)?], radius),
+            Section::Rectangle([wide, deep]) => {
+                let to = Vec2::new(wide, deep) * 0.5;
+                (vec![rectangle(middle - to, middle + to, TOL).map_err(|_| SIDES)?], 0.5 * wide.min(deep))
+            }
+        };
+        let draws: Vec<Edit> = paths.into_iter().map(|path| add(cx, cx.style.pen, cx.nib(), path)).collect();
+        let mut ids = draws.iter().filter_map(|e| if let Edit::Add { id, .. } = e { Some(id.clone()) } else { None });
+        let outline = ids.next().ok_or(OUTSIDE)?;
+        let holes = ids.collect();
+        Ok(Self { outline, holes, middle, half, draws })
     }
 
     /// A closed path of the figure, by the holes named or else those that lie in it.
@@ -173,7 +192,7 @@ fn bent(row: &[Point3], bend: f64, up: Option<Vec3>) -> Result<(Frame, Pipe), St
         stand([ends[0], ends[1]], None, Point2::ORIGIN)?;
     }
     if from.distance(to) <= TOL.mm() {
-        return Err(ROUND.into());
+        return Err(NO_ENDS.into());
     }
     let way = |points: &[Point3]| Pipe::through(points, bend).ok_or(TWO);
     // What does not fit is told by the row's own corners.
@@ -255,28 +274,38 @@ fn bars(
     Ok((edits, said))
 }
 
-/// `{"radius": mm, "wall": mm, "lines": [[[x, y, z], ...], ...]}`, or `"outline": item id` in place of the first two; with
-/// `"bend": mm` each row is one bar.
+/// `{"radius": mm, "wall": mm, "lines": [[[x, y, z], ...], ...]}`, or `"rectangle": [mm, mm]` or `"outline": item id` in place of
+/// the first two; with `"bend": mm` each row is one bar.
 fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let read = || {
         let f = Fields::of(args)?;
-        let profile = (f.opt("outline")?, f.opt("holes")?, f.opt("radius")?, f.opt("wall")?);
-        Ok::<_, Error>((profile, (f.req("lines")?, f.opt("bend")?), f.opt("up")?, f.opt("name")?))
+        let profile = (f.opt("outline")?, f.opt("holes")?);
+        let own = (f.opt("radius")?, f.opt("wall")?, f.opt("rectangle")?);
+        Ok::<_, Error>((profile, own, (f.req("lines")?, f.opt("bend")?), f.opt("up")?, f.opt("name")?))
     };
-    let (profile, (lines, bend), up, name) = read().map_err(|e| e.to_string())?;
-    let (outline, named, radius, wall): (Option<String>, Option<Vec<String>>, Option<f64>, Option<f64>) = profile;
+    let (profile, own, (lines, bend), up, name) = read().map_err(|e| e.to_string())?;
+    let (outline, named): (Option<String>, Option<Vec<String>>) = profile;
+    let (radius, wall, sides): (Option<f64>, Option<f64>, Option<Vec<f64>>) = own;
+    let section = match (radius, wall, sides.as_deref()) {
+        (Some(_), _, Some(_)) => return Err(ONE_OF.into()),
+        (None, Some(_), _) => return Err("`wall` is a tube's: it goes with `radius`".into()),
+        (Some(radius), None, None) => Some(Section::Round(radius)),
+        (Some(radius), Some(wall), None) => Some(Section::Tube(radius, wall)),
+        (None, None, Some(&[wide, deep])) => Some(Section::Rectangle([wide, deep])),
+        (None, None, Some(_)) => return Err(SIDES.into()),
+        (None, None, None) => None,
+    };
     let lines: Vec<Vec<Point3>> = lines;
     let (sheet, frame) = figure(cx)?;
-    let profile = match (outline, radius) {
-        (Some(_), None) if wall.is_some() => return Err("`wall` is a tube's: it goes with `radius`".into()),
+    let profile = match (outline, section) {
         (None, Some(_)) if named.is_some() => return Err("`holes` go with `outline`; a tube has `wall`".into()),
         (Some(id), None) => {
             let named = named.map(|ids| ids.into_iter().map(ItemId).collect());
             Profile::drawn(sheet, ItemId(id.clone()), named).ok_or_else(|| format!("{id} is no closed path here"))?
         }
-        (None, Some(radius)) => {
+        (None, Some(section)) => {
             let first = lines.first().and_then(|line| line.first()).ok_or(TWO)?;
-            Profile::round(cx, frame, *first, radius, wall)?
+            Profile::made(cx, frame, *first, section)?
         }
         _ => return Err(ONE_OF.into()),
     };
@@ -286,41 +315,69 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 
 pub(crate) fn tool() -> Box<dyn Tool> {
     hand(Bar {
-        drawn: false,
+        way: ROUND,
         of: None,
         corners: Vec::new(),
-        round: [Some(50.0), Some(0.0)],
-        heights: [Some(0.0), Some(3000.0)],
+        round: [Some(50.0), Some(5.0)],
+        sides: [Some(50.0), Some(100.0)],
+        heights: [Some(0.0), None],
+        tall: Some(3000.0),
         bend: None,
     })
 }
 
-/// Two places as the figure shows them, and how high over the figure each end is; with a bend as many as are picked, until Enter
-/// or the last one again. The profile is round, or an outline that is picked first and kept for the bars that follow.
+/// The sections it asks for, by the word for each.
+const WAYS: [&str; 4] = ["Round", "Tube", "Rectangle", "Outline"];
+const ROUND: usize = 0;
+const TUBE: usize = 1;
+const RECTANGLE: usize = 2;
+const OUTLINE: usize = 3;
+
+/// What it asks first in each: the section as it is now, and the words for the others.
+const FIRST: [&str; 4] = [
+    "Round: pick where it starts, or type Tube, Rectangle or Outline",
+    "Tube: pick where it starts, or type Round, Rectangle or Outline",
+    "Rectangle: pick where it starts, or type Round, Tube or Outline",
+    "Outline: pick where it starts, or type Round, Tube or Rectangle",
+];
+
+/// Two places as the figure shows them: a bar lies level between them, stands where they are one, and leans where the two have
+/// heights of their own. With a bend there are as many as are picked, until Enter or the last one again. An outline is picked
+/// first and kept for the bars that follow.
 struct Bar {
-    drawn: bool,
+    /// Which of [`WAYS`].
+    way: usize,
     of: Option<ItemId>,
     /// What is picked, with how high each is where it was taken in 3D.
     corners: Vec<(Point2, Option<f64>)>,
-    /// The radius, and the wall of a tube: zero for none.
+    /// The radius, and the wall of a tube.
     round: [Option<f64>; 2],
+    /// How wide and how deep a rectangle is.
+    sides: [Option<f64>; 2],
+    /// How high over the figure it starts, and where it ends: that one is typed for one bar alone.
     heights: [Option<f64>; 2],
+    /// How tall one is that stands.
+    tall: Option<f64>,
     bend: Option<f64>,
 }
 
 impl Bar {
-    /// Its corners, `next` the last of them, with how high over the figure each is: as it was taken in 3D, else evenly from the
-    /// height typed for the start to that for the end. Two in one place there make a bar that stands, as tall as the typed
-    /// heights are apart.
+    /// Its corners, `next` the last of them, with how high over the figure each is: as it was taken in 3D or typed with it, else
+    /// evenly from the height set for the start to the one typed for the end, and level where none is (V426). Two in one place
+    /// make a bar that stands, up to the height typed for its end or as tall as is set.
     fn rises(&self, next: Option<Point2>, cx: &Cx) -> Option<Vec<(Point2, f64)>> {
         let mut all = self.corners.clone();
         all.extend(next.map(|at| (at, cx.high)));
-        // Beside a place with a height, one typed without lies on the figure.
-        let on = all.iter().any(|c| c.1.is_some()).then_some(0.0);
         let ([low, high], (first, last)) = (self.heights, (*all.first()?, *all.last()?));
-        let from = first.1.or(low).or(on)?;
-        let stands = all.len() == 2 && first.1.is_some() && first == last;
-        let to = if stands { from + (high? - low?) } else { last.1.or(high).or(on)? };
+        let low = low.unwrap_or(0.0);
+        let from = first.1.unwrap_or(low);
+        let to = if all.len() == 2 && first == last {
+            from + high.map(|high| high - low).or(self.tall)?
+        } else {
+            // Beside a place with a height, one typed without lies on the figure.
+            let on = if first.1.is_some() { 0.0 } else { from };
+            last.1.or(high).unwrap_or(on)
+        };
         let far = |upto: usize| all[..=upto].windows(2).map(|w| w[0].0.distance(w[1].0)).sum::<f64>();
         let end = all.len() - 1;
         let whole = far(end).max(TOL.mm());
@@ -335,7 +392,7 @@ impl Bar {
     /// The same in the model.
     fn row(&self, next: Option<Point2>, cx: &Cx) -> Result<Vec<Point3>, &'static str> {
         let (_, frame) = figure(cx)?;
-        let rises = self.rises(next, cx).ok_or("type how high each end is")?;
+        let rises = self.rises(next, cx).ok_or("type how tall it stands")?;
         Ok(rises.into_iter().map(|(at, high)| stood(frame, at, high)).collect())
     }
 
@@ -347,15 +404,22 @@ impl Bar {
         let (sheet, frame) = figure(cx)?;
         let row = self.row(next, cx)?;
         let profile = match &self.of {
-            Some(outline) if self.drawn => Profile::drawn(sheet, outline.clone(), None).ok_or(NOT_CLOSED)?,
-            _ => {
-                let [radius, wall] = self.round;
-                Profile::round(cx, frame, row[0], radius.ok_or(RADIUS)?, wall.filter(|w| *w != 0.0))?
-            }
+            Some(outline) if self.way == OUTLINE => Profile::drawn(sheet, outline.clone(), None).ok_or(NOT_CLOSED)?,
+            _ => Profile::made(cx, frame, row[0], self.section()?)?,
         };
         let (edits, name) = bars(cx, (sheet, frame), profile, (&[row], self.bend), None, None)?;
         self.corners.clear();
+        self.heights[1] = None;
         Ok(Outcome::commit(edits).saying(format!("{name} is made: {IN_3D}")))
+    }
+
+    fn section(&self) -> Result<Section, &'static str> {
+        let radius = self.round[0].ok_or(RADIUS);
+        Ok(match self.way {
+            RECTANGLE => Section::Rectangle([self.sides[0].ok_or(SIDES)?, self.sides[1].ok_or(SIDES)?]),
+            TUBE => Section::Tube(radius?, self.round[1].ok_or(WALL)?),
+            _ => Section::Round(radius?),
+        })
     }
 
     /// One corner more of a bent bar, where its way can go there.
@@ -390,7 +454,7 @@ impl Bar {
 
     /// Whether the next pick is the outline.
     fn wants_outline(&self) -> bool {
-        self.drawn && self.of.is_none()
+        self.way == OUTLINE && self.of.is_none()
     }
 }
 
@@ -421,15 +485,20 @@ impl Steps for Bar {
     fn heard(&mut self, act: &Act, _cx: &mut Cx) -> Heard {
         match act {
             Act::Text { text, .. } => {
-                let mut typed = numbers(text).into_iter().chain([None; 5]);
+                let mut typed = numbers(text).into_iter().chain([None; 6]);
                 let mut next = || typed.next().flatten();
-                if !self.drawn {
-                    self.round = [next().filter(|r| *r > 0.0), next()];
+                let mut size = || next().filter(|n| *n > 0.0);
+                match self.way {
+                    ROUND => self.round[0] = size(),
+                    TUBE => self.round = [size(), size()],
+                    RECTANGLE => self.sides = [size(), size()],
+                    _ => {}
                 }
                 self.heights = [next(), next()];
+                self.tall = next().filter(|n| *n != 0.0);
                 self.bend = next().filter(|b| *b >= 0.0);
             }
-            Act::Cycle => (self.drawn, self.of) = (!self.drawn, None),
+            Act::Cycle => (self.way, self.of) = ((self.way + 1) % WAYS.len(), None),
             _ => return Heard::Not,
         }
         if *act == Act::Cycle {
@@ -472,28 +541,32 @@ impl Steps for Bar {
     }
 
     fn status(&self) -> Status {
-        Status { choice: Some([usize::from(self.drawn), 2]), ..Status::default() }
+        Status { choice: Some([self.way, WAYS.len()]), ..Status::default() }
     }
 
     fn talk(&self, at: &Where) -> Talk {
         let wants = match (self.corners.len(), self.bend) {
             _ if !on_figure(at) => NO_FIGURE,
-            _ if self.wants_outline() => "Pick the outline, then where the bar starts and ends",
-            (0, None) => "Pick where it starts, then where it ends",
+            _ if self.wants_outline() => {
+                "Outline: pick it, then where the bar starts, or type Round, Tube or Rectangle"
+            }
+            (0, None) => FIRST[self.way],
             (_, None) => "Pick where it ends, or the same place for one that stands · Esc cancels",
             (0, _) => "Pick where it starts, then its corners",
             (1, _) => "Pick the next corner · Esc cancels",
             _ => "Pick the next corner · Enter ends it · Backspace takes one back · Esc cancels",
         };
-        let talk = Talk::new(wants).way(&["outline"], "Profile", usize::from(self.drawn), &["Round", "Outline"]);
-        let talk = if self.drawn {
-            talk
-        } else {
-            let [radius, wall] = self.round.map(Number::length);
-            talk.number(&["radius"], "Radius", radius).number(&["wall"], "Wall", wall)
+        let talk = Talk::new(wants).way(&["outline"], "Profile", self.way, &WAYS);
+        let ([radius, wall], [wide, deep]) = (self.round.map(Number::size), self.sides.map(Number::size));
+        let talk = match self.way {
+            ROUND => talk.number(&["radius"], "Radius", radius),
+            TUBE => talk.number(&["radius"], "Radius", radius).number(&["wall"], "Wall", wall),
+            RECTANGLE => talk.number(&["rectangle"], "Width", wide).number(&["rectangle"], "Depth", deep),
+            _ => talk,
         };
         let [low, top] = self.heights.map(Number::offset);
-        let talk = talk.number(&[], "Start height", low).number(&[], "End height", top);
+        let talk = talk.number(&[], "Start height", low).number(&[], "End height", top.once());
+        let talk = talk.number(&[], "Height", Number::offset(self.tall));
         talk.number(&["bend"], "Bend", Number::length(self.bend))
     }
 }

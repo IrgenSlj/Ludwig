@@ -163,7 +163,9 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
 - Box, Cylinder, Cone, Sphere, Ring, Helix (V320, V336): a corner or the middle, how wide, then how high or how thick, by clicks or typed; sizes typed alone make it at 0,0, and those typed by name leave one click. A helix goes
   round five times unless `turns` is typed, its bar as thick as leaves the turns apart, and Tab turns it clockwise. They
   stand on the figure, upright on it, or in 3D at the height that was clicked. Their sizes stay theirs: Properties shows them while the solid is still such a shape, and by call the command changes them with `part`.
-- Bar: between two points in space, round, a tube or an outline; a program gives a whole lattice in `lines`, and equal bars are one part in many places.
+- Bar: the word Round, Tube, Rectangle or Outline says its section, and the last one stays. Between two places it lies level, twice at one place it stands,
+  3000 high unless `Height` says otherwise, and it leans only between two heights: places typed or picked with their height, or `End height`, which is for
+  one bar alone (V426). A program gives a whole lattice in `lines`, and equal bars are one part in many places.
   With `bend` it is one bar round as many corners as are picked, each bent to that radius and 0 for sharp ones: a handrail, a pipe. By hand, Enter or the
   last corner again ends it. Corners between climb evenly from the start height to the end height, unless they are picked at heights in 3D. Its outline
   stands at the start as in a straight bar.

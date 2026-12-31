@@ -149,7 +149,7 @@ fn a_lattice_is_one_call_and_bars_of_one_length_are_one_part() {
 fn the_hand_makes_it_by_two_clicks_and_two_heights() {
     let mut r = rig();
     r.cmd(r#"{"do":"pick","tool":"bar"}"#);
-    for word in ["Radius 30", "Wall 4", "Start height 0", "End height 2500"] {
+    for word in ["Tube", "Radius 30", "Wall 4", "Start height 0", "End height 2500"] {
         r.cmd(&format!(r#"{{"do":"typed","text":"{word}"}}"#));
     }
     r.cmd(r#"{"do":"typed","text":"2000,300"}"#);
@@ -161,6 +161,7 @@ fn the_hand_makes_it_by_two_clicks_and_two_heights() {
     assert_eq!(parts(&r)[0].how, parts(&typed)[0].how);
     assert_eq!(parts(&r)[0].holes.len(), 1);
     // The next one is two clicks more, and twice at one place makes it stand.
+    r.cmd(r#"{"do":"typed","text":"Height 2500"}"#);
     r.cmd(r#"{"do":"typed","text":"3000,300"}"#);
     r.cmd(r#"{"do":"typed","text":"3000,300"}"#);
     near(pieces(&r)[1][0], [3000.0, 300.0, 0.0]);
@@ -181,12 +182,118 @@ fn the_hand_makes_it_by_two_clicks_and_two_heights() {
     near(pieces(&r)[0][1], [2000.0, 5000.0, -200.0]);
 }
 
+/// Bar in hand, with these words typed after it.
+fn typed(words: &[&str]) -> Rig {
+    let mut r = rig();
+    r.cmd(r#"{"do":"pick","tool":"bar"}"#);
+    words.iter().for_each(|text| r.cmd(&format!(r#"{{"do":"typed","text":"{text}"}}"#)));
+    r
+}
+
+/// Without a word of heights a bar lies level, twice at one place it stands, and it leans only between two heights (V426).
+#[test]
+fn a_bar_lies_or_stands_and_leans_only_between_two_heights() {
+    for (words, from, to) in [
+        (&["0,0", "2000,0"][..], [0.0, 0.0, 0.0], [2000.0, 0.0, 0.0]),
+        (&["0", "2000,0"], [0.0, 0.0, 0.0], [2000.0, 0.0, 0.0]),
+        (&["0,0", "2000"], [0.0, 0.0, 0.0], [2000.0, 0.0, 0.0]),
+        (&["0,0", "0,0"], [0.0, 0.0, 0.0], [0.0, 0.0, 3000.0]),
+        (&["0,0", "@"], [0.0, 0.0, 0.0], [0.0, 0.0, 3000.0]),
+        (&["Height 2400", "0,0", "0,0"], [0.0, 0.0, 0.0], [0.0, 0.0, 2400.0]),
+        (&["Start height 900", "0,0", "2000,0"], [0.0, 0.0, 900.0], [2000.0, 0.0, 900.0]),
+        (&["Start height 900", "0,0", "0,0"], [0.0, 0.0, 900.0], [0.0, 0.0, 3900.0]),
+        (&["End height 2500", "0,0", "2000,0"], [0.0, 0.0, 0.0], [2000.0, 0.0, 2500.0]),
+        (&["End height 2500", "0,0", "0,0"], [0.0, 0.0, 0.0], [0.0, 0.0, 2500.0]),
+        (&["0,0,300", "2000,0,900"], [0.0, 0.0, 300.0], [2000.0, 0.0, 900.0]),
+        (&["0,0,300", "0,0,300"], [0.0, 0.0, 300.0], [0.0, 0.0, 3300.0]),
+        (&["0,0,300", "0,0,900"], [0.0, 0.0, 300.0], [0.0, 0.0, 900.0]),
+    ] {
+        let r = typed(words);
+        let [[start, end, _]] = pieces(&r)[..] else { panic!("{words:?} makes one bar: {}", notice(&r)) };
+        near(start, from);
+        near(end, to);
+    }
+
+    // By click on the drawing it is the same.
+    for (to, end) in [
+        ([2000.0, 500.0], [2000.0, 500.0, 0.0]),
+        ([2000.0, 0.0], [2000.0, 0.0, 0.0]),
+        ([500.0, 500.0], [500.0, 500.0, 3000.0]),
+    ] {
+        let mut r = typed(&[]);
+        r.pick(Point2::new(500.0, 500.0));
+        r.pick(Point2::new(to[0], to[1]));
+        let [[start, there, _]] = pieces(&r)[..] else { panic!("one bar: {}", notice(&r)) };
+        let level = there.z - start.z;
+        assert!((level - end[2]).abs() < EXACT, "{to:?}: {start:?} to {there:?}");
+    }
+}
+
+/// The height of an end is for the bar in hand: the next one lies again, also when Bar is taken up anew.
+#[test]
+fn the_height_of_an_end_is_not_kept_for_the_next_bar() {
+    let mut r = typed(&["End height 2500", "0,0", "2000,0", "0,500", "2000,500"]);
+    near(pieces(&r)[0][1], [2000.0, 0.0, 2500.0]);
+    near(pieces(&r)[1][1], [2000.0, 500.0, 0.0]);
+    r.cmd(r#"{"do":"typed","text":"End height 1200"}"#);
+    r.cmd(r#"{"do":"pick","tool":"line"}"#);
+    r.cmd(r#"{"do":"pick","tool":"bar"}"#);
+    for text in ["0,900", "2000,900"] {
+        r.cmd(&format!(r#"{{"do":"typed","text":"{text}"}}"#));
+    }
+    near(pieces(&r)[2][1], [2000.0, 900.0, 0.0]);
+}
+
+/// One word more says the section, which is asked for first and stays for the next time; by call it is the same bar.
+#[test]
+fn the_section_is_asked_for_first_and_the_last_one_stays() {
+    let wants = |r: &Rig| r.pad.chrome().talk.wants.into_owned();
+    for (word, call_as) in
+        [("Round", r#""radius":50"#), ("Tube", r#""radius":50,"wall":5"#), ("Rectangle", r#""rectangle":[50,100]"#)]
+    {
+        let mut r = typed(&[word]);
+        for other in ["Round", "Tube", "Rectangle", "Outline"] {
+            assert!(wants(&r).contains(other), "{other} is offered: {}", wants(&r));
+        }
+        assert!(wants(&r).starts_with(word), "{}", wants(&r));
+        r.cmd(r#"{"do":"pick","tool":"line"}"#);
+        r.cmd(r#"{"do":"pick","tool":"bar"}"#);
+        assert!(wants(&r).starts_with(word), "the last one stays: {}", wants(&r));
+        for text in ["0,0", "2000,0"] {
+            r.cmd(&format!(r#"{{"do":"typed","text":"{text}"}}"#));
+        }
+        let mut called = rig();
+        call(&mut called, &format!(r#"{{{call_as},"lines":[[[0,0,0],[2000,0,0]]]}}"#)).unwrap();
+        assert_eq!(pieces(&r), pieces(&called), "{word}: {}", notice(&r));
+        let outlines = [&r, &called].map(|r| {
+            let def = &parts(r)[0];
+            let sheet = r.pad.book().sheet(&def.of).unwrap();
+            let ids = std::iter::once(&def.outline).chain(&def.holes);
+            ids.map(|id| json::to_string(&sheet.item(id).unwrap().body)).collect::<Vec<_>>()
+        });
+        assert_eq!(outlines[0], outlines[1], "{word}");
+    }
+    // A rectangle is as wide as its first number, and as deep upright as its second.
+    let r = typed(&["Rectangle", "Width 60", "Depth 200", "0,0", "2000,0"]);
+    let def = &parts(&r)[0];
+    let Body::Path(p) = &r.pad.book().sheet(&def.of).unwrap().item(&def.outline).unwrap().body else {
+        panic!("a path")
+    };
+    let room =
+        p.path.curves().iter().map(|c| c.bbox()).fold([0.0_f64; 2], |[x, y], b| [x.max(b.max.x), y.max(b.max.y)]);
+    assert_eq!(room, [30.0, 100.0]);
+    near(pieces(&r)[0][2], [0.0, 0.0, 1.0]);
+}
+
 #[test]
 fn what_makes_no_bar_is_refused_by_reason() {
     let line = r#""lines":[[[0,0,0],[0,0,900]]]"#;
     for (args, why) in [
-        (format!(r#"{{{line}}}"#), "`outline` or `radius`"),
-        (format!(r#"{{"outline":"outline","radius":4,{line}}}"#), "`outline` or `radius`"),
+        (format!(r#"{{{line}}}"#), "one of the three"),
+        (format!(r#"{{"outline":"outline","radius":4,{line}}}"#), "one of the three"),
+        (format!(r#"{{"rectangle":[40,60],"radius":4,{line}}}"#), "one of the three"),
+        (format!(r#"{{"rectangle":[40,0],{line}}}"#), "above zero"),
+        (format!(r#"{{"rectangle":[40,60],"wall":4,{line}}}"#), "`wall`"),
         (format!(r#"{{"outline":"outline","wall":4,{line}}}"#), "`wall`"),
         (format!(r#"{{"radius":4,"holes":["opening"],{line}}}"#), "`holes`"),
         (r#"{"outline":"none","lines":[[[0,0,0],[0,0,900]]]}"#.to_string(), "no closed path"),

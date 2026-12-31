@@ -122,7 +122,7 @@ fn a_rail_between_two_posts_of_its_own_lies_flat_on_them() {
 fn a_bent_bar_by_hand_goes_on_until_enter() {
     let mut pad = pad(true);
     act(&mut pad, r#"{"do":"pick","tool":"bar"}"#);
-    act(&mut pad, r#"{"do":"text","text":"[21,null,900,900,120]"}"#);
+    act(&mut pad, r#"{"do":"text","text":"[21,900,null,null,120]"}"#);
     let corners = [(0.0, 0.0), (3000.0, 0.0), (3000.0, 1000.0)];
     for (x, y) in corners {
         click(&mut pad, Point2::new(x, y));
@@ -144,7 +144,7 @@ fn a_bent_bar_by_hand_goes_on_until_enter() {
 
     // It climbs evenly between the two heights typed, and the last corner again ends it too.
     act(&mut pad, r#"{"do":"pick","tool":"bar"}"#);
-    act(&mut pad, r#"{"do":"text","text":"[21,null,0,2000,120]"}"#);
+    act(&mut pad, r#"{"do":"text","text":"[21,0,2000,null,120]"}"#);
     for (x, y) in [(0.0, 5000.0), (3000.0, 5000.0), (3000.0, 6000.0), (3000.0, 6000.0)] {
         click(&mut pad, Point2::new(x, y));
     }

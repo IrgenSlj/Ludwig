@@ -212,25 +212,34 @@ impl Pad {
         Some(self.set_to(now.unwrap_or(i)))
     }
 
-    pub(super) fn numbered(&mut self, talk: &Talk, i: usize, Worked { n, length }: Worked) -> String {
-        let Setting { name, value: Val::Number(number), .. } = &talk.settings[i] else { return String::new() };
+    /// Sets a number and says what it is now, or why it cannot be that.
+    pub(super) fn numbered(&mut self, talk: &Talk, i: usize, typed: Worked) -> String {
+        self.set_number(talk, i, typed).unwrap_or_else(|why| why)
+    }
+
+    /// The same, and whether it was set.
+    pub(super) fn set_number(&mut self, talk: &Talk, i: usize, Worked { n, length }: Worked) -> Result<String, String> {
+        let Setting { name, value: Val::Number(number), .. } = &talk.settings[i] else { return Ok(String::new()) };
         if number.takes(n) && (!length || number.unit == Unit::Length) {
             self.type_number(i, n);
             let now = self.talk().settings.get(i).map(|s| s.value.clone());
             if matches!(now, Some(Val::Number(now)) if now.now == Some(n)) {
                 self.line.counted = Some(name);
                 self.keep_settings();
-                return self.set_to(i);
+                return Ok(self.set_to(i));
             }
             // The tool has bounds of its own: it goes on with the number it had.
             if let Some(was) = number.now {
                 self.type_number(i, was);
             }
-            return format!("{name} cannot be {}.", digits(n));
+            return Err(format!("{name} cannot be {}.", digits(n)));
+        }
+        if number.above && number.least == Some(n) {
+            return Err(format!("{name} cannot be {}.", digits(n)));
         }
         let whole = if number.unit == Unit::Count { "whole " } else { "" };
         let least = number.least.map(|l| format!(" from {} up", digits(l))).unwrap_or_default();
-        format!("{name}: a {whole}number{least}.")
+        Err(format!("{name}: a {whole}number{least}."))
     }
 
     /// What a setting of the tool in hand is now, in words.

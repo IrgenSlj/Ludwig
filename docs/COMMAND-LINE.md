@@ -32,6 +32,7 @@ commands in one mode.
   | Typed | Means |
   |---|---|
   | `500,200` | that place; a space after the comma does no harm |
+  | `0` | the place 0,0, where the first place is asked for and nothing there can be nought (V426) |
   | `500,200,900`, `@0,0,900` | the same with how high over the figure, or over the last place; one typed without lies on the figure (V398) |
   | `@500,200` | that far from the last place, and from 0,0 before there is one; `@` alone is the last place itself |
   | `3000<45` | that far from the last place, at that angle |

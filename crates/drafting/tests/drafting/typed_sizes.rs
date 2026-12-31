@@ -75,6 +75,41 @@ fn every_command_that_begins_with_a_size_is_typed() {
     }
 }
 
+/// The first place is taken however it is typed: a nought alone is 0,0 in every command, but where a size, a turn or a height
+/// can be nought (V426).
+#[test]
+fn a_nought_alone_is_the_first_place() {
+    // What each of these asks for may be nought, and is set to it.
+    const MAY_BE: [&str; 11] = [
+        "spiral",
+        "extend",
+        "fillet",
+        "chamfer",
+        "place_block",
+        "floor_plan",
+        "revolve",
+        "shell",
+        "rim",
+        "sweep",
+        "move_drawing",
+    ];
+    // These want an outline first or a corner first, and say so.
+    const OWN: [&str; 2] = ["extrude", "grid"];
+    let mut taken = 0;
+    for (mode, e) in tools().into_iter().flat_map(|(mode, e)| [(mode, e), (Mode::Solid, e)]) {
+        if talk(&ludwig_with(mode, e.id)).wants.is_empty() || MAY_BE.contains(&e.id) || OWN.contains(&e.id) {
+            continue;
+        }
+        let [mut short, mut whole] = [ludwig_with(mode, e.id), ludwig_with(mode, e.id)];
+        let answers = [said(&mut short, "0"), said(&mut whole, "0,0")];
+        assert_eq!(answers[0], answers[1], "{} in {mode:?}", e.id);
+        assert_eq!(talk(&short), talk(&whole), "{} in {mode:?}", e.id);
+        assert_eq!(kept(&short), kept(&whole), "{} in {mode:?}", e.id);
+        taken += usize::from(answers[0].is_empty());
+    }
+    assert!(taken > 60, "most commands go on from there: {taken}");
+}
+
 /// No number is swallowed: it makes something, takes the command a step on, is what is set now, or is refused in words that
 /// name the command.
 #[test]

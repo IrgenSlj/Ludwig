@@ -589,7 +589,7 @@ impl Steps for Stair {
             (_, true, _) => "Pick which way it goes · Esc cancels",
         };
         let [wide, rise, third, thick] = self.numbers;
-        let talk = Talk::new(wants).number(&["wide"], "Width", Number::length(wide)).number(
+        let talk = Talk::new(wants).number(&["wide"], "Width", Number::size(wide)).number(
             &["rise"],
             "Rise",
             Number::length(rise),
@@ -599,7 +599,7 @@ impl Steps for Stair {
         } else {
             talk.number(&["going"], "Going", Number::length(third))
         };
-        let talk = talk.number(&["thick"], "Thickness", Number::length(thick));
+        let talk = talk.number(&["thick"], "Thickness", Number::size(thick));
         let [first, gap, winders] = self.corner;
         let talk = if self.way >= LANDING {
             talk.number(&["turn_step"], "At step", Number::count(first, 2)).number(&["gap"], "Gap", Number::length(gap))
