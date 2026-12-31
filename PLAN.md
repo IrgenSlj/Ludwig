@@ -2,7 +2,7 @@
 
 The one list of open work. A finished step leaves this file: git has its commit, and [the decisions](docs/DECISIONS.md) say why it is as it is.
 
-## Where it stands (2026-12-30)
+## Where it stands (2026-12-31)
 
 Ludwig is one program on one page, with an agent beside the hand if one wants it.
 
@@ -38,6 +38,7 @@ typing comes before any new one (V398). What waits for their hand or eye is one 
 
 | Round | Steps | Why here |
 |---|---|---|
+| Now | 2.18 | It changes the saved file, so it is a round of its own (V403) |
 | H2 | 2.7, 2.8, 2.9 with 3.7, 2.10, 4.10 | Windows: the settings hold the switches of H1; then the groups (V368); the clean window goes with them |
 | I | The rest of 5.2, then 5.1, 5.3, 5.4, 5.5 | Saved records first in each |
 | J | 6.5, 6.4, 6.11, 6.7, 6.9 | The hard part of the kernel, split by what each part needs (V373); 6.9 changes the saved file, so it is a round of its own |
@@ -55,6 +56,7 @@ Code: `plane/src/snap.rs`, `sketchbook` (tool, instrument, pad), `apps/pad`. Che
 | 2.9 | Settings: one table, read by one window, the search, the command line and agents (V259, DS12) | No kept value without a row; an agent never changes its own limits, keys or models |
 | 2.10 | Groups above the layers, as tabs of their window: structure, facade, interior, services from the start, and one's own (V237, V250, V368). A layer is in one group; what a new part is suggests it. A tab hides, fades, locks or picks all in it | Hiding the facade leaves the rest; an old file looks the same |
 | 2.12 | Dark, by one switch in the settings: light, dark, or as the computer has it. Windows, 3D and the screen of every drawing turn dark together; what is printed or saved as a file stays as it is (V383). With 2.9 | One press turns all of it, both ways; a PDF is the same byte for byte |
+| 2.18 | Line types of one's own are kept in the project, named, beside its layers and materials, by hand and by call; now they are in one browser (V281, V403) | Another computer that opens the file offers them; an older file is written back unchanged |
 
 ## 3. Agents
 
