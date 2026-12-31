@@ -2,7 +2,7 @@
 // axis cuts both its sides.
 
 import { check } from './common.mjs';
-import { hands, on, ready, served, until } from './page.mjs';
+import { hands, on, pressed, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -52,7 +52,7 @@ try {
     await until(tab, hint, (t) => t.includes('Pick the outline'), 'revolve: the hint asks for the outline');
     check((await on(tab, () => document.getElementById('corner-length').value)) === '360', 'revolve: all the way round is there at the start');
     if (degrees) {
-      await tab.click(...(await on(tab, middle, '#corner-length')));
+      await pressed(tab, middle, '#corner-length');
       await on(tab, () => document.getElementById('corner-length').select());
       await tab.type(degrees);
     }

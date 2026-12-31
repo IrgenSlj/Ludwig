@@ -117,6 +117,21 @@ export const hands = (tab, mode) => on(tab, (mode) => {
   window.pad.send({ do: 'in_view', space: mode === '3d' });
   return window.pad.send({ do: 'mode', mode });
 }, mode);
+/** A click on the key or field of the hint whose middle `find` answers: the pointer rests on it first, for one that passes goes through to
+ * the drawing (V440), and goes after it while the hint still moves to its place. */
+export const pressed = async (tab, find, ...args) => {
+  const lit = (x, y) => {
+    const el = document.elementFromPoint(x, y);
+    return Boolean(el?.closest('#hint:not(.through)') && el.matches('button, input, select'));
+  };
+  for (let i = 0; i < 100; i++) {
+    const at = await on(tab, find, ...args);
+    if (at) await tab.mouse('mouseMoved', ...at);
+    await wait(50);
+    if (at && i > 8 && (await on(tab, lit, ...at))) return tab.click(...at);
+  }
+  check(false, 'the hint lights under a pointer that rests');
+};
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Asks until `f` answers what `is` takes, for the page answers at its next frame; then checks the last answer. */
 export const until = async (tab, f, is, what, ...args) => {

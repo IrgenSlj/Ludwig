@@ -4,7 +4,7 @@
 
 import { readFileSync } from 'node:fs';
 import { check } from './common.mjs';
-import { hands, on, ready, served, until, wait } from './page.mjs';
+import { hands, on, pressed, ready, served, until, wait } from './page.mjs';
 
 export const sBytes = readFileSync(new URL('../../apps/pad/solid.wasm', import.meta.url));
 
@@ -103,7 +103,7 @@ try {
   // The part is made where its outline is, and seen after the switch.
   await on(tab, send, { do: 'pick', tool: 'extrude' });
   await until(tab, () => document.getElementById('corner-length').checkVisibility(), Boolean, '3D: Extrude asks for a depth');
-  await tab.click(...(await on(tab, middle, '#corner-length')));
+  await pressed(tab, middle, '#corner-length');
   await tab.type('90');
   await tab.click(...(await on(tab, place, 1200, 700)));
   await until(tab, () => document.getElementById('toast').textContent, (t) => t === 'Part 1 is made: it shows in 3D', '3D: the hand is told where the part shows');

@@ -2,7 +2,7 @@
 // measures it, and a lattice by one call stands beside it.
 
 import { check } from './common.mjs';
-import { hands, on, ready, served, until } from './page.mjs';
+import { hands, on, pressed, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -66,7 +66,7 @@ try {
   await on(tab, send, { do: 'cycle' });
   await until(tab, numbers, (t) => t === start.replace(' · ', ' · Wall, mm 5 · '), 'bar: a tube has a wall');
   for (const [name, n] of [['Radius', '100'], ['Wall', '10'], ['End height', '3000']]) {
-    await tab.click(...(await until(tab, still, Boolean, `bar: the field ${name} stands still under the pointer`, name)));
+    await pressed(tab, still, name);
     await on(tab, field, name);
     await tab.type(n);
   }

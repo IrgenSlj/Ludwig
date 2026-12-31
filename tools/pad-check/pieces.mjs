@@ -1,7 +1,7 @@
 // Break, Join and Equal parts in a real browser (F2): by hand on the drawing, with the words beside the tool and the number typed.
 
 import { writeFileSync } from 'node:fs';
-import { on, ready, served, until } from './page.mjs';
+import { on, pressed, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -32,10 +32,10 @@ try {
 
   await on(tab, send, { do: 'pick', tool: 'equal_parts' });
   await until(tab, () => !document.getElementById('corner-length').hidden, (v) => v, 'the field for the number of parts');
-  await tab.click(...await on(tab, () => {
+  await pressed(tab, () => {
     const r = document.getElementById('corner-length').getBoundingClientRect();
     return [r.left + r.width / 2, r.top + r.height / 2];
-  }));
+  });
   await on(tab, () => {
     const field = document.getElementById('corner-length');
     field.value = '4';

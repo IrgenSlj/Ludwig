@@ -25,6 +25,7 @@ import { Values } from './values.js';
 import { Import } from './import.js';
 import { Lists } from './lists.js';
 import { Confirm } from './confirm.js';
+import { makesWay } from './makesway.js';
 import { CommandLine } from './line.js';
 import { Frames } from './frames.js';
 import { PHONE } from './tiles.js';
@@ -83,6 +84,7 @@ export class Chrome {
     this.toolMode.addEventListener('click', () => send({ do: 'cycle' }));
     this.taps = $('#taps');
     this.el.hint.addEventListener('scroll', () => this.further(), { passive: true });
+    makesWay(this.el.hint);
     this.confirm = new Confirm();
     this.copyFields = new CopyFields($('#copy-fields'), send);
     // The numbers the tool takes, each by its name; several go together, in the tool's order.
