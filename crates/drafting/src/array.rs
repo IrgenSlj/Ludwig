@@ -4,14 +4,13 @@
 use crate::call::why;
 use crate::grid::crossings;
 use crate::refs::{self, TOL};
-use crate::selection::carry_selection;
-use crate::sizes::Carry;
+use crate::selection::{self, carry_selection};
+use crate::sizes::{By, Carry};
 use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
 use crate::transform::carried_item;
 use crate::{Command, extrude, fields, solids};
 use ludwig_book::cache::Derived;
 use ludwig_book::edit::Edit;
-use ludwig_book::figures;
 use ludwig_book::json::{self, Error, Fields, Value};
 use ludwig_book::model::{Book, ItemId, PartId, SheetId};
 use ludwig_book::paint::{self, Geom};
@@ -83,15 +82,15 @@ enum Refused {
     Item(refs::Fault),
 }
 
-/// The copies of every item through every motion, each under a new name.
-fn copies(cx: &mut Cx, items: &[ItemId], motions: Result<Vec<Motion>, Fault>) -> Result<Vec<Edit>, Refused> {
+/// The copies of every item through every motion, each under a new name and `rise` higher than the one before.
+fn copies(cx: &mut Cx, items: &[ItemId], motions: Result<Vec<Motion>, Fault>, rise: f64) -> Result<Vec<Edit>, Refused> {
     let motions = motions.map_err(Refused::Numbers)?;
     if motions.len() * items.len() > MOST {
         return Err(Refused::Numbers(Fault::Many));
     }
     let mut edits = Vec::new();
-    for motion in &motions {
-        edits.extend(carry_selection(cx, items, (*motion).into(), true).map_err(Refused::Item)?);
+    for by in steps(&motions, rise) {
+        edits.extend(carry_selection(cx, items, by.into(), true).map_err(Refused::Item)?);
     }
     Ok(edits)
 }
@@ -121,9 +120,9 @@ fn stood(
 }
 
 /// `{"items": ids, "columns": n, "rows": n, "spacing": [x, y]}`, or round a centre
-/// `{"items": ids, "base": ref, "count": n, "degrees": number}`, a full turn when `degrees` is left out. With `"part": id` for
-/// the items the solid stands again so, on the plane of its figure, which is the sheet, and with `"rise": mm` each place so much
-/// higher than the one before; with `"crossings": true`, on every crossing of the grid.
+/// `{"items": ids, "base": ref, "count": n, "degrees": number}`, a full turn when `degrees` is left out, and with `"rise": mm` each
+/// so much higher than the one before. With `"part": id` for the items the solid stands again so, on the plane of its figure, which
+/// is the sheet; with `"crossings": true`, on every crossing of the grid.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let read = |f: Fields| {
         let (items, part) = (f.opt::<Vec<String>>("items")?, f.opt::<String>("part")?);
@@ -136,9 +135,6 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
             return Err(Error::new("A place needs a solid in rows or round a point"));
         }
         let rise = f.or("rise", 0.0)?;
-        if part.is_none() && has(&["rise"]) {
-            return Err(Error::new("`rise` goes with `part`: lines lie in their sheet"));
-        }
         let motions = match (has(&["columns", "rows", "spacing"]), has(&["base", "count", "degrees"])) {
             (false, false) if crossings && part.is_some() && rise == 0.0 => None,
             _ if crossings => return Err(Error::new("`crossings` goes with `part` and nothing else")),
@@ -169,7 +165,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     }
     let motions = motions.unwrap_or(Err(Fault::Alone));
     solids::tell(cx, &items, "array takes `part` for a solid");
-    copies(cx, &items, motions).map_err(|refused| match refused {
+    copies(cx, &items, motions, rise).map_err(|refused| match refused {
         Refused::Numbers(fault) => refusal(fault).into(),
         Refused::Item(fault) => why(fault),
     })
@@ -196,7 +192,7 @@ struct ArrayTool {
     way: usize,
     /// Columns and rows, then places and degrees, as typed; nothing where what is typed is no number.
     numbers: [[Option<f64>; 2]; 2],
-    /// How much higher each place of a solid stands than the one before.
+    /// How much higher each stands than the one before.
     rise: Option<f64>,
     base: Option<Point2>,
 }
@@ -248,7 +244,8 @@ impl ArrayTool {
                 solids::picked(&self.parts, cx.book)
             };
             solids::own_lines(&all.iter().map(|(p, _)| *p).collect::<Vec<_>>(), &mut items, cx.sheet);
-            let lines = if items.is_empty() { Ok(Vec::new()) } else { copies(cx, &items, motions.clone()) };
+            let lines =
+                if items.is_empty() { Ok(Vec::new()) } else { copies(cx, &items, motions.clone(), self.rising()) };
             let mut edits = match stood(cx, &all, motions, self.rising()) {
                 Ok(edits) => edits,
                 Err(why) => return Outcome::refusal(why),
@@ -256,24 +253,21 @@ impl ArrayTool {
             return match lines {
                 Ok(lines) => {
                     edits.extend(lines);
-                    let said =
-                        (self.rising() != 0.0 && !items.is_empty()).then(|| solids::lines_stay(items.len()).to_owned());
-                    Outcome { said, ..Outcome::done(edits) }
+                    Outcome::done(edits)
                 }
                 Err(Refused::Numbers(fault)) => Outcome::refusal(refusal(fault)),
                 Err(Refused::Item(_)) => Outcome::refusal("a copy leaves model space"),
             };
         }
-        match copies(cx, &items, motions) {
+        match copies(cx, &items, motions, self.rising()) {
             Ok(edits) => Outcome::done(edits),
             Err(Refused::Numbers(fault)) => Outcome::refusal(refusal(fault)),
             Err(Refused::Item(_)) => Outcome::refusal("a copy leaves model space"),
         }
     }
 
-    /// Lines lie in their sheet: only a solid stands higher.
     fn rising(&self) -> f64 {
-        if self.way >= SOLIDS { self.rise.unwrap_or_default() } else { 0.0 }
+        self.rise.unwrap_or_default()
     }
 
     fn in_model(&self, cx: &Cx, at: Point2) -> Outcome {
@@ -288,11 +282,8 @@ impl ArrayTool {
                     }
                 }
             }
-            if !self.items.is_empty()
-                && let Ok((_, figure)) = extrude::figure(cx)
-            {
-                space.edges.extend(figures::shown(&figure, &self.draft(at, cx).parts));
-            }
+            let all: Vec<By> = steps(&motions, self.rising()).take(SHOWN).map(By::from).collect();
+            space.edges.extend(selection::edges(cx, &selection::gone(cx, &self.items, &all)));
         }
         Outcome::clear().in_space(space)
     }
@@ -325,7 +316,7 @@ impl Steps for ArrayTool {
     }
 
     fn step(&mut self, Found { at, mark, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
-        if !self.parts.is_empty() && !take {
+        if (cx.high.is_some() || !self.parts.is_empty()) && !take {
             return self.in_model(cx, at);
         }
         if take && self.way == ON_CROSSINGS {
@@ -353,9 +344,7 @@ impl Steps for ArrayTool {
             Act::Text { text, .. } => {
                 let typed: Vec<Option<f64>> = json::from_str(text).unwrap_or_default();
                 self.numbers[usize::from(self.round())] = [0, 1].map(|k| typed.get(k).copied().flatten());
-                if self.way >= SOLIDS {
-                    self.rise = typed.get(2).copied().flatten();
-                }
+                self.rise = typed.get(2).copied().flatten();
             }
             Act::Part(id, place) => {
                 let Some(part) = cx.book.part(id).filter(|p| !p.meta.deleted) else { return Heard::Not };
@@ -442,7 +431,7 @@ impl Steps for ArrayTool {
                 Number::count(b, 1),
             )
         };
-        let talk = if self.way >= SOLIDS { talk.number(&["rise"], "Rise", Number::offset(self.rise)) } else { talk };
+        let talk = talk.number(&["rise"], "Rise", Number::offset(self.rise));
         if !self.parts.is_empty() {
             return talk.way(&["part", "place"], "Way", usize::from(self.round()), &WAYS[..SOLIDS]);
         }

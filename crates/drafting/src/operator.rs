@@ -3,28 +3,26 @@
 use crate::Command;
 use crate::grid::slide;
 use crate::refs::{Fault, TOL};
-use crate::selection::carry_row;
+use crate::selection::{self, carry_row};
 use crate::sizes::{By, Carry, Sizes, Way};
 use crate::solids::change::Which;
 use crate::solids::scale;
 use crate::solids::window::{self, follow};
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand};
-use crate::transform::{MOST, Operation, carried_item, lifted, rotation};
+use crate::transform::{MOST, Operation, rotation};
 use crate::{call, fields, solids};
 use ludwig_book::cache::Derived;
 use ludwig_book::edit::Edit;
-use ludwig_book::figures;
 use ludwig_book::model::{Item, ItemId, PartId};
 use ludwig_book::places::PlaceId;
 use ludwig_book::scale::{length, whole_mm};
-use ludwig_book::section;
 use ludwig_book::{Point3, Vec3};
 use ludwig_math::angle;
 use ludwig_ops::table::ludwig;
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field};
 use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, Edge, InSpace, Outcome, PlanePick, Status, Tool, polar};
+use ludwig_sketchbook::tool::{Act, Cx, Draft, InSpace, Outcome, PlanePick, Status, Tool, polar};
 use ludwig_sketchbook::{Dir2, Point2, Vec2};
 
 pub(crate) const MOVE_COMMAND: Command = Command::new(
@@ -435,7 +433,7 @@ impl Transform {
         let mut space = InSpace { copies: self.copies(), ..InSpace::default() };
         let (Some(by), parts) = (by, solids::picked(&self.parts, cx.book)) else { return space };
         if cx.high.is_some() || !parts.is_empty() {
-            space.edges = self.lines_in_space(&self.by(Some(by)), cx);
+            space.edges = selection::edges(cx, &self.lines_gone(&self.by(Some(by)), cx));
         }
         let edges = |by| parts.iter().flat_map(|p| solids::edges(cx, *p, by)).collect();
         let by = match by {
@@ -493,19 +491,10 @@ impl Transform {
 
     /// The lines as they are once they went, and those that go along with them; none where one of them cannot go.
     fn lines_gone(&self, all: &[By], cx: &Cx) -> Vec<Item> {
-        let Some(sheet) = cx.active().filter(|_| !self.items.is_empty()) else { return Vec::new() };
         let along =
             if self.copies() || !all.iter().all(By::rigid) { Vec::new() } else { window::along(cx, &self.items).lines };
-        let gone = |(&by, (index, id)): (&By, (usize, &ItemId))| {
-            let item = sheet.item(id).filter(|i| !i.meta.deleted)?;
-            lifted(sheet, carried_item(item, by, index, TOL).ok()?, by)
-        };
-        let ids = self.items.iter().chain(&along).enumerate();
-        all.iter()
-            .flat_map(|by| ids.clone().map(move |id| (by, id)))
-            .map(gone)
-            .collect::<Option<_>>()
-            .unwrap_or_default()
+        let ids: Vec<ItemId> = self.items.iter().chain(&along).cloned().collect();
+        selection::gone(cx, &ids, all)
     }
 
     /// The lines where they go, on their drawing.
@@ -518,16 +507,6 @@ impl Transform {
             }
         }
         draft
-    }
-
-    /// The lines where they go in the model, each on its own plane.
-    fn lines_in_space(&self, all: &[By], cx: &Cx) -> Vec<Edge> {
-        let Some(sheet) = cx.active() else { return Vec::new() };
-        let edges = |item: Item| {
-            let plane = section::plane_of(sheet, &item)?;
-            Some(figures::shown(&plane, &Derived::on(cx.book, cx.print(), &item).parts))
-        };
-        self.lines_gone(all, cx).into_iter().filter_map(edges).flatten().collect()
     }
 }
 

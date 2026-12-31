@@ -201,7 +201,7 @@ pub(crate) const PITCH: Field = (
 );
 pub(crate) const RISE: Field = (
     "rise",
-    r#"{"type":"number","description":"In mm, up from a plan.","for":{"move copy":"How far it goes square to the drawing, each copy as far again; without base and target, that alone.","array":"With `part`: how much higher each place stands than the one before, in one row, one column or round base; the treads of a stair.","sweep":"How high the middle of the outline's foot goes over the path; 0 when left out.","revolve":"How far it goes along axis, as that runs, while it turns: a ramp, a round rail, a spring. The outline keeps clear of axis.","stair":"About how high a step is to be: 175 when left out. The height is shared evenly by as many steps as come nearest."}}"#,
+    r#"{"type":"number","description":"In mm, up from a plan.","for":{"move copy":"How far it goes square to the drawing, each copy as far again; without base and target, that alone.","array":"How much higher each stands than the one before, in one row, one column or round base; the treads of a stair.","sweep":"How high the middle of the outline's foot goes over the path; 0 when left out.","revolve":"How far it goes along axis, as that runs, while it turns: a ramp, a round rail, a spring. The outline keeps clear of axis.","stair":"About how high a step is to be: 175 when left out. The height is shared evenly by as many steps as come nearest."}}"#,
 );
 pub(crate) const MIRRORED: Field = (
     "mirrored",

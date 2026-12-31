@@ -230,7 +230,7 @@ fn a_rise_goes_on_past_a_full_turn_along_a_row_and_straight_up() {
         (format!(r#"{{"part":"{id}","columns":3,"rows":1,"spacing":[0,0],"rise":0}}"#), "lie on each other"),
         (format!(r#"{{"part":"{id}","base":[0,0],"count":8,"degrees":720}}"#), "at most 360"),
         (format!(r#"{{"part":"{id}","base":[0,0],"count":8,"rise":9000000}}"#), "leaves model space"),
-        (r#"{"items":["outline"],"base":[0,0],"count":8,"rise":100}"#.into(), "`rise` goes with `part`"),
+        (r#"{"items":["outline"],"base":[0,0],"count":8,"rise":9000000}"#.into(), "leaves model space"),
     ] {
         let said = refused(&mut r, &args);
         assert!(said.contains(why), "{args}: {said}");

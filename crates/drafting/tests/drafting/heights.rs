@@ -240,6 +240,24 @@ fn each_copy_of_a_row_goes_up_as_far_again() {
     assert_eq!(lie(&r), [at(0), at(1), at(2), at(3)]);
 }
 
+/// A stair's nosings: each line of the row lies one step on and one step up.
+#[test]
+fn an_array_of_lines_climbs_as_one_of_solids_does() {
+    let mut r = plan(&[([0.0, 0.0, 1000.0, 0.0], 100.0)]);
+    call(&mut r, "array", r#"{"items":["l0"],"columns":1,"rows":4,"spacing":[0,280],"rise":170}"#);
+    let at = |n: i64| ([0, 280 * n, 1000, 280 * n], 100 + 170 * n);
+    assert_eq!(lie(&r), [at(0), at(1), at(2), at(3)]);
+    // By hand the same, with the rise as its third number.
+    let mut r = plan(&[([0.0, 0.0, 1000.0, 0.0], 100.0)]);
+    r.pick(p(500.0, 0.0));
+    r.cmd(r#"{"do":"run","id":"array"}"#);
+    r.cmd(r#"{"do":"text","text":"[1,4,170]"}"#);
+    for place in ["0,0", "0,280"] {
+        crate::rig::line::typed(&mut r, place);
+    }
+    assert_eq!(lie(&r), [at(0), at(1), at(2), at(3)]);
+}
+
 /// What is made of a line goes where the line goes: through the plane, and up.
 #[test]
 fn a_solid_goes_up_with_its_outline_and_a_copy_of_both_stands_higher() {
