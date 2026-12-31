@@ -270,7 +270,7 @@ export class ViewKeys {
       return h('button', { title: of.length === 1 ? of[0].name : label, 'aria-pressed': String(label === chosen), onclick: pick }, `${word(label)} <small>${of.length}</small>`);
     });
     // A view without solids has no places to look from, so this is its way to them.
-    if (!inSpace(at)) keys.push(key('3D', () => windows.show(this.at, { place: PERSPECTIVE }), { title: 'The solids, in this view' }));
+    if (!inSpace(at)) keys.push(key('3D', () => windows.show(this.at, windows.left()), { title: 'The solids, as you left them' }));
     if (live) keys.push(key('Live', () => ((this.kind = 'Live'), this.menu.again()), { 'aria-pressed': String(chosen === 'Live'), title: 'A call or a video that runs in another tab or window, shown here while you draw' }));
     const of = kinds.find(([label]) => label === chosen)?.[1] ?? [];
     const names = chosen === 'Live'

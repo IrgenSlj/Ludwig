@@ -95,6 +95,7 @@ export class Windows {
     this.hidden = Array.isArray(hidden) ? hidden.map(String) : [];
     const s = (this.s = this.pad.chrome());
     this.last = read(last);
+    this.deep = null; // how 3D was left in another project says nothing here
     this.now = read(now) ?? { shape: 'one', parts: [this.solid ? { place: PERSPECTIVE } : { sheet: s.sheet }], worked: this.solid ? -1 : 0 };
     this.tidy();
     if (s.sheets.length === 1 && mixed(this.now)) this.besideSolids(); // a new project, opened as the last one was left
@@ -125,7 +126,7 @@ export class Windows {
   /** A sheet that is gone gives its part to the drawing worked on, and one that cut a view of 3D cuts it no more. */
   tidy() {
     const has = (id) => this.s.sheets.some((sh) => sh.id === id);
-    for (const p of [...this.now.parts, ...(this.last?.parts ?? [])]) {
+    for (const p of [...this.now.parts, ...(this.last?.parts ?? []), ...(this.deep ? [this.deep] : [])]) {
       if (flat(p) && !has(p.sheet)) p.sheet = this.s.sheet;
       if (p.cut !== undefined && !has(p.cut)) delete p.cut;
     }
@@ -467,6 +468,7 @@ export class Windows {
 
   /** Shows something else in a part: a sheet's id, a 3D place's number or a kept view's name, by its kind. */
   show(part, to) {
+    const back = to === this.deep;
     const i = this.now.parts.indexOf(part);
     delete this.now.own; // it is that set-up no more
     delete this.now.over; // nor do the views before a sketch come back by themselves
@@ -481,7 +483,12 @@ export class Windows {
     const next = this.worked && flat(this.worked) ? this.now.worked : this.now.parts.findIndex(flat);
     if (next !== this.now.worked && next >= 0) this.work(next);
     else this.set({ ...this.now, worked: next });
-    if (to.kept !== undefined) this.solids.walks(to);
+    if (to.kept !== undefined && !back) this.solids.walks(to);
+  }
+
+  /** 3D as it was last left, for a part that has none: its camera is not changed by a look at a drawing (V411). */
+  left() {
+    return this.deep && !this.now.parts.includes(this.deep) ? this.deep : { place: PERSPECTIVE };
   }
 
   /** Shows a view that every project has; its sheet is made when it is first asked for. */
