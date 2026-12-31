@@ -204,6 +204,20 @@ pub extern "C" fn solid_through(n: u32) -> u32 {
     }
 }
 
+/// Has the section whose id is the buffer's first `n` bytes cut the view open, and with `before` not 0 has the view look straight at it
+/// ([`Host::section`]); leaves what to paint with ([`Host::looks`]). Its length, or 0 where there is no such section.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn solid_section(n: u32, before: u32) -> u32 {
+    let mut said = IO.with(|io| std::mem::take(&mut *io.borrow_mut()));
+    said.truncate(n as usize);
+    let id = std::str::from_utf8(&said).unwrap_or_default();
+    HOST.with(|h| {
+        let mut host = h.borrow_mut();
+        if host.section(id, before != 0) { put(host.looks()) } else { 0 }
+    })
+}
+
 /// The face under a point of the screen ([`Host::pick`]); its length, 0 for none.
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]

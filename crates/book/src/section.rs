@@ -196,6 +196,18 @@ pub(crate) fn fill_id(part: &PartId, place: PlaceId) -> String {
     format!("{FILL}{}/{}", part.0, place.0)
 }
 
+/// Whether a line or hatch of a section lies on its cut, and not behind it.
+pub(crate) fn lies_on_cut(item: &Item) -> bool {
+    is_fill(item) || cut_solid(item).is_some()
+}
+
+/// What the ids of all loops begin with that were cut from the same solid as this one; `None` for what is no such loop.
+pub(crate) fn cut_solid(item: &Item) -> Option<&str> {
+    let of = item.meta.id.strip_prefix(CUT)?;
+    let (part, rest) = of.split_once('/')?;
+    of.get(..part.len() + 1 + rest.find('/').unwrap_or(rest.len()))
+}
+
 /// Whether it is such a hatch.
 pub(crate) fn is_fill(item: &Item) -> bool {
     item.meta.id.starts_with(FILL)

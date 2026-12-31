@@ -62,6 +62,7 @@ use ludwig_book::edit;
 use ludwig_book::figures;
 use ludwig_book::hit::Bounds;
 use ludwig_book::json::{self, FromJson};
+use ludwig_book::model::SheetId;
 use ludwig_book::paint::{Geom, Part};
 use ludwig_book::section::Built;
 use ludwig_book::within::Within;
@@ -501,6 +502,14 @@ impl Bridge {
         let book = self.pad.book();
         let lines = if all { figures::bytes(book) } else { figures::packed(&figures::loose(book)) };
         self.put(&lines)
+    }
+
+    /// Writes where the section whose id is the buffer's first `n` bytes cuts the solids ([`ludwig_book::figures::section`]); returns the length, 0
+    /// where that is no section.
+    pub fn section(&mut self, n: usize) -> u32 {
+        let id = SheetId(self.text(n).unwrap_or_default().into());
+        let cut = figures::section(self.pad.book(), &id).unwrap_or_default();
+        self.put(&cut)
     }
 
     /// Writes what the tool in hand shows in the model as JSON ([`crate::tool::InSpace`]); returns the length, 0 where it shows nothing.

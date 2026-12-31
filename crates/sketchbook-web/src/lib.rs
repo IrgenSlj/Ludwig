@@ -191,6 +191,13 @@ pub extern "C" fn pad_figures(all: u32) -> u32 {
     with(|b| b.figures(all != 0))
 }
 
+/// Writes where a section cuts the solids, for the 3D view (`Bridge::section`).
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pad_section(n: u32) -> u32 {
+    with(|b| b.section(n as usize))
+}
+
 /// Writes what the chosen things have in common (`Bridge::chosen`).
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]

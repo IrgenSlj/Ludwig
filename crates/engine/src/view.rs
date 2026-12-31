@@ -13,6 +13,7 @@
 //! with a shifted lens. Along the picture's `up` a point shows by its height and by how far it lies before the picture
 //! ([`Axes::rise`]), and it is as far off as it lies before the picture ([`Axes::front`]).
 
+mod cut;
 mod light;
 
 pub use light::spot;
@@ -71,6 +72,8 @@ pub struct View {
     lean: f64,
     /// How wide the picture is to how high; else it fills the screen.
     format: Option<[f64; 2]>,
+    /// The section that cuts it open.
+    cut: Option<cut::Plane>,
 }
 
 /// A place to look from, one tap each (V125).
@@ -182,6 +185,7 @@ impl View {
             lens: LENS,
             lean: 1.0,
             format: None,
+            cut: None,
         };
         view.resize(width, height);
         view
@@ -475,7 +479,7 @@ impl View {
     /// Shows all of the solids, in the middle. With none, the view stays. An eye that looks level in perspective stands
     /// at a person's height, and as far back as it takes.
     pub fn fit(&mut self, parts: &Parts) {
-        self.come_near(&stand(parts).collect::<Vec<_>>());
+        self.come_near(&self.stands_in(parts));
     }
 
     /// The same of these boxes alone.
@@ -485,7 +489,7 @@ impl View {
         let (mut middle, across) = ((low + high) / 2.0, high - low);
         let [width, height] = self.picture();
         if self.perspective {
-            if self.tilt == 0.0 {
+            if self.tilt == 0.0 && self.cut.is_none() {
                 middle.y = EYE_LEVEL;
             }
             // How far back each corner alone would have the eye stand, to lie within the screen.
@@ -524,9 +528,9 @@ impl View {
         self.off(self.axes().front.dot(p - self.middle))
     }
 
-    /// Whether a point is one the view shows: in perspective, before the eye.
+    /// Whether a point is one the view shows: in perspective, before the eye, and not cut away.
     pub(crate) fn in_front(&self, p: DVec3) -> bool {
-        self.how_far(p) > NEAR
+        self.how_far(p) > NEAR && self.left(p)
     }
 
     /// Whether a solid that stands there may show within `px` of a point of the screen: by its box.
@@ -586,7 +590,8 @@ impl View {
         // What a point's share of the way to the eye takes from how far off it is.
         let nearer = self.away().map_or(0.0, |away| -1.0 / away);
         let [across, high] = self.size.map(|px| 2.0 * self.px_per_mm / px);
-        [(right, across, 0.0), (rise, high, 0.0), (front, deep, least), (front, nearer, 1.0)]
+        let depth = self.depth_behind(parts).unwrap_or((front, deep, least));
+        [(right, across, 0.0), (rise, high, 0.0), depth, (front, nearer, 1.0)]
     }
 
     /// The matrix from the model to clip space, by columns, for what is drawn in it beside the solids. It may lie before or
@@ -618,18 +623,19 @@ impl View {
 
     /// The mark at 0,0,0 (M2): the ends of two lines on the ground, along x and along y, in clip space. It is as
     /// large at every zoom. Before or behind all of the solids it stays at the edge of their depth, so it is not cut.
-    /// Behind an eye in perspective it lies off the screen.
+    /// Behind an eye in perspective, or cut away, it lies off the screen.
     pub fn cross(&self, parts: &Parts) -> [[f32; 3]; 4] {
-        let (axes, (deep, least)) = (self.axes(), self.deep(parts));
+        let (axes, (lane, by, least)) = (self.axes(), self.rows(parts)[2]);
         let origin = self.how_far(DVec3::ZERO);
-        if origin < NEAR {
+        if !self.in_front(DVec3::ZERO) {
             return [[2.0; 3]; 4];
         }
         [DVec3::NEG_X, DVec3::X, DVec3::NEG_Y, DVec3::Y].map(|way| {
-            let at = axes.of(way * (CROSS * origin / self.px_per_mm) - self.middle);
+            let end = way * (CROSS * origin / self.px_per_mm) - self.middle;
+            let at = axes.of(end);
             let scale = 2.0 * self.px_per_mm / self.off(at.z);
             let across = [at.x / self.size[0], at.y / self.size[1]].map(|n| n * scale);
-            let depth = ((at.z * deep + least) / self.off(at.z)).clamp(-1.0, 1.0);
+            let depth = ((lane.dot(end) * by + least) / self.off(at.z)).clamp(-1.0, 1.0);
             [across[0] as f32, across[1] as f32, depth as f32]
         })
     }
@@ -644,11 +650,14 @@ impl View {
         let Sight { through, eye, away, .. } = self.sight(at);
         // How far a face on the way to the eye may lie.
         let reach = away.map_or(f64::INFINITY, |away| away * (1.0 - NEAR));
+        // A solid that the cut goes through there is met on the cut.
+        let cut = self.until(through, eye);
+        let reach = cut.map_or(reach, |cut| cut.min(reach));
         let mut best: Option<(f64, Pick)> = None;
         for (id, placed) in parts.iter().filter_map(|(id, made)| Some((id, made.as_ref().ok()?))) {
             for Stood { id: place, at: stands, .. } in placed.taken() {
                 let own = stands.basis().transpose();
-                let line = Line { from: own * (through - stands.origin()), eye: own * eye, reach };
+                let line = Line { from: own * (through - stands.origin()), eye: own * eye, reach, open: cut.is_some() };
                 let Some((height, face)) = line.meets(&placed.shape) else { continue };
                 if best.as_ref().is_none_or(|(most, _)| height > *most) {
                     let at = through + eye * height;
@@ -666,6 +675,8 @@ struct Line {
     /// The way to the eye, and how far along it a face is still seen.
     eye: DVec3,
     reach: f64,
+    /// Whether that is a cut, where the inside of a solid is met too.
+    open: bool,
 }
 
 impl Line {
@@ -675,15 +686,17 @@ impl Line {
         let point = |i: u32| DVec3::from(mesh.positions[i as usize].map(f64::from)) - self.from;
         let height = |t: &[u32; 3]| {
             let [a, b, c] = t.map(point);
-            // Twice the triangle's area as seen, by the corner across from each side; a face looking away is behind.
+            // Twice the triangle's area as seen, by the corner across from each side; a face looking away is behind, or the solid is cut
+            // before it.
             let whole = (b - a).cross(c - a).dot(self.eye);
             let share = [b.cross(c), c.cross(a), a.cross(b)].map(|side| side.dot(self.eye));
-            let inside = whole > 0.0 && share.iter().all(|s| *s >= 0.0);
-            inside.then(|| (a * share[0] + b * share[1] + c * share[2]).dot(self.eye) / whole)
+            let inside = (whole > 0.0 || self.open && whole < 0.0) && share.iter().all(|s| *s * whole.signum() >= 0.0);
+            inside.then(|| ((a * share[0] + b * share[1] + c * share[2]).dot(self.eye) / whole, whole < 0.0))
         };
-        let seen = |t| height(t).filter(|h| *h < self.reach);
+        let seen = |t| height(t).filter(|(h, _)| *h < self.reach);
         let met = mesh.triangles.iter().enumerate().filter_map(|(i, t)| Some((seen(t)?, i)));
-        let (height, triangle) = met.reduce(|a, b| if b.0 > a.0 { b } else { a })?;
+        let ((height, away), triangle) = met.reduce(|a, b| if b.0.0 > a.0.0 { b } else { a })?;
+        let height = if away { self.reach } else { height };
         Some((height, mesh.face_starts.partition_point(|&start| start as usize <= triangle).checked_sub(1)?))
     }
 }

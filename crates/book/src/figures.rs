@@ -7,6 +7,10 @@
 //! The lines that make no solid are of the model as the solids are, so 3D shows them as it opens ([`loose`], V227); the rest of
 //! what is drawn is a switch of the view.
 
+mod open;
+
+pub use open::section;
+
 use crate::cache::Derived;
 use crate::dash;
 use crate::frame::Frame;

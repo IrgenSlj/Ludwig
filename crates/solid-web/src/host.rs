@@ -11,8 +11,9 @@ use ludwig_book::frame::Frame;
 use ludwig_book::hit::Window;
 use ludwig_book::json::{self, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::layer::LayerId;
-use ludwig_book::model::{Book, End, How, Part, PartId, PlaceId, With};
+use ludwig_book::model::{Book, End, How, Part, PartId, PlaceId, SheetId, With};
 use ludwig_book::pen::Colour;
+use ludwig_book::section;
 use ludwig_book::{Point2, Point3};
 use ludwig_engine::Refusal;
 use ludwig_engine::beside::{Beside, Standing};
@@ -65,6 +66,8 @@ struct Sight {
     /// Where it set out from, and the way it is on.
     left: Option<Stand>,
     trip: Option<Trip>,
+    /// The section whose plane cuts it open.
+    section: Option<SheetId>,
     dress: Dress,
     /// The layers it leaves out, and while there are some the solids as it shows them; else they are as the book has them.
     without: Vec<LayerId>,
@@ -81,12 +84,19 @@ impl Sight {
             before: Vec::new(),
             left: None,
             trip: None,
+            section: None,
             dress: Dress::default(),
             without: Vec::new(),
             shown: None,
             key: Vec::new(),
             tones: Vec::new(),
         }
+    }
+
+    /// Is cut by its section as that stands in the book now; one that is gone cuts nothing.
+    fn open(&mut self, book: &Book) {
+        let plane = self.section.as_ref().and_then(|id| plane(book, id));
+        self.view.cut(plane);
     }
 
     fn paint(&mut self, book: &Book, solids: &Solids, positions: &HashMap<PartId, usize>) {
@@ -105,6 +115,11 @@ impl Sight {
         };
         self.tones = self.shown.as_deref().unwrap_or(solids.parts()).iter().map(of).collect();
     }
+}
+
+/// The plane of a section of the book.
+fn plane<'a>(book: &'a Book, id: &SheetId) -> Option<&'a Frame> {
+    section::views(book).find(|(sheet, ..)| sheet.head.meta.id == id.0).map(|(_, frame, _)| frame)
 }
 
 impl Default for Host {
@@ -345,7 +360,10 @@ impl Host {
         let book = Book::from_json(text).map_err(|e| e.to_string())?;
         self.anew.extend(self.solids.follow(&book));
         self.positions = book.parts.iter().enumerate().map(|(i, p)| (p.id(), i)).collect();
-        self.views.iter_mut().for_each(|sight| sight.paint(&book, &self.solids, &self.positions));
+        for sight in &mut self.views {
+            sight.paint(&book, &self.solids, &self.positions);
+            sight.open(&book);
+        }
         self.book = book;
         Ok(())
     }
@@ -375,6 +393,20 @@ impl Host {
         view.look_through(&frame, half, shown.as_deref().unwrap_or(self.solids.parts()))
     }
 
+    /// Has the plane of the section `id` cut this view open until it looks from another place; with `before` it looks straight at that
+    /// plane then. Whether there is such a section.
+    pub fn section(&mut self, id: &str, before: bool) -> bool {
+        let id = SheetId(id.into());
+        let sight = &mut self.views[self.at];
+        let Some(frame) = plane(&self.book, &id) else { return false };
+        if before {
+            sight.view.stand_before(frame, sight.shown.as_deref().unwrap_or(self.solids.parts()));
+        }
+        sight.section = Some(id);
+        sight.open(&self.book);
+        true
+    }
+
     /// The mesh of the part at `i`, little endian: how many corners, triangle indices and line ends it has, each a
     /// `u32`; the corners, each a place and a normal in `f32`; the indices, `u32`; the edges' line ends, `f32`.
     pub fn mesh(&self, i: usize) -> Vec<u8> {
@@ -396,6 +428,11 @@ impl Host {
         if matches!(by, Move::Stand(_)) && !sight.without.is_empty() {
             sight.without.clear();
             sight.paint(&self.book, &self.solids, &self.positions);
+        }
+        // Nor is it cut any more.
+        if matches!(by, Move::Stand(_) | Move::Kept(_)) {
+            sight.section = None;
+            sight.open(&self.book);
         }
         let Sight { view, before, left, trip, shown, .. } = sight;
         let parts = shown.as_deref().unwrap_or(self.solids.parts());
@@ -494,7 +531,7 @@ impl Host {
     /// What to paint each place of each part with, in order, little endian: the 16 numbers to clip space by columns,
     /// then the way to the eye, then the 16 numbers to the ground under it, then its tone: red, green, blue and how much there
     /// is of it, less than none where a hidden layer hides it, and 1 where it hides the edges behind it, else 0, then its gloss, 1 for a metal, and two that say nothing; all `f32`. After them all the origin's mark, four
-    /// line ends of three numbers, the 16 numbers from the model to clip space, those from there to the light's ([`View::falls`]), how far aside a shade
+    /// line ends of three numbers, the 16 numbers from the model to clip space, those from there to the light's ([`View::falls`]), 1 where a section cuts the view open, else 0, how far aside a shade
     /// falls for each mm of height, 1 where there is a light, else 0, how wide and high the picture in the middle is in px, how wide the edges are and
     /// how strong those behind a face, and 1 where the shade on the ground is seen, else 0.
     pub fn looks(&self) -> Vec<u8> {
@@ -503,7 +540,7 @@ impl Host {
         let looks = view.looks_in(self.shown(), light);
         let (all, drawn) = (looks.iter().flatten().zip(tones.iter().flatten()), dress.drawn());
         let one = |yes: bool| f32::from(u8::from(yes));
-        let mut numbers: Vec<f32> = Vec::with_capacity(all.size_hint().0 * 44 + 52);
+        let mut numbers: Vec<f32> = Vec::with_capacity(all.size_hint().0 * 44 + 53);
         for (look, tone) in all {
             numbers.extend(look.clip.iter().chain(&look.eye).chain(&look.foot));
             let part = |shift: u32| (tone.colour.0 >> shift & 0xff) as f32 / 255.0;
@@ -522,6 +559,7 @@ impl Host {
         numbers.extend(view.cross(self.shown()).iter().flatten());
         numbers.extend(view.model(self.shown()));
         numbers.extend(light.map_or([0.0; 16], |light| view.falls(self.shown(), light)));
+        numbers.push(one(view.is_open()));
         numbers.extend(view.aside(light).map(|n| n as f32));
         numbers.push(one(light.is_some()));
         numbers.extend(view.picture().map(|px| px as f32));

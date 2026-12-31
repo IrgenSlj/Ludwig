@@ -13,6 +13,7 @@ mod joined;
 mod light;
 mod linked;
 mod lofted;
+mod opened;
 mod piped;
 mod roofed;
 mod section;

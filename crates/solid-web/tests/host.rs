@@ -13,7 +13,7 @@ use ludwig_book::model::{
 use ludwig_book::placed::Seen;
 use ludwig_book::section::{Built, Shows};
 use ludwig_book::walk::{Rail, Walk};
-use ludwig_book::{Point2, Point3};
+use ludwig_book::{Point2, Point3, Vec3};
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::Circle;
 use ludwig_plane::path::{self, Span};
@@ -110,7 +110,7 @@ fn the_page_reads_a_part_its_measures_and_how_they_were_made() {
     let row = follow(&mut host, &book)["parts"][0].clone();
     assert_eq!((&row["refused"], &row["anew"], row.get("volume")), (&json!("path_gone"), &json!(true), None));
     assert!(row["why"].as_str().unwrap().starts_with("Frame: path opening"), "{row}");
-    assert!(host.mesh(0).is_empty() && host.mesh(7).is_empty() && host.looks().len() == 52 * 4);
+    assert!(host.mesh(0).is_empty() && host.mesh(7).is_empty() && host.looks().len() == 53 * 4);
 }
 
 #[test]
@@ -191,8 +191,8 @@ fn the_view_moves_and_the_face_under_the_pointer_is_named() {
     let looks = numbers(&host.looks());
     assert_eq!(
         looks.len(),
-        2 * 44 + 52,
-        "one for each place, the origin's mark, the light, the picture, how the edges are, and whether the ground is seen"
+        2 * 44 + 53,
+        "one for each place, the origin's mark, the light, whether it is cut open, the picture, how the edges are, and whether the ground is seen"
     );
     assert_eq!(looks.last(), Some(&1.0));
     let pick = |host: &Host, x: f64, y: f64| -> Value {
@@ -699,4 +699,35 @@ fn a_face_guide_includes_the_opening_and_no_triangle_diagonals() {
     let mut lengths = edges.iter().map(|[a, b]| (a[0] - b[0]).hypot(a[1] - b[1]).round() as i32).collect::<Vec<_>>();
     ludwig_math::sorted::sort_by(&mut lengths, Ord::cmp);
     assert_eq!(lengths, [980, 980, 1180, 1180, 1200, 1200, 1450, 1450]);
+}
+
+/// A section cuts a view open and goes with the book: its plane where it stands now, and nothing once it is gone (V400).
+#[test]
+fn a_section_cuts_a_view_open_until_it_looks_from_a_place() {
+    let (mut host, mut book) = (Host::default(), book());
+    let frame = |y: f64| Frame::Plane {
+        origin: Point3::new(0.0, y, 0.0),
+        u: Vec3::new(1.0, 0.0, 0.0),
+        v: Vec3::new(0.0, 0.0, 1.0),
+    };
+    let shows = Shows { seen: Seen::Section, beyond: true, hidden: false };
+    let id = SheetId("across".into());
+    edit(&mut book, vec![Edit::AddView { id: id.clone(), name: "Across".into(), frame: frame(700.0), shows }]);
+    follow(&mut host, &book);
+    host.turn(Move::Resize { width: 800.0, height: 600.0 });
+    let open = |host: &Host| numbers(&host.looks())[2 * 44 + 44] == 1.0;
+    assert!(!open(&host) && !host.section("nowhere", true) && !open(&host));
+    assert!(host.section("across", true) && open(&host));
+    let stood: Stand = json::from_str(&host.stand()).ok().unwrap();
+    assert!(stood.perspective && stood.tilt == 0.0, "straight at the plane: {stood:?}");
+
+    host.turn(Move::of(7, 30.0, 10.0, 0.0).unwrap());
+    follow(&mut host, &book);
+    assert!(open(&host), "turned, and the book read again");
+    host.turn(Move::of(5, 4.0, 0.0, 0.0).unwrap());
+    assert!(!open(&host), "a place of 3D shows the solids whole");
+    assert!(host.section("across", false) && open(&host), "from where the eye is");
+    edit(&mut book, vec![Edit::DeleteSheet { sheet: id }]);
+    follow(&mut host, &book);
+    assert!(!open(&host), "without the section nothing is cut");
 }

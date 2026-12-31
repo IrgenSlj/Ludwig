@@ -87,14 +87,16 @@ impl View {
         // A row of the light's matrix is so much of each way of the model from the middle, and a last number. The view's clip space gives
         // those ways back: across and high by its scale; how near the eye and the 1 by its depth and how far off it is.
         let [wide, tall] = self.size.map(|px| px / (2.0 * self.px_per_mm));
-        let (deep, least) = self.deep(parts);
+        let (lane, by, least) = self.rows(parts)[2];
+        // Where a section cuts the view, its depth goes on across and up too.
+        let [aside, high, deep] = [axes.right, axes.up, axes.out].map(|way| lane.dot(way) * by);
         let nearer = self.away().map_or(0.0, |away| -1.0 / away);
         // depth = deep * z + least * 1 and off = nearer * z + 1.
         let whole = deep - least * nearer;
         let row = |way: DVec3, add: f64, by: f64| {
             let near = way.dot(axes.out);
             let (z, one) = ((near - add * nearer) / whole, (add * deep - near * least) / whole);
-            [way.dot(axes.right) * wide * by, way.dot(axes.up) * tall * by, z * by, one * by]
+            [(way.dot(axes.right) - z * aside) * wide * by, (way.dot(axes.up) - z * high) * tall * by, z * by, one * by]
         };
         by_columns([
             row(across, -mid.x, 1.0 / half_wide.x),
