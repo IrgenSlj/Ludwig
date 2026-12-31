@@ -110,6 +110,8 @@ pub struct Line {
     /// keeps what is measured on it while its faces are there.
     pub faces: Vec<String>,
     pub hidden: bool,
+    /// How far before the plane of the view it lies, less than 0 behind it, where all of it lies as far.
+    pub depth: Option<f64>,
     pub path: Path,
 }
 
@@ -156,10 +158,18 @@ pub fn level(on: &Frame, height: f64) -> Option<Frame> {
 /// The plane from which the heights of what is drawn on a sheet are measured: its own. A view that every project has goes with the solids, so
 /// there it is the plane through 0,0,0 that is seen the same way. `None` on a page.
 pub fn zero(sheet: &Sheet) -> Option<Frame> {
-    let Anchor::View { frame: frame @ Frame::Plane { origin, u, v }, .. } = &sheet.head.anchor else { return None };
+    let Anchor::View { frame: frame @ Frame::Plane { .. }, .. } = &sheet.head.anchor else { return None };
     match sheet.head.stands {
-        Some(_) => level(frame, -origin.to_vec().dot(u.cross(*v))),
+        Some(_) => level(frame, -off(sheet, frame)),
         None => Some(*frame),
+    }
+}
+
+/// How high this plane of a drawing lies over the zero of it, seen the same way.
+pub(crate) fn off(sheet: &Sheet, plane: &Frame) -> f64 {
+    match *plane {
+        Frame::Plane { origin, u, v } if sheet.head.stands.is_some() => origin.to_vec().dot(u.cross(v)),
+        _ => 0.0,
     }
 }
 
@@ -178,9 +188,10 @@ pub fn plane_of(sheet: &Sheet, item: &Item) -> Option<Frame> {
     }
 }
 
-/// How high an item lies over the zero of its drawing, whether it says so or not. `None` on a page.
+/// How high an item lies over the zero of its drawing, whether it says so or not. `None` on a page, and for a line of a solid that goes
+/// away from the eye.
 pub fn height(sheet: &Sheet, item: &Item) -> Option<f64> {
-    if item.high.is_some() {
+    if item.high.is_some() || is_behind(sheet, item) {
         return item.high;
     }
     let Frame::Plane { origin, u, v } = plane_of(sheet, item)? else { return None };
@@ -190,9 +201,8 @@ pub fn height(sheet: &Sheet, item: &Item) -> Option<f64> {
 
 /// How high an item that says a height lies over the drawing's own plane, wherever its zero is.
 pub fn over(sheet: &Sheet, item: &Item) -> Option<f64> {
-    let Anchor::View { frame: Frame::Plane { origin, u, v }, .. } = &sheet.head.anchor else { return item.high };
-    let zero = if sheet.head.stands.is_some() { origin.to_vec().dot(u.cross(*v)) } else { 0.0 };
-    Some(item.high? - zero)
+    let Anchor::View { frame, .. } = &sheet.head.anchor else { return item.high };
+    Some(item.high? - off(sheet, frame))
 }
 
 /// Makes of a view that every project has a drawing like any other, on the plane where it is: each thing on it lies where it did.
@@ -235,6 +245,11 @@ pub fn views(book: &Book) -> impl Iterator<Item = (&Sheet, &Frame, Shows)> {
 /// Whether this line of a section or an elevation, or this hatch, follows from what an engine cut.
 pub fn is_cut(sheet: &Sheet, item: &Item) -> bool {
     [CUT, SEEN, HIDDEN, FILL].iter().any(|kind| item.meta.id.starts_with(kind)) && follows(sheet)
+}
+
+/// Whether it is a line of what an engine saw behind the plane of a view.
+fn is_behind(sheet: &Sheet, item: &Item) -> bool {
+    [SEEN, HIDDEN].iter().any(|kind| item.meta.id.starts_with(kind)) && follows(sheet)
 }
 
 /// The solid that a line or a hatch of a section, an elevation or a floor plan is of, at its place.
@@ -295,7 +310,7 @@ impl FromJson for Shows {
     }
 }
 
-/// `{"sheet", "frame", "loops": [{"part", "place", "line"}], "lines": [{"part", "place", "faces", "hidden", "line"}], "why"}`, each
+/// `{"sheet", "frame", "loops": [{"part", "place", "line"}], "lines": [{"part", "place", "faces", "hidden", "depth", "line"}], "why"}`, each
 /// line as a book writes it, so nothing is rounded between the engine's module and the session's.
 impl ToJson for Cut {
     fn write(&self, out: &mut Out) {
@@ -477,6 +492,7 @@ impl ToJson for Line {
             .field("place", &self.place)
             .field("faces", &self.faces)
             .field_if(self.hidden, "hidden", &self.hidden)
+            .field_if(self.depth.is_some(), "depth", &self.depth)
             .field("line", &body(&self.path));
     }
 }
@@ -485,7 +501,8 @@ impl FromJson for Line {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
         let (part, place) = (PartId(f.req("part")?), f.req("place")?);
-        Ok(Self { part, place, faces: f.req("faces")?, hidden: f.or("hidden", false)?, path: path(&f)? })
+        let (faces, hidden, depth) = (f.req("faces")?, f.or("hidden", false)?, f.opt("depth")?);
+        Ok(Self { part, place, faces, hidden, depth, path: path(&f)? })
     }
 }
 

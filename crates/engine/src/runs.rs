@@ -48,6 +48,8 @@ pub(crate) fn runs(lines: Vec<(Line, bool)>) -> Vec<Line> {
                 let slot = curved.remove(i);
                 let Some(mut before) = all[slot].take() else { break };
                 at = at.min(slot);
+                before.line.depth = before.line.depth.filter(|d| run.line.depth.is_some_and(|e| (d - e).abs() < NEAR));
+                run.line.depth = before.line.depth;
                 before.curves.turned ^= turn_before;
                 run.curves.turned ^= turn_run;
                 let (one, next) = if run_first { (run.curves, before.curves) } else { (before.curves, run.curves) };

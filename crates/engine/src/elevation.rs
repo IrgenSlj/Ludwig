@@ -44,7 +44,7 @@ impl Solids {
         faces.dedup();
         let path = path(l).ok_or_else(|| Refusal::new("no_path", "a line of the view is too short to draw"))?;
         let in_pieces = shape.is_some_and(|s| l.faces.iter().any(|f| s.pieces_of(*f) > 2));
-        Ok((Line { part: part.clone(), place, faces, hidden: l.hidden, path }, in_pieces))
+        Ok((Line { part: part.clone(), place, faces, hidden: l.hidden, depth: l.depth, path }, in_pieces))
     }
 }
 

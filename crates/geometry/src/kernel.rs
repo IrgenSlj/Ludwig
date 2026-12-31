@@ -399,6 +399,8 @@ pub struct SeenLine {
     pub ends: [Point2; 2],
     /// How it goes from the one to the other: straight, or along a circle or an ellipse.
     pub course: Span,
+    /// How far before the plane of the view it lies, less than 0 behind it, where all of it lies as far.
+    pub depth: Option<f64>,
     pub hidden: bool,
 }
 

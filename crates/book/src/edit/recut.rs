@@ -6,12 +6,13 @@ use crate::bounds::{Bounds, path_bounds};
 use crate::facts;
 use crate::hatch::{self, PX_PER_MM};
 use crate::layer::{LayerDef, LayerId, Layered, Own};
-use crate::model::{Body, Book, Hatch, Item, Path, Pen, Place, Sheet, SheetHead, SheetId};
+use crate::model::{Anchor, Body, Book, Hatch, Item, Path, Pen, Place, Sheet, SheetHead, SheetId};
 use crate::pen::{Dash, Medium, Size};
 use crate::placed::PAPER;
 use crate::scale::STOPS;
 use crate::section::{self, Built, Cut, Loop};
 use ludwig_material::catalogue::Material;
+use ludwig_math::tol::RESOLUTION;
 use ludwig_plane::path;
 use std::collections::{HashMap, HashSet};
 
@@ -136,13 +137,20 @@ fn changes(book: &Book, sheet: &Sheet, cut: &Cut, stamp: Stamp) -> Vec<Change> {
         format!("{of}/{}", *n - 1)
     };
     let hatches = fills(book, cut, scale);
-    let fills = hatches.iter().map(|(of, h)| (of.clone(), Drawn::Fill(h), &fine));
-    let loops = cut.loops.iter().map(|l| (section::loop_id(l), Drawn::Line(&l.path), &heavy));
-    let lines =
-        cut.lines.iter().map(|l| (section::line_id(l), Drawn::Line(&l.path), if l.hidden { &hidden } else { &seen }));
-    let mut out = Vec::new();
+    let fills = hatches.iter().map(|(of, h)| (of.clone(), Drawn::Fill(h), &fine, None));
+    let loops = cut.loops.iter().map(|l| (section::loop_id(l), Drawn::Line(&l.path), &heavy, None));
     // Where it stands follows too, unless it has come to stay meanwhile.
-    if let Some(frame) = cut.frame.filter(|_| section::standing(book, sheet).is_some()) {
+    let stands = cut.frame.filter(|_| section::standing(book, sheet).is_some());
+    let off = match (&stands, &sheet.head.anchor) {
+        (Some(plane), _) | (None, Anchor::View { frame: plane, .. }) => section::off(sheet, plane),
+        _ => 0.0,
+    };
+    let lines = cut.lines.iter().map(|l| {
+        let high = l.depth.map(|depth| off + depth);
+        (section::line_id(l), Drawn::Line(&l.path), if l.hidden { &hidden } else { &seen }, high)
+    });
+    let mut out = Vec::new();
+    if let Some(frame) = stands {
         let mut head = SheetHead { anchor: section::anchor(&sheet.id(), frame), ..sheet.head.clone() };
         if head != sheet.head {
             bump(&mut head.meta, stamp);
@@ -151,13 +159,13 @@ fn changes(book: &Book, sheet: &Sheet, cut: &Cut, stamp: Stamp) -> Vec<Change> {
     }
     let mut now = HashSet::new();
     let there: HashMap<&str, &Item> = sheet.items.iter().map(|i| (i.meta.id.as_str(), i)).collect();
-    for (of, drawn, look) in fills.chain(loops).chain(lines) {
+    for (of, drawn, look, high) in fills.chain(loops).chain(lines) {
         let id = nth(of);
         let was = there.get(id.as_str()).copied();
-        if let Some(item) = was.and_then(|was| next(was, drawn, scale, stamp)) {
+        if let Some(item) = was.and_then(|was| next(was, (drawn, high), scale, stamp)) {
             out.push(change(sheet, was, item));
         } else if was.is_none() {
-            out.push(change(sheet, None, made(&id, drawn, scale, look, stamp)));
+            out.push(change(sheet, None, made(&id, (drawn, high), scale, look, stamp)));
         }
         now.insert(id);
     }
@@ -232,7 +240,7 @@ fn change(sheet: &Sheet, before: Option<&Item>, after: Item) -> Change {
 }
 
 /// The line as it now is; `None` when it already is so.
-fn next(was: &Item, drawn: Drawn, scale: f64, stamp: Stamp) -> Option<Item> {
+fn next(was: &Item, (drawn, high): (Drawn, Option<f64>), scale: f64, stamp: Stamp) -> Option<Item> {
     let body = match (&was.body, drawn) {
         (Body::Path(p), Drawn::Line(path)) if p.path == *path => Body::Path(Path { scale, ..p.clone() }),
         (Body::Path(p), Drawn::Line(path)) => {
@@ -243,7 +251,9 @@ fn next(was: &Item, drawn: Drawn, scale: f64, stamp: Stamp) -> Option<Item> {
         }
         _ => drawn.body(scale),
     };
-    let mut item = Item { body, place: Place::IDENTITY, ..was.clone() };
+    // The view goes with the solids, and what that rounds is no change.
+    let same = was.high.zip(high).is_some_and(|(was, now)| (was - now).abs() <= RESOLUTION);
+    let mut item = Item { body, place: Place::IDENTITY, high: if same { was.high } else { high }, ..was.clone() };
     item.meta.deleted = false;
     (item != *was).then(|| {
         bump(&mut item.meta, stamp);
@@ -251,7 +261,7 @@ fn next(was: &Item, drawn: Drawn, scale: f64, stamp: Stamp) -> Option<Item> {
     })
 }
 
-fn made(id: &str, drawn: Drawn, scale: f64, look: &Look, stamp: Stamp) -> Item {
+fn made(id: &str, (drawn, high): (Drawn, Option<f64>), scale: f64, look: &Look, stamp: Stamp) -> Item {
     let Look { def, on } = look;
     let Pen { medium, opacity, outline, .. } = Pen { medium: Medium::TechnicalPen, ..Pen::default() };
     Item {
@@ -266,7 +276,7 @@ fn made(id: &str, drawn: Drawn, scale: f64, look: &Look, stamp: Stamp) -> Item {
         burn: None,
         on: on.clone().map(|layer| Layered { layer, own: Own::default() }),
         tied: None,
-        high: None,
+        high,
         place: Place::IDENTITY,
         body: drawn.body(scale),
     }
@@ -276,7 +286,9 @@ fn made(id: &str, drawn: Drawn, scale: f64, look: &Look, stamp: Stamp) -> Item {
 /// its group are the person's.
 pub(super) fn hold(book: &Book, c: Change) -> Result<Change, EditError> {
     if let (Some(State::Item(_, was)), State::Item(sheet, now)) = (&c.before, &c.after)
-        && (was.body != now.body || was.place != now.place || was.meta.deleted != now.meta.deleted)
+        && (was.body != now.body
+            || (was.place, was.high) != (now.place, now.high)
+            || was.meta.deleted != now.meta.deleted)
         && book.sheet(sheet).is_some_and(|s| section::is_cut(s, was))
     {
         return Err(EditError::Invalid(

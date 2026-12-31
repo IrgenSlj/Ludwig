@@ -139,6 +139,29 @@ fn a_hole_seen_from_above_is_round_and_from_the_side_hidden() {
     assert_eq!(told(&all).iter().filter(|l| l.1).map(|l| l.0).collect::<Vec<_>>(), [[15, 0, 15, 8], [25, 0, 25, 8]]);
 }
 
+/// A line says how far behind the plane of the view it lies, where that is one depth all along it.
+#[test]
+fn a_line_says_how_deep_it_lies() {
+    let b = block([0.0, 40.0], [5.0, 25.0], [0.0, 30.0]);
+    let depths = |lines: &[Seen]| lines.iter().map(|l| l.depth).collect::<Vec<_>>();
+    assert_eq!(depths(&look(&[&b], &front(0.0))), [Some(-5.0); 4]);
+    // From the corner the upright edges do, and what goes away from the eye says none.
+    let way = Dir3::new(Vec3::new(1.0, -3.0, 0.0)).unwrap();
+    for line in look(&[&b], &Frame::new(Point3::new(100.0, -300.0, 0.0), way, None)) {
+        let upright = (line.ends[0].x - line.ends[1].x).abs() < 1e-9;
+        assert_eq!(line.depth.is_some(), upright, "{line:?}");
+        assert!(line.depth.is_none_or(|d| d < 0.0), "{line:?}");
+    }
+    // The outline of a column lies as deep as its middle, and its ends are as deep as they are round.
+    let column = body(&round_prism(&circle(20.0, 10.0, 5.0), &[], 0.0, 8.0));
+    let all = look(&[&column], &front(0.0));
+    assert!(all.iter().any(|l| l.depth.is_some_and(|d| (d + 10.0).abs() < 1e-9)), "{all:?}");
+    for line in all {
+        let upright = (line.ends[0].x - line.ends[1].x).abs() < 1e-9;
+        assert_eq!(line.depth.is_some(), upright, "{line:?}");
+    }
+}
+
 #[test]
 fn a_smooth_joint_is_no_line() {
     // A wall with a round end: straight sides running on into a half circle.

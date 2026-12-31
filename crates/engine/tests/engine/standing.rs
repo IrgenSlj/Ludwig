@@ -10,7 +10,7 @@ use ludwig_book::gone;
 use ludwig_book::layer::{LayerDef, LayerId};
 use ludwig_book::model::{Anchor, Body, Definition, How, Path, Pen};
 use ludwig_book::placed::Seen;
-use ludwig_book::section::{Shows, Side};
+use ludwig_book::section::{self, Shows, Side};
 
 fn block(name: &str, layer: Option<LayerId>) -> Edit {
     let def = Definition {
@@ -118,6 +118,35 @@ fn a_standing_view_that_is_moved_or_was_drawn_on_before_there_were_heights_stays
     r.edit(vec![Edit::Delete { sheet: sid("through Front"), id: iid("note") }]);
     r.recut();
     assert_eq!(origin(&r, "through Front"), [0.0, 1500.0, 0.0], "bare again, it goes with them");
+}
+
+/// How high the seen lines of a solid lie over the zero of a view, each height once, and whether each line has one.
+fn heights(r: &Rig, id: &str, of: &str) -> (Vec<f64>, bool) {
+    let sheet = r.book.sheet(&sid(id)).unwrap();
+    let lines = sheet.live().filter(|i| i.meta.id.starts_with(&format!("seen/{of}/")));
+    let all: Vec<_> = lines.map(|i| section::height(sheet, i)).collect();
+    let mut said: Vec<f64> = all.iter().flatten().copied().collect();
+    ludwig_math::sorted::sort_by(&mut said, f64::total_cmp);
+    said.dedup();
+    (said, all.iter().all(Option::is_some))
+}
+
+/// From the front the house is at 0 and the shed 6 m behind it, wherever the view stands to see them all.
+#[test]
+fn a_line_of_a_view_lies_as_deep_as_what_it_is_of() {
+    let mut r = rig();
+    assert_eq!(heights(&r, "to Front", "house"), (vec![0.0], true));
+    assert_eq!(heights(&r, "to Front", "shed"), (vec![-6000.0], true));
+    assert_eq!(heights(&r, "to Back", "shed"), (vec![7000.0], true));
+    assert_eq!(heights(&r, "to Left", "house"), (vec![0.0], true));
+    assert_eq!(heights(&r, "to Right", "house"), (vec![4000.0], true));
+    r.edit(vec![hide(true)]);
+    assert!(r.recut());
+    assert_eq!(heights(&r, "to Right", "house"), (vec![4000.0], true), "the view came nearer, the house did not");
+
+    let line = r.book.sheet(&sid("to Right")).unwrap().live().next().unwrap().meta.id.clone();
+    let lift = Edit::Lift { sheet: sid("to Right"), id: iid(&line), high: Some(1.0) };
+    assert!(r.refused(lift).contains("follows its parts"));
 }
 
 #[test]

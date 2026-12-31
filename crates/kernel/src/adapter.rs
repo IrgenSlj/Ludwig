@@ -508,6 +508,7 @@ impl KernelAdapter for SolidKernel {
             faces: l.faces,
             ends: l.ends,
             course: l.span,
+            depth: l.depth,
             hidden: l.hidden,
         };
         Ok(lines.into_iter().map(line).collect())

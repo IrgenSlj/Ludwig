@@ -178,6 +178,7 @@ fn section_lines(b: &Body, own: &Frame) -> Vec<Seen> {
                 }
                 Some(CutArc::Bent([a, b])) => Span::Free { way: Way::Cubic { a: flat(a), b: flat(b) } },
             },
+            depth: Some(0.0),
             hidden: false,
         };
         (0..l.points.len()).map(line).collect::<Vec<_>>()

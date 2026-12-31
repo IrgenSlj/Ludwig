@@ -48,6 +48,8 @@ pub struct Seen {
     pub ends: [Point2; 2],
     /// How it goes from the one to the other.
     pub span: Span,
+    /// How far before the plane of the view it lies, less than 0 behind it, where all of it lies as far.
+    pub depth: Option<f64>,
     pub hidden: bool,
 }
 
@@ -202,6 +204,7 @@ fn drawn(placed: &[(&Body, &Placed)], all: &[&Strand], boxes: &[Box3], wanted: &
             faces: s.faces,
             ends: [s.at(from), s.at(piece.to)],
             span: s.span([from, piece.to]),
+            depth: s.level(),
             hidden,
         });
     }
@@ -308,6 +311,12 @@ impl Strand {
             Depth::Round { centre, lean, rise, .. } => round(centre, lean, rise),
             Depth::Swing { centre, rise } => round(centre, rise[0], rise[1]),
         }
+    }
+
+    /// How deep it lies, where all of it lies as deep.
+    fn level(&self) -> Option<f64> {
+        let [far, near] = self.depths();
+        (near - far <= RESOLUTION).then_some(0.5 * (far + near))
     }
 
     fn length(&self) -> f64 {
