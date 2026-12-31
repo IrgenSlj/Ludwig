@@ -7,8 +7,8 @@ use ludwig_geometry::DVec3;
 use ludwig_geometry::kernel::{Combine, Ease, KernelAdapter, ShapeKey, StepPart, Surface};
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::Profile;
-use ludwig_geometry::units::PositiveDepthMm;
-use ludwig_kernel::SolidKernel;
+use ludwig_geometry::units::{LengthUnit, PositiveDepthMm};
+use ludwig_kernel::{SolidKernel, read_step};
 
 /// A shape that stands in one place, written and read back.
 fn round_trip(what: &str, k: &mut SolidKernel, shape: ShapeKey) {
@@ -259,4 +259,163 @@ fn a_part_stands_in_all_its_places_and_mirrored() {
     assert!((moment / volume).distance(DVec3::from_array(m.centroid)) < 1e-5, "{m:?}");
     let v = occt.validate(read.shape).unwrap();
     assert_eq!((v.valid, v.solids), (true, 5));
+}
+
+/// What the independent kernel makes and writes, as another program does: a round face goes right round with a seam, a rim is one
+/// edge that ends where it starts. Read by our own reader it has the same volume, area and middle, in any unit.
+#[test]
+fn what_another_kernel_writes_is_read() {
+    let mut occt = ludwig_geometry_occt::open().expect("the independent kernel");
+    let o = &mut *occt;
+    let raise = |o: &mut dyn KernelAdapter, outer: &Profile, holes: &[Profile], z: f64, high: f64| {
+        o.extrude(outer, holes, z, PositiveDepthMm::from_mm(high).unwrap()).unwrap()
+    };
+    let turn = |o: &mut dyn KernelAdapter, side: &Profile, by: Option<f64>| {
+        o.revolve(side, &[], [p(0.0, 0.0), p(0.0, 1.0)], by.map(f64::to_radians)).unwrap()
+    };
+    let whole = |x: f64, r: f64| {
+        profile(vec![
+            arc(p(x + r, 0.0), p(x - r, 0.0), p(x, 0.0), true),
+            arc(p(x - r, 0.0), p(x + r, 0.0), p(x, 0.0), true),
+        ])
+    };
+    let half = profile(vec![arc(p(0.0, -50.0), p(0.0, 50.0), p(0.0, 0.0), true), line(p(0.0, 50.0), p(0.0, -50.0))]);
+    let cone = polygon(&[p(0.0, 0.0), p(80.0, 0.0), p(30.0, 100.0), p(0.0, 100.0)]);
+    let tip = polygon(&[p(0.0, 0.0), p(80.0, 0.0), p(0.0, 100.0)]);
+    let plate =
+        raise(o, &rect((0.0, 0.0), (600.0, 400.0)), &[pin(100.0, 200.0, 50.0), pin(300.0, 200.0, 30.0)], 0.0, 20.0);
+    let rod = raise(o, &pin(0.0, 0.0, 25.0), &[], -500.0, 1000.0);
+    let pipe = raise(o, &pin(0.0, 0.0, 25.0), &[pin(0.0, 0.0, 20.0)], -500.0, 1000.0);
+    let slab = raise(o, &rect((-400.0, -300.0), (400.0, 300.0)), &[], 0.0, 100.0);
+    let slanted = o.place(slab, &lean()).unwrap();
+    let back = Placement::from_axes(DVec3::X, DVec3::Y, DVec3::Z, DVec3::new(-1200.0, 700.0, -450.0)).unwrap();
+    let slanted = o.place(slanted, &back).unwrap();
+    let (ball, ring) = (turn(o, &half, None), turn(o, &whole(120.0, 40.0), None));
+    let mut shapes = vec![
+        ("a plate with holes", plate),
+        ("a rod", rod),
+        ("a pipe", pipe),
+        ("a stump", turn(o, &cone, None)),
+        ("a cone", turn(o, &tip, None)),
+        ("a ball", ball),
+        ("a ring", ring),
+        ("a bend", turn(o, &whole(120.0, 40.0), Some(90.0))),
+        ("a baluster", turn(o, &baluster(), None)),
+        ("part of a baluster", turn(o, &baluster(), Some(250.0))),
+    ];
+    for (what, target, tool) in [
+        ("a rod cut at a slant", rod, slanted),
+        ("a pipe cut at a slant", pipe, slanted),
+        ("a ball cut at a slant", ball, slanted),
+        ("a wall with a slanting hole", slanted, rod),
+    ] {
+        shapes.push((what, o.cut(target, tool).unwrap()));
+    }
+    let units = [LengthUnit::Millimetre, LengthUnit::Inch, LengthUnit::Metre];
+    let mut wrong = vec![];
+    for (what, shape) in shapes {
+        for (unit, leant) in units.into_iter().flat_map(|u| [(u, false), (u, true)]) {
+            let shape = if leant { o.place(shape, &lean()).unwrap() } else { shape };
+            wrong.extend(misread(o, what, shape, unit, None, 1e-6));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// What our reader has otherwise than the kernel that wrote the shape, or than the volume and the area it is told.
+fn misread(
+    o: &mut dyn KernelAdapter,
+    what: &str,
+    shape: ShapeKey,
+    unit: LengthUnit,
+    told: Option<(f64, f64)>,
+    off: f64,
+) -> Option<String> {
+    let path =
+        std::env::temp_dir().join(format!("ludwig-other-{}-{}.step", std::process::id(), what.replace(' ', "-")));
+    o.write_step(shape, &path, unit).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    if std::env::var_os("KEEP").is_none() {
+        std::fs::remove_file(&path).unwrap();
+    }
+    let m = told.unwrap_or_else(|| {
+        let m = o.mass(shape).unwrap();
+        (m.volume_mm3, m.surface_area_mm2)
+    });
+    let parts = match read_step(&text) {
+        Ok(parts) => parts,
+        Err(e) => return Some(format!("{what} {unit:?}: {e}")),
+    };
+    // Two pieces of one shape are two parts there.
+    let (mut volume, mut area, mut moment) = (0.0, 0.0, DVec3::ZERO);
+    for (part, at) in parts.iter().flat_map(|p| p.places.iter().map(move |at| (p, at))) {
+        let n = part.body.placed(at).unwrap().measures();
+        (volume, area) = (volume + n.volume, area + n.area);
+        moment += DVec3::new(n.centroid.x, n.centroid.y, n.centroid.z) * n.volume;
+    }
+    let near = |x: f64, y: f64| (x - y).abs() <= off * y;
+    let middle = DVec3::from_array(o.mass(shape).unwrap().centroid);
+    let apart = middle.distance(moment / volume);
+    let same = near(volume, m.0) && near(area, m.1) && (told.is_some() || apart <= 1e-3);
+    (!same).then(|| format!("{what} {unit:?}: {volume} {area} {apart} for {m:?}"))
+}
+
+/// A rod, a cone, a ball and a ring, cut by a plate and by a corner that lie anyhow.
+#[test]
+fn what_another_kernel_cuts_anyhow_is_read() {
+    let mut occt = ludwig_geometry_occt::open().expect("the independent kernel");
+    let o = &mut *occt;
+    let cases = std::env::var("CASES").ok().and_then(|n| n.parse().ok()).unwrap_or(12);
+    let round =
+        |o: &mut dyn KernelAdapter, side: &Profile| o.revolve(side, &[], [p(0.0, 0.0), p(0.0, 1.0)], None).unwrap();
+    let half = profile(vec![arc(p(0.0, -50.0), p(0.0, 50.0), p(0.0, 0.0), true), line(p(0.0, 50.0), p(0.0, -50.0))]);
+    let bodies = [
+        ("a rod", round(o, &rect((0.0, -60.0), (40.0, 60.0)))),
+        ("a tube", round(o, &rect((30.0, -60.0), (40.0, 60.0)))),
+        ("a cone", round(o, &polygon(&[p(0.0, -50.0), p(45.0, -50.0), p(0.0, 60.0)]))),
+        ("a stump", round(o, &polygon(&[p(0.0, -50.0), p(45.0, -50.0), p(20.0, 60.0), p(0.0, 60.0)]))),
+        ("a ball", round(o, &half)),
+    ];
+    let thick = PositiveDepthMm::from_mm(9.0).unwrap();
+    let plate = o.extrude(&rect((-200.0, -200.0), (200.0, 200.0)), &[], 0.0, thick).unwrap();
+    let corner =
+        o.extrude(&rect((0.0, 0.0), (200.0, 200.0)), &[], 0.0, PositiveDepthMm::from_mm(200.0).unwrap()).unwrap();
+    // The same numbers in every run.
+    let mut seed = 7u64;
+    let mut any = move |lo: f64, hi: f64| {
+        seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        lo + (hi - lo) * ((seed >> 33) as f64 / f64::from(1u32 << 31))
+    };
+    let (mut wrong, mut read) = (vec![], 0);
+    for i in 0..cases {
+        let z = DVec3::new(any(-1.0, 1.0), any(-1.0, 1.0), any(-1.0, 1.0)).normalize();
+        let x = z.cross(DVec3::new(any(-1.0, 1.0), any(-1.0, 1.0), 1.7)).normalize();
+        let at = DVec3::new(any(-20.0, 20.0), any(-20.0, 20.0), any(-20.0, 20.0));
+        let place = Placement::from_axes(x, z.cross(x), z, at).unwrap();
+        for (name, tool) in [("plate", plate), ("corner", corner)] {
+            let tool = o.place(tool, &place).unwrap();
+            for (what, body) in bodies {
+                let made = o.cut(body, tool).unwrap();
+                // The independent kernel sums over a ball's faces, here up to 3 parts in 10,000 off; a slice has a formula.
+                let slice = |d: f64| std::f64::consts::PI * (2500.0 * d - d * d * d / 3.0);
+                let (low, whole) = (z.dot(at), 4.0 * std::f64::consts::PI * 2500.0);
+                let circles = [low, low + 9.0].map(|d| std::f64::consts::PI * (2500.0 - d * d));
+                let told = (whole * 50.0 / 3.0 - slice(low + 9.0) + slice(low), whole * 0.91 + circles[0] + circles[1]);
+                let told = (what == "a ball" && name == "plate").then_some(told);
+                let off = if what == "a ball" && name == "corner" { 3e-4 } else { 1e-6 };
+                match misread(o, &format!("{what} less a {name} {i}"), made, LengthUnit::Millimetre, told, off) {
+                    // Refused by name: an edge that is no line, circle or ellipse, a plane too near a cone's side to judge,
+                    // and an ellipse some 100 m long and more, of which the file has too few digits.
+                    Some(e)
+                        if ["B_SPLINE", "HYPERBOLA", "PARABOLA", "too near to tell", "does not join"]
+                            .iter()
+                            .any(|w| e.contains(w)) => {}
+                    Some(e) => wrong.push(e),
+                    None => read += 1,
+                }
+            }
+        }
+    }
+    println!("{read} of {} read", cases * 10);
+    assert!(wrong.is_empty(), "{} wrong, {read} read\n{}", wrong.len(), wrong.join("\n"));
 }

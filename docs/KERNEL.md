@@ -68,7 +68,7 @@ z = 45 mm, the opening from (110, 200) to (1090, 1380) mm. The edit moves the ja
 | `gap` | How two bodies stand: apart by so much, touching, clashing in so much, or not judged | Between two real points of the faces, never of triangles |
 | `measure` | Volume, area, centroid | Closed forms, or a rule closer than rounding |
 | `triangles` | Triangles and lines for the screen | As near as is asked for, the same on both sides of an edge; never kept |
-| `step` | STEP out: each part once, each place an occurrence, faces named; and such a file read back as the same bodies | mm, exact surfaces. A rising face is refused; reading, any kind of line that we do not write is refused by its number |
+| `step` | STEP out: each part once, each place an occurrence, faces named. STEP in: what we write comes back the same, and what others write as our bodies, their seams gone and whole turns in halves | mm out, any unit in; flat faces, cylinders, cones, balls and rings. A rising face, a fitted curve or surface and a part placed by a mapped item are refused, by the line's number |
 
 A rising face is refused by name in joins, in moved faces, by eased edges and in STEP. What each part promises, with its numbers, is in its tests and in the [decisions](decisions/kernel.md). The engine reaches all this through `KernelAdapter`; a kernel that lacks something answers `Unsupported`.
 
@@ -104,7 +104,7 @@ A yes names a part of a building that needs it. What is only usual in such kerne
 |---|---|---|
 | One picked edge as a value of a part, with a name that lasts | A worktop, a step's nose | 6.9 |
 | An edge that is a fitted curve and tells how far off it is | A tapered column or a hopper in a wall, unequal pipes, a round dormer, a ramp that widens on a turn | 6.11 |
-| Reading STEP that others wrote: other units, faces that go right round, edges with one end | A consultant's part, a maker's window | 6.7 |
+| Reading fitted curves and surfaces from STEP | A consultant's part, a maker's window | 6.7 |
 | Free surfaces, with a use | A twisted panel, a shell roof, ground over points | 6.10 |
 
 | Not built | What serves instead |

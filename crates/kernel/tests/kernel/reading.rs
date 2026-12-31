@@ -115,7 +115,7 @@ fn what_is_not_known_is_named_by_its_number() {
         with("PLANE('',", "OFFSET_SURFACE('',"),
         format!("{} is of the kind OFFSET_SURFACE, which is not read yet", number("PLANE('"))
     );
-    assert!(with(".MILLI.", "$").contains("LENGTH_UNIT NAMED_UNIT SI_UNIT, which is not read yet"));
+    assert!(with(".MILLI.", ".PICO.").contains("LENGTH_UNIT NAMED_UNIT SI_UNIT, which is not read yet"));
     assert!(with("EDGE_CURVE('',", "EDGE_CURVE('',#99999,").contains("#99999 should be or have a line of the file"));
     assert_eq!(with("DATA;\n", "DATA;\n#1=;\n"), "line 8 of the text is not as a STEP file has it");
     assert_eq!(with("#2=", "#1="), "#1 is there twice");

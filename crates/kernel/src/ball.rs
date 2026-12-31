@@ -21,7 +21,7 @@ use ludwig_math::vec::{Dir3, Point2, Point3, Vec2, Vec3};
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
 /// A circle that passes a pole nearer than this, mm, is a meridian or is not told.
-const POLE: f64 = 1e-4;
+pub(crate) const POLE: f64 = 1e-4;
 
 /// A meridian passes both poles nearer than this, mm.
 const BESIDE: f64 = 1e-5;

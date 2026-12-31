@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 1085f4512741916c1c0a68c4a439cca4d21d553cf8d9ff44f122a4abb314f190 # shrinks to round = false, high = 0.1, lean = 0.0, about = 0.0, how = Common, at = Transform { r: [Vec3 { x: 1.0, y: 0.0, z: 0.0 }, Vec3 { x: 0.0, y: 1.0, z: 0.0 }, Vec3 { x: 0.0, y: 0.0, z: 1.0 }], t: Vec3 { x: 0.0, y: 0.0, z: 0.0 } }
+cc c5d7382e0a1652692b1b1c15df9760c19742fcc4373c5d73f2141c6a386f009c # shrinks to round = true, high = 0.1, lean = 0.0, about = 0.0, how = Union, at = Transform { r: [Vec3 { x: -0.8566427974016121, y: -0.19493762293517397, z: 0.47766352260176254 }, Vec3 { x: 0.19493762293517397, y: 0.7349231420058179, z: 0.6495285201657278 }, Vec3 { x: -0.47766352260176254, y: 0.6495285201657278, z: -0.59156593940743 }], t: Vec3 { x: 5.482140115473422, y: -0.7041876729828855, z: 1.725499466881262 } }

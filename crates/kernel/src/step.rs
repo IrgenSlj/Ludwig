@@ -5,7 +5,10 @@
 //! frame six times. Faces carry the names they are given.
 
 mod read;
+mod round;
+mod solid;
 mod text;
+mod whole;
 
 pub use read::{Imported, Unread, read_step};
 
