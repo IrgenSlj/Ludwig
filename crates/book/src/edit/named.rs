@@ -6,6 +6,7 @@ use crate::eye::{Eye, EyeDef, EyeId};
 use crate::grid::{Grid, GridDef, GridId};
 use crate::layer::{Layer, LayerDef, LayerId};
 use crate::level::{Level, LevelDef, LevelId};
+use crate::line_type::{LineType, LineTypeDef, LineTypeId};
 use crate::matter::{Matter, MatterDef, MatterId};
 use crate::order::OrderKey;
 use crate::part::{Definition, Part, PartId};
@@ -181,6 +182,27 @@ impl<'a> Writer<'a> {
 
     fn live_level(&self, id: &LevelId) -> Result<&'a Level, EditError> {
         self.book.live_levels().find(|l| l.meta.id == id.0).ok_or_else(|| EditError::NoLevel(id.clone()))
+    }
+
+    pub fn add_line_type(&self, id: &LineTypeId, def: LineTypeDef) -> Changed {
+        free(self.book.line_type(id).is_some(), &id.0)?;
+        def.check(self.book, None)?;
+        let meta = self.first(&id.0, self.book.line_types.last().map(|l| &l.meta))?;
+        Ok(made(State::LineType(LineType { meta, def })))
+    }
+
+    pub fn set_line_type(&self, id: &LineTypeId, def: LineTypeDef) -> Changed {
+        let line_type = self.live_line_type(id)?;
+        def.check(self.book, Some(id))?;
+        Ok(self.rewritten(line_type.clone(), State::LineType, |l| l.def = def))
+    }
+
+    pub fn delete_line_type(&self, id: &LineTypeId) -> Changed {
+        Ok(self.rewritten(self.live_line_type(id)?.clone(), State::LineType, |l| l.meta.deleted = true))
+    }
+
+    fn live_line_type(&self, id: &LineTypeId) -> Result<&'a LineType, EditError> {
+        self.book.live_line_types().find(|l| l.meta.id == id.0).ok_or_else(|| EditError::NoLineType(id.clone()))
     }
 
     pub fn add_grid(&self, id: &GridId, def: GridDef) -> Changed {

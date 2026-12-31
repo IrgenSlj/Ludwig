@@ -24,6 +24,7 @@ fn takes_out(edit: &Edit) -> bool {
         | Edit::DeleteEye { .. }
         | Edit::DeleteMaterial { .. }
         | Edit::DeleteLevel { .. }
+        | Edit::DeleteLineType { .. }
         | Edit::DeleteGrid { .. } => true,
         Edit::AddSheet { .. }
         | Edit::AddView { .. }
@@ -66,6 +67,8 @@ fn takes_out(edit: &Edit) -> bool {
         | Edit::SetMaterial { .. }
         | Edit::AddLevel { .. }
         | Edit::SetLevel { .. }
+        | Edit::AddLineType { .. }
+        | Edit::SetLineType { .. }
         | Edit::AddGrid { .. }
         | Edit::SetGrid { .. }
         | Edit::PrintIn { .. }
@@ -134,6 +137,8 @@ pub(super) fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         Edit::AddMaterial { .. } | Edit::SetMaterial { .. } | Edit::DeleteMaterial { .. } => true,
         // And the levels, which the parts stand on.
         Edit::AddLevel { .. } | Edit::SetLevel { .. } | Edit::DeleteLevel { .. } => true,
+        // And the line types it keeps, which change no line that is drawn.
+        Edit::AddLineType { .. } | Edit::SetLineType { .. } | Edit::DeleteLineType { .. } => true,
         // And the grid, which every plan shows.
         Edit::AddGrid { .. } | Edit::SetGrid { .. } | Edit::DeleteGrid { .. } => true,
         // A drawing goes to another plane with the tracing paper over it.

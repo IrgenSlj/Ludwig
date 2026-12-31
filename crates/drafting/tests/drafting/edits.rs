@@ -21,10 +21,11 @@ enum Hand {
     Views(&'static str),
     Scenes(&'static str),
     Materials(&'static str),
+    LineTypes(&'static str),
     /// Nowhere yet; the row of the plan that brings it.
     Not(&'static str),
 }
-use Hand::{Drawings, Family, Layers, Materials, Not, Run, Scenes, Sheet, Views};
+use Hand::{Drawings, Family, Layers, LineTypes, Materials, Not, Run, Scenes, Sheet, Views};
 
 macro_rules! page {
     ($file:literal) => {
@@ -85,6 +86,9 @@ const WAYS: &[(&str, Hand, &str)] = &[
     ("AddLevel", Not("X14: with the floors that levels name"), "level"),
     ("SetLevel", Not("X14: with the floors that levels name"), "level"),
     ("DeleteLevel", Not("X14: with the floors that levels name"), "level"),
+    ("AddLineType", LineTypes("this.row({ name, dash })"), "line_type"),
+    ("SetLineType", LineTypes("rename: name })"), "line_type"),
+    ("DeleteLineType", LineTypes("remove: true })"), "line_type"),
     ("AddGrid", Not("A3: by hand in the grid's third step"), "grid"),
     ("SetGrid", Not("A3: by hand in the grid's third step"), "grid"),
     ("DeleteGrid", Not("A3: by hand in the grid's third step"), "grid"),
@@ -124,6 +128,7 @@ fn every_kind_of_edit_is_made_by_hand_and_by_a_program() {
             Views(words) => page(page!("viewkey.js"), words),
             Scenes(words) => page(page!("scenes.js"), words),
             Materials(words) => page(page!("materials.js"), words),
+            LineTypes(words) => page(page!("linetype.js"), words),
             Not(plan) => !plan.is_empty(),
         };
         if !made {

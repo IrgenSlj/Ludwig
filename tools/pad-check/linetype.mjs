@@ -55,7 +55,7 @@ try {
   check(/^made 10@\d0 -3 0 -3$/.test(said.dash), `it is what was made: ${said.dash}`);
   check(taps <= 10, `${taps} taps`);
   check(await on(tab, () => !document.querySelector('#line-type').checkVisibility()), 'the window goes');
-  await until(tab, () => document.querySelector('#values [aria-label^="Line"]')?.ariaLabel, (l) => /Made by hand/.test(l), 'its key says so');
+  await until(tab, () => document.querySelector('#values [aria-label^="Line"]')?.ariaLabel, (l) => /Line type 1/.test(l), 'the project calls it Line type 1');
 
   // A drag along a piece is its length.
   await tap('#values [aria-label^="Line"]');
@@ -68,6 +68,24 @@ try {
   await wait(100);
   await tap('#line-type .actions .inked');
   await until(tab, pen, (p) => /^made 20@/.test(p.dash), 'forty px are ten line widths');
+
+  // The project keeps them by a name, for whoever opens its file next (2.18, V403).
+  const kept = () => window.pad.pad.chrome().line_types.map((l) => l.name).join();
+  check((await on(tab, kept)) === 'Line type 1,Line type 2', 'other pieces are another line type');
+  check(await on(tab, () => JSON.parse(window.pad.pad.book()).line_types.length === 2), 'the file has both');
+  await tap('#values [aria-label^="Line"]');
+  await tap('#column [data-value="make"]');
+  await tap('#line-type [aria-label="Name"]');
+  await on(tab, () => document.activeElement.select());
+  await tab.type('Fence');
+  await tap('#line-type .actions .inked');
+  await until(tab, kept, (names) => names === 'Line type 1,Fence', 'the same pieces under another name are called that');
+  await tap('#values [aria-label^="Line"]');
+  await until(tab, () => [...document.querySelectorAll('#column .name')].map((n) => n.textContent), (names) => names.includes('Fence'), 'and offered by it');
+  await tap('#column [data-value="make"]');
+  await tap('#line-type [aria-label="Take Fence out of the project"]');
+  await until(tab, kept, (names) => names === 'Line type 1', 'it is taken out by one key');
+  await tap('#line-type .close, #line-type [aria-label="Close"]');
 
   // A hatch of no colour is its outline alone.
   await on(tab, send, { do: 'pick', tool: 'hatch' });

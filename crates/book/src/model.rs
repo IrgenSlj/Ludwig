@@ -16,6 +16,7 @@ use crate::json::names;
 pub use crate::layer::{Layer, LayerId, Layered};
 use crate::level::Level;
 use crate::light::Light;
+use crate::line_type::LineType;
 pub use crate::list::List;
 use crate::matter::Matter;
 pub use crate::note::{BASELINE, CAPITAL, NOTE_LINE, Note, Sticky};
@@ -746,6 +747,8 @@ pub struct Book {
     /// The views of its solids that are kept.
     pub eyes: Vec<Eye>,
     pub levels: Vec<Level>,
+    /// The line types it keeps, sorted by order.
+    pub line_types: Vec<LineType>,
     /// The grid of its building; one is live.
     pub grids: Vec<Grid>,
 }
@@ -764,6 +767,7 @@ impl Book {
             prints,
             eyes: Vec::new(),
             levels: Vec::new(),
+            line_types: Vec::new(),
             grids: Vec::new(),
         }
     }
@@ -842,6 +846,9 @@ impl Book {
             (&a.meta.order, &a.meta.id).cmp(&(&b.meta.order, &b.meta.id))
         });
         ludwig_math::sorted::sort_by(&mut self.levels, |a, b| {
+            (&a.meta.order, &a.meta.id).cmp(&(&b.meta.order, &b.meta.id))
+        });
+        ludwig_math::sorted::sort_by(&mut self.line_types, |a, b| {
             (&a.meta.order, &a.meta.id).cmp(&(&b.meta.order, &b.meta.id))
         });
         ludwig_math::sorted::sort_by(&mut self.grids, |a, b| {

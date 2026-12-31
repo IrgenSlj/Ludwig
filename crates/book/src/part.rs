@@ -361,6 +361,7 @@ impl Book {
             prints: Vec::new(),
             eyes: self.live_eyes().cloned().collect(),
             levels: self.levels.clone(),
+            line_types: Vec::new(),
             grids: self.grids.clone(),
         }
     }

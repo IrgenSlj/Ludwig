@@ -41,6 +41,7 @@ mod lay_out;
 mod layers;
 mod length;
 mod levels;
+mod line_types;
 mod loft;
 mod look;
 pub mod mark;
@@ -114,7 +115,7 @@ impl Command {
 }
 
 /// Every command, in the order they are offered. Only the lists made from it are kept in a module.
-static COMMANDS: [Command; 93] = [
+static COMMANDS: [Command; 94] = [
     tool::LINE_COMMAND,
     tool::POLYLINE_COMMAND,
     construction_line::COMMAND,
@@ -198,6 +199,7 @@ static COMMANDS: [Command; 93] = [
     finish::RIM_COMMAND,
     delete_solid::COMMAND,
     levels::COMMAND,
+    line_types::COMMAND,
     materials::COMMAND,
     grid::COMMAND,
     describe::COMMAND,

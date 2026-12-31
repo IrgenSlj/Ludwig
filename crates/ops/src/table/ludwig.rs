@@ -385,6 +385,11 @@ pub static LEVEL: C = C::new("level", "Level", F::Building, T::Make, L::Instant)
     .alias("LV")
     .needs(Needs::WRITE)
     .words("storey floor height datum ground");
+/// A line type of one's own, kept by a name (V403). By hand it is made in the window of the Line key.
+pub static LINE_TYPE: C = C::new("line_type", "Line type", F::Document, T::Make, L::Instant)
+    .alias("LTY")
+    .needs(Needs::WRITE)
+    .words("linetype dash dashed dotted pattern stroke fence");
 /// What the parts of the project can be made of, each by a name (V291). By hand it opens the window of the materials.
 pub static MATERIAL: C = C::new("material", "Materials", F::Building, T::Make, L::Instant)
     .alias("MAT")
@@ -523,6 +528,7 @@ pub static ROWS: &[&C] = &[
     &GRID,
     &LEVEL,
     &MATERIAL,
+    &LINE_TYPE,
     &LEADER,
     &LEVEL_MARK,
     &AREA,

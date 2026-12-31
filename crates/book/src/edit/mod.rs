@@ -22,6 +22,7 @@ use crate::grid::{Grid, GridDef, GridId};
 use crate::json::{self, ToJson};
 use crate::layer::{Layer, LayerDef, LayerId, Own};
 use crate::level::{Level, LevelDef, LevelId};
+use crate::line_type::{LineType, LineTypeDef, LineTypeId};
 use crate::matter::{Matter, MatterDef, MatterId};
 use crate::model::{
     Anchor, Body, Book, Edge, Fill, GroupId, Hatch, Item, ItemId, Meta, Place, Rect, Sheet, SheetHead, SheetId,
@@ -320,6 +321,19 @@ pub enum Edit {
     DeleteLevel {
         id: LevelId,
     },
+    /// Keep a line type, by a name and of pieces that no other has.
+    AddLineType {
+        id: LineTypeId,
+        def: LineTypeDef,
+    },
+    /// The lines that are drawn with it stay as they are.
+    SetLineType {
+        id: LineTypeId,
+        def: LineTypeDef,
+    },
+    DeleteLineType {
+        id: LineTypeId,
+    },
     /// Lay a grid of the building, by a name no other has.
     AddGrid {
         id: GridId,
@@ -407,6 +421,7 @@ pub enum EditError {
     NoEye(EyeId),
     NoMaterial(MatterId),
     NoLevel(LevelId),
+    NoLineType(LineTypeId),
     NoGrid(GridId),
     /// The sheet or the layer is locked: its items do not change.
     Locked(String),
@@ -429,6 +444,7 @@ impl std::fmt::Display for EditError {
             EditError::NoEye(e) => write!(f, "no kept view `{}`", e.0),
             EditError::NoMaterial(m) => write!(f, "no material `{}`", m.0),
             EditError::NoLevel(l) => write!(f, "no level `{}`", l.0),
+            EditError::NoLineType(l) => write!(f, "no line type `{}`", l.0),
             EditError::NoGrid(g) => write!(f, "no grid `{}`", g.0),
             EditError::Locked(name) => write!(f, "{name} is locked"),
             EditError::Exists(id) => write!(f, "id `{id}` is taken"),
@@ -459,6 +475,7 @@ enum State {
     Type(PartType),
     Matter(Matter),
     Level(Level),
+    LineType(LineType),
     Grid(Grid),
 }
 
@@ -474,6 +491,7 @@ impl State {
             State::Type(t) => &t.meta,
             State::Matter(m) => &m.meta,
             State::Level(l) => &l.meta,
+            State::LineType(l) => &l.meta,
             State::Grid(g) => &g.meta,
         }
     }
@@ -488,6 +506,7 @@ impl State {
             State::Type(t) => &mut t.meta,
             State::Matter(m) => &mut m.meta,
             State::Level(l) => &mut l.meta,
+            State::LineType(l) => &mut l.meta,
             State::Grid(g) => &mut g.meta,
         }
     }
@@ -551,6 +570,7 @@ fn find(book: &Book, index: &mut Index, like: &State) -> Option<State> {
         State::Type(t) => book.part_type(&t.id()).cloned().map(State::Type),
         State::Matter(m) => book.matter(&m.id()).cloned().map(State::Matter),
         State::Level(l) => book.level(&l.id()).map(|l| State::Level(l.clone())),
+        State::LineType(l) => book.line_type(&l.id()).map(|l| State::LineType(l.clone())),
         State::Grid(g) => book.grid(&g.id()).map(|g| State::Grid(g.clone())),
     }
 }
@@ -622,6 +642,10 @@ fn put(book: &mut Book, index: &mut Index, state: State) {
             Some(l) => *l = level,
             None => book.levels.push(level),
         },
+        State::LineType(new) => match book.line_types.iter_mut().find(|l| l.meta.id == new.meta.id) {
+            Some(l) => *l = new,
+            None => book.line_types.push(new),
+        },
         State::Grid(grid) => match book.grids.iter_mut().find(|g| g.meta.id == grid.meta.id) {
             Some(g) => *g = grid,
             None => book.grids.push(grid),
@@ -646,6 +670,7 @@ fn remove(book: &mut Book, state: &State) {
         State::Type(old) => book.part_types.retain(|t| t.meta.id != old.meta.id),
         State::Matter(matter) => book.materials.retain(|m| m.meta.id != matter.meta.id),
         State::Level(level) => book.levels.retain(|l| l.meta.id != level.meta.id),
+        State::LineType(old) => book.line_types.retain(|l| l.meta.id != old.meta.id),
         State::Grid(grid) => book.grids.retain(|g| g.meta.id != grid.meta.id),
     }
 }
@@ -835,6 +860,7 @@ pub fn merge(local: &mut Book, remote: &Book) -> usize {
     taken += join(&mut local.part_types, &remote.part_types, |t| &t.meta);
     taken += join(&mut local.materials, &remote.materials, |m| &m.meta);
     taken += join(&mut local.levels, &remote.levels, |l| &l.meta);
+    taken += join(&mut local.line_types, &remote.line_types, |l| &l.meta);
     taken += join(&mut local.grids, &remote.grids, |g| &g.meta);
     local.sort();
     taken

@@ -1,13 +1,12 @@
 // Line types made by hand (V282): a small window with a strip of a few pieces. A tap makes one a line, a dot or a gap, a drag along
 // it sets its length, and a slider how strong it is. The pad reads what is made (`made 10 -3 0 -3 6@40 -3`, in line widths)
-// and says whether it is a line type; the browser keeps the last few that were used.
+// and says whether it is a line type; the project keeps it by its name (2.18).
 
 import { h } from './dom.js';
-import { Popup, actions, note, slider } from './popup.js';
+import { icon } from './icons.js';
+import { Popup, actions, note, slider, typed } from './popup.js';
 
-const KEPT = 'ludwig.lines/1';
-/** The most that are kept, and the most pieces one has (`dash::MOST`). */
-const MANY = 6;
+/** The most pieces one has (`dash::MOST`). */
 const PIECES = 8;
 /** A line width in the strip, px; the least a piece is there, and how far a finger goes before it drags. */
 const UNIT = 4;
@@ -17,32 +16,27 @@ const NAMES = { line: 'Line', dot: 'Dot', gap: 'Gap' };
 const NEXT = { line: 'dot', dot: 'gap', gap: 'line' };
 const START = 'made 10 -3 4 -3';
 
-let list = [];
-try {
-  list = JSON.parse(localStorage.getItem(KEPT)) ?? [];
-} catch {
-  // Storage is blocked, or holds something else.
+export const BY_HAND = 'Made by hand';
+
+/** Whether it has pieces or lengths of its own; one of the usual kinds is a word. */
+export const isMade = (dash) => dash?.includes(' ') ?? false;
+
+/** The project's own as `[dash, name]`, and `now` with them where that is made by hand and not kept. */
+export function made(kept = [], now) {
+  const own = kept.map((k) => [k.dash, k.name]);
+  return isMade(now) && !kept.some((k) => k.dash === now) ? [...own, [now, BY_HAND]] : own;
 }
 
-export const isMade = (dash) => dash?.startsWith('made ') ?? false;
-
-/** Those that were made here, the last used first, and `now` with them. */
-export const made = (now) => [...new Set([...(isMade(now) ? [now] : []), ...list])];
-
-function keep(dash) {
-  list = [dash, ...list.filter((d) => d !== dash)].slice(0, MANY);
-  try {
-    localStorage.setItem(KEPT, JSON.stringify(list));
-  } catch {
-    // This session still has them.
-  }
+/** The pieces of what the pad says: `{ kind, long, strong }`, long in line widths. One of a usual kind is told by its lengths. */
+function read(dash) {
+  const [kind, ...words] = dash.split(' ');
+  const [a, b] = words;
+  const pieces = { dashed: [a, `-${b}`], dotted: ['0', `-${a}`], dash_dot: [a, `-${b}`, '0', `-${b}`] }[kind] ?? words;
+  return pieces.map((word) => {
+    const [long, strong = 100] = word.split('@').map(Number);
+    return { kind: long < 0 ? 'gap' : long ? 'line' : 'dot', long: Math.abs(long) || 3, strong };
+  });
 }
-
-/** The pieces of what the pad says: `{ kind, long, strong }`, long in line widths. */
-const read = (dash) => dash.split(' ').slice(1).map((word) => {
-  const [long, strong = 100] = word.split('@').map(Number);
-  return { kind: long < 0 ? 'gap' : long ? 'line' : 'dot', long: Math.abs(long) || 3, strong };
-});
 
 /** What the pad reads. It begins with a line or a dot, so gaps at the front go to the end. */
 function said(pieces) {
@@ -51,8 +45,8 @@ function said(pieces) {
   return `made ${[...pieces.slice(first), ...pieces.slice(0, first)].map(word).join(' ')}`;
 }
 
-/** What a dash is called: one made by hand by all its pieces, another without lengths of its own. */
-export const called = (dash) => (isMade(dash) ? dash : dash?.split(' ')[0]);
+/** What a dash is called: one made by hand or kept by all of it, another without lengths of its own. */
+export const called = (dash, kept = []) => (dash?.startsWith('made ') || kept.some((k) => k.dash === dash) ? dash : dash?.split(' ')[0]);
 
 const stroke = (x, to, y, w, strong) => `<path d="M${x.toFixed(1)} ${y}H${to.toFixed(1)}" stroke-width="${w}" opacity="${strong / 100}"/>`;
 
@@ -79,12 +73,42 @@ class LineType {
     this.at = 0;
   }
 
-  /** Opens beside `anchor` with `dash`, or a plain one where that is not made by hand. `use(dash)` gets what is made. */
-  open(anchor, dash, use) {
+  /** Opens beside `anchor` with `dash`, or a plain one where that is not made by hand. `of` has the pad's `state` and its `send`;
+   * `use(dash)` gets what is made. */
+  open(anchor, dash, of, use) {
     this.pieces = read(isMade(dash) ? dash : START);
     this.at = 0;
+    this.of = of;
     this.use = use;
+    this.name = null; // what the person called it
     this.popup.show(anchor, () => 'Line type', () => this.rows(), [anchor]);
+  }
+
+  /** What the project keeps, and the one of it that has these pieces. */
+  kept() {
+    const all = this.of.state.line_types ?? [];
+    return { all, same: all.find((k) => said(read(k.dash)) === said(this.pieces)) };
+  }
+
+  /** What it is called: as the person says, else as the project calls these pieces, else by the next free number. */
+  called({ all, same } = this.kept()) {
+    let n = 1;
+    while (all.some((k) => k.name.toLowerCase() === `line type ${n}`)) n++;
+    return this.name || same?.name || `Line type ${n}`;
+  }
+
+  row(args) {
+    return this.of.send({ do: 'row', id: 'line_type', sheet: this.of.state.sheet, args }) !== false;
+  }
+
+  /** Its name, and the key that takes it out of the project. */
+  title() {
+    const { all, same } = this.kept();
+    const box = h('label', { class: 'field' }, '<span>Name</span>');
+    box.append(typed({ value: this.called({ all, same }), label: 'Name' }, (name) => (this.name = name)));
+    const says = `Take ${same?.name} out of the project`;
+    if (same) box.append(h('button', { class: 'ib', title: says, 'aria-label': says, onclick: () => this.row({ name: same.name, remove: true }) && this.popup.fill() }, icon('remove', 14)));
+    return box;
   }
 
   rows() {
@@ -96,6 +120,7 @@ class LineType {
     strip.append(...pieces.map((p, i) => this.piece(p, i, sample)));
     const alone = pieces.length < 2;
     return [
+      this.title(),
       sample,
       strip,
       now.kind === 'dot' ? null : slider(`Length ${now.long}`, { min: 1.5, max: 30, step: 0.5, value: now.long }, (long) => change({ long })),
@@ -162,8 +187,10 @@ class LineType {
 
   done() {
     const dash = said(this.pieces);
+    const { all, same } = this.kept();
+    const name = this.called({ all, same });
+    if (!same ? !this.row({ name, dash }) : name !== same.name && !this.row({ name: same.name, rename: name })) return;
     if (this.use(dash) === false) return;
-    keep(dash);
     this.popup.close();
   }
 }

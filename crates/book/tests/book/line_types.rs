@@ -6,10 +6,11 @@ use crate::dxf::{all, path, records, sid, whole};
 use ludwig_book::cache::Derived;
 use ludwig_book::dash::Layer;
 use ludwig_book::dxf::{dxf, read::read};
-use ludwig_book::edit::{Edit, History, Stamp, commit};
+use ludwig_book::edit::{Edit, History, Stamp, commit, merge};
 use ludwig_book::frame::Frame;
 use ludwig_book::hit::Shape;
 use ludwig_book::layer::{LayerDef, LayerId, Own};
+use ludwig_book::line_type::{LineTypeDef, LineTypeId};
 use ludwig_book::model::{Anchor, Body, Book, ItemId, Line, Path, SheetKind};
 use ludwig_book::outline::Node;
 use ludwig_book::paint::{self, Geom, Part};
@@ -212,4 +213,33 @@ fn a_layer_gives_its_line_type_and_a_line_of_corners_has_it_too() {
     // In 3D its pieces are laid longer, all of them in one line.
     let seen = ludwig_book::figures::pieces(&of);
     assert!(seen.len() > 4 && seen.iter().all(|s| s.ends[0].x < s.ends[1].x));
+}
+
+/// The project keeps them by name (2.18, V403), in its file and through a merge; an older file has none and is written as it was.
+#[test]
+fn a_project_keeps_line_types_by_a_name_and_pieces_of_their_own() {
+    let (mut book, mut history) = (book(vec![]), History::default());
+    let old = json::to_string(&book);
+    assert!(!old.contains("line_types"));
+    let id = |id: &str| LineTypeId(id.into());
+    let add = |at: &str, name: &str, said: &str| Edit::AddLineType {
+        id: id(at),
+        def: LineTypeDef { name: name.into(), dash: Dash::read_said(said).unwrap() },
+    };
+    let mut change = |book: &mut Book, edit| commit(book, &mut history, vec![edit], Stamp { nonce: 7, at_ms: 7 });
+    change(&mut book, add("a", "Fence", SAID)).unwrap();
+    for (name, said) in [("fence ", "made 4 -2"), ("Hedge", SAID), (" ", "made 4 -2"), ("Broken", "dashed")] {
+        assert!(change(&mut book, add("b", name, said)).is_err(), "{name}: {said}");
+    }
+    let file = json::to_string(&book);
+    assert!(file.contains(&format!(r#""name":"Fence","dash":"{SAID}""#)), "{file}");
+    assert_eq!(json::from_str::<Book>(&file).unwrap(), book);
+
+    let mut other: Book = json::from_str(&old).unwrap();
+    assert_eq!(merge(&mut other, &book), 1);
+    assert_eq!(other.live_line_types().map(|l| &*l.def.name).collect::<Vec<_>>(), ["Fence"]);
+
+    change(&mut book, Edit::DeleteLineType { id: id("a") }).unwrap();
+    assert_eq!(book.live_line_types().count(), 0);
+    change(&mut book, add("b", "Fence", SAID)).unwrap();
 }

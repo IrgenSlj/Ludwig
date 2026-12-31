@@ -188,3 +188,33 @@ fn a_person_is_told_of_a_hatch_made_wider_and_of_another_text() {
     let said = call(&mut r, "text", &format!(r#"{{"item":"{label}","text":"Living room"}}"#)).unwrap();
     assert_eq!(said, "text on sheet: gives 1 item another text; no checks.");
 }
+
+#[test]
+fn a_line_type_is_kept_by_its_row_and_offered_and_a_line_keeps_its_own() {
+    let (mut r, [a, ..]) = rig();
+    let kept = |r: &Rig| -> Vec<(String, String)> {
+        r.pad.chrome().line_types.iter().map(|l| (l.name.clone(), l.dash.clone())).collect()
+    };
+    let said = call(&mut r, "line_type", r#"{"name":"Fence","dash":"made 10 -3 6@40 -3"}"#).unwrap();
+    assert!(said.contains("keeps the line type Fence"), "{said}");
+    assert_eq!(kept(&r), [("Fence".into(), "made 10 -3 6@40 -3".into())]);
+    call(&mut r, "restyle", &format!(r#"{{"items":["{a}"],"dash":"made 10 -3 6@40 -3"}}"#)).unwrap();
+    let drawn = pen(&r, &a);
+    call(&mut r, "line_type", r#"{"name":"fence","dash":"made 4 -2","rename":"Hedge"}"#).unwrap();
+    assert_eq!(kept(&r), [("Hedge".into(), "dashed 4 2".into())]);
+    assert_eq!(pen(&r, &a), drawn, "what is drawn stays");
+    let why = call(&mut r, "line_type", r#"{"name":"Fence"}"#).unwrap_err();
+    assert!(why.contains("Hedge (dashed 4 2)"), "{why}");
+    let why = call(&mut r, "line_type", r#"{"name":"Plain","dash":"dashed"}"#).unwrap_err();
+    assert!(why.contains("there already"), "{why}");
+
+    let ask = Request {
+        id: "line_type".into(),
+        args: json::parse(r#"{"name":"Hedge","remove":true}"#).unwrap(),
+        checks: vec![],
+        layer: None,
+    };
+    let p = r.pad.propose(ask).unwrap();
+    assert!(p.deletes(), "a person is asked before it goes");
+    assert!(p.summary("line_type", "sheet").contains("removes a line type"));
+}

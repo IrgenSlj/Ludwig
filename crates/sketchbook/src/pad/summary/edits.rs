@@ -76,6 +76,9 @@ pub(super) fn said(edit: &Edit, made: &[&str]) -> Option<String> {
         Edit::AddLevel { def, .. } => format!("names the level {}", def.name),
         Edit::SetLevel { def, .. } => format!("changes the level {}", def.name),
         Edit::DeleteLevel { .. } => "removes a level".into(),
+        Edit::AddLineType { def, .. } => format!("keeps the line type {}", def.name),
+        Edit::SetLineType { def, .. } => format!("changes the line type {}", def.name),
+        Edit::DeleteLineType { .. } => "removes a line type".into(),
         Edit::AddGrid { def, .. } | Edit::SetGrid { def, .. } => {
             format!("the grid has {} lines across and {} up", def.across.len(), def.up.len())
         }

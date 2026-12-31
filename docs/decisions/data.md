@@ -185,6 +185,15 @@ An ordinary solid can still be drawn and counted without a type.
   said, and no colour is lost: a new one fills it again. It is picked by its line, since what lies inside shows.
 - **Would reverse:** projects that change one line type everywhere at once. Then it is a record with an id, as a layer is.
 
+## The project keeps line types by name, and a line keeps its pieces (2.18, V403, 2026-12-31)
+
+- **Chosen (owner):** a line type of one's own goes into the project's file, not into one browser. A small record beside the levels: a name and
+  its pieces, as a style says them. No two share a name or pieces. `line_types` is left out of a file that has none, so an older file is
+  written back unchanged; an older Ludwig refuses a file that has them, by the name of the field, and loses nothing.
+- **Chosen:** a line holds its pieces itself, not the record's name. A type that is changed or removed changes no drawing; what changes many
+  lines at once is their layer. A copy into another book needs nothing beside it.
+- **Rejected:** a reference from each line. Every painter, file and copy would have to look it up, and a removed type would leave lines without one.
+
 ## A place of a part keeps its number (G2, V156, 2026-12-24)
 
 - **Decision.** A part's places are a list, and each has a number of its own, from 0 in the order they were made. It keeps the number when

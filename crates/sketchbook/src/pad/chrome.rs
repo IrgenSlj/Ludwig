@@ -23,6 +23,7 @@ use ludwig_book::family::{Fit, Told};
 use ludwig_book::ground;
 use ludwig_book::json::{Out, ToJson};
 use ludwig_book::light::Glow;
+use ludwig_book::line_type::LineType;
 use ludwig_book::list;
 use ludwig_book::media;
 use ludwig_book::model::{Anchor, Body, Book, Edge, ItemId, Sheet, SheetKind, Sticky};
@@ -289,6 +290,8 @@ pub struct Chrome {
     pub sheets: Vec<SheetView>,
     /// The project's layers; none in Sketch.
     pub layers: Option<LayersView>,
+    /// The project's own line types, in the order they were kept.
+    pub line_types: Vec<LineTypeView>,
     /// How its pages print; none in Sketch.
     pub prints: Option<PrintsView>,
     /// The copies picked, where their block has named values.
@@ -339,6 +342,25 @@ pub struct Chrome {
     pub fits: Option<FitsView>,
     /// The two keys by a press held on the centre mark, while they are out.
     pub ask: Option<AskView>,
+}
+
+/// A line type of the project: its name, and its pieces as a style takes them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LineTypeView {
+    pub name: String,
+    pub dash: String,
+}
+
+impl LineTypeView {
+    fn of(line_type: &LineType) -> Self {
+        Self { name: line_type.def.name.clone(), dash: line_type.def.dash.said() }
+    }
+}
+
+impl ToJson for LineTypeView {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("name", &self.name).field("dash", &self.dash);
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -488,6 +510,7 @@ impl ToJson for Chrome {
             .field("sheet", &self.sheet)
             .field("sheets", &self.sheets)
             .field_if(self.layers.is_some(), "layers", &self.layers)
+            .field_if(!self.line_types.is_empty(), "line_types", &self.line_types)
             .field_if(self.prints.is_some(), "prints", &self.prints)
             .field_if(self.copies.is_some(), "copies", &self.copies)
             .field("pictures", &self.pictures)
@@ -747,6 +770,7 @@ impl Pad {
             sheet: self.sheet.0.clone(),
             sheets,
             layers: self.layers_view(),
+            line_types: self.book.live_line_types().map(LineTypeView::of).collect(),
             prints: self.prints_view(),
             copies: self.copies_view(),
             pictures: self.book.pictures().into_iter().map(str::to_owned).collect(),

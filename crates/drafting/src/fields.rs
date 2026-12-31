@@ -92,11 +92,11 @@ pub(crate) const NUMBER: Field = (
 );
 pub(crate) const REMOVE: Field = (
     "remove",
-    r#"{"type":"boolean","for":{"title_block":"Take it off this sheet.","sheet":"Delete it.","layer":"Remove it; its items stay as they look.","print_look":"Remove it, once no sheet prints in it.","view":"Remove the kept view.","material":"Remove it, once nothing is of it.","named_value block_type":"Remove it, once no copy uses it.","union subtract intersect":"Have the part made with those others no more.","part_list":"Take the list of that role off the sheet.","level grid":"Remove it."}}"#,
+    r#"{"type":"boolean","for":{"title_block":"Take it off this sheet.","sheet":"Delete it.","layer":"Remove it; its items stay as they look.","print_look":"Remove it, once no sheet prints in it.","view":"Remove the kept view.","material":"Remove it, once nothing is of it.","named_value block_type":"Remove it, once no copy uses it.","union subtract intersect":"Have the part made with those others no more.","part_list":"Take the list of that role off the sheet.","level grid line_type":"Remove it."}}"#,
 );
 pub(crate) const NAME: Field = (
     "name",
-    r#"{"type":"string","minLength":1,"for":{"named_value":"Which named value.","layer print_look":"Another name for it.","view":"Another name for the kept view.","new_figure work_plane new_sheet import_dxf make_block section elevation floor_plan extrude revolve loft roof panel bar stair box cylinder cone sphere ring helix sweep split level describe":"What it is called."}}"#,
+    r#"{"type":"string","minLength":1,"for":{"named_value":"Which named value.","layer print_look":"Another name for it.","view":"Another name for the kept view.","new_figure work_plane new_sheet import_dxf make_block section elevation floor_plan extrude revolve loft roof panel bar stair box cylinder cone sphere ring helix sweep split level describe line_type":"What it is called."}}"#,
 );
 pub(crate) const ORIGINS: Field = (
     "origins",

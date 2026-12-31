@@ -65,6 +65,7 @@ pub mod legend;
 pub mod length;
 pub mod level;
 pub mod light;
+pub mod line_type;
 pub mod list;
 pub mod loft;
 pub mod matter;

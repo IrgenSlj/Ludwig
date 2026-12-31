@@ -107,7 +107,7 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
 
 **A line's dashes** have lengths of their own in mm on paper, tied to each other or not (V240). A call says them in line widths, `dashed 10 5`.
 
-**A line type of one's own** (V282): the + of the Line key opens a strip of up to eight pieces. A tap makes one a line, a dot or a gap, a drag along it sets its length, a slider how strong it is. The key and a layer's settings keep the last six. A call says the pieces in line widths, a gap below zero, a dot 0, and a strength in percent: `made 10 -3 0 -3 6@40 -3`. A drawing file has each strength as a line of its own, the faint ones in a paler colour.
+**A line type of one's own** (V282): the + of the Line key opens a strip of up to eight pieces. A tap makes one a line, a dot or a gap, a drag along it sets its length, a slider how strong it is. The project keeps it under a name (`line_type`, V403), and the key and a layer's settings offer all that it has; other pieces under a name that is there change that one. A line stays as it was drawn. A call says the pieces in line widths, a gap below zero, a dot 0, and a strength in percent: `made 10 -3 0 -3 6@40 -3`. A drawing file has each strength as a line of its own, the faint ones in a paler colour.
 
 **No colour** (V281) is the first choice of a hatch's colour key: its outline alone stays, and what lies under it shows and is picked. A hatch always has a fill or an outline. A call says `"colour":"none"`.
 

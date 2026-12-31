@@ -9,7 +9,7 @@ import { all, more, nameOf, step } from './colours.js';
 import { h, esc } from './dom.js';
 import { keyIcon } from './icons.js';
 import { key, bind } from './keys.js';
-import { called, face, isMade, lineType, made } from './linetype.js';
+import { BY_HAND, called, face, isMade, lineType, made } from './linetype.js';
 import { Wheel, isWheel, mm } from './wheel.js';
 
 export const CHOICES = {
@@ -85,7 +85,6 @@ const FIELD = {
 const OWN = 'The instrument’s own colour';
 const NONE = 'No outline';
 const BARE = 'No colour: what lies under it shows';
-export const BY_HAND = 'Made by hand';
 const SWAP = 'Swap fill and outline (X)';
 
 /** What an outline says before its colour where the hatch in it has none. */
@@ -94,7 +93,7 @@ const alone = (s) => s.controls.includes('outline') && (s.style.pen.outline?.sta
 
 function current(c, s) {
   if (c === 'size') return s.style.pen.size;
-  if (c === 'dash') return called(s.style.pen.dash);
+  if (c === 'dash') return called(s.style.pen.dash, s.line_types);
   if (c === 'pattern' || c === 'material' || c === 'radius' || c === 'craft' || c === 'glow') return s.style[c];
   if (c === 'colour') return alone(s) ? 'none' : s.style.pen.colour || 'medium';
   if (c === 'opacity') return String(s.style.pen.opacity ?? 1);
@@ -104,7 +103,7 @@ function current(c, s) {
 
 function named(c, v, s) {
   if (isWheel(c, s)) return `${mm(s)} mm`;
-  if (c === 'dash' && isMade(v)) return BY_HAND;
+  if (c === 'dash' && isMade(v)) return s.line_types?.find((k) => k.dash === v)?.name ?? BY_HAND;
   if (CHOICES[c]) return CHOICES[c].find(([id]) => id === v)?.[1] ?? v;
   if (v === 'none') return c === 'colour' ? BARE : NONE;
   if (c === 'colour' || c === 'outline') return v === 'medium' ? OWN : nameOf(v, s.palette);
@@ -264,7 +263,7 @@ export class Values {
       ]);
     } else if (CHOICES[c]) {
       const ink = c === 'opacity' ? { style: `--c:${s.ink}` } : {};
-      const own = c === 'dash' ? made(v).map((d) => [d, BY_HAND]) : [];
+      const own = c === 'dash' ? made(s.line_types, v) : [];
       items = [...CHOICES[c], ...own].map(([id, name]) => opt(id, name, iconOf(c, id) + label(name), ink));
       if (c === 'dash') items.push(this.make(v, label));
     }
@@ -284,7 +283,7 @@ export class Values {
       class: 'key s any', title: says, 'aria-label': says, 'data-value': 'make',
       onclick: () => {
         this.column.close();
-        lineType().open(this.keys.get('dash'), v, (dash) => this.send({ do: 'style', dash }));
+        lineType().open(this.keys.get('dash'), v, this, (dash) => this.send({ do: 'style', dash }));
       },
     }, `<b>+</b>${label(says)}`);
   }
