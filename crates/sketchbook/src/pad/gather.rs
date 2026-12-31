@@ -11,6 +11,7 @@ use crate::tool::talk::Talk;
 use crate::tool::{Act, Select, Shift, Tool, under};
 use ludwig_book::Point2;
 use ludwig_book::extent;
+use ludwig_book::flight;
 use ludwig_book::grid::{Grid, shown};
 use ludwig_book::group;
 use ludwig_book::hit::innermost;
@@ -155,12 +156,14 @@ impl Pad {
             return self.picked.pop().is_some();
         }
         let held = self.tool.solids().filter(|_| self.gathering).unwrap_or_default();
-        let several = held.len() > 1;
-        let Some((part, place)) = held.into_iter().next_back() else { return false };
+        let Some((part, place)) = held.last().cloned() else { return false };
+        let last = self.stair(&Solid { part, place: place.map(|p| p.0) });
+        let there = |s: &Solid| held.iter().any(|(part, place)| *part == s.part && place.map(|p| p.0) == s.place);
+        let last: Vec<Solid> = last.into_iter().filter(there).collect();
         self.picked.clear();
-        if several {
+        if held.len() > last.len() {
             // Once more on a solid that is held lets it go.
-            self.act(&Act::Part(part, place));
+            last.into_iter().for_each(|s| self.act(&Act::Part(s.part, s.place.map(PlaceId))));
         } else {
             // With none it asks as it did at first.
             self.swap(self.entry, Box::new(Select::for_command()), Vec::new());
@@ -172,6 +175,15 @@ impl Pad {
     /// Whether nothing is in hand for the solids: a tool of the drawing waits for it to be back in sight.
     fn idle(&self) -> bool {
         self.life.current() == REST || !self.works()
+    }
+
+    /// Whether the solids are in sight with no command in hand for them.
+    pub(super) fn solids_rest(&self) -> bool {
+        !self.profile().on_drawing() && self.idle()
+    }
+
+    pub(super) fn has_solids(&self) -> bool {
+        !self.picked.is_empty()
     }
 
     /// Whether a window over the solids picks now.
@@ -189,21 +201,58 @@ impl Pad {
     }
 
     /// A click on a solid, or on none. In hand of a command it goes to that; at rest it is picked in place of the others, or
-    /// with `more` beside them, and once more lets it go.
+    /// with `more` beside them, and once more lets it go. A step takes its whole stair, and one more click at rest the step alone.
     pub(super) fn pick_solid(&mut self, solid: Option<Solid>, by: By) {
         self.pointed(by);
         let more = (by.more || self.layer_waits()) && self.idle();
-        let known = solid.as_ref().and_then(|s| self.picked.iter().position(|p| p == s));
+        self.changed.chrome = true;
+        let Some(solid) = solid else {
+            if !more {
+                self.picked.clear();
+            }
+            return;
+        };
+        let mut all = self.stair(&solid);
+        let known = all.iter().all(|s| self.picked.contains(s));
         if !more {
+            if known && self.idle() && all.len() == self.picked.len() {
+                all = vec![solid.clone()];
+            }
             self.picked.clear();
         }
-        self.changed.chrome = true;
-        let Some(solid) = solid else { return };
-        match known.filter(|_| more) {
-            Some(at) => drop(self.picked.remove(at)),
-            None => self.picked.push(solid.clone()),
+        self.picked.retain(|s| !all.contains(s));
+        if !(more && known) {
+            self.picked.extend(all.iter().cloned());
         }
-        self.act(&Act::Part(solid.part, solid.place.map(PlaceId)));
+        if all.len() == 1 {
+            return self.act(&Act::Part(solid.part, solid.place.map(PlaceId)));
+        }
+        self.takes_stair(all);
+    }
+
+    /// The solids that one click takes with this one: all of its stair.
+    fn stair(&self, solid: &Solid) -> Vec<Solid> {
+        let Some(place) = solid.place.map(PlaceId) else { return vec![solid.clone()] };
+        let whole = flight::whole(&self.book, &solid.part, place);
+        whole.into_iter().map(|(part, place)| Solid { part, place: Some(place.0) }).collect()
+    }
+
+    /// A stair goes to the command in hand: one that collects solids takes it beside the others or lets it go, any other has it
+    /// at once.
+    fn takes_stair(&mut self, all: Vec<Solid>) {
+        if !self.gathering && !self.holds_solids() {
+            let parts = all.into_iter().map(|s| (s.part, s.place.map(PlaceId))).collect();
+            return self.act(&Act::Parts(parts));
+        }
+        let held = if self.holds_solids() { self.lit() } else { Vec::new() };
+        if !held.is_empty() && all.iter().all(|s| held.contains(s)) {
+            // The one that is left is not let go.
+            if held.len() > all.len() {
+                all.into_iter().for_each(|s| self.act(&Act::Part(s.part, s.place.map(PlaceId))));
+            }
+            return;
+        }
+        self.hold_more(all);
     }
 
     /// The solids in a window: a command that asks for its solids holds them too, and at rest they are picked.

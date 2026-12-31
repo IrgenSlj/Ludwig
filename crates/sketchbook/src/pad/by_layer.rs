@@ -11,7 +11,7 @@ use ludwig_book::group;
 use ludwig_book::layer::{Layer, LayerDef, LayerId, Own};
 use ludwig_book::model::{Body, ItemId, SheetId};
 use ludwig_book::places::PlaceId;
-use ludwig_ops::modes::Mode;
+use ludwig_ops::modes::{Mode, ON_SOLIDS};
 use ludwig_ops::table::{ludwig as l, shared as s};
 use ludwig_ops::{CommandSpec, Family, Input, REST};
 
@@ -156,6 +156,22 @@ impl Pad {
         self.by_layer(Way::Erase);
     }
 
+    /// Delete in 3D, where solids are picked and lines are not in sight. With none picked a word asks which; the key does nothing.
+    pub(super) fn erase_solids(&mut self, key: &str) -> Result<(), PadError> {
+        let some = self.has_solids();
+        let own = self.catalogue.find_in(self.mode, ON_SOLIDS.delete.id);
+        let Some(own) = own.filter(|_| some || key.len() <= 1) else { return Ok(()) };
+        self.start(own);
+        if some { self.rests() } else { Ok(()) }
+    }
+
+    /// The command in hand goes down, and nothing is.
+    fn rests(&mut self) -> Result<(), PadError> {
+        self.put_down();
+        let steps = self.life.step(Input::Esc { busy: false });
+        self.carry(steps, None, "")
+    }
+
     fn by_layer(&mut self, way: Way) {
         if self.mode == Mode::Sketch {
             return self.refuse("a sketch has no layers".into());
@@ -167,9 +183,7 @@ impl Pad {
         self.layer_ends();
         if self.profile().on_drawing() && self.life.current() != REST {
             // The tool in hand keeps what it has in progress, and goes down.
-            self.put_down();
-            let steps = self.life.step(Input::Esc { busy: false });
-            let _ = self.carry(steps, None, "");
+            let _ = self.rests();
         }
         match (picked.len(), way) {
             (0, _) => self.layer_asks(way, None),

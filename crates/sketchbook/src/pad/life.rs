@@ -167,6 +167,9 @@ impl Pad {
         let for_home = self.home_waits();
         let id = if self.zoom_ends() && id == s::ZOOM.id { s::ZOOM_SELECTION.id } else { id };
         let row = self.catalogue.of(self.mode).find(|e| e.cmd.id == id);
+        if id == s::DELETE.id && self.solids_rest() {
+            return self.erase_solids(key);
+        }
         // The chord says whether it asks for its things.
         if self.erases(id) {
             let steps = self.life.step(Input::Start(&s::DELETE));

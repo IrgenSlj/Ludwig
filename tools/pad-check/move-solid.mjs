@@ -106,6 +106,16 @@ try {
   await tab.click(...(await on(tab, place, 0, 600)));
   const moved = await until(tab, stands, (t) => !/^0,0 800,0 /.test(t), 'move solid: the one picked moves');
   check(/^0,0 (799|80\d),(59\d|60\d) 1600,0$/.test(moved), `move solid: the others stay: ${moved}`);
+
+  // The Delete key takes what is picked at rest (V398).
+  await tab.key('Escape');
+  await tab.key('Escape');
+  await until(tab, () => window.pad.pad.chrome().current, (t) => t === 'select', 'move solid: nothing is in hand');
+  const first = await until(tab, seen, Boolean, 'move solid: the first post is in sight', 0);
+  await tab.click(...first);
+  await until(tab, () => window.pad.pad.chrome().solids?.length, (n) => n === 1, 'move solid: one post is picked');
+  await tab.key('Delete');
+  await until(tab, () => window.pad.solids.rows.map((r) => r.places?.length ?? 0).join(), (t) => t === '2', 'move solid: Delete takes the post that is picked');
 } finally {
   await close();
 }

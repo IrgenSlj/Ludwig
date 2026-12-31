@@ -15,9 +15,10 @@ use crate::tool::add;
 use ludwig_book::about::{About, Role};
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
+use ludwig_book::group;
 use ludwig_book::json::{self, Error, Fields, Value};
 use ludwig_book::level::Level;
-use ludwig_book::model::{Anchor, Book, How};
+use ludwig_book::model::{Anchor, Book, How, ItemId};
 use ludwig_book::paint::{Geom, Part as Drawn};
 use ludwig_math::angle;
 use ludwig_math::tol::EXTENT;
@@ -305,6 +306,12 @@ fn made(
     let mut edits = stands(laid.first, &laid.lie, name)?;
     for (outline, lie, name) in corner {
         edits.extend(stands(outline, &[lie], name)?);
+    }
+    // The flights and what lies between them are one thing.
+    let drawn: Vec<ItemId> =
+        edits.iter().filter_map(|e| if let Edit::Add { id, .. } = e { Some(id.clone()) } else { None }).collect();
+    if let [first, _, ..] = &drawn[..] {
+        edits.extend(drawn.iter().map(|id| group::named(&sheet.id(), id.clone(), &first.0)));
     }
     Ok((edits, told))
 }

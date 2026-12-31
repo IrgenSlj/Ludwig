@@ -75,6 +75,24 @@ fn by_hand_each_pick_deletes_one_in_2d_and_in_3d() {
     gone_and_back(&mut r, &leaf, &post);
 }
 
+/// V398: the key deletes the solid that is picked, as it does a line; with none it does nothing.
+#[test]
+fn the_delete_key_takes_the_solid_that_is_picked_in_3d() {
+    let (mut r, leaf, post) = rig();
+    r.cmd(r#"{"do":"program","program":"ludwig"}"#);
+    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    for key in ["delete", "backspace"] {
+        r.cmd(&format!(r#"{{"do":"run","id":"delete","key":"{key}"}}"#));
+        assert_eq!(r.pad.chrome().current, "select", "{key} with nothing picked");
+        r.cmd(&format!(r#"{{"do":"part","part":"{post}"}}"#));
+        let id = r.pad.chrome().keys.into_iter().find(|k| k.chord == key).map(|k| k.id);
+        assert_eq!(id, Some("delete"), "3D has the key once a solid is picked");
+        r.cmd(&format!(r#"{{"do":"run","id":"delete","key":"{key}"}}"#));
+        gone_and_back(&mut r, &leaf, &post);
+        assert_eq!(r.pad.chrome().current, "select", "{key}");
+    }
+}
+
 /// The round outline of the post.
 fn round(r: &Rig, post: &str) -> String {
     part(r, post).def.outline.0.clone()
