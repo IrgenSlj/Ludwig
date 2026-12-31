@@ -85,10 +85,10 @@ impl Pad {
         entry.cmd.needs.selection && matches!(entry.kind, Kind::Plug(_))
     }
 
-    /// Puts the tool of a command in hand, with the lines that are selected, or in 3D the solid that is picked. With none it asks
-    /// for them first; in 3D lines are none, for they are not in sight. Returns the tool it replaces.
+    /// Puts the tool of a command in hand, with the lines that are selected, or in 3D the solids that are picked. With none it asks
+    /// for them first. Returns the tool it replaces.
     pub(super) fn begin(&mut self, entry: &'static Entry, op: Box<dyn Tool>, handed: Vec<ItemId>) -> Box<dyn Tool> {
-        let of_solids = self.in_space && op.solids().is_some();
+        let of_solids = self.in_space && op.solids().is_some() && (handed.is_empty() || !self.picked.is_empty());
         let handed = if Self::gathers(entry) && !of_solids { self.only_free(handed) } else { handed };
         if !Self::gathers(entry) || !of_solids && !handed.is_empty() {
             let under = self.swap(entry, op, handed);
@@ -306,7 +306,7 @@ impl Pad {
             return false;
         }
         self.changed.chrome = true;
-        if self.tool.aims() {
+        if self.holds_solids() {
             self.gathering = false;
             return true;
         }
@@ -327,7 +327,7 @@ impl Pad {
 
     /// The first solid picked in 3D for the command that waits, where it takes solids: its own tool holds it, and those after it.
     pub(super) fn takes_solid(&mut self, act: &Act) -> bool {
-        if !self.gathering || self.tool.aims() {
+        if !self.gathering || self.holds_solids() {
             return false;
         }
         let Some(tool) = self.entry.make() else { return false };
@@ -335,7 +335,7 @@ impl Pad {
         let out = self.tell(act);
         let takes = !self.tool.selection().is_empty();
         if takes {
-            self.gathering = self.tool.aims();
+            self.gathering = self.holds_solids();
             self.apply(out);
             self.recall();
         } else {
@@ -347,7 +347,7 @@ impl Pad {
 
     /// A solid was picked in place of the lines a command started with: more are asked for, as with none.
     pub(super) fn asks_more(&mut self) {
-        self.gathering |= Self::gathers(self.entry) && self.tool.aims() && !self.tool.busy();
+        self.gathering |= Self::gathers(self.entry) && self.holds_solids() && !self.tool.busy();
     }
 
     /// Whether a click on the drawing selects: with nothing in hand, or for the command that waits for its things.
@@ -387,13 +387,13 @@ impl Pad {
 
     /// What a command says while its own tool holds the solids that are picked for it.
     pub(super) fn gathers_solids(&self) -> Option<Talk> {
-        let held = self.tool.solids().filter(|_| self.gathering && self.tool.aims())?;
+        let held = self.tool.solids().filter(|_| self.gathering && self.holds_solids())?;
         Some(Talk::picked(held.len(), true))
     }
 
     /// The words of a command that asks for its things name P, once there was a command before.
     pub(super) fn offers_previous(&self, mut talk: Talk) -> Talk {
-        if self.gathering && self.in_space && self.tool.selection().is_empty() && !self.tool.aims() {
+        if self.gathering && self.in_space && self.tool.selection().is_empty() && !self.holds_solids() {
             talk.wants = "Pick what to work on, or click beside it for a window · Esc cancels".into();
         }
         if self.gathering && !self.things.items.is_empty() {
@@ -404,7 +404,7 @@ impl Pad {
 
     /// Keeps what the command in hand works on, as its tool goes down.
     pub(super) fn keep_things(&mut self) {
-        if !Self::gathers(self.entry) || self.gathering && !self.tool.aims() {
+        if !Self::gathers(self.entry) || self.gathering && !self.holds_solids() {
             return;
         }
         let things = Things { items: self.tool.selection(), solids: self.tool.solids().unwrap_or_default() };
@@ -460,7 +460,7 @@ impl Pad {
             for (part, place) in solids.into_iter().filter(|s| !held.contains(s)) {
                 self.act(&Act::Part(part, place));
             }
-        } else if !self.tool.aims() && !self.in_space {
+        } else if !self.holds_solids() {
             let mut all = self.tool.selection();
             all.extend(items.into_iter().filter(|id| !all.contains(id)).collect::<Vec<_>>());
             let mut cx = cx!(self, self.entry);

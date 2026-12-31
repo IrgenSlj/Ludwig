@@ -535,11 +535,6 @@ impl Steps for Bar {
         !self.corners.is_empty()
     }
 
-    /// An outline is picked on the drawing.
-    fn aims(&self) -> bool {
-        !self.wants_outline()
-    }
-
     fn status(&self) -> Status {
         Status { choice: Some([self.way, WAYS.len()]), ..Status::default() }
     }

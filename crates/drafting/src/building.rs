@@ -219,9 +219,6 @@ impl Steps for Building {
     fn takes(&mut self, _: &Cx) -> Takes {
         Takes::Place(self.from.map(|(p, _)| p))
     }
-    fn aims(&self) -> bool {
-        true
-    }
     fn begun(&self) -> bool {
         self.from.is_some()
     }

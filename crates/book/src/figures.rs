@@ -113,19 +113,31 @@ fn on<'a>(book: &Book, frame: &Frame, items: impl Iterator<Item = &'a Item>, out
             along(&noded(&body.path, *place, *width), pen().dash, &mut |ends| put(ends, paint::colour(pen())));
             continue;
         }
-        for Part { geom, colour } in &derived.parts {
-            let mut put = |ends| put(ends, *colour);
-            match geom {
-                Geom::Lines { segs, .. } => segs.iter().for_each(|ends| put(*ends)),
-                Geom::Path { path, place, width, dash } => {
-                    along(&noded(path, *place, *width), *dash, &mut put);
-                }
-                Geom::Ink(ring) => round(ring, &mut put),
-                Geom::Rings(rings) | Geom::Stretches { rings, .. } => rings.iter().for_each(|r| round(r, &mut put)),
-                _ => {}
-            }
-        }
+        derived.parts.iter().for_each(|part| pieces_of(part, &mut |ends| put(ends, part.colour)));
     }
+}
+
+/// The straight pieces of a part; none of what has no line.
+fn pieces_of(part: &Part, put: &mut impl FnMut([Point2; 2])) {
+    match &part.geom {
+        Geom::Lines { segs, .. } => segs.iter().for_each(|ends| put(*ends)),
+        Geom::Path { path, place, width, dash } => along(&noded(path, *place, *width), *dash, put),
+        Geom::Ink(ring) => round(ring, put),
+        Geom::Rings(rings) | Geom::Stretches { rings, .. } => rings.iter().for_each(|r| round(r, put)),
+        _ => {}
+    }
+}
+
+/// Parts that a tool shows on a sheet of this frame, as pieces in the model.
+pub fn shown(frame: &Frame, parts: &[Part]) -> Vec<[Point3; 2]> {
+    let mut out = Vec::new();
+    let mut put = |ends: [Point2; 2]| {
+        if let [Some(a), Some(b)] = ends.map(|p| frame.to_world(p)) {
+            out.push([a, b]);
+        }
+    };
+    parts.iter().for_each(|part| pieces_of(part, &mut put));
+    out
 }
 
 fn noded(path: &Path, place: Place, width: f64) -> Vec<Node> {

@@ -149,8 +149,7 @@ impl Pad {
     /// Whether a row runs in the mode by its key. Tab runs in 3D for a tool that works there, as it goes through its ways.
     pub(super) fn runs(&self, row: &CommandSpec) -> bool {
         if row.id == ludwig_ops::table::pad::CYCLE.id && !self.profile().on_drawing() {
-            let (there, row) = (self.profile(), self.entry.cmd);
-            let own = there.group_of(row).is_some() && !there.opens_drawing(row);
+            let own = self.profile().group_of(self.entry.cmd).is_some();
             return self.life.current() != REST && self.works() && (own || self.tool.aims());
         }
         self.own_mode().map_or_else(|| self.profile().runs(row), |o| o.has(row) || modes::modes(row).next().is_none())
@@ -228,10 +227,6 @@ impl Pad {
 
     /// The group of the mode that lists this entry.
     pub(super) fn group_of(&self, e: &'static Entry) -> Option<&'static Group> {
-        // An entry that opens another mode stays at rest behind this one.
-        if self.in_space && self.profile().opens_drawing(e.cmd) {
-            return None;
-        }
         let listed = |g: &&Group| g.rows.iter().any(|r| r.id == e.cmd.id);
         self.groups().filter(listed).find(|g| self.entries_of(g).any(|x| std::ptr::eq(x, e)))
     }

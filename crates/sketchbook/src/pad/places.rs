@@ -13,10 +13,27 @@ use crate::{Point2, Vec2};
 use ludwig_book::measure::{Worked, length, sum};
 use ludwig_math::angle;
 use ludwig_math::tol::{EXTENT, Tol, in_plane};
-use ludwig_ops::REST;
 use ludwig_ops::modes::Mode;
+use ludwig_ops::table::{ludwig as l, shared as s};
+use ludwig_ops::{CommandSpec, REST};
 use ludwig_plane::guide::Guide;
 use ludwig_plane::snap::Kind;
+
+/// The commands of 3D whose places take no height.
+const LOW: [&CommandSpec; 12] = [
+    &l::EXTRUDE,
+    &l::REVOLVE,
+    &l::SWEEP,
+    &l::LOFT,
+    &l::ROOF,
+    &l::SPLIT,
+    &l::PLACE_BLOCK,
+    &l::MAKE_BLOCK,
+    &l::TAKE_APART,
+    &l::RESTORE,
+    &s::GROUP,
+    &s::UNGROUP,
+];
 
 const HALF: &str = "A coordinate has two numbers, such as 0,0.";
 const ANGLE: &str = "An angle alone holds a line from its first place: pick or type that one first.";
@@ -294,8 +311,8 @@ impl Pad {
         if let Some(why) = self.no_place() {
             return why;
         }
-        let (solid, cmd) = (Mode::Solid.profile(), self.current().cmd);
-        if high.is_some() && (!solid.runs(cmd) || solid.opens_drawing(cmd)) {
+        let cmd = self.current().cmd;
+        if high.is_some() && (!Mode::Solid.profile().runs(cmd) || LOW.contains(&cmd)) {
             return format!("{} works flat on the drawing: type two numbers, such as 0,0.", self.current().name);
         }
         let high = match form {

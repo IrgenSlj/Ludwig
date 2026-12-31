@@ -157,7 +157,11 @@ impl Steps for Stretch {
         }
     }
 
-    /// A solid that is picked in 3D is pulled there.
+    /// A solid that is clicked in 3D is pulled there, and beside the solids it is the first corner of a window.
+    fn aims(&self) -> bool {
+        !self.0.is_empty()
+    }
+
     fn solids(&self) -> Option<Vec<(PartId, Option<PlaceId>)>> {
         Some(Vec::new())
     }

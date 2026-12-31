@@ -99,34 +99,6 @@ impl Profile {
         self.alone.is_none()
     }
 
-    /// The key is on the solid rail, but the command needs picks on the drawing.
-    pub fn opens_drawing(&self, row: &C) -> bool {
-        self.takes_part_to_drawing(row)
-            || self.mode == Mode::Solid
-                && [
-                    &l::EXTRUDE,
-                    &l::REVOLVE,
-                    &l::SWEEP,
-                    &l::LOFT,
-                    &l::ROOF,
-                    &l::STAIR,
-                    &s::GROUP,
-                    &s::UNGROUP,
-                    &l::PLACE_BLOCK,
-                    &l::MAKE_BLOCK,
-                    &l::NAMED_VALUE,
-                    &l::TAKE_APART,
-                    &l::RESTORE,
-                ]
-                .iter()
-                .any(|r| r.id == row.id)
-    }
-
-    /// The selected solid goes with the command that needs a cutting line.
-    pub fn takes_part_to_drawing(&self, row: &C) -> bool {
-        self.mode == Mode::Solid && row.id == l::SPLIT.id
-    }
-
     /// Whether a row runs in the mode by its key: one of its groups', or one of no mode's that works here.
     pub fn runs(&self, row: &C) -> bool {
         let free = || match self.alone {

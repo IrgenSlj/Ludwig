@@ -3,11 +3,13 @@
 //! how high over the figure it is. So a tool has one way to take a place, wherever it is pointed at.
 
 use super::Pad;
+use super::lined::Seen;
 use super::lock::Axis;
 use crate::taps::Pointer;
-use crate::tool::{Aim, Event};
+use crate::tool::{Aim, Event, InSpace, Seeks};
 use crate::{Point2, Vec3};
 use ludwig_book::Point3;
+use ludwig_book::figures::{self, Eye, Met};
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{Error, Fields, FromJson, Value};
 use ludwig_book::model::Anchor;
@@ -16,6 +18,7 @@ use ludwig_ops::REST;
 
 const EDGE_ON: &str = "The figure is seen from its edge here: look from higher up, or pick a corner of a solid.";
 const AT_YOU: &str = "The line it is held to points at you here: turn the view, or type how far.";
+const BEHIND: &str = "A solid hides the lines there: point at one that shows.";
 const NO_PLAN: &str = "Open a plan first: a line of the grid is moved on one.";
 const NO_FIGURE: &str = "Open a figure of the building first: what is picked in 3D lies on it.";
 
@@ -46,6 +49,10 @@ pub struct Sighted {
     /// It is on a line of the grid, or its name, which the tool was told ([`crate::tool::Act::Name`]).
     grid: Option<Press>,
     reference: Option<Value>,
+    /// The face that is met there, for a step that looks for a line ([`Seen`]).
+    face: Option<(Point3, Vec3)>,
+    /// The view shows all that is drawn.
+    all: bool,
 }
 
 /// What a hand does to a line of the grid in a 3D view.
@@ -81,6 +88,12 @@ impl FromJson for Sighted {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
         let eye: Point3 = f.req("eye")?;
+        let face: Option<Value> = f.opt("face")?;
+        let face = face.map(|v| {
+            let f = Fields::of(&v)?;
+            let out: Point3 = f.req("out")?;
+            Ok::<_, Error>((f.req("at")?, out.to_vec()))
+        });
         Ok(Self {
             through: f.req("through")?,
             eye: eye.to_vec(),
@@ -91,6 +104,8 @@ impl FromJson for Sighted {
             touch: f.or("touch", false)?,
             grid: f.opt("grid")?,
             reference: f.opt("reference")?,
+            face: face.transpose()?,
+            all: f.or("all", false)?,
         })
     }
 }
@@ -121,6 +136,29 @@ struct Asked<'a> {
 }
 
 impl Sighted {
+    /// A click there of a tool that picks solids, where none lies.
+    pub(super) fn of(seen: &Seen, hand: Pointer) -> Self {
+        let Seen { eye, face, all } = *seen;
+        Self {
+            through: eye.through,
+            eye: eye.way,
+            away: eye.away,
+            mm_per_px: eye.mm_per_px,
+            at: None,
+            take: true,
+            touch: hand == Pointer::Touch,
+            grid: None,
+            reference: None,
+            face,
+            all,
+        }
+    }
+
+    fn seen(&self) -> Seen {
+        let eye = Eye { through: self.through, way: self.eye, away: self.away, mm_per_px: self.mm_per_px };
+        Seen { eye, face: self.face, all: self.all }
+    }
+
     /// A corner of a solid is the place itself.
     fn aim(&self) -> Aim {
         if self.at.is_some() { Aim::exact() } else { Aim::default() }
@@ -232,16 +270,27 @@ impl Pad {
             }
             return;
         }
+        self.points_at(by);
+    }
+
+    /// The step of the tool in hand looks for what it takes there: a line that shows, or else a place of the figure.
+    pub(super) fn points_at(&mut self, by: &Sighted) {
         if !self.status.grid_lines.is_empty() {
             return self.slides(by);
         }
+        let line = self.seeks == Seeks::Line;
+        if line && self.on_a_line(by) {
+            return;
+        }
+        // What is drawn to nothing is not drawn to a corner of a solid either.
+        let by = &if self.seeks == Seeks::Place { by.clone() } else { Sighted { at: None, ..by.clone() } };
         let frame = match self.book.sheet(&self.sheet).map(|s| &s.head.anchor) {
             Some(Anchor::View { frame, .. }) => *frame,
             _ if by.take => return self.refuse(NO_FIGURE.into()),
             _ => return,
         };
         // What is dragged or drawn on goes on at the height of the place before.
-        let high = if self.tool.busy() { self.places.level() } else { 0.0 };
+        let high = if self.tool.busy() && !line { self.places.level() } else { 0.0 };
         let before = self.base().filter(|_| self.tool.busy());
         let rises = self.tool.locks();
         let lock = self.places.axis.filter(|_| rises);
@@ -254,6 +303,13 @@ impl Pad {
             }
             return;
         };
+        if line && !frame.to_world(deep.at).is_some_and(|at| by.seen().shows(at)) {
+            // The lines there lie behind the solid.
+            if by.take {
+                self.refuse(BEHIND.into());
+            }
+            return;
+        }
         self.points(by, Deep { square, ..deep });
         // The figure's own lines draw a place aside only where it lies among them.
         let near = by.at.is_none() && held.is_none() && deep.high == 0.0;
@@ -267,14 +323,57 @@ impl Pad {
             }
             return;
         }
-        if let Some(why) = self.barred_at(deep.at) {
+        self.taps(deep.at, aim);
+    }
+
+    /// A tap on the drawing at this place, which was found in 3D.
+    fn taps(&mut self, at: Point2, aim: impl Fn() -> Aim) {
+        if let Some(why) = self.barred_at(at) {
             return self.refuse(why);
         }
+        let p = self.typed_point(at);
         let begin = Event::Begin { p, count: 1, latched: false };
-        for ev in [begin, Event::End { p, tap: Some(1) }, Event::Settled { count: 1, at: deep.at }] {
+        for ev in [begin, Event::End { p, tap: Some(1) }, Event::Settled { count: 1, at }] {
             let out = self.run(Some(&ev), aim());
             self.apply(out);
         }
+    }
+
+    /// The step asks for a line: the one that shows there, before the solids behind it. One on another drawing brings that in hand,
+    /// but where the tool holds something of this one. Whether there was a line.
+    fn on_a_line(&mut self, by: &Sighted) -> bool {
+        let hand = if by.touch { Pointer::Touch } else { Pointer::Mouse };
+        let seen = by.seen();
+        let met = self.lines_at(&seen, hand);
+        let Some(first) = met.first() else { return false };
+        // Of lines that show in one place it is the one of the drawing in hand.
+        let own = met.iter().find(|m| m.sheet == self.sheet && (self.tool.busy() || m.px <= first.px + 0.5));
+        let Met { sheet, item, on, over, .. } = own.unwrap_or(first).clone();
+        if sheet != self.sheet {
+            if !by.take {
+                let on = self.book.sheet(&sheet);
+                let item = on.and_then(|s| Some((s, s.item(&item)?)));
+                let edges = item.map(|(sheet, item)| figures::edges(&self.book, sheet, item)).unwrap_or_default();
+                self.space = Some(Box::new(InSpace { edges, ..InSpace::default() }));
+                return true;
+            }
+            if self.tool.busy() {
+                let name = self.book.sheet(&self.sheet).map(|s| s.head.name.clone()).unwrap_or_default();
+                self.refuse(format!("That line lies on another drawing: what is picked is on {name}"));
+                return true;
+            }
+            self.turn_to(sheet);
+        }
+        let scale = by.mm_per_px * seen.eye.nearer(over);
+        self.points(by, Deep { at: on, high: 0.0, scale, square: None });
+        if by.take {
+            self.taps(on, Aim::exact);
+        } else {
+            let p = self.typed_point(on);
+            let out = self.run(Some(&Event::Hover { p }), Aim::exact());
+            self.apply(out);
+        }
+        true
     }
 
     /// The reference goes to the active tool. Open its new figure only after a successful edit.

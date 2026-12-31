@@ -3,6 +3,11 @@
 use crate::modes::Mode;
 use crate::spec::{CommandSpec as C, Family as F, Key, Life as L, Needs, Tone as T};
 
+/// Why what is cut, printed, burnt or lit cannot be made in 3D.
+const ON_PAPER: &str = "works on the paper";
+/// Nor what is typed where it stands.
+pub(super) const TYPED: &str = "is typed on the drawing";
+
 /// A Ludwig operator.
 const fn op(id: &'static str, name: &'static str, family: F, tone: T, alias: &'static str) -> C {
     C::new(id, name, family, tone, L::Operator).alias(alias).needs(Needs::WRITE)
@@ -124,21 +129,21 @@ pub static COMBINE: C = op("combine", "Combine", F::Sketch, T::Draw, "CB")
     .keys(&[Key::canvas_shift("j")])
     .words("boolean merge union subtract intersect area shape");
 /// A piece out of a drawer of papers, cut or torn to a closed line.
-pub static CUT_PAPER: C = draw("cut_paper", "Cut paper", "PAP").words("collage card sheet tear");
+pub static CUT_PAPER: C = draw("cut_paper", "Cut paper", "PAP").words("collage card sheet tear").flat(ON_PAPER);
 /// Parts the paper under a line, or cuts a window out of it.
-pub static SCISSORS: C = op("scissors", "Scissors", F::Sketch, T::Draw, "SCI").words("collage snip tear");
+pub static SCISSORS: C = op("scissors", "Scissors", F::Sketch, T::Draw, "SCI").words("collage snip tear").flat(ON_PAPER);
 /// Ink through a screen: a closed shape is the stencil, and the squeegee is pulled across it.
-pub static SCREEN_PRINT: C = draw("screen_print", "Screen print", "SCP").words("silkscreen poster dots tone fill");
+pub static SCREEN_PRINT: C = draw("screen_print", "Screen print", "SCP").words("silkscreen poster dots tone fill").flat(ON_PAPER);
 /// A laser's three jobs on a line, a label or an area: cut, score, engrave.
-pub static LASER: C = draw("laser", "Laser", "LAS").words("cnc engrave score cut model");
+pub static LASER: C = draw("laser", "Laser", "LAS").words("cnc engrave score cut model").flat(ON_PAPER);
 /// A glass tube of light along a line, drawn or there already.
-pub static NEON: C = draw("neon", "Neon", "NEO").words("light lamp glow sign");
+pub static NEON: C = draw("neon", "Neon", "NEO").words("light lamp glow sign").flat(ON_PAPER);
 /// Lamps along a line: a strip, or one by one.
-pub static LEDS: C = draw("leds", "LEDs", "LED").words("light lamp strip glow");
+pub static LEDS: C = draw("leds", "LEDs", "LED").words("light lamp strip glow").flat(ON_PAPER);
 /// A label on a typewriter's type: a cell to each letter, struck unevenly.
 pub static TYPEWRITER: C = C {
     family: F::Note,
-    ..draw("typewriter", "Typewriter", "TYP").words("text note type write label").keys(&[Key::canvas_shift("w")])
+    ..draw("typewriter", "Typewriter", "TYP").words("text note type write label").keys(&[Key::canvas_shift("w")]).flat(TYPED)
 };
 /// Moves straight edges of a path along their normals; the edges beside them follow.
 pub static MOVE_EDGE: C = op("move_edge", "Move edge", F::Sketch, T::Draw, "EDG")
@@ -244,7 +249,7 @@ pub static ASSIST: C = C::new("assist", "Assist", F::Change, T::Look, L::Instant
     .words("drafting aids settings ortho polar snap angle help exact");
 /// Shows a figure, a sheet drawn in model mm, on the page at 1:N.
 pub static PLACE_VIEW: C =
-    op("place_view", "Place view", F::Sheet, T::Draw, "PV").words("viewport layout scale drawing sheet paper");
+    op("place_view", "Place view", F::Sheet, T::Draw, "PV").words("viewport layout scale drawing sheet paper").flat("lies on a page");
 /// Lays the page's views out, or all sections, elevations and floor plans, at the largest scale at which they fit. By hand it
 /// is a key in the sheet's settings.
 pub static LAY_OUT: C = C::new("lay_out", "Lay out views", F::Sheet, T::Make, L::Instant)
@@ -253,7 +258,8 @@ pub static LAY_OUT: C = C::new("lay_out", "Lay out views", F::Sheet, T::Make, L:
     .words("layout arrange viewport sheet print pages");
 /// Lists the parts of a role on the page, with their size, count and properties; the list follows the model.
 pub static PART_LIST: C = op("part_list", "List of parts", F::Sheet, T::Draw, "PT")
-    .words("schedule table quantity door doors window windows list bill");
+    .words("schedule table quantity door doors window windows list bill")
+    .flat("lies on a page");
 /// Cuts the parts along a line of a figure, and shows what lies beyond the cut: a figure of its own, which follows them and a
 /// page can show.
 pub static SECTION: C = op("section", "Section", F::Sheet, T::Draw, "SEC").words("cut slice cross vertical");
@@ -278,7 +284,8 @@ pub static RESTORE: C =
     on_selection("restore", "Restore", "RS").words("heal repair whole rebuild unexplode grid block");
 /// Names a length of the open block, so a copy can have another; what goes along is worked out from the drawing.
 pub static NAMED_VALUE: C = op("named_value", "Named value", F::Change, T::Change, "NV")
-    .words("parameter width variable constraint parametric");
+    .words("parameter width variable constraint parametric")
+    .flat("belongs to a block, which is open on a drawing of its own");
 /// Makes or changes a type of the open block, a named set of its values. By hand it is in the sheet's settings.
 pub static BLOCK_TYPE: C = C::new("block_type", "Block type", F::Change, T::Change, L::Instant)
     .alias("BT")
@@ -321,7 +328,8 @@ pub static TYPES: C = op("types", "Types", F::Building, T::Make, "TY")
     .keys(&[Key::canvas("t").only(IN_3D)])
     .words("wall slab beam column roof finish building concrete");
 pub static STAIR: C = op("stair", "Stair", F::Solid, T::Make, "STA")
-    .words("steps treads flight spiral staircase climb floor up 3d solid");
+    .words("steps treads flight spiral staircase climb floor up 3d solid")
+    .on_a_plan("stands on a floor plan");
 /// Goes up from an outline to another one or a point, or with leaning sides.
 pub static LOFT: C = op("loft", "Loft", F::Solid, T::Make, "LO")
     .words("taper lean pyramid frustum hopper roof blend point batter slope 3d solid");
@@ -379,7 +387,8 @@ pub static FLOORS: C = op("floors", "Floors", F::Building, T::Make, "FL");
 pub static GRID: C = C::new("grid", "Grid", F::Building, T::Make, L::Tool)
     .alias("GR")
     .needs(Needs::WRITE)
-    .words("axis axes column lines raster structure bay");
+    .words("axis axes column lines raster structure bay")
+    .on_a_plan("is laid on a floor plan");
 /// Names a height, on which the parts of a building stand (G2).
 pub static LEVEL: C = C::new("level", "Level", F::Building, T::Make, L::Instant)
     .alias("LV")

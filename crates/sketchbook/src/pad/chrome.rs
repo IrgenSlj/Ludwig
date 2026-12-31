@@ -37,7 +37,7 @@ use ludwig_book::title::{self, Title};
 
 use super::display::Stored;
 use crate::tool::talk::Talk;
-use crate::tool::{Status, Style};
+use crate::tool::{Seeks, Status, Style};
 use ludwig_ops::table::shared as s;
 use ludwig_ops::{CommandSpec, Display, Key, REST};
 
@@ -270,6 +270,8 @@ pub struct Chrome {
     pub in_space: bool,
     /// Whether a click in a 3D view is a place for the command in hand; else it picks a solid.
     pub aims: bool,
+    /// What the next step looks for there.
+    pub seeks: Seeks,
     /// Which geometric reference the next place needs.
     pub reference: Option<u32>,
     /// The command in hand has something begun, as a line its first point or Move what was selected: a touch of 3D leaves it in hand.
@@ -500,6 +502,7 @@ impl ToJson for Chrome {
             .field_if(self.likes.is_some(), "likes", &self.likes)
             .field_if(self.in_space, "in_space", &true)
             .field_if(self.aims, "aims", &true)
+            .field_if(self.seeks != Seeks::Place, "seeks", &if self.seeks == Seeks::Line { "line" } else { "side" })
             .field_if(self.reference.is_some(), "reference", &self.reference)
             .field_if(self.begun, "begun", &true)
             .field_if(self.picks, "picks", &true)
@@ -753,6 +756,7 @@ impl Pad {
             likes: self.look_waits(),
             in_space: self.in_space,
             aims: self.aims(),
+            seeks: if self.works() && self.life.current() != REST { self.seeks } else { Seeks::Place },
             reference: self.tool.plane_pick().filter(|_| self.aims()).map(|pick| pick as u32),
             begun: self.begun(),
             picks: self.picks(),

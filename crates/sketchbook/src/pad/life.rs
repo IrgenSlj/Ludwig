@@ -15,13 +15,12 @@ use crate::gesture::Point;
 use crate::tool::catalogue::{Catalogue, Entry, Kind};
 use crate::tool::{Act, Aim, Event, Outcome, Tool};
 use ludwig_book::Point2;
-use ludwig_book::frame::Frame;
 use ludwig_book::grid::GridId;
 use ludwig_book::model::{Anchor, ItemId, Sheet, SheetKind};
 use ludwig_book::pen::{Change, Opacity, Outline};
 use ludwig_book::placed::{figures, is_figure, stands};
 use ludwig_ops::table::{ludwig as l, pad as p, shared as s};
-use ludwig_ops::{CommandSpec, Family, Input, Life, REST, Step, Steps, modes};
+use ludwig_ops::{CommandSpec, Family, Input, Life, REST, Seen, Step, Steps};
 
 /// What an instant command does on the pad, given the chord that ran it (empty when run by id); `None` where the
 /// client does it.
@@ -145,9 +144,6 @@ impl Pad {
             .find_in(self.mode, name)
             .or_else(|| self.rail().find(|g| g.id == name).and_then(|g| self.last_in(g)))
             .ok_or_else(|| PadError::UnknownTool(name.to_owned()))?;
-        if self.in_space && self.profile().opens_drawing(entry.cmd) {
-            return self.start_on_drawing(entry);
-        }
         if entry.aid().is_none() && std::ptr::eq(entry, self.current()) {
             let steps = self.life.step(Input::Again(entry.cmd));
             if !steps.is_empty() {
@@ -176,9 +172,6 @@ impl Pad {
             return self.carry(steps, None, key);
         }
         if let Some(e) = row {
-            if self.in_space && self.profile().opens_drawing(e.cmd) {
-                return self.start_on_drawing(e);
-            }
             let last = self.group_of(e).and_then(|g| self.last_in(g)).filter(|l| l.cmd == e.cmd);
             self.start(last.or_else(|| self.catalogue.find_in(self.mode, id)).unwrap_or(e));
             return Ok(());
@@ -194,19 +187,6 @@ impl Pad {
             self.home_chosen(id);
         }
         ran
-    }
-
-    /// A solid can be picked before Split. Keep that pick when asking for the cutting line.
-    fn start_on_drawing(&mut self, entry: &'static Entry) -> Result<(), PadError> {
-        let take_part = self.profile().takes_part_to_drawing(entry.cmd);
-        self.in_space = false;
-        self.set_mode(modes::Mode::Design.id())?;
-        self.refuse(format!("{} is drawn in {}", entry.cmd.name, self.program.word(modes::Mode::Design)));
-        self.start(entry);
-        if take_part {
-            self.gives_picked();
-        }
-        Ok(())
     }
 
     /// Starts an entry's command. Another preset of the command in hand keeps what is in progress and takes over.
@@ -229,16 +209,7 @@ impl Pad {
         if let Some(g) = self.group_of(entry) {
             self.last.insert(g.id, entry.id);
         }
-        // What is drawn or made in 3D lies on a figure too.
-        if self.in_space && entry.cmd != REST {
-            self.finds_a_drawing();
-        }
-        // In 2D too for what makes a solid: a page has no figure to make it from (V385).
-        if matches!(entry.cmd.family, Family::Solid | Family::Building)
-            && !self.book.sheet(&self.sheet).is_some_and(is_figure)
-        {
-            self.finds_a_drawing();
-        }
+        self.finds_its_view(entry);
         if entry.cmd != REST {
             self.line.at_once = None;
         }
@@ -262,17 +233,6 @@ impl Pad {
         if tool {
             self.style = entry.preset(self.style);
         }
-        if self.in_space && !self.fits_space() {
-            self.in_space = false;
-        }
-    }
-
-    /// Whether the command in hand can take its things or its places in 3D; else its drawing comes in hand.
-    fn fits_space(&self) -> bool {
-        let solid = modes::Mode::Solid.profile();
-        self.life.current() == REST
-            || self.tool.aims()
-            || solid.runs(self.entry.cmd) && !solid.opens_drawing(self.entry.cmd)
     }
 
     /// `[` or `]`: the size the tool in hand reads (the pen's, the circle eraser's) a ladder stop down or up.
@@ -358,13 +318,41 @@ impl Pad {
         !self.life.is_out(c) && self.run_id(c.id, "").is_ok()
     }
 
-    /// What is made in 3D stands on a drawing: where a page or a sketch is open, the first that lies flat and is free is turned
-    /// to, and with none one is begun.
-    fn finds_a_drawing(&mut self) {
-        if self.book.sheet(&self.sheet).is_some_and(stands) {
-            return;
+    /// A command works in the view in hand (V428): only what cannot be used there is brought to one where it can, and says why
+    /// ([`Seen`]). What is drawn or made in 3D lies on a figure too, and in 2D what makes a solid: a page has none to make it from
+    /// (V385).
+    fn finds_its_view(&mut self, entry: &'static Entry) {
+        let makes = matches!(entry.cmd.family, Family::Solid | Family::Building);
+        let why = match entry.cmd.needs.seen {
+            Seen::Flat(why) if self.in_space => {
+                self.in_space = false;
+                why
+            }
+            Seen::Plan(why) => {
+                if !self.finds_a_drawing(true) {
+                    return;
+                }
+                why
+            }
+            _ => {
+                let bare = !self.book.sheet(&self.sheet).is_some_and(is_figure);
+                if self.in_space && entry.cmd != REST || makes && bare {
+                    self.finds_a_drawing(false);
+                }
+                return;
+            }
+        };
+        let name = self.book.sheet(&self.sheet).map(|s| s.head.name.clone()).unwrap_or_default();
+        self.refuse(format!("{} {why}: {name} is in hand now", entry.cmd.name));
+    }
+
+    /// What is made in the model stands on a drawing, some of it on a floor plan alone: where the sheet in hand is none, the first that
+    /// lies flat and is free is turned to, and with none one is begun. Whether it was turned to.
+    fn finds_a_drawing(&mut self, plan: bool) -> bool {
+        let up = |s: &Sheet| matches!(&s.head.anchor, Anchor::View { frame, .. } if frame.faces() == Some(true));
+        if self.book.sheet(&self.sheet).is_some_and(|s| stands(s) && (!plan || up(s))) {
+            return false;
         }
-        let up = |s: &Sheet| matches!(&s.head.anchor, Anchor::View { frame: Frame::Plane { u, v, .. }, .. } if u.cross(*v).z > 0.999);
         let flat = |s: &&Sheet| up(s) && stands(s) && !s.head.hidden && !s.head.locked;
         let there = figures(&self.book).find(flat).map(Sheet::id);
         self.put_down();
@@ -373,6 +361,7 @@ impl Pad {
             Some(id) => self.turn_to(id),
             None => drop(self.new_figure(String::new())),
         }
+        true
     }
 
     /// Beside 3D an empty page gives way to a drawing in the model's own millimetres, on which an outline becomes a solid (V390); a
@@ -380,7 +369,7 @@ impl Pad {
     pub(super) fn beside_solids(&mut self) {
         let empty = |s: &Sheet| s.head.kind == SheetKind::Paper && s.live().next().is_none();
         if self.book.sheet(&self.sheet).is_some_and(empty) {
-            self.finds_a_drawing();
+            self.finds_a_drawing(false);
         }
     }
 

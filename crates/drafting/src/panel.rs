@@ -213,10 +213,6 @@ impl Steps for Panel {
         !self.corners.is_empty()
     }
 
-    fn aims(&self) -> bool {
-        true
-    }
-
     fn talk(&self, at: &Where) -> Talk {
         let wants = match self.corners.len() {
             _ if !on_figure(at) => NO_FIGURE,

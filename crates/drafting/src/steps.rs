@@ -19,7 +19,7 @@ use ludwig_plane::path::Path;
 use ludwig_plane::snap::{On, Snap};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::talk::{Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Dimensioner, Draft, Event, Outcome, PlanePick, Shift, Status, Tool};
+use ludwig_sketchbook::tool::{Act, Cx, Dimensioner, Draft, Event, Outcome, PlanePick, Seeks, Shift, Status, Tool};
 
 /// What a step takes from under the pointer.
 pub(crate) enum Takes {
@@ -189,9 +189,9 @@ pub(crate) trait Steps {
         false
     }
 
-    /// Whether its next step is a place in a 3D view too: with solids in hand it is.
+    /// Whether a click in a 3D view is for the next step ([`Tool::aims`]): so it is unless the tool waits for a solid.
     fn aims(&self) -> bool {
-        self.plane_pick().is_some() || self.solids().is_some_and(|all| !all.is_empty())
+        !self.picks_solids()
     }
 
     fn plane_pick(&self) -> Option<PlanePick> {
@@ -417,6 +417,14 @@ impl Tool for Hand {
 
     fn aims(&self) -> bool {
         self.steps.aims() && !self.steps.written().is_some_and(Tool::busy)
+    }
+
+    fn seeks(&mut self, cx: &Cx) -> Seeks {
+        match self.steps.takes(cx) {
+            Takes::Place(_) => Seeks::Place,
+            Takes::Curve => Seeks::Line,
+            Takes::Side => Seeks::Side,
+        }
     }
 
     fn plane_pick(&self) -> Option<PlanePick> {

@@ -185,7 +185,7 @@ impl Steps for Split {
     }
 
     fn takes(&mut self, _cx: &Cx) -> Takes {
-        Takes::Side
+        if self.of.is_some() { Takes::Curve } else { Takes::Side }
     }
 
     fn step(&mut self, Found { at, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {

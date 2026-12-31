@@ -671,10 +671,6 @@ impl Steps for Simple {
         self.from.is_some() && self.foot.is_none()
     }
 
-    fn aims(&self) -> bool {
-        true
-    }
-
     fn talk(&self, at: &Where) -> Talk {
         let (wants, step) = match (self.shape, self.from, self.foot) {
             _ if !on_figure(at) => (NO_FIGURE, Step::default()),

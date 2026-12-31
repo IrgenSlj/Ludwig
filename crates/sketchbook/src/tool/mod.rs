@@ -566,6 +566,18 @@ impl Outcome {
     }
 }
 
+/// What the next step of a tool looks for under the pointer in a view of the model.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Seeks {
+    /// A place, drawn to the corners and the edges of solids too.
+    #[default]
+    Place,
+    /// A line that shows there.
+    Line,
+    /// A side, or what lies round the pointer: it is drawn to nothing.
+    Side,
+}
+
 /// One tool.
 pub trait Tool {
     fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome;
@@ -658,9 +670,15 @@ pub trait Tool {
         false
     }
 
-    /// Whether it takes its next place in a 3D view too.
+    /// Whether a click in a 3D view is for its next step as one on the drawing is; else the click picks the solid that lies there, and
+    /// where none lies it goes to the step.
     fn aims(&self) -> bool {
         false
+    }
+
+    /// What that step looks for.
+    fn seeks(&mut self, _cx: &Cx) -> Seeks {
+        Seeks::Place
     }
 
     /// The reference needed to construct a drawing plane, if any.

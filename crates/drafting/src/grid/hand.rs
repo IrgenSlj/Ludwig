@@ -263,10 +263,6 @@ impl Steps for Layer {
         self.corner.is_some() || self.line.is_some()
     }
 
-    fn aims(&self) -> bool {
-        true
-    }
-
     fn closes(&self) -> bool {
         !self.another && self.line.is_none()
     }

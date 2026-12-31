@@ -122,7 +122,7 @@ use crate::scene::{Delta, Scene};
 use crate::taps::{LiftOn, Pointer};
 use crate::tool::catalogue::{Catalogue, Entry};
 use crate::tool::talk::Talk;
-use crate::tool::{Act, Aim, Cx, Event, Ids, InSpace, Outcome, Status, Style, Tool};
+use crate::tool::{Act, Aim, Cx, Event, Ids, InSpace, Outcome, Seeks, Status, Style, Tool};
 use crate::{Point2, Vec2};
 use ludwig_book::cache::Cache;
 use ludwig_book::edit::{self, Edit, Follower, History, Stamp};
@@ -297,6 +297,8 @@ pub struct Pad {
     places: places::Places,
     /// What it shows in the model (`sight.rs`).
     space: Option<Box<InSpace>>,
+    /// What the next step of the tool in hand looks for in a 3D view.
+    seeks: Seeks,
     /// What the tools were last set to (`settings.rs`).
     settings: Vec<Kept>,
     /// Full screen, with the keys as they are; not kept for the next session.
@@ -441,6 +443,7 @@ impl Pad {
             gestures: Vec::new(),
             away: Vec::new(),
             space: None,
+            seeks: Seeks::Place,
             notice: None,
             barred: None,
             values_at: None,
@@ -725,7 +728,7 @@ impl Pad {
 
     fn run(&mut self, ev: Option<&Event>, aim: Aim) -> Outcome {
         // On a drawing a click says where the solids in hand go: no more of them are asked for.
-        if self.gathering && self.tool.aims() && matches!(ev, Some(Event::Begin { .. })) {
+        if self.gathering && self.holds_solids() && matches!(ev, Some(Event::Begin { .. })) {
             self.gathering = false;
             self.changed.chrome = true;
         }
@@ -811,7 +814,7 @@ impl Pad {
         }
         if let Some(d) = out.draft {
             self.scene.draft(&self.sheet, &d, &out.aside);
-            self.space = out.space;
+            self.space = self.drafted(&d.parts, out.space);
         }
         if let Some(s) = out.shift {
             self.view.centre = self.view.centre + s;
@@ -819,6 +822,11 @@ impl Pad {
         }
         let (status, words) = (self.tool.status(), self.talk());
         let takes = self.takes(&words);
+        let seeks = self.tool.seeks(&cx!(self, self.entry));
+        if self.seeks != seeks {
+            self.seeks = seeks;
+            self.changed.chrome = true;
+        }
         let anew = self.held.as_ref() != self.tool.held();
         if anew {
             self.held = self.tool.held().cloned();

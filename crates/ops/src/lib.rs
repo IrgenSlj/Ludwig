@@ -26,4 +26,4 @@ pub mod table;
 
 pub use display::Display;
 pub use life::{Input, Lifecycle, REST, Step, Steps};
-pub use spec::{CommandSpec, Family, Key, Life, Needs, Tone};
+pub use spec::{CommandSpec, Family, Key, Life, Needs, Seen, Tone};

@@ -86,7 +86,7 @@ impl Eye {
     }
 
     /// How large a px is at a place that lies so far over, against one at `through`; below [`NEAR`] it is behind the eye.
-    fn nearer(&self, over: f64) -> f64 {
+    pub fn nearer(&self, over: f64) -> f64 {
         self.away.map_or(1.0, |away| (away - over) / away)
     }
 

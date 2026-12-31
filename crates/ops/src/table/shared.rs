@@ -48,7 +48,8 @@ pub static TEXT: C = C::new("text", "Text", F::Note, T::Draw, L::Tool)
     .alias("T")
     .needs(Needs::WRITE)
     .keys(&[Key::canvas("t")])
-    .words("write note words label title name lettering");
+    .words("write note words label title name lettering")
+    .flat(super::ludwig::TYPED);
 /// Hatch a closed region: the pad's own light hatch by hand, Ludwig's section hatch from the material catalogue.
 pub static HATCH: C = C::new("hatch", "Hatch", F::Sketch, T::Draw, L::Tool)
     .alias("H")
@@ -108,7 +109,8 @@ pub static EXPORT: C = C::new("export", "Export", F::Document, T::File, L::Insta
 /// A sheet's paper: resize or move it by hand, or set a format and scale by call.
 pub static EDIT_PAPER: C = C::new("edit_paper", "Edit paper", F::Sheet, T::Change, L::Tool)
     .needs(Needs::WRITE)
-    .words("size a4 a3 a1 landscape portrait sheet");
+    .words("size a4 a3 a1 landscape portrait sheet")
+    .flat("changes a page");
 pub static PRINT: C = C::new("print", "Print", F::Document, T::File, L::Operator);
 pub static ASK: C = C::new("ask", "Ask", F::Document, T::File, L::Instant);
 

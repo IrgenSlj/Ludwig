@@ -8,7 +8,7 @@
 //! stands in several is given it alone.
 
 use super::talk::{Talk, Where};
-use super::{Act, Cx, Draft, Event, Outcome, Tool, under};
+use super::{Act, Cx, Draft, Event, Outcome, Seeks, Tool, under};
 use crate::Point2;
 use ludwig_book::edit::Edit;
 use ludwig_book::facts::Worn;
@@ -179,8 +179,8 @@ fn give(t: &Taken, item: &Item, cx: &Cx) -> Vec<Edit> {
 impl Tool for Matcher {
     fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
         match *ev {
-            // In 3D the lines are out of sight: a solid is picked, and told by `act`.
-            Event::End { p: _, tap: Some(_) } if cx.high.is_some() || self.solid.is_some() => Outcome::default(),
+            // The look of a solid goes to solids, which `act` tells of.
+            Event::End { p: _, tap: Some(_) } if self.solid.is_some() => Outcome::default(),
             Event::End { p, tap: Some(_) } => {
                 let had = self.taken.is_some();
                 let edits = self.tap(p.at, cx);
@@ -219,6 +219,10 @@ impl Tool for Matcher {
 
     fn picks_solids(&self) -> bool {
         true
+    }
+
+    fn seeks(&mut self, _cx: &Cx) -> Seeks {
+        Seeks::Line
     }
 
     fn abort(&mut self) -> Outcome {

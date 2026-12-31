@@ -4,23 +4,33 @@
 
 use super::Pad;
 use super::gather::{By, Solid};
+use super::sight::Sighted;
 use crate::taps::Pointer;
-use crate::tool::{Act, InSpace};
+use crate::tool::{Act, InSpace, Seeks};
 use crate::{Point3, Vec3};
 use ludwig_book::figures::{self, Drawn, Eye, Met, Pyramid};
 use ludwig_book::group;
 use ludwig_book::hit::Window;
 use ludwig_book::json::{Error, Fields, FromJson, Value};
-use ludwig_book::model::{ItemId, SheetId};
+use ludwig_book::model::{Anchor, ItemId, SheetId};
+use ludwig_book::paint::Part;
+use ludwig_ops::REST;
 
 /// A point of a 3D view, as the page tells it with the solid that lies there.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Seen {
-    eye: Eye,
+    pub(super) eye: Eye,
     /// The face that is met there: a point of it, and the way out of the solid.
-    face: Option<(Point3, Vec3)>,
+    pub(super) face: Option<(Point3, Vec3)>,
     /// The view shows all that is drawn, and not only the lines that make no solid.
-    all: bool,
+    pub(super) all: bool,
+}
+
+impl Seen {
+    /// Whether a place there is before the face that is met, or on it: by half a px, or by what the rounding of the mesh leaves.
+    pub(super) fn shows(&self, at: Point3) -> bool {
+        self.face.is_none_or(|(on, out)| (at - on).dot(out) >= -(0.5 * self.eye.mm_per_px).max(0.01))
+    }
 }
 
 impl FromJson for Seen {
@@ -88,26 +98,35 @@ impl Pad {
     }
 
     /// The lines at a point of the view, but for those behind the face that is met there.
-    fn lines_at(&mut self, seen: &Seen, hand: Pointer) -> Vec<Met> {
+    pub(super) fn lines_at(&mut self, seen: &Seen, hand: Pointer) -> Vec<Met> {
         self.lines(seen.all);
         let mut met = figures::under(&self.book, &self.lines.drawn, &seen.eye, hand.reach_px());
-        if let Some((at, out)) = seen.face {
-            // A line that lies on the face is seen, by half a px or by what the rounding of the mesh leaves.
-            let sinks = -(0.5 * seen.eye.mm_per_px).max(0.01);
-            met.retain(|m| (m.at - at).dot(out) >= sinks);
-        }
+        met.retain(|m| seen.shows(m.at));
         met
+    }
+
+    /// Whether the tool in hand, which picks solids, takes a line as well: one that shows comes before the solid behind it.
+    fn wants_line(&self) -> bool {
+        self.life.current() != REST && !self.gathering && self.works() && self.seeks == Seeks::Line
     }
 
     /// Whether a click there would pick a line.
     pub fn meets(&mut self, seen: &Seen) -> bool {
-        self.takes_lines() && !self.lines_at(seen, self.places.hand()).is_empty()
+        (self.takes_lines() || self.wants_line() && !self.aims())
+            && !self.lines_at(seen, self.places.hand()).is_empty()
     }
 
     /// A click in a 3D view, where this solid lies or none: it picks the line that shows there before the face behind it. Once more
     /// at the same place picks the next.
     pub(super) fn pick_there(&mut self, solid: Option<Solid>, by: By, seen: &Seen) {
         let hand = if by.touch == Some(true) { Pointer::Touch } else { Pointer::Mouse };
+        if !self.windows() && self.life.current() != REST && !self.aims() {
+            // A tool that picks solids: beside them the click is for its step, as on the drawing.
+            if solid.is_none() || self.wants_line() && !self.lines_at(seen, hand).is_empty() {
+                return self.points_at(&Sighted::of(seen, hand));
+            }
+            return self.pick_solid(solid, by);
+        }
         let met = if self.takes_lines() { self.lines_at(seen, hand) } else { Vec::new() };
         let mut all = Vec::new();
         for Met { sheet, item, .. } in met {
@@ -221,6 +240,18 @@ impl Pad {
     pub(super) fn lets_things_go(&mut self) {
         let out = self.tool.hand(Vec::new(), &mut cx!(self, self.entry));
         self.apply(out);
+    }
+
+    /// What a tool shows in the model: what it says itself, and where that is no line, its draft on the drawing as it lies there.
+    pub(super) fn drafted(&self, parts: &[Part], said: Option<Box<InSpace>>) -> Option<Box<InSpace>> {
+        let bare = |s: &InSpace| s.edges.is_empty() && s.was.is_empty() && s.went.is_empty();
+        if parts.is_empty() || self.picks() || !self.in_space || said.as_ref().is_some_and(|s| !bare(s)) {
+            return said;
+        }
+        let Some(Anchor::View { frame, .. }) = self.book.sheet(&self.sheet).map(|s| &s.head.anchor) else {
+            return said;
+        };
+        Some(Box::new(InSpace { edges: figures::shown(frame, parts), ..said.map(|s| *s).unwrap_or_default() }))
     }
 
     /// What shows in the model of what is in hand: what the tool says, or else what is selected.

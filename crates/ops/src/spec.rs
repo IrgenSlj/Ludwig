@@ -49,6 +49,18 @@ pub enum Family {
     Sheet,
 }
 
+/// Which view a command can be used in. It works in the one in hand, a drawing or 3D (V428); what cannot says why, and the hand is
+/// brought to a view that it can be used in.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Seen {
+    #[default]
+    Anywhere,
+    /// On a drawing alone, never in 3D: the reason, as it goes on from the command's name.
+    Flat(&'static str),
+    /// On a floor plan, from a drawing or in 3D, never on an upright view.
+    Plan(&'static str),
+}
+
 /// What a command needs before it starts; a host refuses it, with the reason, until it holds.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Needs {
@@ -58,10 +70,11 @@ pub struct Needs {
     pub scale: bool,
     /// It acts on the selection.
     pub selection: bool,
+    pub seen: Seen,
 }
 
 impl Needs {
-    pub const NONE: Needs = Needs { writable: false, scale: false, selection: false };
+    pub const NONE: Needs = Needs { writable: false, scale: false, selection: false, seen: Seen::Anywhere };
     pub const WRITE: Needs = Needs { writable: true, ..Needs::NONE };
     pub const SCALE: Needs = Needs { scale: true, ..Needs::NONE };
     pub const SELECTION: Needs = Needs { writable: true, selection: true, ..Needs::NONE };
@@ -208,6 +221,16 @@ impl CommandSpec {
 
     pub const fn needs(self, needs: Needs) -> Self {
         Self { needs, ..self }
+    }
+
+    /// It cannot be used in 3D, for this reason.
+    pub const fn flat(self, why: &'static str) -> Self {
+        Self { needs: Needs { seen: Seen::Flat(why), ..self.needs }, ..self }
+    }
+
+    /// It is made on a floor plan, for this reason.
+    pub const fn on_a_plan(self, why: &'static str) -> Self {
+        Self { needs: Needs { seen: Seen::Plan(why), ..self.needs }, ..self }
     }
 }
 

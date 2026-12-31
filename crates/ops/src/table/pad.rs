@@ -3,9 +3,12 @@
 use crate::modes::Mode;
 use crate::spec::{CommandSpec as C, Family as F, Key, Life as L, Needs, Tone as T};
 
+/// What the hand draws has no place in the model.
+const BY_HAND: &str = "is drawn by hand, on the paper";
+
 /// A pad tool that marks the sheet.
 const fn hand(id: &'static str, name: &'static str, family: F) -> C {
-    C::new(id, name, family, T::Draw, L::Tool).needs(Needs::WRITE)
+    C::new(id, name, family, T::Draw, L::Tool).needs(Needs::WRITE).flat(BY_HAND)
 }
 
 /// An instrument laid on the desk.
@@ -21,7 +24,7 @@ pub static BRUSH: C = hand("brush", "Brush", F::Media).keys(&[Key::canvas("b")])
 pub static MARKER: C = hand("marker", "Marker", F::Media).keys(&[Key::canvas_shift("b")]);
 pub static WATERCOLOUR: C = hand("watercolour", "Watercolour", F::Media);
 pub static ERASER: C =
-    C::new("eraser", "Eraser", F::Change, T::Change, L::Tool).keys(&[Key::canvas("e")]).needs(Needs::WRITE);
+    C::new("eraser", "Eraser", F::Change, T::Change, L::Tool).keys(&[Key::canvas("e")]).needs(Needs::WRITE).flat("rubs on the paper");
 pub static COMPASS: C =
     hand("compass", "Compass", F::Instrument).pair(&["circle", "arc"]).keys(&[Key::canvas_shift("o")]);
 
