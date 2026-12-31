@@ -75,8 +75,9 @@ export class PanelFrame {
     this.side.changed(this);
   }
 
+  /** Esc folds it, unless it is pinned: the pin alone lets it go (V277, V415). */
   fold() {
-    if (!this.open) return;
+    if (!this.open || this.kept) return;
     this.keep(false);
     if (this.body.contains(document.activeElement)) this.sign.focus();
   }

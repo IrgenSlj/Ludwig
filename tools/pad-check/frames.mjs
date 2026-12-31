@@ -68,7 +68,7 @@ try {
   const lines = await on(tab, seen);
   same([lines.line.at, lines.agent.at], [[661, 13, 483, 34], [661, 58, 483, 34]], 'each in the row of its key');
 
-  // The pointer opens a line and folds it again; a press on its sign keeps it, and Esc folds it.
+  // The pointer opens a line and folds it again; a press on its sign keeps it until the next one.
   await tab.mouse('mouseMoved', ...(await middle('#agent .f-last')));
   await are('line', 'open', false, 'the pointer opens one');
   await wait(300);
@@ -82,7 +82,10 @@ try {
   await are('line', 'kept', false, 'also when one presses on the sheet');
   await on(tab, () => document.querySelector('#agent .f-sign').focus());
   await tab.key('Escape');
-  await are('line', 'line', false, 'Esc folds it');
+  await wait(500);
+  await are('line', 'kept', false, 'and Esc leaves it pinned');
+  await tab.click(...(await middle('#agent .f-sign')));
+  await are('line', 'line', false, 'its sign again lets it go');
 
   // Drawn away by its title it stands where it was let go, and near its place it goes back.
   await tab.click(...(await middle('#agent .f-sign')));

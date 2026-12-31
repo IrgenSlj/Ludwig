@@ -106,7 +106,8 @@ export class Frames {
   changed(frame = null) {
     if (frame) this.touch(frame);
     this.lay();
-    this.kept = Object.fromEntries(this.all.map(({ id, kept, wide, high, moved }) => [id, { kept, wide, high, moved }]));
+    // Those that are not there yet keep what is known of them.
+    this.kept = { ...this.kept, ...Object.fromEntries(this.all.map(({ id, kept, wide, high, moved }) => [id, { kept, wide, high, moved }])) };
     try {
       localStorage.setItem(STORE, JSON.stringify(this.kept));
     } catch { /* a browser that keeps nothing still has it until the page is left */ }
