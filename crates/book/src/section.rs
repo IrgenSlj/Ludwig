@@ -53,7 +53,7 @@ impl Shows {
 const BEFORE: f64 = 1000.0;
 
 /// The side of the model that a view which every project has is seen from (V395): four elevations, and four sections through the
-/// middle. Such a view has no place of its own: it stands by the solids that are seen, until something is drawn on it.
+/// middle. Such a view has no place of its own: it stands by the solids that are seen, whatever is drawn on it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Side {
     Front,
@@ -80,7 +80,8 @@ impl Side {
     }
 }
 
-/// The side `sheet` stands on while it goes with the solids: nothing is drawn on it, and no sheet lies over it. Else it stays where it is.
+/// The side `sheet` stands on while it goes with the solids: what is drawn on it has a height of its own, and no sheet lies over it. Else it
+/// stays where it is, as one that was drawn on before there were heights does.
 pub fn standing(book: &Book, sheet: &Sheet) -> Option<Side> {
     let Anchor::View { view, .. } = &sheet.head.anchor else { return None };
     let over = |s: &Sheet| {
@@ -88,7 +89,7 @@ pub fn standing(book: &Book, sheet: &Sheet) -> Option<Side> {
             && s.head.meta.id != sheet.head.meta.id
             && matches!(&s.head.anchor, Anchor::View { view: other, .. } if other == view)
     };
-    let bare = || sheet.live().all(|i| is_cut(sheet, i)) && !book.sheets.iter().any(over);
+    let bare = || sheet.live().all(|i| i.high.is_some() || is_cut(sheet, i)) && !book.sheets.iter().any(over);
     sheet.head.stands.filter(|_| bare())
 }
 
@@ -160,6 +161,11 @@ pub fn zero(sheet: &Sheet) -> Option<Frame> {
         Some(_) => level(frame, -origin.to_vec().dot(u.cross(*v))),
         None => Some(*frame),
     }
+}
+
+/// The height of what is drawn on a sheet and says none: on the zero of a view that goes with the solids, or on the plane of any other.
+pub fn unsaid(sheet: &Sheet) -> Option<f64> {
+    sheet.head.stands.map(|_| 0.0)
 }
 
 /// The plane an item of a sheet lies on in the model: so high over the zero of its drawing, or without a height the drawing's own, as

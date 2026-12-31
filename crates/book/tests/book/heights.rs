@@ -7,7 +7,7 @@ use ludwig_book::figures::{Eye, drawn, edges, pieces, reach, under};
 use ludwig_book::frame::Frame;
 use ludwig_book::model::{Anchor, Body, Book, Path, SheetKind};
 use ludwig_book::pen::Pen;
-use ludwig_book::section::{Side, level, plane_of};
+use ludwig_book::section::{Side, level, plane_of, standing};
 use ludwig_book::{Point3, Vec3};
 use ludwig_math::tol::Tol;
 use ludwig_plane::path::{self, Span};
@@ -40,8 +40,14 @@ fn drawings() -> (Book, History) {
     (book, h)
 }
 
-fn lift(book: &mut Book, h: &mut History, sheet: &str, id: &str, high: f64) -> Result<(), EditError> {
-    commit(book, h, vec![Edit::Lift { sheet: sid(sheet), id: iid(id), high }], st(2)).map(|_| ())
+fn lift(
+    book: &mut Book,
+    h: &mut History,
+    sheet: &str,
+    id: &str,
+    high: impl Into<Option<f64>>,
+) -> Result<(), EditError> {
+    commit(book, h, vec![Edit::Lift { sheet: sid(sheet), id: iid(id), high: high.into() }], st(2)).map(|_| ())
 }
 
 fn lies(book: &Book, sheet: &str, id: &str) -> [Point3; 2] {
@@ -71,13 +77,14 @@ fn a_line_lies_so_high_over_its_plan_in_the_model_and_is_found_there() {
 }
 
 /// Such a view follows the solids, so its own plane says nothing of what is drawn on it. What was drawn before there were heights stays
-/// on the plane it was drawn on.
+/// on the plane it was drawn on, and the view with it.
 #[test]
 fn on_a_view_of_every_project_it_is_measured_from_0() {
     let (mut book, mut h) = drawings();
-    assert_eq!(lies(&book, "front", "b"), along(-1500.0, 0.0), "drawn before");
-    lift(&mut book, &mut h, "front", "b", 0.0).unwrap();
-    assert_eq!(lies(&book, "front", "b"), along(0.0, 0.0));
+    let goes = |book: &Book| standing(book, book.sheet(&sid("front")).unwrap());
+    assert_eq!((lies(&book, "front", "b"), goes(&book)), (along(0.0, 0.0), Some(Side::Front)));
+    lift(&mut book, &mut h, "front", "b", None).unwrap();
+    assert_eq!((lies(&book, "front", "b"), goes(&book)), (along(-1500.0, 0.0), None), "drawn before");
     lift(&mut book, &mut h, "front", "b", 500.0).unwrap();
     assert_eq!(lies(&book, "front", "b"), along(-500.0, 0.0), "towards who looks at it");
     let front = book.sheet(&sid("front")).unwrap();
@@ -94,8 +101,10 @@ fn on_a_view_of_every_project_it_is_measured_from_0() {
 #[test]
 fn a_file_without_heights_stays_as_it_was_and_one_with_them_reads_back() {
     let (mut book, mut h) = drawings();
-    let before = book.to_json();
-    assert!(!before.contains("\"high\""));
+    lift(&mut book, &mut h, "front", "b", None).unwrap();
+    let old = book.to_json();
+    assert!(!old.contains("\"high\""));
+    assert_eq!(Book::from_json(&old).unwrap().to_json(), old);
     // On its drawing's own plane a line has no height to write.
     lift(&mut book, &mut h, "top", "a", 0.0).unwrap();
     assert!(!book.to_json().contains("\"high\""));

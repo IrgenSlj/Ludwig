@@ -1,5 +1,5 @@
 //! The views that every project has (V395): seen from four sides, and cut through the middle. They stand by the solids that
-//! are seen, until something is drawn on them or someone puts them elsewhere.
+//! are seen, whatever is drawn on them, until someone puts them elsewhere.
 
 use crate::linked::{Rig, add, iid, p, pid, rectangle, sid};
 use ludwig_book::Point3;
@@ -37,6 +37,11 @@ fn stand(id: &str, seen: Seen, side: Side) -> [Edit; 2] {
 fn drawn(on: &str, id: &str) -> Edit {
     let body = Body::Path(Path::new(rectangle(p(0.0, 0.0), p(100.0, 100.0)), 1.0));
     Edit::Add { sheet: sid(on), id: iid(id), pen: Pen::default(), layer: None, body }
+}
+
+/// It has no height, as in a file from before there were any.
+fn before(on: &str, id: &str) -> Edit {
+    Edit::Lift { sheet: sid(on), id: iid(id), high: None }
 }
 
 /// A house of 4 by 3 m, and a shed 10 m to the right of its left wall and 6 m behind the front, 1 m square, on a layer of its own.
@@ -98,9 +103,9 @@ fn a_standing_view_goes_with_what_is_seen_of_the_solids() {
 }
 
 #[test]
-fn a_standing_view_that_is_drawn_on_or_moved_stays_where_it_is() {
+fn a_standing_view_that_is_moved_or_was_drawn_on_before_there_were_heights_stays_where_it_is() {
     let mut r = rig();
-    r.edit(vec![drawn("through Front", "note")]);
+    r.edit(vec![drawn("through Front", "note"), before("through Front", "note"), drawn("through Right", "note")]);
     let elsewhere = Side::Left.plane(Seen::Section, [Point3::ORIGIN; 2]);
     r.edit(vec![Edit::PlaceSheet { sheet: sid("through Left"), frame: elsewhere }]);
     r.edit(vec![hide(true)]);
@@ -108,6 +113,7 @@ fn a_standing_view_that_is_drawn_on_or_moved_stays_where_it_is() {
     assert_eq!(origin(&r, "through Front"), [0.0, 3500.0, 0.0], "drawn on");
     assert_eq!(origin(&r, "through Left"), [0.0, 0.0, 0.0], "moved");
     assert_eq!(origin(&r, "through Back"), [0.0, 1500.0, 0.0], "the others go on");
+    assert_eq!(origin(&r, "through Right"), [2000.0, 0.0, 0.0], "drawn on or not");
 
     r.edit(vec![Edit::Delete { sheet: sid("through Front"), id: iid("note") }]);
     r.recut();
@@ -120,6 +126,8 @@ fn what_the_page_sends_the_engine_says_that_a_view_stays() {
     let side = |r: &Rig| r.book.of_parts().sheet(&sid("through Front")).unwrap().head.stands;
     assert_eq!(side(&r), Some(Side::Front));
     r.edit(vec![drawn("through Front", "note")]);
+    assert_eq!(side(&r), Some(Side::Front));
+    r.edit(vec![before("through Front", "note")]);
     assert_eq!(side(&r), None);
 }
 
