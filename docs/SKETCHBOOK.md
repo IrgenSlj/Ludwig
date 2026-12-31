@@ -97,6 +97,8 @@ Ctrl 4 opens Assist. The choices stay with the person across books and modes.
 - F3 switches snaps without losing the individual choices. In 3D the choices for ends, middles,
   centres and nearest points also apply to solid picks.
 - A click in 3D picks the whole solid and marks it whole: blue edges, and a light tint through which its own colour is still told. What a command has in hand is filled.
+- A line, a hatch or a line of the grid is picked in 3D as on its drawing (V410): the nearest to the eye first, a line before the face it
+  lies on, never one that a solid hides; one more click there, or Tab, takes the next. A window takes lines and solids alike.
 - In 3D a finger sees what it picked, as nothing hovers for it: the first corner of a solid is marked, and a size once typed has the key Done.
   A tap where a key rests wakes that key and draws nothing. A tool taken while a page or a sketch is open turns to the first flat, free drawing,
   or begins one (V385). 3D put beside an empty page does the same at once; a page with something on it stays (V390).

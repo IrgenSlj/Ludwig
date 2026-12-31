@@ -15,6 +15,7 @@ export class Sight {
     this.rests = null; // where a finger let go on its way to the destination: the confirm key takes it
     this.confirms = () => {}; // told what there is to confirm, `{ words, does }`, or null
     this.over = 0; // the frame in which the pointer's place is asked for
+    this.seeks = undefined; // `line` or `side` while the tool looks for what is drawn, which a solid may hide
     this.out = 0; // the kinds of places that Assist leaves out, as the pad's chrome has them
   }
 
@@ -75,7 +76,8 @@ export class Sight {
       if (this.solids.stale) return null;
       seen.reference = this.solids.json(x.solid_reference(...at, touch ? NEAR.touch : NEAR.other, this.reference));
     }
-    this.send({ do: 'sight', ...seen, touch, take, ...(grid && { grid }) });
+    const lies = this.seeks && !grid && this.solids.lies(v, at);
+    this.send({ do: 'sight', ...seen, ...lies, touch, take, ...(grid && { grid }) });
     this.show(this.solids.aims && seen.caught && !take ? seen : null);
     return seen;
   }

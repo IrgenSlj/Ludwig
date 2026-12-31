@@ -21,6 +21,9 @@ const does = ({ pointerType, button, shiftKey }) => {
   return button === 2 && !shiftKey ? 'turns' : 'moves';
 };
 
+/** With Pan in hand the first button and a finger move the view. */
+const held = (e, pans) => (pans && !e.button ? 'moves' : does(e));
+
 /** Takes the pointer on `el` for whichever view of `solids` lies there. */
 export function listen(solids, el) {
   const pointers = new Map();
@@ -62,7 +65,7 @@ export function listen(solids, el) {
     pointers.set(e.pointerId, here(e));
     const right = e.button === 2;
     const moved = e.button !== 0 && !(right && e.pointerType === 'mouse'); // a click of the right button may tremble
-    press = pointers.size === 1 ? { at: here(e), does: does(e), more: e.shiftKey, moved, aside: right && here(e) } : { ...press, moved: true, aside: pointers.size === 2 && between() };
+    press = pointers.size === 1 ? { at: here(e), does: held(e, solids.pans), more: e.shiftKey, moved, aside: right && here(e) } : { ...press, moved: true, aside: pointers.size === 2 && between() };
     press.since ??= e.timeStamp;
     if (pointers.size > 1) {
       if (press.slides) solids.sight.leave();

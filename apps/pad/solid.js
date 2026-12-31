@@ -684,6 +684,12 @@ export class Solids {
     return { ...this.json(this.x.solid_sight(...at, 0, 0)), at: met?.at ?? null, out: met?.out ?? null, all: this.drawings(v) };
   }
 
+  /** What a tool that looks for a line has to know of a point of the view: the face that hides what lies behind it. */
+  lies(v, at) {
+    const met = this.json(this.x.solid_pick(...at));
+    return { face: met && { at: met.at, out: met.out }, all: this.drawings(v) };
+  }
+
   /** Whether a solid lies there. */
   pointed(v, at) {
     this.x.solid_look(v.n);

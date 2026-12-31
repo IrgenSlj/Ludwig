@@ -95,6 +95,8 @@ try {
   });
   await until(tab, () => window.pad.solids.rows.map((r) => r.places?.length ?? 0).join(), (t) => t === '3', 'move solid: 3D shows three');
   await on(tab, () => window.pad.solids.keys.zoom_all());
+  // The line selected on the plan would go along (V428).
+  await on(tab, send, { do: 'cancel' });
   await on(tab, send, { do: 'pick', tool: 'move' });
   const second = await until(tab, seen, Boolean, 'move solid: the second post is in sight', 1);
   if (!second) throw new Error('move solid: no second post to pick');

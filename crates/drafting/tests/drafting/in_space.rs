@@ -112,6 +112,20 @@ fn lines_picked_on_the_drawing_go_along_from_a_click_in_3d() {
     assert_eq!(circle.path.start(), Point2::new(3050.0, 500.0));
 }
 
+/// Copy still holds its solid once a copy is made: what is begun then asks for its own, and is not handed the outline of that one.
+#[test]
+fn a_command_begun_while_copy_holds_a_solid_asks_for_its_own() {
+    let mut r = posts();
+    run(&mut r, "copy");
+    take(&mut r, 3);
+    tap(&mut r, [5000.0, 5000.0, 0.0]);
+    tap(&mut r, [5000.0, 5500.0, 0.0]);
+    run(&mut r, "move");
+    assert!(!r.pad.chrome().aims, "{}", wants(&r));
+    pick(&mut r, 1);
+    assert!(wants(&r).starts_with("1 part ·"), "{}", wants(&r));
+}
+
 #[test]
 fn from_corner_to_corner_it_is_lifted() {
     let mut r = posts();

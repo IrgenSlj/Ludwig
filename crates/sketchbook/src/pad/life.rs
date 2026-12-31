@@ -413,7 +413,9 @@ impl Pad {
     /// ran an instant.
     pub(super) fn carry(&mut self, steps: Steps, entry: Option<&'static Entry>, key: &str) -> Result<(), PadError> {
         // Taken before the tool in hand is put down: putting it down may let its selection go.
-        let mut handed = self.tool.selection();
+        // The outlines of the solids in hand were never selected.
+        let solids = self.in_space && self.holds_solids();
+        let mut handed = if solids { Vec::new() } else { self.tool.selection() };
         let mut grid = self.of_grid();
         for step in steps {
             match step {

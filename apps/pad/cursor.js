@@ -48,7 +48,7 @@ export function looks({ current, picks, aims, zooming }) {
   // A click in 3D picks a solid whatever draws on the drawing: only a command that waits for its things shows its sign there.
   return {
     drawing: picks && !zooming ? selects(of) : [places, places],
-    space: aims || zooming ? [places, places] : selects(picks ? of : ''),
+    space: aims || zooming || current === 'pan' ? [places, places] : selects(picks ? of : ''),
   };
 }
 

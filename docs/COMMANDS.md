@@ -49,10 +49,11 @@ Tools holds the instruments in Sketch and the solid commands in 2D.
 On a drawing, Select lists Group, Ungroup, Bring to front and Send to back only while they would change something of what is
 selected (V189).
 
-In 3D, Draw offers Bar, Types, the simple shapes and the commands that start with a drawing. Extrude, Revolve, Sweep, Loft, Roof, Stair
-and Split bring a drawing in hand for the picks. Split keeps a solid picked before the command and asks for the cutting line.
-Group and Ungroup under Select and the block commands under More also open 2D. They work on drawing
-items. The Group and Ungroup keyboard shortcuts stay on the drawing.
+A command works in the view in hand (V428): what its step asks for, a place, a line or a side, is found in 3D by the line of sight as it
+is on a drawing, and what it makes is the same. A line behind a solid is not taken, and the message says so. A line of another drawing
+brings that one in hand, unless the command holds something of the one before. Few commands leave 3D, and each says why: the sketch's
+pens and papers, what belongs to a page, and Named value. Grid and Stair stand on a floor plan: from an upright view they take one by
+themselves. The list is in the command table (`Needs.seen`). At rest Enter and a quick right click start the last command again, in 3D too.
 
 A mode is keys and nothing else (V411): the switch moves no view, and a view that is touched leaves the keys. What is begun or selected
 stays in hand between 2D and 3D, and a command that waits for a place takes it from any view. Only a sketch brings its own keys.
