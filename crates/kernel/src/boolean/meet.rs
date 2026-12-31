@@ -2,6 +2,7 @@
 
 use super::contact::Node;
 use super::{OPERANDS, Refusal};
+use crate::crossing::Crossing;
 use crate::draft::{Bend, Meridian, Surface, Turned};
 use crate::fault::Part;
 use crate::oval::Turn;
@@ -111,8 +112,11 @@ pub(super) fn common(
             let axis = if (slope > 0.0) == c.hollow { -turn.axis } else { turn.axis };
             Ok(Common { order, turns: vec![Some(Turn { axis, ..turn })] })
         }
-        // Slanting ones never come here.
         (Surface::Cylinder(c), Surface::Cylinder(d)) => {
+            if let Some(crossing) = Crossing::of(&one, &two, limit) {
+                return Ok(ellipses(&crossing, both, nodes, &sides[0].chart(faces[0]), limit));
+            }
+            // Others that slant never come here.
             let to = c.axis.to_uv(d.axis.origin).to_vec();
             let (far, big, small) = (to.length(), c.radius.max(d.radius), c.radius.min(d.radius));
             let touch = (far - big - small).abs() <= limit || (far - big + small).abs() <= limit;
@@ -129,6 +133,21 @@ fn lines(both: Vec<usize>, at: impl Fn(usize) -> Point3, o: Point3, along: Vec3,
     let far = |n: usize| (at(n) - o).dot(along);
     sort_by(&mut order, |a, b| a.0.cmp(&b.0).then(far(a.1).total_cmp(&far(b.1))));
     Common { order, turns: vec![None; 2] }
+}
+
+/// Nodes on the two ellipses of equal cylinders, those where the two cross on both.
+fn ellipses(crossing: &Crossing, both: Vec<usize>, nodes: &[Node], chart: &Chart, limit: f64) -> Common {
+    let on = |line: usize, n: usize| {
+        let at = nodes[n].at;
+        crossing.touches.iter().any(|t| t.distance(at) <= limit)
+            || crossing.along(line, at) <= crossing.along(1 - line, at)
+    };
+    let both = &both;
+    let mut order: Vec<(usize, usize)> =
+        [0, 1].into_iter().flat_map(|l| both.iter().filter(move |n| on(l, **n)).map(move |n| (l, *n))).collect();
+    let round = |n: usize| chart.flat(nodes[n].at).x;
+    sort_by(&mut order, |a, b| a.0.cmp(&b.0).then(round(a.1).total_cmp(&round(b.1))));
+    Common { order, turns: crossing.turns.map(Some).to_vec() }
 }
 
 fn wide(limit: f64) -> Tol {

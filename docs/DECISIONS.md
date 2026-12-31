@@ -12,6 +12,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 
 ## Kernel, base maths and materials: [decisions/kernel.md](decisions/kernel.md)
 
+- Two equal cylinders cross in two ellipses (6.5, 2026-12-31)
 - A reflection belongs to a place of a part (V358, 2026-12-29)
 - A corner between two great circles stays (X20, 2026-12-24)
 - Parts a hair apart touch, where a join else has no answer (X19, 2026-12-24)

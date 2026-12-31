@@ -5,6 +5,7 @@ use super::{Operand, Refusal};
 use crate::band::{apart, misses};
 use crate::body::Course;
 use crate::check::{Way, leaves, meets};
+use crate::crossing::{Crossing, crossed};
 use crate::fault::Part;
 use crate::near::{close, nears};
 use crate::oval;
@@ -86,13 +87,30 @@ impl Finder<'_, '_> {
             [On::Face(f), On::Edge(e)] => self.edge_face(1, e, f, pair, limit),
             [On::Face(f), On::Face(g)] => {
                 let [one, two] = [self.sides[0].body.faces[f].surface, self.sides[1].body.faces[g].surface];
-                if ends(&one, &two, limit) {
+                if let Some(crossing) = Crossing::of(&one, &two, limit) {
+                    self.touches(&crossing, pair, limit);
+                    self.found.faces.push([f, g]);
+                } else if ends(&one, &two, limit) {
                     self.found.faces.push([f, g]);
                 } else if !apart(&self.sides[0], f, &self.sides[1], g, limit) {
                     // They may meet in a loop that no edge finds.
                     return self.slanting(pair);
                 }
                 Ok(())
+            }
+        }
+    }
+
+    /// Two equal cylinders touch inside both faces, where no edge is.
+    fn touches(&mut self, crossing: &Crossing, pair: [On; 2], limit: f64) {
+        for p in crossing.touches {
+            let there = |s: usize| if let On::Face(f) = pair[s] { self.sides[s].covers(f, p) } else { false };
+            let known = |n: &Node| {
+                let on = |s: usize| n.on[s].is_some_and(|on| self.sides[s].holds(pair[s], on));
+                on(0) && on(1) && n.at.distance(p) <= limit
+            };
+            if there(0) && there(1) && !self.found.nodes.iter().any(known) {
+                self.node(p, pair);
             }
         }
     }
@@ -189,7 +207,8 @@ impl Finder<'_, '_> {
     fn edge_face(&mut self, s: usize, e: usize, f: usize, pair: [On; 2], limit: f64) -> Result<(), Refusal> {
         let (edge, other) = (self.sides[s].course(e), &self.sides[1 - s]);
         let surface = &other.body.faces[f].surface;
-        let places = match meets(&edge, surface, limit) {
+        let found = crossed(&self.sides[s], e, surface, limit).unwrap_or_else(|| meets(&edge, surface, limit));
+        let places = match found {
             // It is a cut in the face, found with the faces beside it.
             Way::On => return Ok(()),
             Way::Unjudged if misses(&edge, other, f, limit) => return Ok(()),

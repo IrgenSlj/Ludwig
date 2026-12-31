@@ -7,10 +7,12 @@
 //! are the same face twice.
 //!
 //! A plane and a cylinder's face meet in such lines too: straight ones, or a curve that would have to go right round to
-//! close, and no face does. So do two cylinders whose axes are parallel, two surfaces turned about one axis, one with a
+//! close, and no face does. So do two cylinders whose axes are parallel, two equal ones whose axes meet ([`crossing`]), two surfaces turned about one axis, one with a
 //! plane square to its axis or through it, and two that rise together about one axis. Any two others with a round face
 //! may meet in a loop inside both faces that no edge finds, so those are refused by name unless they keep apart in
 //! height, in distance from an axis, or on either side of a plane ([`apart`]).
+//!
+//! [`crossing`]: crate::crossing
 //!
 //! Where two vertices meet, their edges and faces do too. Only the meetings of the smallest parts are reported.
 
@@ -18,6 +20,7 @@ use super::shape::members;
 use super::through::{Way, leaves, meets};
 use crate::band::{apart, misses};
 use crate::body::{Body, Course, Joint};
+use crate::crossing::{Crossing, crossed};
 use crate::draft::Surface;
 use crate::fault::{Fault, Part};
 use crate::near::{again, nears};
@@ -79,7 +82,7 @@ impl Meetings<'_> {
             (Vertex(v), Edge(e)) | (Edge(e), Vertex(v)) => self.vertex_edge(v, self.parts.joints[e]),
             (Edge(e), Edge(g)) => self.edges(self.parts.joints[e.min(g)], self.parts.joints[e.max(g)]),
             (Vertex(v), Face(f)) | (Face(f), Vertex(v)) => self.vertex_face(v, f),
-            (Edge(e), Face(f)) | (Face(f), Edge(e)) => self.edge_face(self.parts.joints[e], f),
+            (Edge(e), Face(f)) | (Face(f), Edge(e)) => self.edge_face(e, f),
             (Face(f), Face(g)) => self.faces(f.min(g), f.max(g)),
         }
     }
@@ -140,14 +143,19 @@ impl Meetings<'_> {
     }
 
     /// An edge through a face, or lying across one between two of its vertices.
-    fn edge_face(&mut self, j: Joint, f: usize) {
+    fn edge_face(&mut self, e: usize, f: usize) {
+        let j = self.parts.joints[e];
         if j.faces.contains(&f) {
             return;
         }
         let (edge, surface) = (self.course(j), &self.parts.body.faces[f].surface);
         let own = j.ends.map(|v| self.has(f, v));
         let limit = self.tol(&j.ends) + self.parts.loose[f];
-        let through = match meets(&edge, surface, limit) {
+        let way = match meets(&edge, surface, limit) {
+            Way::Unjudged => crossed(&self.parts, e, surface, limit).unwrap_or(Way::Unjudged),
+            known => known,
+        };
+        let through = match way {
             Way::Unjudged if misses(&edge, &self.parts, f, limit) => return,
             Way::Unjudged => {
                 self.faults.push(Fault::Unjudged { a: part(j), b: Part::Face(f) });
@@ -174,16 +182,27 @@ impl Meetings<'_> {
             return;
         }
         let limit = self.parts.loose[f] + self.parts.loose[g];
-        if !ends(&one, &two, limit) {
+        let crossing = Crossing::of(&one, &two, limit);
+        if crossing.is_none() && !ends(&one, &two, limit) {
             if !apart(&self.parts, f, &self.parts, g, limit) {
                 self.faults.push(Fault::Unjudged { a: Part::Face(f), b: Part::Face(g) });
             }
             return;
         }
         let common = if shared.len() > 1 { self.common(f, g) } else { vec![] };
+        // Where two equal cylinders touch no edge need be.
+        for p in crossing.iter().flat_map(|x| x.touches) {
+            let known = shared.iter().any(|v| self.at(*v).distance(p) <= limit);
+            let inside = !known && common.iter().all(|e| e.distance(p) > limit);
+            if inside && self.parts.covers(f, p) && self.parts.covers(g, p) {
+                self.meet(Part::Face(f), Part::Face(g));
+            }
+        }
         for (i, &v) in shared.iter().enumerate() {
             for &w in &shared[i + 1..] {
-                let between = middles(&one, &two, self.at(v), self.at(w), limit).into_iter();
+                let (a, b) = (self.at(v), self.at(w));
+                let between =
+                    crossing.map_or_else(|| middles(&one, &two, a, b, limit), |x| x.middles(a, b)).into_iter();
                 let met = between.filter(|p| one.off(*p) <= limit && two.off(*p) <= limit);
                 // Not on an edge they have in common, between these two vertices or others, nor at a third vertex: the
                 // stretches on either side of that are looked at too.

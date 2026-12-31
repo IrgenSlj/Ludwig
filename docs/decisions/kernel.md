@@ -264,7 +264,7 @@ and holes wound as before. The wall with an off-centre door in `engine/tests/eng
 - **Evidence:** [KERNEL](../KERNEL.md).
 - **Price:** the 3D module grows from 354 to 368 KB gzipped; its limit goes from 352 to 376 KiB. Results of round bodies moved in their last bits.
 - **Rejected:** arcs or cubics near the ellipse: the two faces would no longer lie on their edge, and the checks would need a looser limit.
-- **Left:** two cylinders at an angle and slanting cuts through cones, balls and rings. Their edges need the curve itself.
+- **Left:** two cylinders at an angle, but for equal ones ("Two equal cylinders cross in two ellipses"), and slanting cuts through cones, balls and rings. Their edges need the curve itself.
 
 ## An open cut of a cone is kept as cubics (F3b, 2026-12-23)
 
@@ -400,3 +400,18 @@ and holes wound as before. The wall with an off-centre door in `engine/tests/eng
   model space a straight piece stands in, and the side turns there by up to 0.002 degrees; a view takes that as smooth.
 - **Rejected:** short straight pieces, which show as facets and shade as such; an exact ruled side for each kind of curve, above.
 - **Would reverse:** a use that needs the exact curve on a solid, such as a tool path. No file changes then: only the solid is made anew.
+
+## Two equal cylinders cross in two ellipses (6.5, 2026-12-31)
+
+- **Decision:** two cylinders as wide as each other, whose axes meet, are cut in the two planes that halve the angles between the axes.
+  The edge is the part of an ellipse we have; nothing new is stored. Whether two are equal and their axes meet is asked with
+  the tolerance of the two faces, once: others that slant to each other are refused by name as before.
+- **Where the two ellipses cross each other** the bodies touch, on the line square to both axes. No edge need pass there, so the join makes a
+  corner there itself, and the check of a body looks at those two places too.
+- **Near such a place** both surfaces lie within the tolerance of each other for some hundredths of a mm, and neither a distance nor a ray tells a
+  side. The two planes do: a point of one cylinder is within the other when it lies between them. An edge meets the other cylinder where it meets a plane.
+- **One without the other**, when it goes right through, is two pieces that touch in two points: refused, as that is no solid.
+- **Evidence:** volume in common 16 r³ / (3 sin a) and its area, unions, pipes bored through, a groin of two vaults; 9,000 random pairs, and 1,500
+  whose seam passes the touching place by 1e-8 to 10 degrees, where one pair in 1,500 is refused by name.
+- **A body grows evenly:** its ellipses stay in their planes. A corner on a seam now stays in the seam's plane, so the seam stays straight.
+- **Would reverse:** the fitted edge (6.11) for unequal ones; equal ones stay exact.

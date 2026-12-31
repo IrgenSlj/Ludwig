@@ -10,6 +10,7 @@ mod meet;
 mod split;
 
 use crate::body::{Body, Course};
+use crate::crossing::Crossing;
 use crate::draft::{Cylinder, Draft, DraftArc, DraftFace, Rising, Step, Surface, Turned, Vertex};
 use crate::fault::{Fault, Part};
 use crate::near::point_segment;
@@ -81,7 +82,7 @@ impl fmt::Display for Refusal {
             Refusal::Slanting { parts: [(a, p), (b, q)] } => {
                 write!(
                     f,
-                    "{p} of {} and {q} of {} slant: only a flat face cuts a round one at a slant, and not almost along it",
+                    "{p} of {} and {q} of {} slant: only a flat face cuts a round one at a slant, or its equal with an axis that meets its own, and not almost along it",
                     name(a),
                     name(b)
                 )
@@ -150,7 +151,9 @@ pub fn join(first: &Body, second: &Body, how: Join) -> Result<Joined, Refusal> {
             Refusal::Lost { .. } => joined_at(&sides, how, 0.0, true).map_err(|_| again),
             _ => Err(again),
         }),
-        Refusal::Unsound { fault: Fault::Meet { .. }, .. } => joined_at(&sides, how, HAIR, false).map_err(|_| refusal),
+        Refusal::Open { .. } | Refusal::Unsound { fault: Fault::Meet { .. }, .. } => {
+            joined_at(&sides, how, HAIR, false).map_err(|_| refusal)
+        }
         _ => Err(refusal),
     })
 }
@@ -230,12 +233,25 @@ fn place(split: &Split, s: usize, f: usize, piece: &Loops, strips: bool) -> Opti
         }
         match other.body.contains(p) {
             Some(inside) => Some(if inside { Place::Inside } else { Place::Outside }),
-            None if strips => strip(own, f, other, p),
-            None => None,
+            None => beside(own, f, other, p).or_else(|| strips.then(|| strip(own, f, other, p)).flatten()),
         }
     };
     // A round face may touch this one at the very point asked for, so there are two more.
     [0.5, 0.37, 0.71].into_iter().find_map(at)
+}
+
+/// Where a point of a round face lies that is too near an equal one of the other body, beside a place where the two touch: the
+/// planes they cross in tell it still.
+fn beside(own: &Parts, f: usize, other: &Parts, p: Point3) -> Option<Place> {
+    let one = &own.body.faces[f].surface;
+    (0..other.body.faces.len()).find_map(|g| {
+        let two = &other.body.faces[g].surface;
+        let limit = own.tol(On::Face(f)) + other.tol(On::Face(g));
+        let crossing = Crossing::of(one, two, limit)?;
+        let Surface::Cylinder(d) = two else { return None };
+        let near = two.off(p) <= limit && other.covers(g, p);
+        near.then(|| if crossing.within(p) == d.hollow { Place::Outside } else { Place::Inside })
+    })
 }
 
 /// Where a point of a flat face lies that is too near the other body to have a side: in the flat face there, when one covers it.

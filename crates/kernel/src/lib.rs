@@ -33,6 +33,7 @@ mod boolean;
 mod carried;
 mod cells;
 mod check;
+mod crossing;
 mod draft;
 mod eased;
 mod fault;

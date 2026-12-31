@@ -4,13 +4,14 @@
 
 use crate::body::{Body, Course};
 use crate::boolean::{Join, Joined, Refusal, join};
+use crate::crossing::Crossing;
 use crate::draft::{Bend, Cylinder, Meridian, Surface, Turned};
 use crate::fault::{Fault, Part};
 use crate::oval::Turn;
 use crate::turned::half;
 use ludwig_math::curve::{Circle2, Line2, Plane};
 use ludwig_math::tol::{MAX_TOL, RESOLUTION, Tol};
-use ludwig_math::vec::{Point3, Vec3};
+use ludwig_math::vec::{Dir3, Point3, Vec3};
 use std::f64::consts::PI;
 use std::fmt;
 
@@ -134,9 +135,11 @@ impl Body {
         for c in &self.coedges {
             round[c.from].push(c.face);
         }
+        let seams = self.seams();
         for (v, faces) in round.iter().enumerate() {
             let vertex = &mut draft.vertices[v];
-            let on: Vec<&Surface> = faces.iter().map(|f| &draft.faces[*f].surface).collect();
+            let on = faces.iter().map(|f| &draft.faces[*f].surface).chain(seams[v].as_ref());
+            let on: Vec<&Surface> = on.collect();
             let at = self.tip(faces, vertex.at, vertex.tol.mm(), by).or_else(|| corner(&on, vertex.at));
             vertex.at = at.ok_or(Unmoved::Apart { vertex: v })?;
             let off = on.iter().fold(vertex.tol.mm(), |t, s| t.max(s.off(vertex.at) + 0.01 * RESOLUTION));
@@ -148,9 +151,13 @@ impl Body {
             let old = &self.arcs[i];
             if matches!(a.bend, Bend::Oval { .. }) {
                 // It lies where its two faces now meet, and runs the way it did.
-                let turn = self.oval_faces(i).and_then(|[f, g]| {
-                    let (Surface::Plane(p), Surface::Cylinder(c)) = (faces[f], faces[g]) else { return None };
-                    Turn::cut(&c, &p)
+                let turn = self.oval_faces(i).and_then(|[f, g]| match (faces[f], faces[g]) {
+                    (Surface::Plane(p), Surface::Cylinder(c)) => Turn::cut(&c, &p),
+                    // Two equal ones that grew alike still cross in the planes they did.
+                    (one, two) => {
+                        let same = |t: &Turn| t.axis.dot(a.axis).abs() > 1.0 - 1e-9;
+                        Crossing::of(&one, &two, RESOLUTION)?.turns.into_iter().find(same)
+                    }
                 });
                 let turn = turn.ok_or(Unmoved::Gone(Part::Arc(i)))?;
                 let axis = if turn.axis.dot(a.axis) > 0.0 { turn.axis } else { -turn.axis };
@@ -182,7 +189,25 @@ impl Body {
         Body::new(draft).map_err(|faults| Unmoved::Unsound(faults.into_iter().next().unwrap_or(Fault::Empty)))
     }
 
-    /// The flat face and the cylinder that meet in an ellipse.
+    /// Of each vertex at the end of a seam, the plane through the seam and the axis: the two halves of a cylinder leave open
+    /// where along the round they meet, and the seam stays straight only when both its ends stay in that plane.
+    fn seams(&self) -> Vec<Option<Surface>> {
+        let mut all = vec![None; self.vertices.len()];
+        for j in self.joints().filter(|j| j.arc.is_none()) {
+            let [Surface::Cylinder(c), Surface::Cylinder(d)] = j.faces.map(|f| self.faces[f].surface) else { continue };
+            if c != d {
+                continue;
+            }
+            let out = self.vertices[j.ends[0]].at - c.axis.origin;
+            if let Some(n) = Dir3::new(c.axis.z().vec().cross(out)) {
+                let plane = Surface::Plane(Plane::new(c.axis.origin, n));
+                j.ends.iter().for_each(|v| all[*v] = Some(plane));
+            }
+        }
+        all
+    }
+
+    /// The two faces that meet in an ellipse, a flat one first.
     fn oval_faces(&self, arc: usize) -> Option<[usize; 2]> {
         let c = self.coedges.iter().find(|c| c.arc == Some(arc))?;
         let faces = [c.face, self.coedges[c.twin].face];

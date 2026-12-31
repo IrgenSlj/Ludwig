@@ -40,7 +40,7 @@ typing comes before any new one (V398). What waits for their hand or eye is one 
 |---|---|---|
 | H2 | 2.7, 2.19, 2.20, 2.8, 2.9 with 3.7, 2.10, 4.10 | Windows: the settings hold the switches of H1; then the groups (V368); the clean window goes with them |
 | I | The rest of 5.2, then 5.1, 5.3, 5.4, 5.5 | Saved records first in each |
-| J | 6.5, 6.4, 6.11, 6.7, 6.9 | The hard part of the kernel, split by what each part needs (V373); 6.9 changes the saved file, so it is a round of its own |
+| J | 6.4, 6.11, 6.7, 6.9 | The hard part of the kernel, split by what each part needs (V373); 6.9 changes the saved file, so it is a round of its own |
 | K | 3.1, 3.2, 3.3, 3.5, 3.6, then 6.8 | Agents, once the commands are settled |
 | | 5.7 | It waits for the owner's own designs |
 
@@ -99,7 +99,6 @@ Code: `kernel`, `geometry`, `math`, `plane`. Check: native and wasm, and the com
 | Step | Work | Done when |
 |---|---|---|
 | 6.4 | A round face with any outline: a flat face cuts a ball or a cone where today's edges can say it; then one edge between flat faces rounded or cut, also where it ends at a slant (B4, OC15j) | A dome over a square room; a rounded edge that ends on a slanting face |
-| 6.5 | Two equal round bodies that cross at an angle (B5) | Equal pipes and crossing vaults against their integrals |
 | 6.11 | One new kind of edge, a fitted curve that tells how far off it is: unequal pipes, a cone cut along its side, a ramp between two paths that widens on a turn (B4, B5, OC15h c) | A tapered column in a wall; no gap wider than the bound it tells |
 | 6.7 | Reading STEP: what we write, then what others write, if it passes our check (B3) | What was written comes back the same |
 | 6.8 | A test of our own for each comparison; then the comparison kernel goes (C1, C2) | [KERNEL's gates](docs/KERNEL.md#retiring-the-comparison-backends) are met; a clean copy builds and runs without it |

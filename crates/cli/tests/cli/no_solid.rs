@@ -91,7 +91,7 @@ pub(super) fn id(of: &Value) -> String {
 fn joining_what_the_engine_cannot_join_is_refused() {
     let shop = Shop::new("cross");
     let post = shop.post("Post", 0.0);
-    let rail = shop.solid("bar", json!({"lines": [[[-50, 0, 50], [50, 0, 50]]], "radius": 20, "name": "Rail"}));
+    let rail = shop.solid("bar", json!({"lines": [[[-50, 0, 50], [50, 0, 50]]], "radius": 15, "name": "Rail"}));
     assert_eq!(shop.solids(), 2);
     for row in ["union", "subtract", "intersect"] {
         shop.refuses(row, json!({"part": post, "with": [rail]}), "Post: ");
@@ -99,6 +99,16 @@ fn joining_what_the_engine_cannot_join_is_refused() {
     // Two that only touch.
     let beside = shop.post("Beside", 40.0);
     shop.refuses("union", json!({"part": post, "with": [beside]}), "Post: ");
+}
+
+/// A rail as wide as the post, through its middle, is one solid with it.
+#[test]
+fn a_post_and_a_rail_as_wide_are_joined() {
+    let shop = Shop::new("equal");
+    let post = shop.post("Post", 0.0);
+    let rail = shop.solid("bar", json!({"lines": [[[-50, 0, 50], [50, 0, 50]]], "radius": 20, "name": "Rail"}));
+    shop.draw("union", json!({"part": post, "with": [rail]}));
+    assert_eq!(shop.solids(), 1);
 }
 
 #[test]
@@ -115,7 +125,7 @@ fn a_wall_too_thick_for_its_box_and_an_outline_that_makes_no_solid_are_refused()
 fn a_book_that_holds_such_a_part_already_can_still_be_worked_on() {
     let shop = Shop::new("old");
     let post = shop.post("Post", 0.0);
-    let rail = shop.solid("bar", json!({"lines": [[[-50, 0, 50], [50, 0, 50]]], "radius": 20, "name": "Rail"}));
+    let rail = shop.solid("bar", json!({"lines": [[[-50, 0, 50], [50, 0, 50]]], "radius": 15, "name": "Rail"}));
     let mut book: Value = serde_json::from_slice(&std::fs::read(&shop.book).unwrap()).unwrap();
     let parts = book["parts"].as_array_mut().unwrap();
     parts.iter_mut().find(|p| p["meta"]["id"] == post.as_str()).unwrap()["with"] =
