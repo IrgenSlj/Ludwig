@@ -41,7 +41,7 @@ typing comes before any new one (V398). What waits for their hand or eye is one 
 | T | The sitting | What stopped the owner's hand on 31 December (V408 to V428). All of it is built; the next sitting comes now, and its cards are in `lab/TESTS.md` |
 | T2 | 2.30, 2.25 | How the views look and what they are (V413, V425, V426): large, and they stop no hand |
 | H2 | 2.7, 2.19, 2.20, 2.8, 2.9 with 3.7, 2.10, 4.10 | Windows: the settings hold the switches of H1; then the groups (V368); the clean window goes with them |
-| I | The rest of 5.2, then 5.1, 5.3, 5.4, 5.5 | Saved records first in each |
+| I | 5.9, the rest of 5.2, then 5.1, 5.3, 5.4, 5.5 | Saved records first in each |
 | J | 6.11, 6.7, 6.9 | The hard part of the kernel, split by what each part needs (V373); 6.9 changes the saved file, so it is a round of its own |
 | K | 3.1, 3.3, 3.5, 3.6, then 6.8 | Agents, once the commands are settled |
 | | 5.7 | It waits for the owner's own designs |
@@ -94,6 +94,7 @@ Code: `book` (page, pdf, dxf, format), `drafting`, `material`. Check: `book`, `d
 | 5.4 | Marks: the scale bar on a page, north, revision cloud, arrows bound to what they point at (S7, V285) | Each follows its thing and leaves in SVG, PDF and DXF |
 | 5.5 | Shade in elevations, a scene on a page, joints and courses in true size (V291) | An eave of 1 m throws 10 mm at 1:100; lines stay lines |
 | 5.7 | The houses that come with Ludwig: the owner's own designs, first the steel house turned their way, a concrete one later (V175, V193, V373) | They open from the list, and a build can leave them out |
+| 5.9 | An outline extruded round a stair gets a hole where its first step stands, and none for the others (seen in the rehearsal of round T) | A solid that stands in many places makes a hole at each or at none, and the line says which |
 
 ## 6. The engine
 
