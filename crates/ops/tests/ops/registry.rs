@@ -4,7 +4,7 @@
 use ludwig_ops::modes::Mode;
 use ludwig_ops::spec::{CommandSpec, Key};
 use ludwig_ops::table::{self, ludwig, pad, shared};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// Whether the section `rows` or the shared one has `c`: the section says which program a command is for.
 fn within(rows: &[&CommandSpec], c: &CommandSpec) -> bool {
@@ -134,6 +134,23 @@ fn the_documented_keys_are_the_tables() {
     } else {
         assert_eq!(&text[from..to], list_of, "run it with BLESS=1 and read the diff");
     }
+}
+
+/// `came.rs` has every row once, in the order they came: `BLESS=1` adds the new ones at its end.
+#[test]
+fn each_row_has_its_place_in_the_order_they_came() {
+    let new: Vec<&str> = table::all().map(|c| c.id).filter(|id| !table::CAME.contains(id)).collect();
+    if std::env::var_os("BLESS").is_some() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/src/table/came.rs");
+        let text = std::fs::read_to_string(path).expect("the list");
+        let kept = text.strip_suffix("];\n").expect("its end");
+        let lines: String = new.iter().map(|id| format!("    \"{id}\",\n")).collect();
+        std::fs::write(path, format!("{kept}{lines}];\n")).expect("written");
+        return;
+    }
+    assert!(new.is_empty(), "{new:?}: run it with BLESS=1");
+    let once: BTreeSet<_> = table::CAME.iter().collect();
+    assert_eq!(once.len(), table::CAME.len(), "one is there twice");
 }
 
 /// A pair joins two rows of one intent, one in each program, and both name it.

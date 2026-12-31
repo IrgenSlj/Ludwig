@@ -211,7 +211,7 @@ impl Server {
         let version = VERSIONS[1..].iter().copied().find(|v| *v == asked).unwrap_or(VERSIONS[1]);
         self.version = Some(version);
         self.forms = ask::forms(version, params.get("capabilities"));
-        let mut server = json!({"name": "ludwig", "version": env!("CARGO_PKG_VERSION")});
+        let mut server = json!({"name": "ludwig", "version": own_version()});
         if modern(version) {
             server["title"] = json!("Ludwig");
         }
@@ -346,6 +346,11 @@ impl Server {
     fn list(&self, version: &str) -> Value {
         json!({"tools": self.table.tools().iter().map(|t| listed(t, self.table.input(t), version)).collect::<Vec<_>>()})
     }
+}
+
+/// The program's version with the number of commands that have come: a new command changes it by itself (V312).
+fn own_version() -> String {
+    format!("{}+{}", env!("CARGO_PKG_VERSION"), ludwig_agent::tools::came())
 }
 
 /// Titles, output schemas and structured results came after the oldest version answered.

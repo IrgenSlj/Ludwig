@@ -2,6 +2,15 @@
 
 How an agent reaches Ludwig, what it may do and where it runs. The index is [DECISIONS.md](../DECISIONS.md).
 
+## The version of the commands is worked out from their table (3.2, V312, 2026-12-31)
+
+- **Decision:** the list of `rows` ends with a `version`: how many commands have come, and a print of all that a program reads of them. `rows` with
+  `since` names those that came later and says whether the others changed. The server's own version carries the number.
+- **Why:** nobody has to think of it: a new row changes the version by itself. `ops/src/table/came.rs` keeps the ids in the order they came, and its test
+  adds new ones; an id that is gone stays, so that the number keeps its meaning.
+- **Rejected:** a date or a hand-written number (forgotten once, wrong for good); a mark for each row in the version (long, and each look pays for it);
+  a list of old versions with their texts (grows without end, to say what a second look says).
+
 ## What only a model reads goes out once (OC11h, 2026-12-27)
 
 - **Decision:** the answers of `rows` go out as text alone, without a schema. A tool with a schema has to send a record too, and what a host

@@ -2,12 +2,14 @@
 //! a model can meet, with every answer checked against the tool's output schema.
 
 use ludwig_agent::pad::PadDocument;
-use ludwig_agent::tools::{CallError, Table, Tool};
+use ludwig_agent::tools::{CallError, Table, Tool, version};
 use ludwig_book::model::SheetKind;
 use ludwig_drafting::ARGUMENTS;
+use ludwig_ops::table::CAME;
 use ludwig_sketchbook::pad::{Command, Config, Pad};
-use ludwig_sketchbook::tool::catalogue::Catalogue;
+use ludwig_sketchbook::tool::catalogue::{Arguments, Catalogue, Takes};
 use serde_json::{Map, Value, json};
+use std::collections::BTreeSet;
 
 fn pad() -> Pad {
     let catalogue = Catalogue::with(&ludwig_drafting::ENTRIES);
@@ -80,8 +82,49 @@ fn rows_lists_every_row_by_what_it_does() {
     let mut doc = PadDocument::new(&mut pad);
     let answer = call(&mut table(), &mut doc, "rows", Value::Null);
     let does: Value = ARGUMENTS.rows.iter().map(|r| (r.id.to_owned(), json!(r.does))).collect::<Map<_, _>>().into();
-    assert_eq!(answer, json!({ "does": does }));
+    assert_eq!(answer, json!({ "does": does, "version": version(&ARGUMENTS) }));
     assert_eq!(does["circle"], "A circle by its radius, points on it or curves it touches.");
+}
+
+/// A program that comes back is told which commands came since, and whether the others are as it knew them (V312).
+#[test]
+fn rows_tells_what_came_since_a_version() {
+    let mut pad = pad();
+    let mut doc = PadDocument::new(&mut pad);
+    let now = version(&ARGUMENTS);
+    let mut since = |known: &str| call(&mut table(), &mut doc, "rows", json!({ "since": known }));
+    assert_eq!(since(&now), json!({"version": now, "new": {}, "others": "as they were"}));
+
+    // One that knew all but the last two that a program can call.
+    let last = CAME.iter().rposition(|id| ARGUMENTS.rows.iter().any(|r| r.id == *id)).unwrap();
+    let before = CAME[..last].iter().rposition(|id| ARGUMENTS.rows.iter().any(|r| r.id == *id)).unwrap();
+    let told = since(&format!("{before}-00000000"));
+    let new: Vec<_> = told["new"].as_object().unwrap().keys().map(String::as_str).collect();
+    assert_eq!(BTreeSet::from_iter(new), BTreeSet::from([CAME[before], CAME[last]]));
+    assert!(told["others"].as_str().unwrap().starts_with("changed"));
+
+    for wrong in ["", "12", "9999-00000000", "x-00000000", "12-0"] {
+        assert_eq!(refused(&mut table(), &mut doc, "rows", json!({ "since": wrong })).0, "bad_arguments", "{wrong}");
+    }
+    let both = json!({"since": now, "ids": ["line"]});
+    assert_eq!(refused(&mut table(), &mut doc, "rows", both).0, "bad_arguments");
+}
+
+/// A new row, a new field and other words each change the version by themselves.
+#[test]
+fn the_version_is_worked_out_from_the_table() {
+    let one = Takes { id: "line", does: "A line.", reads: false, fields: &[("refs", "{}")] };
+    let of = |rows: Vec<Takes>| version(&Arguments { rows: Vec::leak(rows), ..ARGUMENTS });
+    let first = of(vec![one]);
+    assert_eq!(first, of(vec![one]));
+    for other in [
+        vec![one, Takes { id: "arc", ..one }],
+        vec![Takes { does: "A straight line.", ..one }],
+        vec![Takes { fields: &[("refs", "{}"), ("close", "{}")], ..one }],
+        vec![Takes { fields: &[("ref", "s{}")], ..one }],
+    ] {
+        assert_ne!(first, of(other));
+    }
 }
 
 #[test]

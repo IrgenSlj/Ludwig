@@ -22,9 +22,9 @@ pub const ROWS: Tool = Tool {
     name: "rows",
     title: "Drawing rows",
     description: "The rows you can draw with. Without arguments: each id and what it does. With ids: those \
-                  whole, each with its tool, its args, an example, and how to write a point. With find: the two rows your words fit best, whole, and what others near do. \
+                  whole, each with tool, args, an example, and how to write a point. With find: the two rows your words fit best, whole, and what others near do. \
                   Ask for a row before you first call it.",
-    input: r#"{"type":"object","properties":{"ids":{"type":"array","items":{"type":"string"},"description":"Row ids."},"find":{"type":"string","description":"What to do, in everyday words."}},"additionalProperties":false}"#,
+    input: r#"{"type":"object","properties":{"ids":{"type":"array","items":{"type":"string"}},"find":{"type":"string","description":"What to do, in everyday words."},"since":{"type":"string","description":"What came after this `version`."}},"additionalProperties":false}"#,
     output: None,
     read_only: true,
     idempotent: true,
@@ -61,8 +61,8 @@ pub const MEASURE: Tool = Tool {
 pub const PROPOSE: Tool = Tool {
     name: "propose",
     title: "Propose a drawing call",
-    description: "Run a row dry on the revision and sheet you inspected; the drawing does not change. The answer \
-                  lists what the call would make and change, exact lengths, and a verdict per check. Send a check \
+    description: "Run a row dry on the revision and sheet you inspected. The answer \
+                  lists what it would make and change, exact lengths, and a verdict per check. Send a check \
                   for each length you intend, and for a solid points that must be filled and empty: volume and box alone pass one that stands aside or turned round.",
     input: r#"{"type":"object","properties":{"revision":{"type":"integer","minimum":0,"description":"From your last answer that gives one."},"sheet":{"type":"string","description":"From the same answer."},"row":{"type":"string","description":"The id of a row that draws."},"args":{"type":"object","description":"What rows gives for it, and no other field."},"checks":{"type":"array","items":{"type":"object","properties":{"item":{"type":"integer","minimum":0,"description":"Which item of those this call makes, from 0; where it makes none, of those it changes. A rectangle or polyline is one item, as long as all its sides together."},"length":{"type":"number","description":"Its length, in the sheet's units."},"part":{"type":"string","description":"A part's id, or step:0 for the first thing this row makes."},"volume":{"type":"number","description":"Of one of its places, in mm³."},"box":{"type":"array","items":{"type":"number"},"minItems":6,"maxItems":6,"description":"Round all its places, in project mm: lowest x, y, z, then highest."},"filled":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3,"description":"A point in project mm that must be inside a solid."},"empty":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3,"description":"One in none, as in a doorway."}},"additionalProperties":false},"description":"Each one of: item with length; part with volume; part with box; filled; empty."},"layer":{"type":"string","minLength":1,"description":"The layer for its new marks, by name; the row layer makes one. Left out: the one kept for what the row makes, or the person's."},"look":{"type":"object","properties":{"colour":{"type":"string","description":"As #rrggbb, or medium for the pen's own."},"weight":{"type":"integer","minimum":1,"description":"Its lines' width on paper, in 0.01 mm: 13 to 100 is usual, a marker's 300 to 1500."},"dash":{"type":"string","description":"solid, dashed, dotted or dash_dot."},"pen":{"enum":["technical_pen","pen","pencil","brush","marker"]},"opacity":{"type":"number","minimum":0.1,"maximum":1}},"additionalProperties":false,"description":"How its new marks look, where not as their layer says. In a sketch, which has no layers, all they have."},"then":{"type":"array","items":{"type":"object","properties":{"row":{"type":"string"},"args":{"type":"object"},"layer":{"type":"string"},"look":{"type":"object"},"sheet":{"type":"string","description":"A figure an earlier step makes: step:0."}},"required":["row","args"],"additionalProperties":false},"description":"More rows for the same step: all happen or none. In them step:0 is the id of the first thing this row makes, step:0.1 of its second, step:1 of what then's first row makes."}},"required":["revision","sheet","row","args"],"additionalProperties":false}"#,
     output: Some(
@@ -75,8 +75,8 @@ pub const PROPOSE: Tool = Tool {
 pub const COMMIT: Tool = Tool {
     name: "commit",
     title: "Commit a proposal",
-    description: "Apply your latest proposal, by its id. It is refused if the drawing changed since (inspect and \
-                  propose again), a newer proposal replaced it, or a check failed. The answer is the new revision.",
+    description: "Apply your latest proposal, by its id. Refused if the drawing changed (inspect and \
+                  propose again), a newer one replaced it, or a check failed.",
     input: r#"{"type":"object","properties":{"proposal":{"type":"string","minLength":1,"description":"The id from propose."}},"required":["proposal"],"additionalProperties":false}"#,
     output: Some(
         r#"{"type":"object","properties":{"proposal":{"type":"string"},"revision":{"type":"integer","minimum":0}},"required":["proposal","revision"]}"#,

@@ -14,7 +14,7 @@ The same tests run on both.
 
 | Call | What it does |
 |---|---|
-| `rows` | The commands: all in one line each, or some whole (by `ids`, or by everyday words in `find`), with their schema, an example and the tool that runs them |
+| `rows` | The commands: all in one line each, or some whole (by `ids`, or by everyday words in `find`), with their schema, an example and the tool that runs them. The whole list has a `version`, worked out from the table; `since` with one names the commands that came after it and says whether the others changed |
 | `inspect` | Sheets, items, one item, parts, layers. A page ends at 200 rows or 24 KiB; a record over 32 KiB is refused, a proposal over 16. `solids` tells the solids in short, each by `id` and `name` as in every answer; `again` says nothing changed since the same look; `since` names what the hand did since the agent last read, never the agent's own work |
 | `measure` | A reading, `area` or `measure`, kept nowhere: each value with its name, units and method |
 | `propose` | A call run dry on what was inspected, with a verdict for each check, and in `reach` the edges it moves and the solids and sheets that follow |

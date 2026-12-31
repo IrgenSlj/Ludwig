@@ -50,7 +50,7 @@ pub fn client(id: &Value, params: &Map<String, Value>) -> Result<Option<Client>,
 
 /// What the server is: its versions, its one capability and how to use it.
 pub fn discover(instructions: &str) -> Value {
-    let server = json!({"name": "ludwig", "title": "Ludwig", "version": env!("CARGO_PKG_VERSION")});
+    let server = json!({"name": "ludwig", "title": "Ludwig", "version": crate::own_version()});
     kept(json!({
         "supportedVersions": VERSIONS,
         "capabilities": {"tools": {}},

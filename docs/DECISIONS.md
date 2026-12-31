@@ -148,6 +148,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 
 ## Agents: [decisions/agent.md](decisions/agent.md)
 
+- The version of the commands is worked out from their table (3.2, V312, 2026-12-31)
 - A refusal names the most that works, and an unknown command the nearest (LC6, 2026-12-25)
 - The AI window asks, talks and remembers (N3.8, V178, 2026-12-24)
 - An agent draws a step in one call (OC11f, V211, 2026-12-24)

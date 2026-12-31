@@ -6,9 +6,12 @@
 //! entity. Rows with the same intent but a different gesture in each program are distinct rows that name each
 //! other in `pair`.
 
+mod came;
 pub mod ludwig;
 pub mod pad;
 pub mod shared;
+
+pub use came::CAME;
 
 use crate::spec::CommandSpec;
 

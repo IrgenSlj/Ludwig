@@ -17,8 +17,11 @@ mod draw;
 mod plain;
 mod schema;
 mod short;
+mod version;
 
 pub use ludwig_sketchbook::tool::catalogue::Arguments;
+pub use version::{came, version};
+
 pub use schema::{COMMIT, DRAW, INSPECT, MEASURE, PROPOSE, ROWS, SETTINGS, Tool, VIEWS};
 
 use crate::check;
@@ -225,9 +228,9 @@ impl Table {
     }
 
     /// With nothing asked, every row by what it does; with `ids` those rows whole, with `find` the likeliest whole and some others by
-    /// what they do.
+    /// what they do, with `since` those that came after a version.
     fn rows(&self, doc: &dyn Document, args: &Value) -> Result<Value, Refusal> {
-        let a = Args::of(args, &["ids", "find"])?;
+        let a = Args::of(args, &["ids", "find", "since"])?;
         let rows = doc.rows();
         let specs: Vec<_> = rows.iter().filter_map(|r| table::find(r.id)).collect();
         let near =
@@ -262,8 +265,23 @@ impl Table {
             let does = self.arguments.rows.iter().find(|r| r.id == id).map_or("", |r| r.does);
             (id.to_owned(), json!(does))
         };
+        let version = version(self.arguments);
+        if let Some(known) = a.text("since")? {
+            if args.get("ids").is_some() || args.get("find").is_some() {
+                return Err(bad("`since` stands alone: ask for rows by `ids` or `find` after it"));
+            }
+            let came = version::since(known).ok_or_else(|| bad("`since`: a `version` that rows told you"))?;
+            let new: Map<_, _> =
+                came.iter().filter(|id| rows.iter().any(|r| r.id == **id)).map(|id| does(id)).collect();
+            // The others may take something else now, or say it better.
+            let same = known == version;
+            return Ok(
+                json!({ "version": version, "new": new, "others": if same { "as they were" } else { "changed: ask for a row again before you call it" } }),
+            );
+        }
         if ids.is_empty() {
-            return Ok(json!({ "does": rows.iter().map(|r| does(r.id)).collect::<Map<_, _>>() }));
+            let does: Map<_, _> = rows.iter().map(|r| does(r.id)).collect();
+            return Ok(json!({ "does": does, "version": version }));
         }
         let mut whole = Vec::new();
         let mut parts = BTreeSet::new();
