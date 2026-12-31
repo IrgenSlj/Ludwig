@@ -478,7 +478,7 @@ impl Pad {
         if let Some(kept) = self.line.asks.and_then(now) {
             return format!("{kept}: Enter keeps it");
         }
-        if self.line.asks.is_some() || !self.works() || talk.wants.is_empty() {
+        if self.line.asks.is_some() || talk.wants.is_empty() {
             return String::new();
         }
         match self.means(talk) {
@@ -496,8 +496,7 @@ impl Pad {
 
     /// The sign between the first number typed now and the second one, where there may be one.
     pub(super) fn goes_on(&self, talk: &Talk) -> Option<char> {
-        let waits =
-            self.life.current() != REST && self.places.half.is_none() && self.line.asks.is_none() && self.works();
+        let waits = self.life.current() != REST && self.places.half.is_none() && self.line.asks.is_none();
         match self.means(talk) {
             Means::Length(..) if waits => Some('<'),
             Means::Corner if waits => Some(','),
@@ -511,9 +510,6 @@ impl Pad {
             let such = if !self.in_space { "Line" } else { "Box" };
             return Some(format!("Start a command first, such as {such}."));
         }
-        if !self.works() {
-            return Some(format!("Places are typed in {}.", self.program.word(Mode::Design)));
-        }
         if self.talk().wants.is_empty() {
             return Some(format!("{} takes no typed place.", self.current().name));
         }
@@ -523,6 +519,10 @@ impl Pad {
 
     /// Where a length starts: the place the tool draws from, or the last one where it is in the middle of something.
     pub(super) fn base(&self) -> Option<Point2> {
+        // Words are being written: no place is asked for.
+        if self.status.editing.is_some() {
+            return None;
+        }
         let from = self.places.sight.and_then(|s| s.from);
         from.or_else(|| self.places.last.filter(|_| self.places.looked && self.tool.busy()))
     }

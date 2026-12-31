@@ -74,7 +74,7 @@ impl Pad {
     /// ([`Pad::aside`]); at rest with nothing chosen it is the last command again (V418), else it opens the keys that fit. Two
     /// `fingers` open them with nothing chosen too, as glass has no wheel, but in Sketch.
     pub(super) fn secondary(&mut self, at: Point2, on: Option<Solid>, fingers: bool) {
-        let resting = self.life.current() == REST || !self.works();
+        let resting = self.life.current() == REST;
         let waits = self.zoom_waiting() || self.layer_waits() || self.gathering || self.values_at.is_some();
         if !std::ptr::eq(self.program, &modes::LUDWIG) || !resting || waits || self.presenting {
             return self.aside();
@@ -112,10 +112,7 @@ impl Pad {
     /// The space bar: the last command again, on what is chosen; with something in progress that goes on.
     pub(super) fn last_again(&mut self) {
         self.fits_end();
-        // A mode with nothing in hand starts it too.
-        if self.works() || !self.again() {
-            self.aside();
-        }
+        self.aside();
     }
 
     /// The keys go; whether they were out.

@@ -756,7 +756,7 @@ impl Pad {
             likes: self.look_waits(),
             in_space: self.in_space,
             aims: self.aims(),
-            seeks: if self.works() && self.life.current() != REST { self.seeks } else { Seeks::Place },
+            seeks: if self.life.current() != REST { self.seeks } else { Seeks::Place },
             reference: self.tool.plane_pick().filter(|_| self.aims()).map(|pick| pick as u32),
             begun: self.begun(),
             picks: self.picks(),

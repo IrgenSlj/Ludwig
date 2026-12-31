@@ -201,7 +201,7 @@ impl Pad {
             let out = self.tool.hand(gives.items, &mut cx);
             self.apply(out);
         } else {
-            if self.life.current() != REST && self.works() {
+            if self.life.current() != REST {
                 self.pick(REST.id)?;
             }
             self.picked = gives.solids;

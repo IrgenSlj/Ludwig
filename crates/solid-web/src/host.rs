@@ -637,7 +637,16 @@ impl Host {
         }
         let start = |face: usize| mesh.face_starts.get(face).map_or(mesh.triangles.len(), |t| *t as usize) * 3;
         let (from, to) = (start(first), start(last + 1));
-        json::to_string(&Picked { host: self, part: &pick.part, place: pick.place, from, to, faces, at: pick.at.to_array(), out: pick.out.to_array() })
+        json::to_string(&Picked {
+            host: self,
+            part: &pick.part,
+            place: pick.place,
+            from,
+            to,
+            faces,
+            at: pick.at.to_array(),
+            out: pick.out.to_array(),
+        })
     }
 
     /// The solids that a window from the first of these corners to the second takes, as a JSON list ([`View::within`]).

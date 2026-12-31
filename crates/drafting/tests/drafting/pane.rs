@@ -152,7 +152,9 @@ fn a_command_begun_in_3d_goes_on_in_the_drawing_beside_it() {
         r.in_3d();
         r.cmd(&format!(r#"{{"do":"pick","tool":"{tool}"}}"#));
         r.cmd(&format!(r#"{{"do":"part","part":"{}"}}"#, leaf));
-        r.cmd(r#"{"do":"finish"}"#);
+        if tool != "select" {
+            r.cmd(r#"{"do":"finish"}"#); // at rest it would start the last command again
+        }
         r.pad.work_in(beside);
         r.in_2d();
         r.pad.chrome()

@@ -88,7 +88,10 @@ fn in_3d_each_message_says_what_a_hand_does_not_see() {
     r.cmd(r#"{"do":"typed","text":"box 9000,9000 1000 1000 1000"}"#);
     assert!(said(&r).ends_with(" is made"), "{}", said(&r));
     r.cmd(r#"{"do":"run","id":"stair"}"#);
-    assert_eq!(said(&r), "Stair is drawn in 2D");
+    assert!(said(&r).ends_with(" is made"), "it stays in the view: {}", said(&r));
+    assert_eq!((r.pad.chrome().current, r.pad.chrome().in_space), ("stair", true));
+    r.cmd(r#"{"do":"run","id":"cut_paper"}"#);
+    assert!(said(&r).starts_with("Cut paper works on the paper: "), "{}", said(&r));
 }
 
 /// V398: the key deletes the solid that is picked, as it does a line; with none it does nothing.

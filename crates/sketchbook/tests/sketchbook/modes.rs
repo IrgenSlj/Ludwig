@@ -149,7 +149,7 @@ fn ludwig_switches_between_sketch_2d_and_3d() {
     assert!(!try_cmd(&mut r, r#"{"do":"program","program":"paint"}"#));
 }
 
-/// 3D has the whole window (W1): the drawing waits behind it as it was left, and no key reaches it unseen.
+/// 3D has the whole window (W1): the drawing waits behind it as it was left. What is selected shows there too, so Escape lets it go (V428).
 #[test]
 fn the_drawing_waits_behind_3d_as_it_was_left() {
     let mut r = Rig::with(Catalogue::with(&HOST));
@@ -170,11 +170,13 @@ fn the_drawing_waits_behind_3d_as_it_was_left() {
     for id in ["delete", "group", "cycle", "larger", "opacity"] {
         assert!(!ids.contains(&id), "{id} acts on what is not in sight");
     }
-    r.cmd(r#"{"do":"cancel"}"#);
-    r.cmd(r#"{"do":"finish"}"#);
+    r.cmd(r#"{"do":"in_view","space":false}"#);
     r.cmd(r#"{"do":"mode","mode":"design"}"#);
     let back = r.pad.chrome();
     assert_eq!((back.current, &back.status), (chrome.current, &chrome.status), "what was selected still is");
+    r.cmd(r#"{"do":"in_view","space":true}"#);
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert_eq!(r.pad.chrome().status.selected, 0);
     assert_eq!(*r.pad.viewport(), view);
     r.cmd(r#"{"do":"run","id":"full_screen"}"#);
     r.cmd(r#"{"do":"mode","mode":"3d"}"#);

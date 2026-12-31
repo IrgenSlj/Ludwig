@@ -23,8 +23,10 @@ pub static INK: C = hand("ink", "Technical pen", F::Media).keys(&[Key::canvas("i
 pub static BRUSH: C = hand("brush", "Brush", F::Media).keys(&[Key::canvas("b")]);
 pub static MARKER: C = hand("marker", "Marker", F::Media).keys(&[Key::canvas_shift("b")]);
 pub static WATERCOLOUR: C = hand("watercolour", "Watercolour", F::Media);
-pub static ERASER: C =
-    C::new("eraser", "Eraser", F::Change, T::Change, L::Tool).keys(&[Key::canvas("e")]).needs(Needs::WRITE).flat("rubs on the paper");
+pub static ERASER: C = C::new("eraser", "Eraser", F::Change, T::Change, L::Tool)
+    .keys(&[Key::canvas("e")])
+    .needs(Needs::WRITE)
+    .flat("rubs on the paper");
 pub static COMPASS: C =
     hand("compass", "Compass", F::Instrument).pair(&["circle", "arc"]).keys(&[Key::canvas_shift("o")]);
 

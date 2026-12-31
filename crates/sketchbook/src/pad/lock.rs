@@ -84,7 +84,7 @@ impl Axis {
 impl Pad {
     /// Whether L is the lock's now: the command in hand asks for a place that can be held.
     fn locks(&self) -> bool {
-        !self.gathering && self.works() && self.life.current() != REST && self.tool.locks()
+        !self.gathering && self.life.current() != REST && self.tool.locks()
     }
 
     fn lock(&mut self, next: fn(Option<Axis>, bool) -> Option<Axis>) {
@@ -97,7 +97,7 @@ impl Pad {
 
     /// Whether R is a reference's now: the command in hand has its origin.
     fn refers(&self) -> bool {
-        !self.gathering && self.works() && self.life.current() != REST && self.tool.refers()
+        !self.gathering && self.life.current() != REST && self.tool.refers()
     }
 
     fn refer(&mut self) {

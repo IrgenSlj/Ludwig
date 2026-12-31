@@ -253,7 +253,7 @@ fn rail(frame: &Frame, deep: &Deep, axis: Axis) -> Option<(&'static str, Point3,
 impl Pad {
     /// Whether a click in a 3D view is a place for the command in hand; else it picks a solid.
     pub(super) fn aims(&self) -> bool {
-        !self.gathering && self.life.current() != REST && self.works() && self.tool.aims()
+        !self.gathering && self.life.current() != REST && self.tool.aims()
     }
 
     /// The pointer is over a 3D view, or taps there: the tool in hand sees it as a place of the figure.

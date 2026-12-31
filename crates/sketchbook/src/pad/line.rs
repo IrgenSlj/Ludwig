@@ -293,7 +293,7 @@ impl Pad {
     /// Whether a number or a place typed on the sheet is for the command in hand, which then has the line open: with the line
     /// shut a digit set the opacity, and Enter left the command without a word (2026-12-27). Sketch keeps its digits.
     pub(super) fn line_lends(&self) -> bool {
-        let waits = self.mode != Mode::Sketch && self.life.current() != REST && self.has_turn() && self.works();
+        let waits = self.mode != Mode::Sketch && self.life.current() != REST;
         waits && !self.line_open() && !self.presenting
     }
 
@@ -308,8 +308,7 @@ impl Pad {
         LineView {
             open: self.line_shown(),
             lends: self.line_lends(),
-            // The drawing's tool waits behind 3D.
-            command: (self.life.current() != REST && self.has_turn()).then(|| self.current().name),
+            command: (self.life.current() != REST).then(|| self.current().name),
             asks: if turning { Some(l::ORBIT.name) } else { self.line.asks },
             takes: if turning { DEGREES.into() } else { self.takes(&talk) },
             tab: self.goes_on(&talk),
@@ -555,9 +554,7 @@ impl Pad {
             }
             let rested = self.life.current() == REST;
             let (name, before) = (self.current().name, self.last_notice());
-            if (rested || !self.works())
-                && let Some(last) = self.line.at_once
-            {
+            if rested && let Some(last) = self.line.at_once {
                 return self.run_named(last).map(|()| true);
             }
             self.aside();

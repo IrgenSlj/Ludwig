@@ -276,7 +276,6 @@ impl Pad {
         }
         if self.layer_goes()
             || self.go_on()
-            || !self.works()
             || self.moves_lines()
             || self.life.current() == REST && !self.tool.busy() && self.again()
         {
@@ -296,7 +295,6 @@ impl Pad {
         let resting = self.life.current() == REST;
         if self.zoom_ends()
             || self.layer_goes()
-            || !self.works()
             || self.presenting
             || self.values_home()
             || self.go_on()
@@ -373,16 +371,6 @@ impl Pad {
         }
     }
 
-    /// Whether the tool in hand has something to work on: a drawing in sight, or it is no more than Select in 3D.
-    pub(super) fn works(&self) -> bool {
-        !self.in_space || self.life.current() != REST
-    }
-
-    /// Whether the tool in hand is this mode's, or takes the solids chosen in it.
-    pub(super) fn has_turn(&self) -> bool {
-        self.works() || self.gathers_solids().is_some()
-    }
-
     /// Escape. A line half drawn ends there and stays (V244). With nothing in progress it first brings the keys back, then leaves full screen; then, with no instrument's turn, the tool is
     /// put down and the pad rests in select.
     pub(super) fn esc(&mut self) {
@@ -397,18 +385,15 @@ impl Pad {
         {
             return;
         }
-        // Behind a mode without a drawing the drawing's tool waits as it is; only presenting and full screen are there to
-        // leave, and a tool of that mode's own.
-        let on = self.works();
-        if on && (self.tune_restore() || self.values_home()) {
+        if self.tune_restore() || self.values_home() {
             return;
         }
-        if (self.presenting || self.full) && !(on && self.tool.busy()) {
+        if (self.presenting || self.full) && !self.tool.busy() {
             let keys = std::mem::take(&mut self.presenting);
             self.full &= keys;
             return;
         }
-        if self.lets_go() || !on {
+        if self.lets_go() {
             return;
         }
         let busy = self.tool.busy();

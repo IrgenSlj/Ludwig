@@ -150,7 +150,7 @@ impl Pyramid {
             let (a, b) = (corners[i], corners[(i + 1) % 4]);
             let out = (b.through - a.through).cross(a.way);
             let inside = if (middle - a.through.to_vec()).dot(out) < 0.0 { out * -1.0 } else { out };
-            (inside.length() > 1e-9).then(|| (a.through, inside))
+            (inside.length() > 1e-9).then_some((a.through, inside))
         });
         Some(Self { sides: sides.collect::<Option<Vec<_>>>()?, take })
     }

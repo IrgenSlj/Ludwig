@@ -107,13 +107,12 @@ impl Pad {
 
     /// Whether the tool in hand, which picks solids, takes a line as well: one that shows comes before the solid behind it.
     fn wants_line(&self) -> bool {
-        self.life.current() != REST && !self.gathering && self.works() && self.seeks == Seeks::Line
+        self.life.current() != REST && !self.gathering && self.seeks == Seeks::Line
     }
 
     /// Whether a click there would pick a line.
     pub fn meets(&mut self, seen: &Seen) -> bool {
-        (self.takes_lines() || self.wants_line() && !self.aims())
-            && !self.lines_at(seen, self.places.hand()).is_empty()
+        (self.takes_lines() || self.wants_line() && !self.aims()) && !self.lines_at(seen, self.places.hand()).is_empty()
     }
 
     /// A click in a 3D view, where this solid lies or none: it picks the line that shows there before the face behind it. Once more
@@ -154,13 +153,15 @@ impl Pad {
             _ => self.pick_solid(solid, by),
         }
         // A solid alone has a next of its own: the step of its stair.
-        self.under = (all.len() > 1).then(|| Stack { eye: seen.eye, all, now });
+        self.under = (all.len() > 1).then_some(Stack { eye: seen.eye, all, now });
     }
 
     /// Tab: the next of what lay under the last click in 3D, in place of the one that was picked; whether there is one.
     pub(super) fn next_there(&mut self) -> bool {
         let Some(mut stack) = self.under.take().filter(|_| self.in_space && self.takes_lines()) else { return false };
-        if self.gathering && let Under::Things(_, items) = &stack.all[stack.now] {
+        if self.gathering
+            && let Under::Things(_, items) = &stack.all[stack.now]
+        {
             // It was put beside the others: it goes, and they stay.
             let out = self.tell(&Act::Things(items.clone(), true));
             self.apply(out);

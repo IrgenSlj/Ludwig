@@ -28,6 +28,7 @@ mod dimension;
 mod dimension_kinds;
 mod edits;
 mod ellipse;
+mod every_view;
 mod extrude;
 mod faces;
 mod family;

@@ -150,7 +150,7 @@ impl Pad {
     pub(super) fn runs(&self, row: &CommandSpec) -> bool {
         if row.id == ludwig_ops::table::pad::CYCLE.id && !self.profile().on_drawing() {
             let own = self.profile().group_of(self.entry.cmd).is_some();
-            return self.life.current() != REST && self.works() && (own || self.tool.aims());
+            return self.life.current() != REST && (own || self.tool.aims());
         }
         self.own_mode().map_or_else(|| self.profile().runs(row), |o| o.has(row) || modes::modes(row).next().is_none())
     }

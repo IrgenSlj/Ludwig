@@ -79,9 +79,6 @@ impl Pad {
         }
         let solids = self.in_space;
         let own = || self.tool.talk(&Where { book: &self.book, sheet: &self.sheet, solids, nib: self.nib() });
-        if !self.has_turn() {
-            return Talk::new("");
-        }
         let mut talk = self.offers_lock(self.offers_previous(self.gathers_solids().unwrap_or_else(own)));
         if let Some(once) = self.places.once {
             talk.wants = once.says().into();

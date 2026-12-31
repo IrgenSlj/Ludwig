@@ -4,7 +4,7 @@
 use crate::rig::Rig;
 use crate::rig::framed::framed;
 use ludwig_book::json;
-use ludwig_book::model::{Anchor, How, Part};
+use ludwig_book::model::{Anchor, Body, How, Part};
 use ludwig_book::{Point2, Point3};
 use ludwig_sketchbook::pad::Request;
 
@@ -98,17 +98,18 @@ fn one_post_moves_where_the_view_says() {
 }
 
 #[test]
-fn with_only_lines_picked_on_the_drawing_a_click_in_3d_says_which_solid() {
+fn lines_picked_on_the_drawing_go_along_from_a_click_in_3d() {
     let mut r = posts();
     r.in_2d();
     run(&mut r, "select");
     r.pick(Point2::new(3050.0, 0.0));
     run(&mut r, "move");
-    assert!(!r.pad.chrome().aims);
-    pick(&mut r, 1);
-    assert!(wants(&r).starts_with("1 part ·"), "{}", wants(&r));
-    enter(&mut r);
-    assert!(r.pad.chrome().aims);
+    assert!(r.pad.chrome().aims, "{}", wants(&r));
+    tap(&mut r, [5000.0, 5000.0, 0.0]);
+    tap(&mut r, [5000.0, 5500.0, 0.0]);
+    // Its outline has gone, and the solid follows it.
+    let Body::Path(circle) = &r.sheet().item(&part(&r, "Post").def.outline).unwrap().body else { panic!("a circle") };
+    assert_eq!(circle.path.start(), Point2::new(3050.0, 500.0));
 }
 
 #[test]

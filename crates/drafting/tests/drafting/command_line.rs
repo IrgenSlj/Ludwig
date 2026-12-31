@@ -442,7 +442,7 @@ fn the_page_is_asked_for_what_only_it_can_do() {
 }
 
 #[test]
-fn the_solid_rail_opens_drawing_tools_on_the_drawing() {
+fn a_drawing_tool_of_the_solid_rail_stays_in_the_view() {
     for id in [
         "extrude",
         "revolve",
@@ -455,16 +455,19 @@ fn the_solid_rail_opens_drawing_tools_on_the_drawing() {
         "place_block",
         "take_apart",
         "restore",
-        "named_value",
     ] {
         let mut r = ludwig("3d");
         let c = r.pad.chrome();
         assert_eq!(c.groups.iter().flat_map(|g| &g.entries).filter(|e| e.id == id).count(), 1, "{id}");
         r.cmd(&format!(r#"{{"do":"pick","tool":"{id}"}}"#));
-        assert_eq!(r.pad.chrome().prefs.mode.as_deref(), Some("design"), "{id}");
+        let stays = |r: &Rig| {
+            let c = r.pad.chrome();
+            assert_eq!((c.prefs.mode.as_deref(), c.in_space), (Some("3d"), true), "{id}");
+        };
+        stays(&r);
         let mut r = ludwig("3d");
         typed(&mut r, table::find(id).unwrap().name);
-        assert_eq!(r.pad.chrome().prefs.mode.as_deref(), Some("design"), "{id}");
+        stays(&r);
     }
 }
 

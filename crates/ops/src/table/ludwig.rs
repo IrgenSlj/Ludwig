@@ -131,9 +131,11 @@ pub static COMBINE: C = op("combine", "Combine", F::Sketch, T::Draw, "CB")
 /// A piece out of a drawer of papers, cut or torn to a closed line.
 pub static CUT_PAPER: C = draw("cut_paper", "Cut paper", "PAP").words("collage card sheet tear").flat(ON_PAPER);
 /// Parts the paper under a line, or cuts a window out of it.
-pub static SCISSORS: C = op("scissors", "Scissors", F::Sketch, T::Draw, "SCI").words("collage snip tear").flat(ON_PAPER);
+pub static SCISSORS: C =
+    op("scissors", "Scissors", F::Sketch, T::Draw, "SCI").words("collage snip tear").flat(ON_PAPER);
 /// Ink through a screen: a closed shape is the stencil, and the squeegee is pulled across it.
-pub static SCREEN_PRINT: C = draw("screen_print", "Screen print", "SCP").words("silkscreen poster dots tone fill").flat(ON_PAPER);
+pub static SCREEN_PRINT: C =
+    draw("screen_print", "Screen print", "SCP").words("silkscreen poster dots tone fill").flat(ON_PAPER);
 /// A laser's three jobs on a line, a label or an area: cut, score, engrave.
 pub static LASER: C = draw("laser", "Laser", "LAS").words("cnc engrave score cut model").flat(ON_PAPER);
 /// A glass tube of light along a line, drawn or there already.
@@ -143,7 +145,10 @@ pub static LEDS: C = draw("leds", "LEDs", "LED").words("light lamp strip glow").
 /// A label on a typewriter's type: a cell to each letter, struck unevenly.
 pub static TYPEWRITER: C = C {
     family: F::Note,
-    ..draw("typewriter", "Typewriter", "TYP").words("text note type write label").keys(&[Key::canvas_shift("w")]).flat(TYPED)
+    ..draw("typewriter", "Typewriter", "TYP")
+        .words("text note type write label")
+        .keys(&[Key::canvas_shift("w")])
+        .flat(TYPED)
 };
 /// Moves straight edges of a path along their normals; the edges beside them follow.
 pub static MOVE_EDGE: C = op("move_edge", "Move edge", F::Sketch, T::Draw, "EDG")
@@ -248,8 +253,9 @@ pub static ASSIST: C = C::new("assist", "Assist", F::Change, T::Look, L::Instant
     .keys(&[Key::primary("4")])
     .words("drafting aids settings ortho polar snap angle help exact");
 /// Shows a figure, a sheet drawn in model mm, on the page at 1:N.
-pub static PLACE_VIEW: C =
-    op("place_view", "Place view", F::Sheet, T::Draw, "PV").words("viewport layout scale drawing sheet paper").flat("lies on a page");
+pub static PLACE_VIEW: C = op("place_view", "Place view", F::Sheet, T::Draw, "PV")
+    .words("viewport layout scale drawing sheet paper")
+    .flat("lies on a page");
 /// Lays the page's views out, or all sections, elevations and floor plans, at the largest scale at which they fit. By hand it
 /// is a key in the sheet's settings.
 pub static LAY_OUT: C = C::new("lay_out", "Lay out views", F::Sheet, T::Make, L::Instant)
