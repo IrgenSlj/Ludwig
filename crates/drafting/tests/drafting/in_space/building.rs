@@ -1,5 +1,9 @@
 //! Building types in the model. The first size is ready, and a later one changes only the next part.
 use super::*;
+use ludwig_book::Vec3;
+use ludwig_book::frame::Frame;
+use ludwig_book::model::Anchor;
+use ludwig_sketchbook::pad::Command;
 
 #[test]
 fn two_picks_make_a_wall_of_the_same_type_as_a_call() {
@@ -161,4 +165,27 @@ fn a_stair_stands_on_what_its_foot_is_picked_on() {
         feet.push(low(&r));
     }
     assert_eq!(feet[1] - feet[0], 500.);
+}
+
+/// Begun in a section it takes the floor plan by itself, says so, and is made by the next two clicks (V428).
+#[test]
+fn a_stair_begun_in_a_section_goes_on_in_the_plan() {
+    let mut r = posts();
+    let mut book = r.pad.book().clone();
+    let sill = book.sheets.iter_mut().find(|s| s.id().0 == "sill").unwrap();
+    let [u, v] = [Vec3::new(1., 0., 0.), Vec3::new(0., 0., 1.)];
+    let frame = Frame::Plane { origin: Point3::default(), u, v };
+    sill.head.anchor = Anchor::View { view: "front".into(), frame };
+    r.pad.command(Command::Load { book: book.to_json() }).unwrap();
+    r.cmd(r#"{"do":"in_view","space":false}"#);
+    r.cmd(r#"{"do":"select","sheet":"sill"}"#);
+    let had = r.pad.book().parts.len();
+    run(&mut r, "stair");
+    assert_eq!(r.pad.chrome().current, "stair");
+    assert_ne!(r.pad.active_sheet().0, "sill", "a section holds no stair");
+    let said = notice(&mut r);
+    assert!(said.contains("Stair") && said.contains("in hand now"), "{said}");
+    r.tap(Point2::new(3000., 0.));
+    r.tap(Point2::new(3000., 4000.));
+    assert!(r.pad.book().parts.len() > had, "{}", notice(&mut r));
 }

@@ -97,7 +97,7 @@ Ctrl 4 opens Assist. The choices stay with the person across books and modes.
 - F3 switches snaps without losing the individual choices. In 3D the choices for ends, middles,
   centres and nearest points also apply to solid picks.
 - A click in 3D picks the whole solid and marks it whole: blue edges, and a light tint through which its own colour is still told. What a command has in hand is filled.
-- A line, a hatch or a line of the grid is picked in 3D as on its drawing (V410): the nearest to the eye first, a line before the face it
+- A line or a line of the grid is picked in 3D as on its drawing (V410; hatches and texts are not shown there yet, 2.25): the nearest to the eye first, a line before the face it
   lies on, never one that a solid hides; one more click there, or Tab, takes the next. A window takes lines and solids alike.
 - **One selection.** Lines and solids are held in one set (`tool/things.rs`), in every view: Shift adds either kind, and what is picked stays
   picked when another view is taken in hand, and through an undo and a redo, less what those take away. The page keeps no list of its own.
