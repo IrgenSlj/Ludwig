@@ -192,7 +192,15 @@ and holes wound as before. The wall with an off-centre door in `engine/tests/eng
   named with its reason.
 - **Why:** other programs then count six windows as one window six times, and a face keeps the name of the curve that made it.
 - **Rejected:** a file for each part (the places are lost); triangles (no exact surface is left to measure).
-- **Left:** reading STEP (K6); colours, roles and properties are not in the file.
+- **Left:** colours, roles and properties are not in the file. Reading: the entry below.
+
+## A STEP file is read whole or refused by its line (6.7, 2026-12-31)
+
+- **Decision:** our own reader, in the kernel crate. Each part becomes a body that passes the same check as one we make; the first line
+  that is not known, or a part that does not pass, stops the file, by number.
+- **Why:** a part that lacks a face, or is mended unseen, would be measured and issued as if it were whole.
+- **Rejected:** reading what can be read and leaving gaps; healing beyond the precision the file itself gives.
+- **Left:** files that others write (6.7), and the command (what an opened part is in a book).
 
 ## Edges are rounded on the body itself (K5b, 2026-12-23)
 

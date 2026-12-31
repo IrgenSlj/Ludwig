@@ -19,6 +19,7 @@ mod measures;
 mod meets;
 mod moved;
 mod piped;
+mod reading;
 mod rig;
 mod round;
 mod round_booleans;

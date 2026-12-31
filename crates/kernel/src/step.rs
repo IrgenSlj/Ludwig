@@ -4,6 +4,11 @@
 //! A part is one product, and each place it stands in is an occurrence of it in the project's own product, so six frames are one
 //! frame six times. Faces carry the names they are given.
 
+mod read;
+mod text;
+
+pub use read::{Imported, Unread, read_step};
+
 use crate::body::{Body, Course, Face};
 use crate::check::goes_round;
 use crate::draft::{Meridian, Surface, Turned};

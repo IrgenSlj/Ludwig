@@ -27,6 +27,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - Kernel numeric model (2026-12-11)
 - Curves that are neither straight nor round are one arm with a short list inside (F3, 2026-12-23)
 - The solids leave as one STEP file (K5c, 2026-12-23)
+- A STEP file is read whole or refused by its line (6.7, 2026-12-31)
 - Edges are rounded on the body itself (K5b, 2026-12-23)
 - A shell and eased rims are values of the part (K5a, K5b, 2026-12-23)
 - A corner is stored, a face keeps its plane (K1, 2026-12-21)

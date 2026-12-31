@@ -19,7 +19,7 @@ fn near(got: f64, want: f64) {
 }
 
 /// A cone or the stump of one, `r` wide at its foot on the ground and `top` wide `high` up, its axis along z.
-fn cone(r: f64, top: f64, high: f64) -> Body {
+pub fn cone(r: f64, top: f64, high: f64) -> Body {
     let mut side = vec![((0.0, 0.0), Span::Line), ((r, 0.0), Span::Line), ((top, high), Span::Line)];
     if top > 0.0 {
         side.push(((0.0, high), Span::Line));
@@ -34,7 +34,7 @@ fn block(from: [f64; 3], to: [f64; 3], by: &Transform) -> Body {
 }
 
 /// All that lies above a plane which goes through the axis at a height and leans that much, degrees, turned about the axis.
-fn above(high: f64, lean: f64, about: f64) -> Body {
+pub fn above(high: f64, lean: f64, about: f64) -> Body {
     let up = Transform::translation(Vec3::new(0.0, 0.0, high));
     let by = Transform::rotation(Point3::ORIGIN, Dir3::Y, lean)
         .then(&Transform::rotation(Point3::ORIGIN, Dir3::Z, about))

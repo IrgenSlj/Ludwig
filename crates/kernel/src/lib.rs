@@ -14,7 +14,7 @@
 //! - [`Body::with_faces_moved`]: every face out or in by its own distance, and [`Body::layer`]: what lies between two such.
 //! - [`Body::section`]: the closed loops a plane cuts from a body, each piece with its face.
 //! - [`Body::with_edges_eased`]: edges rounded with a constant radius, or cut off.
-//! - [`step()`]: bodies as a STEP file, for other programs.
+//! - [`step()`]: bodies as a STEP file, for other programs; [`read_step`]: such a file back as bodies.
 //! - [`SolidKernel`]: all of it behind [`KernelAdapter`](ludwig_geometry::kernel::KernelAdapter), for a host to hand to
 //!   the engine.
 //!
@@ -76,7 +76,7 @@ pub use piped::piped;
 pub use roof::{Pitch, roof};
 pub use section::{CutArc, CutLoop, Section, Unclear};
 pub use seen::{Scene, Seen, Unseen, seen};
-pub use step::{Exported, step};
+pub use step::{Exported, Imported, Unread, read_step, step};
 pub use sweep::{Source, Sweep, sweep};
 pub use triangles::{Drawing, Facets, Fineness};
 pub use turn::{Unturned, turn};

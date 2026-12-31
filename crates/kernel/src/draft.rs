@@ -85,7 +85,7 @@ pub struct Rising {
 pub enum Surface {
     Plane(Plane),
     Cylinder(Cylinder),
-    /// A face on it is one patch, between two circles round the axis and two meridians.
+    /// A face on a ring is one patch, between two circles round the axis and two meridians; on a ball or a cone it has any outline.
     Turned(Turned),
     /// One patch too, between two helices round the axis and two meridians.
     Rising(Rising),
