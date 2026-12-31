@@ -14,6 +14,7 @@ use ludwig_book::layer::LayerId;
 use ludwig_book::model::{Book, End, How, Part, PartId, PlaceId, SheetId, With};
 use ludwig_book::pen::Colour;
 use ludwig_book::section;
+use ludwig_book::shine::Shine;
 use ludwig_book::{Point2, Point3};
 use ludwig_engine::Refusal;
 use ludwig_engine::beside::{Beside, Standing};
@@ -553,8 +554,19 @@ impl Host {
     /// falls for each mm of height, 1 where there is a light, else 0, how wide and high the picture in the middle is in px, how wide the edges are and
     /// how strong those behind a face, and 1 where the shade on the ground is seen, else 0.
     pub fn looks(&self) -> Vec<u8> {
-        let Sight { view, dress, tones, .. } = &self.views[self.at];
-        let light = view.light(&dress.shines());
+        let Sight { view, dress, .. } = &self.views[self.at];
+        self.painted(view, &dress.shines())
+    }
+
+    /// The same for the solids of this view on the ground from straight above ([`View::over`]), without a light: what their shade from
+    /// the sky is made with. Nothing where none stands above the ground.
+    pub fn over(&self) -> Vec<u8> {
+        View::over(self.shown()).map_or_else(Vec::new, |view| self.painted(&view, &Shine::default()))
+    }
+
+    fn painted(&self, view: &View, shine: &Shine) -> Vec<u8> {
+        let Sight { dress, tones, .. } = &self.views[self.at];
+        let light = view.light(shine);
         let looks = view.looks_in(self.shown(), light);
         let (all, drawn) = (looks.iter().flatten().zip(tones.iter().flatten()), dress.drawn());
         let one = |yes: bool| f32::from(u8::from(yes));

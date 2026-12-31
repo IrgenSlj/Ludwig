@@ -6,7 +6,7 @@ use ludwig_book::frame::Frame;
 use ludwig_book::model::Definition;
 use ludwig_book::shine::{Kind, Shine};
 use ludwig_book::{Point3, Vec3};
-use ludwig_engine::view::{From, View, spot};
+use ludwig_engine::view::{From, View, spot, stands};
 use ludwig_geometry::DVec3;
 
 const SIZE: [f64; 2] = [800.0, 600.0];
@@ -148,4 +148,32 @@ fn the_spots_of_the_sky_are_spread_evenly() {
 
 fn way(deg: f64) -> (f64, f64) {
     ludwig_math::angle::direction(deg).map(|d| (d.x(), d.y())).unwrap()
+}
+
+/// The shade on the ground is made from straight above, in a square that holds it: twice as far out as the solids are high.
+#[test]
+fn the_ground_from_above_holds_the_solids_and_their_shade() {
+    let (r, _) = standing(From::Top);
+    let parts = r.solids.parts();
+    let view = View::over(parts).unwrap();
+    let clip = view.model(parts);
+    let solids = parts.iter().map(|(_, made)| made.as_ref().unwrap());
+    let corners: Vec<DVec3> = solids.flat_map(|made| made.seen().flat_map(move |s| stands(made, s))).collect();
+    let high = corners.iter().map(|p| p.z).fold(0.0, f64::max);
+    assert!(high > 1000.0);
+    let mut widest = 0.0_f64;
+    for p in corners {
+        for (dx, dy) in [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] {
+            let [x, y, _, w] = times(&clip, [p.x + dx * 2.0 * high, p.y + dy * 2.0 * high, 0.0, 1.0]);
+            assert!((w - 1.0).abs() < 1e-6 && x.abs() <= 1.0 + 1e-6 && y.abs() <= 1.0 + 1e-6, "{x} {y} {w}");
+            widest = widest.max(x.abs()).max(y.abs());
+        }
+    }
+    assert!(widest > 0.999, "and no wider: {widest}");
+    // x of the model goes to the right and y up, as many mm each way.
+    let [right, up] = [[1.0, 0.0], [0.0, 1.0]].map(|[x, y]| {
+        let [a, b] = [[0.0; 2], [x, y]].map(|[x, y]| times(&clip, [x, y, 0.0, 1.0]));
+        [b[0] - a[0], b[1] - a[1]]
+    });
+    assert!(right[0] > 0.0 && right[1].abs() < 1e-9 && up[0].abs() < 1e-9 && (up[1] - right[0]).abs() < 1e-9);
 }

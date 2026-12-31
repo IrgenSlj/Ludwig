@@ -1,22 +1,18 @@
 // Paints the solids of the 3D views (solid.js): the programs, the buffers of each part's mesh and one view at a time on the
 // canvas that all of them share. The module says what each place of a part looks like (`Host::looks`).
 
-import { Batch, CHOSEN, FALLEN, FEET, LOOK, OWN, SHADE as SHADED, TINTED, TONE } from './batch3d.js';
+import { Batch, CHOSEN, FALLEN, FOOT, LOOK, OWN, TINTED, TONE, UP } from './batch3d.js';
+import { GROUND, Ground } from './ground3d.js';
 import { standing } from './zerocross.js';
 
-export const FOOT = 19;
 /** Floats after them all: the matrix from the model to clip space, and from there to the light's (`View::falls`); whether a section cuts the view open; how far aside a
  * shade falls for each mm of height, and whether there is a light; how wide and high the picture is, px; how wide the edges are, how strong those behind, and whether
  * the shade on the ground is seen. */
 export const [MODEL, LIGHT, REST] = [16, 16, 9];
 export const TAIL = MODEL + LIGHT + REST;
-/** What a mm of height counts in the depth of a shade on the ground (`view::UP`). */
-export const UP = 1e-6;
 /** Texels each way of what the light sees. */
 const SEES = 2048;
 
-/** The colour of a shade on the ground. */
-const GROUND = 'vec3(0.11, 0.106, 0.098)';
 /** A face that looks away has this share of its colour. */
 const AWAY = 'vec3(0.7308, 0.7175, 0.676)';
 /** What a command has in hand, towards us and away. */
@@ -25,6 +21,8 @@ const HELD = 'vec3(0.663, 0.761, 0.941), vec3(0.361, 0.51, 0.78)';
 const [PICKED, WIDE, TINT] = [[0.12, 0.36, 0.86, 1], 2.5, 0.22];
 /** How much darker a face is that sees nothing of the sky. */
 const CLOSED = 0.25;
+/** The same of the ground in soft light, where nothing else says how a solid stands on it. */
+const SOFT = 0.45;
 /** Spots of the sky in one picture: what is seen from each fills a quarter of one map. */
 export const SPOTS = 4;
 // A face is lit by how far it looks at us; where there is a light, `lights` has it in shadow too, and `sky` in the shade of a spot of the sky.
@@ -49,17 +47,14 @@ void main() {
   } else if (colour == ${TINTED}) {
     for (int i = 0; i < 2; i++) two[i] = mix(two[i], vec3(${PICKED.slice(0, 3)}), ${TINT});
     much = max(much, 0.3);
-  } else if (colour == ${FEET}) {
-    two = vec3[](vec3(1.0), vec3(1.0));
-    much = 1.0;
-  } else if (colour >= ${FALLEN}) {
+  } else if (colour == ${FALLEN}) {
     two = vec3[](${GROUND}, ${GROUND});
-    if (colour == ${FALLEN}) much = 0.3;
+    much = 0.3;
   }
   lit = vec4(two[0] * much, much);
   dark = vec4(two[1] * much, much);
   facing = dot(normal, texel(4).xyz);
-  if (colour < ${FEET}) {
+  if (colour < ${FALLEN}) {
     gl_Position = seen(at);
     ${lights ? LIT('own', 'falls', 'sunny', 'inlight') + MIRRORS : ''}
     ${sky ? each((i) => LIT(`over${i}`, `skies[${i}]`, `open[${i}]`, `insky[${i}]`)) : ''}
@@ -206,37 +201,6 @@ precision mediump float;
 uniform vec4 ink;
 out vec4 colour;
 void main() { colour = ink; }`;
-// The shade the solids cast on the ground (M2): their feet, painted flat into a texture, then softly into another one, which is
-// laid behind them. Both have half the window's px: the forty looks at the feet for every whole px were most of a picture's time.
-export const WINDOW = `#version 300 es
-void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0.0, 1.0); }`;
-const SHADE = `#version 300 es
-precision highp float;
-uniform sampler2D feet;
-uniform float px;
-out vec4 colour;
-const int TAPS = 40;
-void main() {
-  vec2 size = vec2(textureSize(feet, 0));
-  vec2 from = gl_FragCoord.xy * 2.0 - vec2(5.0, -4.0) * px;
-  float sum = 0.0, all = 0.0;
-  for (int i = 0; i < TAPS; i++) {
-    float r = sqrt((float(i) + 0.5) / float(TAPS)), turn = float(i) * 2.39996323;
-    float share = exp(-2.5 * r * r);
-    // A coarser copy of the feet, so that the samples run into each other.
-    sum += share * textureLod(feet, (from + 22.0 * px * r * vec2(cos(turn), sin(turn))) / (2.0 * size), 2.0).r;
-    all += share;
-  }
-  colour = vec4(0.45 * sum / all, 0.0, 0.0, 1.0);
-}`;
-const LAYS = `#version 300 es
-precision highp float;
-uniform sampler2D soft;
-out vec4 colour;
-void main() {
-  float a = texture(soft, gl_FragCoord.xy / (2.0 * vec2(textureSize(soft, 0)))).r;
-  colour = vec4(${GROUND} * a, a);
-}`;
 const INK = [0.118, 0.125, 0.149, 1];
 /** Of the cross at 0,0,0 (`--mark-red`). */
 const RED = [0.769, 0.251, 0.122, 1];
@@ -254,14 +218,6 @@ function moved(look, clip, by, [east, north]) {
   for (const [at, [x, y, z]] of ways) for (let i = 0; i < 4; i++) now[at + 12 + i] += clip[i] * x + clip[4 + i] * y + clip[8 + i] * z;
   now[FOOT + 14] = look[FOOT + 14] + by[2] * UP;
   return now;
-}
-
-/** Has the ground under a place, in its `look`, lie `by` further aside for each mm of its height, east and north, as `clip` shows it. */
-export function leaned(look, clip, by, at = 0) {
-  for (let c = at + FOOT; c < at + FOOT + 16; c += 4) {
-    const high = look[c + 2] / UP;
-    for (const i of [0, 1, 3]) look[c + i] -= (clip[i] * by[0] + clip[4 + i] * by[1]) * high;
-  }
 }
 
 /** The same matrix with another depth: so much of its own, and so much of what all else is divided by. */
@@ -315,15 +271,11 @@ export class Brush {
     this.flat = made(LEVEL, FLAT, ['clip', 'ink']);
     this.pens = made(DRAWN, DEEP, ['clip', 'open']);
     this.laid = made(LAID, DEEP, ['clip', 'open', 'size', 'px', 'colour']);
-    this.ground = { strips: gl.createVertexArray(), ends: gl.createBuffer() };
-    gl.bindVertexArray(this.ground.strips);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.ground.ends);
+    this.strewn = { strips: gl.createVertexArray(), ends: gl.createBuffer() };
+    gl.bindVertexArray(this.strewn.strips);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.strewn.ends);
     this.pairs();
-    this.shade = made(WINDOW, SHADE, ['feet', 'px']);
-    this.lays = made(WINDOW, LAYS, ['soft']);
-    this.feet = { texture: gl.createTexture(), frame: gl.createFramebuffer(), far: 'LINEAR_MIPMAP_LINEAR' };
-    this.soft = { texture: gl.createTexture(), frame: gl.createFramebuffer(), far: 'LINEAR' };
-    this.texture();
+    this.ground = new Ground(this);
     this.cross = { lines: gl.createVertexArray(), ends: gl.createBuffer() };
     gl.bindVertexArray(this.cross.lines);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.cross.ends);
@@ -348,19 +300,20 @@ export class Brush {
     gl.polygonOffset(1, 1);
   }
 
-  /** What the feet and their shade are painted into: half the window's px, as they are only seen soft. */
-  texture() {
-    const { gl, canvas: { width, height } } = this;
-    for (const { texture, frame, far } of [this.soft, this.feet]) {
-      gl.bindTexture(gl.TEXTURE_2D, texture);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, Math.max(1, width >> 1), Math.max(1, height >> 1), 0, gl.RED, gl.UNSIGNED_BYTE, null);
-      for (const [name, value] of [['MIN_FILTER', far], ['MAG_FILTER', 'LINEAR'], ['WRAP_S', 'CLAMP_TO_EDGE'], ['WRAP_T', 'CLAMP_TO_EDGE']]) {
-        gl.texParameteri(gl.TEXTURE_2D, gl[`TEXTURE_${name}`], gl[value]);
+  /** The places as they stand in `looks`, with those that `went` where they are on their way to, and `clip`, what shows the model there. */
+  going(rows, looks, went, aside, open) {
+    const placed = [...this.placed(rows, looks)];
+    const clip = this.seen({ looks });
+    if (!went.length) return { placed, clip };
+    const goes = Map.groupBy(went, (s) => `${s.part} ${s.place}`);
+    for (const p of [...placed]) {
+      for (const s of goes.get(`${p.row.id} ${p.place}`) ?? []) {
+        if (s.copy) placed.push({ ...p, went: s });
+        else p.went = s;
       }
-      gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
     }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    for (const p of placed) p.look = roomy(moved(p.look, clip, p.went?.by ?? [0, 0, 0], aside), open);
+    return { placed, clip: roomy(clip, open) };
   }
 
   /** What the light sees of the places in hand, `falls` the matrix to it: the faces painted after it are in its shadow; and with a `sky`, spots of it, in
@@ -416,31 +369,6 @@ export class Brush {
     return { texture, frame };
   }
 
-  /** The shade on the ground from spots of the sky, added to what lies there; in each, one part over another is as dark as one. */
-  overhead(placed, clip, [east, north], sky) {
-    const { gl, batch } = this;
-    gl.enable(gl.DEPTH_TEST);
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE);
-    sky.forEach(({ way: [x, y, z] }, i) => {
-      if (z <= 0) return;
-      batch.stand(placed.map((p) => {
-        const look = p.look.slice();
-        leaned(look, clip, [x / z - east, y / z - north]);
-        look[TONE + 3] = ((4 * CLOSED) / SPOTS) * z;
-        return { ...p, look };
-      }));
-      // All of it at one depth, nearer than the last: the first there keeps the others out.
-      const deep = 0.9 - 0.1 * i;
-      gl.depthRange(deep, deep);
-      batch.paint(this.at, batch.runs('indices', (p) => p.look[TONE + 4], (_, all) => [[0, all, SHADED]]), gl.TRIANGLES);
-    });
-    gl.disable(gl.BLEND);
-    gl.depthRange(0, 1);
-    gl.clear(gl.DEPTH_BUFFER_BIT);
-    batch.stand(placed);
-  }
-
   /** The buffer in hand has two ends, x, y, z each, for one strip. */
   pairs() {
     const { gl } = this;
@@ -494,64 +422,32 @@ export class Brush {
   /** Paints one view of `Solids` into its part of the canvas: its `rows`, with those marked that are picked. `dpr` is how many px of the
    * canvas one px of the box has; `bare`, for a picture, leaves the origin's mark out. With `into`, a view with a light goes to the part `lies` of a `frame`,
    * in the shade of spots of the `sky`: for each the `way` there, and `falls`, the matrix to what is seen from it. */
-  view({ box, looks, dress, cut }, { rows, lit: chosen, looked, picked, works, figures, section, sight, grid, bare }, dpr = this.canvas.width / this.canvas.clientWidth, into = null) {
+  view(v, solids, dpr = this.canvas.width / this.canvas.clientWidth, into = null) {
     const { gl, at, batch } = this;
+    const { box, looks, dress, cut } = v;
+    const { rows, lit: chosen, looked, picked, works, figures, section, sight, grid, bare } = solids;
     const [, , w, h] = box;
     const { width, height } = this.canvas;
     const lies = into?.lies ?? this.lies(box, dpr);
     this.onto = into?.frame ?? null;
-    const placed = [...this.placed(rows, looks)];
     const went = [...(grid?.went() ?? []), ...sight.marks.went()];
-    let clip = this.seen({ looks });
     const [open, east, north, light, wide, high, line, behind, ground] = looks.subarray(-REST);
     let falls = looks.subarray(-LIGHT - REST, -REST);
+    const { placed, clip } = this.going(rows, looks, went, [east, north], open);
+    const shade = ground && this.ground.made(v, solids, went);
     if (went.length) {
-      const goes = Map.groupBy(went, (s) => `${s.part} ${s.place}`);
-      for (const p of [...placed]) {
-        for (const s of goes.get(`${p.row.id} ${p.place}`) ?? []) {
-          if (s.copy) placed.push({ ...p, went: s });
-          else p.went = s;
-        }
-      }
-      for (const p of placed) p.look = roomy(moved(p.look, clip, p.went?.by ?? [0, 0, 0], [east, north]), open);
-      clip = roomy(clip, open);
       falls = falls.map((n, i) => (i >> 2 === 2 ? n * 10 : i >> 2 === 3 ? n + 9 * open * falls[i - 4] : n)); // from those depths
     }
     batch.stand(placed);
     gl.disable(gl.DEPTH_TEST);
-    const casts = batch.runs('indices', (p) => p.look[TONE + 4], (_, all) => [[0, all, light ? FALLEN : FEET]]); // through the others light goes
+    const casts = batch.runs('indices', (p) => p.look[TONE + 4], (_, all) => [[0, all, FALLEN]]); // through the others light goes
     const lit = light ? this.shadows(falls, casts, into?.sky) : at;
-    const soft = ground && !light;
-    if (soft) {
-      gl.disable(gl.SCISSOR_TEST);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.feet.frame);
-      gl.viewport(...lies.map((n) => n / 2));
-      gl.clear(gl.COLOR_BUFFER_BIT);
-      batch.paint(at, casts, gl.TRIANGLES);
-      gl.bindTexture(gl.TEXTURE_2D, this.feet.texture);
-      gl.generateMipmap(gl.TEXTURE_2D);
-      // The feet and their shade lie in their textures where the part lies in the window, with a px more round it for the last look.
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.soft.frame);
-      gl.viewport(0, 0, width >> 1, height >> 1);
-      gl.enable(gl.SCISSOR_TEST);
-      gl.scissor(...lies.map((n, i) => Math.round(n / 2) + (i < 2 ? -1 : 2)));
-      gl.useProgram(this.shade.program);
-      gl.uniform1f(this.shade.px, dpr);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.bindTexture(gl.TEXTURE_2D, this.soft.texture);
-    }
     gl.enable(gl.SCISSOR_TEST);
     gl.scissor(...lies);
-    if (soft) {
-      gl.viewport(0, 0, width, height);
-      gl.useProgram(this.lays.program);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-    }
     gl.viewport(...lies);
     // Laid on nothing, one shadow over another is as dark as one.
     if (light && ground) batch.paint(at, casts, gl.TRIANGLES);
-    if (into?.sky && ground) this.overhead(placed, clip, [east, north], into.sky);
+    if (shade) this.ground.lay(shade, clip, light ? CLOSED : SOFT);
     // The ground before a section is cut away as all else there: what would lie before the picture is all that is kept of it here, and wiped out.
     if (open && ground) this.level(this.plot, 6, deeper(clip, -1e-4, -1 - 1e-4), [0, 0, 0, 0]);
     gl.enable(gl.DEPTH_TEST);
@@ -675,14 +571,14 @@ export class Brush {
 
   /** Lines on the ground that stand out: `ends`, x, y, z each, `px` wide in the colour `ink`. The solids hide what is behind them. */
   laying(lines, clip, dpr, [, , width, height], open) {
-    const { gl, laid, ground } = this;
+    const { gl, laid, strewn } = this;
     if (!lines.length) return;
     gl.useProgram(laid.program);
     gl.uniformMatrix4fv(laid.clip, false, clip);
     gl.uniform1f(laid.open, open);
     gl.uniform2f(laid.size, width, height);
-    gl.bindVertexArray(ground.strips);
-    gl.bindBuffer(gl.ARRAY_BUFFER, ground.ends);
+    gl.bindVertexArray(strewn.strips);
+    gl.bindBuffer(gl.ARRAY_BUFFER, strewn.ends);
     for (const { ends, px, ink } of lines) {
       gl.uniform1f(laid.px, px * dpr);
       gl.uniform4fv(laid.colour, ink);

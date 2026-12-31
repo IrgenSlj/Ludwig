@@ -26,7 +26,7 @@ export function picture(solids, { view, place, through, near, size: shown, dress
   const was = [canvas.width, canvas.height];
   const ratio = through ? h / shown[1] : view ? Math.min(w / view.box[2], h / view.box[3]) : Math.max(w, h) / LONG;
   const size = shown ?? [w / ratio, h / ratio];
-  const v = view ?? { n: SPARE, dress };
+  const v = view ?? { n: SPARE, dress, shade: solids.spare };
   // One on its way is taken as it stands at the end; it goes on from where it is.
   const trip = view && trips.on.get(view);
   try {
@@ -49,7 +49,6 @@ export function picture(solids, { view, place, through, near, size: shown, dress
     if (near !== undefined) solids.name(near), solids.view(v, MOVE.NEAR);
     Object.assign(canvas, { width: w, height: h });
     if (brush.gl.drawingBufferWidth !== w || brush.gl.drawingBufferHeight !== h) throw new Error('the graphics have no room for a picture of this size');
-    brush.texture();
     brush.clear();
     const bare = { grid: null, picked: null, lit: [], looked: [], works: false, sight: { marks: { went: () => [] } }, bare: true };
     brush.view({ ...v, box: [0, 0, ...size] }, Object.create(solids, Object.getOwnPropertyDescriptors(bare)), ratio);
@@ -61,7 +60,6 @@ export function picture(solids, { view, place, through, near, size: shown, dress
     return out;
   } finally {
     [canvas.width, canvas.height] = was;
-    brush.texture();
     if (view && near !== undefined) solids.view(v, MOVE.BACK);
     if (view) solids.view(v, MOVE.RESIZE, ...view.box.slice(2));
     if (trip) trips.step(view, trip, performance.now());

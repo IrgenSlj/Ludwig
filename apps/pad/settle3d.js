@@ -3,8 +3,9 @@
 // smooth, a corner is darker than what lies open, the same view twice is the same to the bit, and after the last pass nothing runs. Any change of
 // what is shown drops it.
 
-import { FOOT, LIGHT, leaned, MODEL, REST, SPOTS, TAIL, WINDOW } from './brush3d.js';
-import { LOOK } from './batch3d.js';
+import { LIGHT, MODEL, REST, SPOTS, TAIL } from './brush3d.js';
+import { WINDOW } from './ground3d.js';
+import { FOOT, LOOK, leaned } from './batch3d.js';
 
 /** Pictures that are added up; 8 bits each, so their sum stays within 16. */
 export const PASSES = 64;

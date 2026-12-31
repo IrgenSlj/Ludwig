@@ -1,6 +1,6 @@
 //! Where a view's light comes from, and the solids as the light sees them: what it does not see is in shadow.
 
-use super::{Parts, View, by_columns, extent};
+use super::{From, Parts, View, by_columns, extent};
 use ludwig_book::shine::{Kind, Shine};
 use ludwig_geometry::DVec3;
 use ludwig_math::angle::direction;
@@ -9,6 +9,9 @@ use ludwig_math::angle::direction;
 const LEAST: f64 = 0.017;
 /// Room round what the light sees, as a share of it.
 const ROOM: f64 = 1.01;
+
+/// So many times as far as a solid is high its shade from the sky is followed on the ground: farther out it is too thin to see.
+const REACH: f64 = 2.0;
 
 /// Degrees from one pair of spots of the sky to the next round the upright axis: a turn that never comes back to the same place.
 const ROUND: f64 = 68.753_882_025_018_93;
@@ -29,6 +32,17 @@ pub(super) fn leans(light: DVec3) -> [f64; 2] {
 }
 
 impl View {
+    /// The ground under the solids from straight above, a square 1 px wide with room for the shade that they leave on it from the sky.
+    /// That shade is made in it once, and is then the same from wherever one looks. `None` where nothing stands above the ground.
+    pub fn over(parts: &Parts) -> Option<Self> {
+        let [low, high] = extent(parts, |p| p).filter(|[_, high]| high.z > 0.0)?;
+        let wide = (high.x - low.x).max(high.y - low.y) + 2.0 * REACH * high.z;
+        let mut view = Self::new(1.0, 1.0);
+        (view.turn, view.tilt) = From::Top.way();
+        (view.middle, view.px_per_mm) = ((low + high) / 2.0, 1.0 / wide);
+        Some(view)
+    }
+
     /// The way to the light, one long; `None` for soft light, which comes from everywhere.
     pub fn light(&self, shine: &Shine) -> Option<DVec3> {
         match shine.kind {

@@ -192,6 +192,13 @@ pub extern "C" fn solid_sky(k: u32, of: u32) -> u32 {
     put(HOST.with(|h| h.borrow().sky(k, of)))
 }
 
+/// The solids on the ground from straight above, for their shade from the sky ([`Host::over`]); its length.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn solid_over() -> u32 {
+    put(HOST.with(|h| h.borrow().over()))
+}
+
 /// Where the view looks from, for a sheet to lie over it ([`Host::frame`]); its length.
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]

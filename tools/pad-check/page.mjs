@@ -3,11 +3,13 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { launch } from '../browser.mjs';
 import { check } from './common.mjs';
 
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.wasm': 'application/wasm' };
-const files = new URL('../../apps/pad/', import.meta.url);
+/** The page as `tools/pad.sh` left it, or with PAGE=folder that of another build. */
+const files = process.env.PAGE ? pathToFileURL(`${process.env.PAGE}/`) : new URL('../../apps/pad/', import.meta.url);
 
 /** Serves the page's own files and starts a browser: `url()`, `browser`, `asked` (every file so far), `close()`.
  * `host(name, q, a)` answers first, as a program that opened the page does, and says whether it did. An error that the page

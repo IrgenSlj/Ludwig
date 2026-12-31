@@ -11,6 +11,7 @@ import { esc } from './dom.js';
 import { MOVE } from './pointer3d.js';
 import { Sight } from './sight.js';
 import { ROUND, Trips } from './trip.js';
+import { stale } from './ground3d.js';
 import { SPARE } from './picture3d.js';
 import { QUIET, Settle } from './settle3d.js';
 
@@ -100,6 +101,7 @@ export class Solids {
     this.brush = new Brush(this.canvas);
     this.settle = new Settle(this);
     [this.portraits, this.sitters] = [new Map(), []]; // the small pictures of the views' menu, and those still to be painted
+    this.spare = {}; // the shade on the ground of the view that takes them
     this.met = null; // the face that a click met last, for the words about it: what is picked is the session's alone ([`lit`])
     this.found = null; // what was measured beside the picked one: `{ of, words }`
     this.told = '[]'; // the colours of elements that are told
@@ -320,7 +322,7 @@ export class Solids {
     const home = this.anew && this.eye && views.find((n) => n.toLowerCase() === 'home');
     if (this.eye) this.anew = false;
     if (home) this.go(this.eye, home);
-    for (const v of this.views) this.stand(v);
+    for (const v of this.views) stale(v), this.stand(v);
     this.tell(true);
     if (names) this.named();
     this.followed?.();
@@ -389,6 +391,7 @@ export class Solids {
 
   /** Tells the module what the solids look like in a view; or, not to `tell` it, asks, as a kept view has its own look. */
   wear(v, tell = true) {
+    stale(v);
     const ask = (dress) => served(this.x, 'solid_dress', new TextEncoder().encode(dress ? JSON.stringify(dress) : ''));
     this.x.solid_look(v.n);
     let said;
@@ -430,6 +433,7 @@ export class Solids {
     const has = ask();
     if (!change) return has;
     const now = ask({ ...has, ...change });
+    stale(v);
     this.view(v, MOVE.PAN);
     const { perspective } = this.stands(v);
     if (v.kept !== undefined || perspective !== v.place >= PERSPECTIVE) this.call(v, perspective ? PERSPECTIVE : AXONOMETRIC);
@@ -612,7 +616,6 @@ export class Solids {
     const [width, height] = [Math.round(w * dpr), Math.round(h * dpr)];
     if (this.canvas.width !== width || this.canvas.height !== height) {
       [this.canvas.width, this.canvas.height] = [width, height];
-      this.brush.texture();
     }
     if (!this.stale) for (const v of this.views) this.stand(v);
   }
@@ -665,7 +668,7 @@ export class Solids {
     const { eye } = this;
     const dpr = this.canvas.width / this.canvas.clientWidth;
     const [w, h] = PORTRAIT;
-    const v = { n: SPARE, box: [0, 0, w / dpr, h / dpr] };
+    const v = { n: SPARE, box: [0, 0, w / dpr, h / dpr], shade: this.spare };
     for (const [canvas, known, place, dress] of sitters) {
       const scene = typeof place === 'string';
       if (scene && !this.names.includes(place)) continue;

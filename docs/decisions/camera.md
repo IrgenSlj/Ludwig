@@ -81,6 +81,12 @@ What a drawing of the building shows is in [views.md](views.md). The index is [D
   The 256 spots of the sky stand evenly on a whole ball (`light::spot`), so what lies open keeps its tone whichever way it looks, and only what
   others hide grows darker, by a quarter at most: at the foot of a long high wall the ground is half as dark, within 1.1 % of the sky. With 64 spots their single
   edges were seen. The sample house at 1,400 by 900 px was done in 1.2 s in the test browser, 4.8 ms a pass.
+- **The shade on the ground belongs to the model (2.30 c, 2026-12-31).** What the solids take of the sky is counted once in a square of the ground seen from
+  above (`Host::over`, `ground3d.js`), by 256 spots, and each view lays the square where it sees it: as wide from near and from afar, in soft light and in a
+  sun, moving and at rest. It is made again when a solid changes; while one is dragged, 32 spots stand for all, and on letting go the shade changes by 1.8 of
+  255 on the mean, 20 at most. Edges of single spots are smoothed, those of the shade itself stay: a high wall's foot is half as dark, within 2 %. The sample house, 763 places: 18 ms once after a change, 9 ms a frame while dragging (4 before), nothing more while the view turns.
+  Rejected: the footprint blurred on the screen, a rim as wide in px at any zoom that a sun's picture lacked until it stood still; 64 spots, whose
+  single edges were seen; a place's lean worked out in the page for each spot, 108 ms after a change. A solid dragged far out of the square has no shade until it is let go.
 - **In a light a material shines (V291, 4.11):** a gloss mirrors a little of the white around, and more where a face is seen aslant, with a bright streak
   toward the light; a metal mirrors all in its own colour. What stands around is made up: a light sky over ground as light as paper, no other
   solids. What is matt, and every view in soft light, is as it was, to the bit. A new material of the kind metal starts as one.
