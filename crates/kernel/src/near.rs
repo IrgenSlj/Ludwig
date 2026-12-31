@@ -6,7 +6,7 @@ use ludwig_math::curve::{Circle2, Line2};
 use ludwig_math::helix::Helix;
 use ludwig_math::intersect::{Hits2, PlaneCircle, circle_circle_2d, line_circle_2d, plane_circle};
 use ludwig_math::interval::Box3;
-use ludwig_math::num::{atan2, bracketed_root};
+use ludwig_math::num::{atan2, bracketed_root, cos, sin};
 use ludwig_math::oval::{Form, OvalArc};
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::{RESOLUTION, Tol};
@@ -290,18 +290,7 @@ impl Course {
                 let [start, there] = if forward { [0.0, angle] } else { [arc.sweep, arc.sweep - angle] };
                 (arc.at(start), arc.at(there))
             }
-            Course::Oval(arc) => {
-                let start = if forward { arc.from } else { arc.from + arc.sweep };
-                let o = arc.at(start);
-                let squares = [Dir3::X, Dir3::Y, Dir3::Z].map(|d| (1.0, d.vec())).to_vec();
-                let mut stops = arc.stops(&Form { origin: o, squares, line: Vec3::ZERO, level: -far * far });
-                if !forward {
-                    stops.reverse();
-                }
-                // The place itself is among them, to a rounding.
-                let there = stops.into_iter().map(|t| arc.at(t)).find(|p| p.distance(o) >= far * (1.0 - 1e-9));
-                (o, there.unwrap_or(arc.at(if forward { arc.from + arc.sweep } else { arc.from })))
-            }
+            Course::Oval(arc) => return step(arc, far, forward),
             Course::Helix(h) => {
                 let (start, end) = if forward { (h.from, h.from + h.sweep) } else { (h.from + h.sweep, h.from) };
                 let o = h.at(start);
@@ -330,12 +319,72 @@ impl Course {
     }
 }
 
+/// The same along an ellipse. It is asked about its middle: far from the origin a short step is lost in the rounding.
+fn step(arc: &OvalArc, far: f64, forward: bool) -> Vec3 {
+    let arc = OvalArc { center: Point3::ORIGIN, ..*arc };
+    let [from, to] = [arc.from, arc.from + arc.sweep];
+    let (start, end, way) = if forward { (from, to, 1.0) } else { (to, from, -1.0) };
+    let o = arc.at(start);
+    let (long, short) = (arc.long.length(), arc.short.length());
+    let there = if far * long <= short * short {
+        // Two places are as far apart as twice the sine of half the angle between them, times how fast the ellipse goes half way.
+        // Up to its tightest bend's radius that only grows, and is reached within this angle.
+        let most = (0.5 * arc.sweep).min(0.6 * short / long);
+        let fast = |t: f64| (arc.short * cos(t) - arc.long * sin(t)).length();
+        let off = |half: f64| 2.0 * sin(half) * fast(start + way * half) - far;
+        bracketed_root(off, 0.0, most, 1e-10 * far / long).map(|half| arc.at(start + way * 2.0 * half))
+    } else {
+        let squares = [Dir3::X, Dir3::Y, Dir3::Z].map(|d| (1.0, d.vec())).to_vec();
+        let mut stops = arc.stops(&Form { origin: o, squares, line: Vec3::ZERO, level: -far * far });
+        if !forward {
+            stops.reverse();
+        }
+        // The place itself is among them, to a rounding.
+        stops.into_iter().map(|t| arc.at(t)).find(|p| p.distance(o) >= far * (1.0 - 1e-7))
+    };
+    there.unwrap_or(arc.at(end)) - o
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     const fn p(x: f64, y: f64, z: f64) -> Point3 {
         Point3::new(x, y, z)
+    }
+
+    /// A short step along an ellipse is as long as asked and goes the right way, however far off and pointed the ellipse is.
+    #[test]
+    fn a_step_along_an_ellipse() {
+        for (off, short) in [(0.0, 5.0), (3e6, 5.0), (3e6, 0.4), (0.0, 10.0), (1e3, 0.05)] {
+            for k in 0..64 {
+                let from = 0.1 * f64::from(k);
+                let (long, short) = (Vec3::new(0.0, 6.0, 8.0), Vec3::new(short, 0.0, 0.0));
+                let arc = OvalArc { center: p(off, -off, 0.5 * off), long, short, from, sweep: 2.0 };
+                let course = Course::Oval(arc);
+                let most = arc.ends()[0].distance(arc.ends()[1]);
+                for far in [1e-3, 0.02, 0.3, 2.0].into_iter().filter(|f| *f < most) {
+                    for forward in [true, false] {
+                        let step = course.reaches(far, forward);
+                        assert!(
+                            (step.length() - far).abs() < 1e-6 * far,
+                            "{off} {from} {far} {forward}: {}",
+                            step.length()
+                        );
+                        // It is the first such place: none before it is as far.
+                        let start = arc.ends()[usize::from(!forward)];
+                        let there = arc.nearest(start + step);
+                        let first = if forward { from } else { from + 2.0 };
+                        let off = |i: i32| arc.at(first + (there - first) * f64::from(i) / 50.0).distance(start);
+                        assert!(
+                            (0..50).all(|i| off(i) < far * (1.0 + 1e-6)),
+                            "{off:?} {from} {far} {forward}",
+                            off = off(49)
+                        );
+                    }
+                }
+            }
+        }
     }
 
     #[test]
