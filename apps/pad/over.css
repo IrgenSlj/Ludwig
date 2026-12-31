@@ -22,6 +22,19 @@ body:not(.presenting) :is(#tool-mode,#taps button){pointer-events:auto}
 .family{border-collapse:collapse;font-size:12px;color:var(--pad-muted)}
 .family td{padding:1px 6px 1px 0}
 .family input{width:5.5em;font:inherit;color:var(--pad-ink);padding:3px 6px;border:1px solid var(--pad-rule);border-radius:6px;background:#fff}
+/* On a phone (V400) they are one row at the foot, as high as a value key, between the keys at the left and at the right: what can be
+   pressed or typed comes first, the words after it, and a finger slides the rest into sight. The scale makes way. */
+@media (max-width:640px){
+  #hint,#hint.numeric-tool{--from:calc(12px + var(--key-mark) + var(--key-gap));left:var(--from);bottom:max(var(--window-edge),var(--lift,0px));box-sizing:border-box;height:var(--key-small);
+    max-width:calc(100vw - var(--from) - var(--window-edge) - var(--window-row) - var(--key-gap));flex-wrap:nowrap;white-space:nowrap;border-radius:var(--radius-pill);
+    overflow:auto hidden;overscroll-behavior:contain;scrollbar-width:none;touch-action:pan-x}
+  body:not(.presenting) #hint{pointer-events:auto}
+  #hint.more{mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent)}
+  #hint>*,#copy-fields>*{flex:none}
+  #hint>:first-child{order:1}
+  #copy-fields{flex-wrap:nowrap}
+  body:has(#confirm.on) #hint{bottom:calc(max(var(--window-edge),var(--lift,0px)) + var(--key) + var(--key-gap))}
+  body:has(#hint.on) #bar{visibility:hidden}}
 #hint.latched::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--pad-latch)}
 #toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);padding:6px 14px;background:var(--pad-ink);color:var(--pad-paper);border-radius:999px;font-size:13px;opacity:0;transition:opacity .14s;pointer-events:none;z-index:6}
 #toast.on{opacity:1}

@@ -38,7 +38,7 @@ typing comes before any new one (V398). What waits for their hand or eye is one 
 
 | Round | Steps | Why here |
 |---|---|---|
-| H1 | 2.14 | What the hand meets in every command: the keys at hand (V398, V400) |
+| H1 | 2.15, 2.16, 2.17, 6.12 | What the owner decided on 31 December (V402), all of it met by the hand |
 | G2 | 4.7 | The section cut in 3D |
 | H1b | 2.3, 2.4, 2.5 | The other aids for the hand |
 | H2 | 2.7, 2.8, 2.9 with 3.7, 2.10, 4.10 | Windows: the settings hold the switches of H1; then the groups (V368); the clean window goes with them |
@@ -53,11 +53,13 @@ Code: `plane/src/snap.rs`, `sketchbook` (tool, instrument, pad), `apps/pad`. Che
 
 | Step | Work | Done when |
 |---|---|---|
-| 2.14 | A tool's options on a phone are one thin row at the foot that slides sideways (V400) | On a phone the row is no higher than one key, and every option is reached |
+| 2.15 | Windows open at the right share the height: all stay open, each as high as its share, and scroll inside (V402). The key Choose by stands under Properties | Three open windows, none folded, none over another |
+| 2.16 | The window at the pointer holds one's own favourites, and while a command runs it shows the snaps in place of commands (V402). First a look at how others do it, as a note in the lab | A command is put in and taken out by hand; a snap chosen there holds for the next pick |
+| 2.17 | Match on a solid gives its material too. Restore a grid takes lines that never were one, where they are evenly laid (V402) | By hand and in one call; what is guessed is said before it is made |
 | 2.3 | Choose by, one window and one key: take out, like this one, several values, bigger or smaller (V286) | Each by hand and in one call |
 | 2.4 | A line goes on round an instrument's corner: after about 10 px along the next edge, 14 for a finger, and nearer to it; never through a lens (V280) | Round a set square: three sharp corners, one undo |
 | 2.5 | No colour, for a hatch's ground. Line types of one's own: lengths of line, gap and dot, each as strong as one likes (V281, V282) | The same on the page and in a DXF; a line type made on a phone in ten taps |
-| 2.7 | A sketch holds what belongs to it: layers, files, pictures, links. Its background is renamed and deleted with it; its opacity and that of what is under it are linked or apart. A layer's eye for one drawing alone, or for 3D alone (V284, ON3, ON5, ON11) | A sketch is hidden, locked, copied and deleted with all that is in it |
+| 2.7 | A sketch holds what belongs to it: layers, files, pictures, links. Its background is renamed and deleted with it; its opacity and that of what is under it are linked or apart. A sketch over the model keeps a picture of what is behind it by itself (V402); measure first what that adds to a file. A layer's eye for one drawing alone, or for 3D alone (V284, ON3, ON5, ON11) | A sketch is hidden, locked, copied and deleted with all that is in it |
 | 2.8 | One sees what the agent does: its proposal in 3D too; what it reads lights up; its last steps are a list; it points at things; after a step everyone hears the same short record. With it the command Ask (N3.7g, N3.7h, OC17) | A person asks, sees and answers in one place; no module keeps a list of changes of its own |
 | 2.9 | Settings: one table, read by one window, the search, the command line and agents (V259, DS12) | No kept value without a row; an agent never changes its own limits, keys or models |
 | 2.10 | Groups above the layers, as tabs of their window: structure, facade, interior, services from the start, and one's own (V237, V250, V368). A layer is in one group; what a new part is suggests it. A tab hides, fades, locks or picks all in it | Hiding the facade leaves the rest; an old file looks the same |
@@ -107,6 +109,7 @@ Code: `kernel`, `geometry`, `math`, `plane`. Check: native and wasm, and the com
 | 6.4 | A round face with any outline: a flat face cuts a ball or a cone where today's edges can say it; then one edge between flat faces rounded or cut, also where it ends at a slant (B4, OC15j) | A dome over a square room; a rounded edge that ends on a slanting face |
 | 6.5 | Two equal round bodies that cross at an angle (B5) | Equal pipes and crossing vaults against their integrals |
 | 6.11 | One new kind of edge, a fitted curve that tells how far off it is: unequal pipes, a cone cut along its side, a ramp between two paths that widens on a turn (B4, B5, OC15h c) | A tapered column in a wall; no gap wider than the bound it tells |
+| 6.12 | A stair cuts its opening in the floor above, and takes it along when it moves or changes (V402) | One undo; the floor's volume is less by the opening, to the bit of a cut made by hand |
 | 6.7 | Reading STEP: what we write, then what others write, if it passes our check (B3) | What was written comes back the same |
 | 6.8 | A test of our own for each comparison; then the comparison kernel goes (C1, C2) | [KERNEL's gates](docs/KERNEL.md#retiring-the-comparison-backends) are met; a clean copy builds and runs without it |
 | 6.9 | Names that last through a cut or a join; then a drawing on a face (X13) | A figure stays on its face when the solid changes; a name that stands for two stops the write and says so |

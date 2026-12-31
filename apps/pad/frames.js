@@ -32,7 +32,7 @@ export class Frames {
     this.hand = null; // the same, until the sheet is pressed: the one at work
     this.count = null; // how many the right ones are as wide as, while the one at work must stay as it is
     for (const it of ['resize', 'views']) addEventListener(it, () => this.lay());
-    this.low = [...document.querySelectorAll('#bar, #solid-facts, #confirm')]; // what stands at the foot, over the windows
+    this.low = [...document.querySelectorAll('#bar, #solid-facts, #confirm, #hint')]; // what stands at the foot, over the windows
     addEventListener('words', () => this.lift()); // they come after the windows are laid
     // A press on the sheet folds a window that is not kept open.
     document.addEventListener('pointerdown', (e) => {
@@ -171,9 +171,10 @@ export class Frames {
     document.body.classList.toggle('has-window', shown.length > 0);
   }
 
-  /** What the windows would cover at the foot, the scale, the line about the parts and the key of a finger's Enter, stands over them. */
+  /** What the windows would cover at the foot, the scale, the line about the parts, a phone's row of options and the key of a finger's Enter, stands
+   * over them: on a phone also what comes later, as a window takes its whole width. */
   lift() {
-    for (const el of this.low) el.style.setProperty('--lift', this.top && el.getBoundingClientRect().right > this.from ? `${this.top + 12}px` : '0px');
+    for (const el of this.low) el.style.setProperty('--lift', this.top && (!this.from || el.getBoundingClientRect().right > this.from) ? `${this.top + 12}px` : '0px');
   }
 
   /** As high as its rows ask for, `most` at most; one that the person made higher is as high as they made it. */

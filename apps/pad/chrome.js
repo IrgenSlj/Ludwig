@@ -27,6 +27,7 @@ import { Lists } from './lists.js';
 import { Confirm } from './confirm.js';
 import { CommandLine } from './line.js';
 import { Frames } from './frames.js';
+import { PHONE } from './tiles.js';
 import { FileWindow } from './file.js';
 import { ScaleBar } from './scalebar.js';
 import { Scenes } from './scenes.js';
@@ -78,6 +79,7 @@ export class Chrome {
     this.toolMode = $('#tool-mode');
     this.toolMode.addEventListener('click', () => send({ do: 'cycle' }));
     this.taps = $('#taps');
+    this.el.hint.addEventListener('scroll', () => this.further(), { passive: true });
     this.confirm = new Confirm();
     this.copyFields = new CopyFields($('#copy-fields'), send);
     // The numbers the tool takes, each by its name; several go together, in the tool's order.
@@ -318,6 +320,15 @@ export class Chrome {
     box.classList.toggle('latched', s.latched);
     if (!on) return;
     box.firstElementChild.textContent = here ? say : '';
+    // On a phone it is a row at the foot (over.css), at its start again for another tool.
+    const strip = innerWidth <= PHONE;
+    if (strip) {
+      box.style.left = box.style.top = box.style.maxWidth = '';
+      if (this.stripOf !== s.tool) box.scrollLeft = 0;
+    }
+    this.stripOf = s.tool;
+    this.further();
+    if (strip) return;
     const k = this.tools.active()?.getBoundingClientRect();
     if (!k) {
       box.style.left = `${railEdge() + 12}px`;
@@ -331,6 +342,12 @@ export class Chrome {
     box.style.left = `${right + 12}px`;
     box.style.maxWidth = `${innerWidth - right - 24}px`;
     box.style.top = `${top}px`;
+  }
+
+  /** Whether the row of a phone goes on past its end. */
+  further() {
+    const box = this.el.hint;
+    box.classList.toggle('more', innerWidth <= PHONE && box.scrollLeft + box.clientWidth < box.scrollWidth - 2);
   }
 
   toast(text) {
