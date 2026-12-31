@@ -2,7 +2,8 @@
 //! Each makes a usual solid, extruded, revolved or carried up a coil, so everything that works on a solid works on it; `book::simple` knows it again
 //! by its sizes, and the same call with `part` changes them.
 
-use crate::extrude::{self, IN_3D, NO_FIGURE, figure, on_figure, pulled, raised, stood};
+use crate::extrude::{self, IN_3D, NO_FIGURE, figure, on_figure, raised, stood};
+use crate::height::{Upright, pulled, risen, up};
 use crate::refs::{self, Ref, TOL};
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, numbers, shown};
 use crate::{Command, combine, fields};
@@ -527,7 +528,7 @@ impl Simple {
             Foot::Round(middle, radius) if self.shape == Shape::Ring => {
                 pulled((at.distance(middle) - radius).abs(), cx.units_per_px)
             }
-            _ => pulled(at.distance(picked), cx.units_per_px),
+            _ => risen((picked, level), at, cx),
         });
         let second = second.unwrap_or(0.0);
         let third = self.sizes[2].or(self.shape.usual(2)).unwrap_or(0.0);
@@ -606,10 +607,11 @@ impl Steps for Simple {
         }
         let paths = solid.covers().unwrap_or_default();
         let (edges, picks) = figure(cx).map(|(_, frame)| (solid.edges(frame), self.picks(frame))).unwrap_or_default();
+        let high = Some(solid.second).filter(|n| *n > 0.0);
         shown(mark, paths.into_iter().map(|path| drawn(cx, path)).collect::<Vec<_>>()).in_space(InSpace {
             edges,
             picks,
-            ..InSpace::default()
+            ..up(self.upright(), high, cx)
         })
     }
 
@@ -671,6 +673,12 @@ impl Steps for Simple {
         self.from.is_some() && self.foot.is_none()
     }
 
+    /// A ring is as thick as the pointer is far from its middle line; every other shape goes up from its foot.
+    fn upright(&self) -> Option<Upright> {
+        let (_, picked) = self.foot.filter(|_| !matches!(self.shape, Shape::Ring | Shape::Sphere))?;
+        Some((picked, self.from?.1))
+    }
+
     fn talk(&self, at: &Where) -> Talk {
         let (wants, step) = match (self.shape, self.from, self.foot) {
             _ if !on_figure(at) => (NO_FIGURE, Step::default()),
@@ -692,6 +700,7 @@ impl Steps for Simple {
             (Shape::Ring, _, Some(_)) => {
                 ("Type how thick it is, as a radius, or click on its edge · Esc cancels", Step::Own("Tube radius"))
             }
+            _ if at.solids => ("Type the height, or click how high · Esc cancels", Step::Own("Height")),
             _ => ("Type the height, or click how far away it is · Esc cancels", Step::Own("Height")),
         };
         let sizes = self.shape.sizes().iter();

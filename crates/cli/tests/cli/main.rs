@@ -11,6 +11,7 @@ mod draft_agent;
 mod draft_mcp;
 mod draft_open;
 mod engine_occt;
+mod heights;
 mod issue;
 mod limits;
 mod lofted;

@@ -27,7 +27,7 @@ pub mod talk;
 pub(crate) mod writer;
 
 pub(crate) use aim::along;
-pub use aim::{Aim, Hold, Sight, polar};
+pub use aim::{Aim, Hold, Sight, polar, steady};
 pub use assist::{Assist, SIGNS, STEPS, Sign, strokes};
 pub use compass::Compass;
 pub use dimensioner::Dimensioner;
@@ -679,6 +679,12 @@ pub trait Tool {
     /// What that step looks for.
     fn seeks(&mut self, _cx: &Cx) -> Seeks {
         Seeks::Place
+    }
+
+    /// Where its next step asks how high something goes: a place of the figure, and how high over it that begins. A 3D view then
+    /// takes the pointer along the upright there.
+    fn upright(&self) -> Option<(Point2, f64)> {
+        None
     }
 
     /// The reference needed to construct a drawing plane, if any.

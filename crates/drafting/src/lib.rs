@@ -31,6 +31,7 @@ mod figure;
 mod finish;
 mod floor_plan;
 mod grid;
+mod height;
 mod import;
 mod join;
 mod kept_view;

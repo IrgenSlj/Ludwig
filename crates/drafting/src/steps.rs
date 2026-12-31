@@ -3,6 +3,7 @@
 //! tool that lists its steps picks, hints and leaves in the same way.
 
 use crate::cut::nearest;
+use crate::height::Upright;
 use crate::mark;
 use crate::refs::curves;
 use crate::refs::{CurveRef, Curves, Ref};
@@ -192,6 +193,11 @@ pub(crate) trait Steps {
     /// Whether a click in a 3D view is for the next step ([`Tool::aims`]): so it is unless the tool waits for a solid.
     fn aims(&self) -> bool {
         !self.picks_solids()
+    }
+
+    /// From where the next step asks how high something goes ([`Tool::upright`]).
+    fn upright(&self) -> Option<Upright> {
+        None
     }
 
     fn plane_pick(&self) -> Option<PlanePick> {
@@ -425,6 +431,10 @@ impl Tool for Hand {
             Takes::Curve => Seeks::Line,
             Takes::Side => Seeks::Side,
         }
+    }
+
+    fn upright(&self) -> Option<Upright> {
+        self.steps.upright()
     }
 
     fn plane_pick(&self) -> Option<PlanePick> {

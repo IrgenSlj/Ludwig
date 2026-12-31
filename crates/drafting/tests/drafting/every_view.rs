@@ -14,6 +14,7 @@ use ludwig_ops::{Seen, table};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::pad::Command;
 use ludwig_sketchbook::tool::catalogue::Catalogue;
+use ludwig_sketchbook::tool::talk::Step;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
@@ -303,6 +304,14 @@ const OF_SOLIDS: [&str; 2] = ["work_plane", "move_drawing"];
 const PARTED: [&str; 10] =
     ["stretch", "move", "copy", "rotate", "mirror", "scale", "align", "array", "make_block", "restore"];
 
+/// What asks how high it goes: seen aslant that goes up with the pointer, where a drawing takes how far away it is (PLAN 2.28). So there
+/// the hand ends before that click; `in_space/height.rs` says what the click does.
+const UP: [&str; 6] = ["extrude", "loft", "box", "cylinder", "cone", "helix"];
+
+fn asks_how_high(r: &Rig) -> bool {
+    matches!(talk(r).step, Step::Own("Height" | "Depth"))
+}
+
 /// Where the hands of one kind of view part from the drawing, up to the end of the command.
 fn parted(up: bool, hands: &[(&str, &[Do])]) -> Vec<String> {
     let mut apart = Vec::new();
@@ -321,6 +330,10 @@ fn parted(up: bool, hands: &[(&str, &[Do])]) -> Vec<String> {
                     (0..way).for_each(|_| act(&mut r, view, Key("cycle")));
                     let mut each = Vec::new();
                     for &step in &steps[..lasts] {
+                        let points = matches!(step, Tap(..) | Hover(..) | Solid(_));
+                        if view == View::Aslant && points && UP.contains(&id) && asks_how_high(&r) {
+                            break;
+                        }
                         act(&mut r, view, step);
                         each.push(stands(&r));
                         if view == View::Drawing && r.pad.chrome().current != id {

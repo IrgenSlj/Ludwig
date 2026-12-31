@@ -51,23 +51,29 @@ pub fn click(pad: &mut Pad, at: Point2) {
 
 /// Presses at one place of the drawing and lets go at the other: from left to right, a window round what is chosen.
 pub fn drag(pad: &mut Pad, from: Point2, to: Point2) {
-    let [from, to] = [from, to].map(|p| pad.viewport().to_screen(p));
-    for (t_ms, phase, at) in
-        [(16.0, Phase::Move, from), (32.0, Phase::Down, from), (48.0, Phase::Move, to), (64.0, Phase::Up, to)]
-    {
-        pad.handle(&PointerInput {
-            phase,
-            pointer: Pointer::Mouse,
-            id: 1,
-            button: Default::default(),
-            at,
-            pressure: 0.5,
-            tilt_deg: 0.0,
-            t_ms,
-            mods: Default::default(),
-            clicks: 0,
-            resting: Default::default(),
-        });
-    }
+    let steps = [(16.0, Phase::Move, from), (32.0, Phase::Down, from), (48.0, Phase::Move, to), (64.0, Phase::Up, to)];
+    steps.into_iter().for_each(|(t_ms, phase, at)| pointer(pad, t_ms, phase, at));
     pad.tick(1000.0);
+}
+
+/// The pointer goes over a place of the drawing and presses nothing.
+pub fn hover(pad: &mut Pad, at: Point2) {
+    pointer(pad, 16.0, Phase::Move, at);
+}
+
+fn pointer(pad: &mut Pad, t_ms: f64, phase: Phase, at: Point2) {
+    let at = pad.viewport().to_screen(at);
+    pad.handle(&PointerInput {
+        phase,
+        pointer: Pointer::Mouse,
+        id: 1,
+        button: Default::default(),
+        at,
+        pressure: 0.5,
+        tilt_deg: 0.0,
+        t_ms,
+        mods: Default::default(),
+        clicks: 0,
+        resting: Default::default(),
+    });
 }

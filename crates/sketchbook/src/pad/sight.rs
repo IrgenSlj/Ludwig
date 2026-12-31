@@ -6,14 +6,14 @@ use super::Pad;
 use super::lined::Seen;
 use super::lock::Axis;
 use crate::taps::Pointer;
-use crate::tool::{Aim, Event, InSpace, Seeks};
+use crate::tool::{Aim, Event, InSpace, Seeks, steady};
 use crate::{Point2, Vec3};
 use ludwig_book::Point3;
 use ludwig_book::figures::{self, Eye, Met};
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{Error, Fields, FromJson, Value};
 use ludwig_book::model::Anchor;
-use ludwig_math::tol::in_plane;
+use ludwig_math::tol::{Tol, in_plane};
 use ludwig_ops::REST;
 
 const EDGE_ON: &str = "The figure is seen from its edge here: look from higher up, or pick a corner of a solid.";
@@ -43,6 +43,8 @@ pub struct Sighted {
     mm_per_px: f64,
     /// The corner or edge of a solid near it.
     at: Option<Point3>,
+    /// It is a place on an edge that runs from here to there, and no point of its own.
+    edge: Vec<Point3>,
     /// A tap, and not the pointer alone.
     take: bool,
     touch: bool,
@@ -94,12 +96,14 @@ impl FromJson for Sighted {
             let out: Point3 = f.req("out")?;
             Ok::<_, Error>((f.req("at")?, out.to_vec()))
         });
+        let on_edge = f.opt::<String>("caught")?.is_some_and(|what| what == "edge");
         Ok(Self {
             through: f.req("through")?,
             eye: eye.to_vec(),
             away: f.opt("away")?,
             mm_per_px: f.req("mm_per_px")?,
             at: f.opt("at")?,
+            edge: if on_edge { f.or("edge", Vec::new())? } else { Vec::new() },
             take: f.or("take", false)?,
             touch: f.or("touch", false)?,
             grid: f.opt("grid")?,
@@ -145,6 +149,7 @@ impl Sighted {
             away: eye.away,
             mm_per_px: eye.mm_per_px,
             at: None,
+            edge: Vec::new(),
             take: true,
             touch: hand == Pointer::Touch,
             grid: None,
@@ -173,6 +178,24 @@ impl Sighted {
         let (off, slant) = (from - self.through, way.dot(self.eye));
         let square = 1.0 - slant * slant;
         (square >= FLAT * FLAT).then(|| from + way * ((slant * off.dot(self.eye) - off.dot(way)) / square))
+    }
+
+    /// How high it is on the upright through the place `from`, which begins `level` over the figure: as high as the corner or the
+    /// level edge it is near, else to a step the hand can hold still on. None where the eye looks along the upright.
+    fn risen(&self, frame: &Frame, (from, level): (Point2, f64)) -> Option<Deep> {
+        let Frame::Plane { u, v, .. } = *frame else { return None };
+        let up = u.cross(v);
+        let slopes = self.edge.windows(2).any(|ends| (ends[1] - ends[0]).dot(up).abs() > Tol::RESOLUTION.mm());
+        let by = Self { at: self.at.filter(|_| !slopes), ..self.clone() };
+        let held = Some((from, Axis::Up));
+        let deep = by.on(&Asked { frame, high: level, before: Some(from), held, rises: true })?;
+        let step = || level + steady(deep.high - level, deep.scale / up.cross(self.eye).length());
+        Some(Deep { high: if by.at.is_some() { deep.high } else { step() }, ..deep })
+    }
+
+    /// Whether what goes up from the figure is seen to.
+    fn sees_up(&self, frame: &Frame) -> bool {
+        matches!(*frame, Frame::Plane { u, v, .. } if u.cross(v).cross(self.eye).length() >= END_ON)
     }
 
     /// The way under ortho from the place `before`, so `high` over the figure: of its x and y, and up where the tool rises, the one
@@ -278,16 +301,29 @@ impl Pad {
         if !self.status.grid_lines.is_empty() {
             return self.slides(by);
         }
+        let frame = match self.book.sheet(&self.sheet).map(|s| &s.head.anchor) {
+            Some(Anchor::View { frame, .. }) => Some(*frame),
+            _ => None,
+        };
+        // How high something goes: up from where it stands, to a corner or an edge near the pointer.
+        if let Some((frame, upright)) = frame.zip(self.tool.upright()).filter(|(frame, _)| by.sees_up(frame)) {
+            return match by.risen(&frame, upright) {
+                Some(deep) => self.there(by, deep, Aim::exact),
+                None if by.take => self.refuse(AT_YOU.into()),
+                None => {}
+            };
+        }
         let line = self.seeks == Seeks::Line;
         if line && self.on_a_line(by) {
             return;
         }
         // What is drawn to nothing is not drawn to a corner of a solid either.
         let by = &if self.seeks == Seeks::Place { by.clone() } else { Sighted { at: None, ..by.clone() } };
-        let frame = match self.book.sheet(&self.sheet).map(|s| &s.head.anchor) {
-            Some(Anchor::View { frame, .. }) => *frame,
-            _ if by.take => return self.refuse(NO_FIGURE.into()),
-            _ => return,
+        let Some(frame) = frame else {
+            if by.take {
+                self.refuse(NO_FIGURE.into());
+            }
+            return;
         };
         // What is dragged or drawn on goes on at the height of the place before.
         let high = if self.tool.busy() && !line { self.places.level() } else { 0.0 };
@@ -310,18 +346,21 @@ impl Pad {
             }
             return;
         }
-        self.points(by, Deep { square, ..deep });
         // The figure's own lines draw a place aside only where it lies among them.
         let near = by.at.is_none() && held.is_none() && deep.high == 0.0;
-        let aim = || if near { Aim::default() } else { Aim::exact() };
+        self.there(by, Deep { square, ..deep }, if near { Aim::default } else { Aim::exact });
+        if let Some(space) = self.space.as_mut().filter(|_| !by.take) {
+            space.held = held.and_then(|(_, axis)| rail(&frame, &deep, axis));
+        }
+    }
+
+    /// The tool in hand sees the pointer at this place, or takes it.
+    fn there(&mut self, by: &Sighted, deep: Deep, aim: fn() -> Aim) {
+        self.points(by, deep);
         let p = self.typed_point(deep.at);
         if !by.take {
             let out = self.run(Some(&Event::Hover { p }), aim());
-            self.apply(out);
-            if let Some(space) = &mut self.space {
-                space.held = held.and_then(|(_, axis)| rail(&frame, &deep, axis));
-            }
-            return;
+            return self.apply(out);
         }
         self.taps(deep.at, aim);
     }

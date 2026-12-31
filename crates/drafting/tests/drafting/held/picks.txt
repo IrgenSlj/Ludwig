@@ -142,7 +142,7 @@ stair 2: e05d9 4fec3 5afab a02af c8f49 324c7 8a41c 8629e cf614 3fe70 cf614 cf614
 stair 3: d2e20 9379c db20f af54f f2e2f 76752 9436f 93be7 6cdca f54cc 6cdca 6cdca
 loft 0: 9cafd 48f3f 48f3f d9ee6 c3c1a 2e1c9 29baf 7bf9a b4a9d d67bc b4a9d b4a9d
 loft 1: f56e9 a058c a058c 363b0 d23dd a53ad eff9d f78dc 52300 52300 9bcc9 9bcc9
-loft 2: 70455 b6a59 b6a59 9db91 43aaa 1896e 7ebd7 c353c 2d36e 42a57 2d36e 2d36e
+loft 2: 70455 b6a59 b6a59 9db91 43aaa 1896e 18ae2 c353c 2d36e 42a57 2d36e 2d36e
 roof 0: 9982b 4e73a 4e73a 36dc0 d7656 9e5aa 6c72f c4940 2d36e 42a57 2d36e 2d36e
 panel 0: 8df4b fbb14 5b369 fbb14 6914e faf9f d9575 faf9f 20ca8 20ca8 8a21c 8a21c
 panel 1: 2463b 66218 0b1b3 66218 31925 08041 ec866 08041 20ca8 20ca8 8a21c 8a21c

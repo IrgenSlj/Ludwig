@@ -5,9 +5,11 @@
 use crate::Command;
 use crate::cut::placed_path;
 use crate::fields;
+use crate::height::{Upright, foot, risen, up};
 use crate::loft;
 use crate::refs::TOL;
 use crate::roof;
+use crate::solids::places::framed;
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, shown, unused};
 use crate::tool::add_in;
 use ludwig_book::Point3;
@@ -21,6 +23,7 @@ use ludwig_book::loft::Top;
 use ludwig_book::model::{Anchor, Body, Book, Definition, How, Item, ItemId, Part, Path, Sheet, SheetId};
 use ludwig_book::paint::{Geom, Part as Drawn};
 use ludwig_book::placed;
+use ludwig_book::places::Pose;
 use ludwig_book::refs::CurveRef;
 use ludwig_ops::table::ludwig;
 use ludwig_plane::nest::{Lies, Outline, outermost};
@@ -28,7 +31,7 @@ use ludwig_plane::path::Path as Laid;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, GUIDE, Outcome, Tool};
+use ludwig_sketchbook::tool::{Act, Cx, Edge, GUIDE, InSpace, Outcome, Tool};
 use std::borrow::Cow;
 use std::mem::discriminant;
 
@@ -194,6 +197,23 @@ fn changes<'a>(book: &'a Book, sheet: &SheetId, outline: &ItemId, how: &How) -> 
     let all = standing(book, sheet, outline);
     let [part] = all[..] else { return None };
     (discriminant(&part.def.how) == discriminant(how)).then_some(part)
+}
+
+/// How high over the figure in hand the solid of this outline stands that a command which makes one so would change; a new one
+/// stands on it.
+pub(crate) fn level(cx: &Cx, outline: &ItemId, how: &How) -> f64 {
+    let stands = || {
+        let (_, Frame::Plane { origin, u, v }) = figure(cx).ok()? else { return None };
+        let (at, ..) = changes(cx.book, cx.sheet, outline, how)?.def.places.iter().next()?.pose.axes()?;
+        Some((at - origin).dot(u.cross(v)))
+    };
+    stands().unwrap_or_default()
+}
+
+/// The upright on the first corner of the first of these outlines, from where the solid made of it stands.
+pub(crate) fn corner(cx: &Cx, outlines: &[ItemId], how: &How) -> Option<Upright> {
+    let outline = outlines.first()?;
+    Some((closed(cx.active()?.item(outline)?)?.start(), level(cx, outline, how)))
 }
 
 /// How the one solid of an outline is made that a command which makes one so would change.
@@ -399,29 +419,18 @@ pub(crate) fn on_figure(at: &Where) -> bool {
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {
-    hand(Extrude { of: Vec::new(), from: None, depth: None, pulled: None })
+    hand(Extrude { of: Vec::new(), from: None, corner: None, depth: None, pulled: None })
 }
 
 /// The outline and its depth, in either order: a pick makes the part at once when the depth is typed before it. Else the
 /// outline is held, and the depth is typed, or is how far the pointer is from where the outline was picked. Of outlines that
-/// were selected before, that is first a place and then another.
+/// were selected before, that is first a place and then another; in 3D it goes up from their corner at once.
 struct Extrude {
     of: Vec<ItemId>,
-    from: Option<Point2>,
+    from: Option<Upright>,
+    corner: Option<Upright>,
     depth: Option<f64>,
     pulled: Option<f64>,
-}
-
-/// A depth the pointer can say: how far it is, to a step it can hold still on.
-pub(crate) fn pulled(by: f64, units_per_px: f64) -> Option<f64> {
-    let mut step = 1.0;
-    for times in [5.0, 2.0].into_iter().cycle().take(12) {
-        if step >= 2.0 * units_per_px {
-            break;
-        }
-        step *= times;
-    }
-    Some((by / step).round() * step).filter(|n| *n > 0.0)
 }
 
 /// The outline and the holes it would have, or why it is none.
@@ -482,13 +491,39 @@ impl Extrude {
     /// A part of each outline held.
     fn make(&mut self, depth: f64, cx: &mut Cx) -> Outcome {
         let of = std::mem::take(&mut self.of);
-        (self.from, self.pulled) = (None, None);
+        (self.from, self.corner, self.pulled) = (None, None, None);
         made_of(cx, &of, |_| Ok(How::Depth(depth))).unwrap_or_else(Outcome::refusal)
     }
 
     fn show(&self, way: Option<Drawn>, cx: &Cx) -> Outcome {
         let rings: Result<Vec<_>, _> = self.of.iter().map(|outline| rings(outline, cx)).collect();
-        rings.map_or_else(|_| Outcome::clear(), |rings| shown(way, rings.into_iter().flatten()))
+        let Ok(rings) = rings else { return Outcome::clear() };
+        let depth = self.depth.or(self.pulled);
+        let edges = self.of.iter().flat_map(|outline| self.edges(outline, depth.unwrap_or_default(), cx)).collect();
+        shown(way, rings.into_iter().flatten()).in_space(InSpace { edges, ..up(self.upright(), depth, cx) })
+    }
+
+    /// The edges in the model of what [`made_of`] makes of this outline, in each place where that stands.
+    fn edges(&self, outline: &ItemId, depth: f64, cx: &Cx) -> Vec<Edge> {
+        let how = How::Depth(depth);
+        let all = || {
+            let (sheet, frame) = figure(cx).ok()?;
+            let ring = |id: &ItemId| closed(sheet.item(id)?);
+            let around = ring(outline)?;
+            let (holes, poses) = match changes(cx.book, cx.sheet, outline, &how) {
+                Some(part) => (part.def.holes.clone(), part.def.places.iter().map(|at| at.pose).collect()),
+                None => (holes(sheet, &outline.0, &around), vec![Pose::from(&frame)]),
+            };
+            let rings: Vec<Laid> = holes.iter().filter_map(ring).chain([around]).collect();
+            let axes = poses.into_iter().filter_map(Pose::axes);
+            let mut all = Vec::new();
+            for axes in axes {
+                rings.iter().for_each(|ring| all.extend(framed(ring, &how, axes)));
+            }
+            all.retain(|[a, b]| a != b);
+            Some(all)
+        };
+        all().unwrap_or_default()
     }
 }
 
@@ -499,27 +534,31 @@ impl Steps for Extrude {
 
     fn step(&mut self, Found { at, curve, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
         if !self.of.is_empty() {
-            self.pulled = self.from.and_then(|from| pulled(at.distance(from), cx.units_per_px));
+            let from = foot(self.from, self.corner, at, cx);
+            self.pulled = from.and_then(|from| risen(from, at, cx));
             if take && let Some(depth) = self.depth.or(self.pulled) {
                 return self.make(depth, cx);
             }
             if take {
-                self.from.get_or_insert(at);
+                self.from.get_or_insert((at, self.corner.map_or(0.0, |corner| corner.1)));
             }
-            let way = self.from.map(|from| {
+            // In 3D the line goes up, and is shown there.
+            let way = self.from.filter(|(from, _)| *from != at).map(|(from, _)| {
                 let geom = Geom::Lines { segs: vec![[from, at]], width: 1.5 * cx.units_per_px };
                 Drawn { geom, colour: GUIDE }
             });
             return self.show(way, cx);
         }
         first_outline(cx, (curve, at), take, |outline, cx| {
-            (self.of, self.from) = (vec![outline], Some(at));
+            let level = level(cx, &outline, &How::Depth(0.0));
+            (self.of, self.from) = (vec![outline], Some((at, level)));
             self.depth.map(|depth| self.make(depth, cx))
         })
     }
 
     fn given(&mut self, items: Vec<ItemId>, cx: &mut Cx) -> Outcome {
         self.of = if figure(cx).is_ok() { outlines(cx, &items) } else { Vec::new() };
+        self.corner = corner(cx, &self.of, &How::Depth(0.0));
         if self.of.is_empty() { unused(&items, NONE_CLOSED) } else { self.show(None, cx) }
     }
 
@@ -542,11 +581,15 @@ impl Steps for Extrude {
     }
 
     fn forget(&mut self) {
-        (self.of, self.from, self.pulled) = (Vec::new(), None, None);
+        (self.of, self.from, self.corner, self.pulled) = (Vec::new(), None, None, None);
     }
 
     fn begun(&self) -> bool {
         !self.of.is_empty()
+    }
+
+    fn upright(&self) -> Option<Upright> {
+        self.from.or(self.corner).filter(|_| self.begun())
     }
 
     /// The outline is pulled from where it is pressed.
@@ -558,8 +601,13 @@ impl Steps for Extrude {
         let wants = match (self.of.is_empty(), self.depth) {
             _ if !on_figure(at) => NO_FIGURE,
             (false, None) if self.of.iter().any(|o| changes(at.book, at.sheet, o, &How::Depth(0.0)).is_some()) => {
-                "It has a solid: type its new depth, or click from where and how far · Enter changes it · Esc cancels"
+                if at.solids {
+                    "It has a solid: type its new depth, or click how high · Enter changes it · Esc cancels"
+                } else {
+                    "It has a solid: type its new depth, or click from where and how far · Enter changes it · Esc cancels"
+                }
             }
+            (false, None) if at.solids => "Type the depth, or click how high · Enter makes it · Esc cancels",
             (false, None) if self.from.is_none() => {
                 "Type the depth, or click from where and how far · Enter makes it · Esc cancels"
             }

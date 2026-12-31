@@ -160,7 +160,7 @@ pub(super) fn seen_from<'a>(
 }
 
 /// The edges of a solid of this outline where its place has these axes: of one that has a depth the outline at both ends.
-pub(super) fn framed(path: &Path, how: &How, (origin, u, v, z): Axes) -> Vec<Edge> {
+pub(crate) fn framed(path: &Path, how: &How, (origin, u, v, z): Axes) -> Vec<Edge> {
     let ring = outline::points(path);
     let at = |p: Point2, high: f64| origin + u * p.x + v * p.y + z * high;
     let far = if let How::Depth(depth) = how { Some(*depth) } else { None };

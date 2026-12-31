@@ -3,9 +3,10 @@
 
 use crate::Command;
 use crate::extrude::{
-    self, NO_FIGURE, NONE_CLOSED, changed_by, closed, figure, first_outline, on_figure, outline_at, pulled, rings,
+    self, NO_FIGURE, NONE_CLOSED, changed_by, closed, figure, first_outline, on_figure, outline_at, rings,
 };
 use crate::fields;
+use crate::height::{Upright, foot, risen, up};
 use crate::refs::{Ref, TOL};
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, numbers, shown, unused};
 use ludwig_book::edit::Edit;
@@ -55,6 +56,9 @@ const TWISTED: &str = "a side does not run beside the one it goes up to, so its 
 const TALL: &str = "a height is a number above zero";
 const USED_UP: &str = "a side is used up before the top: lean it less, or make it lower";
 
+/// Which solid of an outline a loft changes, whatever that goes up to.
+const ANY: How = How::Loft(Loft { height: 1.0, top: Top::Lean(1.0) });
+
 /// Whether each side runs beside the one it goes up to: two level sides that run the same way lie in one plane.
 fn beside(foot: &[Point2], over: &[Point2]) -> bool {
     let next = |all: &[Point2], i: usize| all[(i + 1) % all.len()] - all[i];
@@ -64,10 +68,31 @@ fn beside(foot: &[Point2], over: &[Point2]) -> bool {
     })
 }
 
+/// How far a side has gone aside at the top.
+fn across(height: f64, lean: f64) -> f64 {
+    let lean = lean.to_radians();
+    height * sin(lean) / cos(lean)
+}
+
+/// These corners once each side between them has gone in by so much, or out below zero.
+fn leaned(all: &[Point2], by: f64) -> Vec<Point2> {
+    let n = all.len();
+    let round: f64 = (0..n).map(|i| (all[i] - all[0]).cross(all[(i + 1) % n] - all[0])).sum();
+    let by = if round > 0.0 { by } else { -by };
+    let inward = |i: usize| {
+        let side = all[(i + 1) % n] - all[i % n];
+        Vec2::new(-side.y, side.x) * side.length().recip()
+    };
+    let corner = |i: usize| {
+        let (a, b) = (inward(i + n - 1), inward(i));
+        all[i] + (a + b) * (by / (1.0 + a.dot(b)))
+    };
+    (0..n).map(corner).collect()
+}
+
 /// Why the region inside the first ring and outside the others can't go up with its sides leaning so.
 fn leans<'a>(rings: impl Iterator<Item = &'a Laid>, height: f64, lean: f64) -> Result<(), &'static str> {
-    let lean = lean.to_radians();
-    let by = height * sin(lean) / cos(lean);
+    let by = across(height, lean);
     for (k, ring) in rings.enumerate() {
         let all = loft::corners(ring).ok_or(ROUND)?;
         let n = all.len();
@@ -186,7 +211,17 @@ const TO_POINT: usize = 1;
 const LEANING: usize = 2;
 
 fn tool() -> Box<dyn Tool> {
-    hand(Lofting { way: TO_PATH, height: None, lean: 10.0, on: 0, of: Vec::new(), top: None, from: None, high: None })
+    hand(Lofting {
+        way: TO_PATH,
+        height: None,
+        lean: 10.0,
+        on: 0,
+        of: Vec::new(),
+        top: None,
+        from: None,
+        corner: None,
+        high: None,
+    })
 }
 
 /// The outline is picked, then what it goes up to, then how high that lies, as for Extrude. What was typed before needs no
@@ -201,7 +236,9 @@ struct Lofting {
     of: Vec<ItemId>,
     top: Option<Goal>,
     /// Where the height is pulled from, and how far.
-    from: Option<Point2>,
+    from: Option<Upright>,
+    /// On the first outline's corner: from where it goes up in 3D while nothing was clicked.
+    corner: Option<Upright>,
     high: Option<f64>,
 }
 
@@ -245,10 +282,12 @@ impl Lofting {
         let mut paths: Vec<Drawn> = self.of.iter().filter_map(|id| rings(id, cx).ok()).flatten().collect();
         let mut pairs: Vec<[Point2; 2]> = Vec::new();
         let mut edges = Vec::new();
-        for outline in self.of.iter().filter_map(|id| sheet.item(id).and_then(closed)) {
-            let Match { ends: [foot, over], pairs: up } = match goal {
-                Some(Goal::Path(id)) => {
-                    let Some(top) = sheet.item(id).and_then(closed) else { continue };
+        for id in &self.of {
+            let Some(outline) = sheet.item(id).and_then(closed) else { continue };
+            let height = self.height.or(self.high).unwrap_or(0.0);
+            let Match { ends: [foot, over], pairs: rises } = match goal {
+                Some(Goal::Path(top)) => {
+                    let Some(top) = sheet.item(top).and_then(closed) else { continue };
                     paths.push(drawn(cx, top.clone()));
                     let Ok((_, both)) = matched(&outline, &top, self.on) else { continue };
                     both
@@ -258,21 +297,27 @@ impl Lofting {
                     let over = vec![*at; foot.len()];
                     Match::each(foot, over)
                 }
+                None if self.way == LEANING => {
+                    let Some(foot) = loft::corners(&outline) else { continue };
+                    let over = leaned(&foot, across(height, self.lean));
+                    Match::each(foot, over)
+                }
                 None => continue,
             };
-            let height = self.height.or(self.high).unwrap_or(0.0);
-            let place = |p: Point2, high: f64| extrude::stood(frame, p, high);
+            let level = extrude::level(cx, id, &ANY);
+            let place = |p: Point2, high: f64| extrude::stood(frame, p, level + high);
             let round = |all: &[Point2], high| -> Vec<_> {
                 all.iter().zip(all.iter().cycle().skip(1)).map(|(a, b)| [place(*a, high), place(*b, high)]).collect()
             };
             edges.extend(round(&foot, 0.0));
             edges.extend(round(&over, height));
-            edges.extend(up.iter().map(|[a, b]| [place(*a, 0.0), place(*b, height)]));
-            pairs.extend(up);
+            edges.extend(rises.iter().map(|[a, b]| [place(*a, 0.0), place(*b, height)]));
+            pairs.extend(rises);
         }
         edges.retain(|[a, b]| a != b);
         let lines = Geom::Lines { segs: pairs, width: 1.5 * cx.units_per_px };
-        shown(Some(Drawn { geom: lines, colour: GUIDE }), paths).in_space(InSpace { edges, ..InSpace::default() })
+        let run = up(self.upright(), self.height.or(self.high), cx);
+        shown(Some(Drawn { geom: lines, colour: GUIDE }), paths).in_space(InSpace { edges, ..run })
     }
 }
 
@@ -289,15 +334,22 @@ impl Steps for Lofting {
     fn step(&mut self, Found { at, curve, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
         if self.of.is_empty() {
             return first_outline(cx, (curve, at), take, |outline, cx| {
-                (self.of, self.from) = (vec![outline], Some(at));
+                let level = extrude::level(cx, &outline, &ANY);
+                (self.of, self.from) = (vec![outline], Some((at, level)));
                 let height = self.height.filter(|_| self.whole())?;
                 Some(self.make(height, cx))
             });
         }
         if self.whole() {
-            self.high = self.from.and_then(|from| pulled(at.distance(from), cx.units_per_px));
+            let from = foot(self.from, self.corner, at, cx);
+            self.high = from.and_then(|from| risen(from, at, cx));
             return match self.height.or(self.high) {
                 Some(height) if take => self.make(height, cx),
+                None if take => {
+                    // Of outlines that were selected before, a click says from where.
+                    self.from.get_or_insert((at, self.corner.map_or(0.0, |corner| corner.1)));
+                    self.show(self.top.as_ref(), cx)
+                }
                 _ => self.show(self.top.as_ref(), cx),
             };
         }
@@ -320,7 +372,10 @@ impl Steps for Lofting {
         match fits {
             Err(why) => return Outcome::refusal(why),
             Ok(all) if all.is_empty() => return Outcome::refusal(ITSELF),
-            Ok(_) => (self.of, self.top, self.from) = (of, Some(goal), Some(at)),
+            Ok(_) => {
+                let level = of.first().map_or(0.0, |id| extrude::level(cx, id, &ANY));
+                (self.of, self.top, self.from) = (of, Some(goal), Some((at, level)));
+            }
         }
         match self.height {
             Some(height) => self.make(height, cx),
@@ -330,6 +385,7 @@ impl Steps for Lofting {
 
     fn given(&mut self, items: Vec<ItemId>, cx: &mut Cx) -> Outcome {
         self.of = if figure(cx).is_ok() { extrude::outlines(cx, &items) } else { Vec::new() };
+        self.corner = extrude::corner(cx, &self.of, &ANY);
         if self.of.is_empty() { unused(&items, NONE_CLOSED) } else { self.show(None, cx) }
     }
 
@@ -369,11 +425,15 @@ impl Steps for Lofting {
 
     fn forget(&mut self) {
         self.of.clear();
-        (self.top, self.from, self.high) = (None, None, None);
+        (self.top, self.from, self.corner, self.high) = (None, None, None, None);
     }
 
     fn begun(&self) -> bool {
         !self.of.is_empty()
+    }
+
+    fn upright(&self) -> Option<Upright> {
+        self.from.or(self.corner).filter(|_| self.whole())
     }
 
     fn status(&self) -> Status {
@@ -384,6 +444,7 @@ impl Steps for Lofting {
         let wants = match self.way {
             _ if !on_figure(at) => NO_FIGURE,
             _ if self.of.is_empty() => "Pick the outline at its foot",
+            _ if self.whole() && at.solids => "Type how high it goes, or click there · Enter makes it · Esc cancels",
             _ if self.whole() => "Type how high it goes, or point how far and click · Enter makes it · Esc cancels",
             TO_POINT => "Pick the point it goes up to, as seen from above · Esc cancels",
             _ => "Pick the outline it goes up to, drawn over the first · Esc cancels",
