@@ -280,7 +280,12 @@ impl GridDef {
 
     /// The same, by the first name that is free.
     pub fn add_next(&mut self, row: Row, place: f64) {
-        let name = self.free(row, self.row(row).len(), &[]);
+        self.add_nth(row, self.row(row).len(), place);
+    }
+
+    /// The same, by the name of the `n`th of its row, or the first after it that is free.
+    pub fn add_nth(&mut self, row: Row, n: usize, place: f64) {
+        let name = self.free(row, n, &[]);
         self.add(row, &name, place);
     }
 

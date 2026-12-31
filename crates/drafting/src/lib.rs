@@ -220,4 +220,4 @@ pub static ENTRIES: [Entry; COMMANDS.len()] = {
 };
 
 /// The kinds of things that [`restore`] builds again. One more is one more line here.
-pub(crate) static RESTORES: &[restore::Again] = &[grid::restore::again, block::restore::again];
+pub(crate) static RESTORES: &[restore::Again] = &[grid::restore::again, block::restore::again, grid::guess::again];

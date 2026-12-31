@@ -32,11 +32,15 @@ const UNGROUP: Takes =
     Takes { id: "ungroup", does: "Takes a group apart into its items.", reads: false, fields: &[fields::ITEMS] };
 const MATCH: Takes = Takes {
     id: "match",
-    does: "Gives items the look, layer and hatch of another.",
+    does: "Gives items or solids another's look and layer.",
     reads: false,
     fields: &[
-        ("like", r#"{"type":"string","minLength":1,"description":"The id of the item whose look they take."}"#),
+        (
+            "like",
+            r#"{"type":"string","minLength":1,"description":"The id of the item or solid whose look they take."}"#,
+        ),
         fields::ITEMS,
+        fields::PARTS,
     ],
 };
 const TO_FRONT: Takes =

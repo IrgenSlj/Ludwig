@@ -63,6 +63,7 @@ mod layers;
 mod level_leads;
 mod locked;
 mod match_look;
+mod match_solid;
 mod materials;
 mod measure;
 mod mouse;

@@ -118,3 +118,47 @@ fn a_copy_of_a_block_comes_back_and_what_changed_stays() {
     assert!(said.contains("Frame again") && said.contains("1 that had changed or gone"), "{said}");
     assert!(made.iter().all(|id| r.drawn().iter().all(|i| i.meta.id != *id)), "its lines are the copy's again");
 }
+
+/// Lines that never were a grid become one (V402): their places, and the names that stand at their ends.
+#[test]
+fn a_grid_is_guessed_from_plain_lines() {
+    let mut r = framed();
+    r.cmd(r#"{"do":"select","sheet":"sill"}"#);
+    let had = r.drawn().len();
+    let ways = ["[[500,-900],[500,6000]]", "[[4500,-900],[4500,6000]]", "[[7500,-900],[7500,6000]]"];
+    for refs in ways.iter().chain(&["[[-900,1000],[9000,1000]]", "[[-900,5000],[9000,5000]]", "[[0,0],[3000,2000]]"]) {
+        call(&mut r, "line", &format!(r#"{{"refs":{refs}}}"#));
+    }
+    call(&mut r, "text", r#"{"text":"K","start":[-1300,4850],"height":300}"#);
+    let all: Vec<String> = r.drawn()[had..].iter().map(|i| i.meta.id.clone()).collect();
+    let items = |ids: &[String]| format!(r#"{{"items":["{}"]}}"#, ids.join(r#"",""#));
+    assert!(ask(&mut r, "restore", &items(&all[..2])).unwrap_err().contains("three straight lines"));
+    let said = call(&mut r, "restore", &items(&all)).join(" ");
+    assert_eq!(row(&def(&r).across), [("1", 0.0), ("2", 4000.0), ("3", 7000.0)]);
+    assert_eq!(row(&def(&r).up), [("A", 0.0), ("K", 4000.0)]);
+    assert_eq!((def(&r).corner.x, def(&r).corner.y, def(&r).turned), (500.0, 1000.0, 0.0));
+    assert!(said.contains("guessed from 5 lines, across 4000 3000, up 4000; 1 that run otherwise stay"), "{said}");
+    let left: Vec<String> = r.drawn()[had..].iter().map(|i| i.meta.id.clone()).collect();
+    assert_eq!(left, [all[5].clone()], "the line aslant stays, the others are the grid");
+    r.cmd(r#"{"do":"undo"}"#);
+    assert!(r.pad.book().live_grid().is_none() && r.drawn().len() == had + all.len(), "one undo");
+}
+
+#[test]
+fn turned_lines_are_a_turned_grid() {
+    let mut r = framed();
+    r.cmd(r#"{"do":"select","sheet":"sill"}"#);
+    let had = r.drawn().len();
+    for refs in
+        ["[[0,0],[8000,6000]]", "[[-1800,2400],[6200,8400]]", "[[0,0],[-3000,4000]]", "[[4000,3000],[1000,7000]]"]
+    {
+        call(&mut r, "line", &format!(r#"{{"refs":{refs}}}"#));
+    }
+    let all: Vec<String> = r.drawn()[had..].iter().map(|i| i.meta.id.clone()).collect();
+    call(&mut r, "restore", &format!(r#"{{"items":["{}"]}}"#, all.join(r#"",""#)));
+    assert_eq!(
+        (row(&def(&r).across), row(&def(&r).up)),
+        (vec![("1", 0.0), ("2", 5000.0)], vec![("A", 0.0), ("B", 3000.0)])
+    );
+    assert!((def(&r).turned - 36.869_897_645_844).abs() < 1e-9, "{}", def(&r).turned);
+}

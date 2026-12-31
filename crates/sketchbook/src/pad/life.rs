@@ -444,6 +444,9 @@ impl Pad {
                         self.beneath = None;
                         self.swap(e, tool, std::mem::take(&mut handed));
                         self.recall();
+                        if matches!(e.kind, Kind::Match) && !self.profile().on_drawing() {
+                            self.gives_picked();
+                        }
                         self.gives_grid(grid.take());
                     }
                 }

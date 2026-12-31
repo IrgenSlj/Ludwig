@@ -144,7 +144,7 @@ fn ludwig_switches_between_sketch_2d_and_3d() {
     let had = r.pad.chrome().current;
     r.cmd(r#"{"do":"mode","mode":"3d"}"#);
     let three = r.pad.chrome();
-    assert_eq!((three.groups.len(), three.current), (1, had), "Select alone works without the drawing here");
+    assert_eq!((three.groups.len(), three.current), (2, had), "Select and Match alone work without the drawing here");
     r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
     assert_eq!(r.pad.chrome().current, "pencil", "the pencil comes back to hand");
     assert!(!try_cmd(&mut r, r#"{"do":"program","program":"paint"}"#));

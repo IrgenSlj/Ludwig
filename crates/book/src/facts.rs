@@ -152,6 +152,58 @@ impl Part {
     }
 }
 
+/// How a solid looks where it stands: what it is of, the colour of its own, and its layer. Match gives it to another (V402).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Worn {
+    material: Option<MadeOf>,
+    colour: Option<Colour>,
+    layer: Option<LayerId>,
+}
+
+impl Worn {
+    /// The look of `part` at one of its places, or in general.
+    pub fn of(book: &Book, part: &Part, place: Option<PlaceId>) -> Self {
+        let at = place.and_then(|id| part.def.places.find(id));
+        let layer = layer(book, part, at, None).map(Layer::id);
+        Self { material: material(part, at).cloned(), colour: colour(part, at), layer }
+    }
+
+    /// `part` with this look: at one of its places alone, or wherever it stands. Of what it has already nothing is said again.
+    pub fn onto(&self, book: &Book, part: &Part, place: Option<PlaceId>) -> Definition {
+        let mut def = part.def.clone();
+        let place = place.filter(|_| def.places.iter().count() > 1);
+        let Some(is) = place.map(|id| Self::of(book, part, Some(id))) else {
+            let ids: Vec<PlaceId> = def.places.iter().map(|p| p.id).collect();
+            if ids.iter().all(|id| Self::of(book, part, Some(*id)) == *self) {
+                return def;
+            }
+            for id in ids {
+                if let Some(about) = def.places.about(id) {
+                    (about.material, about.colour, about.layer) = (None, None, None);
+                }
+            }
+            self.said(&mut def.about, &Self::of(book, part, None));
+            return def;
+        };
+        if let Some(about) = place.and_then(|id| def.places.about(id)) {
+            self.said(about, &is);
+        }
+        def
+    }
+
+    fn said(&self, about: &mut About, is: &Self) {
+        if self.material != is.material {
+            about.material.clone_from(&self.material);
+        }
+        if self.colour != is.colour {
+            about.colour = self.colour;
+        }
+        if self.layer != is.layer {
+            about.layer.clone_from(&self.layer);
+        }
+    }
+}
+
 impl Definition {
     /// Lays one of its places on `layer`. Without `one` the whole part goes by its outline again, wherever it stands.
     pub fn lay(&mut self, one: Option<PlaceId>, layer: Option<&LayerId>) {

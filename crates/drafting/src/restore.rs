@@ -1,6 +1,7 @@
 //! Restore (V232, G10): a thing that a command made plain is itself again, from its pieces as they are now. What it was is still
 //! in the project, as nothing deleted leaves it, so no memory of its own is needed. Each kind of thing says in its own module
-//! how its pieces are known and read ([`Again`], listed in [`crate::RESTORES`]); this one only asks them.
+//! how its pieces are known and read ([`Again`], listed in [`crate::RESTORES`]); this one only asks them. The last of them guesses a
+//! grid from lines that never were one (V402).
 
 use crate::at_once::{self, Made};
 use crate::{Command, fields};
@@ -12,12 +13,12 @@ use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::{Cx, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Builds a grid or a copy of a block again from its pieces.",
+    "Builds a grid or block copy again from its pieces or lines.",
     Entry::tool(&ludwig::RESTORE, tool, Call::new(call, r#"{"grid":"Old"}"#)),
     &[fields::ITEMS, fields::GRID],
 );
 
-const NOTHING: &str = "nothing here was taken apart from a grid or a block, or too little of it is left";
+const NOTHING: &str = "nothing here was taken apart from a grid or a block, and a grid is guessed from three straight lines or more, square to each other";
 
 /// The edits that make one thing whole, and what is said: what came back changed and what no longer fits.
 type Whole = (Vec<Edit>, String);

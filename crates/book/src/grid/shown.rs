@@ -265,6 +265,12 @@ impl GridDef {
         [off.dot(self.way(Row::Up)), off.dot(self.way(Row::Across))]
     }
 
+    /// The point of the plan that lies so far across and up: the other way round.
+    pub fn point(&self, [across, up]: [f64; 2]) -> Point2 {
+        let by = self.way(Row::Up) * across + self.way(Row::Across) * up;
+        Point2::new(self.corner.x + by.x, self.corner.y + by.y)
+    }
+
     /// Its lines on a plan, for what is not kept yet.
     pub fn on(&self, frame: &Frame) -> Vec<[Point2; 2]> {
         plan(self, frame).into_iter().map(|(_, from, to)| [from, to]).collect()

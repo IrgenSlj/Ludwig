@@ -2,6 +2,7 @@
 
 pub(crate) mod crossings;
 pub(crate) mod explode;
+pub(crate) mod guess;
 mod hand;
 mod leads;
 pub(crate) mod restore;

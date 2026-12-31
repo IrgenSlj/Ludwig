@@ -3,15 +3,20 @@
 //! size is its lettering), and only a hatch keeps an outline; a hatch given to a hatch takes its pattern too. The
 //! item goes on the layer the style came from (V119). A tap on empty paper or on the item it took from, or Escape, lets
 //! the style go, and the next tap takes again. What is drawn from then on has that look too, and goes on that layer (V188). The item it took from is outlined while it holds the style.
+//!
+//! In 3D it is a solid that gives its look, with its material, and each solid clicked then takes it (V402). A place of a part that
+//! stands in several is given it alone.
 
 use super::talk::{Talk, Where};
-use super::{Cx, Draft, Event, Outcome, Tool, under};
+use super::{Act, Cx, Draft, Event, Outcome, Tool, under};
 use crate::Point2;
 use ludwig_book::edit::Edit;
-use ludwig_book::json::{Fields, Value};
+use ludwig_book::facts::Worn;
+use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::layer::{Ink, Own};
-use ludwig_book::model::{Body, Book, Fill, Item, ItemId};
+use ludwig_book::model::{Body, Book, Fill, Item, ItemId, PartId};
 use ludwig_book::paint::{Geom, Part, SELECT};
+use ludwig_book::places::PlaceId;
 
 /// The style taken, and the item it came from.
 #[derive(Clone, Debug, PartialEq)]
@@ -25,7 +30,12 @@ struct Taken {
 #[derive(Clone, Debug, Default)]
 pub struct Matcher {
     taken: Option<Taken>,
+    /// The solid the look came from, and that look.
+    solid: Option<(Spot, Worn)>,
 }
+
+/// A solid, at one of its places.
+type Spot = (PartId, Option<PlaceId>);
 
 impl Matcher {
     pub fn new() -> Self {
@@ -50,6 +60,19 @@ impl Matcher {
         draft
     }
 
+    /// A solid clicked: it gives its look, or takes the one that is held. Clicked again, the one that gave it lets it go.
+    fn solid(&mut self, spot: &Spot, cx: &Cx) -> Outcome {
+        match &self.solid {
+            Some((from, _)) if from == spot => self.solid = None,
+            Some((_, worn)) => return Outcome::commit(dress(worn, spot, cx)),
+            None => {
+                let part = cx.book.part(&spot.0).filter(|p| !p.meta.deleted);
+                self.solid = part.map(|p| (spot.clone(), Worn::of(cx.book, p, spot.1)));
+            }
+        }
+        Outcome::default()
+    }
+
     /// A tap at `p`: takes the style of the topmost item there, or gives it the style taken.
     fn tap(&mut self, p: Point2, cx: &mut Cx) -> Vec<Edit> {
         let top = under(cx, p).into_iter().next();
@@ -72,9 +95,39 @@ pub(super) fn from(p: Point2, items: &[ItemId], cx: &mut Cx) -> Option<Vec<Edit>
     Some(others.flat_map(|item| give(&taken, item, cx)).collect())
 }
 
-/// `{"like": id, "items": [ids]}`: a tap on the one, then on each of the others.
+fn live_parts<'a>(cx: &Cx<'a>) -> impl Iterator<Item = &'a ludwig_book::model::Part> + use<'a> {
+    cx.book.parts.iter().filter(|p| !p.meta.deleted)
+}
+
+/// The edit that gives a solid the look; none where it has it already.
+fn dress(worn: &Worn, (id, place): &Spot, cx: &Cx) -> Vec<Edit> {
+    let Some(part) = cx.book.part(id).filter(|p| !p.meta.deleted) else { return Vec::new() };
+    let def = worn.onto(cx.book, part, *place);
+    if def == part.def { Vec::new() } else { vec![Edit::SetPart { id: id.clone(), def }] }
+}
+
+/// `{"like": id, "items": [ids]}`: a tap on the one, then on each of the others. With `parts`, `like` is a solid too.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
-    let from: ItemId = Fields::of(args).and_then(|f| f.req("like")).map(ItemId).map_err(|e| e.to_string())?;
+    let read = |f: Fields| Ok::<_, Error>((f.req::<String>("like")?, f.opt::<Vec<String>>("parts")?));
+    let (like, parts) = Fields::of(args).and_then(read).map_err(|e| e.to_string())?;
+    if let Some(parts) = parts {
+        let live = |id: &String| live_parts(cx).find(|p| p.meta.id == *id);
+        let worn = Worn::of(cx.book, live(&like).ok_or_else(|| format!("no solid {like}"))?, None);
+        let mut edits = Vec::new();
+        for name in &parts {
+            // By its id, or all that are called so.
+            let called = || live_parts(cx).filter(|p| p.def.name == *name).collect();
+            let these: Vec<_> = live(name).map_or_else(called, |one| vec![one]);
+            if these.is_empty() {
+                return Err(format!("no solid {name}"));
+            }
+            for part in these.into_iter().filter(|p| p.meta.id != like) {
+                edits.extend(dress(&worn, &(part.id(), None), cx));
+            }
+        }
+        return Ok(edits);
+    }
+    let from = ItemId(like);
     let (sheet, items) = crate::pad::named(args, cx)?;
     let one =
         sheet.item(&from).filter(|i| !i.meta.deleted).ok_or_else(|| format!("{} is not on this sheet", from.0))?;
@@ -126,6 +179,8 @@ fn give(t: &Taken, item: &Item, cx: &Cx) -> Vec<Edit> {
 impl Tool for Matcher {
     fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
         match *ev {
+            // In 3D the lines are out of sight: a solid is picked, and told by `act`.
+            Event::End { p: _, tap: Some(_) } if cx.high.is_some() || self.solid.is_some() => Outcome::default(),
             Event::End { p, tap: Some(_) } => {
                 let had = self.taken.is_some();
                 let edits = self.tap(p.at, cx);
@@ -146,19 +201,41 @@ impl Tool for Matcher {
         Outcome { wears: self.source(), ..Outcome::draft(self.draft(cx)) }
     }
 
+    fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
+        match act {
+            Act::Part(id, place) => self.solid(&(id.clone(), *place), cx),
+            Act::Parts(parts) => match &parts[..] {
+                [] => Outcome::default(),
+                [one] => self.solid(one, cx),
+                _ => Outcome::refusal("the look comes from one solid: click it"),
+            },
+            _ => Outcome::default(),
+        }
+    }
+
+    fn solids(&self) -> Option<Vec<Spot>> {
+        self.solid.as_ref().map(|(from, _)| vec![from.clone()])
+    }
+
+    fn picks_solids(&self) -> bool {
+        true
+    }
+
     fn abort(&mut self) -> Outcome {
-        self.taken = None;
+        (self.taken, self.solid) = (None, None);
         Outcome::clear()
     }
 
     fn busy(&self) -> bool {
-        self.taken.is_some()
+        self.taken.is_some() || self.solid.is_some()
     }
 
-    fn talk(&self, _at: &Where) -> Talk {
-        Talk::new(match self.taken {
-            None => "Click what to take the look from; what you draw next has it too",
-            Some(_) => "Click each thing to give it to · Esc lets it go",
+    fn talk(&self, at: &Where) -> Talk {
+        Talk::new(match (at.solids, self.busy()) {
+            (true, false) => "Click the solid whose look to take: material, colour and layer",
+            (true, true) => "Click each solid to give it to · Esc lets it go",
+            (false, false) => "Click what to take the look from; what you draw next has it too",
+            (false, true) => "Click each thing to give it to · Esc lets it go",
         })
     }
 
