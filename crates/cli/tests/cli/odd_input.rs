@@ -28,6 +28,9 @@ const LIMIT: Duration = Duration::from_secs(15);
 /// Seeds that once found a fault, with the share and how many of its calls it takes to come to it: the views of a stair (X24), and a
 /// stretch of a path in thousands of pieces, then an inward offset of a polygon of 65,535 sides.
 const FOUND: [(u64, u64, usize); 3] = [(259, 4, 13_200), (259, 2, 56_100), (292, 1, 51_960)];
+/// The damaged books of a share are opened in so many tests side by side, each making the whole ones again: that takes a second or two,
+/// opening one with heavy solids as long, 150 times over. One share took 36 of the 40 s of all native tests.
+const PARTS: usize = 4;
 /// Calls on one book, before the next starts empty.
 const STEPS: usize = 160;
 /// The rows a book starts with, so that the others have something to work on.
@@ -538,8 +541,13 @@ fn seed(of: u64, share: u64) -> u64 {
     of.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ (share + 1)
 }
 
-/// Each takes its own share of the calls, side by side with the others.
-fn odd(share: u64) {
+/// Each takes its own share of the calls, side by side with the others, and opens one part of its damaged books. A long hunt makes
+/// books for minutes, so there the first part opens them all.
+fn odd(share: u64, part: usize) {
+    let hunt = std::env::var("ODD_CALLS").is_ok() || std::env::var("ODD_ONLY").is_ok();
+    if hunt && part > 0 {
+        return;
+    }
     let calls = asked("ODD_CALLS", 2400) as usize / 4;
     let seed = seed(asked("ODD_SEED", 2026), share);
     let books = books(calls, seed);
@@ -555,7 +563,8 @@ fn odd(share: u64) {
         .collect();
     let only = std::env::var("ODD_ONLY").is_ok().then(|| asked("ODD_ONLY", 0) as usize);
     for turn in 0..calls {
-        let asked_for = only.is_none_or(|n| n == turn);
+        // Every sixteenth is drawn too: those go round the parts as well.
+        let asked_for = only.map_or(hunt || (turn + turn / 16) % PARTS == part, |n| n == turn);
         let mut tree = trees[r.below(trees.len())].clone();
         for _ in 0..=r.below(3) {
             harm(&mut r, &mut tree, 0);
@@ -592,24 +601,32 @@ fn odd(share: u64) {
     SLOW.with_borrow(|all| all.iter().for_each(|(took, what)| println!("{took:?}: {what}")));
 }
 
-#[test]
-fn odd_input_is_answered_or_refused_1() {
-    odd(1);
+macro_rules! odd {
+    ($($name:ident $share:literal $part:literal,)*) => {
+        $(#[test]
+        fn $name() {
+            odd($share, $part);
+        })*
+    };
 }
 
-#[test]
-fn odd_input_is_answered_or_refused_2() {
-    odd(2);
-}
-
-#[test]
-fn odd_input_is_answered_or_refused_3() {
-    odd(3);
-}
-
-#[test]
-fn odd_input_is_answered_or_refused_4() {
-    odd(4);
+odd! {
+    odd_input_is_answered_or_refused_1 1 0,
+    odd_input_is_answered_or_refused_1b 1 1,
+    odd_input_is_answered_or_refused_1c 1 2,
+    odd_input_is_answered_or_refused_1d 1 3,
+    odd_input_is_answered_or_refused_2 2 0,
+    odd_input_is_answered_or_refused_2b 2 1,
+    odd_input_is_answered_or_refused_2c 2 2,
+    odd_input_is_answered_or_refused_2d 2 3,
+    odd_input_is_answered_or_refused_3 3 0,
+    odd_input_is_answered_or_refused_3b 3 1,
+    odd_input_is_answered_or_refused_3c 3 2,
+    odd_input_is_answered_or_refused_3d 3 3,
+    odd_input_is_answered_or_refused_4 4 0,
+    odd_input_is_answered_or_refused_4b 4 1,
+    odd_input_is_answered_or_refused_4c 4 2,
+    odd_input_is_answered_or_refused_4d 4 3,
 }
 
 /// By hand and at night, with optimisation: it takes minutes without.
