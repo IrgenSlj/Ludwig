@@ -230,7 +230,8 @@ try {
   await twice([600, 700]);
   await until(tab, () => window.moved.at(-1)?.[0], (how) => how === 4, 'mouse: pressed twice it shows all');
   await on(tab, moved);
-  check(!(await on(tab, open)) && (await on(tab, picked)) === 1, 'mouse: the block is still picked');
+  await until(tab, open, (o) => !o, 'mouse: and no window stays open');
+  await until(tab, picked, (n) => n === 1, 'mouse: the block is still picked');
   await press('right', 2, [600, 700], [602, 701], [601, 702], [602, 700], [600, 702], [602, 702]);
   await release('right', [602, 702]);
   await until(tab, open, Boolean, 'mouse: a right click opens the keys that fit, though the hand trembles');
