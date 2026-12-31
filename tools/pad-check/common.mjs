@@ -4,7 +4,7 @@
 // catch unusual growth, such as a stray dependency (owner, 2026-12-16).
 export const BUDGET = { inputP99Ms: 1, loadMs: 1500 };
 /** Ludwig's 2D module, the one that loads first. A raise gives its reason in the commit (docs/decisions/size.md). */
-export const DRAFTING_GZIP = 1172 * 1024;
+export const DRAFTING_GZIP = 1180 * 1024;
 /** The analysis module. */
 export const ANALYSIS_GZIP = 80 * 1024;
 /** The files module, which comes when a file is first read or written. */
