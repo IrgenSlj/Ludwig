@@ -60,6 +60,26 @@ fn picks_and_a_call_make_the_same_spiral_and_it_ends_where_it_is_picked() {
     }
 }
 
+/// A click on the ray it begins on lies a hair beside it, as seen from afar: it goes round as often as was said, either way.
+#[test]
+fn an_end_clicked_on_the_ray_it_begins_on_adds_no_turn() {
+    for beside in [-0.0005, 0.0005] {
+        for (clockwise, round) in [(false, 3.0), (true, -3.0)] {
+            let mut r = rig();
+            r.cmd(r#"{"do":"pick","tool":"spiral"}"#);
+            if clockwise {
+                r.cmd(r#"{"do":"cycle"}"#);
+            }
+            let ends = [Point2::new(0.0, 0.0), Point2::new(200.0, 0.0), Point2::new(1500.0, beside)];
+            let [center, _, to] = ends.map(|p| r.tap(p));
+            let path = drawn(&r);
+            assert!((turns(&path, center) - round).abs() < 1e-3, "{beside} {clockwise}: {}", turns(&path, center));
+            assert_eq!(path.curves().len(), 48, "{beside} {clockwise}");
+            assert!(path.end().distance(to) < 0.001);
+        }
+    }
+}
+
 /// The last radius typed ends it on the ray it began on; turns that lie a distance apart go round as often as that gives.
 #[test]
 fn numbers_are_typed_in_place_of_the_last_point() {

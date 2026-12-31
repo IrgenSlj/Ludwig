@@ -40,6 +40,8 @@ pub(crate) const COMMAND: Command = Command::new(
 /// Of how many arcs a turn is made at first, and how many turns there are.
 const ARCS: u32 = 16;
 const TURNS: f64 = 3.0;
+/// Such a share of a turn is no way of its own: a click is not so true, 0.1 mm at 1.5 m.
+const HAIR: f64 = 1e-5;
 
 /// How often it goes round.
 #[derive(Clone, Copy, PartialEq)]
@@ -62,7 +64,8 @@ fn made(center: Point2, [from, to]: [Point2; 2], goes: Goes, ccw: bool, arcs: u3
             // To or from the centre itself any way is right.
             let on = if radius > TOL.mm() { way(to) - way(from) } else { 0.0 };
             let part = (if ccw { on } else { -on } / 360.0).rem_euclid(1.0);
-            whole + if part > 1.0 - 1e-9 { 0.0 } else { part }
+            // An end that lies a hair short of the way it began on is on it, not a turn farther.
+            (whole + if part > 1.0 - HAIR { part - 1.0 } else { part }).max(0.0)
         }
         Goes::Round(turns) => turns,
         Goes::Apart(apart) => Spiral::turns_apart(first, radius, apart),

@@ -84,7 +84,8 @@ impl Spiral {
         let out = if flat(first) { Vec2::new(1.0, 0.0) } else { (self.from - self.center) * (1.0 / first) };
         let first = if flat(first) { 0.0 } else { first };
         let on = Curve { of: self, out, first, grows: (self.radius - first) / turns, way: self.turns.signum() };
-        let steps = (turns * f64::from(self.arcs) / 2.0 - 1e-9).ceil().max(1.0) as u32;
+        // A hair more than so many steps is no step of its own.
+        let steps = (turns * f64::from(self.arcs) / 2.0 - 1e-3).ceil().max(1.0) as u32;
         let share = |n: u32| turns * (f64::from(n) / f64::from(steps));
         let (mut spans, mut stray) = (Vec::with_capacity(2 * steps as usize), 0.0_f64);
         let start = on.at(0.0);
