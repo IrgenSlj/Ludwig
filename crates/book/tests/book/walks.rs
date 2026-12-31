@@ -1,12 +1,12 @@
 //! Walks (4.5): a kept view that goes along a drawn line or through other views, in the file, checked and carried to the 3D side.
 
-use ludwig_book::Point2;
-use ludwig_book::Point3;
 use ludwig_book::edit::{Edit, EditError, History, Stamp, commit};
 use ludwig_book::eye::{EyeDef, EyeId, Stand};
 use ludwig_book::frame::Frame;
 use ludwig_book::model::{Anchor, Body, Book, ItemId, Path, Pen, SheetId, SheetKind};
+use ludwig_book::section::Side;
 use ludwig_book::walk::{Rail, Walk};
+use ludwig_book::{Point2, Point3, Vec3};
 use ludwig_math::tol::Tol;
 use ludwig_plane::path::{self, Span};
 
@@ -43,23 +43,20 @@ fn goes(name: &str, walk: Walk) -> EyeDef {
     EyeDef { walk: Some(walk), ..EyeDef::new(name, stand()) }
 }
 
+const ZERO: Point2 = Point2::ORIGIN;
+
+fn line(on: &str, id: &str) -> Edit {
+    let to = [Span::Line { to: Point2::new(5000.0, 0.0) }];
+    let body = Body::Path(Path::new(path::Path::new(ZERO, &to, Tol::RESOLUTION).unwrap(), 1.0));
+    Edit::Add { sheet: sid(on), id: iid(id), pen: Pen::default(), layer: None, body }
+}
+
 /// A plan and a sheet of paper, each with a line, and two kept views.
 fn rig() -> Rig {
     let mut r = Rig(Book::new("Walks"), History::default(), 0);
     let sheet = |id: &str, anchor| Edit::AddSheet { id: sid(id), name: id.into(), kind: SheetKind::Paper, anchor };
-    let line = |on: &str| {
-        let to = [Span::Line { to: Point2::new(5000.0, 0.0) }];
-        let line = path::Path::new(Point2::ORIGIN, &to, Tol::RESOLUTION).unwrap();
-        Edit::Add {
-            sheet: sid(on),
-            id: iid("way"),
-            pen: Pen::default(),
-            layer: None,
-            body: Body::Path(Path::new(line, 1.0)),
-        }
-    };
     let plan = Anchor::View { view: "plan".into(), frame: Frame::plan(Point3::new(0.0, 0.0, 3000.0)) };
-    r.commit(vec![sheet("plan", plan), sheet("page", Anchor::PAGE), line("plan"), line("page")]).unwrap();
+    r.commit(vec![sheet("plan", plan), sheet("page", Anchor::PAGE), line("plan", "way"), line("page", "way")]).unwrap();
     let view = |id: &str| Edit::AddEye { id: eid(id), def: EyeDef::new(id, stand()) };
     r.commit(vec![view("a"), view("b")]).unwrap();
     r
@@ -86,6 +83,33 @@ fn a_walk_is_kept_in_the_file_and_only_what_is_unusual_of_it() {
     let (_, at) = least.walked(&sid("plan"), &iid("way")).unwrap();
     assert_eq!(at(Point2::new(5000.0, 0.0)), Point3::new(5000.0, 0.0, 3000.0));
     assert_eq!(least.sheets.len(), 1);
+}
+
+/// A line that was moved up is walked up there (2.43), on the 3D side too, which gets the line alone.
+#[test]
+fn a_walk_goes_as_high_as_its_line_lies() {
+    let mut r = rig();
+    let from = |r: &Rig, on: &str| [&r.0, &r.0.of_parts()].map(|b| b.walked(&sid(on), &iid("way")).unwrap().1(ZERO));
+    let walk = |on: &str| Edit::AddEye { id: eid(on), def: goes(on, Walk::along(sid(on), iid("way"))) };
+    r.commit(vec![walk("plan"), Edit::Lift { sheet: sid("plan"), id: iid("way"), high: Some(500.0) }]).unwrap();
+    assert_eq!(from(&r, "plan"), [Point3::new(0.0, 0.0, 3500.0); 2], "over the plane of its drawing");
+
+    // A view that every project has stands before the solids, and heights on it are measured from 0,0,0.
+    let frame = Frame::Plane {
+        origin: Point3::new(0.0, -1500.0, 0.0),
+        u: Vec3::new(1.0, 0.0, 0.0),
+        v: Vec3::new(0.0, 0.0, 1.0),
+    };
+    let anchor = Anchor::View { view: "front".into(), frame };
+    let front = Edit::AddSheet { id: sid("front"), name: "front".into(), kind: SheetKind::Paper, anchor };
+    r.commit(vec![front, Edit::StandView { sheet: sid("front"), side: Side::Front }]).unwrap();
+    r.commit(vec![line("front", "way"), walk("front")]).unwrap();
+    assert_eq!(from(&r, "front"), [Point3::ORIGIN; 2]);
+    // One that says no height keeps the view where it is; the other still lies where it did.
+    r.commit(vec![line("front", "old"), Edit::Lift { sheet: sid("front"), id: iid("old"), high: None }]).unwrap();
+    assert_eq!(from(&r, "front"), [Point3::ORIGIN; 2]);
+    r.commit(vec![Edit::Lift { sheet: sid("front"), id: iid("way"), high: None }]).unwrap();
+    assert_eq!(from(&r, "front"), [Point3::new(0.0, -1500.0, 0.0); 2]);
 }
 
 #[test]

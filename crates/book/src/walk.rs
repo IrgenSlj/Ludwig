@@ -6,9 +6,10 @@ use crate::Point3;
 use crate::eye::EyeId;
 use crate::frame::Frame;
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
-use crate::model::{Anchor, Body, Book, Item, ItemId, Sheet, SheetId};
+use crate::model::{Body, Book, Item, ItemId, Sheet, SheetId};
 use crate::placed;
 use crate::refused::EditError;
+use crate::section;
 use ludwig_math::vec::Point2;
 
 /// How high the eye is above a line, mm, as of a standing person, and how fast it goes, m a second.
@@ -65,7 +66,7 @@ impl Walk {
                 if !matches!(item.body, Body::Path(_)) {
                     return bad("a walk goes along a line, an arc or a curve");
                 }
-                if plane(sheet).is_none() {
+                if plane(sheet, item).is_none() {
                     return bad("a walk's line is drawn on a plan or another plane of the model");
                 }
                 Ok(())
@@ -87,12 +88,9 @@ impl Walk {
     }
 }
 
-/// Where a sheet lies in the model; `None` for paper, a block and a sketch over a view.
-fn plane(sheet: &Sheet) -> Option<&Frame> {
-    match &sheet.head.anchor {
-        Anchor::View { frame: frame @ Frame::Plane { .. }, .. } if placed::stands(sheet) => Some(frame),
-        _ => None,
-    }
+/// Where a line lies in the model; `None` on paper, in a block and in a sketch over a view.
+fn plane(sheet: &Sheet, line: &Item) -> Option<Frame> {
+    section::plane_of(sheet, line).filter(|_| placed::stands(sheet))
 }
 
 impl Rail {
@@ -115,7 +113,7 @@ impl Book {
         let sheet = self.sheet(on).filter(|s| !s.head.meta.deleted)?;
         let item: &Item = sheet.live().find(|i| i.meta.id == line.0)?;
         let Body::Path(drawn) = &item.body else { return None };
-        let &Frame::Plane { origin, u, v } = plane(sheet)? else { return None };
+        let Frame::Plane { origin, u, v } = plane(sheet, item)? else { return None };
         let place = item.place;
         let at = move |p: Point2| {
             let p = place.apply(p);

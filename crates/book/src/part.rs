@@ -10,7 +10,7 @@ use crate::frame::Frame;
 pub use crate::ids::PartId;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::loft::{Loft, Top};
-use crate::model::{Body, Book, Item, ItemId, Meta, Sheet, SheetHead, SheetId};
+use crate::model::{Body, Book, Item, ItemId, Meta, Sheet, SheetId};
 use crate::pipe::Pipe;
 use crate::placed;
 use crate::places::Places;
@@ -353,8 +353,12 @@ impl Book {
             let items = named.map_or_else(Vec::new, |ids| {
                 sheet.live().filter(|i| ids.contains(i.meta.id.as_str())).cloned().collect()
             });
-            // Its other lines are left out, so whether it stays where it is, is said here.
-            Some(Sheet { head: SheetHead { stands: section::standing(self, sheet), ..sheet.head.clone() }, items })
+            // Its other lines are left out, so whether it stays where it is, is said here; if it does, its own plane is its zero.
+            let mut least = Sheet { head: sheet.head.clone(), items };
+            if sheet.head.stands.is_some() && section::standing(self, sheet).is_none() {
+                section::settle(&mut least);
+            }
+            Some(least)
         };
         let sheets = self.sheets.iter().filter_map(least).collect();
         Book {

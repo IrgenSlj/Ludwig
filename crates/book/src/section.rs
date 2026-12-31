@@ -188,6 +188,22 @@ pub fn height(sheet: &Sheet, item: &Item) -> Option<f64> {
     Some((origin - zero).dot(u.cross(v)))
 }
 
+/// How high an item that says a height lies over the drawing's own plane, wherever its zero is.
+pub fn over(sheet: &Sheet, item: &Item) -> Option<f64> {
+    let Anchor::View { frame: Frame::Plane { origin, u, v }, .. } = &sheet.head.anchor else { return item.high };
+    let zero = if sheet.head.stands.is_some() { origin.to_vec().dot(u.cross(*v)) } else { 0.0 };
+    Some(item.high? - zero)
+}
+
+/// Makes of a view that every project has a drawing like any other, on the plane where it is: each thing on it lies where it did.
+pub fn settle(sheet: &mut Sheet) {
+    let highs: Vec<_> = sheet.items.iter().map(|item| over(sheet, item)).collect();
+    sheet.head.stands = None;
+    for (item, high) in sheet.items.iter_mut().zip(highs) {
+        item.high = high;
+    }
+}
+
 /// The plane that stands upright on the plane of a figure along the line from `a` to `b`: x runs from `a` towards `b`, y the
 /// way the figure is seen from, and it is looked at from the right of the line, so it shows what lies to its left. `None`
 /// for a line without a length, or on a figure that is no plane.

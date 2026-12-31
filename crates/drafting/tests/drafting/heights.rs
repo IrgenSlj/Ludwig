@@ -274,12 +274,12 @@ fn a_solid_goes_up_with_its_outline_and_a_copy_of_both_stands_higher() {
     assert_eq!(stand(&r), [200, 0]);
 }
 
-/// On a view that every project has the height runs towards who looks at it.
-#[test]
-fn from_the_front_a_line_comes_nearer() {
+/// The front that every project has, so far along Y, with nothing on it.
+fn front(y: f64) -> Rig {
     let mut r = Rig::new(Catalogue::with(&ENTRIES));
     let id = SheetId("front".into());
-    let frame = Frame::Plane { origin: Point3::ORIGIN, u: Vec3::new(1.0, 0.0, 0.0), v: Vec3::new(0.0, 0.0, 1.0) };
+    let origin = Point3::new(0.0, y, 0.0);
+    let frame = Frame::Plane { origin, u: Vec3::new(1.0, 0.0, 0.0), v: Vec3::new(0.0, 0.0, 1.0) };
     let anchor = Anchor::View { view: "front".into(), frame };
     write(
         &mut r,
@@ -289,13 +289,36 @@ fn from_the_front_a_line_comes_nearer() {
         ],
     );
     r.cmd(r#"{"do":"select","sheet":"front"}"#);
+    r
+}
+
+/// Where along Y the plane of its first line is.
+fn along_y(r: &Rig) -> f64 {
+    let line = r.sheet().live().next().unwrap();
+    let Some(Frame::Plane { origin, .. }) = section::plane_of(r.sheet(), line) else { panic!("a plane") };
+    assert_eq!([origin.x, origin.z], [0.0, 0.0]);
+    origin.y
+}
+
+/// A drawing that is put on another plane takes its lines along, each as far from it as before; it is a view of its own from then on.
+#[test]
+fn what_is_drawn_goes_along_with_its_drawing() {
+    let mut r = front(-1500.0);
+    call(&mut r, "line", r#"{"refs":[[0,0],[2000,0]]}"#);
+    assert_eq!(along_y(&r), 0.0);
+    call(&mut r, "move_drawing", r#"{"normal":"y","positions":[[0,-1300,0]]}"#);
+    assert_eq!((r.sheet().head.stands, along_y(&r)), (None, 200.0));
+}
+
+/// On a view that every project has the height runs towards who looks at it.
+#[test]
+fn from_the_front_a_line_comes_nearer() {
+    let mut r = front(0.0);
     call(&mut r, "line", r#"{"refs":[[0,0],[2000,0]]}"#);
     assert_eq!(r.sheet().live().map(|i| i.high).collect::<Vec<_>>(), [Some(0.0)]);
     call(&mut r, "move", r#"{"items":["l0"],"rise":500}"#);
-    let line = r.sheet().live().next().unwrap();
-    assert_eq!(line.high, Some(500.0));
-    let Some(Frame::Plane { origin, .. }) = section::plane_of(r.sheet(), line) else { panic!("a plane") };
-    assert_eq!([origin.x, origin.y, origin.z], [0.0, -500.0, 0.0]);
+    assert_eq!(r.sheet().live().next().unwrap().high, Some(500.0));
+    assert_eq!(along_y(&r), -500.0);
 }
 
 /// Neither a way through the plane nor one up is no move, and half of a way says what it lacks.
