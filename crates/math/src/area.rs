@@ -376,24 +376,25 @@ fn crossing(a: Point2, b: Point2, p: Point2, x_at: impl Fn(f64) -> f64) -> i32 {
 }
 
 /// The circle's top and bottom that the arc from `a` to `b` passes, in the order of travel. An arc whose ends are
-/// equal is the whole circle.
+/// equal is the whole circle. One that starts or ends a rounding beside a turn may count it or not: what lies between is nothing.
 fn turns(a: Point2, b: Point2, c: Point2, r: f64, ccw: bool) -> [Option<Point2>; 2] {
     let (top, bottom) = (Point2::new(c.x, c.y + r), Point2::new(c.x, c.y - r));
-    // A ccw arc passes the points right of its chord, a cw arc those left of it.
-    let side = if ccw { Orientation::Negative } else { Orientation::Positive };
-    // Leaving its own top or bottom, the arc passes only the other turn.
-    let start = (a.x == c.x).then_some(a.y > c.y);
-    let passes =
-        |q: Point2, is_top: bool| start != Some(is_top) && if a == b { q != a } else { orient2d(a, b, q) == side };
-    // From the right half a ccw arc rises first; from its own top or bottom it heads for the other.
-    let top_first = if a.x == c.x { a.y < c.y } else { (a.x > c.x) == ccw };
-    let (first, second) = if top_first { ((top, true), (bottom, false)) } else { ((bottom, false), (top, true)) };
-    [first, second].map(|(q, is_top)| passes(q, is_top).then_some(q))
+    // Each half belongs to the turn the arc leaves by, so a point on a turn is where the next half starts.
+    let rises = |p: Point2| if p.x == c.x { p.y < c.y } else { (p.x > c.x) == ccw };
+    let (from, to) = (rises(a), rises(b));
+    let [first, second] = if from { [top, bottom] } else { [bottom, top] };
+    // In one half the arc only rises or only falls to `b`, or it goes all the way round. Ends near each other may be
+    // equally high to rounding, so there the angle tells.
+    let turn = if ccw { Orientation::Negative } else { Orientation::Positive };
+    let near = (a - c).dot(b - c) > 0.0;
+    let round = from == to && (a == b || if near { orient2d(c, a, b) == turn } else { (b.y > a.y) != from });
+    [(from != to || round).then_some(first), round.then_some(second)]
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::f64::consts::PI;
 
     const T: Tol = Tol::RESOLUTION;
 
@@ -483,6 +484,33 @@ mod tests {
         assert_eq!(winding(&sq, Point2::new(1f64.next_down(), 0.25)), Some(1));
         let cw: Vec<_> = sq.iter().rev().copied().collect();
         assert_eq!(winding(&cw, Point2::new(0.5, 0.5)), Some(-1));
+    }
+
+    /// Slices of a disc whose arcs start and end on the circle's top, bottom and sides, or a rounding beside them.
+    #[test]
+    fn an_arc_from_beside_its_top_goes_its_own_way() {
+        let r = 5.91;
+        let part = [0.0, 1e-32, -1e-32, 1e-15, -1e-15, 1e-12, -1e-12];
+        let beside: Vec<Vec2> = part.iter().flat_map(|x| part.map(|y| Vec2::new(*x, y))).collect();
+        let sides = [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)].map(|(x, y)| Vec2::new(x, y) * r);
+        for c in [Point2::ORIGIN, Point2::new(5.860_102_763_766_314, -4.691_788_147_894_5)] {
+            for (from, quarters) in (0..4).flat_map(|f| (1..4).map(move |q| (f, q))) {
+                for (i, j) in beside.iter().flat_map(|i| beside.iter().map(move |j| (*i, *j))) {
+                    let loops = [c + sides[from] + i, c + sides[(from + quarters) % 4] + j, c];
+                    for k in 0..16 {
+                        let angle = (f64::from(k) + 0.5) * PI / 8.0;
+                        let q = Vec2::new(crate::num::cos(angle), crate::num::sin(angle));
+                        // The quarter of the circle the point is in, counted from the one the arc starts with.
+                        let within = (k as usize / 4 + 4 - from) % 4 < quarters;
+                        for (ccw, want) in [(true, i32::from(within)), (false, -i32::from(!within))] {
+                            let spans = [Span::Arc { center: c, ccw }, Span::Line, Span::Line];
+                            let got = [0.3, 0.9].map(|part| loop_winding(&loops, &spans, c + q * (part * r)));
+                            assert_eq!(got, [want; 2], "{c:?} {from} {quarters} {i:?} {j:?} {angle} {ccw}");
+                        }
+                    }
+                }
+            }
+        }
     }
 
     #[test]
