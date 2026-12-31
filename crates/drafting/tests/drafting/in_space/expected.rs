@@ -53,3 +53,37 @@ fn a_typed_distance_moves_an_edge_outward() {
     let right = p.path.spans().map(|s| s.to().x).fold(0.0, f64::max);
     assert_eq!(right, 2100.0, "{:?}", r.pad.chrome().notice);
 }
+
+/// A place typed for a new plane is one of the drawing in hand, or so high over it.
+#[test]
+fn a_work_plane_takes_typed_places() {
+    for (way, places, args) in [
+        (2, &["0,0", "1000,0", "0,1000"][..], r#""positions":[[0,0,0],[1000,0,0],[0,1000,0]]"#),
+        (3, &["500,0,300"][..], r#""positions":[[500,0,300]],"normal":"x""#),
+    ] {
+        let mut r = posts();
+        run(&mut r, "work_plane");
+        (0..way).for_each(|_| r.cmd(r#"{"do":"cycle"}"#));
+        places.iter().for_each(|place| typed(&mut r, place));
+        let made = anchors(&r);
+        call(&mut r, "work_plane", &format!(r#"{{"name":"By call",{args}}}"#));
+        assert_eq!(anchors(&r).len(), made.len() + 1);
+        assert_eq!(anchors(&r).last(), made.last(), "{places:?}: {:?}", notice(&mut r));
+    }
+}
+
+/// C is Copy in 3D too, but a line in hand has it first, as its hint says.
+#[test]
+fn c_closes_a_line_drawn_in_the_model() {
+    let mut r = posts();
+    let of_c = |r: &Rig| r.pad.chrome().keys.iter().find(|k| k.chord == "c").map(|k| k.id);
+    assert_eq!(of_c(&r), Some("copy"));
+    run(&mut r, "polyline");
+    for at in [[0.0, 2000.0, 0.0], [1000.0, 2000.0, 0.0], [1000.0, 3000.0, 0.0]] {
+        corner(&mut r, at);
+    }
+    assert_eq!(of_c(&r), Some("close"));
+    run(&mut r, "close");
+    let Body::Path(line) = &r.sheet().live().last().unwrap().body else { panic!("a line") };
+    assert!(line.path.closed());
+}

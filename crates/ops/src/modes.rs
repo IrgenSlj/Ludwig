@@ -400,6 +400,7 @@ pub static SOLID: Profile = Profile {
         &l::HORIZONTAL,
         &l::VERTICAL,
         &l::REFERENCE,
+        &p::CLOSE,
         &l::LAYER_ALONE,
         &l::HIDE_LAYER,
         &l::LOCK_LAYER,

@@ -415,10 +415,9 @@ impl Pad {
         true
     }
 
-    /// The reference goes to the active tool. Open its new figure only after a successful edit.
+    /// What was picked in the view goes to the active tool as its reference.
     fn plane_reference(&mut self, by: &Sighted, pick: crate::tool::PlanePick) {
         use crate::tool::{Act, PlanePick};
-        use ludwig_book::edit::Edit;
         if let Some(why) = by.reference.as_ref().and_then(Value::as_str) {
             return self.refuse(why.into());
         }
@@ -437,7 +436,14 @@ impl Pad {
                 .map(Act::Position),
         };
         let Some(act) = act else { return self.refuse("Pick a reference in the current view".into()) };
-        let out = self.tell(&act);
+        let guide = by.reference.as_ref().filter(|_| pick == PlanePick::FaceWithGuide).and_then(|v| v.get("guide"));
+        self.refers_to(&act, guide.and_then(|g| Vec::read(g).ok()));
+    }
+
+    /// The active tool takes this reference. A figure it makes opens, with these lines of its face as a guide.
+    pub(super) fn refers_to(&mut self, act: &crate::tool::Act, guide: Option<Vec<[Point2; 2]>>) {
+        use ludwig_book::edit::Edit;
+        let out = self.tell(act);
         let made = match &out.edits[..] {
             [Edit::AddSheet { id, .. }] => Some(id.clone()),
             _ => None,
@@ -447,9 +453,7 @@ impl Pad {
         if let Some(id) = made.filter(|_| self.revision != revision) {
             self.turn_to(id);
             self.in_space = false;
-            if pick == PlanePick::FaceWithGuide
-                && let Some(guide) = by.reference.as_ref().and_then(|v| v.get("guide"))
-                && let Ok(lines) = Vec::<[Point2; 2]>::read(guide)
+            if let Some(lines) = guide
                 && let Some(bounds) = ludwig_book::hit::Bounds::of(lines.iter().flatten().copied())
             {
                 self.fit(bounds);

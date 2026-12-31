@@ -8,9 +8,12 @@ use super::sight::Deep;
 use crate::gesture::{Gesture, Mods, Point, PointerInput};
 use crate::taps::Pointer;
 use crate::tool::talk::{Setting, Step, Talk, Unit, Val};
-use crate::tool::{Act, Aim, Assist, Event, Hold, Sight, along, polar};
+use crate::tool::{Act, Aim, Assist, Event, Hold, PlanePick, Sight, along, polar};
 use crate::{Point2, Vec2};
+use ludwig_book::Point3;
+use ludwig_book::frame::Frame;
 use ludwig_book::measure::{Worked, length, sum};
+use ludwig_book::model::Anchor;
 use ludwig_math::angle;
 use ludwig_math::tol::{EXTENT, Tol, in_plane};
 use ludwig_ops::REST;
@@ -288,6 +291,18 @@ impl Pad {
         }
     }
 
+    /// The tool takes a place of the model: the one that lies there on the drawing in hand, or so `high` over it.
+    fn place_in_model(&mut self, at: Point2, high: Option<f64>) -> String {
+        let frame = match self.book.sheet(&self.sheet).map(|s| &s.head.anchor) {
+            Some(Anchor::View { frame, .. }) => *frame,
+            _ => Frame::plan(Point3::ORIGIN),
+        };
+        let (Some(foot), Frame::Plane { u, v, .. }) = (frame.to_world(at), frame) else { return TOO_FAR.into() };
+        let place = foot + u.cross(v) * high.unwrap_or(0.0);
+        self.places.last = Some(at);
+        self.heard(|pad| pad.refers_to(&Act::Position(place), None))
+    }
+
     /// Taps there, `high` over the figure where that was typed too: over the last place, for one that is said from it.
     fn place(&mut self, form: Form, high: Option<f64>) -> String {
         self.line.asks = None;
@@ -322,6 +337,9 @@ impl Pad {
             Form::Half(_) | Form::Turn(_) => return HALF.into(),
         };
         let Some(at) = at else { return TOO_FAR.into() };
+        if self.in_space && self.tool.plane_pick() == Some(PlanePick::Point) {
+            return self.place_in_model(at, high);
+        }
         if let Some(said) = self.takes_standing(at, high) {
             return said;
         }
