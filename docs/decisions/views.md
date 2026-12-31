@@ -3,6 +3,26 @@
 Sections, elevations and floor plans, which the engine draws from the solids, and what a view shows and how it opens.
 The index is [DECISIONS.md](../DECISIONS.md).
 
+## A line has a height of its own (2.43, 2.37, V436, V438, V443, V444, 2027-01-01)
+
+- **Decision.** What is drawn lies on the plane of its drawing or so many mm over it, towards who looks at it: one number on an item, `high`. So Top holds
+  every level line, whatever its height, and Trim, Fillet, Offset, Join and Dimension work on them as they are seen from there; each line keeps its height, and
+  one that is made of two has the first one's.
+- **From where.** From the plane of the drawing. A view that every project has goes with the solids, so there it is from the plane through 0,0,0 that is seen
+  the same way. Drawn on, such a view goes on with the solids: what is drawn on it stays where it is without it.
+- **Where a new line lies.** As high as its first place, for hand, typed words and calls alike, and all of it is level.
+  In 3D: on the solid, the corner or the line that is clicked, or by a third number typed. On a flat view: as deep as what is seen at that place, the nearest
+  to the eye where there are several, else on 0. A line of a solid has a depth where all of it lies as deep; one that goes away from the eye has none.
+- **Who knows of it.** `section::plane_of` alone says where an item lies in the model. No drawing tool knows of heights: the session lifts what was made
+  (`pad/height.rs`), and a call says its first place as the hand's is.
+- **Move** along a view's upright changes the height of a line, and no Move takes a line out of its plane. A solid stands on the plane of its outline.
+- **The file:** `high` is left out where nothing says it, so an older file reads and writes the same bytes, and an old line on a view that was pinned by it stays
+  where it lay.
+- **Rejected:** a drawing for each height, made in silence: a line from the corner of a box and one on the ground would be on two drawings, and Trim between
+  them would refuse. And a plane for each line: every flat command would have to work across planes.
+- **Evidence:** `heights.rs`, `depths.rs`, `in_space/drawn.rs` (drafting), `standing.rs` (engine), `walks.rs` (book).
+- **Would reverse:** the owner wants lines of two heights not to trim each other as seen from above.
+
 ## Every project has ten views (2.14, V395, 2026-12-30)
 
 - **Decision.** Perspective, axonometric, four elevations and four sections are in the menu of a view from the start. The first two are places of 3D
@@ -10,8 +30,8 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Where they stand.** The engine puts the plane by the box round all visible solids: an elevation 1 m before it, a section through its middle. The
   four sections are two cuts, lengthwise and across, each seen from both sides. The coordinates are the model's own; only the depth moves.
 - **They fit the window** when they are opened, and after a change of the solids for as long as no hand has moved the view.
-- **Drawn on, one stays.** A line, a dimension or tracing paper over it keeps its plane; with that gone it follows again. One that is put on
-  another plane by hand is an ordinary drawing from then on, and the menu offers a new one.
+- **Drawn on, one still goes with the solids,** for what is drawn there has a height of its own (2.43). Tracing paper over it, or a line of a file from before
+  there were heights, keeps it where it is; with that gone it follows again. One that is put on another plane by hand is an ordinary drawing from then on, and the menu offers a new one.
 - **Never deleted:** the edit is refused with the reason, for hand and agent alike. The eye hides it.
 - **The file** has one new field on a sheet, `stands`: the side it is seen from. A project without it reads as before.
 - **Evidence:** `crates/engine/tests/engine/standing.rs`, `a_view_that_every_project_has_is_made_once_and_stays_whole` (drafting),

@@ -149,6 +149,8 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
 - **A solid that is stretched** (3D, or `parts` and two `positions`), or all that were picked before: pick a place near the end that goes, then where to, or type a length. What lies beyond the
   middle of all that is picked goes, what runs through it gets longer or shorter. So a frame gets wider with its posts as they are. Holes, windows and cuts
   keep their size and stay by their end; one that runs out at that end gets longer too. A pull goes along the figure or square to it, whichever is more.
+- **How high a line lies** (2.43, V438): as its first place, and all of it level. In 3D that is what is clicked there, or a third number typed; on a flat view what is
+  seen there, else 0, and the small line at the pointer says so where it is not 0: `600 behind`. Move by `0,0,500` changes it, and Trim, Fillet and Join work on lines as they are seen.
 - Select moves by a drag: Alt copies, Shift holds level, upright or diagonal.
 - **Solids** move, copy and turn too, by a pick in 3D or by `parts`. A solid's own lines go along unless another solid stands on them or they are locked; an outline that is moved, copied or deleted takes its solid along. An outline that is moved, turned or mirrored by itself also takes its window along, be it a hole or a solid that cuts the wall; one that shapes another solid too stays. Of a solid in many places the picked one goes alone (`place`).
 - In 3D, Array repeats the picked places. Tab switches between a grid and a ring. A call names the solid with `part` and optionally one `place`. Array goes in rows, round a point, or onto every crossing of the grid (`crossings`); with `rise` each place stands higher than the one before.

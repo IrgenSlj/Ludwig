@@ -55,6 +55,7 @@ The page is `apps/pad`: ES modules without a build step or anyone else's code. T
 | What is being tried? | The session: selection, tool in hand, proposal | Ghosts and previews |
 
 - **A drawing shows the model.** A solid's outline is the model's own; a section, a plan or an elevation is a figure that the engine fills. Taking a drawing away takes away no solid.
+- **A line lies in the model:** on the plane of its drawing, or so high over it (`high`, mm towards who looks at it). `section::plane_of` alone says where.
 - **Paper ink is on paper.** It lies in paper mm and never becomes geometry by itself. A sketch lies over a drawing or over the model and never lands on it.
 - **Exact stays exact.** Measures, sections and snaps come from curves and checked solids, never from triangles or pixels. What can only be approached says how near it is.
 
@@ -88,6 +89,8 @@ two candidates is asked about, never guessed.
 - The optional `materials` table holds the project's materials: a name, a kind (which gives the hatch of a cut), a colour, gloss,
   metal and how clear it is. A part, a place of it or a building type names one by its id, or a kind alone, such as `LW-RC`. One
   that something is of can't be removed. A reader that predates the table refuses it by name.
+- An item has `high` where it says how high it lies: over the plane of its drawing, or over the one through 0,0,0 on a view that every project has.
+  Without it, as in an older file, it lies on the drawing's own plane.
 - A solid's place keeps its plane and, only when reflected, `"mirrored":true`. Its local axes are then −u, v and u × v.
   The part, its profile and its cutters are shared by all its places. A reader that predates the field refuses it by name.
 - **`.mies`** is a zip of stored parts: `mimetype`, `manifest.json` (its version, the oldest version that may read it, and each part's name, type, size and SHA-256), `book.json`, then the others by name: `media/<SHA-256>` for a picture, and what a program adds. An unknown part

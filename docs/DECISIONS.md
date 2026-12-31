@@ -85,6 +85,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 
 ## Views of the building: [decisions/views.md](decisions/views.md)
 
+- A line has a height of its own (2.43, 2.37, V436, V438, V443, V444, 2027-01-01)
 - Every project has ten views (2.14, V395, 2026-12-30)
 - A drawing goes to another plane by a command of its own (V169, OC10, 2026-12-29)
 - A work plane opens a new figure (V348, 2026-12-29)

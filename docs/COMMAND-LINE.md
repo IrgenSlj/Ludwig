@@ -39,7 +39,7 @@ parts or Split. A name goes before another command's other name, and so does a n
   |---|---|
   | `500,200` | that place; a space after the comma does no harm |
   | `0` | the place 0,0, where the first place is asked for and nothing there can be nought (V426) |
-  | `500,200,900`, `@0,0,900` | the same with how high over the figure, or over the last place; one typed without lies on the figure (V398) |
+  | `500,200,900`, `@0,0,900` | the same with how high over the figure, or over the last place; one typed without lies on the figure (V398), and the first place of a line on a flat view on what is seen there (V438). A line is level: only its first place takes a height |
   | `@500,200` | that far from the last place, and from 0,0 before there is one; `@` alone is the last place itself |
   | `3000<45` | that far from the last place, at that angle |
   | `<45` | the next place lies at that angle: a click or a number says how far (V368). Esc lets it go |
