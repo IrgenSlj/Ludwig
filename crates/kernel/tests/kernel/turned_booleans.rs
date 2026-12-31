@@ -264,6 +264,20 @@ fn a_cone_narrow_at_its_tip_and_wide_above_is_drawn() {
     assert_eq!(agrees(&wedge, &steps, &Transform::IDENTITY, |_| false).unwrap(), 2);
 }
 
+/// The mark a ball left in a flat side, and a pin whose axis lies in that side: the mark goes over the axis from one side of the
+/// pin to the other.
+#[test]
+fn a_pin_goes_through_an_arc_that_crosses_its_axis() {
+    let side = Shape::Side { degrees: 225.0 };
+    for (r, top) in [(2.0, 5.0), (2.0, 7.0), (3.5, 6.0), (4.9, 4.0)] {
+        let pin = Shape::Cone { z: (1.0, top), r: (r, r) };
+        for how in [Join::Union, Join::Cut, Join::Common] {
+            let steps = [(side, Join::Union), (side, Join::Common), (pin, how)];
+            assert_eq!(agrees(&Shape::Ball { z: 0.0, r: 5.0 }, &steps, &Transform::IDENTITY, |_| false).unwrap(), 3);
+        }
+    }
+}
+
 fn near(b: &Body, want: f64) {
     let v = b.measures().volume;
     assert!((v / want - 1.0).abs() < 1e-12, "{v} for {want}");

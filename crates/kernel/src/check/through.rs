@@ -5,10 +5,10 @@ use crate::body::Course;
 use crate::draft::{Cylinder, Surface, Turned};
 use crate::oval;
 use crate::rising::helix_meets;
-use ludwig_math::curve::{Circle2, Line2};
+use ludwig_math::curve::{Arc3, Circle2, Line2};
 use ludwig_math::intersect::{Hits2, PlaneCircle, circle_circle_2d, line_circle_2d, plane_circle};
 use ludwig_math::tol::Tol;
-use ludwig_math::vec::{Point2, Point3};
+use ludwig_math::vec::{Dir2, Dir3, Point2, Point3};
 
 /// How an edge meets a surface.
 pub(crate) enum Way {
@@ -67,7 +67,10 @@ pub(crate) fn meets(edge: &Course, surface: &Surface, limit: f64) -> Way {
         (Course::Round(arc), Surface::Cylinder(c)) => {
             let (low, high) = arc.reach(c.axis.z().vec());
             if high - low > limit {
-                return about(&c.turned(), edge, limit, tol);
+                return match about(&c.turned(), edge, limit, tol) {
+                    Way::Unjudged => upright(c, arc, limit, tol).unwrap_or(Way::Unjudged),
+                    known => known,
+                };
             }
             let center = c.axis.to_local(arc.circle.frame.origin);
             let of_arc = Circle2 { center: Point2::new(center.x, center.y), radius: arc.circle.radius };
@@ -98,6 +101,35 @@ fn about(t: &Turned, edge: &Course, limit: f64, tol: Tol) -> Way {
         Some(None) => Way::On,
         Some(Some(all)) => Way::At(all.into_iter().filter(|p| edge.distance(*p) <= limit).collect()),
     }
+}
+
+/// Where an arc in a plane along a cylinder's axis meets it: that plane cuts it in two straight lines. `None` for another plane, and
+/// for one that only grazes it.
+fn upright(c: &Cylinder, arc: &Arc3, limit: f64, tol: Tol) -> Option<Way> {
+    let circle = &arc.circle;
+    let (n, z) = (circle.frame.z(), c.axis.z());
+    if n.dot(z).abs() * 2.0 * circle.radius > limit {
+        return None;
+    }
+    let aside = Dir3::new(z.vec().cross(n.vec()))?;
+    // In the arc's plane, from its middle: how far on the lines lie, and which way they go.
+    let from = c.axis.origin - circle.frame.origin;
+    let (off, on) = (from.dot(n.vec()).abs(), from.dot(aside.vec()));
+    if off > c.radius + limit {
+        return Some(Way::At(vec![]));
+    }
+    if off >= c.radius - limit {
+        return None;
+    }
+    let half = ((c.radius - off) * (c.radius + off)).sqrt();
+    let own = Circle2 { center: Point2::ORIGIN, radius: circle.radius };
+    let mut all = vec![];
+    for x in [on - half, on + half] {
+        let line = Line2 { origin: Point2::new(x, 0.0), dir: Dir2::Y };
+        all.extend(hits(line_circle_2d(&line, &own, tol))?.into_iter().flatten());
+    }
+    let places = all.into_iter().map(|p| circle.frame.origin + aside * p.x + z * p.y);
+    Some(Way::At(places.filter(|p| arc.distance(*p) <= limit).collect()))
 }
 
 /// Where a straight edge meets a cylinder; `None` when it runs along it.
