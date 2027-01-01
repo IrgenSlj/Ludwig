@@ -8,8 +8,9 @@ The guards themselves stand in `tools/pad-check/common.mjs`.
   guards only catch unusual growth, such as a stray dependency or a piece of the library that slipped in.
 - **To raise a guard:** first see where the bytes went (`node tools/wasm-size.mjs MODULE`). When it is the feature itself
   and both gates pass, raise it. The commit gives the bytes before and after, and what grew; no line here.
+  A raise gives room for about three rounds: in the last week of 2026 the limit of the drawing was raised 24 times, which told nobody anything.
 - **Measured** at gzip level 9 with the system zlib (`tools/gzip.mjs`): Node's own gave 1.6 KB more on CI than on a Mac for
-  the same build. CI's build is still a little larger than a Mac's, up to about 750 B raw, so leave room.
+  the same build. CI's build is still a little larger than a Mac's, by 0.05 % on 2027-01-01, so a check outside CI keeps a thousandth of each limit free.
 - **`drafting.wasm` comes first,** right after the first paint. The files module comes when a file is first read or written, the 3D module when 3D
   is first opened. The pad's own module is gone since 2026-12-27 (ON10); its pen is timed on `drafting.wasm`.
 - **What the library costs, and what does without it** (found on the way, 2026-12-22 to 2026-12-26):

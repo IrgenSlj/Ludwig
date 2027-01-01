@@ -11,7 +11,9 @@ const [dBytes, aBytes] = [bytes('drafting'), bytes('analysis')];
 export const sizes = {};
 for (const [name, limit] of Object.entries({ drafting: DRAFTING_GZIP, analysis: ANALYSIS_GZIP, files: FILES_GZIP, solid: SOLID_GZIP })) {
   sizes[name] = gzipSize(bytes(name)).size;
-  check(sizes[name] <= limit, `${name} gzip ${sizes[name]} B`);
+  // GitHub's build of a module can be 0.05 % larger: a check elsewhere keeps a thousandth free, so it is red here first.
+  const room = process.env.CI ? 0 : Math.ceil(limit / 1000);
+  check(sizes[name] + room <= limit, `${name} gzip ${sizes[name]} B, limit ${limit} B, of which ${room} B stay free here`);
 }
 
 // The arrangement's panic paths mark where it is linked: in the analysis module alone.
