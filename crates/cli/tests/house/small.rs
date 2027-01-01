@@ -1,5 +1,5 @@
 //! A small house on a grid (`fixtures/agent/small-house.json`), written by calls: what hangs on the width of its columns is changed
-//! in place, with no part made anew (3.15, V463). The answer is what stands, calculated from the width.
+//! in place, with no part made anew (3.15, V463). The answer is what stands, calculated from the width and the lines of the grid.
 
 use crate::build::House;
 use crate::tasks::{Stands, standing};
@@ -7,6 +7,7 @@ use crate::tasks::{Stands, standing};
 use ludwig_book::json;
 use ludwig_sketchbook::pad::{Play, Request};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 
 const SCRIPT: &str = include_str!("../../../../fixtures/agent/small-house.json");
 /// Between two lines of the grid.
@@ -27,27 +28,31 @@ fn block(min: [f64; 3], max: [f64; 3], less: [f64; 2]) -> Stands {
     Stands { volume: (x * y - less[0] * less[1]) * z, min, max }
 }
 
-/// What stands where the columns are `wide`.
-fn wanted(wide: f64) -> Vec<Stands> {
-    let (half, all, patio) = (wide / 2.0, 2.0 * BAY + wide, [BAY - wide; 2]);
-    let (low, high) = (-half, 2.0 * BAY + half);
+/// The lines of the grid as the script lays them, across and up.
+const LINES: [[f64; 3]; 2] = [[0.0, BAY, 2.0 * BAY]; 2];
+
+/// What stands where the columns are `wide` and the lines of the grid lie at `xs` and `ys`.
+fn wanted(wide: f64, [xs, ys]: [[f64; 3]; 2]) -> Vec<Stands> {
+    let half = wide / 2.0;
+    let (low, high) = (-half, [xs[2] + half, ys[2] + half]);
+    let patio = [xs, ys].map(|at| at[2] - at[1] - wide);
     let mut out = vec![
-        block([low, low, -200.0], [high, high, 0.0], patio),
-        block([low, low, 3000.0], [high, high, 3150.0], patio),
-        block([low - 200.0, low - 200.0, 2700.0], [high + 200.0, high + 200.0, 3150.0], [all; 2]),
+        block([low, low, -200.0], [high[0], high[1], 0.0], patio),
+        block([low, low, 3000.0], [high[0], high[1], 3150.0], patio),
+        block([low - 200.0, low - 200.0, 2700.0], [high[0] + 200.0, high[1] + 200.0, 3150.0], high.map(|h| h - low)),
     ];
-    for [x, y] in [[0.0, 0.0], [BAY, 0.0], [0.0, BAY]] {
-        out.push(block([x + half, y + half, 0.0], [x + BAY - half, y + BAY - half, 20.0], [0.0; 2]));
+    for [i, j] in [[0, 0], [1, 0], [0, 1]] {
+        out.push(block([xs[i] + half, ys[j] + half, 0.0], [xs[i + 1] - half, ys[j + 1] - half, 20.0], [0.0; 2]));
     }
-    for i in 0..3 {
-        let x = BAY * f64::from(i);
-        out.push(block([low, x - half, 2700.0], [high, x + half, 3000.0], [0.0; 2]));
-        for j in 0..3 {
-            let y = BAY * f64::from(j);
+    for y in ys {
+        out.push(block([low, y - half, 2700.0], [high[0], y + half, 3000.0], [0.0; 2]));
+    }
+    for x in xs {
+        for y in ys {
             out.push(block([x - half, y - half, 0.0], [x + half, y + half, 2700.0], [0.0; 2]));
-            if j < 2 {
-                out.push(block([x - half, y + half, 2700.0], [x + half, y + BAY - half, 3000.0], [0.0; 2]));
-            }
+        }
+        for bay in ys.windows(2) {
+            out.push(block([x - half, bay[0] + half, 2700.0], [x + half, bay[1] - half, 3000.0], [0.0; 2]));
         }
     }
     out
@@ -55,7 +60,7 @@ fn wanted(wide: f64) -> Vec<Stands> {
 
 /// Whether these solids stand and no others; says the first that does not.
 fn stands(h: &House, wide: f64) {
-    let (mut made, wanted) = (standing(h.book()), wanted(wide));
+    let (mut made, wanted) = (standing(h.book()), wanted(wide, LINES));
     for want in &wanted {
         let at = made.iter().position(|m| m.is(want)).unwrap_or_else(|| panic!("{want:?} stands not among {made:?}"));
         made.swap_remove(at);
@@ -67,6 +72,33 @@ fn stands(h: &House, wide: f64) {
 fn known(h: &House) -> Vec<(String, String, Vec<u32>)> {
     let live = h.book().parts.iter().filter(|p| !p.meta.deleted);
     live.map(|p| (p.def.name.clone(), p.id().0, p.def.places.iter().map(|at| at.id.0).collect())).collect()
+}
+
+/// Runs one row, which takes nothing away, and gives its notes.
+fn call(h: &mut House, row: &str, args: &Value) -> Vec<String> {
+    let args = json::parse(&args.to_string()).expect("JSON");
+    let ask = Request { id: row.into(), args, checks: vec![], layer: None };
+    let made = h.pad.propose(ask).unwrap_or_else(|e| panic!("{row}: {e}"));
+    let (base, id, notes) = (made.base, made.id.clone(), made.notes.clone());
+    assert!(!h.pad.proposal().expect("it waits").deletes(), "{row}: nothing is taken away");
+    h.pad.commit_proposal(base, &id).expect("it commits");
+    notes
+}
+
+/// How many places of each solid are not where, or not as large as, the lines of the grid would have them.
+fn left(h: &House, lines: [[f64; 3]; 2]) -> BTreeMap<String, usize> {
+    let live = h.book().parts.iter().filter(|p| !p.meta.deleted);
+    let names: Vec<&str> = live.flat_map(|p| p.def.places.iter().map(|_| p.def.name.as_str())).collect();
+    let (made, mut wanted) = (standing(h.book()), wanted(200.0, lines));
+    assert_eq!((made.len(), wanted.len()), (names.len(), names.len()), "each place is made");
+    let mut left = BTreeMap::new();
+    for (name, made) in names.into_iter().zip(&made) {
+        match wanted.iter().position(|w| made.is(w)) {
+            Some(at) => drop(wanted.swap_remove(at)),
+            None => *left.entry(name.to_owned()).or_default() += 1,
+        }
+    }
+    left
 }
 
 #[test]
@@ -95,14 +127,53 @@ fn its_columns_get_twice_as_wide_and_nothing_is_made_anew() {
     ];
     assert!(calls.len() < 10);
     for (row, args) in &calls {
-        let args = json::parse(&args.to_string()).expect("JSON");
-        let ask = Request { id: (*row).into(), args, checks: vec![], layer: None };
-        let made = h.pad.propose(ask).unwrap_or_else(|e| panic!("{row}: {e}"));
-        let (base, id) = (made.base, made.id.clone());
-        assert!(!h.pad.proposal().expect("it waits").deletes(), "{row}: nothing is taken away");
-        h.pad.commit_proposal(base, &id).expect("it commits");
+        call(&mut h, row, args);
     }
     stands(&h, 400.0);
     assert_eq!(known(&h), was, "the same solids in the same places");
     assert_eq!(h.pad.revision(), revision + calls.len() as u64, "a step each");
+}
+
+/// What follows a line of the grid by itself, and what does not (3.20): a change of value (3.16) has the rest to do.
+#[test]
+fn a_line_of_the_grid_takes_along_what_is_centred_on_it_and_the_rest_is_known() {
+    // Inner lines leave what lies between them, outer ones what reaches to the edge; along the row up the beams between two
+    // lines keep their length as well.
+    type Case = (&'static str, [usize; 2], &'static str, &'static [(&'static str, usize)]);
+    let cases: [Case; 4] = [
+        ("2", [0, 1], "takes along Column, Beam up", &[("Floor", 1), ("Roof", 1), ("Tiles", 3)]),
+        (
+            "3",
+            [0, 2],
+            "takes along Column, Beam up",
+            &[("Band", 1), ("Beam across", 3), ("Floor", 1), ("Roof", 1), ("Tiles", 1)],
+        ),
+        ("B", [1, 1], "takes along Column, Beam across", &[("Beam up", 6), ("Floor", 1), ("Roof", 1), ("Tiles", 3)]),
+        (
+            "C",
+            [1, 2],
+            "takes along Column, Beam across",
+            &[("Band", 1), ("Beam up", 3), ("Floor", 1), ("Roof", 1), ("Tiles", 1)],
+        ),
+    ];
+    for (line, [row, nth], goes, rest) in cases {
+        let mut h = small();
+        let was = known(&h);
+        call(&mut h, "grid", &json!({"binds": "all"}));
+        let mut lines = LINES;
+        lines[row][nth] += 600.0;
+        let notes = call(&mut h, "grid", &json!({"grid_line": line, "stands": lines[row][nth]}));
+        assert_eq!(notes, [goes], "{line}");
+        let rest = rest.iter().map(|&(name, n)| (name.to_owned(), n)).collect();
+        assert_eq!(left(&h, lines), rest, "{line}");
+        assert_eq!(known(&h), was, "{line}: the same solids in the same places");
+    }
+}
+
+#[test]
+fn with_no_role_nothing_follows_a_line_of_the_grid_and_the_answer_says_so() {
+    let mut h = small();
+    let notes = call(&mut h, "grid", &json!({"grid_line": "2", "stands": 4600}));
+    assert_eq!(notes, ["stays, for nothing binds it (a role does, or `binds`: all): Column, Beam up"]);
+    stands(&h, 200.0);
 }
