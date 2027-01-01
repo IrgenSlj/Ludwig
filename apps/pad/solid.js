@@ -774,6 +774,12 @@ export class Solids {
     this.facts.say(`${key && `<p>${key}</p>`}${several}<ul>${told.map((r) => this.row(r)).join('')}</ul>${picked}${this.on && p ? this.nearby(p) : ''}`);
   }
 
+  /** The same in words, for a program beside the hand. */
+  get failed() {
+    const why = (r) => (r.refused ? `not built: ${r.why}` : r.apart?.length ? `${r.apart.join(', ')} does not touch it` : 'not checked');
+    return this.rows.filter(faulty).map((r) => ({ part: r.id, why: why(r) }));
+  }
+
   /** The parts that did not pass are picked and shown. */
   faults() {
     this.sight.send({ do: 'parts', parts: this.rows.filter(faulty).map((r) => ({ part: r.id })), more: false });

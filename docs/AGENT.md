@@ -36,6 +36,8 @@ The same tests run on both.
 - **Beside a person** `inspect` tells their "this": what is `selected`, the `solid` picked in 3D, the command their hand `holds` (`person.rs`), and
   `person_on`, the sheet open there. What they write to the agent in the AI window comes as `person_says` with the answer to its next call, whichever that is, once and
   in order ([why](decisions/agent.md#what-the-person-types-in-the-window-reaches-the-connected-agent-39-v457-v474-2027-01-01)). `holds_for_this_project` gives up to 20 lines that the person wrote for every agent.
+  `open` names what asks for a next step, so that `choices` fit the project: the solids that did not pass and why, which a window knows once 3D was open, and the
+  sketches drawn on since the last solid was made or changed. It comes with the first look and when it changed; `{}` says nothing is open any more.
 - **Together or Fast** is the person's choice in the AI window. The agent hears it as a line of `person_says`, and again when it changes.
   Together, nothing is drawn before the person started the agent's plan, and a step names with `plan` which one of it that is. A step has five parts at most, waits for the person's free hand, and is seen for a second before it is drawn ([why](decisions/agent.md#together-and-fast-28-v510-2027-01-01)).
 - **Another sheet:** `inspect` with a `sheet` works there from then on. Beside a person the window stays as they have it and says where the agent is; a press on that

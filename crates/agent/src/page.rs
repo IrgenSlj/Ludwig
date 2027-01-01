@@ -5,6 +5,7 @@
 //! from. Nothing here ever edits that copy, so the two cannot drift: a copy of another revision is replaced whole.
 
 use crate::beside::still_holds;
+use crate::open::Open;
 use crate::pad::{RULES, inspected, measured, next_session, no_sheet, proposed, refusal, refuse, rows, turned_down};
 use crate::person;
 use crate::port::{Document, Inspection, Measured, Proposed, Query, Refusal, Row, Scope, Views};
@@ -75,6 +76,7 @@ pub struct PageDocument<P> {
     proposed: Option<(Scope, String)>,
     told: Told,
     rules: Rules,
+    open: Open,
     pace: Pace,
     /// The person says yes to each commit in the page.
     person: bool,
@@ -105,6 +107,7 @@ impl<P: Page> PageDocument<P> {
             proposed: None,
             told: Told::default(),
             rules: Rules::default(),
+            open: Open::default(),
             pace: Pace::default(),
             person: false,
             on: None,
@@ -124,6 +127,7 @@ impl<P: Page> PageDocument<P> {
     pub fn begin(&mut self) {
         (self.session, self.proposed, self.told, self.on) = (next_session(), None, Told::default(), None);
         self.rules.forget();
+        self.open.forget();
         self.pace.forget();
     }
 
@@ -165,9 +169,11 @@ impl<P: Page> PageDocument<P> {
             // Another page, this one loaded again, or another book opened in it: nothing read or proposed before holds.
             (self.session, self.proposed, self.told, self.on) = (next_session(), None, Told::default(), None);
             self.rules.forget();
+            self.open.forget();
             self.pace.forget();
         }
         self.rules.hold(rules::lines(&now["rules"]));
+        self.open.hold(now["faults"].take());
         self.pace.hold(&now["pace"]);
         if !book.is_null() {
             self.known = None;
@@ -293,6 +299,9 @@ impl<P: Page> Document for PageDocument<P> {
         }
         if let Some(rules) = self.rules.news() {
             record[RULES] = rules;
+        }
+        if let Some(points) = self.open.news(self.copy.book()) {
+            record["open"] = points;
         }
         if open != scope.sheet {
             record["person_on"] = open.into();

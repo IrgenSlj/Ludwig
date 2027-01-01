@@ -6,6 +6,7 @@ mod check;
 mod draw;
 mod effects;
 mod look;
+mod open;
 mod pace;
 mod pad;
 mod page;

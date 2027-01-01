@@ -79,6 +79,9 @@ try {
     return until(tab, facts, (t) => t.includes('Cut by Bench, which does not touch it'), 'clash: and a press on it shows why');
   });
   check(!/Wall|Column/.test(fault), `clash: and no part without one: ${fault}`);
+  // A program beside the hand hears the same with its look (3.22).
+  const heard = await on(tab, () => JSON.parse(window.pad.answer(JSON.stringify({ ask: 'read' }))).faults);
+  check(JSON.stringify(heard) === JSON.stringify([{ part: await on(tab, id, 'Table'), why: 'Bench does not touch it' }]), `clash: a program is told of it: ${JSON.stringify(heard)}`);
   if (process.env.SHOT) (await import('node:fs')).writeFileSync(process.env.SHOT, Buffer.from(await tab.shot(), 'base64'));
   // A size is said in whole mm, and to a tenth where it is not whole.
   await block('Slab', [[5000, 0], [5333.3333, 100]]);

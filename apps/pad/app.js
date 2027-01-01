@@ -513,9 +513,11 @@ async function main() {
     if (asked.ask === 'views') return JSON.stringify(windows?.asked(asked) ?? { refused: { code: 'no_view', message: 'one drawing shows at a time' } });
     const { text, bits } = pad.answer(asked.ask === 'propose' ? JSON.stringify({ ...asked, in_sight: windows?.worn() }) : question);
     fx(bits);
-    // What holds for the project stands beside its book, which the pad does not read.
+    // What holds for the project stands beside its book, which the pad does not read; which solids did not pass only the kernel knows.
     const { lines } = chrome.agent.rules;
-    return asked.ask === 'read' && lines.length && !text.startsWith('{"refused"') ? `${text.slice(0, -1)},"rules":${JSON.stringify(lines)}}` : text;
+    if (asked.ask !== 'read' || text.startsWith('{"refused"')) return text;
+    const beside = { ...(lines.length && { rules: lines }), ...(solids?.failed.length && { faults: solids.failed }) };
+    return Object.keys(beside).length ? `${text.slice(0, -1)},${JSON.stringify(beside).slice(1)}` : text;
   };
   if (program && restored) {
     const say = (state) => (chrome.agent.stands(state), LINK[state] && chrome.toast(LINK[state]));

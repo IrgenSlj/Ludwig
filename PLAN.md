@@ -118,7 +118,7 @@ Code: `agent`, `mcp`, `llm`, `cli/src/draft`. Check: those crates and `fixtures/
 | 3.6 | Diagnosis: an agent goes through a project, or through Ludwig, in named steps and lists what is wrong and where, each shown by a measure (V295) | A fault put in on purpose is on the list, and nothing that is not one |
 | 3.13 | "Back to before this" and "Undo only this" by call, so an early step goes and the later ones stay; an agent proposes a rule for the project (N3.8d, e, g) | The talk is never cut; a rule needs the person's yes |
 | 3.17 | Recipes that come with Ludwig, and recipes within recipes; the chapters of the house that comes with Ludwig then are the worked examples | Each that comes with Ludwig is run by a test |
-| 3.22 | Quick choices that fit (V529): the answers to press are there. What is left: `inspect` tells the open points of the project with their ids (parts that overlap, a sketch nobody read, a step left out, what is picked), so that an agent offers what makes sense now; and ten cases of it in the bench | In eight of the ten cases each answer offered can be done at once and names a thing that is there |
+| 3.22 | Quick choices that fit (V529): the answers to press are there, and a look names the solids that did not pass and the sketches newer than the solids. What is left: a step of the plan left out, and parts changed since a page was laid out; the rule that an agent offers from these; and ten cases of it in the bench | In eight of the ten cases each answer offered can be done at once and names a thing that is there |
 
 ## 4. The 3D picture
 

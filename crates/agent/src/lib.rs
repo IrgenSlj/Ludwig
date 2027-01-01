@@ -18,6 +18,7 @@
 mod beside;
 pub mod check;
 mod effects;
+mod open;
 pub mod pad;
 pub mod page;
 mod person;
