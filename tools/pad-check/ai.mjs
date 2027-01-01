@@ -56,7 +56,9 @@ try {
   check(!got.shown && got.key.bottom <= got.line.top && Math.abs(got.key.right - got.line.right) < 1, 'closed at first, its key over the line\'s');
 
   // What the page loads of itself after its start comes first; then every request counts.
-  for (let n = -1; n !== asked.length; await wait(700)) n = asked.length;
+  const loaded = () => ['analysis.wasm', 'files.wasm'].every((own) => asked.some((name) => name.endsWith(own)));
+  for (let n = -1, i = 0; i < 80 && (n !== asked.length || !loaded()); i++, await wait(700)) n = asked.length;
+  check(loaded(), `its own modules are loaded: ${asked}`);
   const before = asked.length;
   await press(tab);
   got = await until(tab, look, (g) => g.shown && g.tab, 'the key opens it');
@@ -67,9 +69,8 @@ try {
   check(apart(got.at, got.key) && apart(got.at, got.line), 'the keys stay free');
   await shoot(tab, 'none');
   await on(tab, () => window.pad.send({ do: 'line', open: true }));
-  await wait(200);
-  got = await on(tab, look);
-  const line = await on(tab, () => document.querySelector('#line').getBoundingClientRect().top);
+  const line = await until(tab, () => document.querySelector('#line').getBoundingClientRect().top, Boolean, 'the line is open');
+  got = await until(tab, look, (g) => g.at.bottom <= line, 'it makes room for the line');
   check(got.shown && got.at.bottom <= line, `it ends over the line: ${got.at.bottom}, ${line}`);
   await wait(1500);
   await press(tab);
