@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The full check of a round: every gate in AGENTS.md, side by side where they share nothing. The last line counts: `check: green`.
 # The comparison kernel's tests run too when the solids' code differs from what is pushed, or with OCCT=1.
+# `tools/check.sh code` is the small one, before a commit: format, lints and all native tests side by side, in one wait, and no page.
 # Each part's output stays in target/check/PART.txt. Why it is laid out so: docs/decisions/checks.md.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
@@ -12,17 +13,19 @@ solids='^crates/(math|plane|kernel|geometry|geometry-occt|engine|qualify)/'
 page() { node tools/site.mjs && node tools/page-check.mjs; }
 
 part fmt cargo fmt --all --check
-( part deny cargo deny check ) &
-( part clippy cargo clippy -j 4 --workspace --all-targets --locked -q -- -D warnings ) &
+[[ ${1:-} == code ]] || ( part deny cargo deny check ) &
+# In a folder of its own: in one folder cargo lets the lints and the tests build only one after the other.
+( part clippy cargo clippy -j 4 --target-dir target/clippy --workspace --all-targets --locked -q -- -D warnings ) &
 (
   export RUSTFLAGS="-D warnings" # one set of flags, so that the tests and the program share one build
   part test cargo nextest run --build-jobs 6 --workspace --locked --no-fail-fast --status-level fail
+  [[ ${1:-} == code ]] && exit
   part cli cargo build -q --locked -p ludwig-cli
   if [[ ${OCCT:-} ]] || git diff --name-only origin/main 2>/dev/null | grep -qE "$solids"; then
     part occt cargo test -q --locked -p ludwig-cli --features occt --no-fail-fast
   fi
 ) &
-(
+[[ ${1:-} == code ]] || (
   part pad tools/pad.sh
   part wasi-build wasi -j 4 --no-run -p ludwig-kernel "${flat[@]}"
   ( part wasi-kernel wasi --no-fail-fast -p ludwig-kernel ) & # as long as all the others: beside them
@@ -31,8 +34,10 @@ part fmt cargo fmt --all --check
 ) &
 wait
 # It measures times: so alone, at the end. The same flags as above, or it builds the program again in the middle of that.
-RUSTFLAGS="-D warnings" AT_ONCE=4 part padcheck node tools/pad-check.mjs
-part page page
+if [[ ${1:-} != code ]]; then
+  RUSTFLAGS="-D warnings" AT_ONCE=4 part padcheck node tools/pad-check.mjs
+  part page page
+fi
 
 red=$(awk '$2 != 0 {printf " %s", $1}' "$out/done")
 [[ -z $red ]] && { echo "check: green, ${SECONDS}s"; exit 0; }

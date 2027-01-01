@@ -11,7 +11,10 @@ const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascrip
 /** The page as `tools/pad.sh` left it, or with PAGE=folder that of another build. */
 const files = process.env.PAGE ? pathToFileURL(`${process.env.PAGE}/`) : new URL('../../apps/pad/', import.meta.url);
 
-/** Serves the page's own files and starts a browser: `url()`, `browser`, `asked` (every file so far), `close()`.
+/** Browsers that wait for the next part. Each part has a room of its own in one: starting a browser took longer than many a part. */
+const waiting = [];
+
+/** Serves the page's own files and opens a room in a browser: `url()`, `browser`, `asked` (every file so far), `close()`.
  * `host(name, q, a)` answers first, as a program that opened the page does, and says whether it did. An error that the page
  * threw and nobody caught fails the check, whatever the part looked at. */
 export async function served(host = () => false) {
@@ -29,9 +32,13 @@ export async function served(host = () => false) {
     }
   });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
-  const browser = launch();
+  const house = waiting.pop() ?? launch();
+  house.rest(false);
+  const browser = await house.room();
   const close = async () => {
     await browser.close();
+    house.rest(true);
+    waiting.push(house);
     server.close();
     for (const error of browser.thrown) check(false, `the page threw: ${error}`);
   };

@@ -1,6 +1,7 @@
 // Drives Ludwig's built modules the way the browser client does, and checks their budgets.
 // Run tools/pad.sh first, then: node tools/pad-check.mjs
 // Exits 1 when a check fails, timings included (in CI too). Prints the measurements as JSON.
+// `node tools/pad-check.mjs curves rail` runs those parts alone, a few at a time, and says in one line each how long it took.
 // SHARE=2/3 runs the second of three shares, as the site's machines do side by side (docs/decisions/checks.md); without it all run.
 // The parts, in tools/pad-check/: the pen, then the drafting tools with the analysis and files modules, then the
 // page beside a program and, in the system's browser, its proposal and the person's answer, the program itself with the page
@@ -14,6 +15,32 @@ import { ANALYSIS_GZIP, BUDGET, DRAFTING_GZIP, FILES_GZIP, SOLID_GZIP, check, fa
 const page = (part) => import(`./pad-check/${part}.mjs`).catch((e) => {
   throw new Error(`the part "${part}": ${e.message}`, { cause: e });
 });
+const AT_ONCE = Number(process.env.AT_ONCE) || Math.min(4, availableParallelism());
+/** How long each part that opens a browser took, in ms. */
+const timings = {};
+const timed = async (part) => {
+  const started = performance.now();
+  try {
+    return await page(part);
+  } finally {
+    timings[part] = Math.round(performance.now() - started);
+  }
+};
+/** Runs the parts of a list, a few at a time: what each gave, by its name. */
+const all = async (left) => {
+  const done = {};
+  const hand = async () => {
+    for (let part; (part = left.shift()); ) done[part] = await timed(part);
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, hand));
+  return done;
+};
+if (process.argv.length > 2) {
+  await all(process.argv.slice(2));
+  console.log(Object.entries(timings).map(([part, ms]) => `${part} ${(ms / 1000).toFixed(1)} s`).join('\n'));
+  for (const fault of fails) console.log(`✗ ${fault}`);
+  process.exit(fails.length ? 1 : 0);
+}
 // The timed parts, one after another and before all others. A part waits at its top level, so written as plain imports they ran side by
 // side, and three times in two days the pen's slowest input was timed beside starting browsers: 2 to 3 ms, alone 0.3 (2026-12-25).
 const [nth, of] = (process.env.SHARE ?? '1/1').split('/').map(Number);
@@ -34,7 +61,6 @@ const own = mine(2) && {
 // inputs three times slower (2026-12-22). They run a few at a time. All at once, forty browsers shared the four cores of
 // the check's machine, and the longest part had its answer after 50 s, or not within the minute it may take (2026-12-24).
 // Even on eight cores, launching eight at once timed out opening the storage test.
-const AT_ONCE = Number(process.env.AT_ONCE) || Math.min(4, availableParallelism());
 const PARTS = [
   'play', 'beside', 'agent', 'back', 'ai', 'talks', 'program', 'stopped', 'solid', 'section', 'opened', 'elevation', 'floor-plan', 'list', 'construction', 'pointed', 'pieces', 'curves',
   'shapes', 'stretch', 'touch', 'label', 'title', 'import', 'mies', 'file', 'model', 'layers', 'prints', 'blocks', 'families',
@@ -43,21 +69,7 @@ const PARTS = [
   'move-solid', 'in-space', 'first-solid', 'in-view', 'one-set', 'every-view', 'extents', 'touch3d', 'measure', 'issue', 'work-plane', 'pointer', 'names', 'soft', 'picture', 'over3d', 'follows', 'dark', 'behind', 'scale-bar', 'mouse', 'rail', 'loads',
 ];
 // Start the long house playback first. The house's opening, which is timed, and the large book in the database come alone at the end.
-const timings = {};
-const timed = async (part) => {
-  const started = performance.now();
-  try {
-    return await page(part);
-  } finally {
-    timings[part] = Math.round(performance.now() - started);
-  }
-};
-const done = {};
-const left = PARTS.filter((_, at) => mine(at));
-const hand = async () => {
-  for (let part; (part = left.shift()); ) done[part] = await timed(part);
-};
-await Promise.all(Array.from({ length: AT_ONCE }, hand));
+const done = await all(PARTS.filter((_, at) => mine(at)));
 // Its opening is timed, so it runs after the others: beside some forty browsers it took 20 s on the check's machine (2026-12-24).
 const house = mine(1) && (await timed('house'));
 // It writes a book of 8.5 MB to the browser's database again and again: 9 s alone, 28 to 75 s beside three others, and twice

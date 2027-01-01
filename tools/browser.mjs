@@ -27,7 +27,7 @@ const KEYS = {
 };
 
 /** Starts a browser with a profile of its own: `path`, `tab(url)`, `thrown`, every error that a page threw and nobody caught,
- * and `close()`. */
+ * and `close()`. `room()` is the same once more within it: tabs, storage and errors of its own, as in a browser just started. */
 export function launch() {
   const path = CANDIDATES.find((c) => runs(c, '--version'));
   if (!path) throw new Error('no browser found: set BROWSER');
@@ -36,6 +36,7 @@ export function launch() {
   // A CI runner has no graphics card: the 3D view is then drawn in software, which the browser wants said.
   const flags = ['--headless=new', '--remote-debugging-pipe', '--no-first-run', '--no-default-browser-check'];
   flags.push('--enable-unsafe-swiftshader');
+  if (process.env.CARD === 'none') flags.push('--use-angle=swiftshader'); // as on GitHub: no graphics card
   // A page that is not in front would run on this Mac's two slow cores alone: beside its indexing one had no answer in 60 s (2026-12-31).
   flags.push('--disable-renderer-backgrounding');
   if (process.env.CI) flags.push('--no-sandbox');
@@ -50,6 +51,8 @@ export function launch() {
   let buffered = '';
   const pending = new Map();
   const thrown = [];
+  /** Which room's errors a tab's go to, by its session. */
+  const whose = new Map();
   // If the browser dies, every question still open fails with what it last said.
   let dead = '';
   const died = (why) => {
@@ -71,7 +74,7 @@ export function launch() {
         m.error ? fail(new Error(JSON.stringify(m.error))) : ok(m.result);
       } else if (m.method === 'Runtime.exceptionThrown') {
         const { text, exception } = m.params.exceptionDetails;
-        thrown.push(exception?.description ?? text);
+        (whose.get(m.sessionId) ?? thrown).push(exception?.description ?? text);
       }
     }
   });
@@ -88,18 +91,20 @@ export function launch() {
       browser.stdio[3].write(JSON.stringify({ id: mine, method, params, sessionId }) + '\0');
     });
 
-  return {
+  /** What a part does with a browser, or with one room of it. */
+  const seat = (thrown, room) => ({
     path,
     thrown,
     /** The tabs there are, those a page opened too: any of them can be given to `tab`. */
-    tabs: async () => (await send('Target.getTargets')).targetInfos.filter((t) => t.type === 'page'),
+    tabs: async () => (await send('Target.getTargets')).targetInfos.filter((t) => t.type === 'page' && (!room || t.browserContextId === room)),
     /** A tab, new or one of `tabs`: `open(url)` waits for the page, `run(expression)` answers with its value, a promise's too; `size` is the
      * window's in px, `click(x, y, held)` a press of the mouse there, for `held` ms, `twice(x, y)` a double tap, `drag(from, …to)` a drag with the left button, `turn` with the
      * right one and `pan` with the wheel pressed, `type(text)` goes to the field that has the caret,
      * `key(name, modifiers)` presses a key as a person does (Ctrl is 2, Cmd 4), `tabKey()` is Tab, and `shot()` is the window as a PNG in base64. */
     async tab(opened) {
-      const { targetId } = opened ?? (await send('Target.createTarget', { url: 'about:blank' }));
+      const { targetId } = opened ?? (await send('Target.createTarget', { url: 'about:blank', browserContextId: room }));
       const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+      whose.set(sessionId, thrown);
       await send('Runtime.enable', {}, sessionId);
       if (SLOWER > 1) await send('Emulation.setCPUThrottlingRate', { rate: SLOWER }, sessionId);
       const run = async (expression) => {
@@ -182,7 +187,24 @@ export function launch() {
       const shot = async () => (await send('Page.captureScreenshot', { format: 'png' }, sessionId)).data;
       return { open, run, size, still, handheld, fingers, touch, tap, mouse, click, twice, drag, turn, pan, type, key, tabKey, shot, close: () => send('Target.closeTarget', { targetId }) };
     },
+  });
+  const end = () => {
+    browser.kill('SIGKILL');
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+  };
+  process.once('exit', end);
+  return {
+    ...seat(thrown),
+    async room() {
+      const { browserContextId } = await send('Target.createBrowserContext', { disposeOnDetach: true });
+      return { ...seat([], browserContextId), close: () => send('Target.disposeBrowserContext', { browserContextId }) };
+    },
+    /** At rest it keeps no program running: it ends with the one that started it. */
+    rest(still) {
+      for (const held of [browser, ...browser.stdio.slice(2)]) still ? held.unref() : held.ref();
+    },
     async close() {
+      process.off('exit', end);
       if (browser.exitCode === null && browser.signalCode === null) {
         const gone = new Promise((r) => browser.once('exit', r));
         browser.kill();

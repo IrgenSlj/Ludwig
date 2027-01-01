@@ -11,6 +11,7 @@ tools/mac-app.sh                                    # Ludwig.app in ~/Applicatio
 cargo test -p ludwig-drafting -q corner::           # one crate, one file of tests: quick while editing
 node tools/pad-check.mjs                            # the page's check, including timings in ms
 node tools/pad-check/layers.mjs                     # one part of it, by its file in tools/pad-check/
+node tools/pad-check.mjs curves rail                # several parts of it, side by side; CARD=none as without a graphics card
 node tools/pad-check/modules.mjs                    # after tools/pad.sh, a second: how big the modules are and what they may link
 PROPTEST_CASES=50000 cargo test --release -p ludwig-math --test math properties::   # more random cases
 ```

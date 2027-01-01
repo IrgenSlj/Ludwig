@@ -80,7 +80,7 @@ leads; their word beats these rules and any tool default.
 
 ```bash
 cargo nextest run -p ludwig-engine NAME                  # while editing: one crate, or one test of it
-cargo nextest run --workspace                            # before a commit that other crates feel: about 20 s once built
+tools/check.sh code                                      # before a commit that other crates feel: format, lints, native tests in one wait
 tools/pad.sh && node tools/pad-check/layers.mjs          # after a page change: that part alone
 tools/check.sh                                           # once a round, of a commit: all of it (OCCT=1 for the comparison kernel too)
 node tools/wasm-size.mjs drafting                        # where a module's bytes go (drafting, analysis, files, solid)

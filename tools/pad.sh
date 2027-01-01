@@ -6,16 +6,13 @@
 set -eu
 cd "$(dirname "$0")/.."
 out=${CARGO_TARGET_DIR:-target}/wasm32-unknown-unknown/wasm
-# The wasm profile strips debug info, so the linker can remove padding from relocated LEB encodings.
-build() {
-  cargo rustc --target wasm32-unknown-unknown --profile wasm --locked "$@" -- -C link-arg=--compress-relocations
-}
-build -p ludwig-sketchbook-web
+# The wasm profile strips debug info, so the linker can remove padding from relocated LEB encodings. One call for all four:
+# cargo builds what they share once and the modules side by side, the same bytes as one by one in 23 s and not 30 (V459).
+export RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=--compress-relocations"
+cargo build --target wasm32-unknown-unknown --profile wasm --locked \
+  -p ludwig-sketchbook-web -p ludwig-analysis-web -p ludwig-files-web -p ludwig-solid-web
 cp "$out/ludwig_sketchbook_web.wasm" apps/pad/drafting.wasm
-build -p ludwig-analysis-web
 cp "$out/ludwig_analysis_web.wasm" apps/pad/analysis.wasm
-build -p ludwig-files-web
 cp "$out/ludwig_files_web.wasm" apps/pad/files.wasm
-build -p ludwig-solid-web
 cp "$out/ludwig_solid_web.wasm" apps/pad/solid.wasm
 ls -l apps/pad/drafting.wasm apps/pad/analysis.wasm apps/pad/files.wasm apps/pad/solid.wasm

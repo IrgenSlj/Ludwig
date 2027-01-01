@@ -48,3 +48,16 @@
 - **Chosen:** `debug = false`. With line tables a Mac keeps every object file: 293,546 in one folder after two and a half days, and each call of the compiler
   reads their list (442 ms, with an empty folder 20). All our crates built again took 22.6 s, 7.7 s with the objects moved away. Panics name their file and
   line without it. For lines in a backtrace: `CARGO_PROFILE_DEV_DEBUG=line-tables-only cargo test …`.
+
+## The same checks, sooner (V459, 2027-01-01)
+
+Two days had 39 hours of work in them, 13 of those spent waiting for a check. No check was taken out.
+
+- **The wasm tests** of a program with 40 or more run as four programs side by side, as wasm has one thread; the shares must add up to the list of tests, or the
+  run fails. The drafting tools' took 59 s and take 21, the kernel's 58 and 19, with the same tests passed. `WASI_SHARE=1` runs them in one.
+- **The page's four modules** are built by one call of cargo: 30 s became 23 after an edit in `book`, 43 became 28 from nothing, the same bytes.
+- **Browsers are kept for the next part.** Each part has a room of its own in one: tabs, storage and errors as in a browser just started. All parts took 139 s and take 124.
+- **One wait before a commit:** `tools/check.sh code` runs format, lints and all native tests side by side. The lints build in a folder of their own, as cargo lets one
+  build at a time into a folder. 176 s with much to build, where the three one after another were three waits.
+- **Some parts alone:** `node tools/pad-check.mjs curves rail`. `CARD=none` draws 3D without a graphics card, as GitHub's machines do.
+- **Rejected:** skipping the parts that a change seems not to touch: the one fault this round was in a part nobody had thought of.
