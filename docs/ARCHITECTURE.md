@@ -91,6 +91,8 @@ two candidates is asked about, never guessed.
 - The optional `materials` table holds the project's materials: a name, a kind (which gives the hatch of a cut), a colour, gloss,
   metal and how clear it is. A part, a place of it or a building type names one by its id, or a kind alone, such as `LW-RC`. One
   that something is of can't be removed. A reader that predates the table refuses it by name.
+- The optional `recipes` table holds the project's recipes: a name, what it makes, its steps as an agent's call says them, a base point, and its values with
+  the numbers that go along. They are data: one from a stranger's file does nothing until it is run, and then only what its rows can. A reader that predates the table refuses it by name.
 - An item has `high` where it says how high it lies: over the plane of its drawing, or over the one through 0,0,0 on a view that every project has.
   Without it, as in an older file, it lies on the drawing's own plane.
 - A line is in the file once, on the drawing where it was made. What stands for it in the other views (`line/…`) is never written; a reader makes it.

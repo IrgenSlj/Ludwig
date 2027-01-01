@@ -12,6 +12,7 @@ use crate::model::SheetKind;
 use crate::order::OrderKey;
 use crate::part::{Definition, Part, PartId};
 use crate::prints::{Print, PrintDef, PrintId};
+use crate::recipe::{Recipe, RecipeDef, RecipeId};
 use crate::types::{PartType, TypeDef, TypeId};
 
 type Changed = Result<Change, EditError>;
@@ -236,5 +237,31 @@ impl<'a> Writer<'a> {
 
     fn the_grid(&self, id: &GridId) -> Result<&'a Grid, EditError> {
         self.book.grid(id).filter(|g| !g.meta.deleted).ok_or_else(|| EditError::NoGrid(id.clone()))
+    }
+
+    pub fn add_recipe(&self, id: &RecipeId, def: RecipeDef) -> Changed {
+        free(self.book.recipe(id).is_some(), &id.0)?;
+        def.check(self.book, None)?;
+        let meta = self.first(&id.0, self.book.recipes.last().map(|r| &r.meta))?;
+        Ok(made(State::Recipe(Recipe { meta, def })))
+    }
+
+    pub fn set_recipe(&self, id: &RecipeId, def: RecipeDef) -> Changed {
+        let recipe = self.the_recipe(id)?;
+        if !def.name.eq_ignore_ascii_case(&recipe.def.name) {
+            self.book.nobody_runs(recipe)?;
+        }
+        def.check(self.book, Some(id))?;
+        Ok(self.rewritten(recipe.clone(), State::Recipe, |r| r.def = def))
+    }
+
+    pub fn delete_recipe(&self, id: &RecipeId) -> Changed {
+        let recipe = self.the_recipe(id)?;
+        self.book.nobody_runs(recipe)?;
+        Ok(self.rewritten(recipe.clone(), State::Recipe, |r| r.meta.deleted = true))
+    }
+
+    fn the_recipe(&self, id: &RecipeId) -> Result<&'a Recipe, EditError> {
+        self.book.recipe(id).filter(|r| !r.meta.deleted).ok_or_else(|| EditError::NoRecipe(id.clone()))
     }
 }

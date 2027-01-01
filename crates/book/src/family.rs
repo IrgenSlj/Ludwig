@@ -136,16 +136,8 @@ impl Family {
         if self.values.len() > MOST || self.types.len() > MOST {
             return Err(format!("a block has at most {MOST} named values and {MOST} types"));
         }
-        let names = [self.values.iter().map(|v| &v.name).collect(), self.types.iter().map(|t| &t.name).collect()];
-        for (names, what) in names.iter().zip(["a value", "a type"]) {
-            let names: &Vec<&String> = names;
-            for (i, name) in names.iter().enumerate() {
-                if name.trim() != name.as_str() || name.is_empty() || name.len() > LONGEST || names[..i].contains(name)
-                {
-                    return Err(format!("{what} needs a name of its own, of at most {LONGEST} bytes: `{name}`"));
-                }
-            }
-        }
+        own_names(self.values.iter().map(|v| &v.name), "a value")?;
+        own_names(self.types.iter().map(|t| &t.name), "a type")?;
         let drawn = self.values.iter().map(|v| v.check(block)).collect::<Result<Vec<f64>, _>>()?;
         for t in &self.types {
             self.fits(block, &Fit { kind: Some(t.name.clone()), values: Values::default() }, &t.name)?;
@@ -174,12 +166,10 @@ impl Family {
         let given = self.types.iter().find(|t| fit.kind.as_ref() == Some(&t.name)).map(|t| &t.values);
         for (name, value) in given.into_iter().chain([&fit.values]).flat_map(|v| &v.0) {
             let named = self.value(name).ok_or_else(|| format!("{} has no value `{name}`", block.head.name))?;
-            let within =
-                named.least.is_none_or(|least| *value >= least) && named.most.is_none_or(|most| *value <= most);
-            if !(value.is_finite() && *value > 0.0 && within) {
-                let end = |e: Option<f64>, other: &str| e.map_or(other.to_owned(), mm);
-                let (least, most) = (end(named.least, "0"), end(named.most, "any size"));
-                return Err(format!("{name} {} is not in its range, {least} to {most}", mm(*value)));
+            // A size is above zero, which is what the least reads as.
+            let least = named.least.or(Some(f64::MIN_POSITIVE));
+            if let Some(why) = outside(name, *value, least, named.most, "any size") {
+                return Err(why);
             }
         }
         let asked = |v: &Named| self.asked(fit, &v.name);
@@ -281,6 +271,26 @@ impl Named {
 
 fn live<'a>(sheet: &'a Sheet, id: &ItemId) -> Option<&'a Item> {
     sheet.item(id).filter(|i| !i.meta.deleted)
+}
+
+/// Refuses a name that is empty, too long, has room around it or comes twice; `what` is what it names.
+pub(crate) fn own_names<'a>(names: impl IntoIterator<Item = &'a String>, what: &str) -> Result<(), String> {
+    let mut before: Vec<&String> = Vec::new();
+    for name in names {
+        if name.trim() != name.as_str() || name.is_empty() || name.len() > LONGEST || before.contains(&name) {
+            return Err(format!("{what} needs a name of its own, of at most {LONGEST} bytes: `{name}`"));
+        }
+        before.push(name);
+    }
+    Ok(())
+}
+
+/// Why a named value cannot be this: it is no number, or not in its range, whose open ends are said as `any`.
+pub(crate) fn outside(name: &str, value: f64, least: Option<f64>, most: Option<f64>, any: &str) -> Option<String> {
+    let within = least.is_none_or(|least| value >= least) && most.is_none_or(|most| value <= most);
+    let end = |end: Option<f64>| end.map_or(any.to_owned(), mm);
+    let why = || format!("{name} {} is not in its range, {} to {}", mm(value), end(least), end(most));
+    (!(value.is_finite() && within)).then(why)
 }
 
 /// A length as a person reads it, to a thousandth of a mm. Not by `format!`, which brings a writer of its own for numbers.

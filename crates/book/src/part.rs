@@ -373,6 +373,7 @@ impl Book {
             levels: self.levels.clone(),
             line_types: Vec::new(),
             grids: self.grids.clone(),
+            recipes: Vec::new(),
         }
     }
 }

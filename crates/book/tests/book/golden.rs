@@ -260,6 +260,7 @@ fn book() -> Book {
         levels: Vec::new(),
         line_types: Vec::new(),
         grids: Vec::new(),
+        recipes: Vec::new(),
     }
 }
 

@@ -59,6 +59,7 @@ mod prints;
 mod properties;
 mod put_away;
 mod reach;
+mod recipes;
 mod screen;
 mod section;
 mod sift;

@@ -32,6 +32,7 @@ pub use crate::place::Place;
 use crate::placed;
 pub use crate::places::{PartPlace, PlaceId, Places};
 use crate::prints::{Print, PrintId};
+use crate::recipe::Recipe;
 use crate::refs::CurveRef;
 use crate::screen::Pulled;
 use crate::spans::{self, SpanNames};
@@ -758,6 +759,8 @@ pub struct Book {
     pub line_types: Vec<LineType>,
     /// The grid of its building; one is live.
     pub grids: Vec<Grid>,
+    /// The steps it keeps to run again, sorted by order.
+    pub recipes: Vec<Recipe>,
 }
 
 impl Book {
@@ -776,6 +779,7 @@ impl Book {
             levels: Vec::new(),
             line_types: Vec::new(),
             grids: Vec::new(),
+            recipes: Vec::new(),
         }
     }
     pub fn sheet(&self, id: &SheetId) -> Option<&Sheet> {
@@ -859,6 +863,9 @@ impl Book {
             (&a.meta.order, &a.meta.id).cmp(&(&b.meta.order, &b.meta.id))
         });
         ludwig_math::sorted::sort_by(&mut self.grids, |a, b| {
+            (&a.meta.order, &a.meta.id).cmp(&(&b.meta.order, &b.meta.id))
+        });
+        ludwig_math::sorted::sort_by(&mut self.recipes, |a, b| {
             (&a.meta.order, &a.meta.id).cmp(&(&b.meta.order, &b.meta.id))
         });
         ludwig_math::sorted::sort_by(&mut self.prints, |a, b| {

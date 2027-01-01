@@ -108,6 +108,18 @@ impl Value {
         *v = to;
     }
 
+    /// Counts every field in it as read: who keeps a value whole loses none.
+    fn read_whole(&self) {
+        match self {
+            Value::Arr(all) => all.iter().for_each(Value::read_whole),
+            Value::Obj(fields) => fields.iter().for_each(|(key, v)| {
+                key.asked.set(true);
+                v.read_whole();
+            }),
+            _ => {}
+        }
+    }
+
     /// Refuses the first field that no record asked for, by its path.
     pub fn all_read(&self) -> Result<(), Error> {
         match self {

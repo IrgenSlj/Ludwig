@@ -25,7 +25,8 @@ fn takes_out(edit: &Edit) -> bool {
         | Edit::DeleteMaterial { .. }
         | Edit::DeleteLevel { .. }
         | Edit::DeleteLineType { .. }
-        | Edit::DeleteGrid { .. } => true,
+        | Edit::DeleteGrid { .. }
+        | Edit::DeleteRecipe { .. } => true,
         Edit::AddSheet { .. }
         | Edit::AddView { .. }
         | Edit::StandView { .. }
@@ -72,6 +73,8 @@ fn takes_out(edit: &Edit) -> bool {
         | Edit::SetLineType { .. }
         | Edit::AddGrid { .. }
         | Edit::SetGrid { .. }
+        | Edit::AddRecipe { .. }
+        | Edit::SetRecipe { .. }
         | Edit::PrintIn { .. }
         | Edit::LegendSheet { .. }
         | Edit::ListParts { .. }
@@ -144,6 +147,8 @@ pub(super) fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         Edit::AddLineType { .. } | Edit::SetLineType { .. } | Edit::DeleteLineType { .. } => true,
         // And the grid, which every plan shows.
         Edit::AddGrid { .. } | Edit::SetGrid { .. } | Edit::DeleteGrid { .. } => true,
+        // And the recipes, which change nothing until one is run.
+        Edit::AddRecipe { .. } | Edit::SetRecipe { .. } | Edit::DeleteRecipe { .. } => true,
         // A drawing goes to another plane with the tracing paper over it.
         Edit::PlaceSheet { .. } => true,
         // How a sheet is framed on the screen, and whether it is paper or a trace, is the person's.

@@ -91,9 +91,31 @@ impl<T: ToJson> ToJson for Option<T> {
     }
 }
 
+/// Kept whole, so every field in it counts as read.
 impl FromJson for Value {
     fn read(v: &Value) -> Result<Self, Error> {
+        v.read_whole();
         Ok(v.clone())
+    }
+}
+
+impl ToJson for Value {
+    fn write(&self, out: &mut Out) {
+        match self {
+            Value::Null => out.null(),
+            Value::Bool(b) => out.bool(*b),
+            Value::Uint(n) => out.uint(*n),
+            Value::Int(n) => out.int(*n),
+            Value::Float(x) => out.float(*x),
+            Value::Str(text) => out.str(text),
+            Value::Arr(all) => out.list(all),
+            Value::Obj(fields) => {
+                let mut o = out.obj();
+                fields.iter().for_each(|(key, v)| {
+                    o.field(key, v);
+                });
+            }
+        }
     }
 }
 

@@ -78,5 +78,8 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
         Edit::AddGrid { id, def } => w.add_grid(&id, def),
         Edit::SetGrid { id, def } => w.set_grid(&id, def),
         Edit::DeleteGrid { id } => w.delete_grid(&id),
+        Edit::AddRecipe { id, def } => w.add_recipe(&id, def),
+        Edit::SetRecipe { id, def } => w.set_recipe(&id, def),
+        Edit::DeleteRecipe { id } => w.delete_recipe(&id),
     }
 }

@@ -85,6 +85,9 @@ pub(super) fn said(edit: &Edit, made: &[&str]) -> Option<String> {
             format!("the grid has {} lines across and {} up", def.across.len(), def.up.len())
         }
         Edit::DeleteGrid { .. } => "removes the grid".into(),
+        Edit::AddRecipe { def, .. } => format!("keeps the recipe {}", def.name),
+        Edit::SetRecipe { def, .. } => format!("changes the recipe {}", def.name),
+        Edit::DeleteRecipe { .. } => "removes a recipe".into(),
         Edit::PrintIn { print: Some(_), .. } => "prints the sheet in that look".into(),
         Edit::PrintIn { print: None, .. } => "prints the sheet as drawn".into(),
         Edit::LegendSheet { legend: true, .. } => "stands a legend on the sheet".into(),

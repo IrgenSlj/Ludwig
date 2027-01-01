@@ -93,6 +93,7 @@ pub mod placed;
 pub mod places;
 pub mod prints;
 pub mod reach;
+pub mod recipe;
 pub mod refs;
 pub mod refused;
 pub mod rgba;

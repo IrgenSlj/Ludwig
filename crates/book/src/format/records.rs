@@ -40,7 +40,8 @@ impl ToJson for Book {
             .field_if(!self.eyes.is_empty(), "eyes", &self.eyes)
             .field_if(!self.levels.is_empty(), "levels", &self.levels)
             .field_if(!self.line_types.is_empty(), "line_types", &self.line_types)
-            .field_if(!self.grids.is_empty(), "grids", &self.grids);
+            .field_if(!self.grids.is_empty(), "grids", &self.grids)
+            .field_if(!self.recipes.is_empty(), "recipes", &self.recipes);
     }
 }
 
@@ -60,6 +61,7 @@ impl FromJson for Book {
             levels: f.or("levels", Vec::new())?,
             line_types: f.or("line_types", Vec::new())?,
             grids: f.or("grids", Vec::new())?,
+            recipes: f.or("recipes", Vec::new())?,
         })
     }
 }
