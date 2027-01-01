@@ -46,6 +46,16 @@ impl Book {
 
     /// Reads a book, all of it or none; order keys are checked as they are read, ids for uniqueness after.
     pub fn from_json(text: &str) -> Result<Book, FormatError> {
+        Self::read_with(text, crate::edit::bring_lines)
+    }
+
+    /// The same without the lines that stand in the views for those of other drawings ([`crate::across`]), for whoever reads the solids
+    /// and what was drawn: what makes them is 45 KB of a module.
+    pub fn without_views(text: &str) -> Result<Book, FormatError> {
+        Self::read_with(text, |_| ())
+    }
+
+    fn read_with(text: &str, bring: fn(&mut Book)) -> Result<Book, FormatError> {
         let mut file = json::parse(text).map_err(FormatError::Json)?;
         if let Value::Obj(fields) = &mut file
             && let Some(i) = fields.iter().position(|(name, _)| *name == *SAVED_COMMITS)
@@ -89,7 +99,7 @@ impl Book {
             }
         }
         book.sort();
-        crate::edit::bring_lines(&mut book);
+        bring(&mut book);
         check_constructions(&mut book);
         crate::edit::recall(&mut book);
         Ok(book)

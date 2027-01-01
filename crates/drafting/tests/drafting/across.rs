@@ -7,7 +7,7 @@ use ludwig_book::across::line_of;
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::json;
-use ludwig_book::model::{Anchor, Item, SheetKind};
+use ludwig_book::model::{Anchor, Body, Book, Item, SheetKind};
 use ludwig_book::paint::{Geom, Part};
 use ludwig_book::{Point2, Point3};
 use ludwig_drafting::ENTRIES;
@@ -282,4 +282,29 @@ fn a_line_on_a_view_takes_the_look_of_another() {
         assert!(now[0].pen() != first.pen(), "{tool}: {:?}", r.pad.chrome().notice);
         assert_eq!(now[0].pen().colour, now[1].pen().colour);
     }
+}
+
+/// A dimension on a view holds on to the line that stands there: it goes where the line goes, and is read back so.
+#[test]
+fn a_dimension_on_a_view_follows_the_line_that_stands_there() {
+    let mut r = rig();
+    let first = lines(&r)[0].meta.id.clone();
+    let front = named(&r, "Front");
+    let end = |t: u8| format!(r#"{{"on":"end","curve":{{"item":"line/0/plan/{first}"}},"t":{t}}}"#);
+    call(&mut r, "dimension", &format!(r#"{{"a":{},"b":{},"line":[500,-300]}}"#, end(0), end(1)));
+    let text = |r: &Rig| {
+        let on = r.pad.book().sheet(&sid(&front)).unwrap();
+        on.own()
+            .find_map(|i| if let Body::Dimension(d) = &i.body { Some((d.text.clone(), d.on.clone())) } else { None })
+    };
+    let was = text(&r).unwrap();
+    assert!(was.0.contains("1000") && was.1[0].is_some() && was.1[1].is_some(), "{was:?}");
+    open(&mut r, "plan");
+    call(&mut r, "scale", &format!(r#"{{"items":["{first}"],"base":[0,0],"factor":2}}"#));
+    let now = text(&r).unwrap();
+    assert!(now.0.contains("2000"), "{now:?}");
+    let read = Book::from_json(&r.pad.book().to_json()).unwrap();
+    assert_eq!(read, *r.pad.book());
+    let plain = Book::without_views(&r.pad.book().to_json()).unwrap();
+    assert_eq!(plain.sheets.iter().flat_map(|s| s.items.iter()).filter(|i| i.meta.id.starts_with("line/")).count(), 0);
 }

@@ -371,7 +371,7 @@ impl Host {
 
     fn read(&mut self, text: &[u8]) -> Result<(), String> {
         let text = std::str::from_utf8(text).map_err(|_| "the book is not UTF-8 text".to_owned())?;
-        let book = Book::from_json(text).map_err(|e| e.to_string())?;
+        let book = Book::without_views(text).map_err(|e| e.to_string())?;
         self.anew.extend(self.solids.follow(&book));
         self.positions = book.parts.iter().enumerate().map(|(i, p)| (p.id(), i)).collect();
         for sight in &mut self.views {
