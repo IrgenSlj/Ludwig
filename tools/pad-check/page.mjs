@@ -121,10 +121,13 @@ export const grid = async (tab) => {
 
 /** What was sent is drawn: the page reads its keys, and writes what it keeps, at its next frame. */
 export const drawn = (tab) => on(tab, () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))));
-/** Takes 3D in hand, or the drawing, with the keys that go with it: the view and the keys are two things (V411). */
-export const hands = (tab, mode) => on(tab, (mode) => {
+/** Takes 3D in hand, or the drawing, with the keys that go with it: the view and the keys are two things (V411). The module of the solids has come
+ * by then: beside other browsers on the check's own machine it once took longer than a wait for what 3D shows (2027-01-01). */
+export const hands = (tab, mode) => on(tab, async (mode) => {
   window.pad.send({ do: 'in_view', space: mode === '3d' });
-  return window.pad.send({ do: 'mode', mode });
+  const took = window.pad.send({ do: 'mode', mode });
+  if (mode === '3d') await window.pad.solids.load();
+  return took;
 }, mode);
 /** A click on the key or field of the hint whose middle `find` answers: the pointer rests on it first, for one that passes goes through to
  * the drawing (V440), and goes after it while the hint still moves to its place. */
