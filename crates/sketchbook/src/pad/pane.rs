@@ -112,7 +112,7 @@ impl Pane {
                 self.fit(b);
             }
         }
-        let lit = pad.held_things().elsewhere(&pad.book, &pad.sheet, &self.sheet);
+        let lit = pad.held_things().seen_on(&pad.book, &pad.sheet, &self.sheet);
         if lit != self.lit || fresh && !lit.is_empty() {
             let parts = picked::parts(&pad.book, &self.sheet, &lit, Vec2::ZERO, &mut self.cache);
             self.scene.draft(&self.sheet, &Draft { parts, ..Draft::default() }, &[]);
@@ -139,7 +139,7 @@ impl Pane {
             self.view = pad.home_of(&self.sheet, self.view.at);
         } else {
             let held = [s::ZOOM_SELECTION.id, s::ZOOM_FIT.id].contains(&id);
-            let lit = pad.held_things().elsewhere(&pad.book, &pad.sheet, &self.sheet);
+            let lit = pad.held_things().seen_on(&pad.book, &pad.sheet, &self.sheet);
             let picked = held.then(|| picked::bounds(&pad.book, &self.sheet, &lit, &mut self.cache)).flatten();
             let paper = [s::ZOOM_ALL.id, s::ZOOM_HOME.id].contains(&id);
             let marks = picked.or_else(|| drawn(&pad.book, &self.sheet, &mut self.cache).filter(|_| !paper));
@@ -185,7 +185,7 @@ impl Pad {
             if same {
                 self.release()
             } else {
-                self.put_down()
+                self.leaves_drawing()
             }
             let before = self.along.before.take().filter(|_| pane.sheet == self.sheet);
             if pane.sheet != self.sheet {

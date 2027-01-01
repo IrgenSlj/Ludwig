@@ -151,7 +151,7 @@ impl Pad {
     /// does nothing.
     pub(super) fn erase_solids(&mut self, key: &str) -> Result<(), PadError> {
         let Some(own) = self.catalogue.find_in(self.mode, ON_SOLIDS.delete.id) else { return Ok(()) };
-        let Things { mut items, solids } = self.modelled();
+        let Things { mut items, solids, .. } = self.modelled();
         if solids.is_empty() {
             if key.len() <= 1 {
                 self.start(own);
@@ -481,7 +481,7 @@ impl Pad {
             layer: layer.cloned(),
             own: Own::default(),
         };
-        let Picked { sheet: on, things: Things { mut items, solids } } = goes;
+        let Picked { sheet: on, things: Things { mut items, solids, .. } } = goes;
         let sheet = self.book.sheet(&on);
         items.retain(|id| sheet.and_then(|s| s.item(id)).is_some_and(|i| !matches!(&i.body, Body::View(v) if !v.copy)));
         let left = sheet.and_then(|s| group::free(&self.book, s, &mut items));

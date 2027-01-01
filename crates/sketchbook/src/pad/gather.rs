@@ -87,7 +87,7 @@ impl From<Spot> for Solid {
 
 /// These solids and no line.
 pub(super) fn solid_things(solids: impl IntoIterator<Item = Solid>) -> Things {
-    Things { items: Vec::new(), solids: solids.into_iter().map(Spot::from).collect() }
+    Things { solids: solids.into_iter().map(Spot::from).collect(), ..Things::default() }
 }
 
 impl Pad {
@@ -118,12 +118,17 @@ impl Pad {
         } else if !things.solids.is_empty() {
             let left = things.not_whole(&self.book, &self.sheet);
             let outlines = things.outlines(&self.book, &self.sheet);
-            things = Things { items: things.items, solids: Vec::new() };
-            things.add(Things { items: outlines, solids: Vec::new() });
+            things.solids.clear();
+            things.add(Things { items: outlines, ..Things::default() });
             if left > 0 {
                 let what = if left == 1 { "One solid is".to_owned() } else { format!("{left} solids are") };
                 self.refuse(format!("{what} left out: this works on lines of the drawing in hand"));
             }
+        }
+        if op.away().is_none() && !things.away.is_empty() {
+            let left = std::mem::take(&mut things.away).len();
+            let what = if left == 1 { "One line is".to_owned() } else { format!("{left} lines are") };
+            self.refuse(format!("{what} left out: this works on lines of the drawing in hand"));
         }
         let sheet = self.book.sheet(&self.sheet);
         if let Some(said) = sheet.and_then(|s| group::free(&self.book, s, &mut things.items)) {
@@ -133,14 +138,20 @@ impl Pad {
     }
 
     /// The tool in hand has these now, and nothing else.
-    pub(super) fn hold(&mut self, Things { items, solids }: Things) {
+    pub(super) fn hold(&mut self, Things { items, away, solids }: Things) {
         let mut out = self.tool.hand(items, &mut cx!(self, self.entry));
-        if solids.is_empty() {
-            return self.apply(out);
+        if !(away.is_empty() && solids.is_empty()) {
+            // What it cannot use of the lines is no matter where the rest is what it is for.
+            out.refusal = None;
         }
-        // What it cannot use of the lines is no matter where the solids are what it is for.
-        out.refusal = None;
         self.apply(out);
+        if !away.is_empty() {
+            let out = self.tell(&Act::Away(away));
+            self.apply(out);
+        }
+        if solids.is_empty() {
+            return;
+        }
         self.lit = solids.iter().cloned().map(Solid::from).collect();
         let out = self.tell(&Act::Parts(solids));
         if !out.edits.is_empty() {
@@ -151,7 +162,8 @@ impl Pad {
 
     /// What is picked, or what the command in hand works on.
     pub(super) fn held_things(&self) -> Things {
-        Things { items: self.tool.selection(), solids: self.lit().into_iter().map(Spot::from).collect() }
+        let solids = self.lit().into_iter().map(Spot::from).collect();
+        Things { items: self.tool.selection(), away: self.tool.away().unwrap_or_default(), solids }
     }
 
     /// The same, with the solid in place of each line that shows it.
@@ -170,14 +182,14 @@ impl Pad {
 
     /// Whether there is nothing that a command could work on.
     pub(super) fn holds_none(&self) -> bool {
-        self.tool.selection().is_empty() && !self.holds_solids()
+        self.tool.selection().is_empty() && self.tool.away().is_none_or(|a| a.is_empty()) && !self.holds_solids()
     }
 
     /// The things of the drawing in hand that are picked, and the outlines of the solids that are.
     pub(super) fn drawn_things(&self) -> Vec<ItemId> {
         let picked = self.held_things();
-        let mut all = Things { items: self.laid(), solids: Vec::new() };
-        all.add(Things { items: picked.outlines(&self.book, &self.sheet), solids: Vec::new() });
+        let mut all = Things { items: self.laid(), ..Things::default() };
+        all.add(Things { items: picked.outlines(&self.book, &self.sheet), ..Things::default() });
         all.items
     }
 
@@ -231,8 +243,9 @@ impl Pad {
         let mut all = solid.as_ref().map(|s| self.stair(s)).unwrap_or_default();
         if self.picks() {
             let (more, now) = (self.adds(by), self.held_things());
-            let known =
-                now.items.is_empty() && now.len() == all.len() && solid_things(all.clone()).less(&now).is_empty();
+            let known = now.solids.len() == now.len()
+                && now.len() == all.len()
+                && solid_things(all.clone()).less(&now).is_empty();
             if known && !more {
                 all = solid.into_iter().collect();
             }
@@ -363,7 +376,8 @@ impl Pad {
         if !Self::gathers(self.entry) || self.gathering {
             return;
         }
-        let things = Things { items: self.tool.selection(), solids: self.tool.solids().unwrap_or_default() };
+        let (away, solids) = (self.tool.away().unwrap_or_default(), self.tool.solids().unwrap_or_default());
+        let things = Things { items: self.tool.selection(), away, solids };
         if !things.is_empty() {
             self.things = things;
         }
@@ -386,7 +400,7 @@ impl Pad {
         }
         let one = (part, Some(place));
         let new = !self.held_things().has(&one);
-        self.adds_things(Things { items: Vec::new(), solids: vec![one] }, true);
+        self.adds_things(Things { solids: vec![one], ..Things::default() }, true);
         self.changed.chrome = true;
         new.then(String::new)
     }
@@ -399,7 +413,7 @@ impl Pad {
         let free = |i: &&Item| !self.book.passes(i) && held.iter().all(|id| id.0 != i.meta.id);
         let Some(item) = innermost(sheet.live().filter(free), at) else { return false };
         let items = group::whole(sheet, &[ItemId(item.meta.id.clone())]);
-        self.adds_things(Things { items, solids: Vec::new() }, true);
+        self.adds_things(Things { items, ..Things::default() }, true);
         self.changed.chrome = true;
         true
     }

@@ -5,6 +5,7 @@
 use super::Pad;
 use super::command::PadError;
 use crate::Point2;
+use crate::tool::Act;
 use crate::tool::writer::NOT_LETTERED;
 use ludwig_book::edit::Edit;
 use ludwig_book::gone;
@@ -12,6 +13,7 @@ use ludwig_book::model::{Anchor, Sheet, SheetHead, SheetId};
 use ludwig_book::placed::{eye_under, listed, stands};
 use ludwig_book::title::{self, Title};
 use ludwig_book::view::Viewport;
+use ludwig_ops::modes::Mode;
 use ludwig_plane::letter;
 
 /// A view of the solids that a tool opened as it made it.
@@ -180,6 +182,16 @@ impl Pad {
         Stack { on: self.anchor().clone(), page: self.book.page_of(&self.sheet).map(Sheet::id) }
     }
 
+    /// The tool in hand goes down for another drawing. What is picked is of no drawing alone: it stays so (V437), but in Sketch, where
+    /// each page is a work of its own.
+    pub(super) fn leaves_drawing(&mut self) {
+        if self.picks() && self.mode != Mode::Sketch && self.status.editing.is_none() {
+            self.release();
+        } else {
+            self.put_down();
+        }
+    }
+
     /// Works on `id`. The sheets of another stack than its own leave the screen, and the view goes back to where it was on
     /// this one; the first time, all that is on the sheet is in sight.
     pub(super) fn turn_to(&mut self, id: SheetId) {
@@ -187,14 +199,14 @@ impl Pad {
         if self.book.sheet(&self.sheet).is_some_and(is_plan) {
             self.plan = Some(self.sheet.clone());
         }
-        self.sheet = id;
+        let from = std::mem::replace(&mut self.sheet, id);
         self.places.forget();
         self.changed.chrome = true;
         let now = self.stack();
         if now.is(&was) {
             // Another view of the same plane may show other sheets.
             self.scene.sync(&self.book, &self.sheet, &mut self.cache);
-            return;
+            return self.comes_along(from);
         }
         self.away.retain(|(on, _)| !on.is(&was));
         self.away.push((was, self.view));
@@ -208,6 +220,14 @@ impl Pad {
         }
         self.changed.view = true;
         self.scene.sync(&self.book, &self.sheet, &mut self.cache);
+        self.comes_along(from);
+    }
+
+    /// What is picked, and what was for the last command, is as the drawing in hand has it now.
+    fn comes_along(&mut self, from: SheetId) {
+        self.things = std::mem::take(&mut self.things).on(&self.book, &from, &self.sheet);
+        let out = self.tell(&Act::Turned(from));
+        self.apply(out);
     }
 
     /// The topmost sheet that shows, or the topmost one if none shows. One over a view of the model is turned to only by hand.

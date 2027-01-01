@@ -1,24 +1,55 @@
 //! What is picked: things of the drawing in hand and solids, in one set, whichever view they were picked in (V412).
 
+use ludwig_book::edit::Edit;
 use ludwig_book::extent;
+use ludwig_book::group;
 use ludwig_book::hit::Bounds;
-use ludwig_book::model::{Anchor, Book, ItemId, PartId, SheetId};
+use ludwig_book::model::{Anchor, Book, ItemId, Part, PartId, SheetId};
 use ludwig_book::places::PlaceId;
 use ludwig_book::section;
 
 /// A solid, at one of its places or whole.
 pub type Spot = (PartId, Option<PlaceId>);
 
-/// The items lie on the sheet in hand; the solids are of the project, so they stay from sheet to sheet.
+/// A line of a drawing that is not in hand, with that drawing.
+pub type Away = (SheetId, ItemId);
+
+/// The same lines, those of each drawing together.
+pub fn by_sheet(away: &[Away]) -> Vec<(SheetId, Vec<ItemId>)> {
+    let mut all: Vec<(SheetId, Vec<ItemId>)> = Vec::new();
+    for (sheet, id) in away {
+        match all.iter_mut().find(|(on, _)| on == sheet) {
+            Some((_, ids)) => ids.push(id.clone()),
+            None => all.push((sheet.clone(), vec![id.clone()])),
+        }
+    }
+    all
+}
+
+/// Leaves in `ids` the items of a sheet that may change, and says why the others are out. With none of them free all stay in: the
+/// book refuses the change, and says why.
+pub(crate) fn free(book: &Book, sheet: &SheetId, ids: &mut Vec<ItemId>) -> Option<String> {
+    let mut free = ids.clone();
+    let said = group::free(book, book.sheet(sheet)?, &mut free);
+    if free.is_empty() {
+        return None;
+    }
+    *ids = free;
+    said
+}
+
+/// The items lie on the sheet in hand, and what is picked on other drawings is beside them, so a command of one drawing knows what it
+/// can work on. The solids are of the project.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Things {
     pub items: Vec<ItemId>,
+    pub away: Vec<Away>,
     pub solids: Vec<Spot>,
 }
 
 impl Things {
     pub fn len(&self) -> usize {
-        self.items.len() + self.solids.len()
+        self.items.len() + self.away.len() + self.solids.len()
     }
 
     pub fn is_empty(&self) -> bool {
@@ -33,6 +64,7 @@ impl Things {
     /// Without those that are in `other`.
     pub(crate) fn less(mut self, other: &Self) -> Self {
         self.items.retain(|id| !other.items.contains(id));
+        self.away.retain(|line| !other.away.contains(line));
         self.solids.retain(|spot| !other.has(spot));
         self
     }
@@ -41,6 +73,11 @@ impl Things {
         for id in more.items {
             if !self.items.contains(&id) {
                 self.items.push(id);
+            }
+        }
+        for line in more.away {
+            if !self.away.contains(&line) {
+                self.away.push(line);
             }
         }
         for spot in more.solids {
@@ -56,10 +93,10 @@ impl Things {
     /// what is done to it there is done to them (V412).
     pub(crate) fn of_model(self, book: &Book, sheet: &SheetId) -> Self {
         let Some(on) = book.sheet(sheet) else { return self };
-        let mut all = Self { items: Vec::new(), solids: self.solids };
+        let mut all = Self { items: Vec::new(), ..self };
         for id in self.items {
             match on.item(&id).and_then(|i| section::solid_of(on, i)) {
-                Some((part, place)) => all.add(Self { items: Vec::new(), solids: vec![(part, Some(place))] }),
+                Some((part, place)) => all.add(Self::solid((part, Some(place)))),
                 None => all.items.push(id),
             }
         }
@@ -69,12 +106,15 @@ impl Things {
     /// These in place of what there is, or with `more` beside it; with that, all of them once more are let go.
     pub(crate) fn takes(&mut self, those: Self, more: bool) {
         let held = |own: &Self| {
-            those.items.iter().all(|id| own.items.contains(id)) && those.solids.iter().all(|s| own.solids.contains(s))
+            those.items.iter().all(|id| own.items.contains(id))
+                && those.away.iter().all(|line| own.away.contains(line))
+                && those.solids.iter().all(|s| own.solids.contains(s))
         };
         if !more {
             *self = those;
         } else if held(self) {
             self.items.retain(|id| !those.items.contains(id));
+            self.away.retain(|line| !those.away.contains(line));
             self.solids.retain(|spot| !those.solids.contains(spot));
         } else {
             self.add(those);
@@ -83,12 +123,28 @@ impl Things {
 
     /// Lets go what is not there any more.
     pub(crate) fn prune(&mut self, book: &Book, sheet: &SheetId) {
-        let sheet = book.sheet(sheet);
-        self.items.retain(|id| sheet.and_then(|s| s.item(id)).is_some_and(|i| !i.meta.deleted));
+        let there = |sheet: &SheetId, id: &ItemId| {
+            let on = book.sheet(sheet).filter(|s| !s.head.meta.deleted);
+            on.and_then(|s| s.item(id)).is_some_and(|i| !i.meta.deleted)
+        };
+        self.items.retain(|id| there(sheet, id));
+        self.away.retain(|(sheet, id)| there(sheet, id));
         self.solids.retain(|(part, place)| {
             let part = book.part(part).filter(|p| !p.meta.deleted);
             part.is_some_and(|p| place.is_none_or(|at| p.def.places.find(at).is_some()))
         });
+    }
+
+    /// The edits that delete the lines, on whichever drawing they lie, and what is said of those that stay.
+    pub(crate) fn erased(&self, book: &Book, sheet: &SheetId) -> (Vec<Edit>, Option<String>) {
+        let here = (sheet.clone(), self.items.clone());
+        let (mut edits, mut said) = (Vec::new(), None);
+        for (sheet, mut ids) in std::iter::once(here).chain(by_sheet(&self.away)) {
+            let why = free(book, &sheet, &mut ids);
+            said = said.into_iter().chain(why).reduce(|a, b| format!("{a}, {b}"));
+            edits.extend(ids.into_iter().map(|id| Edit::Delete { sheet: sheet.clone(), id }));
+        }
+        (edits, said)
     }
 
     /// The outlines on this sheet of the solids that are held in all of their places: on the drawing such a solid is its outline.
@@ -123,16 +179,35 @@ impl Things {
         self.solids.len() < had
     }
 
-    /// These as another sheet has them (V437): the solids, those too whose line or outline on `from` is picked, and no line of it.
-    pub(crate) fn elsewhere(self, book: &Book, from: &SheetId, to: &SheetId) -> Self {
+    fn solid(spot: Spot) -> Self {
+        Self { solids: vec![spot], ..Self::default() }
+    }
+
+    /// The same things with the sheet `to` in hand in place of `from`: nothing that is picked is let go (V437).
+    pub(crate) fn on(self, book: &Book, from: &SheetId, to: &SheetId) -> Self {
         if from == to {
             return self;
         }
-        let Self { items, solids } = self.of_model(book, from);
-        let mut all = Self { items: Vec::new(), solids };
-        let based =
-            book.parts.iter().filter(|p| !p.meta.deleted && p.def.of == *from && items.contains(&p.def.outline));
-        based.for_each(|p| all.add(Self { items: Vec::new(), solids: vec![(PartId(p.meta.id.clone()), None)] }));
+        let Self { items, away, solids } = self.of_model(book, from);
+        let mut all = Self { solids, ..Self::default() };
+        for (sheet, id) in items.into_iter().map(|id| (from.clone(), id)).chain(away) {
+            if sheet == *to {
+                all.items.push(id);
+            } else {
+                all.away.push((sheet, id));
+            }
+        }
+        all
+    }
+
+    /// What shows of these on another sheet than `from` (V437): its own lines, and the solids, those too whose outline is picked.
+    pub(crate) fn seen_on(self, book: &Book, from: &SheetId, to: &SheetId) -> Self {
+        let mut all = self.on(book, from, to);
+        let outlined =
+            |p: &&Part| !p.meta.deleted && all.away.iter().any(|(s, id)| p.def.of == *s && p.def.outline == *id);
+        let based: Vec<PartId> = book.parts.iter().filter(outlined).map(Part::id).collect();
+        all.away.clear();
+        based.into_iter().for_each(|part| all.add(Self::solid((part, None))));
         all
     }
 
@@ -150,7 +225,7 @@ impl Things {
             let places = def.places.iter().skip(usize::from(drawn)).filter(|p| only.is_none_or(|at| at == p.id));
             left.extend(places.map(|p| (id.clone(), Some(p.id))));
         }
-        Self { items: Vec::new(), solids: left }
+        Self { solids: left, ..Self::default() }
     }
 
     /// The box of each solid as the sheet sees it, where that is a view of the model.

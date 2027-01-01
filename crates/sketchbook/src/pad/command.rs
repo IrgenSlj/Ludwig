@@ -621,7 +621,7 @@ impl Pad {
         if self.book.sheet(&id).is_none_or(|s| s.head.meta.deleted) {
             return Err(PadError::NoSheet(id.0));
         }
-        self.put_down();
+        self.leaves_drawing();
         self.drops_the_sketch(Some(&id));
         self.turn_to(id);
         // Over the model one only sketches: a tool of 2D would find no drawing there.
@@ -816,6 +816,7 @@ impl Pad {
             self.put_down();
         }
         let (stamp, drawing, before) = (self.stamp(), self.on_a_drawing(), self.revision);
+        let from = self.sheet.clone();
         let done = if back {
             edit::undo(&mut self.book, &mut self.history, stamp)
         } else {
@@ -828,7 +829,8 @@ impl Pad {
             self.scene.sync(&self.book, &self.sheet, &mut self.cache);
             self.stay(drawing);
         }
-        if let Some(mut things) = picked {
+        if let Some(things) = picked {
+            let mut things = things.on(&self.book, &from, &self.sheet);
             things.prune(&self.book, &self.sheet);
             if !things.is_empty() {
                 self.hold(things);

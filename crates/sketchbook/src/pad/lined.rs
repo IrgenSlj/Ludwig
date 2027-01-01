@@ -186,33 +186,31 @@ impl Pad {
         }
     }
 
-    /// The things picked in 3D on this sheet, which comes in hand with them. With `more`, or for a command that asks for its things,
-    /// beside what is picked, and once more lets them go.
+    /// The lines picked in 3D on this sheet, which comes in hand with them. With `more`, or for a command that asks for its things,
+    /// they are put beside what is picked, wherever that lies, and once more they are let go.
     fn pick_things(&mut self, sheet: &SheetId, items: Vec<ItemId>, by: By) {
         self.pointed(by);
         self.changed.chrome = true;
         let more = self.adds(by);
-        if self.comes_in_hand(sheet, more) {
-            self.takes_things(Things { items, solids: Vec::new() }, more);
+        self.comes_in_hand(sheet, more);
+        let things = self.lines_on(sheet, items);
+        self.takes_things(things, more);
+    }
+
+    /// Has the sheet in hand, for lines that are picked on it. Beside others that are picked it need not be.
+    fn comes_in_hand(&mut self, sheet: &SheetId, more: bool) {
+        if *sheet != self.sheet && (!more || self.held_things().is_empty()) {
+            self.turn_to(sheet.clone());
         }
     }
 
-    /// Has the sheet in hand, for lines that are picked on it; beside lines of another one it says why not.
-    fn comes_in_hand(&mut self, sheet: &SheetId, more: bool) -> bool {
-        if *sheet == self.sheet {
-            return true;
-        }
-        if more && !self.tool.selection().is_empty() {
-            let name = self.book.sheet(&self.sheet).map(|s| s.head.name.clone()).unwrap_or_default();
-            self.refuse(format!("That line lies on another drawing: what is picked is on {name}"));
-            return false;
-        }
-        self.turn_to(sheet.clone());
-        true
+    /// These lines of a sheet, as the one in hand has them.
+    fn lines_on(&self, sheet: &SheetId, items: Vec<ItemId>) -> Things {
+        Things { items, ..Things::default() }.on(&self.book, sheet, &self.sheet)
     }
 
-    /// What a window over a 3D view takes: the solids that the page found in it, and the lines. Of lines on several drawings those of
-    /// the one in hand are taken, or else of the one that has most.
+    /// What a window over a 3D view takes: the solids that the page found in it, and the lines of every drawing. Where none of them
+    /// is on the one in hand, the one that has most comes in hand.
     pub(super) fn pick_window(&mut self, solids: Vec<Solid>, by: By, framed: &Framed) {
         self.lines.under = None;
         if !self.windows() {
@@ -229,18 +227,16 @@ impl Pad {
                 }
             }
         }
-        let (more, left) = (self.adds(by), sheets.len().saturating_sub(1));
+        let more = self.adds(by);
+        if let Some((most, _)) = sheets.iter().max_by_key(|(on, items)| (*on == self.sheet, items.len())) {
+            self.comes_in_hand(most, more);
+        }
         let mut things = solid_things(solids);
-        let most = sheets.into_iter().max_by_key(|(on, items)| (*on == self.sheet, items.len()));
-        if let Some((sheet, items)) = most
-            && self.comes_in_hand(&sheet, more)
-        {
-            things.items = self.book.sheet(&sheet).map(|on| group::whole(on, &items)).unwrap_or_default();
+        for (sheet, items) in sheets {
+            let whole = self.book.sheet(&sheet).map(|on| group::whole(on, &items)).unwrap_or_default();
+            things.add(self.lines_on(&sheet, whole));
         }
         self.adds_things(things, more);
-        if left > 0 {
-            self.refuse("Lines on other drawings lie there too: they are not picked".into());
-        }
     }
 
     /// What a tool shows in the model: what it says itself, and where that is no line, its draft, as high as what is drawn lies.
@@ -293,10 +289,13 @@ impl Pad {
         if let Some(space) = &self.space {
             return Some((**space).clone());
         }
-        let ids = self.tool.selection();
-        let sheet = self.book.sheet(&self.sheet).filter(|_| !ids.is_empty())?;
-        let items = sheet.live().filter(|i| ids.iter().any(|id| id.0 == i.meta.id));
-        let edges: Vec<_> = items.flat_map(|item| figures::edges(&self.book, sheet, item)).collect();
+        let here = self.tool.selection().into_iter().map(|id| (self.sheet.clone(), id));
+        let mut edges = Vec::new();
+        for (sheet, id) in here.chain(self.tool.away().unwrap_or_default()) {
+            let Some(on) = self.book.sheet(&sheet) else { continue };
+            let item = on.item(&id).filter(|i| !i.meta.deleted);
+            edges.extend(item.into_iter().flat_map(|item| figures::edges(&self.book, on, item)));
+        }
         (!edges.is_empty()).then(|| InSpace { edges, ..InSpace::default() })
     }
 }

@@ -20,8 +20,8 @@
 
 use super::talk::{Talk, Where};
 use super::{
-    Act, Cx, Dimensioner, Draft, Event, Outcome, Point, Spot, Status, Things, Tool, matcher, picked, region, under,
-    within,
+    Act, Away, Cx, Dimensioner, Draft, Event, Outcome, Point, Spot, Status, Things, Tool, matcher, picked, region,
+    under, within,
 };
 use crate::taps::{NEAR_PX, Pointer};
 use crate::{Dir2, Point2, Vec2};
@@ -32,7 +32,7 @@ use ludwig_book::group;
 use ludwig_book::hit::{self, Take, Window};
 use ludwig_book::layer::Ink;
 use ludwig_book::made;
-use ludwig_book::model::{Book, Item, ItemId, Place};
+use ludwig_book::model::{Book, Item, ItemId, Place, SheetId};
 use ludwig_book::paint::{self, CASING, Geom, Part, SELECT};
 use ludwig_book::pen::Pen;
 use ludwig_book::scale::length;
@@ -233,6 +233,19 @@ impl Select {
         }
     }
 
+    /// Another drawing came in hand in place of `from`: what is picked stays so, and what belongs to that one alone is let go.
+    fn turned(&mut self, from: &SheetId, cx: &mut Cx) -> Outcome {
+        if self.picked.is_empty() && self.grid.is_none() {
+            return Outcome::default();
+        }
+        for things in std::iter::once(&mut self.picked).chain(&mut self.before) {
+            *things = std::mem::take(things).on(cx.book, from, cx.sheet);
+        }
+        (self.grid, self.stack, self.grip, self.light) = (None, None, None, None);
+        self.prune(cx);
+        self.show(cx)
+    }
+
     /// Those of the selected that a change is for: all of them, or those that alone stay lit.
     fn lit(&self) -> &[ItemId] {
         let light = self.light.as_ref().filter(|(of, _)| *of == self.picked.items);
@@ -258,7 +271,7 @@ impl Select {
     /// The number of the one dimension selected, where `p` is on it; a locked one is refused.
     fn opens(&mut self, p: Point2, cx: &mut Cx) -> Option<Outcome> {
         let [id] = &self.picked.items[..] else { return None };
-        if !self.picked.solids.is_empty() {
+        if self.picked.len() > 1 {
             return None;
         }
         let opened = self.number.open_number(id, p, cx)?;
@@ -295,8 +308,8 @@ impl Select {
 
     /// What a drag on this drawing carries: the things that are selected, and the outlines of the solids that go whole.
     fn carried(&self, cx: &Cx) -> Vec<ItemId> {
-        let mut all = Things { solids: Vec::new(), ..self.picked.clone() };
-        all.add(Things { items: self.picked.outlines(cx.book, cx.sheet), solids: Vec::new() });
+        let mut all = Things { items: self.picked.items.clone(), ..Things::default() };
+        all.add(Things { items: self.picked.outlines(cx.book, cx.sheet), ..Things::default() });
         all.items
     }
 
@@ -315,7 +328,8 @@ impl Select {
             draft.hidden = lit.iter().filter(|id| sheet.item(id).is_some_and(|i| !i.meta.deleted)).cloned().collect();
         }
         let solids = if moving { Vec::new() } else { self.picked.solids.clone() };
-        draft.parts = picked::parts(cx.book, cx.sheet, &Things { items: lit, solids }, d, cx.cache);
+        draft.parts =
+            picked::parts(cx.book, cx.sheet, &Things { items: lit, solids, ..Things::default() }, d, cx.cache);
         if let Some(of) = &self.grid {
             // On a light casing, which carries it on a dark sheet.
             let segs = shown::lines(cx.book, sheet, &of.grid, &of.lines);
@@ -378,7 +392,7 @@ impl Select {
         if shift && self.picked.lets_go_by(&ids, cx.book, cx.sheet) {
             return;
         }
-        self.picked.takes(Things { items: ids, solids: Vec::new() }, shift);
+        self.picked.takes(Things { items: ids, ..Things::default() }, shift);
     }
 
     /// Whether the last tap was on things too, and not on the grid alone.
@@ -390,7 +404,7 @@ impl Select {
     fn pick<'a>(&mut self, items: impl IntoIterator<Item = &'a Item>, add: bool, cx: &Cx) {
         let ids: Vec<ItemId> = items.into_iter().map(|i| ItemId(i.meta.id.clone())).collect();
         let ids = cx.active().map(|s| group::whole(s, &ids)).unwrap_or_default();
-        let picks = Things { items: ids, solids: Vec::new() };
+        let picks = Things { items: ids, ..Things::default() };
         if add {
             self.picked.add(picks);
         } else {
@@ -426,16 +440,18 @@ impl Select {
         }
         if copy {
             edits.extend(made::copies(sheet, &copies));
-            self.picked = Things { items: copies.into_iter().map(|(_, id)| id).collect(), solids: Vec::new() };
+            self.picked = Things { items: copies.into_iter().map(|(_, id)| id).collect(), ..Things::default() };
         } else {
             edits.extend(cx.along(&own, d).1);
         }
-        let stay = match self.picked.not_whole(cx.book, cx.sheet) {
+        let stay = |n: usize, what: &str| match n {
             0 => None,
-            1 => Some("one solid stays: Move takes it along".to_owned()),
-            n => Some(format!("{n} solids stay: Move takes them along")),
+            1 => Some(format!("one {what} stays: Move takes it along")),
+            n => Some(format!("{n} {what}s stay: Move takes them along")),
         };
-        let said = said.into_iter().chain(stay).reduce(|a, b| format!("{a}, {b}"));
+        let solids = stay(self.picked.not_whole(cx.book, cx.sheet), "solid");
+        let lines = stay(self.picked.away.len(), "line of another drawing");
+        let said = said.into_iter().chain(solids).chain(lines).reduce(|a, b| format!("{a}, {b}"));
         Outcome { edits, said, ..Outcome::default() }
     }
 
@@ -636,6 +652,9 @@ impl Tool for Select {
     }
 
     fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
+        if let Act::Turned(from) = act {
+            return self.turned(from, cx);
+        }
         self.prune(cx);
         match act {
             Act::Text { .. } => self.number.act(act, cx),
@@ -667,11 +686,18 @@ impl Tool for Select {
                 self.show(cx)
             }
             Act::Parts(solids) => {
-                self.picked.add(Things { items: Vec::new(), solids: solids.clone() });
+                self.picked.add(Things { solids: solids.clone(), ..Things::default() });
                 self.prune(cx);
                 self.show(cx)
             }
-            Act::Part(..) | Act::Grid(..) | Act::Arrow(_) | Act::Dress(_) | Act::Like(_) => Outcome::default(),
+            Act::Away(away) => {
+                self.picked.add(Things { away: away.clone(), ..Things::default() });
+                self.prune(cx);
+                self.show(cx)
+            }
+            Act::Turned(_) | Act::Part(..) | Act::Grid(..) | Act::Arrow(_) | Act::Dress(_) | Act::Like(_) => {
+                Outcome::default()
+            }
             Act::Delete if self.gathers => Outcome::default(),
             Act::Cycle
                 if !self.things_there()
@@ -705,10 +731,10 @@ impl Tool for Select {
                 gone
             }
             Act::Delete => {
-                let mut free = std::mem::take(&mut self.picked.items);
-                let said = cx.free(&mut free);
+                let solids = self.picked.solids.clone();
+                let gone = std::mem::replace(&mut self.picked, Things { solids, ..Things::default() });
                 self.stack = None;
-                let edits = free.into_iter().map(|id| Edit::Delete { sheet: cx.sheet.clone(), id }).collect();
+                let (edits, said) = gone.erased(cx.book, cx.sheet);
                 Outcome { said, ..Outcome::commit(edits) }
             }
             Act::Restyle(change) => self.restyle(cx, &|p| change.apply(p)),
@@ -730,7 +756,8 @@ impl Tool for Select {
 
     fn status(&self) -> Status {
         let choice = self.stack.as_ref().filter(|s| s.choices.len() > 1).map(|s| [s.pick, s.choices.len()]);
-        let mut status = Status { selected: self.picked.items.len(), choice, ..Status::default() };
+        let mut status =
+            Status { selected: self.picked.items.len() + self.picked.away.len(), choice, ..Status::default() };
         if let Some(of) = &self.grid {
             (status.grid, status.grid_lines) = (Some(of.grid.clone()), of.lines.clone());
         }
@@ -743,7 +770,8 @@ impl Tool for Select {
         if self.number.busy() {
             return self.number.talk(at);
         }
-        let talk = match (self.picked.items.len(), self.picked.solids.len()) {
+        let lines = self.picked.items.len() + self.picked.away.len();
+        let talk = match (lines, self.picked.solids.len()) {
             (0, 0) if self.gathers => Talk::new("Pick what to work on, or drag a window round it · Esc cancels"),
             (n, m) if self.gathers => Talk::picked(n + m, n == 0),
             (0, _) if let Some(of) = &self.grid => of.talk(at.book),
@@ -771,12 +799,16 @@ impl Tool for Select {
         Some(self.picked.solids.clone())
     }
 
+    fn away(&self) -> Option<Vec<Away>> {
+        Some(self.picked.away.clone())
+    }
+
     fn held(&self) -> Option<&ItemId> {
         self.picked.items.first().filter(|_| !self.gathers)
     }
 
     fn hand(&mut self, items: Vec<ItemId>, cx: &mut Cx) -> Outcome {
-        self.picked = Things { items, solids: Vec::new() };
+        self.picked = Things { items, ..Things::default() };
         (self.grid, self.stack, self.drags, self.likens) = (None, None, None, false);
         self.number = Dimensioner::new();
         self.prune(cx);

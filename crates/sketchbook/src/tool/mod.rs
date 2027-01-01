@@ -46,7 +46,7 @@ pub use region::{Region, sliver};
 pub use select::Select;
 pub use space::{Edge, InSpace};
 pub use sweeper::{Sweep, Sweeper};
-pub use things::{Spot, Things};
+pub use things::{Away, Spot, Things, by_sheet};
 pub use writer::{Writer, Writes};
 
 use crate::gesture::Point;
@@ -152,6 +152,10 @@ pub enum Act {
     Part(PartId, Option<PlaceId>),
     /// The parts that were picked before the command: they come beside the items it was handed.
     Parts(Vec<Spot>),
+    /// The same of lines that lie on other drawings than the one in hand.
+    Away(Vec<Away>),
+    /// Another drawing is in hand now, in place of this one.
+    Turned(SheetId),
     /// Things picked where they are seen in the model: in place of what is selected, or beside it, and once more they are let go.
     Things(Things, bool),
     /// The grid that was chosen before the command, and the keys of its lines where only some of them were.
@@ -187,7 +191,7 @@ pub struct Editing {
 /// What the chrome shows of the active tool's state.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Status {
-    /// Items selected.
+    /// Lines selected, on whichever drawing they lie.
     pub selected: usize,
     /// Which of several overlapping candidates is shown, and how many there are (Tab steps through them).
     pub choice: Option<[usize; 2]>,
@@ -403,13 +407,25 @@ impl Cx<'_> {
     /// Leaves in `ids` the items that may change, and says why the others are out. With none of them free all stay in: the book
     /// refuses the change, and says why.
     pub fn free(&self, ids: &mut Vec<ItemId>) -> Option<String> {
-        let mut free = ids.clone();
-        let said = group::free(self.book, self.active()?, &mut free);
-        if free.is_empty() {
-            return None;
-        }
-        *ids = free;
-        said
+        things::free(self.book, self.sheet, ids)
+    }
+
+    /// What `does` makes with another sheet in hand, for what is picked there.
+    pub fn on<T>(&mut self, sheet: &SheetId, does: impl FnOnce(&mut Cx) -> T) -> T {
+        let mut there = Cx {
+            cache: &mut *self.cache,
+            sheet,
+            layer: self.layer.clone(),
+            ids: &mut *self.ids,
+            held: None,
+            notes: std::mem::take(&mut self.notes),
+            aim: Aim::default(),
+            engine: self.engine.as_deref_mut(),
+            ..*self
+        };
+        let made = does(&mut there);
+        self.notes = there.notes;
+        made
     }
 
     /// What goes along when `items` move by `by`, but for those that may not change: more items of the sheet, and the edits for
@@ -657,6 +673,11 @@ pub trait Tool {
 
     /// The solids in hand, each whole or one of its places; none where it takes no solids.
     fn solids(&self) -> Option<Vec<Spot>> {
+        None
+    }
+
+    /// The lines in hand that lie on other drawings; none where it works on one drawing alone.
+    fn away(&self) -> Option<Vec<Away>> {
         None
     }
 
