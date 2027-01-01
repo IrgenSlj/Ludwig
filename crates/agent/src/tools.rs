@@ -419,7 +419,7 @@ impl Table {
     }
 
     fn propose(&mut self, doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
-        let a = Args::of(args, &["revision", "sheet", "row", "args", "checks", "layer", "look", "then"])?;
+        let a = Args::of(args, &["revision", "sheet", "row", "args", "checks", "layer", "look", "then", "plan"])?;
         let (revision, sheet, row, call_args) = self.row_call(&a)?;
         let checks = match a.0.get("checks") {
             None => Vec::new(),
@@ -438,6 +438,9 @@ impl Table {
             json!({"id": row, "args": call_args, "checks": checks, "layer": a.text("layer")?, "look": a.look("")?});
         if !then.is_empty() {
             request["then"] = then.into();
+        }
+        if let Some(step) = a.0.get("plan") {
+            request["plan"] = step.clone();
         }
         self.proposed = None;
         let p = doc.propose(&scope, &request).map_err(makes_one).map_err(|e| self.with_tool(e))?;
@@ -631,9 +634,15 @@ fn settings(doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
 }
 
 fn talk(doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
-    let a = Args::of(args, &["say", "wait"])?;
-    let wait = a.flag("wait")?;
-    Ok(if doc.talk(a.text("say")?, wait)? { json!({"again": STILL}) } else { json!({}) })
+    let a = Args::of(args, &["say", "steps", "wait"])?;
+    let steps = a.0.get("steps").map_or(Some(Vec::new()), |v| {
+        let named = |s: &Value| s.as_str().filter(|s| !s.trim().is_empty()).map(str::to_owned);
+        let read = v.as_array()?.iter().map(named).collect::<Option<Vec<_>>>()?;
+        (1..=8).contains(&read.len()).then_some(read)
+    });
+    let steps = steps.ok_or_else(|| bad("`steps`: 1 to 8 names, each of a thing you will draw"))?;
+    let wait = a.flag("wait")? || !steps.is_empty();
+    Ok(if doc.talk(a.text("say")?, &steps, wait)? { json!({"again": STILL}) } else { json!({}) })
 }
 
 fn views(doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {

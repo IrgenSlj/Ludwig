@@ -56,8 +56,9 @@ pub(crate) struct Pace {
     together: bool,
 }
 
-const TOGETHER: &str = "(Chosen in the AI window) Together: I follow and help. Say first, with `talk`, the 3 to 8 steps you will take. Then draw \
-one named thing at a time, each as soon as it is ready, and read what I changed before the next";
+const TOGETHER: &str = "(Chosen in the AI window) Together: I follow and help. Say first, with `talk`, the 1 to 8 `steps` you will take: I start \
+them, or change them first, and before that nothing is drawn. Then draw one named thing at a time, each as soon as it is ready, with \
+`plan`, the number of its step, and read what I changed before the next";
 const FAST: &str = "(Chosen in the AI window) Fast: finish as soon as you can, in steps as large as you like";
 
 impl Pace {

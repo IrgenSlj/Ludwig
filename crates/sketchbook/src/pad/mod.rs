@@ -78,6 +78,7 @@ mod own_keys;
 mod pane;
 mod paper;
 mod places;
+mod plan;
 mod play;
 mod prefs;
 mod prints;
@@ -118,6 +119,7 @@ pub use own_keys::OwnKeys;
 pub use pane::Pane;
 pub(crate) use paper::setup_call;
 pub use paper::{CUSTOM, ENDLESS, Restyle, new_page, new_sketch};
+pub use plan::{Does, Plan, PlanStep};
 pub use play::{Play, Played};
 pub use prefs::{Blank, Prefs};
 pub use prints::{PrintsView, Touched};
@@ -368,6 +370,8 @@ pub struct Pad {
     /// What a program beside the hand proposed last, and how the person answered.
     said: Vec<Said>,
     exchange: exchange::Exchange,
+    /// What the program said it will do, as the person has it.
+    planned: Option<Plan>,
     along: agent::Along,
     ai: AiKept,
     /// What the host of the program asks for, where the person has chosen no key.
@@ -484,6 +488,7 @@ impl Pad {
             only: None,
             said: Vec::new(),
             exchange: exchange::Exchange::default(),
+            planned: None,
             along: agent::Along::default(),
             ai: AiKept::default(),
             host_asks: Ask::Each,

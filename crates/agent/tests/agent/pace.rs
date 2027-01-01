@@ -4,7 +4,7 @@
 use crate::pad::{Open, line, pad};
 use ludwig_agent::page::{Page, PageDocument};
 use ludwig_agent::port::{Document, Query, Refusal, Scope};
-use ludwig_sketchbook::pad::{Command, Pace};
+use ludwig_sketchbook::pad::{Command, Does, Pace};
 use serde_json::{Value, json};
 
 fn told(doc: &mut PageDocument<Open>) -> String {
@@ -55,15 +55,23 @@ impl Page for Link {
     }
 }
 
-/// A connected agent that has looked at the drawing, in this pace.
+/// A connected agent that has looked at the drawing, in this pace; together, its plan is started.
 fn linked(pace: Pace) -> (PageDocument<Link>, Scope) {
     let mut page = Open(pad());
     page.0
         .command(Command::Ai { open: None, tab: None, model: None, ask: None, pace: Some(pace), follow: None })
         .unwrap();
     let mut doc = PageDocument::new(Link { page, held: 0, asked: vec![] }, pad());
+    if pace == Pace::Together {
+        doc.talk(None, &["Lines".into(), "Arcs".into()], false).unwrap();
+        start(&mut doc);
+    }
     let scope = doc.inspect(Query::Items { offset: 0 }).unwrap().scope;
     (doc, scope)
+}
+
+fn start(doc: &mut PageDocument<Link>) {
+    doc.page_mut().page.0.command(Command::Plan { step: None, to: None, does: None, start: true }).unwrap();
 }
 
 fn asked(doc: &mut PageDocument<Link>) -> String {
@@ -74,11 +82,12 @@ fn asked(doc: &mut PageDocument<Link>) -> String {
 #[test]
 fn a_step_waits_for_the_hand_and_is_seen_before_it_is_drawn() {
     for (pace, want) in [
-        (Pace::Fast, "read propose commit read"),
-        (Pace::Together, "read hand rest hand rest hand propose rest rest commit read"),
+        (Pace::Fast, "propose commit read"),
+        (Pace::Together, "hand rest hand rest hand propose rest rest commit read"),
     ] {
         let (mut doc, scope) = linked(pace);
         doc.page_mut().held = 2;
+        asked(&mut doc);
         let made = doc.propose(&scope, &line(10.0, 10.0)).unwrap();
         assert_eq!(doc.commit(&scope, &made.id).unwrap(), scope.revision + 1);
         assert_eq!(asked(&mut doc), want);
@@ -105,4 +114,38 @@ fn a_hand_that_stays_busy_and_a_step_too_large_to_follow_are_told() {
     doc.propose(&scope, &with(4)).unwrap();
     let (mut doc, scope) = linked(Pace::Fast);
     doc.propose(&scope, &with(5)).unwrap();
+}
+
+/// Together nothing is drawn before the person started the plan, and then only what it has the agent do (V525).
+#[test]
+fn a_step_is_drawn_once_its_plan_is_started() {
+    let mut page = Open(pad());
+    let ai = |pace| Command::Ai { open: None, tab: None, model: None, ask: None, pace: Some(pace), follow: None };
+    page.0.command(ai(Pace::Together)).unwrap();
+    let mut doc = PageDocument::new(Link { page, held: 0, asked: vec![] }, pad());
+    let scope = doc.inspect(Query::Items { offset: 0 }).unwrap().scope;
+    doc.called_by("Helper");
+    let step = |n: Value| {
+        let mut step = line(10.0, 10.0);
+        step["plan"] = n;
+        step
+    };
+    let why = doc.propose(&scope, &step(1.into())).unwrap_err();
+    assert!(why.code == "no_plan" && why.message.contains("`steps` with `talk`"), "{why:?}");
+    assert!(doc.talk(None, &["Lines".into(), "Arcs".into()], true).unwrap(), "nothing yet");
+    let why = doc.propose(&scope, &step(1.into())).unwrap_err();
+    assert!(why.code == "no_plan" && why.message.contains("not started"), "{why:?}");
+    doc.page_mut()
+        .page
+        .0
+        .command(Command::Plan { step: Some(1), to: None, does: Some(Does::Person), start: true })
+        .unwrap();
+    assert!(!doc.talk(None, &[], true).unwrap());
+    let heard = doc.person_says();
+    assert!(heard.iter().any(|s| s.contains("2. Arcs (I do this)")), "{heard:?}");
+    let why = doc.propose(&scope, &step(2.into())).unwrap_err();
+    assert!(why.code == "not_yours" && why.message.contains("Nothing is drawn"), "{why:?}");
+    assert_eq!(doc.propose(&scope, &step(3.into())).unwrap_err().code, "bad_request");
+    doc.propose(&scope, &step(1.into())).unwrap();
+    doc.propose(&scope, &line(10.0, 10.0)).unwrap();
 }

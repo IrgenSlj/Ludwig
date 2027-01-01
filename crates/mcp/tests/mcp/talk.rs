@@ -44,7 +44,7 @@ impl Document for Window {
     fn person_says(&mut self) -> Vec<String> {
         std::mem::take(&mut self.words)
     }
-    fn talk(&mut self, say: Option<&str>, _: bool) -> Result<bool, Refusal> {
+    fn talk(&mut self, say: Option<&str>, _: &[String], _: bool) -> Result<bool, Refusal> {
         self.said.extend(say.map(str::to_owned));
         Ok(false)
     }

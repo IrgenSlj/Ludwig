@@ -195,8 +195,8 @@ impl<P: Page> PageDocument<P> {
         Ok(())
     }
 
-    /// Together with the person a step is small enough to follow, and comes when their hand is free.
-    fn hand_free(&mut self, request: &Value) -> Result<(), Refusal> {
+    /// Together with the person a step is small enough to follow, is of the plan they started, and comes when their hand is free.
+    fn hand_free(&mut self, request: &Value, step: &Value) -> Result<(), Refusal> {
         let things = 1 + request["then"].as_array().map_or(0, Vec::len);
         if things > MOST {
             let why = format!(
@@ -205,16 +205,37 @@ impl<P: Page> PageDocument<P> {
             );
             return Err(refuse("bad_request", why));
         }
+        let question = json!({"ask": "hand", "step": step});
         let mut asked = 1;
-        while self.ask(&json!({"ask": "hand"}))?["waiting"] == true {
+        let free = loop {
+            let now = self.ask(&question)?;
+            if now["waiting"] != true {
+                break now;
+            }
             if !self.page.rest(asked) {
                 let why = "the person is in the middle of drawing something themselves, so nothing is drawn yet: make the same call again to go \
                            on waiting";
                 return Err(refuse("not_answered", why));
             }
             asked += 1;
-        }
-        Ok(())
+        };
+        let (code, why) = match free["plan"].as_str() {
+            None => return Ok(()),
+            Some("none") => (
+                "no_plan",
+                "the person wants to hear first what you will do: send 1 to 8 `steps` with `talk`, and wait for Start",
+            ),
+            Some("waits") => (
+                "no_plan",
+                "the person has not started your plan: call `talk` with wait until they do, or say what to change",
+            ),
+            Some("person") => {
+                ("not_yours", "the person does this step of the plan themselves: go on with the next one")
+            }
+            Some("nobody") => ("not_yours", "the person left this step out of the plan: go on with the next one"),
+            Some(_) => ("bad_request", "`plan`: the plan that was started has no step of this number"),
+        };
+        Err(refuse(code, format!("{why}. Nothing is drawn")))
     }
 
     /// The same step for the book as it is now, and its answer, where the person changed only what it has nothing to do with. Else
@@ -300,12 +321,13 @@ impl<P: Page> Document for PageDocument<P> {
     fn propose(&mut self, scope: &Scope, request: &Value) -> Result<Proposed, Refusal> {
         let at = self.at(scope)?;
         let mut request = request.clone();
+        let step = request.as_object_mut().and_then(|r| r.remove("plan")).unwrap_or_default();
         self.read_file(&mut request)?;
         for step in request.get_mut("then").and_then(Value::as_array_mut).into_iter().flatten() {
             self.read_file(step)?;
         }
         if self.pace.together() {
-            self.hand_free(&request)?;
+            self.hand_free(&request, &step)?;
         }
         let (scope, mut answer) = match self.ask(&json!({"ask": "propose", "at": at, "request": request})) {
             Err(why) if why.code == "stale" => self.beside(scope, &request, why)?,
@@ -370,9 +392,9 @@ impl<P: Page> Document for PageDocument<P> {
         words
     }
 
-    fn talk(&mut self, say: Option<&str>, wait: bool) -> Result<bool, Refusal> {
+    fn talk(&mut self, say: Option<&str>, steps: &[String], wait: bool) -> Result<bool, Refusal> {
         let mut waits = wait && self.words.is_empty();
-        let mut now = self.ask(&json!({"ask": "talk", "say": say, "waits": waits}))?;
+        let mut now = self.ask(&json!({"ask": "talk", "say": say, "steps": steps, "waits": waits}))?;
         let mut asked = 1;
         while now["waiting"] == true {
             // The last question says that it waits no more.

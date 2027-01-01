@@ -22,7 +22,7 @@ The same tests run on both.
 | `draw` | `propose` and `commit` in one, with the same rules. It answers with what was made, changed (`was`, and now) and removed, and with the revision and sheet for the next call |
 | `views` | Beside a window only: what its one to four views show, soft moves, `orbit`, and a clean `picture` of a view of 3D or of a sheet |
 | `settings` | Beside a window only: the person's settings from the one table ([why](decisions/settings.md)), read, set or put back; never what is the person's alone |
-| `talk` | Beside a window only: says something to the person there, and with `wait` hears for up to 40 s what they write next |
+| `talk` | Beside a window only: says something to the person there, and with `wait` hears for up to 40 s what they write next. `steps` is a plan of 1 to 8 named things, which the person starts |
 
 - **One call is one step and one undo.** `then` adds rows to it, all or none, each with its own `layer`, `look` and `sheet`; `step:0.1` names the second
   thing that the first row made. A row with nothing to change is passed over, and `notes` say so. The same call sent again never draws twice.
@@ -37,7 +37,7 @@ The same tests run on both.
   `person_on`, the sheet open there. What they write to the agent in the AI window comes as `person_says` with the answer to its next call, whichever that is, once and
   in order ([why](decisions/agent.md#what-the-person-types-in-the-window-reaches-the-connected-agent-39-v457-v474-2027-01-01)). `holds_for_this_project` gives up to 20 lines that the person wrote for every agent.
 - **Together or Fast** is the person's choice in the AI window. The agent hears it as a line of `person_says`, and again when it changes.
-  Together, a step has five parts at most, waits for the person's free hand, and is seen for a second before it is drawn ([why](decisions/agent.md#together-and-fast-28-v510-2027-01-01)).
+  Together, nothing is drawn before the person started the agent's plan, and a step names with `plan` which one of it that is. A step has five parts at most, waits for the person's free hand, and is seen for a second before it is drawn ([why](decisions/agent.md#together-and-fast-28-v510-2027-01-01)).
 - **Another sheet:** `inspect` with a `sheet` works there from then on. Beside a person the window stays as they have it and says where the agent is; a press on that
   goes along, until their own hand is on the drawing ([why](decisions/agent.md#an-agent-that-draws-leaves-the-persons-views-as-they-are-314-v463-2027-01-01)).
 - **Views** change nothing in the drawing. They wait only while the person is in the middle of a command, and a touch or Escape stops a move. `about` names a solid, a name

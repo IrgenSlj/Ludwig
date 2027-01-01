@@ -1,7 +1,7 @@
 // The AI window (docs/AGENT.md "The hosts"; design system, `AiWindow`): its key stands over the command line's, and
 // it stays there until that is pressed. Beside its name it says what answers. With No AI nothing is loaded, asked or sent; MCP is a
 // program that is connected; Local model has the talk (chat.js). Three choices say which steps wait for the person. What either
-// proposes stands here and on the drawing, in the same colour, with Yes, No and a word back. The pad keeps the list and decides
+// proposes stands here and on the drawing, in the same colour, with Yes, No and a word back; over it the plan of one that works together with the person (plan.js). The pad keeps the list and decides
 // what a yes does; this file only shows it. Each part has its place for good, so that what is typed keeps the caret.
 
 import { Chat } from './chat.js';
@@ -10,6 +10,7 @@ import { PanelFrame } from './panelframe.js';
 import { icon, keyIcon } from './icons.js';
 import { GoesOn } from './goeson.js';
 import { key } from './keys.js';
+import { PlanView } from './plan.js';
 import { oneOf } from './popup.js';
 import { Rules } from './rules.js';
 import { Talks } from './talks.js';
@@ -83,9 +84,10 @@ export class Agent {
     const { view } = this;
     this.works = h('p', { class: 'waits', hidden: '' }, 'Working …');
     this.goesOn = new GoesOn();
+    this.plan = new PlanView(send);
     this.box = h('div', { class: 'proposal', role: 'group', 'aria-label': 'Proposal', hidden: '' });
     this.talk = h('div', { class: 'talk' });
-    this.talk.append(view.earlier, view.log, this.works, this.goesOn.el, this.box);
+    this.talk.append(view.earlier, view.log, this.works, this.goesOn.el, this.plan.el, this.box);
     this.ends = true; // the person is at its end
     this.talk.addEventListener('scroll', () => (this.ends = talkEnds(this.talk)));
     this.frame.rows.append(this.permits, this.note, this.who, view.tabs, this.rules.el, this.talk, view.list);
@@ -195,8 +197,10 @@ export class Agent {
       this.tab = tab;
       this.chosen?.(tab);
     }
-    this.key.classList.toggle('waits', ai.waits);
-    this.key.title = ai.waits ? 'AI: a proposal waits for your yes or no' : TITLE;
+    const waited = this.plan.waits;
+    const planned = this.plan.render(tab === 'mcp' ? (ai.plan ?? null) : null, ai.program);
+    this.key.classList.toggle('waits', ai.waits || this.plan.waits);
+    this.key.title = ai.waits ? 'AI: a proposal waits for your yes or no' : this.plan.waits ? 'AI: a plan waits for your Start' : TITLE;
     this.key.setAttribute('aria-label', this.key.title);
     this.frame.show(ai.open);
     const at = s.sheets.find((sh) => sh.id === ai.away);
@@ -208,7 +212,10 @@ export class Agent {
     this.writes(ai.talk ?? []);
     this.goesOn.hears(ai.open ? this.program : null);
     if (!ai.open) return;
-    const now = JSON.stringify([tab, this.link, steps, s.sheet, ai.ask, ai.pace, ai.waits, ai.program?.name, ai.program?.waits]);
+    const now = JSON.stringify([tab, this.link, steps, s.sheet, ai.ask, ai.pace, ai.waits, ai.program?.name, ai.program?.waits, this.plan.waits && ai.plan.steps.length]);
+    const asks = planned && !waited && this.plan.waits;
+    if (asks) this.choose(false); // the plan has the room
+    if (planned) this.follows(false, asks && this.plan.el);
     if (now === this.shown) return;
     this.shown = now;
     const keys = (all, is, label) => {
@@ -287,6 +294,10 @@ export class Agent {
   proposes(open, { sheet, ai }) {
     this.box.hidden = !open;
     this.question.replaceChildren();
+    if (!open && this.plan.waits) {
+      const { length } = ai.plan.steps;
+      this.question.append(h('span', { class: 'f-about' }, `Start ${length === 1 ? 'this step' : `these ${length} steps`}?`), this.plan.start());
+    }
     if (!open) return this.box.replaceChildren();
     const [what, more] = parted(plain(open.summary));
     const said = h('p', { class: 'asks', role: 'status' }, `<b>${open.yours ? '' : ai.waits ? 'Proposal: ' : 'Working …: '}${esc(what)}</b>${esc(more)}`);
@@ -341,7 +352,7 @@ export class Agent {
     this.sends.disabled = !this.stops && (!text || field.disabled);
     // The line of the folded window has the question, but not in the place of what is being typed there.
     const typing = Boolean(text) || document.activeElement === field;
-    this.frame.el.classList.toggle('asks-you', waits && !typing);
+    this.frame.el.classList.toggle('asks-you', (waits || this.plan.waits) && !typing);
     // It stays open over what is not sent yet.
     this.frame.hold(typing && (waits || (Boolean(text) && this.frame.open)));
   }
@@ -371,9 +382,13 @@ export class Agent {
     this.typed();
   }
 
-  /** The talk goes on at its end where the person is there, or `always`. */
-  follows(always = false) {
+  /** The talk goes on at its end where the person is there, or `always`; what is `fresh` and has to be read shows from its top. */
+  follows(always = false, fresh = null) {
     const { talk } = this;
-    if (always || this.ends) talk.scrollTop = talk.scrollHeight;
+    if (fresh) {
+      talk.scrollTop += fresh.getBoundingClientRect().top - talk.getBoundingClientRect().top;
+      this.ends = talkEnds(talk);
+    }
+    else if (always || this.ends) talk.scrollTop = talk.scrollHeight;
   }
 }

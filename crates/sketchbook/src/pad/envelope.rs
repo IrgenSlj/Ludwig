@@ -91,6 +91,7 @@ enum Verb {
     Row,
     Ai,
     Tell,
+    Plan,
     Answer,
     TouchPrint,
     Kind,
@@ -174,6 +175,7 @@ names!(Verb {
     Row: "row",
     Ai: "ai",
     Tell: "tell",
+    Plan: "plan",
     Answer: "answer",
     TouchPrint: "touch_print",
     Kind: "kind",
@@ -301,6 +303,12 @@ impl FromJson for Command {
                 follow: f.opt("follow")?,
             },
             Verb::Tell => Command::Tell { words: f.req("words")? },
+            Verb::Plan => Command::Plan {
+                step: f.opt("step")?,
+                to: f.opt("to")?,
+                does: f.opt("does")?,
+                start: f.or("start", false)?,
+            },
             Verb::Answer => Command::Answer {
                 proposal: f.req("proposal")?,
                 yes: f.req("yes")?,

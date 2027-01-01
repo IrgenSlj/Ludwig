@@ -6,13 +6,13 @@
 //! | Question | Answer |
 //! |---|---|
 //! | `{"ask":"read","known":{"session","revision"} or null,"on":SHEET or null,"person":true or left out}` | `AT`, and `"book"` when it is not the one known |
-//! | `{"ask":"hand"}` | `{"waiting"}`: true where the person works together with the program and is in the middle of something: its next step waits |
+//! | `{"ask":"hand","step":N or left out}` | `{"waiting"}`: true where the person works together with the program and is in the middle of something: its next step waits. Else, with `"plan"`, why it may not draw step N of its plan: `"none"`, `"waits"` for Start, `"person"`, `"nobody"`, `"unknown"` ([`plan`](super::plan)) |
 //! | `{"ask":"propose","at":AT,"request":{"id","args","checks"}}` | `{"record","summary"}`, with `"waits":true` where its commit will wait for the person |
 //! | `{"ask":"commit","at":AT,"proposal":ID,"person":true or left out}` | `{"revision"}`; `{"waiting":true}` until the person says yes, where it waits for that ([`Ask`](super::agent::Ask)) |
 //! | `{"ask":"receipt","proposal":ID}` | `{"revision"}`, null when this session never committed it |
 //! | `{"ask":"views","shape":SHAPE or null,"show":[SHEET or a view's name] or null}` | the page's own, which knows what lies where (`windows.js`): `{"shape","show"}` as in sight, and a `"note"` |
 //! | `{"ask":"settings","id":ID or null,"to":TEXT or null,"reset":true or left out}` | `{"settings":[ROW]}`, all of them or the one named, as it stands once it was set ([`Row`](super::cockpit::Row)) |
-//! | `{"ask":"talk","say":TEXT or null,"waits":true or left out}` | `{"waiting"}`: true where the program waits for the person's word and has none yet |
+//! | `{"ask":"talk","say":TEXT or null,"steps":[TEXT] or left out,"waits":true or left out}` | `{"waiting"}`: true where the program waits for the person's word and has none yet |
 //! | `{"ask":"look","space":whether 3D is in hand, or null,"sheet":SHEET or null}` | what the page asks before it lays those views out: `{"set":true}`, or `{"waiting":true}` while the person is in the middle of a command |
 //!
 //! Another program names itself with each question, `"program":{"name","heard":HEARD or null}`. What the person wrote to it since comes with the answer, whatever was
@@ -137,11 +137,17 @@ impl Pad {
             "read" => return self.read(&f, words.as_ref()).map_err(bad),
             "hand" => {
                 let waiting = self.holds_back();
+                let step = f.opt("step").map_err(bad)?;
+                let plan = if waiting || self.pace() == Pace::Fast { None } else { self.plan_holds(step) };
                 if waiting {
                     self.program_held();
                 }
                 effects = self.finish_call();
-                answer(&[("waiting", &waiting)])
+                let mut said: Vec<(&str, &dyn ToJson)> = vec![("waiting", &waiting)];
+                if plan.is_some() {
+                    said.push(("plan", &plan));
+                }
+                answer(&said)
             }
             "propose" => {
                 let at = at()?;
@@ -188,6 +194,7 @@ impl Pad {
                 if let Some(say) = f.opt::<String>("say").map_err(bad)? {
                     self.program_says(&say);
                 }
+                self.program_plans(f.or("steps", Vec::new()).map_err(bad)?);
                 self.program_waits(waits);
                 effects = self.finish_call();
                 answer(&[("waiting", &waits)])

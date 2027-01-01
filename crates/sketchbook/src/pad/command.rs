@@ -10,6 +10,7 @@ use super::fitting::Clicked;
 use super::gather::{By, Solid};
 use super::lined::{Framed, Seen};
 use super::mode::{ModeState, OwnMode};
+use super::plan::Does;
 use super::sight::Sighted;
 use super::zoom::Fitted;
 use super::{Effects, Pad, Prefs, ProposalRefusal, Relayer, Restyle};
@@ -378,6 +379,13 @@ pub enum Command {
     Tell {
         words: String,
     },
+    /// The person moves a step of the program's plan, from 0, `to` another place, says who does it, or starts the plan.
+    Plan {
+        step: Option<u32>,
+        to: Option<u32>,
+        does: Option<Does>,
+        start: bool,
+    },
     /// The person's yes or no to a program's proposal; `words` go back to it with a no.
     Answer {
         proposal: String,
@@ -423,6 +431,7 @@ impl Command {
                 | Self::Line { .. }
                 | Self::Ai { .. }
                 | Self::Tell { .. }
+                | Self::Plan { .. }
                 | Self::Answer { .. }
                 | Self::TouchPrint { .. }
                 | Self::Kind { .. }
@@ -639,6 +648,7 @@ impl Pad {
             | Command::Row { .. }
             | Command::Ai { .. }
             | Command::Tell { .. }
+            | Command::Plan { .. }
             | Command::Answer { .. }
             | Command::TouchPrint { .. }) => self.exec_drawing(drawing)?,
         }
@@ -831,6 +841,7 @@ impl Pad {
             Command::Row { id, sheet, args } => self.run_row(&id, &sheet, &args)?,
             Command::Ai { open, tab, model, ask, pace, follow } => self.set_ai(open, tab, model, ask, pace, follow)?,
             Command::Tell { words } => self.write_to_program(&words),
+            Command::Plan { step, to, does, start } => self.change_plan(step, to, does, start)?,
             Command::Answer { proposal, yes, words } => self.answer_proposal(&proposal, yes, &words)?,
             Command::TouchPrint { x, y } => self.touch_print(Point2::new(x, y)),
             _ => unreachable!("`exec` carries out every other command"),

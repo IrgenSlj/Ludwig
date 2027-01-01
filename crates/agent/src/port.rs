@@ -174,9 +174,9 @@ pub trait Document {
         Vec::new()
     }
 
-    /// Says something to the person in their window, and waits for what they write or not. True when it waited and nothing
+    /// Says something to the person in their window, or a plan for them to start, and waits for what they write or not. True when it waited and nothing
     /// came; what came is in [`Document::person_says`].
-    fn talk(&mut self, _say: Option<&str>, _wait: bool) -> Result<bool, Refusal> {
+    fn talk(&mut self, _say: Option<&str>, _steps: &[String], _wait: bool) -> Result<bool, Refusal> {
         Err(no_window())
     }
 

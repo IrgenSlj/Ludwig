@@ -64,7 +64,14 @@ The owner wants to take part in what an agent draws, at a pace a person can foll
   person is in the middle of something, a line begun or anything dragged, for 40 s at most, and then says so. Before it is drawn it stands for about a second in the colour
   of a proposal. An agent hears nothing new of this but refusals it knows: `not_answered`, and make the same call again.
 - **The wait comes before the step is made,** not before it is saved. What the person finishes meanwhile changes the drawing, and the step is then made for it as it is.
-- **Not here yet:** a plan they can change. And the view stays where it is: it goes along only after *Follow*, as before.
+- **A plan is started once (2.8 c, V525).** With `talk` and `steps` the agent sends 1 to 8 named steps, which stand in the window. The person moves one up, says
+  *I do this*, skips one, and presses Start; until then `draw` is refused, also where there is no plan. One press holds for the whole plan, so a yes to each step is not
+  needed. It does not change after Start: what the person wants otherwise they write, and the agent can send another plan, with a Start of its own.
+- **Start is a line of the person's,** with the steps as they stand where anything was changed. So it reaches the agent as surely as what they write, and the talk keeps it.
+- **A step names which one of the plan it is of** (`plan`), and Ludwig refuses one that the person does or skipped. One without a number is drawn: "a little wider" is of no step.
+  The list marks where the agent is, and the ones before as done; it can't know whether they are complete.
+- **Fast starts what waits.** And `talk` with `steps` sent twice, as its answer was lost, leaves the plan as the person has it.
+- **Not here yet:** the view stays where it is: it goes along only after *Follow*, as before.
 - **Would reverse:** five parts that cut one thing in two; people who leave a line begun and wonder why nothing comes.
 
 ## An agent draws on while the person draws (3.21 a, V525, 2027-01-01)

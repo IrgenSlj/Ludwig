@@ -88,6 +88,7 @@ mod paper;
 mod part_list;
 mod pieces;
 mod place_view;
+mod plan;
 mod pointed;
 mod pointer;
 mod press;

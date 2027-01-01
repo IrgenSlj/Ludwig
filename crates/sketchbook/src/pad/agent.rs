@@ -3,6 +3,7 @@
 //! a yes there commits the one that stands, and a no goes back to the program with the person's own words.
 
 use super::exchange::{Reader, Word};
+use super::plan::Plan;
 use super::steps::Steps;
 use super::{Pad, PadError, ProposalRefusal};
 use crate::scene::Suggested;
@@ -171,6 +172,8 @@ pub struct AiView {
     pub program: Option<Reader>,
     /// The last lines between the two, the oldest first.
     pub talk: Vec<Word>,
+    /// What the program means to do, for the person to change and start.
+    pub plan: Option<Plan>,
 }
 
 impl ToJson for AiView {
@@ -183,7 +186,8 @@ impl ToJson for AiView {
             .field_if(self.along, "along", &true)
             .field_if(self.views, "views", &true)
             .field_if(self.program.is_some(), "program", &self.program)
-            .field_if(!self.talk.is_empty(), "talk", &self.talk);
+            .field_if(!self.talk.is_empty(), "talk", &self.talk)
+            .field_if(self.plan.is_some(), "plan", &self.plan);
     }
 }
 
@@ -211,8 +215,8 @@ impl Pad {
         let along = self.along.from.is_some();
         let (program, talk) = self.exchanged();
         let views = self.along.views && self.amid();
-        let pace = self.ai.pace;
-        AiView { open: self.ai.open, tab: self.ai.tab, ask, pace, waits, away, along, views, program, talk }
+        let (pace, plan) = (self.ai.pace, self.planned.clone());
+        AiView { open: self.ai.open, tab: self.ai.tab, ask, pace, waits, away, along, views, program, talk, plan }
     }
 
     /// How the person wants a program to work beside them. The window asks it of those that connect alone.
@@ -318,13 +322,16 @@ impl Pad {
         self.ai_shut = open.map_or(self.ai_shut, |open| !open);
         let left = tab.is_some() && tab != self.ai.tab;
         if left {
-            (self.along.on, self.along.views) = (None, false);
+            (self.along.on, self.along.views, self.planned) = (None, false, None);
         }
         self.ai.open = open.unwrap_or(self.ai.open);
         self.ai.tab = tab.or(self.ai.tab);
         self.ai.model = model.or(self.ai.model.take());
         self.ai.ask = ask.or(self.ai.ask);
         self.ai.pace = pace.unwrap_or(self.ai.pace);
+        if pace == Some(Pace::Fast) {
+            self.start_plan(); // Fast is not to wait
+        }
         self.changed.chrome = true;
         match self.waiting().map(|s| s.proposal.clone()) {
             Some(id) if left => self.answer_proposal(&id, false, ""),

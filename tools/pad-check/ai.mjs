@@ -341,6 +341,40 @@ try {
   await until(again, shows, (s) => s.rows.length === 1 && !s.asks, 'then it is gone');
   for (let i = 0; i < 200 && file().includes('Two steps more.'); i++) await wait(20);
   check(!file().includes('Two steps more.') && file().includes('Walls'), 'and gone from the file');
+
+  // The plan of a program in Together: nothing is drawn before Start, and the person changes it first (V525).
+  const plans = (steps) => window.pad.answer(JSON.stringify({ ask: 'talk', steps, program: { name: 'Helper' } }));
+  const draws = (step) => JSON.parse(window.pad.answer(JSON.stringify({ ask: 'hand', step, program: { name: 'Helper' } }))).plan ?? 'free';
+  const plan = () => {
+    const el = document.querySelector('#agent .plan');
+    const steps = [...el.querySelectorAll('li')].map((li) => `${li.querySelector('span').textContent}${li.ariaCurrent ? ' *' : ''}`);
+    return el.hidden ? null : { steps: steps.join('|'), start: !!el.querySelector('.yes'), keys: el.querySelectorAll('li button').length, at: document.activeElement.ariaLabel };
+  };
+  const pushes = (label) => on(again, `() => document.querySelector('#agent .plan [aria-label="${label}"]').click()`);
+  await choose(again, 'MCP');
+  await on(again, () => document.querySelector('#agent .plus').click());
+  check((await on(again, draws)) === 'none', 'without a plan it draws nothing');
+  await on(again, plans, ['Slab', 'Columns', 'Stairs', 'Garden']);
+  let p = await until(again, plan, (g) => g?.start, 'its plan stands in the talk');
+  check(p.steps === 'Slab|Columns|Stairs|Garden' && p.keys === 11, `a line each: ${JSON.stringify(p)}`);
+  check(await on(again, () => document.querySelector('#agent .plan li').getBoundingClientRect().top > document.querySelector('#agent .talk').getBoundingClientRect().top), 'from its first step on');
+  await shoot(again, 'plan');
+  await pushes('Move it up: Stairs');
+  p = await until(again, plan, (g) => g.steps.startsWith('Slab|Stairs'), 'a step goes up');
+  check(p.at === 'Move it up: Stairs', `and its key keeps the caret: ${p.at}`);
+  await pushes('I do this: Stairs');
+  await pushes('Leave it out: Garden');
+  await until(again, plan, (g) => g.steps === 'Slab|Stairs you do this|Columns|Garden left out', 'one is the person\'s, one is left out');
+  await shoot(again, 'plan-changed');
+  check((await on(again, draws, 1)) === 'waits', 'still nothing is drawn');
+  await on(again, () => document.querySelector('#agent .plan .yes').click());
+  await until(again, plan, (g) => !g.start && g.keys === 0, 'Start is pressed once');
+  const may = [];
+  for (const n of [1, 2, 3, 4]) may.push(await on(again, draws, n));
+  check(may.join() === 'free,person,free,nobody', `it draws what is its own: ${may}`);
+  await until(again, plan, (g) => g.steps === 'Slab|Stairs you do this|Columns *|Garden left out', 'and the list says where it is');
+  check((await on(again, shows)).on === 'New talk', 'what it is started with gives the talk no name');
+  await shoot(again, 'plan-started');
 } finally {
   waiting.forEach((a) => a.end());
   await close();

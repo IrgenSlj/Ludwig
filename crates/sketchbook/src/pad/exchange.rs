@@ -136,7 +136,7 @@ impl ToJson for Words {
 #[derive(Clone, Debug, Default)]
 pub(super) struct Exchange {
     words: Vec<Word>,
-    last: u64,
+    pub(super) last: u64,
     program: Option<Reader>,
     /// The views of 3D that the person had before them at the program's last step.
     pub(super) in_sight: Vec<Worn>,
@@ -145,7 +145,7 @@ pub(super) struct Exchange {
 }
 
 impl Exchange {
-    fn add(&mut self, voice: Voice, text: &str) -> bool {
+    pub(super) fn add(&mut self, voice: Voice, text: &str) -> bool {
         let text: String = text.trim().chars().take(LONGEST).collect();
         // A program that lost the answer to what it said says it again.
         let twice = |w: &Word| voice == Voice::Program && w.voice == voice && w.text == text;
@@ -166,6 +166,11 @@ impl Exchange {
             over -= usize::from(goes);
             !goes
         });
+    }
+
+    /// Whether the program has read the person's line `n`.
+    pub(super) fn was_read(&self, n: u64) -> bool {
+        self.words.iter().find(|w| w.n == n).is_none_or(|w| w.read)
     }
 
     /// The program has heard all up to the line `to`. False when that was known.
@@ -198,6 +203,7 @@ impl Pad {
         let name: String = asker.name.trim().chars().filter(|c| !c.is_control()).take(NAME).collect();
         if self.exchange.program.as_ref().is_none_or(|p| p.name != name) {
             self.exchange.program = Some(Reader { name, ..Reader::default() });
+            self.planned = None; // it was another's
             self.changed.chrome = true;
         }
         if let Some(heard) = asker.heard.as_ref().filter(|h| h.visit == visit) {

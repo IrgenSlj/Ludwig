@@ -97,7 +97,8 @@ export class Talks {
     talk.lines.push(one);
     this.own.add(one);
     talk.at = one.at;
-    if (!talk.name) talk.name = short(line.who === 'step' ? line.text.split(': ')[0] : line.text);
+    // What a plan is started with names no talk (plan.js).
+    if (!talk.name && !/^Start[.,]/.test(line.text)) talk.name = short(line.who === 'step' ? line.text.split(': ')[0] : line.text);
     if (!this.find(talk.id)) this.all.push(talk);
     this.tabbed(talk);
     this.save();
