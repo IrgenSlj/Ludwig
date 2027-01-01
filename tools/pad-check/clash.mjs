@@ -56,7 +56,7 @@ try {
   // The same parts leave as one file for other programs (K5c).
   const file = await handed(tab, 'STEP');
   const times = (what) => file.split(what).length - 1;
-  check(file.startsWith('solids.step ISO-10303-21;') && file.endsWith('END-ISO-10303-21;\n'), `Export STEP saves the solids: ${file.slice(0, 60)}`);
+  check(file.startsWith('sketch.step ISO-10303-21;') && file.endsWith('END-ISO-10303-21;\n'), `Export STEP saves the solids: ${file.slice(0, 60)}`);
   check(times('=MANIFOLD_SOLID_BREP(') === 3 && times("=PRODUCT('Column',") === 1, 'every part is in the file by its name');
   await on(tab, send, { do: 'undo' });
   await on(tab, send, { do: 'undo' });

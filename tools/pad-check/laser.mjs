@@ -56,7 +56,7 @@ try {
   // The same sheet for the machine: the cuts, half a beam aside, and the other jobs before them.
   const file = await handed(tab, 'For laser', '0.3');
   const at = ['Engrave', 'Score', 'Cut'].map((layer) => file.lastIndexOf(`\n8\n${layer}\n`));
-  check(file.startsWith('laser.dxf 0\nSECTION') && at[0] > 0 && at[0] < at[1] && at[1] < at[2], `Export for laser: ${at} ${file.slice(0, 40)}`);
+  check(file.startsWith('sketch, Sketch 1, laser.dxf 0\nSECTION') && at[0] > 0 && at[0] < at[1] && at[1] < at[2], `Export for laser: ${at} ${file.slice(0, 40)}`);
   const stopped = await on(tab, () => window.faults);
   check(!stopped.length, `the pad stopped: ${stopped}`);
 } finally {

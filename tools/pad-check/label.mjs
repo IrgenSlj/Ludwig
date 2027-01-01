@@ -61,7 +61,7 @@ try {
   await on(tab, send, { do: 'look', sheet: (await on(tab, () => window.pad.pad.chrome().sheet)), format: 'A4' });
   for (const [kind, starts] of [['svg', '<?xml'], ['pdf', '%PDF'], ['dxf', '0\nSECTION']]) {
     const text = (await handed(tab, kind.toUpperCase())).replace(/\r/g, '').replace(/^ +/gm, '');
-    check(text.startsWith(`sheet.${kind} ${starts}`), `Export ${kind.toUpperCase()} saves the sheet: ${text.slice(0, 40)}`);
+    check(text.startsWith(`sketch, Sheet 1.${kind} ${starts}`), `Export ${kind.toUpperCase()} saves the sheet: ${text.slice(0, 40)}`);
   }
 } finally {
   await close();

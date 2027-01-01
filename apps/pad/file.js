@@ -13,6 +13,9 @@ import { read } from './shown.js';
 
 /** A saved book's name ends in `.mies` (O11); one of before, in `.json`. */
 const BOOK = /\.(mies|json)$/i;
+/** A name as a file can have it. */
+const plain = (name) => name.replace(/[\\/:*?"<>|]+/g, ' ').trim();
+
 /** The ways out: what each is called and what it is for. */
 const FORMATS = {
   pdf: ['PDF', 'For print, true to scale'], image: ['Image', 'PNG of this view'], svg: ['SVG', 'Lines, for other drawing programs'],
@@ -416,12 +419,18 @@ export class FileWindow extends Hanging {
   /** The last format again. */
   export() {
     const { kind } = this;
-    return kind === 'image' ? this.image() : kind === 'step' ? this.solids() : kind === 'text' ? this.copy() : kind === 'issue' ? this.issue() : this.page(kind);
+    return kind === 'image' ? this.image() : kind === 'step' ? this.solids() : kind === 'text' ? this.copy() : kind === 'issue' ? this.issue() : this.sheet(kind);
   }
 
   /** What the open one's files are called: as its project, or as the file (`named`) that a program opened here. */
   get called() {
-    return (this.project?.name ?? this.named ?? '').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'sketch';
+    return plain(this.project?.name ?? this.named ?? '') || 'sketch';
+  }
+
+  /** What a file of the open sheet is called: by the project and the sheet, as a folder gets files of many. */
+  get page() {
+    const { sheet, sheets } = this.pad.chrome();
+    return [this.called, plain(sheets.find((s) => s.id === sheet)?.name ?? '')].filter(Boolean).join(', ');
   }
 
   /** Hands the drawing's file to the device's own window for sharing (V255); a browser without one saves the file, and says so. */
@@ -480,12 +489,12 @@ export class FileWindow extends Hanging {
 
   /** The open sheet at true size as 'svg', 'pdf' or 'dxf', or its 'laser' jobs as DXF, written by the files module; the page hands
    *  the bytes on. */
-  async page(kind) {
+  async sheet(kind) {
     const type = { svg: 'image/svg+xml', pdf: 'application/pdf' }[kind] ?? 'image/vnd.dxf';
-    const [asked, name] = kind === 'laser' ? [`laser ${this.beam}`, 'laser.dxf'] : [kind, `sheet.${kind}`];
+    const [asked, ending] = kind === 'laser' ? [`laser ${this.beam}`, ', laser.dxf'] : [kind, `.${kind}`];
     try {
       const { bytes, told } = await this.files.write(asked, this.pad.chrome().sheet, this.pad.book());
-      this.hand(new Blob([bytes], { type }), name);
+      this.hand(new Blob([bytes], { type }), `${this.page}${ending}`);
       if (told) this.toast(told);
     } catch (e) {
       this.toast(`No ${kind === 'laser' ? 'laser file' : kind.toUpperCase()}: ${e.message}`);
@@ -514,7 +523,7 @@ export class FileWindow extends Hanging {
   async solids() {
     try {
       const { text, left } = await this.step();
-      this.hand(new Blob([text], { type: 'model/step' }), 'solids.step');
+      this.hand(new Blob([text], { type: 'model/step' }), `${this.called}.step`);
       if (left.length) this.toast(`Left out: ${left.join('; ')}`);
     } catch (e) {
       this.toast(`No STEP: ${e.message}`);
