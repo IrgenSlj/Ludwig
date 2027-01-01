@@ -66,6 +66,7 @@ mod screen;
 mod section;
 mod sift;
 mod sketch_layers;
+mod spray;
 mod tape;
 mod title;
 mod twin;

@@ -81,7 +81,7 @@ fn head(id: &str, order: &str, kind: SheetKind, anchor: Anchor) -> SheetHead {
 }
 
 fn s(x: f64, y: f64, p: f64, tilt: f64, t: f64) -> Sample {
-    Sample { at: Point2::new(x, y), pressure: p, tilt_deg: tilt, t_ms: t }
+    Sample { at: Point2::new(x, y), pressure: p, tilt_deg: tilt, t_ms: t, toward_deg: 0.0 }
 }
 
 /// One of every choice the format holds, with awkward numbers and text.

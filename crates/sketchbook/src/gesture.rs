@@ -89,6 +89,8 @@ pub struct PointerInput {
     pub pressure: f64,
     /// Angle from upright, degrees.
     pub tilt_deg: f64,
+    /// Which way its upper end leans, degrees from screen right, clockwise as the screen shows it.
+    pub toward_deg: f64,
     pub t_ms: f64,
     pub mods: Mods,
     /// For a press, the system's click count when the client has one (0 when not): a second opinion on a series.
@@ -103,6 +105,8 @@ pub struct Point {
     pub at: Point2,
     pub pressure: f64,
     pub tilt_deg: f64,
+    /// As [`PointerInput::toward_deg`], on a sheet too.
+    pub toward_deg: f64,
     pub t_ms: f64,
     pub pointer: Pointer,
     pub mods: Mods,
@@ -110,7 +114,8 @@ pub struct Point {
 
 impl Point {
     pub(crate) fn of(e: &PointerInput) -> Self {
-        Self { at: e.at, pressure: e.pressure, tilt_deg: e.tilt_deg, t_ms: e.t_ms, pointer: e.pointer, mods: e.mods }
+        let PointerInput { at, pressure, tilt_deg, toward_deg, t_ms, pointer, mods, .. } = *e;
+        Self { at, pressure, tilt_deg, toward_deg, t_ms, pointer, mods }
     }
 }
 

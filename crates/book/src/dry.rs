@@ -103,7 +103,7 @@ pub(crate) fn marks(all: &[Kept], pen: Pen) -> Option<Vec<Part>> {
         let pieces = all.iter().flat_map(|s| dash::split_from(&s.nodes, *layer, s.before, s.whole));
         let way = |piece| match piece {
             Piece::Run(run) => run,
-            Piece::Dot(at) => vec![Node { at, r: width / 2.0, press: outline::EVEN, t: 0.0 }],
+            Piece::Dot(at) => vec![Node::even(at, width / 2.0)],
         };
         let mut ways: Vec<_> = pieces.map(way).filter(|w| !w.is_empty()).collect();
         if media.stays() {
@@ -200,7 +200,8 @@ impl Dry {
 
     /// The ways of a can: as [`Dry::touches`], and when, in ms after the first, and how it leans.
     pub fn puffs(&self) -> impl Iterator<Item = impl ExactSizeIterator<Item = [f32; 6]> + '_> + '_ {
-        self.dabs().map(|way| way.map(|[x, y, press, t]| [x, y, press, t, 0.0, 0.0]))
+        let puff = |([x, y, press, t], n): ([f32; 4], &Node)| [x, y, press, t, n.lean.x as f32, n.lean.y as f32];
+        self.dabs().zip(&self.ways).map(move |(way, nodes)| way.zip(nodes).map(puff))
     }
 
     /// The ways of a wet brush: as [`Dry::touches`], and when, in ms after it came down.

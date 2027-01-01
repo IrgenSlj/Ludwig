@@ -22,7 +22,13 @@ const BEGAN: f64 = 1_798_800_000_000.0;
 fn stroke(y: f64, after: f64) -> Body {
     let sample = |i: u32| {
         let t = f64::from(i) / 20.0;
-        Sample { at: Point2::new(20.0 + 40.0 * t, y), pressure: 0.3 + 0.4 * t, tilt_deg: 0.0, t_ms: 500.0 * t }
+        Sample {
+            at: Point2::new(20.0 + 40.0 * t, y),
+            pressure: 0.3 + 0.4 * t,
+            tilt_deg: 0.0,
+            t_ms: 500.0 * t,
+            toward_deg: 0.0,
+        }
     };
     Body::Stroke(Stroke {
         pressure: Pressure::Device,

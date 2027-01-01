@@ -256,6 +256,7 @@ mod tests {
             at: Point2::new(x, y),
             pressure: 0.5,
             tilt_deg: 0.0,
+            toward_deg: 0.0,
             t_ms: 0.0,
             pointer: Pointer::Mouse,
             mods: Default::default(),

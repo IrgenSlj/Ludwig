@@ -99,7 +99,8 @@ the palette; the browser keeps what was mixed last in each slot. Paint is counte
 
 **Spray can** (7.2) is a stick without a stick: each point of its stroke has its time, and how much paint lies in a cell is how long the cloud stood over it, by a formula in closed form, not by drops
 that fly (`crates/paint/src/cloud.rs`). So a slow hand and a still one give more: while the can is pressed the recognizer moves a resting contact on in time (`goes_on`). The width is that of the cloud; a
-wider one is held farther off and thins out. A cell that is full takes no more, and what is left runs down the sheet. A line without a hand gets an even pace. Each press is a mark of its own.
+wider one is held farther off and thins out. A pen that is held over sprays an oval, longer on the far side: from 25 degrees on,
+as a hand holds a pen so when it writes. Such a stroke keeps a sixth number with each point, which way the pen leans. A cell that is full takes no more, and what is left runs down the sheet. A line without a hand gets an even pace. Each press is a mark of its own.
 
 **Paper tape** is a strip with torn ends, a hatch of its own kind in its place in the order (`tape` in the file: `lies` or `off`). Lines, strokes and hatches drawn
 after it on its layer keep off it from the start: ink is clipped there, paint leaves those cells alone. A tap with the tape tool, the eraser or Delete takes it off,

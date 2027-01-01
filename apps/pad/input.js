@@ -36,6 +36,13 @@ function tilt(e) {
   return Math.max(Math.abs(e.tiltX || 0), Math.abs(e.tiltY || 0));
 }
 
+/** Which way a pen's upper end leans, degrees clockwise from the right. */
+function toward(e) {
+  if (e.pointerType !== 'pen') return 0;
+  const tan = (degrees) => Math.tan(((degrees || 0) * Math.PI) / 180);
+  return ((e.azimuthAngle ?? Math.atan2(tan(e.tiltY), tan(e.tiltX))) * 180) / Math.PI;
+}
+
 /** Keeps a pointer's moves on `el` after it leaves; a pointer that is already gone needs nothing. */
 function capture(el, id) {
   try {
@@ -65,6 +72,7 @@ export function attach(el, pad, fx, resting) {
         mods(e),
         clicks,
         phase === 0 ? resting(e) : 0,
+        toward(src),
       ),
     );
   };

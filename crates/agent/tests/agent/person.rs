@@ -29,6 +29,7 @@ fn click(doc: &mut dyn Desk, [x, y]: [f64; 2], t_ms: f64) {
             at,
             pressure: 0.5,
             tilt_deg: 0.0,
+            toward_deg: 0.0,
             t_ms,
             mods: Mods::default(),
             clicks: 0,

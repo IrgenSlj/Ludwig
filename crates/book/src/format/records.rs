@@ -362,15 +362,24 @@ impl FromJson for Place {
     }
 }
 
-/// `[x, y, pressure, tilt_deg, t_ms]`.
+/// `[x, y, pressure, tilt_deg, t_ms]`, and `toward_deg` where it is not 0.
 impl ToJson for Sample {
     fn write(&self, out: &mut Out) {
-        <[f64; 5]>::from(*self).write(out);
+        let [x, y, pressure, tilt, t] = <[f64; 5]>::from(*self);
+        if self.toward_deg == 0.0 {
+            [x, y, pressure, tilt, t].write(out);
+        } else {
+            [x, y, pressure, tilt, t, self.toward_deg].write(out);
+        }
     }
 }
 
 impl FromJson for Sample {
     fn read(v: &Value) -> Result<Self, Error> {
+        if v.as_array().is_some_and(|all| all.len() == 6) {
+            let [x, y, pressure, tilt, t, toward_deg] = FromJson::read(v)?;
+            return Ok(Self { toward_deg, ..Self::from([x, y, pressure, tilt, t]) });
+        }
         <[f64; 5]>::read(v).map(Self::from)
     }
 }

@@ -13,7 +13,7 @@ pub enum Pressure {
 
 names!(Pressure { Device: "device", Simulated: "simulated" });
 
-/// One input sample, stored as `[x, y, pressure, tilt_deg, t_ms]`.
+/// One input sample, stored as `[x, y, pressure, tilt_deg, t_ms]`, and a sixth number, `toward_deg`, where that is not 0.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sample {
     /// Position in sheet units.
@@ -24,11 +24,13 @@ pub struct Sample {
     pub tilt_deg: f64,
     /// Time since the stroke started, ms.
     pub t_ms: f64,
+    /// Which way its upper end leans, degrees counter-clockwise from the sheet's x. Kept of a pen whose mark shows it, else 0.
+    pub toward_deg: f64,
 }
 
 impl From<[f64; 5]> for Sample {
     fn from([x, y, pressure, tilt_deg, t_ms]: [f64; 5]) -> Self {
-        Self { at: Point2::new(x, y), pressure, tilt_deg, t_ms }
+        Self { at: Point2::new(x, y), pressure, tilt_deg, t_ms, toward_deg: 0.0 }
     }
 }
 

@@ -25,7 +25,13 @@ fn rubber() -> Pen {
 }
 
 fn stroke(y: f64, scale: f64) -> Body {
-    let at = |i: u32| Sample { at: p(10.0 + f64::from(i), y), pressure: 0.7, tilt_deg: 0.0, t_ms: f64::from(i) * 9.0 };
+    let at = |i: u32| Sample {
+        at: p(10.0 + f64::from(i), y),
+        pressure: 0.7,
+        tilt_deg: 0.0,
+        t_ms: f64::from(i) * 9.0,
+        toward_deg: 0.0,
+    };
     Body::Stroke(Stroke {
         pressure: Pressure::Device,
         scale,

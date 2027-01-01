@@ -19,6 +19,8 @@ pub struct Rig {
     pub button: Button,
     /// Where the next press lands among the resting keys, then cleared.
     pub resting: Resting,
+    /// How far over the pen is held and which way, as the screen shows it, degrees.
+    pub askew: [f64; 2],
 }
 
 impl Rig {
@@ -39,6 +41,7 @@ impl Rig {
             clicks: 0,
             button: Button::Primary,
             resting: Resting::Clear,
+            askew: [0.0; 2],
         }
     }
 
@@ -51,7 +54,8 @@ impl Rig {
             button: self.button,
             at: Point2::new(x, y),
             pressure: 0.5,
-            tilt_deg: 0.0,
+            tilt_deg: self.askew[0],
+            toward_deg: self.askew[1],
             t_ms: self.t,
             mods: self.mods,
             clicks: if phase == Phase::Down { std::mem::take(&mut self.clicks) } else { 0 },

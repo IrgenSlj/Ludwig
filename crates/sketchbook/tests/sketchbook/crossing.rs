@@ -411,7 +411,7 @@ fn a_centreline_followed_as_it_grows_falls_where_it_does_at_once() {
                 (at.x + step(seed >> 8)).clamp(-200.0, 200.0),
                 (at.y + step(seed >> 19)).clamp(-260.0, 260.0),
             );
-            Node { at, r: 1.0, press: 0.5, t: 0.0 }
+            Node::even(at, 1.0)
         })
         .collect();
     let mut once = Vec::new();

@@ -30,6 +30,11 @@ impl Place {
         let q = Point2::new((self.a * v.x + self.b * v.y) / n, (self.a * v.y - self.b * v.x) / n);
         q.is_finite().then_some(q)
     }
+    /// A direction turned with it, as long as it was.
+    pub fn turn(&self, v: Vec2) -> Vec2 {
+        let k = self.scale();
+        if k > 0.0 { Vec2::new(self.a * v.x - self.b * v.y, self.b * v.x + self.a * v.y) * (1.0 / k) } else { v }
+    }
     /// The linear scale factor.
     pub fn scale(&self) -> f64 {
         Vec2::new(self.a, self.b).length()

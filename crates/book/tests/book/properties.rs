@@ -27,7 +27,7 @@ fn stroke(a: Point2, b: Point2) -> Body {
     let samples = (0..=20)
         .map(|i| {
             let t = i as f64 / 20.0;
-            Sample { at: a.lerp(b, t), pressure: 0.6, tilt_deg: 0.0, t_ms: i as f64 * 8.0 }
+            Sample { at: a.lerp(b, t), pressure: 0.6, tilt_deg: 0.0, t_ms: i as f64 * 8.0, toward_deg: 0.0 }
         })
         .collect();
     Body::Stroke(Stroke {
@@ -291,7 +291,7 @@ proptest! {
         let samples = pts
             .iter()
             .enumerate()
-            .map(|(i, &(x, y, pressure, tilt_deg))| Sample { at: Point2::new(x, y), pressure, tilt_deg, t_ms: i as f64 * 7.3 })
+            .map(|(i, &(x, y, pressure, tilt_deg))| Sample { at: Point2::new(x, y), pressure, tilt_deg, t_ms: i as f64 * 7.3, toward_deg: 0.0 })
             .collect();
         let body = Body::Stroke(Stroke { pressure: Pressure::Device, scale: 0.264_583_3, samples, guide: Guide::Hand, turns: Vec::new(), edge_ink: None, stabilization: None, began: None, kept: Vec::new() });
         commit(&mut book, &mut h, vec![add("p", body)], st(9)).unwrap();

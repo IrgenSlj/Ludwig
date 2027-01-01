@@ -145,7 +145,10 @@ impl Live {
         // A move may come later than a tick that was ahead of it.
         let last = self.samples.last().map_or(0.0, |l| l.t_ms);
         let t_ms = (p.t_ms - self.t0).max(if self.stays() { last } else { 0.0 });
-        let s = Sample { at: p.at, pressure: p.pressure, tilt_deg: p.tilt_deg, t_ms };
+        // A whole degree is finer than a hand; a sheet counts it the other way round than a screen.
+        let shows = self.stays() && p.tilt_deg > 0.0;
+        let toward_deg = if shows { (360.0 - p.toward_deg).round().rem_euclid(360.0) } else { 0.0 };
+        let s = Sample { at: p.at, pressure: p.pressure, tilt_deg: p.tilt_deg, t_ms, toward_deg };
         // Of a wet brush and of a can it counts how long it stayed.
         let counts = self.stabilization.is_some() || self.began.is_some() || self.stays();
         if !counts && self.samples.last().is_some_and(|l| l.at == s.at) {

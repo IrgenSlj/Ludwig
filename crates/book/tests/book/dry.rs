@@ -27,6 +27,7 @@ fn stroke(scale: f64) -> Stroke {
             at: Point2::new((t * 160.0 - 40.0) * scale, (t * (1.0 - t) * 200.0) * scale),
             pressure: 0.1 + 0.8 * t,
             tilt_deg: 10.0,
+            toward_deg: 0.0,
             t_ms: t * 500.0,
         }
     };

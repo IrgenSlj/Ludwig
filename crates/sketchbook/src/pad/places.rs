@@ -640,7 +640,7 @@ impl Pad {
 
     pub(super) fn typed_point(&self, at: Point2) -> Point {
         let mods = Mods::default();
-        Point { at, pressure: 0.5, tilt_deg: 0.0, t_ms: self.now_ms, pointer: Pointer::Mouse, mods }
+        Point { at, pressure: 0.5, tilt_deg: 0.0, toward_deg: 0.0, t_ms: self.now_ms, pointer: Pointer::Mouse, mods }
     }
 }
 

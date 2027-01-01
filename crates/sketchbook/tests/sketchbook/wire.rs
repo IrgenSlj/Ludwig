@@ -292,6 +292,7 @@ fn raw(phase: u32, x: f64, y: f64, t_ms: f64) -> RawInput {
         y,
         pressure: 0.5,
         tilt_deg: 0.0,
+        toward_deg: 0.0,
         t_ms,
         mods: 0,
         clicks: 0,

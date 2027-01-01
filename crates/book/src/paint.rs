@@ -389,8 +389,7 @@ mod tests {
 
     #[test]
     fn a_dashed_line_is_several_inks() {
-        let nodes: Vec<Node> =
-            (0..=20).map(|i| Node { at: Point2::new(i as f64, 0.0), r: 0.5, press: 0.5, t: 0.0 }).collect();
+        let nodes: Vec<Node> = (0..=20).map(|i| Node::even(Point2::new(i as f64, 0.0), 0.5)).collect();
         let solid = line(&nodes, Pen::default());
         assert_eq!(solid.len(), 1);
         let dashed = line(&nodes, Pen { dash: crate::pen::Dash::Dashed, ..Pen::default() });

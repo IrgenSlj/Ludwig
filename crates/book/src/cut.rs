@@ -197,6 +197,7 @@ fn mix_sample(a: &Sample, b: &Sample, t: f64) -> Sample {
         pressure: l(a.pressure, b.pressure),
         tilt_deg: l(a.tilt_deg, b.tilt_deg),
         t_ms: l(a.t_ms, b.t_ms),
+        toward_deg: if t < 0.5 { a.toward_deg } else { b.toward_deg },
     }
 }
 

@@ -130,7 +130,7 @@ fn a_hand_line_and_an_exact_one_have_their_pieces_in_the_same_places() {
     let laid = exact(&parts(&of, 0), 41.0);
     assert_eq!(laid.iter().map(|l| l.0).collect::<Vec<_>>(), [102, 255], "faint first");
     let Geom::Path { width, .. } = parts(&of, 0)[0].geom else { panic!() };
-    let node = |at: Point2| Node { at, r: width / 2.0, press: 0.5, t: 0.0 };
+    let node = |at: Point2| Node::even(at, width / 2.0);
     let inks = paint::line(&[a, b, c].map(node), pen);
     for (alpha, spans) in laid {
         let same = || inks.iter().filter(|i| i.colour.0 & 0xff == alpha);

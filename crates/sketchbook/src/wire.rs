@@ -379,6 +379,7 @@ pub struct RawInput {
     pub y: f64,
     pub pressure: f64,
     pub tilt_deg: f64,
+    pub toward_deg: f64,
     pub t_ms: f64,
     /// 1 shift, 2 alt, 4 ctrl.
     pub mods: u32,
@@ -396,7 +397,7 @@ impl RawInput {
         let button =
             [Button::Primary, Button::Middle, Button::Secondary, Button::Eraser].get(self.button as usize).copied()?;
         let resting = [Resting::Clear, Resting::Near, Resting::On].get(self.resting as usize).copied()?;
-        let nums = [self.x, self.y, self.pressure, self.tilt_deg, self.t_ms];
+        let nums = [self.x, self.y, self.pressure, self.tilt_deg, self.toward_deg, self.t_ms];
         if !nums.iter().all(|v| v.is_finite()) {
             return None;
         }
@@ -408,6 +409,7 @@ impl RawInput {
             at: Point2::new(self.x, self.y),
             pressure: self.pressure.within(0.0, 1.0),
             tilt_deg: self.tilt_deg,
+            toward_deg: self.toward_deg,
             t_ms: self.t_ms,
             mods: Mods::from_bits(self.mods),
             clicks: self.clicks,

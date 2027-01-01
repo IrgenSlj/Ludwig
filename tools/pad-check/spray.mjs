@@ -17,6 +17,20 @@ const cells = () => {
   px.forEach((v, i) => i % 4 === 1 && px[i - 1] - v > 60 && (low = Math.floor(i / 4 / wide / k)));
   return { sum, low };
 };
+/** A pen's press for so many ms, held over to the right by 65 degrees. */
+const askew = async (x, y, ms) => {
+  const el = window.pad.painter.canvas;
+  const at = { clientX: x, clientY: y, pointerId: 7, pointerType: 'pen', pressure: 0.5, bubbles: true, altitudeAngle: (25 * Math.PI) / 180, azimuthAngle: 0 };
+  el.dispatchEvent(new PointerEvent('pointerdown', { ...at, buttons: 1 }));
+  await new Promise((r) => setTimeout(r, ms));
+  el.dispatchEvent(new PointerEvent('pointerup', at));
+};
+/** How much paint is left and right of a place on the window, within so many px. */
+const sides = ([x, y, far]) => {
+  const { canvas } = window.pad.painter, k = canvas.width / canvas.clientWidth, g = canvas.getContext('2d');
+  const sum = (from) => g.getImageData(from * k, (y - far) * k, far * k, 2 * far * k).data.reduce((n, v, i, px) => (i % 4 === 1 ? n + Math.max(0, px[i - 1] - v) : n), 0);
+  return [sum(x - far), sum(x)];
+};
 const shot = async (tab, name) => process.env.SHOT && (await import('node:fs')).writeFileSync(`${process.env.SHOT}-spray-${name}.png`, Buffer.from(await tab.shot(), 'base64'));
 
 try {
@@ -39,10 +53,18 @@ try {
   const long = await on(tab, cells);
   check(line.sum > 0 && long.sum - line.sum > 2 * (short.sum - line.sum), `spray: a hand that rests goes on: ${[line, short, long].map((c) => c.sum)}`);
   check(long.low > short.low + 30, `spray: where too much came it runs down: to ${short.low}, and to ${long.low}`);
+  // A pen held over to the right sprays to the left.
+  const spot = [420, 500, 60];
+  const bare = await on(tab, sides, spot);
+  await on(tab, askew, 420, 500, 600);
+  await drawn(tab);
+  const [left, right] = (await on(tab, sides, spot)).map((v, i) => v - bare[i]);
+  check(left > 1.2 * right && right > 0, `spray: held over to the right it sprays farther to the left: ${[left, right]}`);
   await shot(tab, 'all');
+  const all = await on(tab, cells);
   await on(tab, send, { do: 'pick', tool: 'eraser' });
   await tab.drag([770, 244], [830, 250], [770, 256], [830, 244]);
-  await until(tab, cells, (c) => c.sum < long.sum * 0.9, 'spray: the eraser rubs it off');
+  await until(tab, cells, (c) => c.sum < all.sum * 0.95, 'spray: the eraser rubs it off');
 } finally {
   await close();
 }

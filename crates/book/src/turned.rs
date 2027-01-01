@@ -28,7 +28,11 @@ impl Body {
     pub fn turned_over(&self) -> Option<Body> {
         Some(match self {
             Body::Stroke(s) => Body::Stroke(Stroke {
-                samples: s.samples.iter().map(|p| Sample { at: over(p.at), ..*p }).collect(),
+                samples: s
+                    .samples
+                    .iter()
+                    .map(|p| Sample { at: over(p.at), toward_deg: 0.0 - p.toward_deg, ..*p })
+                    .collect(),
                 guide: s.guide.turned_over(),
                 turns: s.turns.iter().map(|t| GuideTurn { guide: t.guide.turned_over(), ..*t }).collect(),
                 ..s.clone()
@@ -60,6 +64,7 @@ mod tests {
                 at: Point2::new(4.0 * t, 9.0 * (t / 4.0).sin()),
                 pressure: 0.3 + t / 60.0,
                 tilt_deg: 20.0,
+                toward_deg: 0.0,
                 t_ms: 8.0 * t,
             }
         });

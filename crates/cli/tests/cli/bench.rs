@@ -71,6 +71,7 @@ fn pointer(pad: &mut Pad, t_ms: f64, phase: Phase, at: Point2) {
         at,
         pressure: 0.5,
         tilt_deg: 0.0,
+        toward_deg: 0.0,
         t_ms,
         mods: Default::default(),
         clicks: 0,

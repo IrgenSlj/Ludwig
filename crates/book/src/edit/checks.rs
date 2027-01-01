@@ -138,10 +138,11 @@ fn check_stroke(s: &Stroke) -> Result<(), EditError> {
         return Err(EditError::Invalid("the corners of a stroke follow each other along its samples"));
     }
     check_scale(s.scale)?;
-    let ok = s
-        .samples
-        .iter()
-        .all(|x| x.at.is_finite() && (0.0..=1.0).contains(&x.pressure) && x.tilt_deg.is_finite() && x.t_ms.is_finite());
+    let ok = s.samples.iter().all(|x| {
+        x.at.is_finite()
+            && (0.0..=1.0).contains(&x.pressure)
+            && [x.tilt_deg, x.t_ms, x.toward_deg].iter().all(|v| v.is_finite())
+    });
     if ok { Ok(()) } else { Err(EditError::Invalid("samples must be finite, pressure within 0..=1")) }
 }
 

@@ -48,6 +48,24 @@ fn two_quick_presses_are_two_clouds_and_the_can_is_let_go() {
     assert!(r.pad.take_scene().draft.is_none_or(|d| d.parts.is_empty()), "no cloud follows a hand that does not press");
 }
 
+/// What leans down the screen leans down the sheet, whose y goes up. A pencil's tilt is kept as before, without its way.
+#[test]
+fn a_can_held_askew_leans_on_the_sheet_as_on_the_screen() {
+    let mut r = can();
+    (r.pointer, r.askew) = (Pointer::Pen, [60.0, 90.0]);
+    r.drag((200.0, 300.0), (400.0, 300.0));
+    let (cloud, _) = kept(&r).remove(0);
+    let lean = cloud.ways[0].last().unwrap().lean;
+    assert!((lean.y + 0.7).abs() < 0.01 && lean.x.abs() < 1e-6, "{lean:?}");
+    let ways = |r: &Rig| r.pad.book().to_json().matches(",270.0]").count();
+    assert_eq!(ways(&r), 12, "each point: the press, ten moves and the end");
+    r.cmd(r#"{"do":"pick","tool":"chalk"}"#);
+    r.drag((200.0, 400.0), (400.0, 400.0));
+    r.settle();
+    assert!(kept(&r)[1].0.ways[0].iter().all(|n| n.lean.x == 0.0 && n.lean.y == 0.0));
+    assert_eq!(ways(&r), 12, "chalk keeps none");
+}
+
 #[test]
 fn a_cloud_is_the_same_in_the_page_to_the_bit() {
     let mut r = can();

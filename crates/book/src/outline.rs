@@ -15,9 +15,9 @@ use crate::model::{
 };
 use crate::within::Within;
 use crate::{Point2, Vec2};
-use ludwig_math::angle;
 use ludwig_math::tol::RESOLUTION;
 use ludwig_math::vec::Dir2;
+use ludwig_math::{angle, num};
 use ludwig_plane::curve::Free;
 use ludwig_plane::path::Span;
 
@@ -56,12 +56,30 @@ pub struct Node {
     pub at: Point2,
     pub r: f64,
     pub press: f64,
-    /// When the hand was there, ms after it came down, which only a wash shows; 0 for a line without a hand.
+    /// When the hand was there, ms after it came down, which only a wash and a cloud show; 0 for a line without a hand.
     pub t: f64,
+    /// How a can is held askew: towards its upper end, as long as the tangent of the angle. Nothing for what does not show it.
+    pub lean: Vec2,
+}
+
+impl Node {
+    /// A node of a line without a hand.
+    pub fn even(at: Point2, r: f64) -> Self {
+        Self { at, r, press: EVEN, t: 0.0, lean: Vec2::ZERO }
+    }
 }
 
 /// How hard a line without a hand is pressed.
 pub const EVEN: f64 = 0.5;
+/// A hand that writes holds its pen so, degrees from upright: only what is more says that it is held askew.
+const WRITES_DEG: f64 = 25.0;
+
+/// How far over a pen is held, beyond how a hand writes.
+fn askew(s: &Sample) -> Vec2 {
+    let over = (s.tilt_deg - WRITES_DEG).within(0.0, 45.0).to_radians();
+    let way = s.toward_deg.to_radians();
+    Vec2::new(num::cos(way), num::sin(way)) * (num::sin(over) / num::cos(over))
+}
 
 /// Builds a centreline as samples arrive.
 #[derive(Clone, Debug)]
@@ -166,14 +184,15 @@ impl Tracer {
         if self.spec.speed_thins {
             w *= self.speed;
         }
-        if self.spec.tilt_widens && self.device && s.tilt_deg > 25.0 {
-            w *= 1.0 + ((s.tilt_deg - 25.0) / 45.0).min(1.0) * 1.6;
+        if self.spec.tilt_widens && self.device && s.tilt_deg > WRITES_DEG {
+            w *= 1.0 + ((s.tilt_deg - WRITES_DEG) / 45.0).min(1.0) * 1.6;
         }
         if !self.device && self.spec.tapers {
             w *= taper(s.t_ms - self.nodes.first().map_or(s.t_ms, |n| n.t), TAPER_IN_MS, TAPER_IN_FROM);
         }
         let r = (w / 2.0).max(MIN_RADIUS_PX) * self.scale;
-        self.nodes.push(Node { at, r, press: self.pressure, t: s.t_ms });
+        let lean = if self.stays && self.device { askew(&s) } else { Vec2::ZERO };
+        self.nodes.push(Node { at, r, press: self.pressure, t: s.t_ms, lean });
         self.last = Some(s);
     }
 
@@ -407,7 +426,7 @@ pub fn line_radius(medium: Medium, size: Size, scale: f64) -> f64 {
 pub fn line_nodes(medium: Medium, size: Size, line: &Line) -> Vec<Node> {
     let r = line_radius(medium, size, line.scale);
     let close = line.closed.then(|| line.vertices.first()).flatten();
-    line.vertices.iter().chain(close).map(|&at| Node { at, r, press: EVEN, t: 0.0 }).collect()
+    line.vertices.iter().chain(close).map(|&at| Node::even(at, r)).collect()
 }
 
 /// Samples a path for the sketch hatch's polygon rings. Display and picking use the analytic spans.
@@ -508,6 +527,7 @@ mod tests {
                 at: Point2::new(i as f64 * 4.0, 0.0),
                 pressure: 0.5,
                 tilt_deg: 0.0,
+                toward_deg: 0.0,
                 t_ms: i as f64 * 8.0,
             })
             .collect();
@@ -521,7 +541,13 @@ mod tests {
                 .map(|i| {
                     let t = i as f64 / rate;
                     let tremor = (std::f64::consts::TAU * 7.0 * t).sin() * 0.85;
-                    Sample { at: Point2::new(45.0 * t, tremor), pressure: 0.5, tilt_deg: 0.0, t_ms: t * 1000.0 }
+                    Sample {
+                        at: Point2::new(45.0 * t, tremor),
+                        pressure: 0.5,
+                        tilt_deg: 0.0,
+                        t_ms: t * 1000.0,
+                        toward_deg: 0.0,
+                    }
                 })
                 .collect();
             let measure = |strength| {
@@ -561,7 +587,7 @@ mod tests {
         for i in 0..=16 {
             let progress = f64::from(i) * 10.0;
             let at = Point2::new(progress.min(80.0), (progress - 80.0).max(0.0));
-            tracer.push(Sample { at, pressure: 0.5, tilt_deg: 0.0, t_ms: f64::from(i) * 8.0 });
+            tracer.push(Sample { at, pressure: 0.5, tilt_deg: 0.0, t_ms: f64::from(i) * 8.0, toward_deg: 0.0 });
             assert!(tracer.live().last().unwrap().at.distance(at) <= 6.0 + 1e-12);
         }
         let nodes = tracer.finish();
@@ -614,6 +640,7 @@ mod tests {
                     at: Point2::new(400.0 * t, 1500.0 * t * t),
                     pressure: 0.3 + t,
                     tilt_deg: 0.0,
+                    toward_deg: 0.0,
                     t_ms: 1000.0 * t,
                 }
             })

@@ -69,6 +69,7 @@ impl Rig {
             at,
             pressure: 0.5,
             tilt_deg: 0.0,
+            toward_deg: 0.0,
             t_ms: self.t,
             mods: self.mods,
             clicks,
