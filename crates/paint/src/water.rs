@@ -1,8 +1,9 @@
 //! Water on paper, and the paint in it (7.4, A11): what a wash does from the brush until it is dry.
 //!
 //! Water runs from high to low, paper and water together, and takes its paint along. It stays within the edge that the brush gave it, as
-//! dry paper holds it back. At that edge it dries fastest, more water follows, and the paint that comes with it stays there: so
-//! the dark rim comes by itself. Two that are wet together run into each other; one on a dry one lies over it.
+//! dry paper holds it back. While the hand goes on nearby all stays wet, so a field that is laid row by row is one. When it rests the water
+//! dries, fastest at the edge; more water follows there, and the paint that comes with it stays: so the dark rim comes by itself.
+//! Two that are wet together run into each other; one on a dry one lies over it.
 //!
 //! The water's cells are coarser than the paper's: half a millimetre looks as a quarter does and costs a sixteenth. Water and paint are
 //! whole numbers that go from cell to cell, so no paint is made or lost. Time is counted in steps, so a wash that is played again is the
@@ -12,6 +13,7 @@ use crate::grain::{self, Grain};
 use crate::spare::Spare;
 use crate::stick::Touch;
 use crate::surface;
+use std::collections::BTreeMap;
 
 /// A water cell's side in mm.
 pub const CELL_MM: f64 = 0.5;
@@ -25,11 +27,20 @@ const PERIOD: i32 = grain::PERIOD / PAPER;
 /// How much water a brush leaves, and the most that stands on a cell.
 const LAID: i32 = 14_400;
 const DEEPEST: i32 = 30_000;
-/// Dry paper lets water in only from one that stands higher than this, and than its own hill.
-const HOLDS: i32 = 3_500;
+/// Dry paper lets water in only from one that stands higher than this, and than its own hill: than half as much again as one stroke leaves.
+const HOLDS: i32 = 22_000;
+/// Water stays as it is for so many steps after a brush was near, and then dries slowly at first.
+const RESTS: u64 = 180;
+const SLOWLY: u64 = 60;
+/// Near is in the same square of so many cells, or in one of the next ones.
+const SQUARE: i32 = 16;
+const NEAR: i32 = 2;
 /// What dries in a step everywhere, and what more where all around is dry.
 const DRIES: i32 = 48;
 const AT_RIM: i32 = 1_200;
+/// Deep water runs easier than shallow, but no more than this share of 16384 of a difference goes to each side in a step: from a quarter on,
+/// two cells would pass it to and fro for ever.
+const FASTEST: i32 = 3_400;
 /// How fast paint sinks to the paper: in the hollows faster.
 const SINKS: i32 = 1_280;
 /// How far around a cell looks for dry paper, in cells.
@@ -111,8 +122,10 @@ pub struct Water {
     lies: [Vec<i32>; 3],
     /// All ones where the paper is wet, though its water may be gone; else 0.
     wet: Vec<i32>,
-    /// How much of what is around a cell is wet, 0 to 256.
-    around: Vec<i32>,
+    /// How much water goes from a cell into the air in a step, if it has as much.
+    airs: Vec<i32>,
+    /// When a brush came last to a square, by how far up that is and along.
+    came: BTreeMap<(i32, i32), u64>,
     /// The last stroke that came to a cell.
     stroke: Vec<u32>,
     steps: u64,
@@ -131,7 +144,8 @@ impl Water {
             swims: none(),
             lies: none(),
             wet: Vec::new(),
-            around: Vec::new(),
+            airs: Vec::new(),
+            came: BTreeMap::new(),
             stroke: Vec::new(),
             steps: 0,
             span: None,
@@ -159,6 +173,10 @@ impl Water {
         let low = [0, 1].map(|k| (a[k].min(b[k]) - far).floor() as i32);
         let high = [0, 1].map(|k| (a[k].max(b[k]) + far).ceil() as i32);
         self.reach(low.map(|v| v - BEYOND), high.map(|v| v + BEYOND));
+        let squares = [0, 1].map(|k| low[k].div_euclid(SQUARE)..=high[k].div_euclid(SQUARE));
+        for j in squares[1].clone() {
+            self.came.extend(squares[0].clone().map(|i| ((j, i), self.steps)));
+        }
         let way = [b[0] - a[0], b[1] - a[1]];
         let long = (way[0] * way[0] + way[1] * way[1]).max(1e-6);
         let mut open = vec![true; (high[0] - low[0] + 1) as usize];
@@ -239,7 +257,7 @@ impl Water {
             all
         }
         let fields = self.swims.iter_mut().chain(&mut self.lies);
-        for field in fields.chain([&mut self.water, &mut self.wet, &mut self.around]) {
+        for field in fields.chain([&mut self.water, &mut self.wet, &mut self.airs]) {
             *field = laid(field, was, now);
         }
         self.stroke = laid(&self.stroke, was, now);
@@ -273,6 +291,7 @@ impl Water {
         };
         let Some(Span { low, high: to }) = holds(&self.water) else {
             self.wet.fill(0);
+            self.came.clear();
             self.span = None;
             return;
         };
@@ -299,7 +318,7 @@ impl Water {
         self.rims(span);
     }
 
-    /// Works out how near the edge each cell of a part is.
+    /// Works out how fast each cell of a part dries: by how near the edge it is, and how long ago a brush was near.
     fn rims(&mut self, Span { low, high }: Span) {
         let Frame { wide, high: top, .. } = self.frame;
         // The mean is taken twice, so it looks twice as far.
@@ -308,10 +327,36 @@ impl Water {
         let across = to[0] - from[0];
         let row = |j: usize| self.wet[j * wide + from[0]..j * wide + to[0]].iter().map(|v| v & 256);
         let near = mean((from[1]..to[1]).flat_map(row).collect(), across, AROUND);
+        let (mut up, mut share) = (None, Vec::new());
         for (j, row) in (from[1]..).zip(near.chunks_exact(across)).skip(low[1] - from[1]).take(high[1] - low[1]) {
-            self.around[j * wide + low[0]..j * wide + high[0]]
-                .copy_from_slice(&row[low[0] - from[0]..high[0] - from[0]]);
+            let square = (self.frame.y + j as i32).div_euclid(SQUARE);
+            if up.replace(square) != Some(square) {
+                share = self.rested(square, self.frame.x + low[0] as i32, high[0] - low[0]);
+            }
+            let airs = self.airs[j * wide + low[0]..j * wide + high[0]].iter_mut();
+            for (airs, (around, share)) in airs.zip(row[low[0] - from[0]..].iter().zip(&share)) {
+                *airs = ((DRIES + ((AT_RIM * (256 - around)) >> 8)) * share) >> 8;
+            }
         }
+    }
+
+    /// For so many cells of a row of squares, from `x` on: the share of its full speed at which each dries, 0 to 256.
+    fn rested(&self, row: i32, x: i32, many: usize) -> Vec<i32> {
+        let share = |square: i32| {
+            let near = (row - NEAR..=row + NEAR).flat_map(|j| self.came.range((j, square - NEAR)..=(j, square + NEAR)));
+            near.map(|(_, at)| self.steps.saturating_sub(at + RESTS).min(SLOWLY) * 256 / SLOWLY).min().unwrap_or(256)
+                as i32
+        };
+        let mut out = Vec::with_capacity(many + SQUARE as usize);
+        let mut at = x;
+        while out.len() < many {
+            let square = at.div_euclid(SQUARE);
+            let end = (square + 1) * SQUARE;
+            out.resize(out.len() + (end - at) as usize, share(square));
+            at = end;
+        }
+        out.truncate(many);
+        out
     }
 
     fn step(&mut self) {
@@ -347,9 +392,7 @@ impl Water {
     /// Water goes into the air, and paint to the paper.
     fn dries(&mut self, row: std::ops::Range<usize>) {
         let water = &mut self.water[row.clone()];
-        for (h, around) in water.iter_mut().zip(&self.around[row.clone()]) {
-            *h = (*h - DRIES - ((AT_RIM * (256 - around)) >> 8)).max(0);
-        }
+        water.iter_mut().zip(&self.airs[row.clone()]).for_each(|(h, airs)| *h = (*h - airs).max(0));
         let (water, paper) = (&self.water[row.clone()], &self.paper[row.clone()]);
         for (swims, lies) in self.swims.iter_mut().zip(&mut self.lies) {
             let paint = swims[row.clone()].iter_mut().zip(&mut lies[row.clone()]);
@@ -381,7 +424,7 @@ impl Flow {
         for (flow, (((h, z), wet), ((h_b, z_b), wet_b))) in self.water.iter_mut().zip(of) {
             // A quarter at most to each side. Into dry paper only from deep water.
             let open = |from: i32, wet: i32, z: i32| (from >> 2) & (wet | -i32::from(from > HOLDS + z));
-            let falls = ((z + h - z_b - h_b) * ((h + h_b) >> 3)) / 16_384;
+            let falls = ((z + h - z_b - h_b) * ((h + h_b) >> 3).min(FASTEST)) / 16_384;
             *flow = falls.min(open(*h, *wet_b, *z_b)).max(-open(*h_b, *wet, *z));
         }
         for (k, paint) in self.paint.iter_mut().enumerate() {

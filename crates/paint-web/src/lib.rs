@@ -66,7 +66,7 @@ pub extern "C" fn paint_wet(n: u32) -> u32 {
 /// Has a run's water go on (`Runs::flow`).
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
-pub extern "C" fn paint_flow(run: u32, until: u32, most: u32) -> u32 {
+pub extern "C" fn paint_flow(run: u32, until: f64, most: u32) -> u32 {
     put(RUNS.with(|runs| runs.borrow_mut().flow(run, until, most)))
 }
 

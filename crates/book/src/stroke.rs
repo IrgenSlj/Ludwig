@@ -106,6 +106,8 @@ pub struct Stroke {
     pub edge_ink: Option<EdgeInk>,
     /// Positional stabilization percent. Absent for the medium's original response.
     pub stabilization: Option<u32>,
+    /// When a wet brush came down, ms since 1970: what was wet together runs together again. Absent for what does not flow.
+    pub began: Option<f64>,
     /// The stretches of the stroke on this sheet, where it crossed papers: each from one place on its centreline to
     /// another ([`crate::outline::stretch`]), in order. The samples are the whole stroke's, so the ink does not thin or
     /// jump at a cut. Empty for a stroke that is all here.

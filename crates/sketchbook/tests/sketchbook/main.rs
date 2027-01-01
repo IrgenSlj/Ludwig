@@ -31,4 +31,5 @@ mod tools;
 mod tuning;
 mod view_commands;
 mod views;
+mod washes;
 mod wire;

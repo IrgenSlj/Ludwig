@@ -245,7 +245,8 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
 
 **Sketch**
 - Tools for hatch, text and dimension leave marks in the hand's way; a plain dimension takes its number from the scale, or typed.
-- The eraser takes whole things, a circle, or a window: dragged right what lies inside, left the ink inside, cut at its edge. Chalk, pastel and charcoal it rubs, and a trace stays; its window takes them like ink.
+- The eraser takes whole things, a circle, or a window: dragged right what lies inside, left the ink inside, cut at its edge. Chalk, pastel and charcoal it rubs, and a trace stays; its window takes them like ink. A wash goes whole.
+- Wash (ink) and Coffee run together while they are wet and dry with a dark rim some seconds after the hand has gone on; a second wash on a dry one lies over it.
 - Paper tape: a drag lays a strip, as wide as the circle eraser is set; what is drawn over it stays off the paper there. A tap takes it off and leaves a clean edge.
 - Scissors cut a piece out of one of twelve papers, or a paper that lies there; Tab tears. Neon and LEDs light a line, a click puts it out. The typewriter gives each letter a cell. Screen print fills a shape with ink that multiplies, Tab in dots. Laser gives a line or area a job: cut, score, engrave.
 

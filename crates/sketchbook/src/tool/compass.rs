@@ -291,6 +291,7 @@ mod tests {
             edge_ink: None,
             stabilization: None,
             in_space: false,
+            epoch_ms: 0.0,
             high: None,
             held: None,
             assist: Default::default(),

@@ -60,7 +60,7 @@ use crate::pad::{Command, Config, Effects, Pad, Pane, Play, Request, Takes};
 use crate::scene::Delta;
 use crate::taps::Pointer;
 use crate::{Dir2, Point2, Vec2};
-use ludwig_book::dry::Dry;
+use ludwig_book::dry::{Dry, Tool};
 use ludwig_book::edit;
 use ludwig_book::figures;
 use ludwig_book::hit::Bounds;
@@ -141,17 +141,29 @@ impl<'a> Writer<'a> {
         self.f64(dry.cell);
         self.u32(u32::from(dry.cut));
         self.u32(dry.on);
-        let words = 5 + dry.ways.iter().map(|way| 1 + 3 * way.len()).sum::<usize>();
+        let each = if let Tool::Wet(_) = dry.tool { 4 } else { 3 };
+        let words = 5 + dry.ways.iter().map(|way| 1 + each * way.len()).sum::<usize>();
         let words = words + 1 + dry.spares.iter().map(|ring| 1 + 2 * ring.len()).sum::<usize>();
         self.len(4 * words);
-        self.u32(dry.kind as u32);
-        self.u32(dry.cells_wide().to_bits());
-        self.u32(dry.worth.to_bits());
-        self.u32(colour.0 >> 8);
-        self.len(dry.ways.len());
-        for way in dry.touches() {
-            self.len(way.len());
-            way.flatten().for_each(|v| self.u32(v.to_bits()));
+        let (wide, colour) = (dry.cells_wide().to_bits(), colour.0 >> 8);
+        match dry.tool {
+            Tool::Stick(kind) => {
+                [kind as u32, wide, dry.worth.to_bits(), colour].into_iter().for_each(|v| self.u32(v));
+                self.len(dry.ways.len());
+                for way in dry.touches() {
+                    self.len(way.len());
+                    way.flatten().for_each(|v| self.u32(v.to_bits()));
+                }
+            }
+            Tool::Wet(began) => {
+                [wide, colour].into_iter().for_each(|v| self.u32(v));
+                self.f64(began);
+                self.len(dry.ways.len());
+                for way in dry.dabs() {
+                    self.len(way.len());
+                    way.flatten().for_each(|v| self.u32(v.to_bits()));
+                }
+            }
         }
         self.len(dry.spares.len());
         for ring in dry.kept_off() {
@@ -793,6 +805,6 @@ fn kind(geom: &Geom) -> (u32, f64) {
         Geom::Endless { .. } => (12, 0.0),
         Geom::Press(on) => (13, f64::from(u8::from(*on))),
         Geom::Lit(on) => (14, f64::from(u8::from(*on))),
-        Geom::Dry(dry) => (15, dry.width),
+        Geom::Dry(dry) => (if let Tool::Wet(_) = dry.tool { 16 } else { 15 }, dry.width),
     }
 }

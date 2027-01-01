@@ -67,13 +67,14 @@ fn bytes_that_are_no_question_get_no_answer() {
     assert!(runs.show(&question(1, 0, 5, 0)).is_none(), "keeps more than there is");
 }
 
-/// A question with washes along [`WAY`], a dab in each tenth step; each begins where it is told.
-fn washes(run: u32, paper: u32, keep: u32, at: &[u32]) -> Vec<u8> {
-    let mut words = vec![run, paper, keep, at.len() as u32];
-    for at in at {
-        words.extend([80.0f32.to_bits(), 0x00c8_5a28, *at, 1, WAY.len() as u32]);
+/// A question with washes along [`WAY`], a dab every 200 ms; each begins at the time in ms that it is told.
+fn washes(run: u32, paper: u32, keep: u32, began: &[f64]) -> Vec<u8> {
+    let mut words = vec![run, paper, keep, began.len() as u32];
+    for began in began {
+        let time = began.to_bits();
+        words.extend([80.0f32.to_bits(), 0x00c8_5a28, time as u32, (time >> 32) as u32, 1, WAY.len() as u32]);
         for (i, [x, y, press]) in (0..).zip(WAY) {
-            words.extend([x.to_bits(), y.to_bits(), press.to_bits(), 10 * i]);
+            words.extend([x, y, press, 200.0 * i as f32].map(f32::to_bits));
         }
         words.extend([1, SPARE.len() as u32]);
         words.extend(SPARE.iter().flatten().map(|v| v.to_bits()));
@@ -84,11 +85,16 @@ fn washes(run: u32, paper: u32, keep: u32, at: &[u32]) -> Vec<u8> {
 #[test]
 fn washes_are_taken_and_flow_when_they_are_asked_to() {
     let mut runs = Runs::default();
-    runs.wet(&washes(7, PAPER, 0, &[0, 60])).unwrap();
-    assert!(runs.flow(7, 100, 5).unwrap().starts_with(&[0; 4]), "five steps are not enough");
-    while runs.flow(7, u32::MAX, 100).unwrap().starts_with(&[0; 4]) {}
+    runs.wet(&washes(7, PAPER, 0, &[0.0, 1000.0])).unwrap();
+    let far = runs.flow(7, 1700.0, 5).unwrap();
+    assert_eq!(far, [2, 0, 0, 0, 1, 0, 0, 0], "five steps are not enough: no tiles, and it is wet");
+    let near = runs.flow(7, 1700.0, 80).unwrap();
+    assert!(near[0] == 1 && near.len() > 8, "nearly there: what changed since the beginning");
+    let there = runs.flow(7, 1700.0, 30).unwrap();
+    assert_eq!([there[0], there[4]], [0, 1], "there, and wet");
+    while runs.flow(7, f64::INFINITY, 100).unwrap()[0] != 0 {}
     let mut own = Washes::new(Grain::ALL[PAPER as usize]);
-    let dabs = (0..).zip(WAY).map(|(i, at)| Dab { touch: touch(at), after: 10 * i }).collect();
+    let dabs = (0..).zip(WAY).map(|(i, at)| Dab { touch: touch(at), after: 12 * i }).collect();
     // The water's cells are four of the paper's.
     let spares = vec![Spare::new(SPARE.map(|p| p.map(|v| v / 4.0)).to_vec())];
     let wash = Wash { brush: Brush { width: 10.0, paint: paint([200, 90, 40]) }, at: 0, ways: vec![dabs], spares };
@@ -102,19 +108,19 @@ fn washes_are_taken_and_flow_when_they_are_asked_to() {
     assert!(painted > 4);
     // None left: its tiles are told of as gone.
     runs.wet(&washes(7, PAPER, 0, &[])).unwrap();
-    let gone = runs.flow(7, u32::MAX, 0).unwrap();
-    assert!(gone[..4] == [1, 0, 0, 0] && gone.len() > 4 && tiles(&gone[4..]).iter().all(|t| t[2] == 0));
+    let gone = runs.flow(7, f64::INFINITY, 0).unwrap();
+    assert!(gone[..8] == [0; 8] && gone.len() > 8 && tiles(&gone[8..]).iter().all(|t| t[2] == 0));
     runs.end(7);
-    assert!(runs.flow(7, 0, 0).is_none() && runs.tile(7, (0, 0)).is_none());
+    assert!(runs.flow(7, 0.0, 0).is_none() && runs.tile(7, (0, 0)).is_none());
 }
 
 #[test]
 fn bytes_that_are_no_washes_are_not_taken() {
     let mut runs = Runs::default();
-    let whole = washes(1, 0, 0, &[0]);
+    let whole = washes(1, 0, 0, &[0.0]);
     for short in [0, 3, 16, whole.len() - 1] {
         assert!(runs.wet(&whole[..short]).is_none(), "{short} bytes");
     }
-    assert!(runs.wet(&washes(1, 99, 0, &[0])).is_none(), "no such paper");
+    assert!(runs.wet(&washes(1, 99, 0, &[0.0])).is_none(), "no such paper");
     assert!(runs.wet(&washes(1, 0, 5, &[])).is_none(), "keeps more than there is");
 }

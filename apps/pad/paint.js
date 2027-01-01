@@ -351,8 +351,8 @@ export class Painter {
     this.instruments.frame(m, dpr, below);
   }
 
-  /** The marks of a sheet and its draft, in order, where a stick drew some: `{ it }` to paint by itself, or a run of sticks as
-   * `{ parts, its, cell, alpha, on, cut, laid }`. Null for a sheet of ink alone. */
+  /** The marks of a sheet and its draft, in order, where a stick or a wet brush drew some: `{ it }` to paint by itself, or a run of them as
+   * `{ parts, its, cell, alpha, on, wet, cut, laid }`. Null for a sheet of ink alone. */
   inSteps({ sheet, tooth }) {
     const known = this.steps.get(sheet);
     if (known !== undefined) return known;
@@ -369,21 +369,21 @@ export class Painter {
     return steps;
   }
 
-  /** Adds an item to the steps: sticks go on with the run before them, if nothing lies between. */
+  /** Adds an item to the steps: sticks go on with the run before them, and washes too, if nothing lies between. */
   step(it, steps) {
     for (const part of it.parts) {
       const end = steps.at(-1);
       if (part.rubs) {
         // A rubber goes over all that lies on its layer, under ink too, and leaves nothing of its own.
-        for (const s of steps) if (s.parts && s.on === part.on) s.parts.push(inCells(part, s.cell)), s.its.push(it);
+        for (const s of steps) if (s.parts && !s.wet && s.on === part.on) s.parts.push(inCells(part, s.cell)), s.its.push(it);
       } else if (!isDry(part)) {
         if (end?.of === it && end.it) end.it.parts.push(part);
         else steps.push({ of: it, it: { ...it, parts: [part] } });
-      } else if (end?.parts && end.cell === part.cell && end.alpha === part.alpha && end.on === part.on) {
+      } else if (end?.parts && !end.wet === !part.wet && end.cell === part.cell && end.alpha === part.alpha && end.on === part.on) {
         end.parts.push(part), end.its.push(it);
         end.cut ||= part.cut;
       } else {
-        steps.push({ parts: [part], its: [it], cell: part.cell, alpha: part.alpha, on: part.on, cut: part.cut, laid: null });
+        steps.push({ parts: [part], its: [it], cell: part.cell, alpha: part.alpha, on: part.on, wet: part.wet, cut: part.cut, laid: null });
       }
     }
   }

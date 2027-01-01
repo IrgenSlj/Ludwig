@@ -111,7 +111,7 @@ impl Shape {
             // As far as model space goes, and without a width.
             Body::Construction(c) => {
                 let ends = c.placed(&place).path().map(|p| [p.start(), p.end()]);
-                Shape::Line(ends.into_iter().flatten().map(|at| Node { at, r: 0.0, press: 0.0 }).collect())
+                Shape::Line(ends.into_iter().flatten().map(|at| Node { at, r: 0.0, press: 0.0, t: 0.0 }).collect())
             }
             Body::Path(p) => {
                 Shape::Path { path: p.clone(), place, radius: line_radius(item.medium, item.size, p.scale) }

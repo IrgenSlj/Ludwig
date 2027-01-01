@@ -9,7 +9,7 @@
 //! same line from the same hand. The time constants give at 60 Hz the per-sample smoothing the pad was tuned with.
 
 use crate::dash::{self, Measure};
-use crate::media::{self, Spec};
+use crate::media::{self, Lays, Spec};
 use crate::model::{
     EdgeAlignment, EdgeInk, Guide, GuideTurn, Hole, Line, Medium, Path, Pressure, Sample, Size, Stroke,
 };
@@ -56,6 +56,8 @@ pub struct Node {
     pub at: Point2,
     pub r: f64,
     pub press: f64,
+    /// When the hand was there, ms after it came down, which only a wash shows; 0 for a line without a hand.
+    pub t: f64,
 }
 
 /// How hard a line without a hand is pressed.
@@ -65,6 +67,8 @@ pub const EVEN: f64 = 0.5;
 #[derive(Clone, Debug)]
 pub struct Tracer {
     spec: Spec,
+    /// Water has gone on from what a wet brush left: its last touch is one more, and the one before stays.
+    wet: bool,
     size: f64,
     scale: f64,
     device: bool,
@@ -72,8 +76,6 @@ pub struct Tracer {
     stabilization: Option<u32>,
     velocity: Vec2,
     nodes: Vec<Node>,
-    /// When each node's sample came, ms.
-    times: Vec<f64>,
     last: Option<Sample>,
     tip: Option<Sample>,
     pressure: f64,
@@ -84,6 +86,7 @@ impl Tracer {
     pub fn new(medium: Medium, size: Size, pressure: Pressure, scale: f64) -> Self {
         Self {
             spec: media::of(medium).spec,
+            wet: media::of(medium).lays == Lays::Wash,
             size: size.factor(),
             scale,
             device: pressure == Pressure::Device,
@@ -91,7 +94,6 @@ impl Tracer {
             stabilization: None,
             velocity: Vec2::ZERO,
             nodes: Vec::new(),
-            times: Vec::new(),
             last: None,
             tip: None,
             pressure: 0.5,
@@ -164,11 +166,10 @@ impl Tracer {
             w *= 1.0 + ((s.tilt_deg - 25.0) / 45.0).min(1.0) * 1.6;
         }
         if !self.device && self.spec.tapers {
-            w *= taper(s.t_ms - self.times.first().copied().unwrap_or(s.t_ms), TAPER_IN_MS, TAPER_IN_FROM);
+            w *= taper(s.t_ms - self.nodes.first().map_or(s.t_ms, |n| n.t), TAPER_IN_MS, TAPER_IN_FROM);
         }
         let r = (w / 2.0).max(MIN_RADIUS_PX) * self.scale;
-        self.nodes.push(Node { at, r, press: self.pressure });
-        self.times.push(s.t_ms);
+        self.nodes.push(Node { at, r, press: self.pressure, t: s.t_ms });
         self.last = Some(s);
     }
 
@@ -189,30 +190,27 @@ impl Tracer {
             && let (Some(tip), Some(end)) = (self.tip, self.nodes.last())
             && tip.at != end.at
         {
-            out.push(Node { at: tip.at, ..*end });
+            out.push(Node { at: tip.at, t: tip.t_ms, ..*end });
         }
         out
     }
 
     /// The finished centreline; without real pressure the end tapers out.
     pub fn finish(self) -> Vec<Node> {
-        let mut out = self.with_tip(self.stabilization.is_none());
+        let mut out = self.with_tip(self.wet || self.stabilization.is_none());
         if self.stabilization.is_some()
+            && !self.wet
             && let (Some(tip), Some(end)) = (self.tip, out.last_mut())
         {
             end.at = tip.at;
         }
         if !self.device && self.spec.tapers {
-            // The raw tip, when it was added, is the newest.
-            let tip = self.tip.map(|s| s.t_ms);
-            let times = self.times.iter().copied().chain(tip.filter(|_| out.len() > self.nodes.len()));
-            let times: Vec<f64> = times.collect();
-            let end = times.last().copied().unwrap_or(0.0);
-            for (node, t) in out.iter_mut().zip(&times).rev() {
-                if end - t >= TAPER_OUT_MS {
+            let end = out.last().map_or(0.0, |n| n.t);
+            for node in out.iter_mut().rev() {
+                if end - node.t >= TAPER_OUT_MS {
                     break;
                 }
-                node.r = (node.r * taper(end - t, TAPER_OUT_MS, TAPER_OUT_FROM)).max(MIN_RADIUS_PX * self.scale);
+                node.r = (node.r * taper(end - node.t, TAPER_OUT_MS, TAPER_OUT_FROM)).max(MIN_RADIUS_PX * self.scale);
             }
         }
         out
@@ -405,7 +403,7 @@ pub fn line_radius(medium: Medium, size: Size, scale: f64) -> f64 {
 pub fn line_nodes(medium: Medium, size: Size, line: &Line) -> Vec<Node> {
     let r = line_radius(medium, size, line.scale);
     let close = line.closed.then(|| line.vertices.first()).flatten();
-    line.vertices.iter().chain(close).map(|&at| Node { at, r, press: EVEN }).collect()
+    line.vertices.iter().chain(close).map(|&at| Node { at, r, press: EVEN, t: 0.0 }).collect()
 }
 
 /// Samples a path for the sketch hatch's polygon rings. Display and picking use the analytic spans.
@@ -495,6 +493,7 @@ mod tests {
             turns: Vec::new(),
             edge_ink: None,
             stabilization: None,
+            began: None,
             kept: Vec::new(),
         }
     }

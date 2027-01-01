@@ -12,7 +12,7 @@
 
 use crate::dash::lerp;
 use crate::hit::{Bounds, point_segment};
-use crate::media;
+use crate::media::{self, Lays};
 use crate::model::{Body, Item, Line, Sample, Stroke};
 use crate::outline::{self, Node};
 use crate::within::Within;
@@ -209,7 +209,7 @@ pub fn cut(item: &Item, region: &dyn Convex, crumb: f64) -> Left {
         // A stroke kept in stretches, or one round corners, whose guides count its samples: what is left of them.
         // And a stick's, whose paint mixes with what lies before and after it: it keeps its place.
         Body::Stroke(s)
-            if !s.kept.is_empty() || !s.turns.is_empty() || item.rubs || media::of(item.medium).stick.is_some() =>
+            if !s.kept.is_empty() || !s.turns.is_empty() || item.rubs || media::of(item.medium).lays != Lays::Ink =>
         {
             let nodes = outline::trace(item.medium, item.size, s);
             let whole = [[0.0, nodes.len().saturating_sub(1) as f64]];
@@ -229,7 +229,9 @@ pub fn cut(item: &Item, region: &dyn Convex, crumb: f64) -> Left {
             if !hit {
                 return Left::Whole;
             }
-            let some = (!kept.is_empty()).then(|| Body::Stroke(Stroke { kept, ..s.clone() }));
+            // Water that is dry cannot be taken off in part.
+            let wash = media::of(item.medium).lays == Lays::Wash;
+            let some = (!kept.is_empty() && !wash).then(|| Body::Stroke(Stroke { kept, ..s.clone() }));
             Left::Pieces(some.into_iter().collect())
         }
         Body::Stroke(s) => match if s.edge_ink.is_some() || s.stabilization.is_some() {

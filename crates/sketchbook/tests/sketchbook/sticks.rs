@@ -3,12 +3,13 @@
 
 use crate::rig::Rig;
 use ludwig_book::cache::Derived;
-use ludwig_book::dry::Dry;
+use ludwig_book::dry::{Dry, Tool};
 use ludwig_book::outline::Node;
 use ludwig_book::paint::{Geom, Part, Rgba};
 use ludwig_paint::ask::Runs;
 use ludwig_paint::grain::Grain;
 use ludwig_paint::run::Run;
+use ludwig_paint::stick::Kind;
 use ludwig_sketchbook::scene::{Delta, Upsert};
 use ludwig_sketchbook::taps::Pointer;
 use ludwig_sketchbook::wire;
@@ -19,12 +20,12 @@ fn chalk() -> Rig {
     r
 }
 
-fn dry(parts: &[Part]) -> (Dry, Rgba) {
+pub fn dry(parts: &[Part]) -> (Dry, Rgba) {
     let [Part { geom: Geom::Dry(d), colour }] = parts else { panic!("{parts:?}") };
     (d.clone(), *colour)
 }
 
-fn kept(r: &Rig) -> Vec<(Dry, Rgba)> {
+pub fn kept(r: &Rig) -> Vec<(Dry, Rgba)> {
     let book = r.pad.book();
     book.sheet(r.pad.active_sheet()).unwrap().live().map(|i| dry(&Derived::of(book, i).parts)).collect()
 }
@@ -66,13 +67,14 @@ fn what_is_picked_shows_its_outline_and_no_paint() {
 }
 
 /// What the painter hands on, after `handle, sheet, origin, n`: `kind, rgba, width, cell, cut, layer, bytes` and the mark.
-fn sent(d: &Dry, colour: Rgba) -> Vec<u8> {
+pub fn sent(d: &Dry, colour: Rgba) -> Vec<u8> {
     let up = Upsert { handle: 2, sheet: 1, parts: vec![Part { geom: Geom::Dry(d.clone()), colour }] };
     let mut b = Vec::new();
     wire::encode(&Delta { upserts: vec![up], ..Delta::default() }, &mut b);
     let word = |at: usize| u32::from_le_bytes(b[at..at + 4].try_into().unwrap());
     let part = 8 + 8 + 16 + 4;
-    assert_eq!((word(part), word(part + 4)), (15, colour.0));
+    let kind = if let Tool::Wet(_) = d.tool { 16 } else { 15 };
+    assert_eq!((word(part), word(part + 4)), (kind, colour.0));
     assert_eq!(f64::from_le_bytes(b[part + 12..part + 20].try_into().unwrap()), d.cell);
     let (long, mark) = (word(part + 28) as usize, part + 32);
     assert_eq!(mark + long, b.len());
@@ -95,7 +97,7 @@ fn the_page_gets_the_numbers_of_the_book_to_the_bit() {
     let mut page = Runs::default();
     page.show(&question).expect("the module reads what the painter hands on");
     let mut own = Run::new(Grain::FINE);
-    own.show(0, &all.iter().map(|(d, colour)| d.mark(*colour)).collect::<Vec<_>>());
+    own.show(0, &all.iter().map(|(d, colour)| d.mark(Kind::Chalk, *colour)).collect::<Vec<_>>());
     assert!(own.surface().places().count() > 10);
     for at in own.surface().places() {
         assert!(page.tile(1, at).unwrap() == own.surface().picture(at), "{at:?}");

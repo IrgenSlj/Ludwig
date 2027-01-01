@@ -135,6 +135,12 @@ impl Washes {
         }
     }
 
+    /// How many steps it is behind the step `until` of the clock; without end while a wash waits until all is dry.
+    pub fn behind(&self, until: u64) -> u64 {
+        let end = until.saturating_add(self.time.ahead);
+        if self.waits() { u64::MAX } else { end.saturating_sub(self.water.steps()) }
+    }
+
     /// Whether there is water that is not dry yet.
     pub fn wet(&self) -> bool {
         self.water.wet()

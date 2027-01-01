@@ -1,10 +1,11 @@
-//! Chalk, pastel, charcoal and the rubber that takes them away: a stroke of them is where the stick touched and how hard, and its paint follows from the
-//! strokes one after the other on one paper ([`ludwig_paint::run`]). The book keeps the strokes, never the paint.
+//! Chalk, pastel, charcoal and the rubber that takes them away, and the washes of a wet brush: a stroke of them is where it touched, how hard and when,
+//! and its paint follows from the strokes one after the other on one paper ([`ludwig_paint::run`], [`ludwig_paint::wash`]). The book keeps the
+//! strokes, never the paint.
 
 use crate::bounds::Bounds;
 use crate::dash::{self, Piece};
 use crate::drawn::{self, Geom, Part, Rgba};
-use crate::media;
+use crate::media::{self, Lays};
 use crate::model::LayerId;
 use crate::outline::{self, Kept, Node};
 use crate::pen::{Dash, Pen};
@@ -13,15 +14,24 @@ use ludwig_paint::run::Mark;
 use ludwig_paint::spare::Spare;
 use ludwig_paint::stick::Kind;
 use ludwig_paint::surface::CELL_MM;
+use ludwig_paint::wash::Wash;
 
-/// What a stick drew. The stretches of one stroke, or its dashes, are one mark.
+/// What leaves paint.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Tool {
+    Stick(Kind),
+    /// A wet brush, and when it came down, ms since 1970. A line without a hand has no time: 0.
+    Wet(f64),
+}
+
+/// What a stick or a wet brush drew. The stretches of one stroke, or its dashes, are one mark.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Dry {
-    pub kind: Kind,
+    pub tool: Tool,
     /// The side of a cell of paint in sheet units: a cell at true size, times a power of two. Marks with the same cell that follow
     /// each other mix.
     pub cell: f64,
-    /// The stick's width in sheet units.
+    /// Its width in sheet units, of a wet brush at half the hand's force.
     pub width: f64,
     /// How many cells at true size one of its cells stands for ([`ludwig_paint::stick::Stick::worth`]).
     pub worth: f32,
@@ -76,25 +86,34 @@ fn bounded(mut cell: f64, width: f64, all: &[Kept]) -> f64 {
 /// The marks of the stretches `all` of one line, for a pen that is a stick; none for one that is not.
 pub(crate) fn marks(all: &[Kept], pen: Pen) -> Option<Vec<Part>> {
     let media = media::of(pen.medium);
-    let kind = if pen.rubs { Kind::Rubber } else { media.stick? };
-    let width = 2.0 * all.iter().flat_map(|s| &s.nodes).map(|n| n.r).fold(0.0, f64::max);
-    // The scale it was drawn at, with its item's own: a stick is as wide at any pressure.
-    let scale = width / (media.nib_px() * pen.size.factor());
+    let tool = match media.lays {
+        _ if pen.rubs => Tool::Stick(Kind::Rubber),
+        Lays::Ink => return None,
+        Lays::Stick(kind) => Tool::Stick(kind),
+        Lays::Wash => Tool::Wet(0.0),
+    };
+    // The scale it was drawn at, with its item's own, by how wide the medium is where it was pressed like this.
+    let first = all.iter().find_map(|s| s.nodes.first());
+    let by = |n: &Node| 2.0 * n.r / (media.spec.width * media.spec.factor(n.press) * pen.size.factor());
+    let scale = first.map_or(0.0, by);
+    let width = scale * media.nib_px() * pen.size.factor();
     let cell = bounded(cell(scale), width, all);
     let worth = (cell / (scale * TRUE_PX)) as f32;
     let part = |layer: &dash::Layer| {
         let pieces = all.iter().flat_map(|s| dash::split_from(&s.nodes, *layer, s.before, s.whole));
         let way = |piece| match piece {
             Piece::Run(run) => run,
-            Piece::Dot(at) => vec![Node { at, r: width / 2.0, press: outline::EVEN }],
+            Piece::Dot(at) => vec![Node { at, r: width / 2.0, press: outline::EVEN, t: 0.0 }],
         };
         let ways = pieces.map(way).filter(|w| !w.is_empty()).collect();
         Part {
-            geom: Geom::Dry(Dry { kind, cell, width, worth, ways, spares: Vec::new(), cut: false, on: 0 }),
+            geom: Geom::Dry(Dry { tool, cell, width, worth, ways, spares: Vec::new(), cut: false, on: 0 }),
             colour: layer.ink(drawn::colour(pen)),
         }
     };
-    let dash = if pen.rubs { Dash::Solid } else { pen.dash };
+    // Water runs over what a dash leaves out.
+    let solid = pen.rubs || media.lays == Lays::Wash;
+    let dash = if solid { Dash::Solid } else { pen.dash };
     Some(dash.layers().iter().map(part).collect())
 }
 
@@ -113,10 +132,19 @@ pub fn lie_on(parts: &mut [Part], layer: Option<&LayerId>) {
     }
 }
 
+/// Says of the marks of a wet brush among `parts` when it came down.
+pub fn begin(parts: &mut [Part], at: Option<f64>) {
+    for part in parts {
+        if let Geom::Dry(Dry { tool: Tool::Wet(began), .. }) = &mut part.geom {
+            *began = at.unwrap_or(0.0);
+        }
+    }
+}
+
 impl Dry {
     /// Whether it takes paint away.
     pub fn rubs(&self) -> bool {
-        self.kind == Kind::Rubber
+        self.tool == Tool::Stick(Kind::Rubber)
     }
 
     /// The same mark in cells of another side.
@@ -148,12 +176,24 @@ impl Dry {
         (self.width / self.cell) as f32
     }
 
-    /// The mark as paint takes it.
-    pub fn mark(&self, colour: Rgba) -> Mark {
-        let [red, green, blue, _] = colour.0.to_be_bytes();
-        let stick = ludwig_paint::ask::stick(self.kind, self.cells_wide(), self.worth, [red, green, blue]);
+    /// The ways of a wet brush: as [`Dry::touches`], and when, in ms after it came down.
+    pub fn dabs(&self) -> impl Iterator<Item = impl ExactSizeIterator<Item = [f32; 4]> + '_> + '_ {
+        let dab = |([x, y, press], n): ([f32; 3], &Node)| [x, y, press, n.t as f32];
+        self.touches().zip(&self.ways).map(move |(way, nodes)| way.zip(nodes).map(dab))
+    }
+
+    /// The mark of a stick as paint takes it.
+    pub fn mark(&self, kind: Kind, colour: Rgba) -> Mark {
+        let stick = ludwig_paint::ask::stick(kind, self.cells_wide(), self.worth, rgb(colour));
         let ways = self.touches().map(|way| way.map(ludwig_paint::ask::touch).collect()).collect();
         Mark { stick, ways, spares: self.kept_off().map(|ring| Spare::new(ring.collect())).collect() }
+    }
+
+    /// The mark of a wet brush that came down then, as the water takes it.
+    pub fn wash(&self, began: f64, colour: Rgba) -> Wash {
+        let ways: Vec<Vec<_>> = self.dabs().map(Iterator::collect).collect();
+        let spares: Vec<Vec<_>> = self.kept_off().map(Iterator::collect).collect();
+        ludwig_paint::ask::wash(self.cells_wide(), rgb(colour), began, &ways, &spares)
     }
 
     /// The outlines of its ways: for what shows a mark without its paint.
@@ -163,8 +203,8 @@ impl Dry {
 
     /// All that it covers lies within these.
     pub(crate) fn corners(&self) -> impl Iterator<Item = Point2> + '_ {
-        let reach = Vec2::new(self.width / 2.0, self.width / 2.0);
-        self.ways.iter().flatten().flat_map(move |n| [n.at - reach, n.at + reach])
+        let corners = |n: &Node| [n.at - Vec2::new(n.r, n.r), n.at + Vec2::new(n.r, n.r)];
+        self.ways.iter().flatten().flat_map(corners)
     }
 
     pub(crate) fn moved(&self, d: Vec2) -> Dry {
@@ -172,4 +212,9 @@ impl Dry {
         let spares = self.spares.iter().map(|ring| ring.iter().map(|&p| p + d).collect()).collect();
         Dry { ways: self.ways.iter().map(way).collect(), spares, ..*self }
     }
+}
+
+fn rgb(colour: Rgba) -> [u8; 3] {
+    let [red, green, blue, _] = colour.0.to_be_bytes();
+    [red, green, blue]
 }

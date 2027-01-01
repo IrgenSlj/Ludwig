@@ -11,8 +11,18 @@ pub struct Media {
     pub spec: Spec,
     /// The ink when the pen is given no colour.
     pub ink: Colour,
-    /// The stick it is, for what leaves paint on the paper's grain and not a line of ink.
-    pub stick: Option<Kind>,
+    pub lays: Lays,
+}
+
+/// What a medium leaves on the paper.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lays {
+    /// A line of ink.
+    Ink,
+    /// The paint of a stick, on the paper's grain.
+    Stick(Kind),
+    /// Water with paint in it.
+    Wash,
 }
 
 /// How a medium turns input into width. Widths are screen pixels at size [`crate::pen::Size::MEDIUM`].
@@ -53,6 +63,11 @@ impl Media {
     pub fn nib_px(&self) -> f64 {
         self.spec.width * self.spec.factor(0.5)
     }
+
+    /// Whether a stick leaves it, whose paint a rubber takes away.
+    pub fn is_stick(&self) -> bool {
+        matches!(self.lays, Lays::Stick(_))
+    }
 }
 
 const PENCIL: Spec = Spec {
@@ -67,52 +82,56 @@ const PENCIL: Spec = Spec {
 };
 const STEADY: Spec = Spec { tilt_widens: false, ..PENCIL };
 const STICK: Spec = Spec { lo: 1.0, span: 0.0, tapers: false, ..STEADY };
+/// The harder the hand, the wider: as [`ludwig_paint::water::Water::lay`] has it.
+const WASH: Spec = Spec { width: 36.0, lo: 0.5, span: 1.0, tapers: false, ..STEADY };
 
 /// In the order of [`Medium::ALL`].
-const TABLE: [Media; 8] = [
-    Media { medium: Medium::Pencil, spec: PENCIL, ink: Colour(0x4f_5358), stick: None },
+const TABLE: [Media; 10] = [
+    Media { medium: Medium::Pencil, spec: PENCIL, ink: Colour(0x4f_5358), lays: Lays::Ink },
     Media {
         medium: Medium::Pen,
         spec: Spec { width: 1.6, smooth_ms: 13.6, lo: 0.6, span: 0.6, ..STEADY },
         ink: Colour(0x2b_4c8c),
-        stick: None,
+        lays: Lays::Ink,
     },
     Media {
         medium: Medium::TechnicalPen,
         spec: Spec { width: 1.5, smooth_ms: 16.7, lo: 0.85, span: 0.3, ..STEADY },
         ink: Colour(0x18_191d),
-        stick: None,
+        lays: Lays::Ink,
     },
     Media {
         medium: Medium::Brush,
         spec: Spec { width: 11.0, smooth_ms: 25.0, lo: 0.05, span: 1.15, power: 1.6, speed_thins: true, ..STEADY },
         ink: Colour(0x18_191d),
-        stick: None,
+        lays: Lays::Ink,
     },
     Media {
         medium: Medium::Marker,
         spec: Spec { width: 20.0, smooth_ms: 16.7, lo: 0.92, span: 0.08, ..STEADY },
         ink: Colour(0x66_696f),
-        stick: None,
+        lays: Lays::Ink,
     },
     Media {
         medium: Medium::Chalk,
         spec: Spec { width: 14.0, ..STICK },
         ink: Colour(0x93_4a36),
-        stick: Some(Kind::Chalk),
+        lays: Lays::Stick(Kind::Chalk),
     },
     Media {
         medium: Medium::Pastel,
         spec: Spec { width: 18.0, ..STICK },
         ink: Colour(0xb5_833a),
-        stick: Some(Kind::Pastel),
+        lays: Lays::Stick(Kind::Pastel),
     },
     Media {
         medium: Medium::Charcoal,
         spec: Spec { width: 10.0, ..STICK },
         ink: Colour(0x2a_2826),
-        stick: Some(Kind::Charcoal),
+        lays: Lays::Stick(Kind::Charcoal),
     },
+    Media { medium: Medium::InkWash, spec: WASH, ink: Colour(0x76_767c), lays: Lays::Wash },
+    Media { medium: Medium::Coffee, spec: WASH, ink: Colour(0xb0_8458), lays: Lays::Wash },
 ];
 
 #[cfg(test)]

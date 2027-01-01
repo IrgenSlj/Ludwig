@@ -192,4 +192,6 @@ pub const CAME: &[&str] = &[
     "chalk",
     "pastel",
     "charcoal",
+    "ink_wash",
+    "coffee",
 ];

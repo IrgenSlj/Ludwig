@@ -105,6 +105,43 @@ fn a_stroke_lays_its_paint_once_however_often_it_comes_by() {
     assert_eq!(all(&once).map(|v| 2 * v), all(&thrice));
 }
 
+/// A field laid row by row, as a hand does it, is one wash if the hand goes on; if each row is dry before the next one comes, they show.
+#[test]
+fn rows_laid_one_after_the_other_dry_as_one_field() {
+    for grain in [Grain::SMOOTH, Grain::ROUGH] {
+        let [goes_on, rests] = [120, 1200].map(|between| {
+            let mut water = Water::new(grain);
+            for row in 0..4 {
+                let y = 20.0 + 16.0 * f64::from(row);
+                lay(&mut water, row + 1, BLUE, (20.0, y), (60.0, y));
+                water.go(between);
+            }
+            dry(&mut water);
+            // The darkest line along the rows against the whole, away from the field's own edge.
+            let line = |y: f64| mean(&water, 0, |x, at| (28.0..52.0).contains(&x) && (y..y + 1.0).contains(&at));
+            let lines: Vec<f64> = (18..70).map(|y| line(f64::from(y))).collect();
+            lines.iter().copied().fold(0.0, f64::max) * lines.len() as f64 / lines.iter().sum::<f64>()
+        });
+        assert!(goes_on < 1.25 && rests > 1.6, "{grain:?}: darkest line {goes_on}, and with rests {rests}");
+    }
+}
+
+/// Deep water comes to rest: in a pool of several coats no cell differs much from those beside it.
+#[test]
+fn a_deep_pool_lies_still() {
+    let mut water = Water::new(Grain::FINE);
+    for coat in 0..4 {
+        lay(&mut water, coat + 1, BLUE, (20.0, 20.0), (60.0, 20.0));
+        water.go(30);
+    }
+    let at = |x: i32, y: i32| f64::from(water.paint(x, y)[0]);
+    let cells = || (30..50).flat_map(|y| (50..110).map(move |x| (x, y)));
+    let off =
+        cells().map(|(x, y)| (at(x, y) - (at(x + 1, y) + at(x - 1, y) + at(x, y + 1) + at(x, y - 1)) / 4.0).abs());
+    let (most, whole) = (off.fold(0.0, f64::max), cells().map(|(x, y)| at(x, y)).sum::<f64>() / 1200.0);
+    assert!(most < 0.05 * whole, "{most} of {whole}");
+}
+
 /// The cells grow with the water: wherever a deep dab lies by the first and runs over its edge, there are enough, and time goes on.
 #[test]
 fn a_dab_at_any_distance_from_another_dries() {
@@ -137,5 +174,5 @@ fn played_in_slices_or_at_once_it_is_the_same_everywhere() {
     let whole = play(60);
     assert_eq!(play(1), whole);
     assert_eq!(play(12), whole);
-    assert_eq!(whole, 0xa645_d6c2_5a37_0b83, "{whole:#018x}");
+    assert_eq!(whole, 0xd17e_c60f_a288_849f, "{whole:#018x}");
 }

@@ -92,7 +92,7 @@ pub struct Eraser {
 
 /// Whether a stick drew it.
 fn stick(item: &Item) -> bool {
-    !item.rubs && media::of(item.medium).stick.is_some()
+    !item.rubs && media::of(item.medium).is_stick()
 }
 
 impl Eraser {

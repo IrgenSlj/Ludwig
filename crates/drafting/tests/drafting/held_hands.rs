@@ -5,6 +5,7 @@
 use crate::rig::Rig;
 use crate::rig::line::{ludwig, start, talk, tools, typed, ways};
 use ludwig_book::json;
+use ludwig_book::model::Body;
 use ludwig_drafting::ENTRIES;
 use ludwig_ops::modes::Mode;
 use ludwig_sketchbook::Point2;
@@ -234,7 +235,15 @@ fn two_fingers_in_the_middle_keep_what_was_picked() {
                 let mut seen = Vec::new();
                 for (x, y) in [(-120.0, 3.0), (-47.0, 80.0), (-90.0, 40.0), (60.0, 2.0)] {
                     act(&mut r, Tap(x, y));
-                    let bodies: Vec<String> = r.sheet().live().map(|i| format!("{:?} {:?}", i.body, i.place)).collect();
+                    // The fingers take their time, so a wash comes down later.
+                    let any_time = |mut body: Body| {
+                        if let Body::Stroke(s) = &mut body {
+                            s.began = None;
+                        }
+                        body
+                    };
+                    let bodies: Vec<String> =
+                        r.sheet().live().map(|i| format!("{:?} {:?}", any_time(i.body.clone()), i.place)).collect();
                     seen.push((r.pad.chrome().status, bodies));
                     if pinched {
                         pinch(&mut r);

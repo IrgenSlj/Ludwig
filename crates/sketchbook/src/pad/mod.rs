@@ -31,6 +31,7 @@ macro_rules! cx {
             guide: ludwig_book::model::Guide::Hand,
             edge_ink: None,
             stabilization: None,
+            epoch_ms: $pad.epoch_ms,
             notes: Vec::new(),
             aim: crate::tool::Aim::default(),
             follow: $pad.catalogue.follow(),

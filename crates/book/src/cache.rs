@@ -48,6 +48,9 @@ impl Derived {
         if book.fades(item) {
             paint::faint(&mut parts);
         }
+        if let Body::Stroke(stroke) = &item.body {
+            dry::begin(&mut parts, stroke.began);
+        }
         dry::lie_on(&mut parts, item.on.as_ref().map(|on| &on.layer));
         Self {
             version: item.meta.version,

@@ -41,7 +41,7 @@ painter ◀─ next frame ◀─ Effects ◀─ scene ◀───────�
 
 `crates/sketchbook-web` exports one `Pad` to wasm. Commands and the keys' state cross as JSON, the scene as little-endian records (`wire.rs`): each item has an `f64` origin and `f32` offsets from it, so a
 drawing far from zero keeps its detail. Five modules: `drafting.wasm` (the session with all tools), and, loaded after the first paint or when first used, `analysis.wasm` (regions), `files.wasm`
-(SVG, PDF, DXF, `.mies`), `solid.wasm` (3D) and `paint.wasm` (what chalk leaves on the grain of a paper). The session asks for the analysis through the page and refuses a region by name until it is there.
+(SVG, PDF, DXF, `.mies`), `solid.wasm` (3D) and `paint.wasm` (what chalk and water leave on a paper). The session asks for the analysis through the page and refuses a region by name until it is there.
 In 3D the meshes of all parts lie in one buffer, and a view paints many places with a few calls, as a building repeats few parts at many places (`batch3d.js`).
 
 The page is ES modules without a build step. The first lines of each file say what it is for; the main ones:
@@ -49,7 +49,7 @@ The page is ES modules without a build step. The first lines of each file say wh
 | Part | Files |
 |---|---|
 | Wiring | `app.js`, `wasm.js`, `input.js`, `scroll.js`, `scene.js` |
-| Painting | `paint.js`, `ground.js`, `parts.js`, `dry.js` (chalk), `desk.js`; 3D: `brush3d.js`, `batch3d.js`, `ground3d.js`, `sky3d.js`, `pace3d.js`, `marks3d.js`, `picture3d.js`, `settle3d.js` |
+| Painting | `paint.js`, `ground.js`, `parts.js`, `dry.js` (chalk and washes), `desk.js`; 3D: `brush3d.js`, `batch3d.js`, `ground3d.js`, `sky3d.js`, `pace3d.js`, `marks3d.js`, `picture3d.js`, `settle3d.js` |
 | Keys | `chrome.js`, `keys.js`, `tools.js`, `values.js`, `atpointer.js`, `modes.js`, `rest.js`, `fits.js`, `makesway.js` (the hint lets a passing pointer through); `icons.js` is written by `tools/icons/pad.py` |
 | Windows at the corners | `panelframe.js`, `frames.js`, `tiles.js`, and in them `line.js`, `agent.js`, `sift.js`, `properties.js` |
 | Lists and pop-ups | `lists.js` with `sheetlist.js` and `layerlist.js`, `popup.js` (the one template), `sheet.js`, `gridwindow.js` |
@@ -88,6 +88,11 @@ or PDF holds each run as a picture of the very cells that the screen shows, at t
 **The eraser rubs them as on paper**: it lays a stroke of its own over them (`rubs` in the file) that takes paint away and leaves a trace. It reaches all paint that lies
 below it on its layer, under ink too; one pass over several layers leaves one such stroke on each that is not locked. What was drawn is all still there, so an undo brings it back, and nobody
 can click on a rubber's stroke, as nobody sees it. A window eraser and Delete take it like any other. Strokes of two layers do not mix.
+
+**Ink wash and coffee** (7.4) are strokes that say when the brush came down (`began`, in ms since 1970; each of their points has its own time as before). Washes that follow each other on one layer are
+one run: the water of each goes into the one before where that is still wet. Near the hand nothing dries; after three seconds of rest the water goes, in some seconds, and leaves more paint at its rim. The clock has 60 steps a second. The page plays the run on, 100 ms behind
+the hand, so that no touch comes after its time; a book that is opened plays its washes as fast as it can, and until they are there the page shows plain lines. A print plays them until all is dry. A wash
+that is older than the one below it, as a copy is, is laid when all is dry. The eraser and a window eraser take a wash whole.
 
 **Paper tape** is a strip with torn ends, a hatch of its own kind in its place in the order (`tape` in the file: `lies` or `off`). Lines, strokes and hatches drawn
 after it on its layer keep off it from the start: ink is clipped there, paint leaves those cells alone. A tap with the tape tool, the eraser or Delete takes it off,

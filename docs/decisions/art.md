@@ -67,6 +67,12 @@ Light, print, type, laser and paint: the tools of the Art mode and what they are
 - **Paper tape (2027-01-01)** is an item in the order, and so is taking it off: a mark between the two shows nowhere under the strip. Nothing is cut and no item names
   another, so an undo and two people's changes need nothing new. It acts on its own layer, as the eraser does. Rejected: strokes cut at its edge (chalk would begin anew there, and an undo of
   the tape alone could not bring them back); a list of marks kept in the tape (two versions of a list cannot be merged).
+- **Washes (2027-01-01).** A wet stroke says when it came down, and the water is played by that clock in whole steps: 60 a second, in cells of 0.5 mm, whole numbers only. So two washes run
+  together if the first was wet when the second came, on every screen and print alike, and nobody has to save the water. Measured: cells of 0.25 mm cost sixteen times as much and look the same;
+  cells of 1 mm lose the dark rims. Nothing dries within about two centimetres of where the brush was in the last three seconds: else each row of a field had its own dark
+  line, twice as dark as the field, before the next row came. What is late (an undo, a change further back) goes back to the last time all was dry. Rejected: water that only the screen has (a print would differ); a wash
+  saved as a picture (no undo, no finer drawing later); edges that grow as polygons (they have no rims of their own). Known limits: a pencil line between two washes parts
+  them; along tape the edge is 0.5 mm coarse.
 - **On a print (2027-01-01).** A page that is saved works the same runs out and holds each as a picture, a cell a pixel: 0.125 mm is 203 to the
   inch. The packer and the PNG are our own, 150 lines; codes made for each picture would save an eighth and are twice the code.
 - **The papers' hills (2027-01-01)** are a field of slopes on a lattice that lies askew, another way for each size. Heights on a lattice along the

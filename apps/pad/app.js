@@ -18,7 +18,7 @@ import { Player } from './play.js';
 import { stopped } from './stopped.js';
 import { AtPointer } from './atpointer.js';
 import { reliefFrom } from './ground.js';
-import { loadPaint } from './dry.js';
+import { clockFrom, loadPaint } from './dry.js';
 
 const DRAFTING_WASM = new URL('./drafting.wasm', import.meta.url);
 const ANALYSIS_WASM = new URL('./analysis.wasm', import.meta.url);
@@ -75,7 +75,9 @@ async function main() {
   /** What the drafting module may ask: regions, and the sections of the book. */
   const exports = await instantiate(DRAFTING_WASM, new Modules(analysis.serve, (book) => solids && solids.cut(book)));
   const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-  const pad = new Pad(exports, seed, Date.now());
+  const epoch = Date.now();
+  clockFrom(epoch);
+  const pad = new Pad(exports, seed, epoch);
   pad.command({ do: 'program', program: 'ludwig' });
   const canvas = document.getElementById('pad');
   reliefFrom((code) => pad.relief(code));

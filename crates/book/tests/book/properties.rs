@@ -38,6 +38,7 @@ fn stroke(a: Point2, b: Point2) -> Body {
         turns: Vec::new(),
         edge_ink: None,
         stabilization: None,
+        began: None,
         kept: Vec::new(),
     })
 }
@@ -212,7 +213,7 @@ fn outline_is_deterministic() {
     assert_eq!(h, OUTLINE_BITS, "outline bits changed: {h:#x}");
 }
 
-const OUTLINE_BITS: u64 = 0x0865_f480_c25b_ba17;
+const OUTLINE_BITS: u64 = 0x8f80_c910_c0b8_9027;
 
 #[derive(Clone, Debug)]
 enum Op {
@@ -292,7 +293,7 @@ proptest! {
             .enumerate()
             .map(|(i, &(x, y, pressure, tilt_deg))| Sample { at: Point2::new(x, y), pressure, tilt_deg, t_ms: i as f64 * 7.3 })
             .collect();
-        let body = Body::Stroke(Stroke { pressure: Pressure::Device, scale: 0.264_583_3, samples, guide: Guide::Hand, turns: Vec::new(), edge_ink: None, stabilization: None, kept: Vec::new() });
+        let body = Body::Stroke(Stroke { pressure: Pressure::Device, scale: 0.264_583_3, samples, guide: Guide::Hand, turns: Vec::new(), edge_ink: None, stabilization: None, began: None, kept: Vec::new() });
         commit(&mut book, &mut h, vec![add("p", body)], st(9)).unwrap();
         let back = Book::from_json(&book.to_json()).unwrap();
         prop_assert_eq!(back, book);

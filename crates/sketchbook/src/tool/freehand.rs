@@ -14,12 +14,13 @@ use super::{Cx, Draft, Event, Outcome, Style, Tool};
 use crate::gesture::Point;
 use crate::taps::Pointer;
 use ludwig_book::edit::Edit;
+use ludwig_book::media::{self, Lays};
 use ludwig_book::model::{Body, EdgeInk, Guide, GuideTurn, LayerId, Pressure, Sample, SheetId, Stroke};
 use ludwig_book::outline::{Tracer, align_edges, edgewise, stretches, trace};
 use ludwig_book::paint::{self, Part};
 use ludwig_book::pen::{Medium, Pen};
 use ludwig_book::route::{Lands, Papers, Reach, Shown};
-use ludwig_book::{dry, media, tape};
+use ludwig_book::{dry, tape};
 
 /// A stroke in progress (the compass builds its arcs with one too).
 #[derive(Clone, Debug)]
@@ -36,6 +37,8 @@ pub(super) struct Live {
     /// The corners it went round.
     turns: Vec<GuideTurn>,
     stabilization: Option<u32>,
+    /// When a wet brush came down, in ms since 1970.
+    began: Option<f64>,
     /// The sheets as the stroke began, if there are others to cross, and where what no longer changes of it falls.
     papers: Option<Shown>,
     reaches: Vec<Reach>,
@@ -58,6 +61,7 @@ impl Live {
             aligned: cx.edge_ink.map(|ink| (cx.guide, ink)),
             turns: Vec::new(),
             stabilization,
+            began: (media::of(style.pen.medium).lays == Lays::Wash).then_some(cx.epoch_ms + p.t_ms),
             papers: Papers::of(cx.book, cx.sheet),
             reaches: Vec::new(),
         };
@@ -82,6 +86,7 @@ impl Live {
             aligned: None,
             turns: Vec::new(),
             stabilization: None,
+            began: None,
             papers: None,
             reaches: Vec::new(),
         };
@@ -120,6 +125,7 @@ impl Live {
             turns: self.turns,
             edge_ink,
             stabilization: self.stabilization,
+            began: self.began,
             kept: Vec::new(),
         }
     }
@@ -132,7 +138,9 @@ impl Live {
 
     pub(super) fn push(&mut self, p: &Point) {
         let s = Sample { at: p.at, pressure: p.pressure, tilt_deg: p.tilt_deg, t_ms: (p.t_ms - self.t0).max(0.0) };
-        if self.stabilization.is_none() && self.samples.last().is_some_and(|l| l.at == s.at) {
+        // Of a wet brush it counts how long it stayed.
+        let stays = self.samples.last().is_some_and(|l| l.at == s.at);
+        if stays && self.stabilization.is_none() && self.began.is_none() {
             return;
         }
         self.samples.push(s);
@@ -159,6 +167,7 @@ impl Live {
         let ink = || if self.turns.is_empty() { paint::line(&nodes, pen) } else { paint::stretches(&all(&[]), pen) };
         let ink = |sheet: &SheetId| {
             let mut ink = ink();
+            dry::begin(&mut ink, self.began);
             dry::lie_on(&mut ink, self.layer.as_ref());
             tape::keep_off(cx.book, sheet, self.layer.as_ref(), &mut ink);
             ink
@@ -181,6 +190,7 @@ impl Live {
             }
             let all = all(&here);
             let mut ink = paint::stretches(&all, pen);
+            dry::begin(&mut ink, self.began);
             dry::lie_on(&mut ink, self.layer.as_ref());
             tape::keep_off(cx.book, id, self.layer.as_ref(), &mut ink);
             Some((id.clone(), if papers.cuts(i, &all) { paint::cut(ink) } else { ink }))

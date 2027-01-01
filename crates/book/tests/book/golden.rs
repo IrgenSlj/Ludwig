@@ -97,6 +97,7 @@ fn book() -> Book {
             turns: Vec::new(),
             edge_ink: None,
             stabilization: None,
+            began: None,
             kept: Vec::new(),
         })
     };

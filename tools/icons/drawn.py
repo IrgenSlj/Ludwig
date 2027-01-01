@@ -108,6 +108,21 @@ DRAWN = {
         f'<path d="M2 21.8C6 20.6 10 22.6 15.6 21.4"{ACT}/>',
         INK,
     ),
+    # A round brush full of water, and the pool it leaves, darker at its rim.
+    "ink_wash": (
+        f'<path d="{poly(at(1.5, 0), at(4, -2.4), at(8, -2.9), at(10.5, -1.5), at(10.5, 1.5), at(8, 2.9), at(4, 2.4))}"/>'
+        f'<path d="{band(10.5, 22, 1.5, 0.8)}"/>'
+        '<path d="M1.6 20.4C4 18.6 7 20.8 10 19.8C13 18.8 15.6 19.4 15.4 21.2C15.2 23 11 22.6 7.6 22.2C4.2 21.8 0.6 22.4 1.6 20.4Z" fill="wash"/>'
+        f'<path d="M1.6 20.4C4 18.6 7 20.8 10 19.8C13 18.8 15.6 19.4 15.4 21.2C15.2 23 11 22.6 7.6 22.2C4.2 21.8 0.6 22.4 1.6 20.4Z"{ACT}/>',
+        INK,
+    ),
+    # A cup of coffee, and the ring that it leaves.
+    "coffee": (
+        '<path d="M4.4 4.4H16.6V9.6C16.6 13.6 14 15 10.5 15C7 15 4.4 13.6 4.4 9.6Z"/>'
+        '<path d="M16.6 6.2C20.8 5.2 21.2 11.4 16.2 11.4M4.4 7.2H16.6"/>'
+        f'<path d="M3.6 19.6C5.6 17.6 15.4 17.6 17.4 19.6 15.4 22.2 5.6 22.2 3.6 19.6Z"{ACT}/>',
+        OCHRE,
+    ),
     # A strip of paper tape, torn at both ends, and the lines it kept off.
     "tape": (
         '<path d="M2 15.2 4 13.4 3.2 11.6 5.4 10 4.8 8.2 21.4 3.6 20.4 5.8 22 7.2 20.6 9 21.6 10.6 4.4 17.2Z" fill="wash"/>'
@@ -505,7 +520,7 @@ SHARED = {
 }
 
 # Ids drawn at both weights (the tool keys); the rest only at the small weight.
-TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brush", "marker", "chalk", "pastel", "charcoal", "tape"]
+TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brush", "marker", "chalk", "pastel", "charcoal", "ink_wash", "coffee", "tape"]
 TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "window_hatch", "text", "sticky"]
 TOOLS += ["dimension", "leader", "level_mark", "polyline", "move", "copy", "rotate", "mirror", "scale", "align", "array"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]

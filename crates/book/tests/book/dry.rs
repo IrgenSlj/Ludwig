@@ -10,6 +10,7 @@ use ludwig_book::paper::Stock;
 use ludwig_book::pen::{Dash, Medium, Pen, Size};
 use ludwig_book::{Point2, Vec2};
 use ludwig_paint::run::Run;
+use ludwig_paint::stick::Kind;
 
 /// Sheet units to a px at true size, near enough: 4.5 px to the mm.
 const TRUE: f64 = 1.0 / 4.5;
@@ -37,6 +38,7 @@ fn stroke(scale: f64) -> Stroke {
         turns: Vec::new(),
         edge_ink: None,
         stabilization: None,
+        began: None,
         kept: Vec::new(),
     }
 }
@@ -50,7 +52,7 @@ fn dry(stroke: &Stroke, pen: Pen) -> Dry {
 /// A number for all the tiles of a run.
 fn painted(all: &[Dry]) -> u64 {
     let mut run = Run::new(Stock::Watercolour.relief());
-    run.show(0, &all.iter().map(|d| d.mark(paint::colour(chalk()))).collect::<Vec<_>>());
+    run.show(0, &all.iter().map(|d| d.mark(Kind::Chalk, paint::colour(chalk()))).collect::<Vec<_>>());
     let surface = run.surface();
     assert!(surface.places().count() > 4);
     let bytes = surface.places().flat_map(|at| surface.picture(at));
@@ -119,7 +121,7 @@ fn a_stroke_is_as_strong_at_every_zoom() {
         let scale = TRUE * zoom;
         let d = dry(&stroke(scale), chalk());
         let mut run = Run::new(Stock::Smooth.relief());
-        run.show(0, &[d.mark(paint::colour(chalk()))]);
+        run.show(0, &[d.mark(Kind::Chalk, paint::colour(chalk()))]);
         let surface = run.surface();
         let covers = surface.places().flat_map(|at| surface.picture(at)).skip(3).step_by(4).map(f64::from).sum::<f64>();
         covers * (d.cell / scale).powi(2)

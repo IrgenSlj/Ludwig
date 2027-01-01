@@ -391,6 +391,8 @@ pub struct Cx<'a> {
     pub stabilization: Option<u32>,
     /// The hand is in a 3D view.
     pub in_space: bool,
+    /// When the hand's time 0 was, in ms since 1970.
+    pub epoch_ms: f64,
     /// How high over the figure's plane the place is, where it is taken in a 3D view; a drawing says nothing of it.
     pub high: Option<f64>,
     /// What the next place is held to: the lock, a typed angle or a typed first side.

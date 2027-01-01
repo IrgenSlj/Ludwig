@@ -25,6 +25,8 @@ pub static MARKER: C = hand("marker", "Marker", F::Media).keys(&[Key::canvas_shi
 pub static CHALK: C = hand("chalk", "Chalk", F::Media);
 pub static PASTEL: C = hand("pastel", "Pastel", F::Media);
 pub static CHARCOAL: C = hand("charcoal", "Charcoal", F::Media);
+pub static INK_WASH: C = hand("ink_wash", "Wash", F::Media);
+pub static COFFEE: C = hand("coffee", "Coffee", F::Media);
 pub static WATERCOLOUR: C = hand("watercolour", "Watercolour", F::Media);
 pub static ERASER: C = C::new("eraser", "Eraser", F::Change, T::Change, L::Tool)
     .keys(&[Key::canvas("e")])
@@ -99,6 +101,8 @@ pub static ROWS: &[&C] = &[
     &CHALK,
     &PASTEL,
     &CHARCOAL,
+    &INK_WASH,
+    &COFFEE,
     &WATERCOLOUR,
     &ERASER,
     &COMPASS,

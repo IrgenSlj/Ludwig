@@ -72,6 +72,7 @@ mod tests {
             turns: Vec::new(),
             edge_ink,
             stabilization: None,
+            began: None,
             kept: Vec::new(),
         }
     }

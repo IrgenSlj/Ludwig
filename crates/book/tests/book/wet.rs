@@ -1,7 +1,7 @@
 //! What sticks drew on a page that is saved (7.1): a picture of the same cells of paint as on the screen, in the PDF and in the SVG.
 
 use crate::common::p;
-use ludwig_book::dry::Dry;
+use ludwig_book::dry::Tool;
 use ludwig_book::edit::{Edit, History, Stamp, commit};
 use ludwig_book::model::{Anchor, Body, Book, Edge, ItemId, Line, Rect, SheetId, SheetKind};
 use ludwig_book::page::pack::{letters, packed, png};
@@ -127,7 +127,10 @@ fn a_page_has_the_cells_that_the_screen_shows() {
     let book = sheet(vec![(pen(Medium::Chalk), line(20.0, TRUE)), (pen(Medium::Charcoal), line(22.0, TRUE))]);
     let sheet = book.sheet(&SheetId("s".into())).unwrap();
     let dry = |item| match &Derived::on(&book, None, item).parts[..] {
-        [paint::Part { geom: Geom::Dry(d), colour }] => Dry::mark(d, *colour),
+        [paint::Part { geom: Geom::Dry(d), colour }] => match d.tool {
+            Tool::Stick(kind) => d.mark(kind, *colour),
+            Tool::Wet(_) => panic!("no wash here"),
+        },
         parts => panic!("{parts:?}"),
     };
     let mut run = Run::new(sheet.head.stock().relief());

@@ -29,10 +29,14 @@ pub enum Medium {
     Pastel,
     /// A stick of charcoal: thin and dark, it goes on in one breath.
     Charcoal,
+    /// Ink thinned with water, on a wet brush: washes run together while they are wet, and dry with a dark rim.
+    InkWash,
+    /// Coffee, on the same brush.
+    Coffee,
 }
 
 impl Medium {
-    pub const ALL: [Medium; 8] = [
+    pub const ALL: [Medium; 10] = [
         Medium::Pencil,
         Medium::Pen,
         Medium::TechnicalPen,
@@ -41,6 +45,8 @@ impl Medium {
         Medium::Chalk,
         Medium::Pastel,
         Medium::Charcoal,
+        Medium::InkWash,
+        Medium::Coffee,
     ];
 }
 
@@ -52,7 +58,9 @@ names!(Medium {
     Marker: "marker",
     Chalk: "chalk",
     Pastel: "pastel",
-    Charcoal: "charcoal"
+    Charcoal: "charcoal",
+    InkWash: "ink_wash",
+    Coffee: "coffee"
 });
 
 /// The colour pencil's own ink, red, while it was a medium of its own.

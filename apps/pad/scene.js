@@ -5,25 +5,39 @@ const TAG = {
   UPSERT: 1, REMOVE: 2, ORDER: 3, DRAFT: 4, LAYERS: 5, RESET: 6, INSTRUMENT: 7, DESK: 8, OVER: 9, ASIDE: 10,
 };
 export const KIND = { INK: 1, RINGS: 2, LINES: 3, DOTS: 4, FRAME: 5, TEXT: 6, LENS: 7, PATH: 8, IMAGE: 9, STRETCHES: 10, CLIP: 11, ENDLESS: 12, PRESS: 13, LIT: 14, DRY: 15 };
+/** A wash comes as its own kind, and is paint like a stick's from then on. */
+const WET = 16;
 export const LOOK = { ACRYLIC: 1, METAL: 2, ENGRAVE: 3, MARK: 4, LENS: 5, LIQUID: 6 };
 
 const utf8 = new TextDecoder();
 
 /** Where a stick's mark goes, way by way, as offsets from the origin: `kind, width, worth, colour, ways`, then each way's touches
  * (crates/paint/src/ask.rs). */
-function touched(mark, cell, ox, oy) {
+function touched(mark, cell, ox, oy, each) {
   const words = new DataView(mark.buffer), ways = [];
   let at = 20;
   for (let n = words.getUint32(16, true); n > 0; n--) {
     const pts = new Float32Array(words.getUint32(at, true) * 2);
     at += 4;
-    for (let k = 0; k < pts.length; k += 2, at += 12) {
+    for (let k = 0; k < pts.length; k += 2, at += each) {
       pts[k] = words.getFloat32(at, true) * cell - ox;
       pts[k + 1] = words.getFloat32(at + 4, true) * cell - oy;
     }
     ways.push(pts);
   }
   return ways;
+}
+
+/** When the last touch of a wash came, in ms since 1970, and where on the sheet. */
+function ends(mark, cell) {
+  const words = new DataView(mark.buffer), began = words.getFloat64(8, true);
+  let at = 20, long = 0, tip = [0, 0];
+  for (let n = words.getUint32(16, true); n > 0; n--) {
+    const end = at + 4 + words.getUint32(at, true) * 16;
+    if (end > at + 4) tip = [words.getFloat32(end - 16, true) * cell, words.getFloat32(end - 12, true) * cell], long = Math.max(long, words.getFloat32(end - 4, true));
+    at = end;
+  }
+  return { at: began + long, tip };
 }
 
 class Reader {
@@ -93,16 +107,17 @@ class Reader {
         out.push({ kind, rgba, both, at, along });
         continue;
       }
-      if (kind === KIND.DRY) {
+      if (kind === KIND.DRY || kind === WET) {
+        const wet = kind === WET;
         const cell = this.f64(), cut = this.u32() !== 0, on = this.u32(), mark = this.copy(this.u32());
-        const ways = touched(mark, cell, ox, oy);
+        const ways = touched(mark, cell, ox, oy, wet ? 16 : 12);
         for (const pts of ways) {
           for (let k = 0; k < pts.length; k += 2) {
             box[0] = Math.min(box[0], pts[k] - width / 2), box[2] = Math.max(box[2], pts[k] + width / 2);
             box[1] = Math.min(box[1], pts[k + 1] - width / 2), box[3] = Math.max(box[3], pts[k + 1] + width / 2);
           }
         }
-        out.push({ kind, rgba, width, cell, cut, on, mark, ways });
+        out.push({ kind: KIND.DRY, rgba, width, cell, cut, on, mark, ways, wet: wet ? ends(mark, cell) : null });
         continue;
       }
       const runs = [];

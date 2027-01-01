@@ -3,7 +3,7 @@
 use crate::common::p;
 use ludwig_book::cache::Derived;
 use ludwig_book::cut::{self, Left};
-use ludwig_book::dry::Dry;
+use ludwig_book::dry::{Dry, Tool};
 use ludwig_book::edit::{Edit, History, Stamp, commit};
 use ludwig_book::hit::Bounds;
 use ludwig_book::layer::LayerDef;
@@ -34,6 +34,7 @@ fn stroke(y: f64, scale: f64) -> Body {
         turns: Vec::new(),
         edge_ink: None,
         stabilization: None,
+        began: None,
         kept: Vec::new(),
     })
 }
@@ -110,7 +111,7 @@ fn it_is_saved_and_no_pen_makes_paint_of_it() {
     commit(&mut book, &mut History::default(), vec![red(0), red(1)], stamp).unwrap();
     assert_eq!([item(&book, 0).rubs, item(&book, 1).rubs], [false, true]);
     let kind = |i| match &Derived::of(&book, &item(&book, i)).parts[..] {
-        [ludwig_book::paint::Part { geom: Geom::Dry(Dry { kind, .. }), .. }] => *kind,
+        [ludwig_book::paint::Part { geom: Geom::Dry(Dry { tool: Tool::Stick(kind), .. }), .. }] => *kind,
         parts => panic!("{parts:?}"),
     };
     assert_eq!([kind(0), kind(1)], [Kind::Charcoal, Kind::Rubber]);

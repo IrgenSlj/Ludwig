@@ -561,6 +561,7 @@ fn stroke<'o, 'a>(o: &'o mut Obj<'a>, s: &Stroke) -> &'o mut Obj<'a> {
         .field_if(!s.turns.is_empty(), "turns", &s.turns)
         .field_if(s.edge_ink.is_some(), "edge_ink", &s.edge_ink)
         .field_if(s.stabilization.is_some(), "stabilization", &s.stabilization)
+        .field_if(s.began.is_some(), "began", &s.began)
         .field_if(!s.kept.is_empty(), "kept", &s.kept)
 }
 
@@ -608,6 +609,7 @@ impl FromJson for Body {
                 turns: f.or("turns", Vec::new())?,
                 edge_ink: f.opt("edge_ink")?,
                 stabilization: f.opt("stabilization")?,
+                began: f.opt("began")?,
                 kept: f.or("kept", Vec::new())?,
             }),
             BodyKind::Line => {
