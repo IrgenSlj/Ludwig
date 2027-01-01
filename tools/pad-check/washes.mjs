@@ -28,12 +28,13 @@ const cells = () => {
   }
   return sum;
 };
-/** The longest time between two frames until all is dry. */
-const pace = () => new Promise((done) => {
+/** The longest time between two of 90 frames; `again`: the page draws each anew, as it does while water dries. */
+const pace = (again) => new Promise((done) => {
   let [last, most, n] = [performance.now(), 0, 0];
   const next = () => {
     const now = performance.now();
     most = Math.max(most, now - last), last = now, n++;
+    if (again) window.pad.painter.again(), window.pad.painter.frame();
     if (n < 90) requestAnimationFrame(next);
     else done(Math.round(most));
   };
@@ -56,9 +57,11 @@ try {
   const first = await until(tab, water, (w) => w.length === 1 && w[0].shown === 1, 'washes: the stroke shows as water');
   check(first[0].wet, 'washes: it is wet when the hand lifts');
   await shot(tab, 'wet');
-  const most = await on(tab, pace);
-  check(most < 120, `washes: the page goes on while it dries: ${most} ms between two frames`);
+  const most = await on(tab, pace, false);
   await until(tab, water, dry, 'washes: it dries by itself');
+  const still = await on(tab, pace, true);
+  // Without a graphics card a frame alone takes up to 300 ms: there the water may not make it three times as long.
+  check(most < Math.max(120, 3 * still), `washes: the page goes on while it dries: ${most} ms between two frames, ${still} without water`);
   await shot(tab, 'dry');
   const line = (await on(tab, across, [500, 250, 100])).map((v) => v - paper);
   const inked = line.map((v, i) => (v > 12 ? i : -1)).filter((i) => i >= 0);
