@@ -222,12 +222,22 @@ impl Pad {
         self.tool.selection().is_empty() && self.tool.away().is_none_or(|a| a.is_empty()) && !self.holds_solids()
     }
 
-    /// The things of the drawing in hand that are picked, and the outlines of the solids that are.
-    pub(super) fn drawn_things(&self) -> Vec<ItemId> {
-        let picked = self.held_things();
-        let mut all = Things { items: self.laid(), ..Things::default() };
-        all.add(Things { items: picked.outlines(&self.book, &self.sheet), ..Things::default() });
-        all.items
+    /// The lines that are picked and the outlines there of the solids that are, with the drawing they lie on ([`Self::laid_on`]).
+    pub(super) fn drawn_things(&self) -> (SheetId, Vec<ItemId>) {
+        let (on, items) = self.laid_on();
+        let mut all = Things { items, ..Things::default() };
+        all.add(Things { items: self.held_things().outlines(&self.book, &on), ..Things::default() });
+        (on, all.items)
+    }
+
+    /// What of the sheet in hand shows the lines that are picked: they themselves, or what stands there for those of other drawings.
+    pub(super) fn shown_things(&self) -> Vec<ItemId> {
+        let (mut all, picked) = (self.laid(), self.held_things());
+        if let Some(sheet) = self.book.sheet(&self.sheet).filter(|_| !picked.away.is_empty()) {
+            let stands = sheet.live().filter(|item| picked.stands(sheet, item));
+            all.extend(stands.map(|item| ItemId(item.meta.id.clone())));
+        }
+        all
     }
 
     /// Lets go what is chosen of the grid; whether there was any.

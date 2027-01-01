@@ -45,7 +45,7 @@ impl Pad {
         self.look_ends();
         self.zoom_ends();
         match of {
-            Some(of) if of != Of::Tool || self.tool.held().is_none() => {
+            Some(of) if of != Of::Tool || self.tool.held(&self.sheet).is_none_or(|(on, _)| on != self.sheet) => {
                 self.dropper = on.then_some(Dropper { of, from: None });
                 self.changed.chrome = true;
             }

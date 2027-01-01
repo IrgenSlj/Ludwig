@@ -82,6 +82,7 @@ export class Properties {
     if (!this.on || this.held) return;
     const all = this.chosen(this.seen(), this.alone);
     if (!all) return void this.frame.show(false);
+    this.sheet = all.on ?? this.state.sheet;
     const { likens, selected } = this.state.status;
     const now = JSON.stringify([all, likens, selected]);
     if (now === this.shown) return;
@@ -221,7 +222,7 @@ export class Properties {
     this.shown = '';
     this.used = label ?? this.used;
     this.wrong = null;
-    const took = this.send({ do: 'row', id, sheet: this.state.sheet, args });
+    const took = this.send({ do: 'row', id, sheet: this.sheet, args });
     // A value that was refused stays in its field, with the reason under it.
     if (!took && label) this.wrong = { label, value, why: reason(this.why()) };
     this.fill();

@@ -46,8 +46,8 @@ pub use region::{Region, sliver};
 pub use select::Select;
 pub use space::{Edge, InSpace};
 pub use sweeper::{Sweep, Sweeper};
-pub(crate) use things::and;
 pub use things::{Away, Spot, Things, by_sheet};
+pub(crate) use things::{and, free};
 pub use writer::{Writer, Writes};
 
 use crate::gesture::Point;
@@ -786,8 +786,9 @@ pub trait Tool {
         Vec::new()
     }
 
-    /// The first of the things picked at rest: the value keys show its look, and change it and nothing else.
-    fn held(&self) -> Option<&ItemId> {
+    /// The first of the things picked at rest, one of the sheet `_on` in hand before any other: the value keys show its look, and change it
+    /// and nothing else.
+    fn held(&self, _on: &SheetId) -> Option<Away> {
         None
     }
 

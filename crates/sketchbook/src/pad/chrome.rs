@@ -704,8 +704,8 @@ impl Pad {
     /// hatch its outline.
     pub(super) fn controls(&self) -> &'static [Control] {
         match self.entry.kind.controls() {
-            [] if let Some(first) = self.tool.held() => {
-                let item = self.book.sheet(&self.sheet).and_then(|s| s.item(first));
+            [] if let Some((on, first)) = self.tool.held(&self.sheet) => {
+                let item = self.book.sheet(&on).and_then(|s| s.item(&first));
                 let hatch = item.is_some_and(|i| matches!(i.body, Body::Hatch(_)));
                 if hatch {
                     &[Control::Opacity, Control::Colour, Control::Outline]
@@ -720,8 +720,7 @@ impl Pad {
     /// The style the value keys show: with something picked its own look, else what new marks are made with.
     pub(super) fn shown(&self) -> Style {
         let style = self.style();
-        let sheet = self.book.sheet(&self.sheet);
-        let item = self.tool.held().and_then(|id| sheet?.item(id));
+        let item = self.tool.held(&self.sheet).and_then(|(on, id)| self.book.sheet(&on)?.item(&id));
         item.map_or(style, |item| Style { pen: self.book.pen(item), ..style })
     }
 

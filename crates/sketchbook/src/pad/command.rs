@@ -515,7 +515,7 @@ impl Pad {
     /// A pen value set, by a key or a shortcut: what is picked takes it, as one edit, and the pen stays as it was; with nothing
     /// picked new marks take it.
     pub(super) fn change(&mut self, change: Change) {
-        if self.tool.held().is_some() {
+        if self.tool.held(&self.sheet).is_some() {
             self.act(&Act::Restyle(change));
         } else {
             let style = self.style();

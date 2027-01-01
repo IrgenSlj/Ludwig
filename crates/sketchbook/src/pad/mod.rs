@@ -336,7 +336,7 @@ pub struct Pad {
     /// Where the value keys were brought, screen px (C7, `near.rs`).
     values_at: Option<Point2>,
     /// The first thing picked, whose look the values show ([`Tool::held`]).
-    held: Option<ludwig_book::model::ItemId>,
+    held: Option<crate::tool::Away>,
     /// The last press sent them home: it and its tap series are kept from the tool.
     homing: bool,
     /// An Alt drag on the paper setting size or opacity (C2, `tune.rs`).
@@ -846,10 +846,9 @@ impl Pad {
             self.seeks = seeks;
             self.changed.chrome = true;
         }
-        let anew = self.held.as_ref() != self.tool.held();
-        if anew {
-            self.held = self.tool.held().cloned();
-        }
+        let held = self.tool.held(&self.sheet);
+        let anew = self.held != held;
+        self.held = held;
         let slides = self.tool.grid_now().is_some();
         if anew || slides || status != self.status || words != self.words || takes != self.line.takes {
             (self.status, self.words, self.line.takes) = (status, words, takes);

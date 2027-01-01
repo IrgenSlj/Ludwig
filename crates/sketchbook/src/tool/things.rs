@@ -1,10 +1,11 @@
 //! What is picked: things of the drawing in hand and solids, in one set, whichever view they were picked in (V412).
 
+use ludwig_book::across;
 use ludwig_book::edit::Edit;
 use ludwig_book::extent;
 use ludwig_book::group;
 use ludwig_book::hit::Bounds;
-use ludwig_book::model::{Anchor, Book, ItemId, Part, PartId, SheetId};
+use ludwig_book::model::{Anchor, Book, Item, ItemId, Part, PartId, Sheet, SheetId};
 use ludwig_book::places::PlaceId;
 use ludwig_book::section;
 
@@ -53,6 +54,38 @@ pub struct Things {
 }
 
 impl Things {
+    /// The items `ids` of a sheet as they were picked: what stands there for a line of another drawing is that line (2.36).
+    pub(crate) fn drawn(book: &Book, sheet: &SheetId, ids: Vec<ItemId>) -> Self {
+        let Some(on) = book.sheet(sheet) else { return Self { items: ids, ..Self::default() } };
+        let mut all = Self::default();
+        for id in ids {
+            match across::line_of(on, &id.0) {
+                Some((of, line)) => {
+                    let line = (SheetId(of.into()), ItemId(line.into()));
+                    if !all.away.contains(&line) {
+                        all.away.push(line);
+                    }
+                }
+                None => all.items.push(id),
+            }
+        }
+        all
+    }
+
+    /// Whether an item of a view stands for one of the lines that are picked on other drawings.
+    pub(crate) fn stands(&self, on: &Sheet, item: &Item) -> bool {
+        let of = |(sheet, id): (&str, &str)| self.away.iter().any(|line| line.0.0 == sheet && line.1.0 == id);
+        !self.away.is_empty() && across::line_of(on, &item.meta.id).is_some_and(of)
+    }
+
+    /// The same with each group among the lines whole.
+    pub(crate) fn whole(&self, book: &Book, sheet: &SheetId) -> Self {
+        let whole = |on: &SheetId, ids: &[ItemId]| book.sheet(on).map(|s| group::whole(s, ids)).unwrap_or_default();
+        let away = by_sheet(&self.away).into_iter();
+        let away = away.flat_map(|(on, ids)| whole(&on, &ids).into_iter().map(move |id| (on.clone(), id)));
+        Self { items: whole(sheet, &self.items), away: away.collect(), solids: self.solids.clone() }
+    }
+
     pub fn len(&self) -> usize {
         self.items.len() + self.away.len() + self.solids.len()
     }
@@ -126,8 +159,18 @@ impl Things {
         }
     }
 
-    /// Lets go what is not there any more.
+    /// The lines, and the drawing they lie on: the one in hand, or another where all of them are on that.
+    pub(crate) fn on_one(&self, sheet: &SheetId) -> (SheetId, Vec<ItemId>) {
+        match &mut by_sheet(&self.away)[..] {
+            [one] if self.items.is_empty() => std::mem::replace(one, (sheet.clone(), Vec::new())),
+            _ => (sheet.clone(), self.items.clone()),
+        }
+    }
+
+    /// Lets go what is not there any more, and has the line itself for what stands on a view for one (2.36).
     pub(crate) fn prune(&mut self, book: &Book, sheet: &SheetId) {
+        let stood = Self::drawn(book, sheet, std::mem::take(&mut self.items));
+        self.add(stood);
         let there = |sheet: &SheetId, id: &ItemId| {
             let on = book.sheet(sheet).filter(|s| !s.head.meta.deleted);
             on.and_then(|s| s.item(id)).is_some_and(|i| !i.meta.deleted)
@@ -228,13 +271,16 @@ impl Things {
         all
     }
 
-    /// What shows of these on another sheet than `from` (V437): its own lines, and the solids, those too whose outline is picked.
+    /// What shows of these on another sheet than `from` (V437): its own lines and those that stand there, and the solids, those too whose
+    /// outline is picked.
     pub(crate) fn seen_on(self, book: &Book, from: &SheetId, to: &SheetId) -> Self {
         let mut all = self.on(book, from, to);
         let outlined =
             |p: &&Part| !p.meta.deleted && all.away.iter().any(|(s, id)| p.def.of == *s && p.def.outline == *id);
         let based: Vec<PartId> = book.parts.iter().filter(outlined).map(Part::id).collect();
-        all.away.clear();
+        if book.sheet(to).is_none_or(|on| on.head.stands.is_none()) {
+            all.away.clear();
+        }
         based.into_iter().for_each(|part| all.add(Self::solid((part, None))));
         all
     }

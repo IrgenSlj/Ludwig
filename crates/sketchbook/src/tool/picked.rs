@@ -23,7 +23,7 @@ pub(crate) fn parts(book: &Book, sheet: &SheetId, picked: &Things, by: Vec2, cac
     };
     let mark = |on| Part { geom: Geom::Lit(on), colour: SELECT };
     let mut all = vec![mark(true)];
-    for item in on.live().filter(|item| taken(item) || of_solid(item)) {
+    for item in on.live().filter(|item| taken(item) || picked.stands(on, item) || of_solid(item)) {
         lit(item, cache.get(book, sheet, item), by, &mut all);
     }
     // None of them has a line here.

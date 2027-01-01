@@ -536,9 +536,10 @@ impl Pad {
     }
 
     /// What was pressed at `from` follows the pointer, which is at `to` now, in hand of the command that moves it: the line of the grid
-    /// that is chosen, or the solids whose lines are picked in a section, with Alt as copies.
+    /// that is chosen, or the solids whose lines are picked in a section and the lines of other drawings that stand there, with Alt as copies.
     pub(super) fn drags_on(&mut self, from: Point2, to: Point) {
-        let solids = self.life.current() == REST && !self.modelled().solids.is_empty();
+        let picked = self.modelled();
+        let solids = self.life.current() == REST && !(picked.solids.is_empty() && picked.away.is_empty());
         if solids {
             let steps = self.life.step(Input::Lend(DRAGS_SOLIDS[usize::from(to.mods.alt)]));
             let _ = self.carry(steps, None, "");

@@ -25,13 +25,13 @@ impl Pad {
     /// The kind that alone is shown and changed.
     fn only(&self) -> Option<&str> {
         let only = self.only.as_ref()?;
-        (only.things == self.laid() && only.solids == self.lit()).then_some(&*only.kind)
+        (only.things == self.laid_on().1 && only.solids == self.lit()).then_some(&*only.kind)
     }
 
     /// Shows and changes the chosen things of this kind alone, or all of them again. All stay chosen; only those stay lit.
     pub(super) fn show_kind(&mut self, kind: Option<String>) {
-        let (things, solids) = (self.laid(), self.lit());
-        let sheet = self.book.sheet(&self.sheet);
+        let ((on, things), solids) = (self.laid_on(), self.lit());
+        let sheet = self.book.sheet(&on);
         let of_kind = |id: &ItemId| {
             let item = sheet.and_then(|s| s.item(id));
             kind.is_none() || item.map(chosen::kind) == kind.as_deref()
@@ -73,12 +73,14 @@ impl Pad {
         }
         let lit = self.lit().into_iter().filter(|_| seen);
         let solids: Vec<_> = lit.map(|s| (s.part, s.place.map(PlaceId))).collect();
-        Chosen::of_kind(&self.book, &self.sheet, &self.laid(), &solids, alone, self.only())
+        let (on, things) = self.laid_on();
+        let told = Chosen::of_kind(&self.book, &on, &things, &solids, alone, self.only())?;
+        Some(if on == self.sheet { told } else { told.lies_on(on) })
     }
 
     /// Opens or shuts the window; with nothing chosen it says what it waits for.
     fn show_properties(&mut self) {
-        let none = self.on_grid().is_none() && self.laid().is_empty() && self.lit().is_empty();
+        let none = self.on_grid().is_none() && self.laid_on().1.is_empty() && self.lit().is_empty();
         self.properties = !self.properties || none;
         if none {
             self.refuse("choose something: its properties show then".into());

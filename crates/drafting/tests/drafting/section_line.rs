@@ -440,7 +440,9 @@ fn a_view_that_every_project_has_is_made_once_and_stays_whole() {
     assert!(r.pad.command(delete).unwrap_err().to_string().contains("every project has this view"));
     assert_eq!(names(&r).len(), 2);
 
-    // Its middle is that of what it shows, here a bar as long as the outline is wide.
+    // Its middle is that of what it shows, here a bar as long as the outline is wide; the opening is no part of the solid and goes, as it
+    // would stand there too.
+    commit(&mut r, vec![Edit::Delete { sheet: sid("frame"), id: ItemId("opening".into()) }]);
     let select = |r: &mut Rig, id: &str| r.cmd(&format!(r#"{{"do":"select","sheet":"{id}"}}"#));
     let middle = |r: &Rig| r.pad.viewport().centre.x.round();
     select(&mut r, &back.0);

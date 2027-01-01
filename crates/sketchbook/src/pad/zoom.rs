@@ -230,8 +230,9 @@ impl Pad {
     #[inline(never)]
     pub(super) fn zoom_selection(&mut self) -> bool {
         let Some(sheet) = self.book.sheet(&self.sheet).filter(|s| !s.head.hidden) else { return false };
-        let mut selection = self.tool.selection();
-        selection.extend(self.drawn_things());
+        let (on, drawn) = self.drawn_things();
+        let mut selection = self.shown_things();
+        selection.extend(drawn.into_iter().filter(|_| on == self.sheet));
         let corners = selection
             .iter()
             .filter_map(|id| sheet.item(id))

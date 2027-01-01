@@ -6,13 +6,13 @@
 use super::assist::SignView;
 use super::chrome::EntryView;
 use super::gather::{By, Solid};
-use super::{Pad, PadError};
+use super::{Pad, PadError, group};
 use crate::Point2;
 use crate::tool::Cx;
 use crate::tool::catalogue::Run;
 use crate::tool::select::choices;
 use ludwig_book::json::{Out, ToJson, Value};
-use ludwig_book::model::{Body, ItemId};
+use ludwig_book::model::{Body, ItemId, SheetId};
 use ludwig_ops::modes::{self, Mode, ON_DRAWN, ON_SOLIDS};
 use ludwig_ops::table::{ludwig as l, shared as s};
 use ludwig_ops::{CommandSpec, REST};
@@ -134,12 +134,12 @@ impl Pad {
             return;
         }
         let p = self.view.to_sheet(at);
-        let had = self.drawn_things();
+        let (_, had) = self.drawn_things();
         let mut cx = cx!(self, self.entry);
         let Some(there) = choices(&mut cx, p).into_iter().next() else { return };
-        if !there.iter().any(|id| had.contains(id)) {
-            let out = self.tool.hand(there, &mut cx);
-            self.apply(out);
+        let away = self.tool.away().unwrap_or_default();
+        if !(there.items.iter().any(|id| had.contains(id)) || there.away.iter().any(|line| away.contains(line))) {
+            self.hold(there);
         }
     }
 
@@ -152,9 +152,13 @@ impl Pad {
         let mut keys = Vec::new();
         let mut may_go = true;
         if lines {
-            let (items, _) = self.free();
+            let (on, items, _) = self.free();
             may_go = !items.is_empty() || !picked.away.is_empty();
-            keys.extend(ON_DRAWN.into_iter().filter(|row| self.changes(row, &items)));
+            // Of lines that lie on another drawing these alone are for the view in hand too.
+            let here = on == self.sheet;
+            let fits = |row: &&'static CommandSpec| here || group::ANYWHERE.contains(row);
+            let keyed: Vec<_> = ON_DRAWN.into_iter().filter(fits).collect();
+            keys.extend(keyed.into_iter().filter(|row| self.changes(row, &on, &items)));
         } else if picked.solids.len() > 1 {
             keys.extend(ON_SOLIDS);
         }
@@ -175,7 +179,7 @@ impl Pad {
     }
 
     /// Whether the command would change something of these.
-    fn changes(&mut self, row: &CommandSpec, items: &[ItemId]) -> bool {
+    fn changes(&mut self, row: &CommandSpec, sheet: &SheetId, items: &[ItemId]) -> bool {
         let Some(entry) = self.catalogue.find(row.id) else { return false };
         let Some(Run::Make(run)) = entry.call().map(|c| c.run) else { return false };
         let ids = || items.iter().map(|id| Value::Str(id.0.clone()));
@@ -185,17 +189,13 @@ impl Pad {
         tries.extend(ids().map(|id| Value::Obj(vec![("item".into(), id)])));
         // One that makes a block of them asks for a place too, any here. A copy alone is of a block already.
         let copy = |id| {
-            self.book
-                .sheet(&self.sheet)
-                .and_then(|s| s.item(id))
-                .is_some_and(|i| matches!(&i.body, Body::View(v) if v.copy))
+            self.book.sheet(sheet).and_then(|s| s.item(id)).is_some_and(|i| matches!(&i.body, Body::View(v) if v.copy))
         };
         if !matches!(items, [one] if copy(one)) {
             let place = Value::Arr(vec![Value::Uint(0), Value::Uint(0)]);
             tries.push(Value::Obj(vec![all(), ("base".into(), place)]));
         }
-        let sheet = self.sheet.clone();
-        let mut cx = Cx { sheet: &sheet, ..self.call_cx(entry) };
+        let mut cx = Cx { sheet, ..self.call_cx(entry) };
         tries.into_iter().any(|args| run(&args, &mut cx).is_ok_and(|edits| !edits.is_empty()))
     }
 

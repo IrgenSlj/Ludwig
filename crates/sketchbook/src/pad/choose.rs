@@ -78,7 +78,7 @@ impl Pad {
     }
 
     pub(super) fn at_hand(&self) -> Held {
-        Held { items: self.laid(), solids: self.lit() }
+        Held { items: self.shown_things(), solids: self.lit() }
     }
 
     /// The steps that still hold, and what they narrow.

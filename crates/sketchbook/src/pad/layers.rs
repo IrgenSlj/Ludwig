@@ -5,7 +5,7 @@
 use super::Pad;
 use super::command::{PadError, Tint};
 use crate::tool::catalogue::{Control, Entry};
-use crate::tool::{Act, Style, nib_on};
+use crate::tool::{Act, Style, Things, nib_on};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, FromJson, Named, Out, ToJson, Value};
 use ludwig_book::layer::{Kind, Layer, LayerDef, LayerId, Own};
@@ -61,7 +61,7 @@ pub struct OnLayer {
 impl OnLayer {
     fn of(book: &Book, id: Option<LayerId>) -> Self {
         let on = |item: &&Item| book.layer_of(item).map(Layer::id) == id;
-        let each = book.sheets.iter().filter(|s| !s.head.meta.deleted).map(|s| s.live().filter(on).count());
+        let each = book.sheets.iter().filter(|s| !s.head.meta.deleted).map(|s| s.own().filter(on).count());
         let (items, sheets) = each.filter(|n| *n > 0).fold((0, 0), |(all, of), n| (all + n, of + 1));
         let parts = book.parts.iter().filter(|p| !p.meta.deleted);
         let solids = parts.flat_map(|p| p.def.places.iter().map(move |at| p.on_layer(book, at).map(Layer::id)));
@@ -436,11 +436,11 @@ impl Pad {
         if layer.as_ref().and_then(|id| self.book.layer(id)).is_some_and(|l| !may(l)) {
             return Err(PadError::Invalid("a sketch is drawn on layers of its own, and a drawing on the project's"));
         }
-        let (items, said) = self.free();
-        let sheet = self.book.sheet(&self.sheet);
+        let (on, items, said) = self.free();
+        let sheet = self.book.sheet(&on);
         let view = |id: &ItemId| sheet.and_then(|s| s.item(id)).is_some_and(|i| matches!(i.body, Body::View(_)));
         let laid = items.into_iter().filter(|id| !view(id));
-        let lay = |id| Edit::Lay { sheet: self.sheet.clone(), id, layer: layer.clone(), own: Own::default() };
+        let lay = |id| Edit::Lay { sheet: on.clone(), id, layer: layer.clone(), own: Own::default() };
         let edits: Vec<Edit> = layer.iter().filter_map(|id| self.uncovers(id)).chain(laid.map(lay)).collect();
         if !edits.is_empty() {
             self.commit_or_refuse(edits)?;
@@ -459,13 +459,20 @@ impl Pad {
         if self.status.selected > 0 { self.tool.selection() } else { Vec::new() }
     }
 
+    /// The items selected, and the drawing they lie on: this sheet, or another where all of them are on that.
+    pub(super) fn laid_on(&self) -> (SheetId, Vec<ItemId>) {
+        let picked = if self.status.selected > 0 { self.held_things() } else { Things::default() };
+        picked.on_one(&self.sheet)
+    }
+
     /// What the list shows; `None` in the Sketch of the pad alone.
     pub(super) fn layers_view(&self) -> Option<LayersView> {
         let whose = self.whose();
         if matches!(whose, Whose::Nobody) {
             return None;
         }
-        let (sheet, laid) = (self.book.sheet(&self.sheet), self.laid());
+        let (sheet, laid) = self.laid_on();
+        let sheet = self.book.sheet(&sheet);
         let on: Vec<&LayerId> = laid.iter().filter_map(|id| Some(&sheet?.item(id)?.on.as_ref()?.layer)).collect();
         let viewed = self.viewed().map(|(_, v)| v);
         let view = |l: &Layer| {
