@@ -215,8 +215,8 @@ impl Pad {
 
     /// "Sketch 1 copy", or the next number of that; a copy of a copy is called after the first too.
     fn name_for_a_copy(&self, name: &str) -> String {
-        let number = |end: &str| end.is_empty() || end.strip_prefix(' ').is_some_and(|n| n.parse::<u32>().is_ok());
-        let first = name.rsplit_once(" copy").filter(|(_, end)| number(end)).map_or(name, |(first, _)| first);
+        let numbered = name.rsplit_once(' ').filter(|(_, n)| n.parse::<u32>().is_ok());
+        let first = numbered.map_or(name, |(copy, _)| copy).strip_suffix(" copy").unwrap_or(name);
         let taken = |name: &str| self.book.sheets.iter().any(|s| !s.head.meta.deleted && s.head.name == name);
         let (mut free, mut n) = (format!("{first} copy"), 1);
         while taken(&free) {

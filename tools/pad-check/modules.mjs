@@ -19,8 +19,8 @@ for (const [name, limit] of Object.entries({ drafting: DRAFTING_GZIP, analysis: 
 // The arrangement's panic paths mark where it is linked: in the analysis module alone.
 check(!dBytes.includes('plane/src/graph.rs') && aBytes.includes('plane/src/graph.rs'), 'the arrangement is linked once');
 // Debug formatting of a string (an `expect` on an error that holds text, a `{:?}`) links the Unicode escape tables, and so does a
-// text cut at an index (`text[..1]`, `split_at`), whose panic prints it: take `get`, `split_once`. That is
-// about 5 KB gzip. Their panic path is the marker.
+// text cut at an index (`text[..1]`, `split_at`), whose panic prints it: take `get`, `split_once`. A search from the end for more
+// than one letter (`rsplit_once(" copy")`) cuts so too: take `strip_suffix`. That is about 5 KB gzip. Their panic path is the marker.
 check(!dBytes.includes('unicode/printable.rs'), 'the module links string escaping');
 // Debug formatting of a float (`f64::clamp`'s panic message, a `{:?}` of a number) links core's float printer:
 // about 9 KB gzip. Numbers are written by `zmij`; use `.max(lo).min(hi)` for a clamp.
