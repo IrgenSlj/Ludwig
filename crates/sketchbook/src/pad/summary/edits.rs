@@ -38,6 +38,7 @@ pub(super) fn said(edit: &Edit, made: &[&str]) -> Option<String> {
             return None;
         }
         Edit::SetHome { .. } => "changes how the sheet opens".into(),
+        Edit::Below { .. } => "changes how strong shows what lies below the sketch".into(),
         Edit::Hang { .. } => "changes the files and links of the sketch".into(),
         Edit::TurnSheet { .. } => "makes the sheet another kind of paper".into(),
         Edit::RenameSheet { name, .. } => format!("names the sheet {name}"),

@@ -371,6 +371,11 @@ pub enum Edit {
         sheet: SheetId,
         print: Option<PrintId>,
     },
+    /// How strong what lies below a sketch shows where the sketch lies, 0 to 1.
+    Below {
+        sheet: SheetId,
+        below: f64,
+    },
     /// The files and links that hang on a sketch, all of them.
     Hang {
         sheet: SheetId,

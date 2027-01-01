@@ -247,12 +247,14 @@ pub enum Command {
         sheet: String,
         name: String,
     },
-    /// Show or hide a sheet, lock or unlock it, set how opaque it shows; absent fields stay as they are.
+    /// Show or hide a sheet, lock or unlock it, set how strong it shows, and of a sketch how strong what lies below does, 0 to 1 each;
+    /// absent fields stay as they are.
     SheetState {
         sheet: String,
         hidden: Option<bool>,
         locked: Option<bool>,
         opacity: Option<f64>,
+        below: Option<f64>,
     },
     /// A sheet's paper: stock, size, edge, veil.
     Look {
@@ -607,8 +609,8 @@ impl Pad {
             Command::Keep { hash, w, h, at, across, name } => self.keep(Image { hash, w, h }, at, across, name)?,
             Command::Select { sheet } => self.open_sheet(SheetId(sheet))?,
             Command::RenameSheet { sheet, name } => self.rename_sheet(&sheet, name)?,
-            Command::SheetState { sheet, hidden, locked, opacity } => {
-                self.sheet_state(&sheet, hidden, locked, opacity)?
+            Command::SheetState { sheet, hidden, locked, opacity, below } => {
+                self.sheet_state(&sheet, hidden, locked, opacity, below)?
             }
             Command::Look { sheet, restyle } => self.restyle(&sheet, restyle)?,
             Command::Scale { sheet, n } => self.rescale(&sheet, n)?,

@@ -83,7 +83,8 @@ once and are equal to the bit on both sides of a cut. The eraser shortens stretc
 
 Known limits: a stretch ends round under the edge that cuts it, so a wide marker at a slant leaves a small notch; the dot of a dotted line belongs to the paper its centre is on.
 
-An opacity belongs to a sheet's paper; marks have their own. Hiding a sheet hides both. A sketch over the model stays with the place it was looked at from, and a sketch over a drawing with the drawing.
+An opacity belongs to a sheet's paper; marks have their own. A sketch's opacity fades its marks too, as one, and "Under it" says how strong
+what lies below shows where the sketch lies. Both are full in a new sketch; "Move both together" links their sliders. Hiding a sheet hides both. A sketch over the model stays with the place it was looked at from, and a sketch over a drawing with the drawing.
 
 ## Assist
 

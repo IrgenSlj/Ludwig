@@ -669,8 +669,10 @@ pub struct SheetHead {
     pub hidden: bool,
     /// Drawn, but its items do not change.
     pub locked: bool,
-    /// Opacity of the physical sheet over what lies below, [`MIN_OPACITY`] to 1.
+    /// Opacity of the physical sheet over what lies below, [`MIN_OPACITY`] to 1; of a sketch that of its marks too.
     pub opacity: f64,
+    /// How strong what lies below a sketch shows where the sketch lies, 0 to 1. Ignored for paper.
+    pub below: f64,
     /// What its title block says; `None` for a sheet without one.
     pub title: Option<Title>,
     /// The look it prints in, and is shown in; `None` is as drawn.

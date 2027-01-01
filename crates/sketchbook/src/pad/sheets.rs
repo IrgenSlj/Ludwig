@@ -98,6 +98,7 @@ impl Pad {
         hidden: Option<bool>,
         locked: Option<bool>,
         opacity: Option<f64>,
+        below: Option<f64>,
     ) -> Result<(), PadError> {
         let head = &self.live_sheet(sheet)?.head;
         let (hidden, locked) = (hidden.unwrap_or(head.hidden), locked.unwrap_or(head.locked));
@@ -106,7 +107,9 @@ impl Pad {
         if sheet == self.sheet && (hidden, locked) != (head.hidden, head.locked) {
             self.put_down();
         }
-        self.sheet_edit(Edit::SheetState { sheet, hidden, locked, opacity })
+        let below = below.map(|below| Edit::Below { sheet: sheet.clone(), below });
+        let state = Edit::SheetState { sheet, hidden, locked, opacity };
+        self.commit_or_refuse([state].into_iter().chain(below).collect())
     }
 
     /// Moves a sheet `by` places up the stack (down when negative), stopping at either end.

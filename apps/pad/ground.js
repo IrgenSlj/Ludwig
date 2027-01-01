@@ -116,6 +116,20 @@ export class Grounds {
     return p;
   }
 
+  /** What fills the layer's outline on `g`, which is set to px of the canvas; its `path` is null for endless paper. Takes what `under` does. */
+  outline(g, layer, [a, b, c, d, e, f], k, w, h) {
+    const sx = k * (a * layer.ox + c * layer.oy + e), sy = k * (b * layer.ox + d * layer.oy + f);
+    const s = layer.shape;
+    const path = s.length ? new Path2D() : null;
+    for (let i = 0; i < s.length; i += 2) {
+      const x = sx + k * (a * s[i] + c * s[i + 1]), y = sy + k * (b * s[i] + d * s[i + 1]);
+      i ? path.lineTo(x, y) : path.moveTo(x, y);
+    }
+    path?.closePath();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    return Object.assign(() => (path ? g.fill(path) : g.fillRect(0, 0, w, h)), { path });
+  }
+
   /**
    * Lays the layer's paper under its items on `g`. `m` maps sheet units to CSS px, `k` is the device pixel ratio
    * and `w`, `h` the canvas in device px. Returns the projected outline, or null for endless paper.
@@ -126,19 +140,9 @@ export class Grounds {
     const [a, b, c, d, e, f] = m;
     // The layer's origin on the screen: the tooth moves with its paper.
     const sx = k * (a * layer.ox + c * layer.oy + e), sy = k * (b * layer.ox + d * layer.oy + f);
-    const s = layer.shape;
-    let path = null;
-    if (s.length) {
-      path = new Path2D();
-      for (let i = 0; i < s.length; i += 2) {
-        const x = sx + k * (a * s[i] + c * s[i + 1]), y = sy + k * (b * s[i] + d * s[i + 1]);
-        i ? path.lineTo(x, y) : path.moveTo(x, y);
-      }
-      path.closePath();
-    }
-    const fill = () => (path ? g.fill(path) : g.fillRect(0, 0, w, h));
+    const fill = this.outline(g, layer, m, k, w, h);
+    const { path } = fill;
     const rgb = layer.tone >>> 8;
-    g.setTransform(1, 0, 0, 1, 0, 0);
     if (path && layer.shadow) {
       g.save();
       g.shadowColor = `rgba(30,32,38,${0.26 * alpha})`;

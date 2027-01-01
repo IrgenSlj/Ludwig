@@ -147,7 +147,7 @@ export class SheetList {
       row.append(h('input', {
         class: 'fade', type: 'range', min: '0', max: '1', step: '0.05', value: String(sh.opacity),
         title: `Opacity ${Math.round(sh.opacity * 100)}%`, 'aria-label': `Opacity of ${sh.name}`,
-        onchange: (e) => this.send(state({ opacity: Number(e.target.value) })),
+        onchange: (e) => this.settings.fade(sh, { opacity: Number(e.target.value) }),
       }));
     }
     row.append(...this.states(sh.name, sh, state));

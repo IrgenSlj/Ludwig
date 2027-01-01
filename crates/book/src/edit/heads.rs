@@ -50,6 +50,7 @@ impl Writer<'_> {
             legend: false,
             lists: Vec::new(),
             hung: Vec::new(),
+            below: 1.0,
             family: None,
             shows: None,
             stands: None,
@@ -237,6 +238,15 @@ impl Writer<'_> {
             (None, None) => return Err(EditError::Invalid("the sheet has no such list of parts")),
         }
         Ok(self.head(head, |h| h.lists = lists))
+    }
+
+    /// How strong what lies below a sketch shows, from 0 to 1.
+    pub fn below(&self, sheet: &SheetId, below: f64) -> Changed {
+        let head = self.live_head(sheet)?;
+        if head.kind != SheetKind::Trace || !(0.0..=1.0).contains(&below) {
+            return Err(EditError::Invalid("what lies below a sketch shows from 0 to 1 strong"));
+        }
+        Ok(self.head(head, |h| h.below = below))
     }
 
     /// The files and links that hang on a sketch. One that was made a drawing keeps its own, and they can be taken off.

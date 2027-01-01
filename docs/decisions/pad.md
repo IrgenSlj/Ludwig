@@ -180,6 +180,8 @@ tool or full screen. That press and its tap series draw nothing and never put th
 - **Decision:**
   - A sheet has its own opacity (0.1 to 1, stored only when not 1). It is not the veil: the veil washes the sheets below, opacity fades the sheet
     itself. A sheet covers what lies under it only when it is paper at full opacity.
+  - Of a sketch the opacity fades the marks too, as one, so that crossing lines grow no darker (V274). What lies below it has a value of its own
+    (`SheetHead.below`, 0 to 1, stored only when not 1), washed in the paper's tone where the sketch lies. Both change in one step.
   - A layer row is name, opacity slider, eye, lock, up, down and Edit. Edit opens the sheet's other settings in a pop-up, so more rows show.
   - Edit paper is a tool (`edit_paper`, a shared row, planned in Ludwig): a corner or an edge resizes, a press inside moves the paper; one drag
     is one undo step. While in hand the paper takes a press before the instruments on the desk, since a rule often lies over a corner. A page

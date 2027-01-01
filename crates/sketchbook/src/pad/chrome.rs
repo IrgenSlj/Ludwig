@@ -113,6 +113,8 @@ pub struct SheetView {
     pub locked: bool,
     /// How opaque the sheet's ground shows ([`ludwig_book::model::MIN_OPACITY`] to 1).
     pub opacity: f64,
+    /// How strong what lies below it shows, if it is a sketch, 0 to 1.
+    pub below: f64,
     /// What was typed for its title block, and that with what it takes from another sheet; none without one.
     pub title: Option<[Title; 2]>,
     /// The id of the look it prints in; none as drawn.
@@ -185,6 +187,7 @@ impl SheetView {
             hidden: h.hidden,
             locked: h.locked,
             opacity: h.opacity,
+            below: h.below,
             title: h.title.clone().zip(title::shown(book, sheet)).map(<[Title; 2]>::from),
             print: book.print_on(&sheet.id()).map(|p| p.id().0),
             legend: h.legend,
@@ -443,6 +446,7 @@ impl ToJson for SheetView {
             .field("hidden", &self.hidden)
             .field("locked", &self.locked)
             .field("opacity", &self.opacity)
+            .field_if(self.below != 1.0, "below", &self.below)
             .field("title", &self.title)
             .field("print", &self.print)
             .field_if(self.zero.is_some(), "zero", &self.zero.map(Zero))

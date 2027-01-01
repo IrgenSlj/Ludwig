@@ -52,8 +52,10 @@ pub struct Layer {
     pub covers: bool,
     /// The sheet's paper and edge.
     pub ground: Ground,
-    /// Opacity of paper and tape. Mark opacity is carried by each paint part.
+    /// Opacity of paper and tape, and of a sketch's marks as one. Beside that each paint part carries its mark's own.
     pub opacity: f64,
+    /// How strong what lies below it shows where it lies: 1 but for a sketch.
+    pub below: f64,
     /// The whole sheet, its draft too, shown moved by this, in sheet units.
     pub shift: Vec2,
 }
@@ -380,6 +382,7 @@ impl Scene {
             covers: sheet.head.covers(),
             ground,
             opacity: sheet.head.opacity.within(MIN_OPACITY, 1.0),
+            below: if sheet.head.kind == SheetKind::Trace { sheet.head.below.within(0.0, 1.0) } else { 1.0 },
             shift: framed.map_or(Vec2::ZERO, |f| f.shift),
         }
     }

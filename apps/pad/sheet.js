@@ -40,6 +40,7 @@ export class SheetSettings {
     this.popup = new Popup('sheet-settings', 'Sheet settings');
     this.state = null;
     this.id = null;
+    this.linked = new Set(); // the sketches whose two sliders move together
   }
 
   get el() {
@@ -99,6 +100,7 @@ export class SheetSettings {
       keys('', stocks, (paper) => look({ paper })),
       lies,
       oneOf('Edge', edges, (edge) => look({ edge })),
+      ...(trace ? this.strengths(sh) : []),
       trace
         ? slider('Paper', { min: 0, max: 0.9, step: 0.05, value: sh.veil }, (veil) => look({ veil }))
         : slider('Opacity', { min: 0, max: 1, step: 0.05, value: sh.opacity }, (opacity) => this.send({ do: 'sheet_state', sheet: sh.id, opacity })),
@@ -121,6 +123,26 @@ export class SheetSettings {
         ...(sh.stands ? [] : [{ text: 'Remove', icon: 'remove', danger: true, disabled: top === 0, title: 'The solids made on it stay', run: () => this.send({ do: 'delete_sheet', sheet: sh.id }) }]),
       ]),
     ];
+  }
+
+  /** How strong a sketch shows, and what lies under it: each by its own slider, or both by either while they are linked. */
+  strengths(sh) {
+    const one = (text, name, value) => slider(text, { min: 0, max: 1, step: 0.05, value }, (v) => this.fade(sh, { [name]: v }));
+    const link = () => {
+      if (!this.linked.delete(sh.id)) this.linked.add(sh.id);
+      this.fill();
+    };
+    return [
+      one('Sketch', 'opacity', sh.opacity),
+      one('Under it', 'below', sh.below ?? 1),
+      actions([{ text: 'Move both together', pressed: this.linked.has(sh.id), title: 'One slider moves the other as well', run: link }]),
+    ];
+  }
+
+  /** Sets how strong a sketch shows (`opacity`) or what lies `below` it, in one step; linked, both take the same. */
+  fade(sh, to) {
+    const [v] = Object.values(to);
+    return this.send({ do: 'sheet_state', sheet: sh.id, ...(this.linked.has(sh.id) ? { opacity: v, below: v } : to) });
   }
 
   /** Up and down among the drawings of its kind, over those of other kinds between them. */

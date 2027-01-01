@@ -431,3 +431,33 @@ fn what_changes_a_mark_lays_none() {
         assert_eq!(stack(&r), "Top 0*", "{tool}");
     }
 }
+
+/// How strong a sketch shows and what lies below it are one step together (2.19), and only a sketch has something below it. A new one
+/// shows in full, and the drawing below it too (V274).
+#[test]
+fn a_sketch_and_what_is_below_it_fade_in_one_step() {
+    let mut r = ludwig();
+    stroke(&mut r, (0.4, 0.4), (0.6, 0.5));
+    let shows = |r: &Rig| {
+        let chrome = r.pad.chrome();
+        let s = chrome.sheets.iter().find(|s| s.id == chrome.sheet).unwrap();
+        (s.opacity, s.below)
+    };
+    let set = |r: &mut Rig, sheet: &str, rest: &str| {
+        let cmd = json::from_str(&format!(r#"{{"do":"sheet_state","sheet":"{sheet}",{rest}}}"#)).unwrap();
+        r.pad.command(cmd).is_ok()
+    };
+    let sheet = r.pad.chrome().sheet;
+    assert_eq!(shows(&r), (1.0, 1.0));
+    assert!(set(&mut r, &sheet, r#""below":0.35"#));
+    assert_eq!(shows(&r), (1.0, 0.35));
+    assert!(set(&mut r, &sheet, r#""opacity":0.0,"below":0.0"#));
+    assert_eq!(shows(&r), (0.0, 0.0));
+    assert!(!set(&mut r, &sheet, r#""below":1.5"#));
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(shows(&r), (1.0, 0.35), "one step brings both back");
+    let read = ludwig_book::model::Book::from_json(&r.pad.book().to_json()).unwrap();
+    assert_eq!(read.sheet(r.pad.active_sheet()).unwrap().head.below, 0.35, "it is saved");
+    let drawing = live(&r)[0].head.meta.id.clone();
+    assert!(!set(&mut r, &drawing, r#""below":0.5"#));
+}

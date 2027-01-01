@@ -48,6 +48,7 @@ const WAYS: &[(&str, Hand, &str)] = &[
     ("SheetState", Drawings("do: 'sheet_state'"), "sheet"),
     ("MoveSheet", Drawings("do: 'move_sheet'"), "sheet"),
     ("TurnSheet", Sheet("do: 'look'"), "none: paper and trace are the pad's, which no program draws in"),
+    ("Below", Drawings("do: 'sheet_state'"), "none: how a person looks at a drawing under a sketch"),
     ("Hang", Hung("do: 'hang'"), "none: a file comes from the person's computer, and a program works in the drawing"),
     ("StyleSheet", Run("edit_paper"), "edit_paper"),
     ("ScaleSheet", Run("edit_paper"), "edit_paper"),

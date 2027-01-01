@@ -27,6 +27,7 @@ export class Painter {
     this.off = document.createElement('canvas'); // shared scratch for paper blending and ink
     this.og = this.off.getContext('2d');
     this.grounds = new Grounds(this.g);
+    this.faint = null; // the marks of a sketch that is fainter, on their way
     this.items = new Map(); // handle -> { sheet, ox, oy, parts, box }
     this.orders = new Map(); // sheet -> [handle]
     this.layers = [];
@@ -218,6 +219,7 @@ export class Painter {
       const [a, b, c, d, e, f] = m;
       const view = sx || sy ? [a, b, c, d, e + a * sx + c * sy, f + b * sx + d * sy] : m;
       const box = sx || sy ? [see[0] - sx, see[1] - sy, see[2] - sx, see[3] - sy] : see;
+      this.fades(g, layer, view, false);
       const outline = this.ground(layer, view);
       if (layer.over.length && layer.opacity) {
         g.globalAlpha = layer.opacity;
@@ -230,7 +232,7 @@ export class Painter {
     if (passes.length === 0) return;
     if (passes.length === 1) {
       const { layer, view, box, outline } = passes[0];
-      this.marks(g, layer, view, box, px, outline);
+      this.ink(g, layer, view, box, px, outline);
       return;
     }
 
@@ -247,10 +249,41 @@ export class Painter {
         og.fill(outline);
         og.restore();
       }
-      this.marks(og, layer, view, box, px, outline);
+      this.fades(og, layer, view, true);
+      this.ink(og, layer, view, box, px, outline);
     }
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.drawImage(this.off, 0, 0);
+  }
+
+  /** The marks of a layer. Those of a fainter sketch grow faint as one, so that where two cross it is no darker. */
+  ink(g, layer, ...how) {
+    if (!layer.trace || layer.opacity === 1) return this.marks(g, layer, ...how);
+    if (!layer.opacity) return;
+    const { width, height } = this.canvas;
+    this.faint ??= document.createElement('canvas');
+    if (this.faint.width !== width || this.faint.height !== height) Object.assign(this.faint, { width, height });
+    const own = this.faint.getContext('2d');
+    own.setTransform(1, 0, 0, 1, 0, 0);
+    own.clearRect(0, 0, width, height);
+    this.marks(own, layer, ...how);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalAlpha = layer.opacity;
+    g.drawImage(this.faint, 0, 0);
+    g.globalAlpha = 1;
+  }
+
+  /** Makes what lies below a sketch as faint as the sketch says, where the sketch lies: papers and the model under a wash of its own paper,
+   * and with `marks` the marks there are so far. */
+  fades(g, layer, m, marks) {
+    if (layer.below === 1) return;
+    g.save();
+    const fill = this.grounds.outline(g, layer, m, this.dpr, this.canvas.width, this.canvas.height);
+    g.globalAlpha = 1 - layer.below;
+    if (marks) g.globalCompositeOperation = 'destination-out';
+    g.fillStyle = `#${(layer.tone >>> 8).toString(16).padStart(6, '0')}`;
+    fill();
+    g.restore();
   }
 
   ground(layer, m) {

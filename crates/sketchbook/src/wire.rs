@@ -265,6 +265,7 @@ pub fn encode(delta: &Delta, out: &mut Vec<u8>) {
             w.f32(g.grain);
             w.f32(g.sheen);
             w.f32(l.opacity);
+            w.f32(l.below);
             w.f64(l.shift.x);
             w.f64(l.shift.y);
             let o = g.shape.first().copied().unwrap_or_default();
