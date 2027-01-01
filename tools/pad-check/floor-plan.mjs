@@ -51,7 +51,6 @@ try {
   await on(tab, call, 'subtract', { part, with: [hole] });
   await on(tab, send, { do: 'home' });
   const was = await on(tab, drawn);
-  check(!asked.includes('solid.wasm'), 'floor plan: parts alone do not bring the 3D module');
 
   // In the command line, as a person types it: its short name, then the height.
   await on(tab, () => document.getElementById('line-key').click());

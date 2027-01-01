@@ -11,11 +11,11 @@ const call = (id, args) => {
   return pad.commit(pad.call({ id, args }));
 };
 const hint = () => document.querySelector('#hint span').textContent;
-/** The solids by name, each with where its figure's zero stands, and how many lines there are. */
+/** The solids by name, each with where its figure's zero stands, and how many lines are drawn. */
 const model = () => {
   const book = JSON.parse(window.pad.pad.book());
   const parts = book.parts.filter((p) => !p.meta.deleted).map((p) => `${p.name} ${p.places[0].origin.slice(0, 2).map(Math.round).join()}`);
-  const lines = book.sheets.flatMap((s) => s.items).filter((i) => !i.meta.deleted).length;
+  const lines = book.sheets.flatMap((s) => s.items).filter((i) => !i.meta.deleted && !i.meta.id.startsWith('seen/')).length;
   return `${parts.join(' | ')}; ${lines} lines`;
 };
 /** Where the figure's zero stands at each place of the first solid. */

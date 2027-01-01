@@ -251,7 +251,12 @@ try {
   await go(tab, 'design'); // the next tab opens in the mode this one leaves, and is to open 3D only when told
   solidReport = { painted: +any.toFixed(3) };
 
-  // A program asks for a place in the solids before 3D was ever opened: the first answer says wait, and the module comes for it.
+  // A program asks for a place in the solids where there are none, so that nothing has brought the module yet: the first answer says
+  // wait, and the module comes for it.
+  await on(tab, () => void (window.pad.send({ do: 'run', id: 'select_all' }), window.pad.send({ do: 'run', id: 'delete' })));
+  const live = () => JSON.parse(window.pad.pad.book()).parts.filter((p) => !p.meta.deleted).length;
+  await until(tab, live, (n) => n === 0, '3D: the solid is deleted in 2D');
+  await wait(600);
   const early = await browser.tab();
   await early.still();
   await early.open(url());

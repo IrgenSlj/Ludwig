@@ -10,8 +10,8 @@ const call = (id, args) => {
   const { pad } = window.pad;
   return pad.commit(pad.call({ id, args }));
 };
-/** The id of the path drawn last, all on one drawing. */
-const last = () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.items.length).items.at(-1).meta.id;
+/** The id of the path drawn last, all on the plan. */
+const last = () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Plan').items.at(-1).meta.id;
 /** A solid as it is: its id, the numbers of its places and how wide its outline is. */
 const stands = (name) => {
   const book = JSON.parse(window.pad.pad.book());

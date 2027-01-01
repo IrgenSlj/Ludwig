@@ -53,15 +53,20 @@ try {
   const drawn = () => {
     const { items } = JSON.parse(window.pad.pad.book()).sheets[0];
     window.pad.send({ do: 'run', id: 'select_all' });
-    const { solids, status } = window.pad.pad.chrome();
-    return `${items.filter((i) => i.meta.id.startsWith('seen/') && !i.meta.deleted).length} lines, ${solids?.rows?.length} solid, ${status.selected} picked beside it`;
+    return `${items.filter((i) => i.meta.id.startsWith('seen/') && !i.meta.deleted).length} lines, ${window.pad.pad.chrome().status.selected} picked`;
   };
-  await until(tab, drawn, (t) => t === '4 lines, 1 solid, 0 picked beside it', 'standing: a box on Top is its own four lines');
+  await until(tab, drawn, (t) => t === '4 lines, 4 picked', 'standing: a box on Top is its own four lines');
   await on(tab, () => {
     const { pad } = window.pad;
     pad.commit(pad.call({ id: 'move', args: { parts: [JSON.parse(pad.book()).parts[0].meta.id], rise: 900 } }));
   });
-  await until(tab, drawn, (t) => t === '4 lines, 1 solid, 0 picked beside it', 'standing: and so it is raised by 900');
+  await until(tab, drawn, (t) => t === '4 lines, 4 picked', 'standing: and so it is raised by 900');
+  await tab.key('Delete');
+  const there = () => `${JSON.parse(window.pad.pad.book()).parts.filter((p) => !p.meta.deleted).length} solids, ${window.drawn()}`;
+  await on(tab, (f) => void (window.drawn = new Function(`return ${f}`)()), drawn.toString());
+  await until(tab, there, (t) => t === '0 solids, 0 lines, 0 picked', 'standing: Delete takes all that is picked there, the solid');
+  await on(tab, () => window.pad.send({ do: 'undo' }));
+  await until(tab, there, (t) => t === '1 solids, 4 lines, 4 picked', 'standing: and one Undo brings it back');
   // A hand on its edge takes it along, as in the elevations, and the outline goes with it: it is the same solid on every drawing.
   const edge = () => {
     const [a, b, c, d, e, f] = window.pad.pad.view();

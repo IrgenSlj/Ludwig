@@ -30,7 +30,8 @@ const timed = async (part) => {
 const all = async (left) => {
   const done = {};
   const hand = async () => {
-    for (let part; (part = left.shift()); ) done[part] = await timed(part);
+    // One that stops is a fault like any other, and the others say theirs in the same run.
+    for (let part; (part = left.shift()); ) done[part] = await timed(part).catch((e) => void fails.push(`${e.message} (it stopped)`));
   };
   await Promise.all(Array.from({ length: AT_ONCE }, hand));
   return done;

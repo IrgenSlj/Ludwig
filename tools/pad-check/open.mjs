@@ -64,7 +64,8 @@ try {
   await on(tab, send, { do: 'new_figure', name: 'Yard' });
   await on(tab, call, 'rectangle', { corners: [[100000, 50000], [120000, 58000]] });
   await on(tab, call, 'extrude', { outline: await on(tab, last), depth: 3000, holes: [], name: 'Shed' });
-  const plain = await on(tab, book);
+  // Top shows the shed as soon as the module of the solids has come.
+  const plain = await until(tab, book, (b) => b.includes('"seen/'), 'open: the shed stands on Top');
   const stand = { middle: [110000, 54000, 1500], turn: 240, tilt: 10, height: 20000, perspective: true };
   await on(tab, call, 'view', { kept: 'Home', stand });
   const home = await on(tab, book);
