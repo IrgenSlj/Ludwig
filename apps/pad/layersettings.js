@@ -25,7 +25,7 @@ export class LayerSettings {
   }
 
   get list() {
-    return this.of.state.layers?.list ?? [];
+    return this.of.all?.list ?? [];
   }
 
   close() {
@@ -66,7 +66,10 @@ export class LayerSettings {
   }
 
   look(l) {
-    const { palette, own, layers } = this.of.state;
+    const layers = this.of.all;
+    // One of a sketch has no look: each mark on it has the pen it was drawn with.
+    if (layers.sketch) return [note('What lies on it keeps its own colour and line.'), actions([this.remove([l], 'The layer and what lies on it: asks first')])];
+    const { palette, own } = this.of.state;
     const set = (change) => this.send({ do: 'set_layer', layer: l.id, ...change });
     const kind = keys('Kind', [], () => {});
     kind.append(choose('Kind', [['none', 'None'], ...layers.kinds.map((k) => [k, word(k)])], l.kind ?? 'none', (k) => set({ kind: k })));

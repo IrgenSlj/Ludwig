@@ -2,6 +2,7 @@
 // under, with its colour, how much lies on it, an eye of three steps and a lock. The one in hand is dark: what is drawn goes
 // there. A layer that is dragged onto another makes a system of both. Every change is a pad command, undone like a stroke.
 // While one placed view is selected, the eyes show and hide the layers in that view alone.
+// While a sketch is in hand they are the layers of its own (2.7): in no system, without a colour or a line, for each mark has its own.
 
 import { h, esc, rename } from './dom.js';
 import { Drag } from './drag.js';
@@ -12,6 +13,8 @@ import { keys, note } from './popup.js';
 
 /** The layer the lines of a grid lie on: its name opens the window of the grid. */
 const GRID = 'Grid';
+/** The system of the layer that holds the picture kept behind a sketch; it is called as its sketch, and listed as what it is. */
+const BEHIND = 'Behind';
 /** What the eye says of each step, and what a press does. */
 const EYES = [['eye', 'Shown', 'fade'], ['eye_faded', 'Faded', 'hide'], ['eye_shut', 'Hidden', 'show']];
 const STEPS = [{ hidden: false, faded: false }, { hidden: false, faded: true }, { hidden: true, faded: false }];
@@ -34,7 +37,7 @@ export class LayerList {
     this.el.addEventListener('keydown', (e) => this.pressed(e));
     // A layer is dragged by its name.
     this.drag = new Drag(this.frame.rows, {
-      take: (el) => el.closest('.name')?.closest('[data-layer]'), over: (...at) => this.over(...at), drop: (now) => this.drop(now), off: () => this.fill(true),
+      take: (el) => (this.all.sketch ? null : el.closest('.name')?.closest('[data-layer]')), over: (...at) => this.over(...at), drop: (now) => this.drop(now), off: () => this.fill(true),
     });
   }
 
@@ -43,8 +46,11 @@ export class LayerList {
     return this.lists.on && this.lists.now === 'layers';
   }
 
-  get all() {
-    return this.state.layers;
+  /** The layers it lists: the project's, or in Sketch those of the sketch in hand. */
+  listing({ layers, in_sketch }) {
+    const all = in_sketch ?? layers;
+    if (!all?.sketch) return all;
+    return { ...all, list: all.list.map((l) => (l.system === BEHIND ? { ...l, name: 'Background', system: undefined, behind: true } : l)) };
   }
 
   /** How much lies on a layer; `null` is what lies on none. */
@@ -54,6 +60,7 @@ export class LayerList {
 
   render(s) {
     this.state = s;
+    this.all = this.listing(s);
     const { soon } = this;
     this.soon = null;
     soon?.();
@@ -76,7 +83,7 @@ export class LayerList {
     if (!this.on || this.drag.moves) return;
     this.much = this.held();
     const { all } = this;
-    const now = JSON.stringify([all, this.much, this.naming]);
+    const now = JSON.stringify([all, this.much, this.naming, all.sketch && this.state.sheets]);
     if (now === this.shown && !anew) return;
     // What is typed is not taken away under the person's hand.
     if (!anew && this.el.contains(document.activeElement) && document.activeElement.matches('input')) return;
@@ -85,7 +92,8 @@ export class LayerList {
     const systems = rows.filter((r) => r.system);
     const inHand = all.list.find((l) => l.id === (all.picked ?? null)) ?? null;
     const layers = plural(all.list.length, 'layer');
-    this.frame.sub.textContent = all.view !== null ? `in the view of ${all.view}` : systems.length ? `${plural(systems.length, 'system')}, ${layers}` : all.list.length ? layers : '';
+    const sketch = all.sketch ? this.state.sheets.find((sh) => sh.id === this.state.sheet) : null;
+    this.frame.sub.textContent = sketch ? `of ${sketch.name}` : all.view !== null ? `in the view of ${all.view}` : systems.length ? `${plural(systems.length, 'system')}, ${layers}` : all.list.length ? layers : '';
     const box = this.frame.rows;
     const { scrollTop } = box;
     const stops = [...this.el.querySelectorAll('button')];
@@ -93,7 +101,7 @@ export class LayerList {
     const none = this.much.every((m) => m.items + m.solids === 0);
     box.replaceChildren(...[
       all.titled === undefined ? null : this.title(all),
-      all.list.some((l) => l.name === GRID) ? null : this.gridless(),
+      sketch || all.list.some((l) => l.name === GRID) ? null : this.gridless(),
       this.layer({ id: null, name: 'No layer' }, !inHand),
       ...rows.flatMap((r) => (r.system ? this.system(r, inHand) : [this.layer(r.layers[0], r.layers[0] === inHand)])),
       ...(none ? [note('Nothing is drawn yet.'), note('What you draw goes on the dark layer.')] : []),
@@ -144,11 +152,11 @@ export class LayerList {
     el.classList.toggle('on', on);
     const name = h('button', {
       class: 'name', 'aria-current': on ? 'true' : null,
-      title: !on ? 'Draw on this layer, and lay what is selected on it' : l.id ? 'Drawing on it · press to rename' : 'Drawing on no layer',
-      onclick: () => (!on ? this.send({ do: 'pick_layer', layer: l.id }) : l.id && ((this.naming = { layer: l.id }), this.fill(true))),
+      title: !on ? 'Draw on this layer, and lay what is selected on it' : l.id && !l.behind ? 'Drawing on it · press to rename' : l.id ? 'In hand' : 'Drawing on no layer',
+      onclick: () => (!on ? this.send({ do: 'pick_layer', layer: l.id }) : l.id && !l.behind && ((this.naming = { layer: l.id }), this.fill(true))),
     }, `<span>${esc(l.name)}</span>${l.holds ? '<b class="holds" title="Something selected lies on it"></b>' : ''}`);
     if (l.id !== null) this.watch(name, [l.id]);
-    const lines = l.name === GRID ? [h('button', { class: 'ib more', title: 'The grid: its lines, the floors and the look', 'aria-label': 'Set up the grid', onclick: this.grid }, icon('grid', 16))] : [];
+    const lines = this.all.sketch ? (l.id === null ? [] : [this.more(l)]) : l.name === GRID ? [h('button', { class: 'ib more', title: 'The grid: its lines, the floors and the look', 'aria-label': 'Set up the grid', onclick: this.grid }, icon('grid', 16))] : [];
     el.prepend(this.square(l), name, ...lines);
     return el;
   }
@@ -161,7 +169,14 @@ export class LayerList {
     return el;
   }
 
+  /** What more there is to do with a layer of a sketch. */
+  more(l) {
+    const el = h('button', { class: 'ib more', title: `Remove ${l.name}`, 'aria-label': `More of ${l.name}`, 'aria-haspopup': 'dialog', onclick: () => this.settings.layer(el, l.id) }, '···');
+    return el;
+  }
+
   square(l) {
+    if (this.all.sketch && l.id !== null) return h('span', { class: 'sort' }, icon(l.behind ? 'figure' : 'trace', 16));
     if (l.id === null) return h('span', { class: 'ink none' });
     const el = h('button', { class: 'ink', style: `--c:${l.colour ?? this.state.own}`, title: `${l.name}: colour, line, system`, 'aria-label': `Settings of ${l.name}`, 'aria-haspopup': 'dialog', onclick: () => this.settings.layer(el, l.id) });
     return el;
@@ -215,7 +230,7 @@ export class LayerList {
     does.append(
       run('Select', 'Choose all that lies on the dark layer', () => this.send({ do: 'choose_on', layers: [l.id] }), idle),
       run('Only this', 'Hide all other layers; once more brings them back as they were', () => this.send({ do: 'layer_alone', layer: l.id }), { 'aria-pressed': String(Boolean(this.all.alone)), ...(l && this.all.list.length > 1 ? {} : { disabled: '' }) }),
-      run('Add', 'A new layer, in the system of the dark one', () => this.add(), { 'aria-label': 'Add layer' }),
+      run('Add', this.all.sketch ? 'A new layer of this sketch' : 'A new layer, in the system of the dark one', () => this.add(), { 'aria-label': 'Add layer' }),
       ...(this.all.list.some((x) => x.hidden || x.faded) && !this.all.alone ? [h('button', { class: 'ib', title: 'Show and unlock every layer', 'aria-label': 'Show all', onclick: () => this.send({ do: 'run', id: 'show_layers' }) }, icon('eye', 18))] : []),
     );
     return [folded, does];
