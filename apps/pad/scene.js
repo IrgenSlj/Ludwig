@@ -11,10 +11,14 @@ export const LOOK = { ACRYLIC: 1, METAL: 2, ENGRAVE: 3, MARK: 4, LENS: 5, LIQUID
 
 const utf8 = new TextDecoder();
 
-/** Where a stick's mark goes, way by way, as offsets from the origin: `kind, width, worth, colour, ways`, then each way's touches
- * (crates/paint/src/ask.rs). */
-function touched(mark, cell, ox, oy, each) {
+/** The number of a spray can among the sticks (`Kind` in crates/paint/src/stick.rs). */
+const SPRAY = 4;
+
+/** Where a stick's mark goes, way by way, as offsets from the origin: `kind, width, worth, colour, ways`, then each way's touches,
+ * 3 numbers of a stick, 4 of a wet brush and 6 of a can (crates/paint/src/ask.rs). */
+function touched(mark, cell, ox, oy, wet) {
   const words = new DataView(mark.buffer), ways = [];
+  const each = wet ? 16 : words.getUint32(0, true) === SPRAY ? 24 : 12;
   let at = 20;
   for (let n = words.getUint32(16, true); n > 0; n--) {
     const pts = new Float32Array(words.getUint32(at, true) * 2);
@@ -110,7 +114,7 @@ class Reader {
       if (kind === KIND.DRY || kind === WET) {
         const wet = kind === WET;
         const cell = this.f64(), cut = this.u32() !== 0, on = this.u32(), mark = this.copy(this.u32());
-        const ways = touched(mark, cell, ox, oy, wet ? 16 : 12);
+        const ways = touched(mark, cell, ox, oy, wet);
         for (const pts of ways) {
           for (let k = 0; k < pts.length; k += 2) {
             box[0] = Math.min(box[0], pts[k] - width / 2), box[2] = Math.max(box[2], pts[k] + width / 2);

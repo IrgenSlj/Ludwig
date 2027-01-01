@@ -224,3 +224,22 @@ check(shownOn.size === 2 && drafts.length === 1 && drafts[0][1] === 0, 'a stroke
 check(crossP99 < BUDGET.inputP99Ms, `a stroke across papers: input p99 ${crossP99} ms`);
 
 export { lat, p, STROKES, book, loadMs };
+
+// Each tool that leaves paint writes touches of its own length: a page that reads them by another loses the mark, or throws.
+let asChalk;
+for (const tool of ['chalk', 'spray', 'oil', 'hair', 'watercolour']) {
+  const sketch = await drafting(7, analysis), ends = [];
+  const see = () => decode(sketch.scene(), {
+    reset: () => {}, layers: () => {}, remove: () => {}, order: () => {}, draft: () => {},
+    upsert: (h, sheet, ox, oy, [part], box) => part.ways && ends.push([part.ways[0].at(-2) - part.ways[0][0], box[2] - box[0]]),
+  });
+  sketch.command({ do: 'resize', width: 1200, height: 800 });
+  sketch.command({ do: 'mode', mode: 'sketch' });
+  sketch.command({ do: 'pick', tool });
+  for (let k = 0; k <= 24; k++) sketch.input(k ? 1 : 0, 1, 1, 0, 300 + 20 * k, 300, 0.5, 20, 10 * k, 0);
+  sketch.input(2, 1, 1, 0, 780, 300, 0, 20, 250, 0);
+  see();
+  const [far, wide] = ends.at(-1) ?? [0, 0];
+  asChalk ??= far;
+  check(far > 0 && Math.abs(far - asChalk) < asChalk / 20 && wide > far && wide < 2 * far, `${tool}: the page reads the mark from end to end: ${[far, wide]}`);
+}
