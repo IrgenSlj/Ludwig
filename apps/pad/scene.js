@@ -166,7 +166,7 @@ class Reader {
  * over its items (tape); `below` is how strong what lies under it shows there, `relief` the
  * number of its paper's hills (`Grounds.hills`), 0 for none, and `tooth` that of what a stick finds on it.
  *
- * reset(), layers(list), remove(handle), upsert(handle, sheet, ox, oy, parts, box), order(sheet, handles),
+ * reset(), layers(list), remove(handle), upsert(handle, sheet, ox, oy, parts, box, hatch), order(sheet, handles),
  * draft(sheet, ox, oy, parts, hidden), aside(sheet, ox, oy, parts) for more of that draft on another sheet, and for
  * the drafting instruments instrument(code, coats) with the body in its own mm, desk(poses) with
  * `{code, x, y, ax, ay, k}` bottom first, over(figures) with `{code, ox, oy, coats}`.
@@ -205,7 +205,7 @@ export function decode(view, on) {
       case TAG.UPSERT: {
         const handle = r.u32(), sheet = r.u32(), ox = r.f64(), oy = r.f64();
         const { parts, box } = r.parts(ox, oy);
-        on.upsert(handle, sheet, ox, oy, parts, box);
+        on.upsert(handle, sheet, ox, oy, parts, box, r.u32() === 1);
         break;
       }
       case TAG.ORDER: {

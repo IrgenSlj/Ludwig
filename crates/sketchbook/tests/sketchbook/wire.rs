@@ -80,7 +80,7 @@ fn the_stretches_of_a_stroke_are_sent_with_their_cut() {
     for cut in [true, false] {
         let rings = vec![ring(0.0), ring(5.0)];
         let part = Part { geom: Geom::Stretches { rings: rings.clone(), cut }, colour: Rgba(0x1122_33ff) };
-        let up = Upsert { handle: 2, sheet: 1, parts: vec![part] };
+        let up = Upsert { handle: 2, sheet: 1, parts: vec![part], hatch: false };
         let mut b = Vec::new();
         wire::encode(&Delta { upserts: vec![up], ..Delta::default() }, &mut b);
         let mut r = Reader { b: &b, at: records(&b)[0].1 };
@@ -98,7 +98,7 @@ fn the_stretches_of_a_stroke_are_sent_with_their_cut() {
 fn a_clip_is_sent_as_its_ring_and_ends_with_an_empty_one() {
     let ring = vec![Point2::new(1.0, 1.0), Point2::new(5.0, 1.0), Point2::new(5.0, 4.0)];
     let clip = |ring: &[Point2]| Part { geom: Geom::Clip(ring.to_vec()), colour: Rgba(0xff) };
-    let up = Upsert { handle: 2, sheet: 1, parts: vec![clip(&ring), clip(&[])] };
+    let up = Upsert { handle: 2, sheet: 1, parts: vec![clip(&ring), clip(&[])], hatch: false };
     let mut b = Vec::new();
     wire::encode(&Delta { upserts: vec![up], ..Delta::default() }, &mut b);
     let mut r = Reader { b: &b, at: records(&b)[0].1 };
@@ -187,7 +187,7 @@ fn every_record_kind_round_trips() {
                 ground: ground(0xf2f5_f873, vec![far, far + Vec2::new(4.0, 0.0)], vec![tape]),
             },
         ]),
-        upserts: vec![Upsert { handle: 2, sheet: 1, parts: vec![ink, rings, lines, text, image] }],
+        upserts: vec![Upsert { handle: 2, sheet: 1, parts: vec![ink, rings, lines, text, image], hatch: false }],
         removes: vec![9],
         orders: vec![(1, vec![2, 3])],
         draft: Some(DraftView { sheet: 1, parts: Vec::new(), hidden: vec![3] }),

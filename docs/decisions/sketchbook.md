@@ -167,7 +167,8 @@ DECISIONS "An exact pen is as wide as its paper says"). Density follows the area
   for a finger, which would lie on it, and has a switch in Assist.
 - **In a drawing of the model every line shows one pixel wide until the switch Line weights (V396, 2026-12-30).** There one works on
   where things are; print thickness is seen on the page. Thick lines hide the corner one aims at. Rejected: thickness at first, and a
-  switch for each drawing, which is one more thing to look after.
+  switch for each drawing, which is one more thing to look after. A hatch follows (2027-01-02): a cut has one scale for all of the
+  drawing, so in a model of 200 m its marks were 240 mm wide and covered the detail one zoomed in on.
 - The sketchbook clips its own hatch (even-odd, holes, dashes, dots) and depends only on the base maths (reversed: "One hatch clip").
   Drawing hatches with material tables, scales, pens and pattern files belong to a materials crate; the sketch catalogue is not a
   material table.

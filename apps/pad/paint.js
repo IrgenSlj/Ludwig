@@ -89,8 +89,8 @@ export class Painter {
         self.items.delete(h);
         self.dry.delete(h);
       },
-      upsert(h, sheet, ox, oy, parts, box) {
-        self.items.set(h, { sheet, ox, oy, parts: build(parts), box });
+      upsert(h, sheet, ox, oy, parts, box, hatch) {
+        self.items.set(h, { sheet, ox, oy, parts: build(parts), box, hatch });
         self.dry[parts.some(isDry) ? 'add' : 'delete'](h);
       },
       order(sheet, handles) {
@@ -425,12 +425,12 @@ export class Painter {
     for (const more of this.aside) if (more.sheet === layer.sheet) this.paint(g, m, more, px, outline, thin);
   }
 
-  paint(g, [a, b, c, d, e, f], { ox, oy, parts }, px, outline, thin) {
+  paint(g, [a, b, c, d, e, f], { ox, oy, parts, hatch }, px, outline, thin) {
     const k = this.dpr;
     // The origin is added in f64 here; the paths hold small f32 offsets.
     g.setTransform(k * a, k * b, k * c, k * d, k * (a * ox + c * oy + e), k * (b * ox + d * oy + f));
     // A construction line is on the screen alone.
     const shown = this.plotting ? parts.filter((p) => p.kind !== KIND.ENDLESS) : parts;
-    draw(g, shown, px, this.pictures, outline, thin);
+    draw(g, shown, px, this.pictures, outline, thin, thin && hatch);
   }
 }

@@ -53,8 +53,54 @@ try {
   const is = async (test, found, what) => check(test(found), `thin: ${what}: ${JSON.stringify(found)}`);
   await is(alike, await zoomed(0.25), 'far out both lines are as thin');
   await is(alike, await zoomed(16), 'and near');
+  // A hatch laid far out shows its marks as thin when near, lines and dots both.
+  await send({ do: 'zoom', k: 1 / 40 });
+  await on(tab, () => {
+    const { pad } = window.pad;
+    const [a, , , d, e, f] = pad.view(), { sheet } = pad.chrome();
+    const at = (x, y) => [(x - e) / a, (y - f) / d];
+    const row = (id, args) => window.pad.send({ do: 'row', id, sheet, args });
+    for (const [x, material] of [[300, 'LW-MASONRY'], [800, 'LW-SAND']]) {
+      row('polyline', { refs: [at(x, 550), at(x + 150, 550), at(x + 150, 700), at(x, 700)], closed: true });
+      row('hatch', { at: at(x + 75, 625), material });
+    }
+    window.hatched = [at(375, 625), at(875, 625)];
+  });
+  /** The widest run of ink in the rows about the middle of each hatch, px, once that middle is brought there, 100 times as near. */
+  const marks = async () => {
+    const most = [];
+    for (const i of [0, 1]) {
+      await on(tab, (i) => {
+        window.pad.send({ do: 'zoom', k: 100 });
+        const [a, , , d, e, f] = window.pad.pad.view(), [x, y] = window.hatched[i];
+        window.pad.send({ do: 'pan_view', dx: 600 - (a * x + e), dy: 400 - (d * y + f) });
+      }, i);
+      await drawn(tab);
+      most.push(await on(tab, async (png) => {
+        const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+        const g = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }).getContext('2d');
+        g.drawImage(image, 0, 0);
+        let most = 0;
+        for (let y = 250; y < 550; y++) {
+          const px = g.getImageData(400, y, 400, 1).data;
+          for (let x = 0, n = 0; x < 400; x++) most = Math.max(most, n = px[4 * x] + px[4 * x + 1] + px[4 * x + 2] < 600 ? n + 1 : 0);
+        }
+        return most;
+      }, await tab.shot()));
+      await send({ do: 'zoom', k: 1 / 100 });
+    }
+    return most;
+  };
+  await is((found) => found.every((n) => n > 0 && n <= 4), await marks(), 'the marks of a hatch are thin near by');
   await send({ do: 'run', id: 'line_weights' });
-  await is(apart, await zoomed(1), 'the switch shows how thick they are');
+  await is((found) => found.every((n) => n >= 8), await marks(), 'the switch shows how thick a hatch is');
+  await send({ do: 'undo' }); await send({ do: 'undo' }); await send({ do: 'undo' }); await send({ do: 'undo' });
+  await on(tab, () => {
+    window.pad.send({ do: 'zoom', k: 40 });
+    const [a, , , d, e, f] = window.pad.pad.view(), [x, y] = window.at[0];
+    window.pad.send({ do: 'pan_view', dx: 500 - (a * x + e), dy: 370 - (d * y + f) });
+  });
+  await is(apart, await wide(), 'the switch shows how thick they are');
   // The same in a view beside the one in hand.
   await zoomed(0.5);
   await on(tab, () => (window.pad.windows.shape('beside'), window.pad.windows.space()));

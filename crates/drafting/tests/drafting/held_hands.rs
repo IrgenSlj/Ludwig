@@ -194,7 +194,8 @@ fn seen(r: &mut Rig) -> String {
         (scene.draft, scene.over, scene.upserts, scene.removes, chrome.status, chrome.talk, chrome.notice, said)
     );
     // No small keys, for a mouse and a pen, is as it was before there were any; so is a field that does not
-    // wrap, a grid that is not chosen, and a look that is not asked for. Whether a notice refuses, its words say.
+    // wrap, a grid that is not chosen, and a look that is not asked for. Whether a notice refuses, its words say, and whether marks are a
+    // hatch's, its parts.
     let what = what
         .replace(", taps: []", "")
         .replace(", wrap: None", "")
@@ -204,6 +205,8 @@ fn seen(r: &mut Rig) -> String {
         .replace(", above: false", "")
         .replace(", above: true", "")
         .replace(", likens: false", "")
+        .replace(", hatch: false", "")
+        .replace(", hatch: true", "")
         .replace(", refused: false", "")
         .replace(", refused: true", "");
     let sum = what.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3));

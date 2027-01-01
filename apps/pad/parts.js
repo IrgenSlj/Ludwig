@@ -68,8 +68,18 @@ export function build(parts) {
       if (kind !== KIND.LINES) path.closePath();
     }
     if (kind === KIND.CLIP) return { kind, path: runs[0].length ? path : null };
-    return { kind, colour: css(rgba), width, path };
+    return kind === KIND.DOTS ? { kind, colour: css(rgba), width, path, runs } : { kind, colour: css(rgba), width, path };
   });
+}
+
+/** The dots of a hatch, 2 px across: lines as good as without length, so their round ends make one path do at any zoom. */
+function specks(g, p, px) {
+  if (!p.specks) {
+    p.specks = new Path2D();
+    for (const pts of p.runs) for (let k = 0; k < pts.length; k += 2) p.specks.moveTo(pts[k], pts[k + 1]), p.specks.lineTo(pts[k] + p.width / 100, pts[k + 1]);
+  }
+  g.strokeStyle = p.colour, g.lineWidth = 2 * px, g.lineCap = 'round';
+  g.stroke(p.specks);
 }
 
 /** What a stick or a wet brush drew, without its paint: a plain line, as wide. */
@@ -156,8 +166,8 @@ function pattern({ dash, width }, px) {
 
 /** Draws built parts under the current transform; `px` is one CSS px in its units; `pictures` has the bitmaps of
  * kept pictures (pictures.js); `outline` is the sheet's paper in canvas px, which cut ink stays inside; `thin` draws every line one CSS px
- * wide, whatever it prints. */
-export function draw(g, parts, px, pictures, outline, thin) {
+ * wide, whatever it prints, and `marks` says that these are a hatch's, which are no wider then. */
+export function draw(g, parts, px, pictures, outline, thin, marks) {
   let lit = false;
   for (const p of parts) {
     switch (p.kind) {
@@ -166,9 +176,13 @@ export function draw(g, parts, px, pictures, outline, thin) {
         lit = p.on;
         break;
       case KIND.INK:
-      case KIND.DOTS:
         g.fillStyle = p.colour;
         g.fill(p.path, 'nonzero');
+        break;
+      case KIND.DOTS:
+        g.fillStyle = p.colour;
+        if (marks && p.width > px) specks(g, p, px);
+        else g.fill(p.path, 'nonzero');
         break;
       case KIND.STRETCHES: {
         const view = g.getTransform();
@@ -192,7 +206,7 @@ export function draw(g, parts, px, pictures, outline, thin) {
         const alpha = g.globalAlpha;
         if (fine) g.globalAlpha = (alpha * p.width) / (HAIRLINE * px);
         g.strokeStyle = p.colour;
-        g.lineWidth = fine ? HAIRLINE * px : p.width;
+        g.lineWidth = fine ? HAIRLINE * px : marks ? Math.min(p.width, px) : p.width;
         g.lineCap = 'round';
         g.stroke(p.path);
         g.globalAlpha = alpha;

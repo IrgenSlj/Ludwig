@@ -68,7 +68,7 @@ fn what_is_picked_shows_its_outline_and_no_paint() {
 
 /// What the painter hands on, after `handle, sheet, origin, n`: `kind, rgba, width, cell, cut, layer, bytes` and the mark.
 pub fn sent(d: &Dry, colour: Rgba) -> Vec<u8> {
-    let up = Upsert { handle: 2, sheet: 1, parts: vec![Part { geom: Geom::Dry(d.clone()), colour }] };
+    let up = Upsert { handle: 2, sheet: 1, parts: vec![Part { geom: Geom::Dry(d.clone()), colour }], hatch: false };
     let mut b = Vec::new();
     wire::encode(&Delta { upserts: vec![up], ..Delta::default() }, &mut b);
     let word = |at: usize| u32::from_le_bytes(b[at..at + 4].try_into().unwrap());
@@ -77,8 +77,8 @@ pub fn sent(d: &Dry, colour: Rgba) -> Vec<u8> {
     assert_eq!((word(part), word(part + 4)), (kind, colour.0));
     assert_eq!(f64::from_le_bytes(b[part + 12..part + 20].try_into().unwrap()), d.cell);
     let (long, mark) = (word(part + 28) as usize, part + 32);
-    assert_eq!(mark + long, b.len());
-    b[mark..].to_vec()
+    assert_eq!(mark + long + 4, b.len(), "and whether it is a hatch");
+    b[mark..mark + long].to_vec()
 }
 
 #[test]

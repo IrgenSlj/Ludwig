@@ -164,7 +164,8 @@ Ctrl 4 opens Assist. The choices stay with the person across books and modes.
 - Values at pointer is on at first: one small line beside a mouse or a pen says length and angle, or the two sides of a box, and what is typed in
   their place. A finger has none, and 3D has its marks.
 - Line weights is off at first: a drawing of the model shows every line one pixel wide at any zoom, whatever it prints. On, it shows how
-  thick they print. A page, a print and an export always do. Hatches, dashes and the sketch's pens stay as they are (V396).
+  thick they print. A page, a print and an export always do. The marks of a hatch are no wider than a pixel there either, and finer where they print finer.
+  Dashes, dimensions and the sketch's pens stay as they are (V396).
 
 Typed coordinates and calls keep their own positions.
 

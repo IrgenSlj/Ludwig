@@ -11,7 +11,7 @@
 //! | 6 | reset | none: forget everything shown |
 //! | 5 | layers | `n`, then per sheet bottom first `sheet, flags, tone, grain: f32, sheen: f32, opacity: f32, below: f32, relief, tooth, light: 3 f32, shift x: f64, shift y: f64, origin x: f64, origin y: f64, shape, over` |
 //! | 2 | remove | `handle` |
-//! | 1 | upsert | `handle, sheet, origin x: f64, origin y: f64, parts` |
+//! | 1 | upsert | `handle, sheet, origin x: f64, origin y: f64, parts`, then 1 for a hatch, else 0 |
 //! | 3 | order | `sheet, n, handles…` |
 //! | 4 | draft | `sheet, origin x: f64, origin y: f64, parts, n hidden, handles…` |
 //! | 10 | aside | `sheet, origin x: f64, origin y: f64, parts`: more of the draft before it, on another sheet |
@@ -319,6 +319,7 @@ pub fn encode(delta: &Delta, out: &mut Vec<u8>) {
         w.u32(up.sheet);
         w.origin(o);
         w.parts(o, &up.parts);
+        w.u32(u32::from(up.hatch));
     }
     for (sheet, order) in &delta.orders {
         let mut w = Writer::record(out, TAG_ORDER);

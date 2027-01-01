@@ -23,7 +23,7 @@ use ludwig_book::cache::Cache;
 use ludwig_book::ground::{self, Ground};
 use ludwig_book::hit::Shape;
 use ludwig_book::keyed::Keyed;
-use ludwig_book::model::{Book, ItemId, MIN_OPACITY, Rect, Sheet, SheetHead, SheetId, SheetKind};
+use ludwig_book::model::{Body, Book, ItemId, MIN_OPACITY, Rect, Sheet, SheetHead, SheetId, SheetKind};
 use ludwig_book::paint::{self, Part, Rgba};
 use ludwig_book::placed;
 use ludwig_book::tape::Tapes;
@@ -38,6 +38,8 @@ pub struct Upsert {
     pub handle: Handle,
     pub sheet: Handle,
     pub parts: Vec<Part>,
+    /// The marks of a hatch: in a drawing whose lines show thin they are thin as well.
+    pub hatch: bool,
 }
 
 /// One sheet in the stack, bottom first.
@@ -256,7 +258,7 @@ impl Scene {
         let look = Look { version: 0, nonce: 0, dark: slot.dark, cut: false, faded: false, seen: 0, taped: 0 };
         slot.items.insert(key.to_owned(), Sent { handle, look, pass: self.pass });
         let parts = if slot.dark { ground::on_dark(parts) } else { parts.to_vec() };
-        self.queue(Upsert { handle, sheet: slot.handle, parts });
+        self.queue(Upsert { handle, sheet: slot.handle, parts, hatch: false });
         handle
     }
 
@@ -323,7 +325,8 @@ impl Scene {
                     if faded {
                         parts.iter_mut().for_each(|p| p.colour = fade(p.colour));
                     }
-                    self.queue(Upsert { handle, sheet: slot.handle, parts });
+                    let hatch = matches!(item.body, Body::Hatch(_));
+                    self.queue(Upsert { handle, sheet: slot.handle, parts, hatch });
                 }
                 order.push(handle);
             }
