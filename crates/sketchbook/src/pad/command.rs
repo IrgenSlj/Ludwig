@@ -290,6 +290,10 @@ pub enum Command {
     DeleteSheet {
         sheet: String,
     },
+    /// Lay a sketch once more over itself, with its layers and all that lies on it, and take the copy in hand.
+    CopySketch {
+        sheet: String,
+    },
     /// Add a layer and pick it.
     NewLayer {
         name: String,
@@ -602,6 +606,7 @@ impl Pad {
             Command::Prefs { prefs } => self.take_prefs(*prefs),
             Command::MoveSheet { sheet, by } => self.move_sheet(&sheet, by)?,
             Command::DeleteSheet { sheet } => self.delete_sheet(&sheet)?,
+            Command::CopySketch { sheet } => self.copy_sketch(&sheet)?,
             Command::BesideSolids => self.beside_solids(),
             drawing @ (Command::NewFigure { .. }
             | Command::Title { .. }

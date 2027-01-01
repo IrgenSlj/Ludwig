@@ -11,6 +11,7 @@ use ludwig_book::json::{Out, ToJson};
 use ludwig_book::layer::{Layer, LayerDef, LayerId};
 use ludwig_book::model::{Anchor, Body, Book, Image, Item, ItemId, Pen, Place, Rect, Sheet, SheetId, SheetKind};
 use ludwig_book::placed::{BEHIND, behind, eye_anchor, eye_under, is_block, listed};
+use ludwig_book::twin;
 use ludwig_book::view::Viewport;
 use ludwig_ops::modes::{self, Mode};
 
@@ -179,7 +180,7 @@ impl Pad {
         let new = had.is_none();
         let (layer, def) = had.unwrap_or_else(|| {
             let def = LayerDef::new(self.free_for(name, None));
-            (self.ids.layer(&self.book), LayerDef { system: Some(BEHIND.to_owned()), ..def })
+            (self.ids.layer(&self.book), LayerDef { system: Some(BEHIND.to_owned()), of: Some(sheet.clone()), ..def })
         });
         let id = self.ids.item(None);
         let shut = LayerDef { hidden: false, locked: true, ..def };
@@ -197,10 +198,43 @@ impl Pad {
         edits
     }
 
+    /// Lays the sketch once more over itself with its layers and all on them, and goes on with the copy; one undo takes it back.
+    pub(super) fn copy_sketch(&mut self, sheet: &str) -> Result<(), PadError> {
+        let on = self.live_sheet(sheet)?;
+        let (of, name) = (on.id(), self.name_for_a_copy(&on.head.name));
+        let id = SheetId(format!("sheet-{}", self.ids.item(None).0));
+        let edits = twin::sketch(&self.book, &of, &id, &name, || self.ids.layer(&self.book));
+        // The layer in hand is the same one of the copy: they come in one order.
+        let picked = self.sketch_layer.as_ref().and_then(|on| self.book.layers_of(&of).position(|l| l.id() == *on));
+        self.put_down();
+        self.commit_or_refuse(edits.map_err(PadError::Invalid)?)?;
+        self.sketch_layer = picked.and_then(|at| self.book.layers_of(&id).nth(at)).map(|l| l.id());
+        self.turn_to(id);
+        Ok(())
+    }
+
+    /// "Sketch 1 copy", or the next number of that; a copy of a copy is called after the first too.
+    fn name_for_a_copy(&self, name: &str) -> String {
+        let number = |end: &str| end.is_empty() || end.strip_prefix(' ').is_some_and(|n| n.parse::<u32>().is_ok());
+        let first = name.rsplit_once(" copy").filter(|(_, end)| number(end)).map_or(name, |(first, _)| first);
+        let taken = |name: &str| self.book.sheets.iter().any(|s| !s.head.meta.deleted && s.head.name == name);
+        let (mut free, mut n) = (format!("{first} copy"), 1);
+        while taken(&free) {
+            n += 1;
+            free = format!("{first} copy {n}");
+        }
+        free
+    }
+
     /// What the background of a sketch called `name` is called: the same, with a number where another layer has that name.
     fn free_for(&self, name: &str, own: Option<&LayerId>) -> String {
         let (mut free, mut n) = (name.to_owned(), 1);
-        while self.book.layer_named(&free, own).is_some() {
+        let used = |name: &str| {
+            let mut all =
+                self.book.layers.iter().filter(|l| !l.meta.deleted && own.is_none_or(|own| own.0 != l.meta.id));
+            all.any(|l| l.def.name.eq_ignore_ascii_case(name))
+        };
+        while used(&free) {
             n += 1;
             free = format!("{name} {n}");
         }
@@ -226,9 +260,12 @@ impl Pad {
         (def != layer.def).then_some(Edit::SetLayer { id, def })
     }
 
-    /// A sketch that goes takes its background along.
+    /// A sketch that goes takes its background along. One that says whose it is goes with the sketch in any case
+    /// ([`ludwig_book::gone::drawing`]); older ones do not say it.
     pub(super) fn drops_its_background(&self, sheet: &SheetId) -> Option<Edit> {
-        self.own_background(sheet).map(|layer| Edit::DeleteLayer { id: layer.id() })
+        self.own_background(sheet)
+            .filter(|layer| layer.def.of.is_none())
+            .map(|layer| Edit::DeleteLayer { id: layer.id() })
     }
 
     /// Whether the sheet in hand lies over a view of the model.

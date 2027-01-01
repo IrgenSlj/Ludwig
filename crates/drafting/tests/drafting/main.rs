@@ -113,6 +113,7 @@ mod sheet;
 mod shortcuts;
 mod simple;
 mod sizes;
+mod sketch_layers;
 mod sketching;
 mod smooth_curve;
 mod spiral;

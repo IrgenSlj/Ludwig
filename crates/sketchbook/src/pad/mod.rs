@@ -254,6 +254,8 @@ pub struct Pad {
     spent: bool,
     /// The layer picked for what is drawn.
     layer: Option<LayerId>,
+    /// The one picked of a sketch's own (2.7); it counts while that sketch is in hand.
+    sketch_layer: Option<LayerId>,
     /// The layer last touched to ask how it prints, and the page.
     touched: Option<(SheetId, LayerId)>,
     /// What the pen in hand has of its own on a layer, until another one takes its marks.
@@ -432,6 +434,7 @@ impl Pad {
             lit: Vec::new(),
             spent: false,
             layer: None,
+            sketch_layer: None,
             touched: None,
             own: Default::default(),
             apart: None,

@@ -1,6 +1,6 @@
 //! Layers in the session (V113, R2b): the one picked for what is drawn, the pen as it draws there, and the commands of
-//! the list. A mark goes on the layer kept for what its tool makes, where there is one; else on the picked one. The
-//! pad's Sketch has no layers.
+//! the list. A mark goes on the layer kept for what its tool makes, where there is one; else on the picked one. In Sketch
+//! the layers are those of the sketch in hand (2.7), and a mark keeps its pen on them; the pad alone has none there.
 
 use super::Pad;
 use super::command::{PadError, Tint};
@@ -9,9 +9,10 @@ use crate::tool::{Act, Style, nib_on};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, FromJson, Named, Out, ToJson, Value};
 use ludwig_book::layer::{Kind, Layer, LayerDef, LayerId, Own};
-use ludwig_book::model::{Body, Book, CAPITAL, Item, ItemId, View};
+use ludwig_book::model::{Body, Book, CAPITAL, Item, ItemId, SheetId, SheetKind, View};
 use ludwig_book::paper::lettering;
 use ludwig_book::pen::{Dash, Pen};
+use ludwig_book::placed::BEHIND;
 use ludwig_book::view::CSS_PX_PER_MM;
 use ludwig_ops::modes::Mode;
 use std::borrow::Cow;
@@ -40,6 +41,8 @@ pub struct LayersView {
     pub view: Option<String>,
     /// Whether one of them is alone, the others hidden until the same key again.
     pub alone: bool,
+    /// Whether they are those of the sketch in hand (2.7), and not the project's.
+    pub sketch: bool,
     /// That view, and whether it has its title; `None` for a copy, which has none.
     pub titled: Option<(ItemId, bool)>,
 }
@@ -130,6 +133,26 @@ impl Relayer {
                 Some(name) => Some(name.trim().to_owned()).filter(|n| !n.is_empty()),
                 None => was.system.clone(),
             },
+            of: was.of.clone(),
+        }
+    }
+}
+
+/// Whose layers are meant.
+#[derive(Clone, Copy)]
+enum Whose<'a> {
+    Project,
+    Sketch(&'a SheetId),
+    /// The pad alone has none in Sketch.
+    Nobody,
+}
+
+impl Whose<'_> {
+    fn has(self, layer: &Layer) -> bool {
+        match self {
+            Self::Project => layer.def.of.is_none(),
+            Self::Sketch(on) => layer.def.of.as_ref() == Some(on),
+            Self::Nobody => false,
         }
     }
 }
@@ -161,10 +184,47 @@ impl Pad {
         px * scope.paper_per_unit * scope.units_per_px
     }
 
-    /// The picked layer, while it is there.
+    /// Whose layers the list shows: in Sketch those of the sketch in hand, else the project's.
+    fn whose(&self) -> Whose<'_> {
+        if self.mode != Mode::Sketch {
+            return Whose::Project;
+        }
+        if !self.is_ludwig() {
+            return Whose::Nobody;
+        }
+        let sketch = self.book.sheet(&self.sheet).is_some_and(|s| s.head.kind == SheetKind::Trace);
+        if sketch { Whose::Sketch(&self.sheet) } else { Whose::Project }
+    }
+
+    /// The live layers that the list shows, in the order they were made.
+    pub(super) fn listed_layers(&self) -> impl Iterator<Item = &Layer> {
+        let whose = self.whose();
+        self.book.layers.iter().filter(move |l| !l.meta.deleted && whose.has(l))
+    }
+
+    /// The picked layer, while it is there; in Sketch nothing is drawn on a layer of the project.
     pub(super) fn picked(&self) -> Option<&Layer> {
-        let id = self.layer.as_ref().filter(|_| self.mode != Mode::Sketch)?;
-        self.book.layer(id).filter(|l| !l.meta.deleted)
+        let (whose, id) = match self.whose() {
+            whose @ Whose::Sketch(_) => (whose, &self.sketch_layer),
+            whose => (whose, &self.layer),
+        };
+        let id = id.as_ref().filter(|_| self.draws_on(whose))?;
+        self.book.layer(id).filter(|l| !l.meta.deleted && whose.has(l))
+    }
+
+    /// Whether what is drawn now may go on one of these layers.
+    fn draws_on(&self, whose: Whose) -> bool {
+        match whose {
+            Whose::Project => self.mode != Mode::Sketch,
+            Whose::Sketch(_) => true,
+            Whose::Nobody => false,
+        }
+    }
+
+    /// From now on this layer is the picked one, of the sketch in hand or of the project.
+    pub(super) fn take_up_layer(&mut self, layer: Option<LayerId>) {
+        let sketch = matches!(self.whose(), Whose::Sketch(_));
+        *(if sketch { &mut self.sketch_layer } else { &mut self.layer }) = layer;
     }
 
     /// The layer the marks of `entry` go on.
@@ -289,9 +349,15 @@ impl Pad {
         self.book.layer(&id).filter(|l| !l.meta.deleted).ok_or(PadError::NoLayer(id.0))
     }
 
-    /// A name that no other layer has: a drawing's file names its layers, and so does a call.
-    fn free_name(&self, name: &str, but: Option<&LayerId>) -> Result<(), PadError> {
-        if self.book.layer_named(name, but).is_some() {
+    /// A name that no other layer has, of the project or of the same sketch: a drawing's file names its layers, and so does a
+    /// call. A sketch's background is called as the sketch and listed as what it is, so it takes no name away.
+    fn free_name(&self, name: &str, of: Option<&SheetId>, but: Option<&LayerId>) -> Result<(), PadError> {
+        let same = |l: &Layer| {
+            let other = l.def.of.as_ref() == of && but.is_none_or(|b| b.0 != l.meta.id);
+            let told = l.def.of.is_none() || l.def.system.as_deref() != Some(BEHIND);
+            other && told && l.def.name.eq_ignore_ascii_case(name)
+        };
+        if self.book.layers.iter().any(|l| !l.meta.deleted && same(l)) {
             return Err(PadError::Invalid("another layer has that name"));
         }
         Ok(())
@@ -303,14 +369,18 @@ impl Pad {
         found.cloned().ok_or_else(|| PadError::NoLayer(name.to_owned()))
     }
 
-    /// Makes a layer in the system of the picked one, and picks it.
+    /// Makes a layer in the system of the picked one, or one of the sketch in hand, and picks it.
     pub(super) fn new_layer(&mut self, name: String) -> Result<(), PadError> {
-        let system = self.picked().and_then(|l| l.def.system.clone());
-        let def = LayerDef { system, ..LayerDef::new(name.trim().to_owned()) };
-        self.free_name(&def.name, None)?;
+        let of = match self.whose() {
+            Whose::Sketch(on) => Some(on.clone()),
+            _ => None,
+        };
+        let system = self.picked().filter(|_| of.is_none()).and_then(|l| l.def.system.clone());
+        let def = LayerDef { system, of, ..LayerDef::new(name.trim().to_owned()) };
+        self.free_name(&def.name, def.of.as_ref(), None)?;
         let id = self.ids.layer(&self.book);
         self.commit_or_refuse(vec![Edit::AddLayer { id: id.clone(), def }])?;
-        self.layer = Some(id);
+        self.take_up_layer(Some(id));
         Ok(())
     }
 
@@ -321,7 +391,7 @@ impl Pad {
             let was = self.live_layer(layer)?;
             let (id, def) = (was.id(), change.clone().onto(&was.def));
             if def != was.def {
-                self.free_name(&def.name, Some(&id))?;
+                self.free_name(&def.name, def.of.as_ref(), Some(&id))?;
                 edits.push(Edit::SetLayer { id, def });
             }
         }
@@ -346,7 +416,7 @@ impl Pad {
 
     /// How much lies on each layer, for the window that lists them, with what lies on none under no name.
     pub fn held_by_layers(&self) -> Vec<OnLayer> {
-        let layers = self.book.live_layers().map(|l| Some(l.id()));
+        let layers = self.listed_layers().map(|l| Some(l.id()));
         layers.chain([None]).map(|id| OnLayer::of(&self.book, id)).collect()
     }
 
@@ -361,6 +431,11 @@ impl Pad {
     /// layer's again.
     pub(super) fn pick_layer(&mut self, layer: Option<String>) -> Result<(), PadError> {
         let layer = layer.map(|id| self.live_layer(&id).map(Layer::id)).transpose()?;
+        let whose = self.whose();
+        let may = |l: &Layer| matches!(whose, Whose::Nobody) || self.draws_on(whose) && whose.has(l);
+        if layer.as_ref().and_then(|id| self.book.layer(id)).is_some_and(|l| !may(l)) {
+            return Err(PadError::Invalid("a sketch is drawn on layers of its own, and a drawing on the project's"));
+        }
         let (items, said) = self.free();
         let sheet = self.book.sheet(&self.sheet);
         let view = |id: &ItemId| sheet.and_then(|s| s.item(id)).is_some_and(|i| matches!(i.body, Body::View(_)));
@@ -373,7 +448,7 @@ impl Pad {
                 self.report(said);
             }
         }
-        self.layer = layer;
+        self.take_up_layer(layer);
         self.own = Default::default();
         self.changed.chrome = true;
         Ok(())
@@ -384,9 +459,10 @@ impl Pad {
         if self.status.selected > 0 { self.tool.selection() } else { Vec::new() }
     }
 
-    /// What the list shows; `None` in Sketch.
+    /// What the list shows; `None` in the Sketch of the pad alone.
     pub(super) fn layers_view(&self) -> Option<LayersView> {
-        if self.mode == Mode::Sketch {
+        let whose = self.whose();
+        if matches!(whose, Whose::Nobody) {
             return None;
         }
         let (sheet, laid) = (self.book.sheet(&self.sheet), self.laid());
@@ -398,10 +474,11 @@ impl Pad {
             LayerView { holds: on.contains(&&id), out, id: id.0, def: l.def.clone() }
         };
         Some(LayersView {
-            list: self.book.live_layers().map(view).collect(),
+            list: self.listed_layers().map(view).collect(),
             picked: self.picked().map(|l| l.id().0),
             own: self.own_in_hand(),
             alone: self.one_alone(),
+            sketch: matches!(whose, Whose::Sketch(_)),
             view: viewed.and_then(|v| self.book.sheet(&v.of)).map(|s| s.head.name.clone()),
             titled: self.viewed().filter(|(_, v)| !v.copy).map(|(id, v)| (id, v.titled)),
         })
@@ -443,6 +520,7 @@ impl ToJson for LayersView {
             .field("own", &self.own)
             .field("view", &self.view)
             .field_if(self.alone, "alone", &true)
+            .field_if(self.sketch, "sketch", &true)
             .field_if(self.titled.is_some(), "titled", &self.titled.as_ref().map(|(_, on)| on))
             .field_if(self.titled.is_some(), "placed", &self.titled.as_ref().map(|(id, _)| &id.0))
             .field("kinds", &Kind::ALL)

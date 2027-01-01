@@ -39,6 +39,7 @@ use ludwig_book::{Point2, Vec2};
 use super::display::Stored;
 use crate::tool::talk::Talk;
 use crate::tool::{Seeks, Status, Style};
+use ludwig_ops::modes::Mode;
 use ludwig_ops::{CommandSpec, Display, Key, REST};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -300,6 +301,8 @@ pub struct Chrome {
     pub sheets: Vec<SheetView>,
     /// The project's layers; none in Sketch.
     pub layers: Option<LayersView>,
+    /// What the window lists in Ludwig's Sketch: the layers of the sketch in hand, or the project's where none is.
+    pub in_sketch: Option<LayersView>,
     /// The project's own line types, in the order they were kept.
     pub line_types: Vec<LineTypeView>,
     /// How its pages print; none in Sketch.
@@ -546,6 +549,7 @@ impl ToJson for Chrome {
             .field("sheet", &self.sheet)
             .field("sheets", &self.sheets)
             .field_if(self.layers.is_some(), "layers", &self.layers)
+            .field_if(self.in_sketch.is_some(), "in_sketch", &self.in_sketch)
             .field_if(!self.line_types.is_empty(), "line_types", &self.line_types)
             .field_if(self.prints.is_some(), "prints", &self.prints)
             .field_if(self.copies.is_some(), "copies", &self.copies)
@@ -753,6 +757,8 @@ impl Pad {
         let sheets = self.book.sheets.iter().filter(told).map(|s| SheetView::of(&self.book, s)).collect();
         let style = self.shown();
         let (ink, ink_shown) = self.inks(&style);
+        let list = self.layers_view();
+        let (in_sketch, layers) = if self.mode == Mode::Sketch { (list, None) } else { (None, list) };
         Chrome {
             tool: self.entry.id,
             group: self.group_of(self.entry).map(|g| g.id),
@@ -800,7 +806,8 @@ impl Pad {
             can_redo: self.history.can_redo(),
             sheet: self.sheet.0.clone(),
             sheets,
-            layers: self.layers_view(),
+            layers,
+            in_sketch,
             line_types: self.book.live_line_types().map(LineTypeView::of).collect(),
             prints: self.prints_view(),
             copies: self.copies_view(),

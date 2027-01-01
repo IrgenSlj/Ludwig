@@ -351,7 +351,7 @@ impl Pad {
             };
             (if other { !was.hidden } else { was != to }).then_some(Set { id, was, to, other })
         };
-        let set: Vec<Set> = self.book.live_layers().filter_map(set).collect();
+        let set: Vec<Set> = self.listed_layers().filter_map(set).collect();
         if !self.set_states(&set.iter().map(|s| (s.id.clone(), s.to)).collect::<Vec<_>>()) {
             return false;
         }
@@ -432,7 +432,7 @@ impl Pad {
         self.layer_ends();
         self.alone = None;
         let to: Vec<_> =
-            self.book.live_layers().map(|l| (l.id(), State { hidden: false, faded: false, locked: false })).collect();
+            self.listed_layers().map(|l| (l.id(), State { hidden: false, faded: false, locked: false })).collect();
         if self.set_states(&to) {
             self.report("All layers are shown and free".into());
         }
@@ -449,7 +449,7 @@ impl Pad {
         if !shows.is_empty() && !self.commit(shows) {
             return false;
         }
-        self.layer = layer;
+        self.take_up_layer(layer);
         self.own = Default::default();
         self.report(said);
         true
