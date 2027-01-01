@@ -3,6 +3,7 @@
 
 import { check } from './common.mjs';
 import { hands, on, ready, served, until, wait } from './page.mjs';
+import { shaded } from './shade.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -56,6 +57,7 @@ try {
   await until(tab, facts, (t) => t.trim() === '2 parts · all passed · pick one to read it', 'looks: both stand, and one line says so');
   await list(tab);
   check((await on(tab, row, 'Look')) === 'Paper*,White,See-through,Lines,By element', `looks: a project opens as paper: ${await on(tab, row, 'Look')}`);
+  await shaded(tab); // or a slow machine adds to the shade between two pictures
   const paper = await on(tab, painted);
   check(paper.error === 0 && paper.all > 0.02 && paper.half > 0.02, `looks: the wall is solid, and one sees through the pane: ${JSON.stringify(paper)}`);
 
