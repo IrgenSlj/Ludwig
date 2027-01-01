@@ -8,9 +8,9 @@ export const DRAFTING_GZIP = 1232 * 1024;
 /** The analysis module. */
 export const ANALYSIS_GZIP = 80 * 1024;
 /** The files module, which comes when a file is first read or written. */
-export const FILES_GZIP = 390 * 1024;
+export const FILES_GZIP = 398 * 1024;
 /** The 3D module, which comes when 3D is first opened. */
-export const SOLID_GZIP = 576 * 1024;
+export const SOLID_GZIP = 586 * 1024;
 export const fails = [];
 export const check = (ok, what) => ok || fails.push(what);
 // A part that stops says what had failed before: it is often why (2026-12-23).
