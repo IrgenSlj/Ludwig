@@ -110,6 +110,25 @@ fn what_lies_high_is_written_as_high() {
 }
 
 /// What cannot be written is refused by name, and what a row does not say is told: nothing goes missing in silence.
+#[test]
+fn what_the_rows_leave_out_is_told_by_name() {
+    let mut r = plate();
+    let post = part(&r, "Post");
+    let outline = &drawn(&r)[2];
+    done(&mut r, &[&format!(r#"{{"id":"laser","args":{{"item":"{outline}","job":"score"}}}}"#)]);
+    propose(&mut r, &format!(r#"{{"id":"keep_recipe","args":{{"name":"Post","parts":["{post}"]}}}}"#)).unwrap();
+    let told = r.pad.proposal().unwrap().notes.join("; ");
+    assert!(told.contains(&format!("closed shape {outline}: its `burn` is not in the recipe")), "{told}");
+
+    done(&mut r, &[r#"{"id":"smooth_curve","args":{"refs":[[0,0],[500,800],[1000,0]]}}"#]);
+    let curve = drawn(&r).pop().unwrap();
+    let why = send(&mut r, &format!(r#"{{"id":"keep_recipe","args":{{"name":"Wave","items":["{curve}"]}}}}"#));
+    let why = why.unwrap_err();
+    assert!(why.contains("a smooth curve has no row yet"), "{why}");
+    let why = send(&mut r, r#"{"id":"keep_recipe","args":{"name":"Wave","items":["nothing"]}}"#);
+    assert!(why.unwrap_err().contains("nothing"));
+}
+
 /// Keeps all the solids, takes them and their lines away and runs the recipe: they stand as they did. Gives the rows.
 fn comes_back(r: &mut Rig) -> Vec<String> {
     let was = records(r);
@@ -192,6 +211,30 @@ fn solids_of_other_drawings_are_written_on_those() {
     let front = ["rectangle", "move"]; // Front stands before all that is there, and what is drawn on it lies behind that.
     let lines = [&["polyline", "circle", "rectangle"][..], &front, &["work_plane", "circle"]].concat();
     assert_eq!(rows, [&lines[..], &["extrude"; 4]].concat());
+}
+
+/// In a view that every project has one picks what lies on another drawing: the rows draw on that one.
+#[test]
+fn a_recipe_is_kept_from_any_view() {
+    let mut r = plate();
+    let (was, paths, on) = (solids(&r), lines(&r), r.pad.active_sheet().clone());
+    let all = listed(&[part(&r, "Plate"), part(&r, "Post")]);
+    done(&mut r, &[r#"{"id":"view","args":{"standing":"front"}}"#]);
+    let front = r.pad.book().sheets.iter().find(|s| s.head.name == "Front").unwrap().id();
+    r.cmd(&format!(r#"{{"do":"select","sheet":"{}"}}"#, front.0));
+    assert_ne!(*r.pad.active_sheet(), on);
+    let seen = r.sheet().live().map(|i| i.meta.id.clone()).find(|id| id.starts_with("line/")).unwrap();
+    let keep = format!(r#"{{"id":"keep_recipe","args":{{"name":"Bay","items":["{seen}"],"parts":[{all}]}}}}"#);
+    propose(&mut r, &keep).unwrap();
+    assert_eq!(r.pad.proposal().unwrap().notes, [""; 0]);
+    done(&mut r, &[&keep]);
+    assert_eq!(rows(&r), ["polyline", "circle", "rectangle", "line", "extrude", "extrude"]);
+
+    r.cmd(&format!(r#"{{"do":"select","sheet":"{}"}}"#, on.0));
+    done(&mut r, &[r#"{"id":"recipe","args":{"name":"Bay"}}"#]);
+    assert_eq!((solids(&r).len(), lines(&r).len()), (2 * was.len(), 2 * paths.len()));
+    let now = solids(&r);
+    assert!(was.iter().all(|solid| now.iter().filter(|other| *other == solid).count() == 2), "{now:?}");
 }
 
 /// Lines that are a group are one again, and one line of a group alone is none.

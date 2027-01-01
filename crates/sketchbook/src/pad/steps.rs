@@ -175,12 +175,20 @@ impl Pad {
                 ran.made = vec![std::mem::take(&mut ran.stays)];
                 Ok(ran)
             }
-            Rows::Try { each, edits } => {
-                for (called, steps) in each {
+            Rows::Try { each, edits, proof } => {
+                let seen = self.standing_on();
+                let (on, mut holds) = proof.map(|proof| (proof.on, proof.holds)).unzip();
+                self.stand_on(on.unwrap_or_else(|| seen.sheet.clone()), &seen);
+                let mut all = each.into_iter();
+                let notes = all.try_fold(Vec::new(), |mut notes, (called, steps)| {
                     let steps = read(&steps)?;
-                    self.apart(|pad| pad.tried(&steps)).map_err(|e| of(&called, e))?;
-                }
-                Ok(Ran { edits, ..Ran::default() })
+                    let (book, made) = self.apart(|pad| pad.tried(&steps)).map_err(|e| of(&called, e))?;
+                    notes.extend(holds.take().map(|holds| holds(&book, &made)).unwrap_or_default());
+                    Ok(notes)
+                });
+                self.stand_on(seen.sheet.clone(), &seen);
+                let notes = notes?;
+                Ok(Ran { edits, notes, ..Ran::default() })
             }
         }
     }
@@ -194,13 +202,13 @@ impl Pad {
         done
     }
 
-    /// Runs rows for nothing: whether they can, and the solids that come of them.
-    fn tried(&mut self, rows: &[Step]) -> Result<(), PadError> {
+    /// Runs rows for nothing: whether they can, and the solids that come of them. The project as it would be, and what each row made.
+    fn tried(&mut self, rows: &[Step]) -> Result<(Book, Vec<Vec<String>>), PadError> {
         let ran = self.run_list(rows, &[])?;
         let mut copy = self.book.clone();
         take_dry(&mut copy, &ran)?;
         self.unbuilt(&copy, false, &[]).map_err(PadError::Call)?;
-        Ok(())
+        Ok((copy, ran.made))
     }
 
     /// Runs rows in turn, takes all that they made over, and gives their edits as one step's.

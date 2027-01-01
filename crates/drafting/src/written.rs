@@ -1,5 +1,8 @@
 //! What is drawn, written as the rows that make it again (3.3). What a hand draws left no call, only what stands in the project, so a
-//! recipe is kept from that: the lines first, then the solids that are made of them. The rows are run before they are kept.
+//! recipe is kept from that: the lines first, then the solids that are made of them. Nobody has to trust the rows: they are run, and
+//! [`Written::proof`] says by name what came out another way.
+
+pub(crate) mod told;
 
 use crate::describe;
 use crate::extrude::{self, laid};
@@ -28,6 +31,8 @@ pub(crate) type Fields = Vec<(&'static str, Value)>;
 /// The rows, and which of them makes what.
 pub(crate) struct Written {
     pub steps: Vec<Value>,
+    /// The drawing that they draw on where they name none.
+    base: SheetId,
     /// Each thing by its id, and the number of the row that makes it.
     made: Vec<(String, usize)>,
     /// The drawing that the next rows draw on, where that is another one.
@@ -96,7 +101,7 @@ pub(crate) fn written(cx: &Cx, items: &[String], parts: &[&Part]) -> Result<Writ
     }
     let base = sheets.iter().find(|sheet| sheet.id() == here.id()).or(sheets.first()).copied().unwrap_or(here);
     sheets.insert(0, base);
-    let mut all = Written { steps: Vec::new(), made: Vec::new(), on: None };
+    let mut all = Written { steps: Vec::new(), base: base.id(), made: Vec::new(), on: None };
     let mut on = Vec::new();
     for (n, sheet) in sheets.iter().enumerate() {
         if sheets[..n].iter().any(|before| before.id() == sheet.id()) {

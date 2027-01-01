@@ -25,7 +25,7 @@ use ludwig_book::frame::Frame;
 use ludwig_book::json::{Value, names};
 use ludwig_book::layer;
 use ludwig_book::media;
-use ludwig_book::model::ItemId;
+use ludwig_book::model::{Book, ItemId, SheetId};
 use ludwig_book::paint::HATCH_PX;
 use ludwig_book::pen::Medium;
 use ludwig_book::pen::em_px;
@@ -124,9 +124,20 @@ type RunRows = fn(&Value, &mut super::Cx) -> Result<Rows, String>;
 pub enum Rows {
     /// They run in its place, under this name in a refusal. Then all that they made goes `over` in turn.
     Run { called: String, steps: Vec<Value>, over: Vec<Over> },
-    /// Each list is tried alone, under what it is called, and let go. If all of them can be, these edits are what it makes.
-    Try { each: Vec<(String, Vec<Value>)>, edits: Vec<Edit> },
+    /// Each list is tried alone, under what it is called, and let go. If all of them can be, these edits are what it makes. The first
+    /// is held against what it was written from, where there is such a thing.
+    Try { each: Vec<(String, Vec<Value>)>, edits: Vec<Edit>, proof: Option<Proof> },
 }
+
+/// What rows were written from.
+pub struct Proof {
+    /// The drawing that they draw on, which need not be the one in hand.
+    pub on: SheetId,
+    pub holds: Holds,
+}
+
+/// What there is to say of what rows made: the project after them, and the ids of what each made.
+pub type Holds = Box<dyn Fn(&Book, &[Vec<String>]) -> Vec<String>>;
 
 type Lays = Box<dyn Fn(&Frame) -> Option<Frame>>;
 

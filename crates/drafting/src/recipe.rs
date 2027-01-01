@@ -137,7 +137,7 @@ fn keep(args: &Value, cx: &mut Cx) -> Result<Rows, String> {
         Fields::of(args).and_then(read).map_err(|e| e.to_string())?;
     if remove {
         let id = named(cx.book, name.trim())?.id();
-        return Ok(Rows::Try { each: Vec::new(), edits: vec![Edit::DeleteRecipe { id }] });
+        return Ok(Rows::Try { each: Vec::new(), edits: vec![Edit::DeleteRecipe { id }], proof: None });
     }
     let old = cx.book.recipe_named(name.trim(), None);
     let was = old.map(|r| r.def.clone());
@@ -153,11 +153,14 @@ fn keep(args: &Value, cx: &mut Cx) -> Result<Rows, String> {
     if let Some(at) = base {
         def.base = curves(cx).resolve(&at, TOL).ok_or("`base` does not resolve")?;
     }
+    let mut proof = None;
     if let Some(steps) = steps {
         def.steps = steps;
     } else if !(items.is_empty() && parts.is_empty()) {
         let parts = if parts.is_empty() { Vec::new() } else { solids::named(cx, &parts)? };
-        def.steps = written::written(cx, &items, &parts)?.steps;
+        let written = written::written(cx, &items, &parts)?;
+        proof = Some(written.proof(cx.book));
+        def.steps = written.steps;
     }
     if let Some(varies) = varies {
         def.varies = varies.into_iter().map(|Varies(input)| input).collect();
@@ -172,7 +175,7 @@ fn keep(args: &Value, cx: &mut Cx) -> Result<Rows, String> {
         Some(id) => Edit::SetRecipe { id, def },
         None => Edit::AddRecipe { id: cx.ids.recipe(cx.book), def },
     };
-    Ok(Rows::Try { each, edits: vec![edit] })
+    Ok(Rows::Try { each, edits: vec![edit], proof })
 }
 
 /// What it is tried at before it is kept: as drawn, then each value at its least and its most alone, then all at once.
