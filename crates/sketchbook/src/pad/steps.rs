@@ -4,17 +4,20 @@
 //! made there.
 
 use super::call::{InSight, ProposalRefusal, Ran, Request};
+use super::weight::only_takes;
 use super::{Look, Pad, PadError};
+use crate::tool::catalogue::{Over, Rows};
 use ludwig_book::card::joined;
 use ludwig_book::edit::{self, Edit, History, Stamp};
 use ludwig_book::json::{Error, Fields, FromJson, Key, Value};
-use ludwig_book::model::{Book, SheetId};
+use ludwig_book::model::{Anchor, Book, ItemId, Meta, PartId, Sheet, SheetId};
+use ludwig_book::{placed, views};
 
 /// What begins the name of a thing that an earlier row of the call makes.
 const MADE: &str = "step:";
 
-/// The arguments that are a person's words and never the name of a thing.
-const WORDS: [&str; 3] = ["text", "name", "rename"];
+/// The arguments that are a person's words and never the name of a thing, and those that name things of their own.
+const WORDS: [&str; 4] = ["text", "name", "rename", "steps"];
 
 /// A row of a call after its first.
 #[derive(Clone, Debug, PartialEq)]
@@ -28,12 +31,14 @@ pub struct Step {
     pub sheet: Option<String>,
 }
 
-/// `{"id": "extrude", "args": {"outline": "step:0", "depth": 90}, "layer": "Walls", "sheet": "step:0"}`.
+/// `{"id": "extrude", "args": {"outline": "step:0", "depth": 90}, "layer": "Walls", "sheet": "step:0"}`; a recipe says `row` for the
+/// id, as an agent does.
 impl FromJson for Step {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
         let (layer, look, sheet) = (f.opt("layer")?, f.opt("look")?, f.opt("sheet")?);
-        Ok(Step { id: f.req("id")?, args: f.or("args", Value::Null)?, layer, look, sheet })
+        let id = f.opt("row")?.map_or_else(|| f.req("id"), Ok)?;
+        Ok(Step { id, args: f.or("args", Value::Null)?, layer, look, sheet })
     }
 }
 
@@ -91,6 +96,7 @@ pub(super) fn made(edits: &[Edit], before: &Book) -> Vec<String> {
             Edit::AddType { id, .. } => (3, &id.0),
             Edit::AddLevel { id, .. } => (3, &id.0),
             Edit::AddGrid { id, .. } => (3, &id.0),
+            Edit::AddRecipe { id, .. } => (3, &id.0),
             _ => continue,
         });
     }
@@ -139,18 +145,73 @@ impl Pad {
         let first = &steps.first;
         if steps.then.is_empty() {
             let mut ran = self.run_step(first.layer.as_deref(), steps.look.as_ref(), &first.id, &first.args)?;
-            ran.made.push(made(&ran.edits, &self.book));
+            if ran.made.is_empty() {
+                ran.made.push(made(&ran.edits, &self.book));
+            }
             return Ok(ran);
         }
+        let Request { id, args, layer, .. } = first.clone();
+        let first = Step { id, args, layer, look: steps.look, sheet: None };
+        self.run_list(&[&[first][..], &steps.then].concat(), &[])
+    }
+
+    /// Runs the rows that a row stands for: a recipe's, or each list that one is tried with.
+    pub(super) fn run_rows(&mut self, rows: Rows) -> Result<Ran, PadError> {
+        // The step of a recipe is no step of the call.
+        let of = |called: &str, e: PadError| match e {
+            PadError::Step(_, why) | PadError::Call(why) => PadError::Call(format!("{called}: {why}")),
+            e => e,
+        };
+        let read = |rows: &[Value]| {
+            let rows: Result<Vec<Step>, Error> = rows.iter().map(Step::read).collect();
+            rows.map_err(|e| PadError::Call(e.to_string()))
+        };
+        match rows {
+            Rows::Run { called, steps, over } => {
+                let steps = read(&steps)?;
+                let mut ran = self.apart(|pad| pad.run_list(&steps, &over)).map_err(|e| of(&called, e))?;
+                // For a row after it they are one row's.
+                ran.made = vec![std::mem::take(&mut ran.stays)];
+                Ok(ran)
+            }
+            Rows::Try { each, edits } => {
+                for (called, steps) in each {
+                    let steps = read(&steps)?;
+                    self.apart(|pad| pad.tried(&steps)).map_err(|e| of(&called, e))?;
+                }
+                Ok(Ran { edits, ..Ran::default() })
+            }
+        }
+    }
+
+    /// Does this where nothing is drawn or built yet: what lies there would lend a recipe its heights and its names.
+    fn apart<T>(&mut self, what: impl FnOnce(&mut Self) -> T) -> T {
+        let clear = self.book.cleared(&self.sheet);
+        let book = std::mem::replace(&mut self.book, clear);
+        let done = what(self);
+        self.book = book;
+        done
+    }
+
+    /// Runs rows for nothing: whether they can, and the solids that come of them.
+    fn tried(&mut self, rows: &[Step]) -> Result<(), PadError> {
+        let ran = self.run_list(rows, &[])?;
+        let mut copy = self.book.clone();
+        take_dry(&mut copy, &ran)?;
+        self.unbuilt(&copy, false, &[]).map_err(PadError::Call)?;
+        Ok(())
+    }
+
+    /// Runs rows in turn, takes all that they made over, and gives their edits as one step's.
+    fn run_list(&mut self, rows: &[Step], over: &[Over]) -> Result<Ran, PadError> {
         // Each row reads the book as the ones before left it: a copy, with what is derived from it.
         let (book, seen, cache) = (self.book.clone(), self.standing_on(), std::mem::take(&mut self.cache));
-        let ran = self.run_each(steps, &seen);
+        let ran = self.run_each(rows, over, &seen);
         let left = std::mem::replace(&mut self.book, book);
         (self.sheet, self.view, self.mode, self.cache) = (seen.sheet, seen.view, seen.mode, cache);
         let ran = ran?;
         let mut whole = self.book.clone();
-        edit::commit(&mut whole, &mut History::default(), ran.edits.clone(), Stamp { nonce: 0, at_ms: 0 })
-            .map_err(|e| PadError::Edit(e.to_string()))?;
+        take_dry(&mut whole, &ran)?;
         // What hangs on a mark follows at the end of a step, so a row that changed it in between would be overruled.
         if !alike(&left, &whole) {
             return Err(PadError::Call(
@@ -160,14 +221,11 @@ impl Pad {
         Ok(ran)
     }
 
-    fn run_each(&mut self, steps: &Steps, seen: &InSight) -> Result<Ran, PadError> {
+    fn run_each(&mut self, rows: &[Step], over: &[Over], seen: &InSight) -> Result<Ran, PadError> {
         let active = &seen.sheet;
         let mut all = Ran::default();
         let mut things: Vec<Vec<String>> = Vec::new();
-        let first = &steps.first;
-        let first = (&first.id, &first.args, &first.layer, &steps.look, &None);
-        let then = steps.then.iter().map(|s| (&s.id, &s.args, &s.layer, &s.look, &s.sheet));
-        for (n, (id, args, layer, look, on)) in std::iter::once(first).chain(then).enumerate() {
+        for (n, Step { id, args, layer, look, sheet: on }) in rows.iter().enumerate() {
             let fault = |why: String| PadError::Step(n, format!("step {n}, {id}: {why}"));
             let args = filled(args, &things).map_err(fault)?;
             let sheet = match on.as_deref() {
@@ -182,7 +240,7 @@ impl Pad {
                 return Err(fault("`sheet` names no sheet".into()));
             }
             self.stand_on(sheet, seen);
-            let ran = match self.run_step(layer.as_deref(), look.as_ref(), id, &args) {
+            let mut ran = match self.run_step(layer.as_deref(), look.as_ref(), id, &args) {
                 Ok(ran) => ran,
                 // What it asks for is so already: the others are no worse for it.
                 Err(PadError::Proposal(ProposalRefusal::Empty)) => {
@@ -193,15 +251,91 @@ impl Pad {
                 Err(PadError::Call(why)) => return Err(fault(why)),
                 Err(e) => return Err(fault(e.to_string())),
             };
-            things.push(made(&ran.edits, &self.book));
-            edit::commit(&mut self.book, &mut History::default(), ran.edits.clone(), Stamp { nonce: 0, at_ms: 0 })
-                .map_err(|e| fault(e.to_string()))?;
+            ran.deletes &= !only_takes(&ran.edits, &things);
+            things.push(ran.made.pop().unwrap_or_else(|| made(&ran.edits, &self.book)));
+            take_dry(&mut self.book, &ran).map_err(|e| fault(e.to_string()))?;
             all.add(ran);
         }
         if all.edits.is_empty() {
             return Err(PadError::Proposal(ProposalRefusal::Empty));
         }
+        self.stand_on(active.clone(), seen);
+        all.stays = things.concat();
+        all.stays.retain(|id| stands(&self.book, id));
+        for over in over {
+            self.take_over(&mut all, over, active)?;
+        }
+        if !over.is_empty() {
+            all.notes.extend(self.left_behind(&all.stays, active));
+        }
         all.made = things;
         Ok(all)
     }
+
+    /// Takes all that rows made, and left, to where `over` says. The drawings of their own go first: then a solid that is drawn on one
+    /// stands where its lines are, and they stay as they are on it.
+    fn take_over(&mut self, all: &mut Ran, over: &Over, active: &SheetId) -> Result<(), PadError> {
+        let own = self.book.sheets.iter().filter(|sheet| all.stays.contains(&sheet.id().0) && goes(sheet));
+        let planes = own.filter_map(|sheet| match &sheet.head.anchor {
+            Anchor::View { frame, .. } => Some(Edit::PlaceSheet { sheet: sheet.id(), frame: (over.plane)(frame)? }),
+            _ => None,
+        });
+        let planes = Ran { edits: planes.collect(), ..Ran::default() };
+        if !planes.edits.is_empty() {
+            take_dry(&mut self.book, &planes)?;
+            all.add(planes);
+        }
+        let Step { id, mut args, .. } = Step::read(&over.row).map_err(|e| PadError::Call(e.to_string()))?;
+        let here = |id: &str| self.book.sheet(active).is_some_and(|sheet| lies_on(sheet, id));
+        let solid = |id: &str| self.book.part(&PartId(id.to_owned())).is_some();
+        for (field, is) in [("items", &here as &dyn Fn(&str) -> bool), ("parts", &solid)] {
+            let ids: Vec<Value> = all.stays.iter().filter(|id| is(id)).cloned().map(Value::Str).collect();
+            if !ids.is_empty() {
+                args.put(field, Value::Arr(ids));
+            }
+        }
+        let ran = self.run_step(None, None, &id, &args)?;
+        take_dry(&mut self.book, &ran)?;
+        all.add(ran);
+        Ok(())
+    }
+
+    /// What is told of lines on drawings that every project has: those stay, and the lines with them.
+    fn left_behind(&self, made: &[String], active: &SheetId) -> Vec<String> {
+        let fresh = |sheet: &Sheet| made.contains(&sheet.id().0);
+        let others = self.book.sheets.iter().filter(|s| s.id() != *active && !(fresh(s) && goes(s)));
+        let on = others.map(|sheet| {
+            let drawn = sheet.own().filter(|item| fresh(sheet) || made.contains(&item.meta.id));
+            (&sheet.head.name, drawn.count())
+        });
+        on.filter(|(_, n)| *n > 0)
+            .map(|(name, n)| match n {
+                1 => format!("the line on {name} stays where the steps draw it"),
+                n => format!("the {n} things on {name} stay where the steps draw them"),
+            })
+            .collect()
+    }
+}
+
+fn lies_on(sheet: &Sheet, id: &str) -> bool {
+    sheet.item(&ItemId(id.to_owned())).is_some()
+}
+
+/// Whether a drawing lies on a plane that is its own to leave.
+fn goes(sheet: &Sheet) -> bool {
+    placed::stands(sheet) && views::free(&sheet.head).is_ok()
+}
+
+/// Changes a copy of the book as rows would.
+fn take_dry(book: &mut Book, ran: &Ran) -> Result<(), PadError> {
+    let stamp = Stamp { nonce: 0, at_ms: 0 };
+    let done = edit::commit(book, &mut History::default(), ran.edits.clone(), stamp);
+    done.map(|_| ()).map_err(|e| PadError::Edit(e.to_string()))
+}
+
+/// Whether one that was made under this id, of whatever kind, is still there.
+fn stands(book: &Book, id: &str) -> bool {
+    let live = |meta: &Meta| meta.id == id && !meta.deleted;
+    book.sheets.iter().any(|s| live(&s.head.meta) || s.items.iter().any(|i| live(&i.meta)))
+        || book.parts.iter().any(|p| live(&p.meta))
 }

@@ -1,0 +1,188 @@
+//! Recipes by call (3.3, V463): `recipe` runs one that is kept, at a place and with values of its own, and `keep_recipe` keeps steps
+//! as one. The session runs the steps ([`Rows`]): here is only which they are, and what they are tried at before they are kept.
+
+use crate::call::TURN;
+use crate::family::Changes;
+use crate::refs::{Ref, TOL, curves};
+use crate::sizes::Carry;
+use crate::transform::rotation;
+use crate::{Command, extrude, fields};
+use ludwig_book::card::joined;
+use ludwig_book::edit::Edit;
+use ludwig_book::family::{Values, mm};
+use ludwig_book::frame::Frame;
+use ludwig_book::json::{Error, Fields, FromJson, Value};
+use ludwig_book::model::Book;
+use ludwig_book::places::Pose;
+use ludwig_book::recipe::{Input, Recipe, RecipeDef};
+use ludwig_ops::table::ludwig;
+use ludwig_plane::place::Motion;
+use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::Cx;
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Over, Rows};
+
+pub(crate) const COMMAND: Command = Command::new(
+    "Runs a kept recipe at a place.",
+    Entry::program(
+        &ludwig::RECIPE,
+        Call::rows(run, r#"{"name":"Bay","at":[8000,0],"values":[{"name":"height","to":2800}]}"#),
+    ),
+    &[fields::NAME, fields::AT, fields::DEGREES, fields::RISE, fields::VALUES],
+);
+
+pub(crate) const KEEP_COMMAND: Command = Command::new(
+    "Keeps steps as a recipe, with values that may change.",
+    Entry::program(
+        &ludwig::KEEP_RECIPE,
+        Call::rows(
+            keep,
+            r#"{"name":"Post","text":"A square post.","steps":[{"row":"rectangle","args":{"corners":[[0,0],[300,300]]}},{"row":"extrude","args":{"outline":"step:0","depth":3000}}],"varies":[{"name":"height","least":2000,"goes":[{"step":1,"at":"depth"}]}]}"#,
+        ),
+    ),
+    &[
+        fields::NAME,
+        fields::TEXT,
+        (
+            "steps",
+            r#"{"type":"array","minItems":1,"items":{"type":"object","properties":{"row":{"type":"string"},"args":{"type":"object"},"layer":{"type":"string"},"look":{"type":"object"},"sheet":{"type":"string"}},"required":["row"],"additionalProperties":false},"description":"The rows it runs, each as in `then`; the first is step 0. One may be a `recipe`."}"#,
+        ),
+        (
+            "varies",
+            r#"{"type":"array","items":{"type":"object","properties":{"name":{"type":"string","minLength":1},"drawn":{"type":"number","description":"What it is in the steps; left out, the first number that goes along whole."},"least":{"type":"number"},"most":{"type":"number"},"goes":{"type":"array","minItems":1,"items":{"type":"object","properties":{"step":{"type":"integer","minimum":0},"at":{"type":"string","description":"Where in its args the number is, as depth or corners.1.0."},"by":{"type":"number","description":"How far it goes for each 1 of the value; 1 when left out."}},"required":["step","at"],"additionalProperties":false}}},"required":["name","goes"],"additionalProperties":false},"description":"The values that may change, and the numbers of the steps that go along. Each is tried at its least and its most."}"#,
+        ),
+        fields::BASE,
+        fields::REMOVE,
+    ],
+);
+
+/// The recipe of this name.
+fn named<'a>(book: &'a Book, name: &str) -> Result<&'a Recipe, String> {
+    book.recipe_named(name, None).ok_or_else(|| {
+        let all: Vec<&str> = book.live_recipes().map(|r| &*r.def.name).collect();
+        let there =
+            if all.is_empty() { "the project has none".into() } else { format!("there are {}", joined(&all, ", ")) };
+        format!("no recipe `{name}`: {there}")
+    })
+}
+
+/// A row that takes what the steps made.
+fn row(id: &str, args: Vec<(&str, Value)>) -> Value {
+    let fields = args.into_iter().map(|(key, v)| (key.into(), v)).collect();
+    Value::Obj(vec![("row".into(), Value::Str(id.into())), ("args".into(), Value::Obj(fields))])
+}
+
+fn point(p: Point2) -> Value {
+    Value::Arr(vec![Value::Float(p.x), Value::Float(p.y)])
+}
+
+/// `{"name": "Bay", "at": [8000, 0], "degrees": 90, "rise": 3000, "values": [{"name": "height", "to": 2800}]}`.
+fn run(args: &Value, cx: &mut Cx) -> Result<Rows, String> {
+    let read = |f: Fields| {
+        let at = (f.opt::<Ref>("at")?, f.or("degrees", 0.0)?, f.or("rise", 0.0)?);
+        Ok::<_, Error>((f.req::<String>("name")?, at, f.opt::<Changes>("values")?))
+    };
+    let (name, (at, degrees, rise), changes) = Fields::of(args).and_then(read).map_err(|e| e.to_string())?;
+    let def = &named(cx.book, &name)?.def;
+    def.can_run(cx.book)?;
+    let at = match at {
+        Some(at) => curves(cx).resolve(&at, TOL).ok_or("`at` does not resolve")?,
+        None => Point2::ORIGIN,
+    };
+    let mut values = Values::default();
+    if let Some(changes) = changes {
+        changes.to(&mut values);
+    }
+    let steps = def.steps_at(&values)?;
+    let figure = extrude::figure(cx).ok().map(|(_, figure)| figure);
+    // By the same motion as the solids, to the bit.
+    let over = |row: Value, by: Carry| {
+        let plane = move |frame: &Frame| by.pose(Pose::from(frame), figure.as_ref()?).map(|at| at.frame);
+        Over { row, plane: Box::new(plane) }
+    };
+    let mut all = Vec::new();
+    if at != def.base || rise != 0.0 {
+        let to = vec![("base", point(def.base)), ("target", point(at)), ("rise", Value::Float(rise))];
+        all.push(over(row("move", to), Carry { motion: Motion::moved(at - def.base), rise }));
+    }
+    if degrees != 0.0 {
+        let turn = vec![("base", point(at)), ("degrees", Value::Float(degrees))];
+        all.push(over(row("rotate", turn), rotation(at, degrees).ok_or(TURN)?.into()));
+    }
+    Ok(Rows::Run { called: def.name.clone(), steps, over: all })
+}
+
+/// A value as a call says it: what it is drawn at may be left out where a number goes along whole.
+struct Varies(Input);
+
+impl FromJson for Varies {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        let (name, drawn, goes) = (f.req("name")?, f.or("drawn", f64::NAN)?, f.req("goes")?);
+        Ok(Self(Input { name, drawn, least: f.opt("least")?, most: f.opt("most")?, goes }))
+    }
+}
+
+/// `{"name": "Post", "text": "…", "steps": [{"row", "args", …}], "varies": [{"name": "height", "least": 2000, "goes": [{"step": 1,
+/// "at": "depth"}]}], "base": [0, 0]}`; `{"name": "Post", "remove": true}` alone takes it away.
+fn keep(args: &Value, cx: &mut Cx) -> Result<Rows, String> {
+    let read = |f: Fields| {
+        let shape = (f.opt::<String>("text")?, f.opt::<Vec<Value>>("steps")?, f.opt::<Vec<Varies>>("varies")?);
+        Ok::<_, Error>((f.req::<String>("name")?, shape, f.opt::<Ref>("base")?, f.or("remove", false)?))
+    };
+    let (name, (text, steps, varies), base, remove) = Fields::of(args).and_then(read).map_err(|e| e.to_string())?;
+    if remove {
+        let id = named(cx.book, name.trim())?.id();
+        return Ok(Rows::Try { each: Vec::new(), edits: vec![Edit::DeleteRecipe { id }] });
+    }
+    let old = cx.book.recipe_named(name.trim(), None);
+    let was = old.map(|r| r.def.clone());
+    let mut def = was.unwrap_or_else(|| RecipeDef {
+        name: String::new(),
+        text: String::new(),
+        varies: Vec::new(),
+        base: Point2::ORIGIN,
+        steps: Vec::new(),
+    });
+    def.name = name.trim().to_owned();
+    def.text = text.unwrap_or(def.text);
+    if let Some(at) = base {
+        def.base = curves(cx).resolve(&at, TOL).ok_or("`base` does not resolve")?;
+    }
+    if let Some(steps) = steps {
+        def.steps = steps;
+    }
+    if let Some(varies) = varies {
+        def.varies = varies.into_iter().map(|Varies(input)| input).collect();
+        for input in &mut def.varies {
+            input.find_drawn(&mut def.steps)?;
+        }
+    }
+    let id = old.map(Recipe::id);
+    def.check(cx.book, id.as_ref()).map_err(|e| e.to_string())?;
+    let each = tries(&def)?;
+    let edit = match id {
+        Some(id) => Edit::SetRecipe { id, def },
+        None => Edit::AddRecipe { id: cx.ids.recipe(cx.book), def },
+    };
+    Ok(Rows::Try { each, edits: vec![edit] })
+}
+
+/// What it is tried at before it is kept: as drawn, then each value at its least and its most alone, then all at once.
+fn tries(def: &RecipeDef) -> Result<Vec<(String, Vec<Value>)>, String> {
+    let mut all = vec![Values::default()];
+    for end in [|input: &Input| input.least, |input: &Input| input.most] {
+        let ends =
+            def.varies.iter().filter_map(|input| Some((input.name.clone(), end(input).filter(|e| *e != input.drawn)?)));
+        let ends: Vec<(String, f64)> = ends.collect();
+        all.extend(ends.iter().map(|one| Values(vec![one.clone()])));
+        if ends.len() > 1 {
+            all.push(Values(ends));
+        }
+    }
+    let tried = |values: &Values| {
+        let said: Vec<String> = values.0.iter().map(|(name, v)| format!("{name} {}", mm(*v))).collect();
+        let with = if said.is_empty() { String::new() } else { format!(" with {}", joined(&said, ", ")) };
+        Ok((format!("{}{with}", def.name), def.steps_at(values)?))
+    };
+    all.iter().map(tried).collect()
+}

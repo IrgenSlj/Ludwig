@@ -20,7 +20,9 @@ use super::{
 use crate::Vec2;
 use crate::instrument;
 use core::fmt;
-use ludwig_book::json::names;
+use ludwig_book::edit::Edit;
+use ludwig_book::frame::Frame;
+use ludwig_book::json::{Value, names};
 use ludwig_book::layer;
 use ludwig_book::media;
 use ludwig_book::model::ItemId;
@@ -114,14 +116,34 @@ pub struct Plug {
     pub call: Option<Call>,
 }
 
-type RunCall = fn(&ludwig_book::json::Value, &mut super::Cx) -> Result<Vec<ludwig_book::edit::Edit>, String>;
-type RunRead = fn(&ludwig_book::json::Value, &mut super::Cx) -> Result<Vec<Measure>, String>;
+type RunCall = fn(&Value, &mut super::Cx) -> Result<Vec<Edit>, String>;
+type RunRead = fn(&Value, &mut super::Cx) -> Result<Vec<Measure>, String>;
+type RunRows = fn(&Value, &mut super::Cx) -> Result<Rows, String>;
+
+/// Other rows that a row runs, each as in a call of several: `{"id", "args", "layer", …}`.
+pub enum Rows {
+    /// They run in its place, under this name in a refusal. Then all that they made goes `over` in turn.
+    Run { called: String, steps: Vec<Value>, over: Vec<Over> },
+    /// Each list is tried alone, under what it is called, and let go. If all of them can be, these edits are what it makes.
+    Try { each: Vec<(String, Vec<Value>)>, edits: Vec<Edit> },
+}
+
+type Lays = Box<dyn Fn(&Frame) -> Option<Frame>>;
+
+/// What takes all that rows made to another place.
+pub struct Over {
+    /// It takes the lines and the solids as its `items` and `parts`.
+    pub row: Value,
+    /// Where it takes the plane of a drawing of their own.
+    pub plane: Lays,
+}
 
 /// What a row's batch does: make edits, which the session proposes, or read the sheet and keep nothing.
 #[derive(Clone, Copy)]
 pub enum Run {
     Make(RunCall),
     Read(RunRead),
+    Rows(RunRows),
     /// Take back what a program changed last, while nothing has changed since.
     Back,
 }
@@ -137,7 +159,7 @@ pub struct Call {
 
 /// What goes along when these items of the sheet are moved by so much, though nobody picked it: more items of the sheet, and the
 /// edits for what is elsewhere. A host says it, for it knows what is made from the lines.
-pub type Follow = fn(&super::Cx, &[ItemId], Vec2) -> (Vec<ItemId>, Vec<ludwig_book::edit::Edit>);
+pub type Follow = fn(&super::Cx, &[ItemId], Vec2) -> (Vec<ItemId>, Vec<Edit>);
 
 /// An argument that holds a file's whole text. The page's module has no reader for one, so a program beside the page reads
 /// it and hands over what it read.
@@ -145,7 +167,7 @@ pub type Follow = fn(&super::Cx, &[ItemId], Vec2) -> (Vec<ItemId>, Vec<ludwig_bo
 pub struct FileText {
     pub argument: &'static str,
     /// What the row takes in the text's place, as JSON; it reads the text with the call's other arguments.
-    pub read: fn(&str, &ludwig_book::json::Value) -> Result<String, String>,
+    pub read: fn(&str, &Value) -> Result<String, String>,
 }
 
 impl Call {
@@ -156,6 +178,11 @@ impl Call {
     /// A reading's batch: exact values, nothing kept (`Pad::measure`).
     pub const fn read(run: RunRead, example: &'static str) -> Self {
         Self { run: Run::Read(run), example, file: None, follow: None }
+    }
+
+    /// A batch of other rows, as a recipe's.
+    pub const fn rows(run: RunRows, example: &'static str) -> Self {
+        Self { run: Run::Rows(run), example, file: None, follow: None }
     }
 
     /// The undo of a program ([`Run::Back`]), which takes no argument.

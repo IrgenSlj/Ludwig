@@ -191,7 +191,7 @@ impl Table {
             if !reads {
                 let step = &mut input["properties"]["then"]["items"]["properties"];
                 close(&mut step["args"]);
-                // The same look again, its words said once.
+                // The same look again: what it says of each of its fields is said once.
                 step["look"] = bare(&LOOK);
             }
         }
@@ -597,17 +597,10 @@ static LOOK: LazyLock<Value> = LazyLock::new(|| {
     input["properties"]["look"].take()
 });
 
-/// A schema without its words, which stand where it is said first.
+/// A schema with the names of its fields alone: what each is stands where it is said first.
 fn bare(schema: &Value) -> Value {
-    match schema {
-        Value::Object(all) => all
-            .iter()
-            .filter(|(k, _)| *k != "description")
-            .map(|(k, v)| (k.clone(), bare(v)))
-            .collect::<Map<_, _>>()
-            .into(),
-        other => other.clone(),
-    }
+    let names = schema["properties"].as_object().into_iter().flatten().map(|(name, _)| (name.clone(), json!({})));
+    json!({"type": "object", "properties": names.collect::<Map<_, _>>(), "additionalProperties": false})
 }
 
 /// A layer that is not there: what makes one.

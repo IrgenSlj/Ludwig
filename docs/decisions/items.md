@@ -44,6 +44,20 @@ The index is [DECISIONS.md](../DECISIONS.md).
   its own with its own editor; formulas from one value to another (say so when a real door needs one).
 - **Would reverse:** a drawing the owner needs whose value turns something, or repeats it, as the bars of a railing.
 
+## A recipe is steps with named numbers, run where nothing else is (3.3, V463, 2027-01-01)
+
+- **Decision.** A recipe keeps the rows of a call as they were sent. A value says which numbers in them go along with it and by what share of
+  its change, as a family's value does for edges. At its drawn values it gives its own steps to the bit.
+- **Run apart.** It runs on a copy of the book without the project's own lines and solids, then all that it made is moved, raised and turned to the
+  place. Run among them, its first point took the height of a line that lay there, and a name meant somebody else's solid.
+- **Its own drawings go first**, by the same motion as the solids: then a solid stands where its lines are, and they stay as they are on it.
+- **Tried before it is kept:** as drawn, and with each value at both its ends, alone and all at once. A recipe may run others, never itself: 16 deep, 10,000
+  steps and 64 values at most, asked again before each run, as a file may come from anywhere.
+- **No new language.** No formulas and no loops: a step that repeats is an array, and a number that depends on two values goes along with both.
+- **Rejected:** a script (a file from a stranger would then be a program); a history of the whole project that is rolled back (it breaks when an early step
+  changes); names for the numbers inside the steps (the steps would no longer be a call that runs).
+- **Not yet:** the hand keeps and runs one from a window (3.3, next part); what a run made does not follow when the recipe changes (3.16).
+
 ## A group is a name its items share (R4, 2026-12-22)
 
 - **Status:** built (the owner's V109; research in `lab/research/blocks-and-families`).

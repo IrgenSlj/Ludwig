@@ -251,8 +251,10 @@ pub(super) struct Ran {
     /// The layers its new marks go on, by name.
     pub layers: Vec<String>,
     pub deletes: bool,
-    /// What each step made, as `step:0` names it.
+    /// What each step made, as `step:0` names it. A single row says it only where its edits do not: what its own rows made and left.
     pub made: Vec<Vec<String>>,
+    /// Of all that its steps made, what is there at the end.
+    pub stays: Vec<String>,
 }
 
 impl Ran {
@@ -328,6 +330,13 @@ impl Pad {
     ) -> Result<Ran, PadError> {
         let (entry, run) = match self.batch(id)? {
             (entry, Run::Make(run)) => (entry, run),
+            (_, Run::Rows(_)) if on.is_some() || look.is_some() => {
+                return Err(PadError::Call(format!("the steps of a {id} say their own layer and look")));
+            }
+            (entry, Run::Rows(rows)) => {
+                let rows = rows(args, &mut self.call_cx(entry)).map_err(PadError::Call)?;
+                return self.run_rows(rows);
+            }
             (_, Run::Back) => return Err(PadError::Call("it is a call of its own".into())),
             (_, Run::Read(_)) => return Err(PadError::Proposal(ProposalRefusal::Reads)),
         };
@@ -384,7 +393,7 @@ impl Pad {
         };
         let deletes = deletes(&edits) || edits.iter().any(leaves);
         let layers = layer.map(|l| l.def.name.clone()).into_iter().collect();
-        Ok(Ran { layers, edits, notes, deletes, made: Vec::new() })
+        Ok(Ran { layers, edits, notes, deletes, ..Ran::default() })
     }
 
     /// Runs a call's rows dry and keeps the answer.
@@ -393,7 +402,7 @@ impl Pad {
         if steps.then.is_empty() && matches!(self.batch(&steps.first.id)?.1, Run::Back) {
             return self.propose_back();
         }
-        let Ran { edits, mut notes, layers, deletes, made: things } = self.run_steps(steps)?;
+        let Ran { edits, mut notes, layers, deletes, made: things, .. } = self.run_steps(steps)?;
         let layer = (!layers.is_empty()).then(|| joined(&layers, ", "));
         // The same commit the proposal's will be, on a copy.
         let (mut copy, mut history) = (self.book.clone(), History::default());

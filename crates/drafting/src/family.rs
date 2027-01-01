@@ -341,7 +341,7 @@ impl FromJson for Change {
     }
 }
 
-struct Changes(Vec<Change>);
+pub(crate) struct Changes(Vec<Change>);
 
 impl FromJson for Changes {
     fn read(v: &Value) -> Result<Self, Error> {
@@ -350,7 +350,7 @@ impl FromJson for Changes {
 }
 
 impl Changes {
-    fn to(self, values: &mut Values) {
+    pub(crate) fn to(self, values: &mut Values) {
         self.0.into_iter().for_each(|c| values.set(&c.name, c.to));
     }
 }

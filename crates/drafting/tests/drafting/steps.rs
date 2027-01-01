@@ -129,6 +129,10 @@ fn a_deletion_is_seen_whatever_is_drawn_beside_it() {
     let gone = r#"{"id":"delete","args":{"items":["opening"]}}"#;
     assert!(propose(&mut r, &format!(r#"{line},"then":[{gone}]}}"#)).unwrap().deletes());
     assert!(!propose(&mut r, &format!("{line}}}")).unwrap().deletes());
+    // What it drew itself is nothing of the project's.
+    let own = r#"{"id":"delete","args":{"items":["step:0"]}}"#;
+    assert!(!propose(&mut r, &format!(r#"{line},"then":[{line}}},{own}]}}"#)).unwrap().deletes());
+    assert!(propose(&mut r, &format!(r#"{line},"then":[{own},{gone}]}}"#)).unwrap().deletes());
 }
 
 #[test]

@@ -12,6 +12,18 @@ pub(super) fn deletes(edits: &[Edit]) -> bool {
     edits.iter().any(|e| if let Edit::Delete { sheet, .. } = e { !gives_way(sheet) } else { takes_out(e) })
 }
 
+/// Whether a row takes out nothing but what the rows before it in the same call made: then nothing of the project goes.
+pub(super) fn only_takes(edits: &[Edit], made: &[Vec<String>]) -> bool {
+    let new = |id: &str| made.iter().flatten().any(|m| m == id);
+    edits.iter().all(|edit| match edit {
+        Edit::Delete { sheet, id, .. } => new(&id.0) || new(&sheet.0),
+        // One of its places may go.
+        Edit::DeletePart { id, .. } | Edit::SetPart { id, .. } => new(&id.0),
+        Edit::DeleteSheet { sheet, .. } => new(&sheet.0),
+        edit => !takes_out(edit),
+    })
+}
+
 /// Whether an edit by itself takes something out. Every edit is named, so the compiler asks about a new one.
 fn takes_out(edit: &Edit) -> bool {
     match edit {

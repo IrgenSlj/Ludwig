@@ -5,6 +5,7 @@ use crate::rig::{Rig, bits, on, path, typed};
 use ludwig_book::grid::{GridDef, GridId, Row};
 use ludwig_book::json::{self, FromJson, Value};
 use ludwig_book::model::{Body, Definition, Edge, How, Item, ItemId, PartId, Rect};
+use ludwig_book::recipe::RecipeId;
 use ludwig_drafting::ENTRIES;
 use ludwig_drafting::refs::{CurveRef, Ref, TOL};
 use ludwig_plane::guide::Guide;
@@ -217,6 +218,10 @@ fn each_advertised_example_is_a_successful_dry_call() {
     };
     let other = Edit::AddPart { id: PartId("other".into()), def: def.clone() };
     let part = Edit::AddPart { id: PartId("part".into()), def };
+    // What the recipe example runs.
+    let text = r#"{"name":"Bay","varies":[{"name":"height","drawn":2500,"goes":[{"step":0,"at":"height"}]}],
+        "steps":[{"row":"box","args":{"corners":[[0,0],[300,300]],"height":2500}}]}"#;
+    let kept = Edit::AddRecipe { id: RecipeId("bay".into()), def: json::from_str(text).unwrap() };
     let old = GridId("old".into());
     let mut lines = GridDef { name: "Old".into(), ..GridDef::new(Point2::ORIGIN, 0.0) };
     lines.lay(Row::Across, &[0.0, 6000.0]);
@@ -246,6 +251,7 @@ fn each_advertised_example_is_a_successful_dry_call() {
             other,
             grid,
             gone,
+            kept,
         ],
         Stamp { nonce: 1, at_ms: 2 },
     )

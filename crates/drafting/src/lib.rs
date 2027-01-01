@@ -60,6 +60,7 @@ mod place_view;
 mod pointed;
 mod press;
 mod print_look;
+mod recipe;
 pub mod refs;
 mod region;
 mod restore;
@@ -117,7 +118,7 @@ impl Command {
 }
 
 /// Every command, in the order they are offered. Only the lists made from it are kept in a module.
-static COMMANDS: [Command; 94] = [
+static COMMANDS: [Command; 96] = [
     tool::LINE_COMMAND,
     tool::POLYLINE_COMMAND,
     construction_line::COMMAND,
@@ -179,6 +180,8 @@ static COMMANDS: [Command; 94] = [
     family::NAMED_VALUE_COMMAND,
     family::BLOCK_TYPE_COMMAND,
     family::COPY_TYPE_COMMAND,
+    recipe::COMMAND,
+    recipe::KEEP_COMMAND,
     section_line::SECTION_COMMAND,
     section_line::ELEVATION_COMMAND,
     floor_plan::COMMAND,

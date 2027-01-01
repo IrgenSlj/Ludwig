@@ -97,11 +97,11 @@ pub(crate) const APART: Field = (
 );
 pub(crate) const REMOVE: Field = (
     "remove",
-    r#"{"type":"boolean","for":{"title_block":"Take it off this sheet.","sheet":"Delete it.","layer":"Remove it; its items stay as they look.","print_look":"Remove it, once no sheet prints in it.","view":"Remove the kept view.","material":"Remove it, once nothing is of it.","named_value block_type":"Remove it, once no copy uses it.","part_list":"Take the list of that role off the sheet.","level grid line_type":"Remove it."}}"#,
+    r#"{"type":"boolean","for":{"title_block":"Take it off this sheet.","sheet":"Delete it.","layer":"Remove it; its items stay as they look.","print_look":"Remove it, once no sheet prints in it.","view":"Remove the kept view.","material":"Remove it, once nothing is of it.","named_value block_type":"Remove it, once no copy uses it.","part_list":"Take the list of that role off the sheet.","level grid line_type":"Remove it.","keep_recipe":"Remove it; what it made stays."}}"#,
 );
 pub(crate) const NAME: Field = (
     "name",
-    r#"{"type":"string","minLength":1,"for":{"named_value":"Which named value.","layer print_look":"Another name for it.","view":"Another name for the kept view.","new_figure work_plane new_sheet import_dxf make_block section elevation floor_plan extrude revolve loft roof panel bar stair box cylinder cone sphere ring helix sweep split level describe line_type":"What it is called."}}"#,
+    r#"{"type":"string","minLength":1,"for":{"named_value":"Which named value.","recipe":"Which recipe.","keep_recipe":"What it is called. One of that name is changed in what is given; `inspect` it by this name, as an `item`, for what it has.","layer print_look":"Another name for it.","view":"Another name for the kept view.","new_figure work_plane new_sheet import_dxf make_block section elevation floor_plan extrude revolve loft roof panel bar stair box cylinder cone sphere ring helix sweep split level describe line_type":"What it is called."}}"#,
 );
 pub(crate) const ORIGINS: Field = (
     "origins",
@@ -177,7 +177,7 @@ pub(crate) const TO: Field = (
 );
 pub(crate) const AT: Field = (
     "at",
-    r##"{"$ref":"#/$defs/ref","for":{"cut_paper screen_print laser offset boundary area hatch":"A point inside the region, whose islands count.","break":"Where on the path.","sweep":"In place of rise: the point of the outline's drawing that runs on the path.","loft":"In place of item: the point it goes up to.","place_block":"Where its origin goes.","leader":"Where its words stand, on the sheet.","level_mark":"Where its mark stands, on the sheet.","part_list":"Its top left corner; left out, the sheet's."}}"##,
+    r##"{"$ref":"#/$defs/ref","for":{"cut_paper screen_print laser offset boundary area hatch":"A point inside the region, whose islands count.","break":"Where on the path.","sweep":"In place of rise: the point of the outline's drawing that runs on the path.","loft":"In place of item: the point it goes up to.","place_block":"Where its origin goes.","recipe":"Where its base goes; 0,0 when left out.","leader":"Where its words stand, on the sheet.","level_mark":"Where its mark stands, on the sheet.","part_list":"Its top left corner; left out, the sheet's."}}"##,
 );
 pub(crate) const GAP: Field = (
     "gap",
@@ -194,7 +194,7 @@ pub(crate) const TYPE: Field = (
 );
 pub(crate) const VALUES: Field = (
     "values",
-    r#"{"type":"array","minItems":1,"items":{"type":"object","properties":{"name":{"type":"string","minLength":1},"to":{"type":["number","null"]}},"required":["name","to"],"additionalProperties":false},"description":"Named values in mm, each with the number it gets; null takes it away, so it is the type's or as drawn again."}"#,
+    r#"{"type":"array","minItems":1,"items":{"type":"object","properties":{"name":{"type":"string","minLength":1},"to":{"type":["number","null"]}},"required":["name","to"],"additionalProperties":false},"description":"Named values in mm, each with the number it gets; null takes it away, so it is the type's or as drawn again.","for":{"recipe":"What is left out is as drawn."}}"#,
 );
 pub(crate) const MATERIAL: Field = (
     "material",
@@ -208,7 +208,7 @@ pub(crate) const THICK: Field = (
 );
 pub(crate) const DEGREES: Field = (
     "degrees",
-    r#"{"type":"number","description":"Counter-clockwise.","for":{"construction_line":"Without to, its direction from x.","array":"Round base, from the original to the last copy, at most 360 without a rise; whole turns are shared evenly, and one is meant when left out.","stair":"Goes round `from`, from its first step to the floor it leads to; below zero clockwise. Omit for a straight one.","revolve":"Right-handed about axis as it runs, from -360 to 360; with a rise up to 100 times round. All the way when left out."}}"#,
+    r#"{"type":"number","description":"Counter-clockwise.","for":{"recipe":"About `at`.","construction_line":"Without to, its direction from x.","array":"Round base, from the original to the last copy, at most 360 without a rise; whole turns are shared evenly, and one is meant when left out.","stair":"Goes round `from`, from its first step to the floor it leads to; below zero clockwise. Omit for a straight one.","revolve":"Right-handed about axis as it runs, from -360 to 360; with a rise up to 100 times round. All the way when left out."}}"#,
 );
 pub(crate) const PITCH: Field = (
     "pitch",
@@ -216,7 +216,7 @@ pub(crate) const PITCH: Field = (
 );
 pub(crate) const RISE: Field = (
     "rise",
-    r#"{"type":"number","description":"In mm, up from a plan.","for":{"move copy":"How far it goes square to the drawing, each copy as far again; without base and target, that alone.","array":"How much higher each stands than the one before, in one row, one column or round base; the treads of a stair.","sweep":"How high the middle of the outline's foot goes over the path; 0 when left out.","revolve":"How far it goes along axis, as that runs, while it turns: a ramp, a round rail, a spring. The outline keeps clear of axis.","stair":"About how high a step is to be: 175 when left out. The height is shared evenly by as many steps as come nearest."}}"#,
+    r#"{"type":"number","description":"In mm, up from a plan.","for":{"recipe":"How far over where its steps stand.","move copy":"How far it goes square to the drawing, each copy as far again; without base and target, that alone.","array":"How much higher each stands than the one before, in one row, one column or round base; the treads of a stair.","sweep":"How high the middle of the outline's foot goes over the path; 0 when left out.","revolve":"How far it goes along axis, as that runs, while it turns: a ramp, a round rail, a spring. The outline keeps clear of axis.","stair":"About how high a step is to be: 175 when left out. The height is shared evenly by as many steps as come nearest."}}"#,
 );
 pub(crate) const MIRRORED: Field = (
     "mirrored",
@@ -232,7 +232,7 @@ pub(crate) const A: Field = (
 );
 pub(crate) const TEXT: Field = (
     "text",
-    r#"{"type":"string","for":{"typewriter text":"What it says, \\n between lines.","leader":"Its words, in one line.","dimension":"Its number as typed. Left out, it is measured, in whole millimetres, which needs a sheet to scale.","level_mark":"Its number as typed. Left out, it is measured, in metres, which needs a sheet to scale."}}"#,
+    r#"{"type":"string","for":{"typewriter text":"What it says, \\n between lines.","keep_recipe":"What it makes, in a sentence.","leader":"Its words, in one line.","dimension":"Its number as typed. Left out, it is measured, in whole millimetres, which needs a sheet to scale.","level_mark":"Its number as typed. Left out, it is measured, in metres, which needs a sheet to scale."}}"#,
 );
 pub(crate) const FORMAT: Field =
     ("format", r#"{"type":"string","description":"A paper size by name, such as A3, or endless."}"#);
