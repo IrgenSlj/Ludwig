@@ -5,15 +5,19 @@
 //! all of it out again.
 
 use crate::grain::{Grain, Heights};
+use crate::spare::Spare;
 use crate::stick::{Line, Stick, Touch};
 use crate::surface::{Surface, Tile};
 use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
 
 /// One stroke: what it is drawn with, and where it touches the paper, in one way or, where it left the paper, in more.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Mark {
     pub stick: Stick,
     pub ways: Vec<Vec<Touch>>,
+    /// Where tape lay as it was drawn.
+    pub spares: Vec<Spare>,
 }
 
 /// The place of a tile.
@@ -73,7 +77,7 @@ impl Run {
     fn grow(&mut self, to: &Mark, changed: &mut BTreeSet<At>) -> bool {
         let (Some(last), Some(mut line)) = (self.marks.last_mut(), self.line.clone()) else { return false };
         let ([was], [way]) = (&last.ways[..], &to.ways[..]) else { return false };
-        if last.stick != to.stick || !way.starts_with(was) {
+        if last.stick != to.stick || !way.starts_with(was) || !line.keeps_off(&to.spares, was) {
             return false;
         }
         let Self { paper, surface, .. } = self;
@@ -111,11 +115,12 @@ impl Run {
     fn lay(&mut self, mark: &Mark, changed: &mut BTreeSet<At>) {
         self.before.clear();
         self.line = None;
+        let spares: Rc<[Spare]> = mark.spares.as_slice().into();
         for way in &mark.ways {
             let Some((first, rest)) = way.split_first() else { continue };
             let (paper, surface) = (&self.paper, &mut self.surface);
             let tooth = |x: i32, y: i32| paper.at(x, y);
-            let mut line = surface.set(&mark.stick, first, &tooth);
+            let mut line = surface.set(&mark.stick, &spares, first, &tooth);
             rest.iter().for_each(|touch| surface.go(&mut line, touch, &tooth));
             self.line = Some(line);
         }

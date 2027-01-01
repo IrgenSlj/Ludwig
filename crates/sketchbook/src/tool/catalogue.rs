@@ -13,9 +13,10 @@
 //! whose entries a row takes ([`Catalogue::of`]): Sketch the pad's, Design the host's. A host's entry is a [`Plug`]:
 //! the host's factory, so this crate never names the host's tools, and maybe the row's batch as a [`Call`].
 
+use super::taper::WIDE_PX;
 use super::{
     CIRCLE_PX, Compass, Dimensioner, Erase, Eraser, Framer, Freehand, Hand, Hatcher, Matcher, Polyline, Select, Style,
-    Sweep, Sweeper, Tool, Writer, Writes,
+    Sweep, Sweeper, Taper, Tool, Writer, Writes,
 };
 use crate::Vec2;
 use crate::instrument;
@@ -46,7 +47,7 @@ pub enum Control {
     Craft,
     /// The colours of a light.
     Glow,
-    /// The circle eraser's size.
+    /// The circle eraser's size, and how wide a tape is.
     Radius,
     /// How see-through the marks are (C6).
     Opacity,
@@ -88,6 +89,8 @@ pub enum Kind {
     /// A plain dimension: its number the length where the sheet is to scale, else typed (G4).
     Dimension,
     Compass,
+    /// Lays paper tape and takes it off.
+    Tape,
     /// The sheet's paper by hand.
     Paper,
     /// Lays an instrument on the desk and keeps the tool in hand.
@@ -295,7 +298,7 @@ impl Kind {
     pub fn controls(self) -> &'static [Control] {
         match self {
             Kind::Select | Kind::Match | Kind::Hand | Kind::Paper | Kind::Desk(_) | Kind::Instant(_) => &[],
-            Kind::Erase(Erase::Circle) => &[Control::Radius],
+            Kind::Erase(Erase::Circle) | Kind::Tape => &[Control::Radius],
             Kind::Erase(_) => &[],
             Kind::Freehand | Kind::Polyline | Kind::Compass => {
                 &[Control::Size, Control::Opacity, Control::Dash, Control::Colour]
@@ -326,6 +329,7 @@ impl Kind {
             Kind::Erase(Erase::Circle) | Kind::Sweep(Sweep::Circle) => {
                 return Some((Control::Radius, CIRCLE_PX * style.radius.factor()));
             }
+            Kind::Tape => return Some((Control::Radius, WIDE_PX * style.radius.factor())),
             _ => return None,
         };
         Some((Control::Size, px))
@@ -458,6 +462,7 @@ impl Entry {
             Kind::Sticky => Box::new(Writer::new(Writes::Sticky)),
             Kind::Dimension => Box::new(Dimensioner::new()),
             Kind::Compass => Box::new(Compass::new()),
+            Kind::Tape => Box::new(Taper::new()),
             Kind::Paper => Box::new(Framer::new()),
             Kind::Plug(plug) => (plug.make)(),
             Kind::Desk(_) | Kind::Instant(_) => return None,
@@ -496,7 +501,7 @@ const fn lay(cmd: &'static CommandSpec, k: instrument::Kind) -> Entry {
 }
 
 /// Every entry, a command's variants after its own entry.
-pub static ENTRIES: [Entry; 38] = [
+pub static ENTRIES: [Entry; 39] = [
     tool(&p::FREE, Kind::Freehand),
     tool(&s::LINE, Kind::Polyline),
     tool(&s::PAN, Kind::Hand),
@@ -535,6 +540,7 @@ pub static ENTRIES: [Entry; 38] = [
     medium(&p::CHALK, Medium::Chalk),
     medium(&p::PASTEL, Medium::Pastel),
     medium(&p::CHARCOAL, Medium::Charcoal),
+    tool(&p::TAPE, Kind::Tape),
 ];
 
 /// The entries a session offers: the pad's, and a host's beside them.

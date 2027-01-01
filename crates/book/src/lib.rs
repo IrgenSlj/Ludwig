@@ -110,6 +110,7 @@ pub mod solids;
 pub mod spans;
 pub mod starts;
 mod stroke;
+pub mod tape;
 pub mod title;
 pub mod turned;
 pub mod twin;

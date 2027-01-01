@@ -9,5 +9,6 @@
 pub mod ask;
 pub mod grain;
 pub mod run;
+pub mod spare;
 pub mod stick;
 pub mod surface;

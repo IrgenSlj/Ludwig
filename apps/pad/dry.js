@@ -59,6 +59,11 @@ export function inCells(part, cell) {
       const end = at + 4 + words.getUint32(at, true) * 12;
       for (at += 4; at < end; at += 12) times(at, finer), times(at + 4, finer);
     }
+    // Where tape kept it off: a count, and for each ring its count and corners.
+    for (at += 4; at < mark.length;) {
+      const end = at + 4 + words.getUint32(at, true) * 8;
+      for (at += 4; at < end; at += 4) times(at, finer);
+    }
     known.set(cell, { ...part, cell, mark });
   }
   return known.get(cell);

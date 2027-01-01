@@ -18,7 +18,7 @@ use crate::model::{
 use crate::outline::{self, Kept, Node};
 use crate::pen::{Colour, Dash, Outline, Pen, Size};
 use crate::{Dir2, Point2, Vec2};
-use crate::{burn, screen, typed};
+use crate::{burn, screen, tape, typed};
 use ludwig_plane::letter;
 
 /// The colours a pen offers besides its medium's own, by name: ink and graphite, then bright hues held a little
@@ -292,6 +292,9 @@ pub fn label(text: String, at: Point2, pen: Pen, units_per_px: f64) -> Vec<Part>
 pub fn hatch(f: &Hatch, pen: Pen, place: &dyn Fn(Point2) -> Point2, k: f64) -> Vec<Part> {
     if let Fill::Paper(cut) = &f.fill {
         return collage::parts(f, cut, pen, place, k);
+    }
+    if let Fill::Tape(tape) = f.fill {
+        return tape::parts(f, tape, pen, place, k);
     }
     if let Fill::Screen(pulled) = &f.fill {
         return screen::parts(f, pulled, pen, place, k);

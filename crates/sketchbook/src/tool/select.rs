@@ -746,7 +746,7 @@ impl Tool for Select {
                 let solids = self.picked.solids.clone();
                 let gone = std::mem::replace(&mut self.picked, Things { solids, ..Things::default() });
                 self.stack = None;
-                let (edits, said) = gone.erased(cx.book, cx.sheet);
+                let (edits, said) = gone.erased(cx.book, cx.sheet, cx.ids);
                 Outcome { said, ..Outcome::commit(edits) }
             }
             Act::Restyle(change) => self.restyle(cx, &|p| change.apply(p)),

@@ -238,6 +238,11 @@ fn show(ring: &Ring, mm: f64) -> Shown {
     Shown { face: face.collect(), edge }
 }
 
+/// Where its outer edge runs, tears and all, in the piece's units.
+pub(crate) fn outline(h: &Hatch, cut: &Cutout) -> Vec<Point2> {
+    rings(h, cut).first().map(|ring| show(ring, hatch::PX_PER_MM * h.scale).edge).unwrap_or_default()
+}
+
 /// How wide the bare fibres are at a place.
 fn width(p: Point2, mm: f64) -> f64 {
     let cell = Point2::new(p.x / (2.3 * mm), p.y / (2.3 * mm));

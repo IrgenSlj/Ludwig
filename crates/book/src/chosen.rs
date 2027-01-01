@@ -198,6 +198,7 @@ pub(crate) fn filled(item: &Item) -> Option<(String, String)> {
         Fill::Pattern(p) => (p.name().into(), format!("Pattern {}", p.name())),
         Fill::Paper(_) => twice("Paper"),
         Fill::Screen(_) => twice("Screen print"),
+        Fill::Tape(_) => twice("Paper tape"),
     })
 }
 

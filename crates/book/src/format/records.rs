@@ -18,6 +18,7 @@ use crate::refs::{CurveRef, Ref};
 use crate::screen::Pulled;
 use crate::section;
 use crate::spans::SpanNames;
+use crate::tape::Tape;
 use crate::title::{FIELDS, Title};
 use crate::view::Home;
 use crate::{Point2, Vec2};
@@ -436,6 +437,7 @@ impl ToJson for Body {
                     Fill::Pattern(p) => o.field("pattern", p),
                     Fill::Section(s) => o.field("section", s),
                     Fill::Paper(c) => o.field("paper", &c.texture).field_if(!c.torn.is_empty(), "torn", &c.torn),
+                    Fill::Tape(t) => o.field("tape", t),
                     Fill::Screen(p) => o.field("screen", &p.tone.map_or(Vec::new(), |t| t.to_vec())),
                 };
                 o.field("boundary", &h.boundary)
@@ -621,6 +623,7 @@ impl FromJson for Body {
             }
             BodyKind::Hatch | BodyKind::Fill => Body::Hatch(Hatch {
                 fill: match (f.opt("section")?, f.opt("paper")?, f.opt::<Vec<Point2>>("screen")?) {
+                    _ if f.opt::<Tape>("tape")?.is_some() => Fill::Tape(f.req("tape")?),
                     (Some(section), ..) => Fill::Section(section),
                     (None, None, Some(run)) => Fill::Screen(match run[..] {
                         [] => Pulled::default(),

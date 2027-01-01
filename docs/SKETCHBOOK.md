@@ -89,6 +89,12 @@ or PDF holds each run as a picture of the very cells that the screen shows, at t
 below it on its layer, under ink too; one pass over several layers leaves one such stroke on each that is not locked. What was drawn is all still there, so an undo brings it back, and nobody
 can click on a rubber's stroke, as nobody sees it. A window eraser and Delete take it like any other. Strokes of two layers do not mix.
 
+**Paper tape** is a strip with torn ends, a hatch of its own kind in its place in the order (`tape` in the file: `lies` or `off`). Lines, strokes and hatches drawn
+after it on its layer keep off it from the start: ink is clipped there, paint leaves those cells alone. A tap with the tape tool, the eraser or Delete takes it off,
+which adds a second strip that lies the same: the marks between the two stay off that place, those after it do not. With nothing drawn over it, it is simply deleted.
+A strip that is off shows nothing and cannot be clicked. Known limits: one of the marks that is moved alone, or brought to front after the tape is off, changes what was kept off it; a
+view of a figure shows the lines whole.
+
 Known limits: a stretch ends round under the edge that cuts it, so a wide marker at a slant leaves a small notch; the dot of a dotted line belongs to the paper its centre is on.
 
 A sketch lies on any paper: tracing paper, or smooth, watercolour, brown or grey card, blueprint and the others that drawings lie on. On an

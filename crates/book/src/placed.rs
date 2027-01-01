@@ -343,7 +343,10 @@ fn rescale(body: &mut Body, to: impl Fn(f64) -> f64) {
 
 /// Whether a view shows it, or a copy holds it.
 pub(crate) fn drawn(item: &&Item) -> bool {
-    matches!(item.body, Body::Path(_) | Body::Hatch(_) | Body::View(_))
+    match &item.body {
+        Body::Hatch(h) => !matches!(h.fill, Fill::Tape(_)),
+        body => matches!(body, Body::Path(_) | Body::View(_)),
+    }
 }
 
 /// The views one is inside of, the innermost first.

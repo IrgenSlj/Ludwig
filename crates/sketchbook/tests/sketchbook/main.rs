@@ -24,6 +24,7 @@ mod rubbing;
 mod shortcuts;
 mod stabilization;
 mod sticks;
+mod taping;
 mod taps;
 mod title;
 mod tools;

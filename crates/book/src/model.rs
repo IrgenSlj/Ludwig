@@ -37,6 +37,7 @@ use crate::refs::CurveRef;
 use crate::screen::Pulled;
 use crate::spans::{self, SpanNames};
 pub use crate::stroke::{EdgeAlignment, EdgeInk, Guide, GuideTurn, Hole, Pressure, Sample, Stroke};
+use crate::tape::Tape;
 use crate::title::Title;
 use crate::types::PartType;
 use crate::view::Home;
@@ -226,6 +227,8 @@ pub enum Fill {
     Paper(Cutout),
     /// Ink through a screen.
     Screen(Pulled),
+    /// Paper tape, which keeps the marks after it off.
+    Tape(Tape),
 }
 
 /// A section's material as it was laid: its catalogue name, its line families in pattern units (none for a solid

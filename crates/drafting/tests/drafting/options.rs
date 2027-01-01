@@ -197,7 +197,7 @@ const ELSEWHERE: &[(&str, &[&str], &str)] = &[
 ];
 
 /// Tools of the free hand: the key says it all.
-const PLAIN: [&str; 17] = [
+const PLAIN: [&str; 18] = [
     "free",
     "pan",
     "select",
@@ -213,6 +213,7 @@ const PLAIN: [&str; 17] = [
     "chalk",
     "pastel",
     "charcoal",
+    "tape",
     "circle_hatch",
     "window_hatch",
 ];

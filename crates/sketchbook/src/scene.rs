@@ -26,6 +26,7 @@ use ludwig_book::keyed::Keyed;
 use ludwig_book::model::{Book, ItemId, MIN_OPACITY, Rect, Sheet, SheetHead, SheetId, SheetKind};
 use ludwig_book::paint::{self, Part, Rgba};
 use ludwig_book::placed;
+use ludwig_book::tape::Tapes;
 use ludwig_book::within::Within;
 
 /// A shown item or sheet.
@@ -154,6 +155,8 @@ struct Look {
     faded: bool,
     /// The state of the figure a view shows.
     seen: u64,
+    /// What tapes on the sheet do to it.
+    taped: u64,
 }
 
 /// An item as sent, and the sync pass that last found it in the book.
@@ -248,7 +251,7 @@ impl Scene {
             return sent.handle;
         }
         let handle = self.handle();
-        let look = Look { version: 0, nonce: 0, dark: slot.dark, cut: false, faded: false, seen: 0 };
+        let look = Look { version: 0, nonce: 0, dark: slot.dark, cut: false, faded: false, seen: 0, taped: 0 };
         slot.items.insert(key.to_owned(), Sent { handle, look, pass: self.pass });
         let parts = if slot.dark { ground::on_dark(parts) } else { parts.to_vec() };
         self.queue(Upsert { handle, sheet: slot.handle, parts });
@@ -286,7 +289,8 @@ impl Scene {
             // The background of a sketch is there while that sketch is in hand: it would cover what lies under it (V284).
             let live = || sheet.live().filter(|i| sid == *active || placed::behind(book, i).is_none()).chain(&strip);
             cache.fill(book, &sid, live());
-            for item in live() {
+            let tapes = Tapes::among(live());
+            for (nth, item) in live().enumerate() {
                 let (version, nonce) = (item.meta.version, item.meta.nonce);
                 // Asked again only when the stroke or its paper changed.
                 let known = slot.items.get(&item.meta.id).map(|s| s.look);
@@ -295,7 +299,8 @@ impl Scene {
                     None => matches!(&cache.get(book, &sid, item).shape, Shape::Stretches(all) if ground.cuts(all)),
                 };
                 let faded = suggested.is_some_and(|s| s.faded.contains_key(&item.meta.id));
-                let look = Look { version, nonce, dark: slot.dark, cut, faded, seen: placed::seen(book, print, item) };
+                let (seen, taped) = (placed::seen(book, print, item), tapes.state(nth, item));
+                let look = Look { version, nonce, dark: slot.dark, cut, faded, seen, taped };
                 let (handle, send) = match slot.items.get_mut(&item.meta.id) {
                     Some(s) => {
                         let send = s.look != look;
@@ -312,6 +317,7 @@ impl Scene {
                     let d = cache.get(book, &sid, item);
                     let parts = if slot.dark { ground::on_dark(&d.parts) } else { d.parts.clone() };
                     let mut parts = if cut { paint::cut(parts) } else { parts };
+                    tapes.keep_off(nth, item, &mut parts);
                     if faded {
                         parts.iter_mut().for_each(|p| p.colour = fade(p.colour));
                     }

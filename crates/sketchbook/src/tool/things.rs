@@ -1,5 +1,6 @@
 //! What is picked: things of the drawing in hand and solids, in one set, whichever view they were picked in (V412).
 
+use super::Ids;
 use ludwig_book::across;
 use ludwig_book::edit::Edit;
 use ludwig_book::extent;
@@ -8,6 +9,7 @@ use ludwig_book::hit::Bounds;
 use ludwig_book::model::{Anchor, Book, Item, ItemId, Part, PartId, Sheet, SheetId};
 use ludwig_book::places::PlaceId;
 use ludwig_book::section;
+use ludwig_book::tape;
 
 /// A solid, at one of its places or whole.
 pub type Spot = (PartId, Option<PlaceId>);
@@ -200,10 +202,11 @@ impl Things {
     }
 
     /// The edits that delete the lines, on whichever drawing they lie, and what is said of those that are locked and stay.
-    pub(crate) fn erased(mut self, book: &Book, sheet: &SheetId) -> (Vec<Edit>, Option<String>) {
+    pub(crate) fn erased(mut self, book: &Book, sheet: &SheetId, ids: &mut Ids) -> (Vec<Edit>, Option<String>) {
         let said = self.free(book, sheet);
         let here = self.items.into_iter().map(|id| (sheet.clone(), id));
-        (here.chain(self.away).map(|(sheet, id)| Edit::Delete { sheet, id }).collect(), said)
+        let edits = here.chain(self.away).map(|(sheet, id)| Edit::Delete { sheet, id }).collect();
+        (tape::deleted(book, edits, |sheet| ids.item(Some(sheet))), said)
     }
 
     /// The outlines on this sheet of the solids that are held in all of their places: on the drawing such a solid is its outline.

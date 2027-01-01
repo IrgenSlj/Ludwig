@@ -64,6 +64,9 @@ Light, print, type, laser and paint: the tools of the Art mode and what they are
   trace, the more the harder the hand, and the hollows of the paper keep more. It acts on the paint below it on its layer, and on that of no other, as a layer can be
   locked, hidden or moved alone. So paint mixes on one layer only. Rejected: strokes cut in pieces (chalk has no edge to cut at). Known limit: a stroke
   that is moved alone leaves its rubbed place behind.
+- **Paper tape (2027-01-01)** is an item in the order, and so is taking it off: a mark between the two shows nowhere under the strip. Nothing is cut and no item names
+  another, so an undo and two people's changes need nothing new. It acts on its own layer, as the eraser does. Rejected: strokes cut at its edge (chalk would begin anew there, and an undo of
+  the tape alone could not bring them back); a list of marks kept in the tape (two versions of a list cannot be merged).
 - **On a print (2027-01-01).** A page that is saved works the same runs out and holds each as a picture, a cell a pixel: 0.125 mm is 203 to the
   inch. The packer and the PNG are our own, 150 lines; codes made for each picture would save an eighth and are twice the code.
 - **The papers' hills (2027-01-01)** are a field of slopes on a lattice that lies askew, another way for each size. Heights on a lattice along the

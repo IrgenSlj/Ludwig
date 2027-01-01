@@ -6,6 +6,8 @@
 //! ([`ludwig_book::pen::Pen::rubs`]), one for each layer whose paint they came to, and a trace stays. So the strokes are
 //! all there still, and an undo brings them back. A window takes them as it takes ink.
 //!
+//! A paper tape is taken off: the marks over it stay as they came ([`ludwig_book::tape`]).
+//!
 //! What a gesture takes is hidden from the draft at once and committed together when the contact ends, so a slip
 //! can still be undone in one step. The circle, and a window dragged to the left, cut strokes and lines at their
 //! edge ([`ludwig_book::cut`]): a cut item is deleted and what is left of it added as new items with its pen and
@@ -27,6 +29,7 @@ use ludwig_book::hit::{Bounds, Take, Window};
 use ludwig_book::layer::Ink;
 use ludwig_book::model::{Body, Item, ItemId, LayerId};
 use ludwig_book::paint::{self, Geom, Part, Rgba};
+use ludwig_book::tape::{self, Tapes};
 use ludwig_book::{made, media};
 use ludwig_math::angle;
 
@@ -145,8 +148,9 @@ impl Eraser {
         let Some(sheet) = cx.book.sheet(cx.sheet) else { return };
         let tol = RUBBER_PX * cx.units_per_px;
         let Some(reach) = Bounds::of([a, b]).map(|r| r.grow(tol)) else { return };
-        for item in sheet.own() {
-            if self.has(item) || self.rubs(item) || cx.book.passes(item) {
+        let tapes = Tapes::among(sheet.live());
+        for (nth, item) in sheet.live().enumerate().filter(|(_, i)| !across::is_line(sheet, i)) {
+            if self.has(item) || self.rubs(item) || cx.book.passes(item) || tapes.gone(nth, item) {
                 continue;
             }
             let d = cx.cache.get(cx.book, cx.sheet, item);
@@ -235,7 +239,7 @@ impl Eraser {
             .flat_map(|piece| Derived::on(cx.book, cx.print(), &piece).parts)
             .collect();
         if let Some(rubber) = &self.rubber {
-            parts.extend(rubber.rubs(&self.layers(cx).0));
+            parts.extend(rubber.rubs(&self.layers(cx).0, cx));
         }
         let at = self.last.or(self.hover);
         match (self.way, self.window(), at) {
@@ -275,6 +279,7 @@ impl Eraser {
             }
             edits.push(Edit::Delete { sheet: cx.sheet.clone(), id: ItemId(t.item.meta.id.clone()) });
         }
+        edits = tape::deleted(cx.book, edits, |sheet| cx.ids.item(Some(sheet)));
         let (layers, kept) = self.layers(cx);
         if let Some(rubber) = self.rubber.take() {
             edits.extend(rubber.rubbed(layers, cx));

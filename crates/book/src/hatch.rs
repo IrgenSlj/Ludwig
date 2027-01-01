@@ -143,7 +143,7 @@ pub fn unit(hatch: &Hatch, size: Size) -> f64 {
     match &hatch.fill {
         Fill::Pattern(_) => PX_PER_MM * hatch.scale * density(size),
         Fill::Section(s) => s.unit,
-        Fill::Paper(_) | Fill::Screen(_) => PX_PER_MM * hatch.scale,
+        Fill::Paper(_) | Fill::Screen(_) | Fill::Tape(_) => PX_PER_MM * hatch.scale,
     }
 }
 
@@ -152,7 +152,7 @@ pub fn families(hatch: &Hatch) -> Vec<Family> {
     match &hatch.fill {
         Fill::Pattern(p) => p.families(),
         Fill::Section(s) => s.families.clone(),
-        Fill::Paper(_) | Fill::Screen(_) => Vec::new(),
+        Fill::Paper(_) | Fill::Screen(_) | Fill::Tape(_) => Vec::new(),
     }
 }
 
@@ -205,6 +205,9 @@ pub fn fault(hatch: &Hatch, size: Size) -> Option<&'static str> {
     }
     if let Fill::Paper(cut) = &hatch.fill {
         return crate::collage::fault(hatch, cut);
+    }
+    if let Fill::Tape(_) = &hatch.fill {
+        return crate::tape::fault(hatch);
     }
     if let Fill::Screen(pulled) = &hatch.fill {
         return crate::screen::fault(pulled);

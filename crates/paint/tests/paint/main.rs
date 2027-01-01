@@ -4,4 +4,5 @@ mod asks;
 mod grains;
 mod rubber;
 mod runs;
+mod spares;
 mod sticks;

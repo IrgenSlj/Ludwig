@@ -5,6 +5,7 @@
 //! cell is. So a light hand marks only the peaks of the paper, a second pass and a firm hand fill the hollows, and nothing
 //! has to say so. A rubber takes pigment away again. Model: contact of two height fields after the published work on wax crayons; the rule is our own.
 
+use crate::spare::Spare;
 use crate::surface::{CELL_MM, FINE, SIDE, Surface, Tooth, over, top};
 use std::ops::Range;
 use std::rc::Rc;
@@ -100,6 +101,8 @@ fn noise(x: i32, y: i32) -> u32 {
 #[derive(Clone, Debug)]
 pub struct Line {
     stick: Stick,
+    /// Nothing reaches the paper inside these.
+    spares: Rc<[Spare]>,
     grit: Rc<[i32]>,
     /// In cells: how far the end reaches, and how far apart it is set down.
     radius: f32,
@@ -115,16 +118,44 @@ fn in_cells(t: &Touch) -> [f32; 3] {
     [(t.x / CELL_MM) as f32, (t.y / CELL_MM) as f32, t.press.clamp(0.0, 1.0) as f32]
 }
 
+impl Line {
+    /// Those of the spares that the end may reach where it stands.
+    fn near(&self, end: &End) -> Vec<&Spare> {
+        let [low, high] = [0, 1].map(|k| [end.xs, end.ys].map(|v| (v[k] + k as i32) as f32));
+        self.spares.iter().filter(|s| s.meets(low, high)).collect()
+    }
+
+    /// Takes these spares in place of its own, if all that it did along `way` is the same with them: its own are among them, and the others
+    /// lie clear of it.
+    pub(crate) fn keeps_off(&mut self, spares: &[Spare], way: &[Touch]) -> bool {
+        if *self.spares == *spares {
+            return true;
+        }
+        let far = reach(self.radius) as f32 + 1.0;
+        let end = |start: f32, of: fn(f32, f32) -> f32| {
+            way.iter().map(in_cells).fold([start; 2], |e, [x, y, _]| [of(e[0], x), of(e[1], y)])
+        };
+        let (low, high) = (end(f32::INFINITY, f32::min), end(f32::NEG_INFINITY, f32::max));
+        let clear = |s: &Spare| !s.meets(low.map(|v| v - far), high.map(|v| v + far));
+        let same = self.spares.iter().all(|s| spares.contains(s))
+            && spares.iter().all(|s| self.spares.contains(s) || clear(s));
+        if same {
+            self.spares = spares.into();
+        }
+        same
+    }
+}
+
 impl Surface {
     /// A stick drawn over the paper along `way`; a way of one touch is a dab.
     pub fn draw(&mut self, stick: &Stick, way: &[Touch], tooth: Tooth) {
         let Some((first, rest)) = way.split_first() else { return };
-        let mut line = self.set(stick, first, tooth);
+        let mut line = self.set(stick, &Rc::default(), first, tooth);
         rest.iter().for_each(|t| self.go(&mut line, t, tooth));
     }
 
-    /// The stick is set on the paper.
-    pub fn set(&mut self, stick: &Stick, at: &Touch, tooth: Tooth) -> Line {
+    /// The stick is set on the paper, of which it cannot reach what lies under `spares`.
+    pub fn set(&mut self, stick: &Stick, spares: &Rc<[Spare]>, at: &Touch, tooth: Tooth) -> Line {
         let rubber = stick.kind == Kind::Rubber;
         let widest = if rubber { WIDEST_RUBBER } else { WIDEST };
         let radius = (stick.width.clamp(CELL_MM, widest) / CELL_MM / 2.0) as f32;
@@ -132,7 +163,8 @@ impl Surface {
         let gap = (radius / 6.0).max(1.0);
         let last = in_cells(at);
         let grit = if rubber { Rc::default() } else { grit(stick.kind, reach(radius)) };
-        let mut line = Line { stick: *stick, grit, radius, gap, last, left: gap, spare: 0.0 };
+        let mut line =
+            Line { stick: *stick, spares: Rc::clone(spares), grit, radius, gap, last, left: gap, spare: 0.0 };
         self.settle(&mut line, last, tooth);
         line
     }
@@ -163,11 +195,13 @@ impl Surface {
             return self.rub(line, [cx, cy, press], tooth);
         }
         let end = End::at(line, cx, cy);
+        let near = line.near(&end);
         let mut high = vec![BESIDE; (end.wide * end.wide) as usize];
         for at in over(end.xs, end.ys) {
             let tile = self.tile(at, tooth);
             for row in end.rows(at) {
                 end.stands(&row, &tile.paper[row.cells.clone()], &tile.much[row.cells.clone()], &mut high);
+                near.iter().for_each(|s| s.fill(row.x, row.y, &mut high[row.under.clone()], BESIDE));
             }
         }
         let (stick, way) = (line.stick, line.gap * line.stick.worth);
@@ -220,6 +254,7 @@ impl Surface {
     #[cfg_attr(target_arch = "wasm32", target_feature(enable = "simd128"))]
     fn rub(&mut self, line: &Line, [cx, cy, press]: [f32; 3], tooth: Tooth) {
         let end = End::at(line, cx, cy);
+        let near = line.near(&end);
         let (level, way) = (RESTS - press * YIELDS, line.gap * line.stick.worth);
         let [xs, ys] = [end.xs, end.ys].map(|v| v.map(|v| v.div_euclid(SIDE as i32)));
         let reached = |&(i, j): &(i32, i32)| (xs[0]..=xs[1]).contains(&i) && (ys[0]..=ys[1]).contains(&j);
@@ -228,13 +263,16 @@ impl Surface {
             let tile = self.tile(at, tooth);
             for Row { y, x, cells, .. } in end.rows(at) {
                 let up = y as f32 + 0.5 - cy;
-                for (k, (much, paper)) in tile.much[cells.clone()].iter_mut().zip(&tile.paper[cells]).enumerate() {
+                let mut free = [1.0f32; SIDE];
+                near.iter().for_each(|s| s.fill(x, y, &mut free[..cells.len()], 0.0));
+                let there = tile.much[cells.clone()].iter_mut().zip(&tile.paper[cells]).zip(free);
+                for (k, ((much, paper), free)) in there.enumerate() {
                     let over = (x + k as i32) as f32 + 0.5 - cx;
                     let r = (over * over + up * up) * end.round;
                     let down = (top(*paper, *much) as f32 - r * r * RIM - level).max(0.0);
                     let down = if r < 1.0 { down } else { 0.0 };
                     let more = (f32::from(*much) - f32::from(255 - *paper) * TRACE).max(0.0);
-                    *much -= (more * (down * way * TAKES).min(1.0)) as u16;
+                    *much -= (more * free * (down * way * TAKES).min(1.0)) as u16;
                 }
             }
         }

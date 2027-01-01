@@ -19,7 +19,7 @@ use ludwig_book::outline::{Tracer, align_edges, edgewise, stretches, trace};
 use ludwig_book::paint::{self, Part};
 use ludwig_book::pen::{Medium, Pen};
 use ludwig_book::route::{Lands, Papers, Reach, Shown};
-use ludwig_book::{dry, media};
+use ludwig_book::{dry, media, tape};
 
 /// A stroke in progress (the compass builds its arcs with one too).
 #[derive(Clone, Debug)]
@@ -90,10 +90,11 @@ impl Live {
     }
 
     /// The rubber's stroke so far, once for each of these layers.
-    pub(super) fn rubs(&self, layers: &[Option<LayerId>]) -> Vec<Part> {
+    pub(super) fn rubs(&self, layers: &[Option<LayerId>], cx: &Cx) -> Vec<Part> {
         let on = |layer: &Option<LayerId>| {
             let mut parts = paint::line(&self.tracer.live(), self.style.pen);
             dry::lie_on(&mut parts, layer.as_ref());
+            tape::keep_off(cx.book, cx.sheet, layer.as_ref(), &mut parts);
             parts
         };
         layers.iter().flat_map(on).collect()
@@ -148,7 +149,7 @@ impl Live {
     }
 
     /// The stroke so far, each stretch on the sheet it falls on.
-    pub(super) fn draft(&mut self) -> Outcome {
+    pub(super) fn draft(&mut self, cx: &Cx) -> Outcome {
         let mut nodes = self.tracer.live();
         if let Some((guide, ink)) = self.aligned {
             align_edges(&mut nodes, guide, &self.turns, Some(ink));
@@ -156,13 +157,14 @@ impl Live {
         let pen = self.style.pen;
         let all = |kept: &[[f64; 2]]| stretches(&nodes, &edgewise(kept, &self.turns, nodes.len()));
         let ink = || if self.turns.is_empty() { paint::line(&nodes, pen) } else { paint::stretches(&all(&[]), pen) };
-        let ink = || {
+        let ink = |sheet: &SheetId| {
             let mut ink = ink();
             dry::lie_on(&mut ink, self.layer.as_ref());
+            tape::keep_off(cx.book, sheet, self.layer.as_ref(), &mut ink);
             ink
         };
         let Some((papers, ids)) = &self.papers else {
-            return Outcome::draft(Draft { parts: ink(), hidden: Vec::new() });
+            return Outcome::draft(Draft { parts: ink(cx.sheet), hidden: Vec::new() });
         };
         // What no longer changes is followed once.
         papers.follow(&nodes[..self.tracer.frozen()], &mut self.reaches);
@@ -170,7 +172,7 @@ impl Live {
         papers.follow(&nodes, &mut reaches);
         let here = &ids[papers.picked()];
         if let [Reach { on: Lands::On(i), .. }] = reaches[..] {
-            return Outcome::laid(here, std::iter::once((ids[i].clone(), ink())));
+            return Outcome::laid(here, std::iter::once((ids[i].clone(), ink(&ids[i]))));
         }
         let laid = ids.iter().enumerate().filter_map(|(i, id)| {
             let here = kept(&reaches, i);
@@ -180,6 +182,7 @@ impl Live {
             let all = all(&here);
             let mut ink = paint::stretches(&all, pen);
             dry::lie_on(&mut ink, self.layer.as_ref());
+            tape::keep_off(cx.book, id, self.layer.as_ref(), &mut ink);
             Some((id.clone(), if papers.cuts(i, &all) { paint::cut(ink) } else { ink }))
         });
         Outcome::laid(here, laid)
@@ -234,14 +237,14 @@ impl Tool for Freehand {
                     _ => Vec::new(),
                 };
                 let mut live = Live::start(&p, cx, cx.stabilization);
-                let draft = live.draft();
+                let draft = live.draft(cx);
                 self.live = Some(live);
                 Outcome { edits: kept, ..draft }
             }
             Event::Move { p } => match &mut self.live {
                 Some(live) => {
                     live.along(&p, cx.guide);
-                    live.draft()
+                    live.draft(cx)
                 }
                 None => Outcome::default(),
             },
@@ -249,7 +252,7 @@ impl Tool for Freehand {
                 let Some(mut live) = self.live.take() else { return Outcome::default() };
                 live.along(&p, cx.guide);
                 if tap.is_some() {
-                    let draft = live.draft();
+                    let draft = live.draft(cx);
                     self.dot = Some(live);
                     return draft;
                 }

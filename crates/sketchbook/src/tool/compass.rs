@@ -92,7 +92,7 @@ impl Compass {
     }
 
     /// The swing follows the pointer at `p`; returns the arc's draft when it grew.
-    fn follow(needle: Point2, r: f64, s: &mut Swing, p: &Point) -> Option<Outcome> {
+    fn follow(needle: Point2, r: f64, s: &mut Swing, p: &Point, cx: &Cx) -> Option<Outcome> {
         let since = std::mem::replace(&mut s.at_ms, p.t_ms);
         let u = Dir2::new(p.at - needle)?;
         s.turn = (s.turn + angle::between(s.last, u)).within(-TURN, TURN);
@@ -112,7 +112,7 @@ impl Compass {
             s.live.push(&Point { at: needle + d * r, t_ms: since + each * (i as f64 + 1.0), ..*p });
         }
         (s.reach, s.edge) = (s.turn, to);
-        Some(s.live.draft())
+        Some(s.live.draft(cx))
     }
 
     /// Ends a swing: keeps its arc if it is long enough, and leaves the compass set where the lead stopped.
@@ -166,7 +166,7 @@ impl Tool for Compass {
             (Stage::Set { needle, lead }, Event::Begin { p, .. }) => {
                 let mut stage = Self::swing(needle, lead.distance(needle), lead, &p, cx);
                 let draft = match &mut stage {
-                    Stage::Swinging { swing, .. } => swing.live.draft(),
+                    Stage::Swinging { swing, .. } => swing.live.draft(cx),
                     _ => Outcome::clear(),
                 };
                 (stage, draft)
@@ -179,7 +179,7 @@ impl Tool for Compass {
                 (Stage::Set { needle, lead }, Outcome::default())
             }
             (Stage::Swinging { needle, r, mut swing }, Event::Move { p } | Event::Hover { p }) => {
-                let out = Self::follow(needle, r, &mut swing, &p).unwrap_or_default();
+                let out = Self::follow(needle, r, &mut swing, &p, cx).unwrap_or_default();
                 (Stage::Swinging { needle, r, swing }, out)
             }
             (Stage::Swinging { needle, r, mut swing }, Event::End { tap: Some(_), .. }) if swing.reach == 0.0 => {

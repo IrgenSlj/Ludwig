@@ -3,6 +3,7 @@
 
 use ludwig_paint::stick::{Kind, Stick, Touch};
 use ludwig_paint::surface::{SIDE, Surface};
+use std::rc::Rc;
 
 /// A paper of hills, each as high as the next, with flat noise on them.
 fn tooth(x: i32, y: i32) -> u8 {
@@ -79,7 +80,7 @@ fn the_new_colour_covers_as_its_kind_does() {
 fn a_stroke_in_parts_is_the_stroke() {
     let (whole, mut parts) = (drawn(Kind::Pastel, 0.6, 1), Surface::default());
     let way = way(0.6);
-    let mut line = parts.set(&stick(Kind::Pastel), &way[0], &tooth);
+    let mut line = parts.set(&stick(Kind::Pastel), &Rc::default(), &way[0], &tooth);
     way[1..].iter().for_each(|t| parts.go(&mut line, t, &tooth));
     assert!(whole.places().eq(parts.places()));
     assert!(whole.places().all(|at| whole.picture(at) == parts.picture(at)));

@@ -13,6 +13,7 @@ use crate::cache::Derived;
 use crate::dash;
 use crate::model::{Body, Book, ItemId, Place, Rect, Sheet};
 use crate::paint::{Geom, Rgba};
+use crate::tape::Tapes;
 use crate::{Point2, Vec2};
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::{Circle, Refusal};
@@ -109,9 +110,12 @@ impl Page {
         let (strip, print) =
             (beside::items(book, sheet), sheet.head.print.as_ref().and_then(|_| book.print_on(&sheet.id())));
         let mut wet = Wet::new(sheet.head.stock().relief());
-        for item in sheet.live().chain(&strip) {
+        let tapes = Tapes::among(sheet.live());
+        for (nth, item) in sheet.live().chain(&strip).enumerate() {
             let mut whole = true;
-            for part in Derived::on(book, print, item).parts {
+            let mut parts = Derived::on(book, print, item).parts;
+            tapes.keep_off(nth, item, &mut parts);
+            for part in parts {
                 if let Geom::Dry(dry) = &part.geom {
                     wet.lay(dry, part.colour, page.marks.len());
                     continue;

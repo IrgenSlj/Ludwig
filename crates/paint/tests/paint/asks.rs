@@ -3,9 +3,11 @@
 use ludwig_paint::ask::{Runs, stick, touch};
 use ludwig_paint::grain::Grain;
 use ludwig_paint::run::{Mark, Run};
+use ludwig_paint::spare::Spare;
 use ludwig_paint::stick::Kind;
 
 const WAY: [[f32; 3]; 3] = [[-30.5, 10.0, 0.4], [20.25, 40.0, 0.6], [90.0, 41.5, 0.8]];
+const SPARE: [[f32; 2]; 3] = [[0.0, 0.0], [30.0, 0.0], [10.5, 60.0]];
 const PAPER: u32 = 2;
 
 fn question(run: u32, paper: u32, keep: u32, marks: u32) -> Vec<u8> {
@@ -13,6 +15,8 @@ fn question(run: u32, paper: u32, keep: u32, marks: u32) -> Vec<u8> {
     for _ in 0..marks {
         words.extend([1, 24.0f32.to_bits(), 1.5f32.to_bits(), 0x00c8_5a28, 1, WAY.len() as u32]);
         words.extend(WAY.iter().flatten().map(|v| v.to_bits()));
+        words.extend([1, SPARE.len() as u32]);
+        words.extend(SPARE.iter().flatten().map(|v| v.to_bits()));
     }
     words.into_iter().flat_map(u32::to_le_bytes).collect()
 }
@@ -27,7 +31,8 @@ fn a_question_in_bytes_is_answered_with_the_strokes_own_paint() {
     let mut runs = Runs::default();
     let told = tiles(&runs.show(&question(7, PAPER, 0, 2)).unwrap());
     let mut own = Run::new(Grain::ALL[PAPER as usize]);
-    let mark = Mark { stick: stick(Kind::Pastel, 24.0, 1.5, [200, 90, 40]), ways: vec![WAY.map(touch).to_vec()] };
+    let (ways, spares) = (vec![WAY.map(touch).to_vec()], vec![Spare::new(SPARE.to_vec())]);
+    let mark = Mark { stick: stick(Kind::Pastel, 24.0, 1.5, [200, 90, 40]), ways, spares };
     let changed = own.show(0, &[mark.clone(), mark]);
     assert_eq!(told, changed.iter().map(|&(i, j)| [i, j, 1]).collect::<Vec<_>>());
     for &at in &changed {

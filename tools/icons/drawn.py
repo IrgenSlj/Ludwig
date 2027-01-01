@@ -108,6 +108,13 @@ DRAWN = {
         f'<path d="M2 21.8C6 20.6 10 22.6 15.6 21.4"{ACT}/>',
         INK,
     ),
+    # A strip of paper tape, torn at both ends, and the lines it kept off.
+    "tape": (
+        '<path d="M2 15.2 4 13.4 3.2 11.6 5.4 10 4.8 8.2 21.4 3.6 20.4 5.8 22 7.2 20.6 9 21.6 10.6 4.4 17.2Z" fill="wash"/>'
+        '<path d="M2 15.2 4 13.4 3.2 11.6 5.4 10 4.8 8.2 21.4 3.6 20.4 5.8 22 7.2 20.6 9 21.6 10.6 4.4 17.2Z"/>'
+        f'<path d="M8 2V5.4M8 18V22M12.5 1.6V4.2M12.5 16V22M17 14.4V22"{ACT}/>',
+        OCHRE,
+    ),
     # Hatch: a section hatch, 45-degree lines in a thin dashed boundary (H7).
     "hatch": (
         '<path d="M4 4H20V20H4Z" data-dash="2.2 1.5" data-w="0.6"/>'
@@ -498,7 +505,7 @@ SHARED = {
 }
 
 # Ids drawn at both weights (the tool keys); the rest only at the small weight.
-TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brush", "marker", "chalk", "pastel", "charcoal"]
+TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brush", "marker", "chalk", "pastel", "charcoal", "tape"]
 TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "window_hatch", "text", "sticky"]
 TOOLS += ["dimension", "leader", "level_mark", "polyline", "move", "copy", "rotate", "mirror", "scale", "align", "array"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]

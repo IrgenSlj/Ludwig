@@ -7,6 +7,7 @@ use ludwig_book::edit::Edit;
 use ludwig_book::group;
 use ludwig_book::json::{Fields, Value};
 use ludwig_book::model::{Body, GroupId, Item, ItemId, Sheet, SheetId};
+use ludwig_book::tape;
 use ludwig_ops::CommandSpec;
 use ludwig_ops::table::shared as s;
 
@@ -53,7 +54,8 @@ pub(crate) fn dissolve_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, Stri
 /// `{"items": [ids]}`: they are taken off the sheet, as Delete takes what is selected.
 pub(crate) fn delete_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let (_, items) = named(args, cx)?;
-    Ok(items.into_iter().map(|id| Edit::Delete { sheet: cx.sheet.clone(), id }).collect())
+    let edits = items.into_iter().map(|id| Edit::Delete { sheet: cx.sheet.clone(), id }).collect();
+    Ok(tape::deleted(cx.book, edits, |sheet| cx.ids.item(Some(sheet))))
 }
 
 /// Each above everything else on the sheet; they keep the order they lie in.

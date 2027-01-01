@@ -161,7 +161,7 @@ impl Pad {
             };
             all.items.retain(|id| !gone(&self.sheet, id));
             all.away.retain(|(sheet, id)| !gone(sheet, id));
-            let (edits, said) = all.erased(&self.book, &self.sheet);
+            let (edits, said) = all.erased(&self.book, &self.sheet, &mut self.ids);
             out.edits.extend(edits);
             out.said = and(out.said, said);
         }

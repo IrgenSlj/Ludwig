@@ -10,6 +10,7 @@ use crate::outline::{self, Kept, Node};
 use crate::pen::{Dash, Pen};
 use crate::{Point2, Vec2};
 use ludwig_paint::run::Mark;
+use ludwig_paint::spare::Spare;
 use ludwig_paint::stick::Kind;
 use ludwig_paint::surface::CELL_MM;
 
@@ -25,6 +26,8 @@ pub struct Dry {
     /// How many cells at true size one of its cells stands for ([`ludwig_paint::stick::Stick::worth`]).
     pub worth: f32,
     pub ways: Vec<Vec<Node>>,
+    /// Where tape lay as it was drawn: none of it there.
+    pub spares: Vec<Vec<Point2>>,
     /// Shown only where the sheet's paper is.
     pub cut: bool,
     /// The layer it lies on, as a number: marks on one layer mix, and a rubber reaches those of its own.
@@ -87,7 +90,7 @@ pub(crate) fn marks(all: &[Kept], pen: Pen) -> Option<Vec<Part>> {
         };
         let ways = pieces.map(way).filter(|w| !w.is_empty()).collect();
         Part {
-            geom: Geom::Dry(Dry { kind, cell, width, worth, ways, cut: false, on: 0 }),
+            geom: Geom::Dry(Dry { kind, cell, width, worth, ways, spares: Vec::new(), cut: false, on: 0 }),
             colour: layer.ink(drawn::colour(pen)),
         }
     };
@@ -118,7 +121,13 @@ impl Dry {
 
     /// The same mark in cells of another side.
     pub(crate) fn in_cells(&self, cell: f64) -> Dry {
-        Dry { cell, worth: self.worth * (cell / self.cell) as f32, ways: self.ways.clone(), ..*self }
+        Dry {
+            cell,
+            worth: self.worth * (cell / self.cell) as f32,
+            ways: self.ways.clone(),
+            spares: self.spares.clone(),
+            ..*self
+        }
     }
 
     /// Where it touches, in cells from the sheet's zero, and how hard. The same numbers go to the page and to a print, so the two
@@ -126,6 +135,12 @@ impl Dry {
     pub fn touches(&self) -> impl Iterator<Item = impl ExactSizeIterator<Item = [f32; 3]> + '_> + '_ {
         let cells = |v: f64| (v / self.cell) as f32;
         self.ways.iter().map(move |way| way.iter().map(move |n| [cells(n.at.x), cells(n.at.y), n.press as f32]))
+    }
+
+    /// Where nothing of it came to the paper, in cells.
+    pub fn kept_off(&self) -> impl Iterator<Item = impl ExactSizeIterator<Item = [f32; 2]> + '_> + '_ {
+        let cells = |v: f64| (v / self.cell) as f32;
+        self.spares.iter().map(move |ring| ring.iter().map(move |p| [cells(p.x), cells(p.y)]))
     }
 
     /// The stick's width in cells.
@@ -137,7 +152,8 @@ impl Dry {
     pub fn mark(&self, colour: Rgba) -> Mark {
         let [red, green, blue, _] = colour.0.to_be_bytes();
         let stick = ludwig_paint::ask::stick(self.kind, self.cells_wide(), self.worth, [red, green, blue]);
-        Mark { stick, ways: self.touches().map(|way| way.map(ludwig_paint::ask::touch).collect()).collect() }
+        let ways = self.touches().map(|way| way.map(ludwig_paint::ask::touch).collect()).collect();
+        Mark { stick, ways, spares: self.kept_off().map(|ring| Spare::new(ring.collect())).collect() }
     }
 
     /// The outlines of its ways: for what shows a mark without its paint.
@@ -153,6 +169,7 @@ impl Dry {
 
     pub(crate) fn moved(&self, d: Vec2) -> Dry {
         let way = |way: &Vec<Node>| way.iter().map(|n| Node { at: n.at + d, ..*n }).collect();
-        Dry { ways: self.ways.iter().map(way).collect(), ..*self }
+        let spares = self.spares.iter().map(|ring| ring.iter().map(|&p| p + d).collect()).collect();
+        Dry { ways: self.ways.iter().map(way).collect(), spares, ..*self }
     }
 }

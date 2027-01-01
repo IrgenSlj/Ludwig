@@ -142,6 +142,7 @@ impl<'a> Writer<'a> {
         self.u32(u32::from(dry.cut));
         self.u32(dry.on);
         let words = 5 + dry.ways.iter().map(|way| 1 + 3 * way.len()).sum::<usize>();
+        let words = words + 1 + dry.spares.iter().map(|ring| 1 + 2 * ring.len()).sum::<usize>();
         self.len(4 * words);
         self.u32(dry.kind as u32);
         self.u32(dry.cells_wide().to_bits());
@@ -151,6 +152,11 @@ impl<'a> Writer<'a> {
         for way in dry.touches() {
             self.len(way.len());
             way.flatten().for_each(|v| self.u32(v.to_bits()));
+        }
+        self.len(dry.spares.len());
+        for ring in dry.kept_off() {
+            self.len(ring.len());
+            ring.flatten().for_each(|v| self.u32(v.to_bits()));
         }
     }
 

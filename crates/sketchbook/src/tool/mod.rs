@@ -25,6 +25,7 @@ pub(crate) mod select;
 mod space;
 mod sweeper;
 pub mod talk;
+mod taper;
 mod things;
 pub(crate) mod writer;
 
@@ -46,6 +47,7 @@ pub use region::{Region, sliver};
 pub use select::Select;
 pub use space::{Edge, InSpace};
 pub use sweeper::{Sweep, Sweeper};
+pub use taper::Taper;
 pub use things::{Away, Spot, Things, by_sheet};
 pub(crate) use things::{and, free};
 pub use writer::{Writer, Writes};
@@ -76,6 +78,7 @@ use ludwig_book::places::PlaceId;
 use ludwig_book::prints::{Print, PrintId};
 use ludwig_book::recipe::RecipeId;
 use ludwig_book::section::Built;
+use ludwig_book::tape::Tapes;
 use ludwig_book::view::CSS_PX_PER_MM;
 use ludwig_material::catalogue::Material;
 use std::borrow::Cow;
@@ -275,7 +278,7 @@ impl Default for Style {
 }
 
 impl Style {
-    /// The size that control sets: the circle eraser's, or the pen's.
+    /// The size that control sets: the circle eraser's and a tape's, or the pen's.
     pub(crate) fn size(&mut self, control: catalogue::Control) -> &mut Size {
         if control == catalogue::Control::Radius { &mut self.radius } else { &mut self.pen.size }
     }
@@ -818,7 +821,7 @@ pub trait Tool {
     }
 }
 
-/// The live items of the active sheet in reach of `p`, but for strokes of a rubber, which nobody sees: those right under it topmost first, then the others, nearest first.
+/// The live items of the active sheet in reach of `p`, but for strokes of a rubber and tapes taken off, which nobody sees: those right under it topmost first, then the others, nearest first.
 pub fn under(cx: &mut Cx, p: Point2) -> Vec<ItemId> {
     within(cx, p, cx.reach())
 }
@@ -829,7 +832,12 @@ pub(crate) fn within(cx: &mut Cx, p: Point2, reach: f64) -> Vec<ItemId> {
     let Some(sheet) = cx.book.sheet(cx.sheet) else { return Vec::new() };
     let probe = ludwig_book::hit::Bounds { min: p, max: p };
     let mut met = Vec::new();
-    for item in sheet.live().rev().filter(|i| !i.rubs && !cx.book.passes(i)) {
+    let all: Vec<_> = sheet.live().collect();
+    let tapes = Tapes::among(all.iter().copied());
+    for (nth, item) in all.into_iter().enumerate().rev().filter(|(_, i)| !i.rubs && !cx.book.passes(i)) {
+        if tapes.gone(nth, item) {
+            continue;
+        }
         let d = cx.cache.get(cx.book, cx.sheet, item);
         if !d.bounds.is_some_and(|b| b.grow(reach).contains(&probe)) || !d.shape.touches(p, reach) {
             continue;
