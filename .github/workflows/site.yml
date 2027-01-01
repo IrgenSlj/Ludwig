@@ -15,13 +15,13 @@ env:
   CARGO_PROFILE_DEV_OPT_LEVEL: "0" # the pad's check builds the program beside its first parts
 
 jobs:
-  # The budgets, timings and behaviour checks stop the publish (docs/decisions/size.md). Three machines share them: on one they were
-  # 265 of the site's 343 s (docs/decisions/checks.md).
+  # The budgets, timings and behaviour checks stop the publish (docs/decisions/size.md). Four machines share them, one for each of the four
+  # longest of 3D: on one machine they were 265 of the site's 343 s (docs/decisions/checks.md).
   check:
     strategy:
       fail-fast: false
       matrix:
-        share: [1, 2, 3]
+        share: [1, 2, 3, 4]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -33,7 +33,7 @@ jobs:
       - run: tools/pad.sh
       - run: node tools/pad-check.mjs
         env:
-          SHARE: ${{ matrix.share }}/3
+          SHARE: ${{ matrix.share }}/4
 
   build:
     runs-on: ubuntu-latest

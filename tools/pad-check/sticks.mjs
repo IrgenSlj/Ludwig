@@ -204,8 +204,13 @@ try {
   await drawn(tab);
   await until(tab, done, Boolean, 'sticks: pastel after ink');
   await on(tab, keep);
-  const under = [[590, 312, 20, 8], [590, 476, 20, 8]]; // in the middle of the two strokes of chalk, which sag to 312 and 320, and of the pastel
-  const was = [await on(tab, seen, under[0]), await on(tab, seen, under[1])];
+  const sum = ({ mean }) => mean[0] + mean[1] + mean[2];
+  // Where the chalk lies thickest, as how far its strokes sag depends on how quick the hand is, and in the middle of the pastel.
+  const chalk = [];
+  for (let y = 298; y <= 322; y += 4) chalk.push({ box: [590, y, 20, 8], seen: await on(tab, seen, [590, y, 20, 8]) });
+  const thick = chalk.reduce((a, b) => (sum(b.seen) < sum(a.seen) ? b : a));
+  const under = [thick.box, [590, 476, 20, 8]];
+  const was = [thick.seen, await on(tab, seen, under[1])];
   await on(tab, send, { do: 'pick', tool: 'circle_eraser' });
   for (let i = 0; i < 2; i++) await tab.drag([600, 290], [600, 390], [600, 490]);
   await tab.click(900, 700); // away from the paint, as its block shows where the hand is
@@ -213,9 +218,9 @@ try {
   await until(tab, done, Boolean, 'sticks: rubbed');
   await shot(tab, 'rubbed');
   const rubbed = [await on(tab, seen, under[0]), await on(tab, seen, under[1])];
-  const sum = ({ mean }) => mean[0] + mean[1] + mean[2];
   const bare = sum(await on(tab, seen, [590, 400, 20, 8])); // between pastel and charcoal
   const dark = (r) => bare - sum(r);
+  if (process.env.SHOT) console.log(thick.box, was.map(dark), rubbed.map(dark));
   check(rubbed.every((r, i) => dark(r) > 2 && dark(r) * 2.5 < dark(was[i])), `sticks: the eraser rubs the paint away but for a trace, before and after the ink: ${JSON.stringify([bare, was, rubbed])}`);
   check((await on(tab, runs)).map((r) => r.parts).join() === '8,3', `sticks: each run has the rubber's two strokes: ${JSON.stringify(await on(tab, runs))}`);
   const again = await on(tab, printed);
