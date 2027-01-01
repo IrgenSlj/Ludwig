@@ -41,6 +41,8 @@ impl Tile {
 #[derive(Clone, Default)]
 pub struct Surface {
     tiles: BTreeMap<(i32, i32), Tile>,
+    /// Each tile that a stick came to since [`Surface::touched`], as it was before; none where it was made then.
+    was: BTreeMap<(i32, i32), Option<Tile>>,
 }
 
 /// The tiles that a box of cells touches, its corners included.
@@ -52,7 +54,26 @@ pub(crate) fn over(x: [i32; 2], y: [i32; 2]) -> impl Iterator<Item = (i32, i32)>
 
 impl Surface {
     pub(crate) fn tile(&mut self, at: (i32, i32), tooth: Tooth) -> &mut Tile {
-        self.tiles.entry(at).or_insert_with(|| Tile::new(at, tooth))
+        let Self { tiles, was } = self;
+        was.entry(at).or_insert_with(|| tiles.get(&at).cloned());
+        tiles.entry(at).or_insert_with(|| Tile::new(at, tooth))
+    }
+
+    /// The tiles that were touched since this was asked last, as they were then.
+    pub(crate) fn touched(&mut self) -> BTreeMap<(i32, i32), Option<Tile>> {
+        std::mem::take(&mut self.was)
+    }
+
+    /// Puts a tile back as it was, or takes it away.
+    pub(crate) fn put(&mut self, at: (i32, i32), tile: Option<Tile>) {
+        match tile {
+            Some(tile) => self.tiles.insert(at, tile),
+            None => self.tiles.remove(&at),
+        };
+    }
+
+    pub fn has(&self, at: (i32, i32)) -> bool {
+        self.tiles.contains_key(&at)
     }
 
     /// The places of its tiles; the tile (0, 0) has its lowest left cell at the sheet's own zero.
