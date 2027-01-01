@@ -7,6 +7,7 @@ mod look;
 mod pad;
 mod page;
 mod person;
+mod recipes;
 mod refusals;
 mod rules;
 mod run;

@@ -14,6 +14,7 @@ use crate::model::{Anchor, Body, Book, Fill, Hatch, Item, Meta, Part, Place, Pla
 use crate::placed;
 use crate::prints::Print;
 use crate::reach::as_many;
+use crate::recipe::{Input, Recipe, RecipeDef};
 use crate::sift::{self, Kept, Thing};
 use crate::solids;
 use ludwig_math::interval::Box2;
@@ -135,6 +136,38 @@ impl ToJson for GridsShown<'_> {
             }
         }
         self.0.live_grids().map(|g| Named(&g.def)).collect::<Vec<_>>().write(out);
+    }
+}
+
+/// The project's recipes, each with what it is run with: its name, what it makes, and its values with their ranges.
+pub struct RecipesShown<'a>(pub Vec<&'a Recipe>);
+
+impl ToJson for RecipesShown<'_> {
+    fn write(&self, out: &mut Out) {
+        struct Run<'a>(&'a RecipeDef);
+        impl ToJson for Run<'_> {
+            fn write(&self, out: &mut Out) {
+                let RecipeDef { name, text, varies, .. } = self.0;
+                let values: Vec<_> = varies.iter().map(Range).collect();
+                out.obj().field("name", name).field_if(!text.is_empty(), "text", text).field_if(
+                    !values.is_empty(),
+                    "values",
+                    &values,
+                );
+            }
+        }
+        struct Range<'a>(&'a Input);
+        impl ToJson for Range<'_> {
+            fn write(&self, out: &mut Out) {
+                let Input { name, drawn, least, most, .. } = self.0;
+                out.obj().field("name", name).field("drawn", drawn).field_if(least.is_some(), "least", least).field_if(
+                    most.is_some(),
+                    "most",
+                    most,
+                );
+            }
+        }
+        self.0.iter().map(|r| Run(&r.def)).collect::<Vec<_>>().write(out);
     }
 }
 
@@ -387,6 +420,8 @@ pub struct Changes {
     pub grid: Vec<String>,
     /// The print looks new or changed, by name.
     pub prints: Vec<String>,
+    /// The recipes new or changed, by name.
+    pub recipes: Vec<String>,
 }
 
 impl Changes {
@@ -432,6 +467,8 @@ impl Changes {
         }
         let kept = |p: &&Print| !before.prints.iter().any(|b| b.meta.id == p.meta.id && b.meta.same(&p.meta));
         out.prints = after.prints.iter().filter(kept).map(|p| p.def.name.clone()).collect();
+        let kept = |r: &&Recipe| !before.recipe(&r.id()).is_some_and(|b| b.meta.same(&r.meta));
+        out.recipes = after.live_recipes().filter(kept).map(|r| r.def.name.clone()).collect();
         out
     }
 
@@ -454,6 +491,7 @@ impl ToJson for Changes {
             ("views", &self.views),
             ("levels", &self.levels),
             ("grid", &self.grid),
+            ("recipes", &self.recipes),
         ];
         for (name, ids) in lists {
             o.field_if(!ids.is_empty(), name, &&ids[..ids.len().min(NAMED)]);

@@ -5,7 +5,7 @@ use crate::rules::Rules;
 use crate::since::Told;
 use ludwig_book::about::Said;
 use ludwig_book::facts::Question;
-use ludwig_book::inspect::{self, Laid, MeasureError};
+use ludwig_book::inspect::{self, Laid, MeasureError, RecipesShown};
 use ludwig_book::json::{self, ToJson};
 use ludwig_book::matter::MatterId;
 use ludwig_book::model::{Book, PartId, Sheet, SheetKind};
@@ -151,6 +151,7 @@ pub(crate) fn inspected(pad: &Pad, query: Query<'_>, scope: &Scope, told: &mut T
     };
     let elsewhere = if matches!(query, Query::Items { .. }) { solids::elsewhere(book, sheet) } else { 0 };
     let views = if matches!(query, Query::Sheets { offset: 0 }) { kept_views(book) } else { Vec::new() };
+    let recipes = if matches!(query, Query::Sheets { offset: 0 }) { book.live_recipes().collect() } else { Vec::new() };
     let mut record = match query {
         Query::Sheets { offset } => decode_record(&inspect::sheets(book, offset))?,
         Query::Items { offset } => decode_record(&active.items(book, offset))?,
@@ -192,6 +193,10 @@ pub(crate) fn inspected(pad: &Pad, query: Query<'_>, scope: &Scope, told: &mut T
             record
         }
         Query::Layers { offset } => decode_record(&inspect::layers(book, offset))?,
+        // A recipe is asked for by its name, as it is run.
+        Query::Item { id } if inspect::item(book, &sheet.0, id).is_err() && book.recipe_named(id, None).is_some() => {
+            json!({"recipe": book.recipe_named(id, None).map(|r| decode_record(&r.def)).transpose()?})
+        }
         Query::Item { id } => {
             let detail = inspect::item(book, &sheet.0, id).map_err(|_| refuse("no_item", not_here(book, id)))?;
             let measurement = match detail.item.measure() {
@@ -212,6 +217,13 @@ pub(crate) fn inspected(pad: &Pad, query: Query<'_>, scope: &Scope, told: &mut T
     }
     if !views.is_empty() {
         record["views"] = views.into();
+    }
+    if let Some(left) = recipes.len().checked_sub(1) {
+        const MOST: usize = 30;
+        record["recipes"] = decode_record(&RecipesShown(recipes.into_iter().take(MOST).collect()))?;
+        if left >= MOST {
+            record["recipes_left_out"] = json!(left + 1 - MOST);
+        }
     }
     if elsewhere > 0 {
         record["solids_elsewhere"] = json!(elsewhere);
