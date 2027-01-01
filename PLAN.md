@@ -56,7 +56,7 @@ Each line is one to five rounds.
 | 4 | 3.16, and the rest of 3.3 once the owner has chosen | One number, such as the width of a column, and all that hangs on it follows | 6 |
 | 5 | 2.49, 2.51, 2.42, 2.41, 2.33 | See what one works on: names of the grid that stand clear, points on what is picked, hidden lines, hatches and texts in 3D | 6 |
 | 6 | 4.12, 4.13, 4.17, 4.14, 4.22, 4.20, 4.15, 4.23, 4.25, 4.24, 4.21 | One list of looks for every view, each chosen from two pictures (V452); then materials that are deep, made from words or a photo, aged by the weather and laid to measure; and your own pictures on them (V495, V498) | 25 |
-| 7 | 4.16, 4.18 | A plot, a slope, water; then the site at 1:1000 | 5 |
+| 7 | 4.16, 5.10, 4.18 | A plot, a slope, water; people, trees and signs as stamps (V513); then the site at 1:1000, which uses them | 10 |
 | 8 | 8.2, 8.4 | Two options of one house side by side, and what differs in numbers | 5 |
 | 9 | 2.20, 2.10, 2.9 with 3.7, 2.12 | A layer hidden in one drawing, groups of layers, the window of settings, dark | 8 |
 | 10 | 2.8, 4.10, 4.19 | What the agent does is seen, and shown to others | 5 |
@@ -71,6 +71,7 @@ Each line is one to five rounds.
 | | Steps, in this order | Why | Hours |
 |---|---|---|---|
 | 1 | 7.6, 7.4 | **All that is left of Sketch** (V496): papers that measure true in a print; how long a page of washes takes to open on the tablet | 5 |
+| 2 | 7.7 | A project of sketches that comes with Ludwig and shows what Sketch can do (V513); once 7.6 and 7.4 are done | 6 |
 | 3 | 2.47 | It makes every later round quicker. While it is open, the first lane puts new checks in files of their own | 4 |
 | 4 | 6.18, 6.12, 6.17 | Many springs or ramps drawn without a wait; a hull that is refused; beams that cross | 6 |
 | 5 | 6.11, 6.7, 6.9, 6.8 | The hard part of the kernel (V373); 6.11 is half built | 12 |
@@ -86,6 +87,8 @@ What the plan leaves open. No step waits: what stands in the second column is bu
 | When is your house of 4 x 4 finished, to come with Ludwig? | The old steel house stays until you say so | 5.7 |
 | May this computer show a drawing to your phone, over your own network? | Off until you switch it on | 4.10 |
 | How do the papers, and each new medium, look? | Two pictures of each, and a card to try it by hand | 7.6 |
+| Which stamps come first, and in which hand are they drawn? | Two pictures of one person, one tree and one car: as an outline and in solid black | 5.10 |
+| What do the sketches that come with Ludwig show? | The 4 x 4 house, a street, a tree, a still life and a figure; three sheets to choose from first | 7.7 |
 | Which of the later steps come after these? | None is begun | Later |
 
 ## 2. Hand aids and windows
@@ -154,6 +157,7 @@ Code: `book` (page, pdf, dxf, format), `drafting`, `material`. Check: `book`, `d
 | 5.3 | Pictures and PDF pages from files, under a sketch or a drawing, scaled by two points and their true distance (O1) | A site plan dropped in, scaled and traced |
 | 5.4 | Marks: the scale bar on a page, north, revision cloud, arrows bound to what they point at (S7, V285) | Each follows its thing and leaves in SVG, PDF and DXF |
 | 5.5 | Shade in elevations, a scene on a page, joints and courses in true size (V291) | An eave of 1 m throws 10 mm at 1:100; lines stay lines |
+| 5.10 | **Stamps** (V513): people, trees, plants, cars, furniture and signs, drawn by us as lines and faces, in true size, for every flat drawing and for Sketch. A stamp is a block (one drawing, placed many times), so what blocks do it does: turn, mirror, scale, DXF. (a) The command Stamp: pick one from small pictures, click to place, and it stands on the level or line under it; a run of trees differs a little in size and turn, and comes out the same each time. (b) Each has the views it needs, from above, from the front and from the side, and a simple and a fine drawing, chosen by the scale of the view. (c) It follows the look of the view: outline, white, solid black, or the pen in hand. Signs such as north keep their size on paper. (d) One's own: what is picked becomes a stamp, kept in the project. About thirty to begin with | One street at 1:200 and one room at 1:50, by hand and by call, in each flat look: nobody floats, nobody has another size than they should; the page's first load is no slower |
 | 5.7 | The houses that come with Ludwig: the owner's own designs. First their house of 4 x 4 (V478): a new file with it alone, its steps, its pictures, its tests and page checks in the old one's place, and nothing of the old one left in the repository. It moves tests of both lanes, so both stand still for it. A concrete one later (V175, V193, V373) | It opens from the list, and a build can leave it out; no old name, size list or picture is found by a search |
 
 ## 6. The engine
@@ -181,6 +185,7 @@ Code: `paint`, `sketchbook` (media), `apps/pad/paint.js`. Exact tools stay in `d
 |---|---|---|
 | 7.4 | How long a page of washes takes to open on the tablet; the washes themselves are in (A11, A12) | A number from the tablet, and a page of them opens as it was left |
 | 7.6 | The look of each paper, chosen from two pictures; then a test that a sheet measures true in a print. The papers, their grain and a sketch on any of them are in (S6) | The owner has chosen; a sheet measures true in a print |
+| 7.7 | **A project of sketches that comes with Ludwig** (V513), to show what Sketch can do. Its drawings and its model are there only to be traced: under each sheet lies a view of them. Some ten sheets, each another hand: pencil, ink, marker, chalk and charcoal, ink wash and coffee, watercolour, spray with stencils, oil and knife, a collage, and a free illustration with no building in it. All strokes are Ludwig's own tools, no picture from outside. First three sheets as pictures for the owner, then the rest | The owner has chosen the sheets; each opens as it was left and prints as it shows; the tracing view can be switched off; the file stays under a size set before it is drawn |
 
 ## 8. The project and its file
 
