@@ -35,7 +35,7 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 4. Then `lab/NEXT.md` says where it stands.
 
 - **Two lanes** (V487). The first changes what the hand meets: `drafting`, `sketchbook`, `book`, `apps/pad`. The second works beside it, in a tree and a
-  session of its own, on what needs no eyes: shading, checks, faults, the kernel. Neither touches a file of the other's open round; what each
+  session of its own: the tools of Sketch (V496), shading, checks, the kernel. Neither touches a file of the other's open round; what each
   builds is a round of its own; a step that changes the saved file is alone in its round, in one lane only.
 - A comment is mended at once when that takes minutes or a test stands still. Else it gets its row here, in the group whose code it touches. What the owner
   says twice goes next. A basic command that fails by hand or by typing comes before any new one (V398).
@@ -43,7 +43,7 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 - New fields in a file are optional: an older file is written back unchanged.
 - A step's number is its name. It stays when the order changes and is not given twice. In brackets: its name in older notes, or the owner's comment (V).
 
-## The order (sharpened 2027-01-01, V487 to V495)
+## The order (sharpened 2027-01-01, V487 to V496)
 
 Hours are an estimate, from what steps have cost since 26 December: about half an hour for a small one, two to three for a large one.
 
@@ -53,7 +53,7 @@ Each line is one to five rounds.
 
 | | Steps, in this order | What one can do after it | Hours |
 |---|---|---|---|
-| 1 | 3.9, 3.14, 3.12, 3.18, 3.19 | Write to the agent in Ludwig's own window; it leaves your views alone and needs fewer calls | 5 |
+| 1 | 3.9, 2.46, 3.14, 3.12, 3.18, 3.19 | Write to the agent in Ludwig's own window; it leaves your views alone and needs fewer calls | 6 |
 | 2 | 3.15, 5.9, 2.25 | Change the size, number and place of what stands, without a new start; turn and mirror lines and solids of all views at once | 5 |
 | 3 | 2.48, 2.36, 2.35, 2.52, 2.53, 2.50 | One model in nine fixed views, live. The nine come after the lines, because a new project then opens on Top, where most tests begin | 8 |
 | 4 | 3.3, 3.20, 3.16 | One number, such as the width of a column, and all that hangs on it follows | 9 |
@@ -61,12 +61,11 @@ Each line is one to five rounds.
 | 6 | 4.12, 4.13, 4.17, 4.14, 4.15, 4.20, 4.21 | One list of looks for every view, each chosen from two pictures (V452); then materials that are deep, and your own pictures on them (V495) | 17 |
 | 7 | 4.16, 4.18 | A plot, a slope, water; then the site at 1:1000 | 5 |
 | 8 | 8.2, 8.4 | Two options of one house side by side, and what differs in numbers | 5 |
-| 9 | 7.1, 7.4 | Chalk, pastel and charcoal; ink wash and watercolour (V446) | 9 |
-| 10 | 2.20, 2.10, 2.9 with 3.7, 2.12 | A layer hidden in one drawing, groups of layers, the window of settings, dark | 8 |
-| 11 | 2.7, 2.19, 2.8, 4.10, 4.19 | A sketch holds what belongs to it; what the agent does is seen, and shown to others | 7 |
-| 12 | 5.1, 5.2, 5.3, 5.4, 5.5 | Pages: views with their own look, sets to plot, pictures to trace, marks, shade | 12 |
-| 13 | 3.1, 3.5, 3.6, 3.13, 3.17 | Agents, once the commands are settled: small models, a diagnosis of a project | 10 |
-| 14 | 6.14, 6.15, 6.16 | Draw on a face, round one picked edge, open a part of another program; when the second lane has them ready | 5 |
+| 9 | 2.20, 2.10, 2.9 with 3.7, 2.12 | A layer hidden in one drawing, groups of layers, the window of settings, dark | 8 |
+| 10 | 2.8, 4.10, 4.19 | What the agent does is seen, and shown to others | 5 |
+| 11 | 5.1, 5.2, 5.3, 5.4, 5.5 | Pages: views with their own look, sets to plot, pictures to trace, marks, shade | 12 |
+| 12 | 3.1, 3.5, 3.6, 3.13, 3.17 | Agents, once the commands are settled: small models, a diagnosis of a project | 10 |
+| 13 | 6.14, 6.15, 6.16 | Draw on a face, round one picked edge, open a part of another program; when the second lane has them ready | 5 |
 
 5.7, the owner's house in Ludwig, comes in between, on the day they say that the design is finished (V478).
 
@@ -74,9 +73,9 @@ Each line is one to five rounds.
 
 | | Steps, in this order | Why | Hours |
 |---|---|---|---|
-| 1 | 2.30 | Built, its check is left; the looks (4.12 to 4.15) stand on it | 1 |
-| 2 | 6.13, 2.46 | Faults: a call that hangs, and a typed line that goes on after a refusal (V398) | 2 |
-| 3 | 2.54 | The sliders of the shadows. A round alone, after 3.14, as both change the views | 2 |
+| 1 | 2.30, 6.13 | The shade is built, its check is left; then the call that hangs | 2 |
+| 2 | 2.7, 2.19, 7.6, 7.1, 7.4, 7.2, 7.5, 7.3 | **All that is left of Sketch** (V496): a sketch that holds what belongs to it, its opacity; papers and tape first, as every medium lies on them; then chalk, pastel and charcoal, ink and watercolour, spray, oil, tufted brushes | 28 |
+| 3 | 2.54 | The sliders of the shadows: a round alone, between two of the sketch, after 3.14, as both change the views | 2 |
 | 4 | 2.47 | It makes every later round quicker. While it is open, the first lane puts new checks in files of their own | 4 |
 | 5 | 6.12, 6.17 | A hull that is refused; beams that cross | 3 |
 | 6 | 6.11, 6.7, 6.9, 6.8 | The hard part of the kernel (V373); 6.11 is half built | 12 |
@@ -91,7 +90,7 @@ What the plan leaves open. No step waits: what stands in the second column is bu
 | How do Paper, White, Technical, Concept and Rendered look? | Two pictures of each, when its step comes | 4.13 to 4.15 |
 | When is your house of 4 x 4 finished, to come with Ludwig? | The old steel house stays until you say so | 5.7 |
 | May this computer show a drawing to your phone, over your own network? | Off until you switch it on | 4.10 |
-| Do the art tools (chalk, ink, watercolour) come sooner? You chose them on 31 December as the next subject (V446); since then the site and the options went before them | After the options of a house | 7.1, 7.4 |
+| How do the papers, and each new medium, look? | Two pictures of each, and a card to try it by hand | 7.1 to 7.6 |
 | Which of the later steps come after these? | None is begun | Later |
 
 ## 2. Hand aids and windows
@@ -202,11 +201,11 @@ Code: `paint`, `sketchbook` (media), `apps/pad/paint.js`. Exact tools stay in `d
 | Step | Work | Done when |
 |---|---|---|
 | 7.1 | Chalk, pastel, charcoal: as strokes in the book, on the page, on a print. The surface and the sticks are the crate `paint` (A8) | A stroke of each, by hand and from the file, is the same bits twice; on the page and in a print; a stroke keeps the frame within 8 ms |
-| 7.2 | Spray can and stencils: distance, tilt, speed, drips (A9) | Said when it is begun |
-| 7.3 | Brushes with a tuft of bristles; first a check that no patent covers it (A10) | Said when it is begun |
+| 7.2 | Spray can and stencils: distance, tilt, speed, drips (A9) | A spray with distance, tilt and speed is the same bits twice; a stencil leaves a clean edge; on the page and in a print |
+| 7.3 | Brushes with a tuft of bristles; first a check that no patent covers it (A10) | A note says that no patent covers it, or what was left out for it; a stroke of a tuft is the same bits twice |
 | 7.4 | Ink wash and coffee, then watercolour with its palette: water in paper, pigments that mix (A11, A12) | The same, and a wash dries to the same picture twice; a page of them opens as it was left |
-| 7.5 | Oil, acrylic, palette knife: thickness with light on it (A13) | Said when it is begun |
-| 7.6 | Papers at true size with their edges, paper tape, grain that takes the medium (S6) | Said when it is begun |
+| 7.5 | Oil, acrylic, palette knife: thickness with light on it (A13) | The light on it turns with the sun of the page; the same bits twice |
+| 7.6 | Papers at true size with their edges, paper tape, grain that takes the medium (S6) | A sheet measures true in a print; each dry medium shows the grain of its paper; tape lifts and leaves a clean edge |
 
 ## 8. The project and its file
 
@@ -229,7 +228,7 @@ A round leaves five numbers no higher than it found them: files over 1,000 lines
 
 ## Later (V350)
 
-Steps that nobody builds until the owner says so. They keep their numbers and their "done when"; of group 7 it is 7.2, 7.3, 7.5 and 7.6.
+Steps that nobody builds until the owner says so. They keep their numbers and their "done when".
 
 | Step | Work | Done when |
 |---|---|---|
