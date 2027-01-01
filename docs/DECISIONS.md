@@ -57,6 +57,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - A block is a figure, and a copy is a view of it (R3, 2026-12-22)
 - A family is a block with named values, and its rules move its own edges (R5, 2026-12-22)
 - A recipe is steps with named numbers, run where nothing else is (3.3, V463, 2027-01-01)
+- What is drawn is kept as a recipe by writing it as rows (3.3, V463, V489, 2027-01-01)
 - A group is a name its items share (R4, 2026-12-22)
 - A part may be made with others (K2c, V135, 2026-12-23)
 - A part is split by a line of its figure (K2f, V135, 2026-12-23)

@@ -2,7 +2,7 @@
 
 use crate::recipe::{lines, propose, rig, send, solids};
 use crate::rig::Rig;
-use ludwig_book::json::Value;
+use ludwig_book::json::{self, Value};
 
 fn done(r: &mut Rig, calls: &[&str]) {
     for call in calls {
@@ -211,6 +211,46 @@ fn solids_of_other_drawings_are_written_on_those() {
     let front = ["rectangle", "move"]; // Front stands before all that is there, and what is drawn on it lies behind that.
     let lines = [&["polyline", "circle", "rectangle"][..], &front, &["work_plane", "circle"]].concat();
     assert_eq!(rows, [&lines[..], &["extrude"; 4]].concat());
+}
+
+/// A value is shown, not written: the thing is made as it would be, and what changed goes along.
+#[test]
+fn a_value_is_shown_by_changing_the_thing() {
+    let mut r = bare();
+    done(
+        &mut r,
+        &[
+            r#"{"id":"rectangle","args":{"corners":[[0,0],[3000,200]]},"then":[{"id":"rectangle","args":{"corners":[[1400,0],[1600,200]]}},{"id":"extrude","args":{"outline":"step:0","holes":[],"depth":300,"name":"Beam"}},{"id":"extrude","args":{"outline":"step:1","depth":2500,"name":"Post"}}]}"#,
+            r#"{"id":"keep_recipe","args":{"name":"Frame","parts":["Beam","Post"]}}"#,
+        ],
+    );
+    let show = |shown: &str| {
+        format!(
+            r#"{{"id":"keep_recipe","args":{{"name":"Frame","parts":["Beam","Post"],"varies":[{{"name":"span",{shown}}}]}}}}"#
+        )
+    };
+    assert!(send(&mut r, &show(r#""drawn":3000,"shown":4000"#)).unwrap_err().contains("is another size"));
+    assert!(send(&mut r, &show(r#""shown":4000"#)).unwrap_err().contains("is `drawn` at"));
+
+    let ids = drawn(&r);
+    let moved = [
+        format!(r#"{{"id":"rectangle","args":{{"item":"{}","wide":4000}}}}"#, ids[0]),
+        // It grows both ways: back to where it began, and the post stays in the middle.
+        format!(r#"{{"id":"move","args":{{"items":[{}],"base":[0,0],"target":[500,0]}}}}"#, listed(&ids)),
+    ];
+    done(&mut r, &[&moved[0], &moved[1]]);
+    let was = solids(&r);
+    done(&mut r, &[&show(r#""drawn":3000,"shown":4000,"most":9000"#)]);
+    let def = &r.pad.book().live_recipes().last().unwrap().def;
+    let goes: Vec<_> = def.varies[0].goes.iter().map(|g| (g.step, &*g.at, g.by)).collect();
+    assert_eq!(goes, [(0, "corners.1.0", 1.0), (1, "corners.0.0", 0.5), (1, "corners.1.0", 0.5)]);
+    let first = json::to_string(&def.steps[0]);
+    assert!(first.contains("[[0.0,0.0],[3000.0,200.0]]"), "it stays as it was drawn: {first}");
+
+    done(&mut r, &[r#"{"id":"recipe","args":{"name":"Frame","at":[0,5000],"values":[{"name":"span","to":6000}]}}"#]);
+    assert_eq!(solids(&r).len(), was.len() + 2);
+    let wide = lines(&r).iter().map(|(_, c)| c.iter().fold(0.0, |most, p| f64::max(most, p[0]))).collect::<Vec<_>>();
+    assert_eq!(wide, [4000.0, 2100.0, 6000.0, 3100.0]);
 }
 
 /// In a view that every project has one picks what lies on another drawing: the rows draw on that one.

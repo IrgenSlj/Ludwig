@@ -58,6 +58,18 @@ The index is [DECISIONS.md](../DECISIONS.md).
   changes); names for the numbers inside the steps (the steps would no longer be a call that runs).
 - **Not yet:** the hand keeps and runs one from a window (3.3, next part); what a run made does not follow when the recipe changes (3.16).
 
+## What is drawn is kept as a recipe by writing it as rows (3.3, V463, V489, 2027-01-01)
+
+- **Decision.** Lines and solids that are picked are written as the rows that make them: lines, heights, solids, what is done to them, what is said of
+  them. So it works for all that is there, whoever drew it and in whatever order.
+- **Proof, not trust.** The rows are run apart, and each record that comes of them is held against the one it was written from. What differs is told by
+  name, so a field that a later step adds to a record is told too before anybody has written it here. What has no row at all is refused.
+- **A value is shown by example:** the thing is changed with any command, and the numbers that are others go along by their share. The recipe keeps
+  its steps as they were first drawn, and it is run at the value shown and held against the changed thing.
+- **Rejected:** each of some 120 tools telling its own call as the hand uses it (what was tried and undone would come along, and every new tool
+  would owe one); a list of numbers to tick (a width stands in several corners, and nobody knows a corner by its number).
+- **Limits:** half of a split solid, a solid that is no extrusion, a smooth curve, a hatch, words and dimensions have no row here yet.
+
 ## A group is a name its items share (R4, 2026-12-22)
 
 - **Status:** built (the owner's V109; research in `lab/research/blocks-and-families`).

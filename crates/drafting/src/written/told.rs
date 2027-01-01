@@ -1,4 +1,4 @@
-//! What was written is held against what it was written from.
+//! What was written is held against what it was written from, and two writings of the same things against each other.
 
 use super::{Written, record, text, written_as};
 use crate::extrude::laid;
@@ -8,6 +8,7 @@ use ludwig_book::json::Value;
 use ludwig_book::layer;
 use ludwig_book::model::{Body, Book, ItemId, PartId, Path, Place, SheetId};
 use ludwig_book::placed;
+use ludwig_book::recipe::Goes;
 use ludwig_book::section;
 use ludwig_math::tol::RESOLUTION;
 use ludwig_plane::path::Path as Laid;
@@ -38,6 +39,67 @@ impl Written {
             said
         });
         Proof { on: self.base.clone(), holds }
+    }
+}
+
+/// The numbers of the steps that are others `now`, and how far each goes for every 1 of a value that changed `by` so much.
+pub(crate) fn gone_along(was: &[Value], now: &[Value], by: f64) -> Result<Vec<Goes>, String> {
+    let row = |step: &Value| step.get("row").and_then(Value::as_str).unwrap_or_default().to_owned();
+    if was.is_empty() {
+        return Err("keep the recipe first, as it is drawn; then change the things to show a value".into());
+    }
+    if !was.iter().map(row).eq(now.iter().map(row)) {
+        return Err(
+            "what was shown is made by other steps than the recipe's: change the same things, and only them".into()
+        );
+    }
+    let mut all = Vec::new();
+    for (n, (was, now)) in was.iter().zip(now).enumerate() {
+        let args = |step: &Value| step.get("args").cloned().unwrap_or(Value::Null);
+        numbers_apart(&args(was), &args(now), &mut String::new(), &mut |at, far| {
+            // A share is as a person means it: 0.5, not what is left of it after a subtraction.
+            let share = (far / by * 1e9).round() / 1e9;
+            all.push(Goes { step: n, at: at.to_owned(), by: share });
+        })
+        .map_err(|at| {
+            format!("`{at}` of step {n}, {}, is no longer the same: change only sizes and places", row(was))
+        })?;
+    }
+    if all.is_empty() {
+        return Err("nothing of the recipe is another size or in another place".into());
+    }
+    Ok(all)
+}
+
+/// Tells each number that is another one, by where it stands; refuses what is not a number, or there no more.
+fn numbers_apart(a: &Value, b: &Value, at: &mut String, tell: &mut impl FnMut(&str, f64)) -> Result<(), String> {
+    let long = at.len();
+    let mut under = |key: &str, a: &Value, b: &Value, at: &mut String| {
+        if !at.is_empty() {
+            at.push('.');
+        }
+        at.push_str(key);
+        numbers_apart(a, b, at, tell)?;
+        at.truncate(long);
+        Ok(())
+    };
+    match (a, b) {
+        (Value::Arr(one), Value::Arr(other)) if one.len() == other.len() => {
+            one.iter().zip(other).enumerate().try_for_each(|(i, (a, b))| under(&i.to_string(), a, b, at))
+        }
+        (Value::Obj(one), Value::Obj(other)) if one.iter().map(|f| &f.0).eq(other.iter().map(|f| &f.0)) => {
+            one.iter().zip(other).try_for_each(|((key, a), (_, b))| under(key, a, b, at))
+        }
+        _ => match (a.as_f64(), b.as_f64()) {
+            (Some(a), Some(b)) => {
+                if (b - a).abs() > RESOLUTION {
+                    tell(at, b - a);
+                }
+                Ok(())
+            }
+            _ if a == b => Ok(()),
+            _ => Err(at.clone()),
+        },
     }
 }
 

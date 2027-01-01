@@ -57,6 +57,9 @@ is refused by name. The tools, the list and one row stay under 20,000 bytes, whi
 - `make_block`, `place_block`, `take_apart`: to change every copy, `inspect` the block's own sheet and draw there. There `named_value` and `block_type` make a family of it.
 - `keep_recipe` keeps steps as `then` takes them, and `varies` says which numbers in them change: `{"name": "height", "least": 2000, "goes": [{"step": 1, "at": "depth"}]}`. It is tried as drawn and at
   both ends of each value before it is kept. `inspect` of the sheets lists the recipes with their values, `item` with a name gives one as the call that keeps it, and `recipe` runs it.
+  Without `steps` it writes what you name in `items` and `parts` as steps, with all that those are made of; its notes name what the steps leave out. To say what a width moves, keep it, change the
+  things to another width, and call it again with them and `varies: [{"name": "width", "drawn": 3000, "shown": 4000}]`: the numbers that changed go along.
+- A step's `sheet` may be a view that every project has, as `front`. In `shifts`, `{at, u, v}` stands a solid turned.
 - What a call deletes of its own making is no deletion: no person is asked.
 - `layer` with a `view` changes only what that view leaves out. A call that makes marks may name their `layer`, one that only makes a
   solid that solid's; a hidden, faded or locked one is refused. Among the `args` of `extrude`, `revolve`, `sweep`, `loft` and `roof` a `layer` is the solid's own, and is made when it is not there yet.
