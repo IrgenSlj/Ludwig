@@ -5,7 +5,7 @@
 
 use crate::Command;
 use crate::extrude::{
-    IN_3D, NO_FIGURE, NOT_CLOSED, closed, edit, figure, first_outline, hollows, on_figure, part, stood,
+    IN_3D, NO_FIGURE, NOT_CLOSED, closed, edit, figure, first_outline, hollows, lifted, on_figure, part, stood,
 };
 use crate::fields;
 use crate::refs::TOL;
@@ -95,10 +95,12 @@ struct Profile {
     /// Half of how wide or how high it is, the lesser of the two.
     half: f64,
     draws: Vec<Edit>,
+    /// How high over the figure the lines go that are new.
+    high: f64,
 }
 
 impl Profile {
-    /// Drawn where the first bar starts, so the plan shows its foot: a circle, with one in it for a tube, or a rectangle.
+    /// Drawn where the first bar starts, as high as that, so the plan shows its foot: a circle, with one in it for a tube, or a rectangle.
     fn made(cx: &mut Cx, frame: Frame, at: Point3, section: Section) -> Result<Self, &'static str> {
         let above = |n: f64| n.is_finite() && n > 0.0;
         let middle = frame.from_world(at).ok_or(OUTSIDE)?;
@@ -121,7 +123,8 @@ impl Profile {
         let mut ids = draws.iter().filter_map(|e| if let Edit::Add { id, .. } = e { Some(id.clone()) } else { None });
         let outline = ids.next().ok_or(OUTSIDE)?;
         let holes = ids.collect();
-        Ok(Self { outline, holes, middle, half, draws })
+        let high = frame.over(at).ok_or(OUTSIDE)?;
+        Ok(Self { outline, holes, middle, half, draws, high })
     }
 
     /// A closed path of the figure, by the holes named or else those that lie in it.
@@ -131,7 +134,7 @@ impl Profile {
         let whole = Box2::around(boxes.flat_map(|b| [b.min, b.max]))?;
         let half = (whole.max - whole.min) * 0.5;
         let holes = named.unwrap_or_else(|| hollows(book, sheet, &outline, &around));
-        Some(Self { outline, holes, middle: whole.min + half, half: half.x.min(half.y), draws: Vec::new() })
+        Some(Self { outline, holes, middle: whole.min + half, half: half.x.min(half.y), draws: Vec::new(), high: 0.0 })
     }
 }
 
@@ -257,7 +260,7 @@ fn bars(
             stands(How::Depth(long), frame);
         }
     }
-    let Profile { outline, holes, draws: mut edits, .. } = profile;
+    let Profile { outline, holes, draws: mut edits, high, .. } = profile;
     let (many, before) = (kinds.len() > 1, cx.book.parts.len());
     let called = |i: usize| match &name {
         Some(name) if many => format!("{name} {}", i + 1),
@@ -271,6 +274,7 @@ fn bars(
         def.places = places.into();
         edits.extend(edit(cx, def));
     }
+    edits.extend([&outline].into_iter().chain(&holes).filter_map(|line| lifted(on.0, line, high)));
     Ok((edits, said))
 }
 
@@ -463,7 +467,7 @@ impl Bar {
 
 impl Steps for Bar {
     fn takes(&mut self, _cx: &Cx) -> Takes {
-        if self.wants_outline() { Takes::Curve } else { Takes::Place(self.corners.last().map(|c| c.0)) }
+        if self.wants_outline() { Takes::Outline } else { Takes::Place(self.corners.last().map(|c| c.0)) }
     }
 
     fn step(&mut self, Found { at, curve, mark, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {

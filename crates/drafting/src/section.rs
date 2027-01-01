@@ -112,7 +112,7 @@ impl SectionHatch {
 
 impl Steps for SectionHatch {
     fn takes(&mut self, _cx: &Cx) -> Takes {
-        Takes::Side
+        Takes::Area
     }
 
     fn step(&mut self, Found { at, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {

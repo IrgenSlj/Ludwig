@@ -177,7 +177,7 @@ impl Roofing {
 
 impl Steps for Roofing {
     fn takes(&mut self, _cx: &Cx) -> Takes {
-        Takes::Curve
+        if self.of.is_empty() { Takes::Outline } else { Takes::Curve }
     }
 
     fn step(&mut self, Found { at, curve, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {

@@ -13,6 +13,7 @@ use crate::family::{self, Shift};
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use crate::model::{Body, Book, Item, ItemId, Place, Sheet, View};
 use crate::placed::Source;
+use crate::section;
 use crate::spans::SpanNames;
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::Tol;
@@ -61,9 +62,10 @@ impl Curves {
         Self::those(sheet, tol, |item| !book.passes(item))
     }
 
-    /// Those shown that are drawn, without the construction lines.
-    pub fn drawn(book: &Book, sheet: &Sheet, tol: Tol) -> Self {
-        Self::those(sheet, tol, |item| !book.passes(item) && matches!(item.body, Body::Path(_)))
+    /// Those shown that are drawn, without the construction lines: of all heights, as the drawing shows them, or those that lie so `high`.
+    pub fn drawn(book: &Book, sheet: &Sheet, high: Option<f64>, tol: Tol) -> Self {
+        let is = |item: &Item| !book.passes(item) && matches!(item.body, Body::Path(_));
+        Self::those(sheet, tol, |item| is(item) && section::lies(sheet, item, high))
     }
 
     /// Those of the figure that `view` shows.

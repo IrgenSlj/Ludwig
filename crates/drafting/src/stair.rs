@@ -7,7 +7,7 @@ mod corner;
 pub(crate) mod well;
 
 use crate::Command;
-use crate::extrude::{IN_3D, NO_FIGURE, edit, figure, on_figure, part};
+use crate::extrude::{IN_3D, NO_FIGURE, edit, figure, lifted, on_figure, part};
 use crate::fields;
 use crate::refs::TOL;
 use crate::sizes::Carry;
@@ -327,8 +327,9 @@ fn made(
         // A tread half way up is of the level the stair starts on, not of one that it passes.
         def.about = About { role: Some(Role::Stair), level: from.map(Level::id), ..def.about };
         def.places = places.into();
+        let high = lie.first().and_then(|by| lifted(sheet, id, by.rise));
         let mut edits = vec![drawn];
-        edits.extend(edit(cx, def));
+        edits.extend(edit(cx, def).into_iter().chain(high));
         Ok(edits)
     };
     let name = name.unwrap_or_else(|| "Stair".into());
@@ -344,11 +345,13 @@ fn made(
     }
     if let Some((path, [under, top])) = well {
         let (drawn, def) = opening(cx, (sheet, frame), path, [under - zero, top - zero])?;
+        // Its line lies on the floor, where one sees it.
+        let high = lifted(sheet, &def.outline, top - zero);
         let about = About { role: Some(Role::Opening), level: goes_to, ..def.about.clone() };
         let made = edit(cx, Definition { name: format!("{called} opening"), about, ..def });
         let tool = made.iter().find_map(|e| if let Edit::AddPart { id, .. } = e { Some(id.clone()) } else { None });
         edits.push(drawn);
-        edits.extend(made);
+        edits.extend(made.into_iter().chain(high));
         for (floor, _) in &floors.cut {
             let mut def = floor.def.clone();
             def.with.extend(tool.iter().map(|part| With { by: By::Cut, part: part.clone() }));

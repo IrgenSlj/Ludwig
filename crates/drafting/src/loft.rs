@@ -326,10 +326,10 @@ impl Lofting {
 impl Steps for Lofting {
     fn takes(&mut self, _cx: &Cx) -> Takes {
         match self.way {
-            _ if self.of.is_empty() => Takes::Curve,
+            _ if self.of.is_empty() => Takes::Outline,
             _ if self.whole() => Takes::Side,
             TO_POINT => Takes::Place(None),
-            _ => Takes::Curve,
+            _ => Takes::Outline,
         }
     }
 

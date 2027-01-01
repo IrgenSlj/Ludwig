@@ -2,8 +2,8 @@
 //! number says. From there on it is level, and a place that is higher or lower is taken as it is seen from right above.
 
 use super::lines::{click, with_a_line};
-use super::{call, corner, enter, notice, posts, run, sight, stands, tap, typed};
-use crate::rig::framed::commit;
+use super::{call, corner, enter, notice, posts, run, sight, stands, tap, typed, wants};
+use crate::rig::framed::{commit, framed};
 use crate::rig::line::said;
 use crate::rig::{Rig, path};
 use ludwig_book::edit::Edit;
@@ -184,4 +184,63 @@ fn what_is_made_of_a_line_is_not_lifted_by_the_place_it_is_taken_at() {
     corner(&mut r, [2950.0, 1000.0, 500.0]);
     enter(&mut r);
     assert_eq!(drawn(&r, was).iter().map(ends).collect::<Vec<_>>(), [[[0, 3000], [4000, 3000], [0, 0]]]);
+}
+
+/// What fills an area finds the one that shows there (2.50): a click inside lines that lie higher is on their plane, not where the line of
+/// sight meets the ground behind them.
+#[test]
+fn an_area_at_a_height_is_found_where_it_shows() {
+    for (tool, high) in [("hatch", 0.0), ("hatch", 3000.0), ("boundary", 0.0), ("boundary", 3000.0)] {
+        let mut r = posts();
+        r.cmd(r#"{"do":"in_view","space":false}"#);
+        call(&mut r, "rectangle", r#"{"corners":[[6000,6000],[7000,7000]]}"#);
+        let (sheet, id) = (r.sheet().id(), ItemId(r.sheet().live().last().unwrap().meta.id.clone()));
+        commit(&mut r, vec![Edit::Lift { sheet, id, high: Some(high) }]);
+        r.in_3d();
+        let was = count(&r);
+        run(&mut r, tool);
+        sight(&mut r, [6500.0, 6500.0, high], false, true);
+        enter(&mut r);
+        let made = drawn(&r, was);
+        assert_eq!(made.iter().map(|d| d.1).collect::<Vec<_>>(), [high], "{tool} {high}: {}", notice(&mut r));
+    }
+}
+
+/// What takes an outline by a click inside it finds the one that shows there as well, and not the one that lies under it on the ground.
+#[test]
+fn an_outline_at_a_height_is_taken_by_its_inside() {
+    for high in [0.0, 3000.0] {
+        let mut r = posts();
+        r.cmd(r#"{"do":"in_view","space":false}"#);
+        call(&mut r, "rectangle", r#"{"corners":[[6000,6000],[7000,7000]]}"#);
+        let (sheet, id) = (r.sheet().id(), ItemId(r.sheet().live().last().unwrap().meta.id.clone()));
+        commit(&mut r, vec![Edit::Lift { sheet, id: id.clone(), high: Some(high) }]);
+        r.in_3d();
+        run(&mut r, "extrude");
+        sight(&mut r, [6500.0, 6500.0, high], false, true);
+        typed(&mut r, "400");
+        let part = r.pad.book().parts.last().unwrap();
+        assert_eq!(part.def.outline, id, "{high}");
+        assert_eq!(part.def.places.iter().next().unwrap().pose.axes().unwrap().0.z, high);
+    }
+}
+
+/// The same for each of the tools that take one: nothing else is drawn here, so a click that looks on the ground finds none and is refused.
+#[test]
+fn every_tool_that_takes_an_outline_takes_it_by_its_inside() {
+    for tool in ["extrude", "loft", "sweep", "revolve", "roof"] {
+        let mut r = framed();
+        r.cmd(r#"{"do":"select","sheet":"frame"}"#);
+        r.cmd(r#"{"do":"program","program":"ludwig"}"#);
+        r.cmd(r#"{"do":"run","id":"select_all"}"#);
+        r.cmd(r#"{"do":"run","id":"delete"}"#);
+        call(&mut r, "rectangle", r#"{"corners":[[6000,6000],[7000,7000]]}"#);
+        let (sheet, id) = (r.sheet().id(), ItemId(r.sheet().live().last().unwrap().meta.id.clone()));
+        commit(&mut r, vec![Edit::Lift { sheet, id, high: Some(3000.0) }]);
+        r.in_3d();
+        run(&mut r, tool);
+        let before = wants(&r);
+        sight(&mut r, [6500.0, 6500.0, 3000.0], false, true);
+        assert_ne!(wants(&r), before, "{tool}: {}", notice(&mut r));
+    }
 }

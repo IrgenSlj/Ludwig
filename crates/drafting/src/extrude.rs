@@ -187,7 +187,7 @@ pub(crate) fn seen_on(figure: Frame, at: Point3) -> Option<Point2> {
 }
 
 /// A new line of the figure and the solid of it, so deep: how high over the figure's plane the line lies, and where the solid goes up
-/// from. The last edit lays the line there and comes after the solid, for a line that was changed is not known as the solid's own.
+/// from. The last edit lays the line there ([`lifted`]).
 pub(crate) fn raised(
     cx: &mut Cx,
     ink: Ink,
@@ -202,10 +202,15 @@ pub(crate) fn raised(
     let nib = cx.nib();
     let line = add_in(cx, ink, nib, path);
     let Edit::Add { id, .. } = &line else { return Err(NOT_CLOSED) };
-    let lift = (lies != 0.0).then(|| Edit::Lift { sheet: sheet.id(), id: id.clone(), high: Some(lies) });
+    let lift = lifted(sheet, id, lies);
     let def =
         Definition { places: vec![stands].into(), ..part(cx, (sheet, frame), id.clone(), vec![], How::Depth(depth)) };
     Ok((line, def, lift))
+}
+
+/// Lays a new line of a solid so high over the drawing. It comes after the solid, for a line that was changed is not known as the solid's own.
+pub(crate) fn lifted(sheet: &Sheet, line: &ItemId, high: f64) -> Option<Edit> {
+    (high != 0.0).then(|| Edit::Lift { sheet: sheet.id(), id: line.clone(), high: Some(high) })
 }
 
 /// `a hole where Column stands`: a hole is called by the part that stands on the same path. None for holes without a name.
@@ -263,13 +268,12 @@ fn changes<'a>(book: &'a Book, sheet: &SheetId, outline: &ItemId, how: &How) -> 
 pub(crate) fn level(cx: &Cx, outline: &ItemId, how: &How) -> f64 {
     let stands = || {
         let (sheet, frame) = figure(cx).ok()?;
-        let Frame::Plane { origin, u, v } = frame else { return None };
         let new = || Pose::from(&under((sheet, frame), outline, how));
         let pose = match changes(cx.book, cx.sheet, outline, how) {
             Some(part) => part.def.places.iter().next()?.pose,
             None => new(),
         };
-        Some((pose.axes()?.0 - origin).dot(u.cross(v)))
+        frame.over(pose.axes()?.0)
     };
     stands().unwrap_or_default()
 }
@@ -588,8 +592,13 @@ pub(crate) fn outline_at(cx: &Cx, on: Result<CurveRef, &'static str>, at: Point2
     if let Some(Some(id)) = near {
         return Ok(id.clone());
     }
-    let reached = sheet.live().filter(|item| !cx.book.passes(item));
-    innermost(reached, at).map(|item| ItemId(item.meta.id.clone())).filter(is_closed).ok_or(why)
+    around(cx, sheet, at).ok_or(why)
+}
+
+/// The innermost closed path round a place; of one in 3D only what lies as high.
+pub(crate) fn around(cx: &Cx, sheet: &Sheet, at: Point2) -> Option<ItemId> {
+    let reached = sheet.live().filter(|item| !cx.book.passes(item) && section::lies(sheet, item, cx.high));
+    innermost(reached, at).filter(|item| closed(item).is_some()).map(|item| ItemId(item.meta.id.clone()))
 }
 
 impl Extrude {
@@ -636,7 +645,7 @@ impl Extrude {
 
 impl Steps for Extrude {
     fn takes(&mut self, _cx: &Cx) -> Takes {
-        if self.of.is_empty() { Takes::Curve } else { Takes::Side }
+        if self.of.is_empty() { Takes::Outline } else { Takes::Side }
     }
 
     fn step(&mut self, Found { at, curve, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {

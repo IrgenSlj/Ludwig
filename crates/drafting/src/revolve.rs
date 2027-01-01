@@ -208,7 +208,7 @@ impl Revolve {
 
 impl Steps for Revolve {
     fn takes(&mut self, _cx: &Cx) -> Takes {
-        Takes::Side
+        if self.of.is_empty() { Takes::Outline } else { Takes::Curve }
     }
 
     fn step(&mut self, Found { at, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {

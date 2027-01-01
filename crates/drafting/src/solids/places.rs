@@ -5,15 +5,16 @@ use crate::combine::live;
 use crate::extrude;
 use crate::refs::TOL;
 use crate::sizes::{By, Carry, Flat, Up};
-use crate::transform::carry;
+use crate::transform::carry_by;
 use ludwig_book::edit::Edit;
 use ludwig_book::extent;
 use ludwig_book::frame::{Frame, tidy, whole};
 use ludwig_book::json::Fields;
-use ludwig_book::model::{Anchor, ItemId, Part, PartId};
+use ludwig_book::model::{ItemId, Part, PartId, Sheet};
 use ludwig_book::outline;
 use ludwig_book::part::{Definition, How};
 use ludwig_book::places::{PartPlace, PlaceId, Pose};
+use ludwig_book::section;
 use ludwig_math::tol::RESOLUTION;
 use ludwig_plane::path::Path;
 use ludwig_plane::place::Motion;
@@ -301,8 +302,8 @@ pub(crate) fn gone(cx: &Cx, by: &Carry) -> Option<Vec3> {
     Some(u * step.x + v * step.y + u.cross(v) * by.rise)
 }
 
-/// The edits that give solids these definitions. Where one then stands no more where it is drawn, its lines go to the first of
-/// its places that is level with them, for the drawing and 3D show one solid (V224). Solids made from the same lines are
+/// The edits that give solids these definitions. Where one then stands no more where it is drawn, its lines go along and up to the
+/// first of its places that is level with them, for the drawing and 3D show one solid (V224). Solids made from the same lines are
 /// settled as one: while any of them stands where they are drawn, the lines stay, as they do when one of them is locked.
 pub(super) fn settled(cx: &Cx, mut defs: Vec<(PartId, Definition)>) -> Vec<Edit> {
     let given = defs.len();
@@ -347,40 +348,60 @@ fn shares(a: &Definition, b: &Definition) -> bool {
     a.of == b.of && a.drawn().any(|line| b.drawn().any(|other| other == line))
 }
 
-/// The edits that move the lines of `these`, whose places then lie to them as they lay to the old ones: no solid moves by it.
+/// The edits that move the lines of `these`, whose places then lie to them as they lay to the old ones: no solid moves by it. A line goes
+/// up by as much as its solid does, for a wall may begin lower than it is drawn (2.50).
 fn drawn_along(cx: &Cx, defs: &mut [(PartId, Definition)], these: &[usize]) -> Option<Vec<Edit>> {
     let sheet = cx.book.sheet(&defs[*these.first()?].1.of)?;
-    let Anchor::View { frame: figure @ Frame::Plane { .. }, .. } = sheet.head.anchor else { return None };
+    let zero = section::zero(sheet)?;
     let (mut to, mut lines) = (None, Vec::<ItemId>::new());
     for &i in these {
+        let (id, def) = &defs[i];
         // Its way is in no drawing, so it would stay behind.
-        if matches!(defs[i].1.how, How::Pipe(_)) {
+        if matches!(def.how, How::Pipe(_)) {
             return None;
         }
-        for place in defs[i].1.places.iter() {
-            if place.pose.mirrored {
-                continue;
-            }
-            let Some(by) = level(&place.pose.frame, &figure) else { continue };
-            if rests(&by) {
+        let stood = cx.book.part(id).and_then(|was| drawn_for(sheet, &zero, &was.def));
+        for (by, high, at) in level_with(def, &zero) {
+            let rise = tidy(high - stood.unwrap_or(high));
+            if rests(&by) && rise.abs() <= RESOLUTION {
                 return None;
             }
-            to = to.or(Some((place.pose.frame, by)));
+            to = to.or(Some((at, by, rise)));
         }
-        for line in defs[i].1.drawn() {
+        for line in def.drawn() {
             if cx.book.layer_of(sheet.item(line)?).is_some_and(|l| l.def.locked) {
                 return None;
             }
             lines.push(line.clone());
         }
     }
-    let (at, by) = to?;
-    let edits = carry(cx.book, sheet, &lines, &by, false, || ItemId(String::new()), TOL).ok()?;
-    let now = these.iter().map(|&i| relaid(&defs[i].1, &figure, &at, &by)).collect::<Option<Vec<_>>>()?;
+    let (at, motion, rise) = to?;
+    let by = By { flat: Flat::Motion(motion), up: Up { stays: 0.0, times: 1.0, by: rise } };
+    let edits = carry_by(cx.book, sheet, &lines, by, false, || ItemId(String::new()), TOL).ok()?;
+    let now = these.iter().map(|&i| relaid(&defs[i].1, &zero, &at, &motion)).collect::<Option<Vec<_>>>()?;
     for (&i, def) in these.iter().zip(now) {
         defs[i].1 = def;
     }
     Some(edits)
+}
+
+/// The places of a solid that are level with its drawing: the motion that lays its lines there, how high over the zero, and its plane.
+fn level_with<'a>(def: &'a Definition, zero: &'a Frame) -> impl Iterator<Item = (Motion, f64, Frame)> + 'a {
+    def.places.iter().filter(|place| !place.pose.mirrored).filter_map(move |place| {
+        let at @ Frame::Plane { origin, .. } = place.pose.frame else { return None };
+        Some((level(&at, zero)?, zero.over(origin)?, at))
+    })
+}
+
+/// How high the place stands that a solid's outline is drawn for: of those right over it or under it the nearest, else of all.
+fn drawn_for(sheet: &Sheet, zero: &Frame, was: &Definition) -> Option<f64> {
+    let lies = section::height(sheet, sheet.item(&was.outline)?)?;
+    let far = |(by, high, _): &(Motion, f64, Frame)| (!rests(by), (high - lies).abs());
+    let nearest = level_with(was, zero).min_by(|a, b| {
+        let (a, b) = (far(a), far(b));
+        a.0.cmp(&b.0).then(a.1.total_cmp(&b.1))
+    });
+    nearest.map(|(_, high, _)| high)
 }
 
 /// Whether a motion of [`level`] leaves everything where it is drawn.

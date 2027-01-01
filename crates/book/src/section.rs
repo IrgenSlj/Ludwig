@@ -17,7 +17,7 @@ use crate::model::{self, Anchor, Body, Book, Item, PartId, PlaceId, Sheet, Sheet
 use crate::placed::{self, Seen};
 use crate::refs::Curves;
 use crate::{Point2, Point3, Vec2, Vec3};
-use ludwig_math::sorted::sort_by;
+use ludwig_math::sorted::{sort_by, sort_by_number};
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::Curve;
 use ludwig_plane::path::Path;
@@ -224,9 +224,21 @@ pub fn height(sheet: &Sheet, item: &Item) -> Option<f64> {
     if item.high.is_some() || is_behind(sheet, item) || across::is_line(sheet, item) {
         return item.high;
     }
-    let Frame::Plane { origin, u, v } = plane_of(sheet, item)? else { return None };
-    let Frame::Plane { origin: zero, .. } = zero(sheet)? else { return None };
-    Some((origin - zero).dot(u.cross(v)))
+    let Frame::Plane { origin, .. } = plane_of(sheet, item)? else { return None };
+    zero(sheet)?.over(origin)
+}
+
+/// Whether an item lies so high over the zero of its drawing; where no height is said, as on a drawing that shows all of them, each does.
+pub fn lies(sheet: &Sheet, item: &Item, high: Option<f64>) -> bool {
+    high.is_none_or(|high| height(sheet, item).is_some_and(|lies| (lies - high).abs() <= Tol::RESOLUTION.mm()))
+}
+
+/// The heights over the zero of a drawing at which something lies that shows there, from the lowest up.
+pub fn heights(book: &Book, sheet: &Sheet) -> Vec<f64> {
+    let mut all: Vec<f64> = sheet.live().filter(|i| !book.passes(i)).filter_map(|i| height(sheet, i)).collect();
+    sort_by_number(&mut all, |high| *high);
+    all.dedup_by(|next, last| *next - *last <= Tol::RESOLUTION.mm());
+    all
 }
 
 /// How high what is seen at a place of a drawing lies over its zero, the nearest to the eye: a line that goes through it, or is bent round

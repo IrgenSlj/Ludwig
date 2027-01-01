@@ -268,10 +268,70 @@ fn a_solid_goes_up_with_its_outline_and_a_copy_of_both_stands_higher() {
     assert_eq!(stand(&r), [200]);
     call(&mut r, "copy", r#"{"items":["l0"],"rise":700}"#);
     assert_eq!(stand(&r), [200, 900]);
-    // A solid that is named goes up by the same field, and its outline is no part of that.
+    // A solid that is named goes up by the same field, and takes its outline along.
     let part = r.pad.book().parts[1].meta.id.clone();
     call(&mut r, "move", &format!(r#"{{"parts":["{part}"],"rise":-900}}"#));
     assert_eq!(stand(&r), [200, 0]);
+}
+
+/// The line that a solid is made from goes up with it, so that the drawing and 3D show one thing (2.50): moved by hand or by call, turned on the
+/// way, or stood on a level. While one of its places stands where it is drawn, the line stays there.
+#[test]
+fn a_solid_that_goes_up_takes_its_outline() {
+    let mut r = plan(&[]);
+    call(&mut r, "rectangle", r#"{"corners":[[0,0],[1000,1000]]}"#);
+    call(&mut r, "extrude", r#"{"outline":"l0","depth":500,"name":"Slab"}"#);
+    let high = |r: &Rig| r.sheet().live().next().unwrap().high;
+    call(&mut r, "move", r#"{"parts":["Slab"],"rise":700}"#);
+    assert_eq!((stand(&r), high(&r)), (vec![700], Some(700.0)));
+    // Along and up in one step.
+    call(&mut r, "move", r#"{"parts":["Slab"],"base":[0,0],"target":[300,0],"rise":-200}"#);
+    assert_eq!((stand(&r), high(&r)), (vec![500], Some(500.0)));
+    let line = r.sheet().live().next().unwrap();
+    assert_eq!(line.place.apply(path(line).start()), p(300.0, 0.0));
+    // The line takes the solid along as before, and back on the ground it says no height.
+    call(&mut r, "move", r#"{"items":["l0"],"rise":-500}"#);
+    assert_eq!((stand(&r), high(&r)), (vec![0], None));
+    // Two places: the line goes with neither while one stands on it.
+    let slab = r.pad.book().parts[0].meta.id.clone();
+    call(&mut r, "array", &format!(r#"{{"part":"{slab}","columns":2,"rows":1,"spacing":[2000,0]}}"#));
+    call(&mut r, "move", r#"{"parts":["Slab"],"place":1,"rise":900}"#);
+    assert_eq!(high(&r), None);
+}
+
+/// The steps of a stair lie as high as they stand, and the line of its opening on the floor it is cut in.
+#[test]
+fn the_outlines_of_a_stair_lie_where_its_solids_stand() {
+    let mut r = plan(&[]);
+    call(&mut r, "box", r#"{"corners":[[-1000,-2000],[5000,2000]],"height":200,"name":"Floor"}"#);
+    call(&mut r, "move", r#"{"parts":["Floor"],"rise":2800}"#);
+    let floor = r.pad.book().parts.last().unwrap().meta.id.clone();
+    call(&mut r, "describe", &format!(r#"{{"part":"{floor}","role":"slab"}}"#));
+    call(&mut r, "stair", r#"{"from":[0,0],"to":[3000,0],"wide":1000,"storey":3000}"#);
+    let (book, on) = (r.pad.book(), r.sheet());
+    let of = |name: &str| {
+        let part = book.parts.iter().find(|p| p.def.name == name).unwrap();
+        let foot = part.def.places.iter().next().unwrap().pose.axes().unwrap().0.z;
+        (section::height(on, on.item(&part.def.outline).unwrap()).unwrap(), foot)
+    };
+    let (line, foot) = of("Stair");
+    assert!(line > 0.0 && line == foot, "{line} {foot}");
+    assert_eq!(of("Floor"), (2800.0, 2800.0));
+    let (line, foot) = of("Stair opening");
+    assert!(line == 3000.0 && foot < 2800.0, "{line} {foot}");
+}
+
+/// The profile of a bar lies where the bar begins; one that was drawn before stays where it is.
+#[test]
+fn the_profile_of_a_bar_lies_where_it_begins() {
+    let mut r = plan(&[]);
+    call(&mut r, "bar", r#"{"radius":40,"wall":5,"lines":[[[0,0,900],[0,0,2000]],[[0,0,900],[3000,0,900]]]}"#);
+    let high = |r: &Rig| r.sheet().live().map(|item| section::height(r.sheet(), item).unwrap()).collect::<Vec<_>>();
+    assert_eq!(high(&r), [900.0, 900.0]);
+    let mut r = plan(&[]);
+    call(&mut r, "circle", r#"{"center":[0,0],"radius":40}"#);
+    call(&mut r, "bar", r#"{"outline":"l0","lines":[[[0,0,900],[0,0,2000]]]}"#);
+    assert_eq!(high(&r), [0.0]);
 }
 
 /// The front that every project has, so far along Y, with nothing on it.

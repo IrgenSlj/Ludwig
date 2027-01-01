@@ -170,6 +170,12 @@ impl Frame {
         }
     }
 
+    /// How high a place is over the plane, to the eye; `None` on a page.
+    pub fn over(&self, at: Point3) -> Option<f64> {
+        let Self::Plane { origin, u, v } = *self else { return None };
+        Some((at - origin).dot(u.cross(v)))
+    }
+
     /// The ray through a sheet point, looking into the model.
     pub fn ray(&self, p: Point2) -> Ray {
         match *self {

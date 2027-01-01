@@ -152,7 +152,7 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
 - Break cuts at a point or takes out what lies between two; Join makes one of lines whose ends meet; Equal parts sets a corner at each; Stretch moves the corners in a window, or one end of solids (Moving). Combine makes one of closed paths, the first without the others, or what they share (Tab).
 - Spiral goes round in whole turns from its centre and two ends, or by its last radius or its `pitch`. It is made of arcs and says how far they lie from the true one.
 - A construction line has no end, or one with Tab. It is snapped to and never printed.
-- Hatch, Boundary and Area close a gap too small to see and say so (`gap`).
+- Hatch, Boundary and Area close a gap too small to see and say so (`gap`). In 3D they find the area that shows there, as high as its lines lie; so does a click inside an outline, for Extrude and the others that take one.
 
 **Notes on a drawing**
 - Dimension takes a whole circle or arc at a click; a second point makes it the distance between two. A level mark and a leader follow their line as a dimension does.
@@ -173,7 +173,7 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
 - **How high a line lies** (2.43, V438): as its first place, and all of it level. In 3D that is what is clicked there, or a third number typed; on a flat view what is
   seen there, else 0, and the small line at the pointer says so where it is not 0: `600 behind`. Move by `0,0,500` changes it, and Trim, Fillet and Join work on lines as they are seen.
 - Select moves by a drag: Alt copies, Shift holds level, upright or diagonal.
-- **Solids** move, copy and turn too, by a pick in 3D or by `parts`. A solid's own lines go along unless another solid stands on them or they are locked; an outline that is moved, copied or deleted takes its solid along. An outline that is moved, turned or mirrored by itself also takes its window along, be it a hole or a solid that cuts the wall; one that shapes another solid too stays. Of a solid in many places the picked one goes alone (`place`).
+- **Solids** move, copy and turn too, by a pick in 3D or by `parts`. A solid's own lines go along, up and down too, unless another solid stands on them or they are locked; an outline that is moved, copied or deleted takes its solid along. An outline that is moved, turned or mirrored by itself also takes its window along, be it a hole or a solid that cuts the wall; one that shapes another solid too stays. Of a solid in many places the picked one goes alone (`place`).
 - In 3D, Array repeats the picked places. Tab switches between a grid and a ring. A call names the solid with `part` and optionally one `place`. Array goes in rows, round a point, or onto every crossing of the grid (`crossings`); with `rise` each place stands higher than the one before.
 
 **Solids**
@@ -205,7 +205,7 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
   one bar alone (V426). A program gives a whole lattice in `lines`, and equal bars are one part in many places.
   With `bend` it is one bar round as many corners as are picked, each bent to that radius and 0 for sharp ones: a handrail, a pipe. By hand, Enter or the
   last corner again ends it. Corners between climb evenly from the start height to the end height, unless they are picked at heights in 3D. Its outline
-  stands at the start as in a straight bar.
+  stands at the start as in a straight bar, as high as that.
 - Sweep: a closed path stands upright on another and follows it; `rise` is its height over the path, Tab turns it over. `climb` is how
   much higher it ends than it starts, evenly along the path: a ramp along a spiral. Such a path is open and has no corners.
 - Loft: a closed path of straight lines goes up to another one drawn over it, to a point, or with every side leaning; Tab goes through the

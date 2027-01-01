@@ -53,7 +53,6 @@ Each line is one to five rounds.
 
 | | Steps, in this order | What one can do after it | Hours |
 |---|---|---|---|
-| 3 | 2.50 | Nine fixed views of one model | 1 |
 | 4 | 3.3, 3.20, 3.16 | One number, such as the width of a column, and all that hangs on it follows | 9 |
 | 5 | 2.49, 2.51, 2.42, 2.41, 2.33 | See what one works on: names of the grid that stand clear, points on what is picked, hidden lines, hatches and texts in 3D | 6 |
 | 6 | 4.12, 4.13, 4.17, 4.14, 4.22, 4.20, 4.15, 4.23, 4.25, 4.24, 4.21 | One list of looks for every view, each chosen from two pictures (V452); then materials that are deep, made from words or a photo, aged by the weather and laid to measure; and your own pictures on them (V495, V498) | 25 |
@@ -96,7 +95,6 @@ Code: `plane/src/snap.rs`, `sketchbook` (tool, instrument, pad), `apps/pad`. Che
 
 | Step | Work | Done when |
 |---|---|---|
-| 2.50 | What looked odd beside them: a solid that is moved up leaves the height of its outline; Hatch and Boundary clicked in 3D inside lines at a height; the outlines of stairs, bars and panels lie on the figure | One test for each of the three, red before |
 | 2.49 | The grid's names stand clear of what is built, by themselves, on a flat view and in 3D (V477). How far is said in metres, for each of the four sides if one wants. The picture of a kept view shows the grid as the window does | A roof and a terrace past the last line: no name under or on them, seen from each side; an older grid keeps its own length |
 | 2.51 | On a phone (V491, V493): the question of a dropped file lies over the File window, not under it; the words at the foot leave the zoom key free; a note typed in small letters does not make the browser enlarge the page | All three stand in the page check `phone` |
 | 2.42 | **Points on what is picked** (V442). (a) On a flat view it shows its points: ends, corners, the middle of each straight piece, the centre of a circle or an arc, the points a smooth curve was drawn by, and of a solid the corners of its outline there. They are small squares of one size on the screen, in the blue of picking, and never print. A sketch and 3D show none, unless switched on: in the Properties of the view (on, off), of what is picked (as the view, always, never), or by one key for all. They show where one thing alone is picked (V446), a solid being one, and not where two would touch. (b) A point that shows can be dragged: the same edit as Stretch; the middle of a line moves the line. The note is `points-on-picked` in the research folder | (a) A line, a path, a circle, an arc, a smooth curve and a box, picked on Top: the points are where the list says; none in a sketch, in 3D and in a PDF; each switch by hand, typed and by call; two picked things show none; a frame stays within 8 ms here. (b) An end that is dragged gives what Stretch gives, in one Undo |

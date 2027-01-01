@@ -324,6 +324,11 @@ impl Pad {
         if line && self.on_a_line(by) {
             return;
         }
+        if (line || self.seeks == Seeks::Area)
+            && let Some(deep) = frame.and_then(|frame| self.enclosed(by, &frame))
+        {
+            return self.there(by, deep, Aim::default);
+        }
         // What is drawn to nothing is not drawn to a corner of a solid either.
         let by = &if self.seeks == Seeks::Place { by.clone() } else { Sighted { at: None, ..by.clone() } };
         let Some(frame) = frame else {
@@ -367,6 +372,23 @@ impl Pad {
         if let Some(space) = self.space.as_mut().filter(|_| !by.take) {
             space.held = held.and_then(|(_, axis)| rail(&frame, &deep, axis));
         }
+    }
+
+    /// The place under the pointer on the height nearest to the eye where lines go all round it, and no solid hides it.
+    fn enclosed(&mut self, by: &Sighted, frame: &Frame) -> Option<Deep> {
+        let Frame::Plane { u, v, .. } = *frame else { return None };
+        let up = u.cross(v);
+        let mut heights = section::heights(&self.book, self.book.sheet(&self.sheet)?);
+        if by.eye.dot(up) > 0.0 {
+            heights.reverse();
+        }
+        heights.into_iter().find_map(|high| {
+            let asked = Asked { frame, high, before: None, held: None, rises: false };
+            let deep = Sighted { at: None, ..by.clone() }.on(&asked)?;
+            let shows = frame.to_world(deep.at).is_some_and(|at| by.seen().shows(at + up * high));
+            self.points(by, deep);
+            (shows && self.tool.encloses(deep.at, &cx!(self, self.entry))).then_some(deep)
+        })
     }
 
     /// Whether something near draws the tool's place aside there.

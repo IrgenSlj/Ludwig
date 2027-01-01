@@ -3,10 +3,12 @@
 //! tool that lists its steps picks, hints and leaves in the same way.
 
 use crate::cut::nearest;
+use crate::extrude;
 use crate::height::Upright;
 use crate::mark;
 use crate::refs::curves;
 use crate::refs::{CurveRef, Curves, Reach, Ref};
+use crate::region;
 use crate::tool::{Placed, add, place};
 use crate::touch::{Touch, then};
 use ludwig_book::grid::{Grid, GridId};
@@ -31,8 +33,12 @@ pub(crate) enum Takes {
     Place(Option<Point2>),
     /// The nearest curve within reach.
     Curve,
+    /// The same, or the innermost closed path round the pointer: in 3D on the height where one shows.
+    Outline,
     /// A side: the place itself, drawn to nothing.
     Side,
+    /// The area round the pointer: the same, and in 3D on the height where one shows.
+    Area,
 }
 
 /// What the pointer found for the step.
@@ -58,14 +64,14 @@ impl Found {
                 let Placed { at, of, hit, curves } = place(at, cx, from, &[], None);
                 Self { at, of, curve: Err(NO_CURVE), curves, mark: hit.map(|s| mark::mark(&s, px)) }
             }
-            Takes::Curve => {
+            Takes::Curve | Takes::Outline => {
                 let curves = curves(cx);
                 let curve = nearest(&Reach::own(cx, &curves), at, cx.aperture()).cloned();
                 let on = curve.as_ref().ok().and_then(|key| curves.curve(key)?.nearest(at));
                 let mark = on.map(|(t, at)| mark::mark(&Snap { at, on: On::Nearest { curve: (), t } }, px));
                 Self { at, of: Ref::At(at), curve, curves, mark }
             }
-            Takes::Side => {
+            Takes::Side | Takes::Area => {
                 let held = cx.hold(None, at, at);
                 // It looks at nothing, but for the line that a typed first side holds it to.
                 if held != at {
@@ -454,8 +460,17 @@ impl Tool for Hand {
     fn seeks(&mut self, cx: &Cx) -> Seeks {
         match self.steps.takes(cx) {
             Takes::Place(_) => Seeks::Place,
-            Takes::Curve => Seeks::Line,
+            Takes::Curve | Takes::Outline => Seeks::Line,
             Takes::Side => Seeks::Side,
+            Takes::Area => Seeks::Area,
+        }
+    }
+
+    fn encloses(&mut self, at: Point2, cx: &Cx) -> bool {
+        match self.steps.takes(cx) {
+            Takes::Outline => cx.active().is_some_and(|sheet| extrude::around(cx, sheet, at).is_some()),
+            Takes::Area => region::over(cx, at, cx.aperture()).is_ok(),
+            _ => false,
         }
     }
 

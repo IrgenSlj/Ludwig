@@ -598,8 +598,10 @@ pub enum Seeks {
     Place,
     /// A line that shows there.
     Line,
-    /// A side, or what lies round the pointer: it is drawn to nothing.
+    /// A side: it is drawn to nothing.
     Side,
+    /// The area round the pointer, on the height where one shows: drawn to nothing as well.
+    Area,
 }
 
 /// One tool.
@@ -719,6 +721,11 @@ pub trait Tool {
     /// What that step looks for.
     fn seeks(&mut self, _cx: &Cx) -> Seeks {
         Seeks::Place
+    }
+
+    /// Whether the step would take what goes all round this place, of lines as high as [`Cx::high`].
+    fn encloses(&mut self, _at: Point2, _cx: &Cx) -> bool {
+        false
     }
 
     /// Where its next step asks how high something goes: a place of the figure, and how high over it that begins. A 3D view then

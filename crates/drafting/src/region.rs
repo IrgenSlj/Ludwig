@@ -132,9 +132,10 @@ pub(crate) fn region(cx: &Cx, p: Point2) -> Result<Region, Lack> {
     over(cx, p, 0.0).map(|(r, _)| r)
 }
 
-/// The same where a gap in its edge, no wider than `gap`, is closed by a straight piece; and whether one was.
+/// The same where a gap in its edge, no wider than `gap`, is closed by a straight piece; and whether one was. Of a place in 3D only the
+/// lines bound it that lie as high.
 pub(crate) fn over(cx: &Cx, p: Point2, gap: f64) -> Result<(Region, bool), Lack> {
-    let curves = cx.active().map(|s| Curves::drawn(cx.book, s, TOL)).unwrap_or_default();
+    let curves = cx.active().map(|s| Curves::drawn(cx.book, s, cx.high, TOL)).unwrap_or_default();
     let mut all: Vec<Curve> = curves.iter().map(|(_, c)| *c).collect();
     let open = match around(&all, p) {
         Err(Lack::Miss(Miss::Open(ends))) if gap > 0.0 => ends,
@@ -207,7 +208,7 @@ struct Boundary;
 
 impl Steps for Boundary {
     fn takes(&mut self, _cx: &Cx) -> Takes {
-        Takes::Side
+        Takes::Area
     }
 
     fn step(&mut self, Found { at, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
@@ -249,7 +250,7 @@ struct Area {
 
 impl Steps for Area {
     fn takes(&mut self, _cx: &Cx) -> Takes {
-        Takes::Side
+        Takes::Area
     }
 
     fn step(&mut self, Found { at, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {

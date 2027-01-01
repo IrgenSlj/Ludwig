@@ -16,6 +16,12 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Who knows of it.** `section::plane_of` alone says where an item lies in the model. No drawing tool knows of heights: the session lifts what was
   made (`pad/height.rs`), and a call says its first place as the hand's is.
 - **Move** along a view's upright changes the height of a line, and no Move takes a line out of its plane. A solid stands on the plane of its outline.
+- **A solid that goes up takes its lines along** (2.50), by as much as it goes and not to where it stands, for a wall may begin lower than it is drawn.
+  While one place of it, or a solid made from the same lines, stands where they are drawn, they stay. The steps of a stair, its opening and the profile
+  of a bar are laid as high as they stand from the start (`solids/places.rs`, `extrude::lifted`).
+- **An area in 3D** is found on the height nearest to the eye where lines go all round the pointer and no solid hides it, and only lines of that
+  height bound it. On a drawing all lines bound it as they are seen (`Seeks::Area`, `pad/sight.rs`). An outline taken by a click inside it, as
+  Extrude, Loft, Sweep, Revolve, Roof and Bar do, is found the same way, once no line is under the pointer (`Takes::Outline`).
 - **Turned or mirrored out of its plane** (2.53, V443) a line goes to another drawing, in one step and under a new id, and the line in the page says to
   which. The first that looks at it from its front: the drawing in hand, a view that every project has (made if it is not there yet), a drawing of
   one's own in that plane, else a new one there, as Work plane makes it. Lines that are all on one straight line lie in many planes: they go to any
