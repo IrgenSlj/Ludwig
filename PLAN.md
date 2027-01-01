@@ -2,7 +2,7 @@
 
 The one list of open work. A finished step leaves this file: git has its commit, and [the decisions](docs/DECISIONS.md) say why it is as it is.
 
-## Where it stands (2026-12-31)
+## Where it stands (2027-01-01)
 
 Ludwig is one program on one page, with an agent beside the hand if one wants it.
 
@@ -21,29 +21,31 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 
 ## How the work runs
 
-**A group is work that shares code and checks**, not a subject. It runs in rounds of 4 to 8 steps, about half a day:
+**A group is work that shares code and checks**, not a subject. It runs in rounds of one to three hours (V459):
 
-1. What its steps share comes first, as one commit.
-2. Then one small commit a step, its test before it, run on its own crate or part of the page.
-3. At the end `tools/check.sh`, one push, one round of CI and one look by the owner.
-4. Then `lab/NEXT.md` says where it stands, and the next round starts in a new session.
+1. What its steps share comes first, as one commit. Then one small commit each, its test before it, and `tools/check.sh code` once before it.
+2. A step is at most three commits. A larger one is split, so that each part can be tried by hand.
+3. After at most six commits: `tools/check.sh`, one push, a build for the owner's tab and one card. A step that is half done never holds the push, nor does
+   what another session builds: that is a round of its own.
+4. Then `lab/NEXT.md` says where it stands.
 
 - Groups 2, 4 and 5 want the owner's eyes; 3 and 6 want none, so they run when nobody is there.
-- A comment is mended at once when that takes minutes or a test stands still. Else it gets its row here, in the group whose code it touches.
+- A comment is mended at once when that takes minutes or a test stands still. Else it gets its row here, in the group whose code it touches. What the owner
+  says twice goes next.
 - A step that waits for the owner never holds the next one. New fields in a file are optional: an older file is written back unchanged.
 - A step's number is its name. It stays when the order changes and is not given twice. In brackets: its name in older notes, or the owner's comment (V).
 
-**Order** (sharpened 2026-12-31, V443). The owner's findings go first whenever they come (V366), and a basic command that fails by hand or by
+**Order** (sharpened 2027-01-01, V459). The owner's findings go first whenever they come (V366), and a basic command that fails by hand or by
 typing comes before any new one (V398). What waits for their hand or eye is one page, `lab/TESTS.md`; no step waits for it. A round without
-the owner's eyes runs whenever nobody is there. In a sitting each round ends in a build for the owner's tab and one card, so a wrong turn
-shows after one round and not after three.
+the owner's eyes runs whenever nobody is there.
 
 | Round | Steps | Why here | Eyes |
 |---|---|---|---|
-| T2b | 2.25, 2.36, 2.35, in this order | One model in all views (V413, V425, V434 to V436). The nine come last, because a new project then opens on Top, where most tests begin | yes |
+| T2b | 2.25, 3.9 (a), 2.48, 2.36, 2.35, in this order | One model in all views (V413, V425, V434 to V436); writing to the agent in between, asked twice (V457, V474). The nine come last, because a new project then opens on Top, where most tests begin | yes |
+| A | 3.12, 2.49 | What a night of drawing with an agent showed (V463, V477): it changes what stands, in place | yes |
 | T2c | 2.42, 2.41, 2.33 | The points of what is picked (V442); then the rest of one model: what a solid hides, hatches and texts in 3D | yes |
-| T4 | 4.12, 4.13, 4.14, 4.15, in this order | One list of looks for every view (V452, V453): it stands on the table of views (2.25) and on the shadows (2.30) | yes |
-| F | 2.46, 6.13, 5.9, 6.12 | Faults: an answer that is wrong, late or refused | no |
+| T4 | 4.12, 4.13, 4.14, 4.15, in this order | One list of looks for every view (V452, V453): it stands on the table of views (2.48) and on the shadows (2.30) | yes |
+| F | 2.46, 4.17, 6.13, 5.9, 6.12 | Faults: an answer that is wrong, late or refused | no |
 | U | 2.47 | It makes every later round quicker. A second session builds it beside them | the times |
 | T3 | 2.30 | The shadows (V426). They stop no hand. They share no code with T2, so a second session builds them beside it | yes |
 | L | 7.1, then 7.4 | Art tools, the first of the later steps (V446): chalk, pastel and charcoal, then ink wash and watercolour | yes |
@@ -52,7 +54,7 @@ shows after one round and not after three.
 | I | 5.1, the rest of 5.2, then 5.3, 5.4, 5.5 | Pages, on the views of T2 and the shade of T3; saved records first in each | yes |
 | J | 6.11, 6.7, then 6.9 | The hard part of the kernel (V373); 6.11 is half built. 6.9 changes the saved file, so it is a round of its own | no |
 | K | 3.1, 3.3, 3.5, 3.6, then 6.8 | Agents, once the commands are settled | no |
-| | 5.7 | It waits for the owner's own designs | |
+| | 5.7 | When the owner says that the design is finished (V478) | yes |
 
 ## To talk about with the owner
 
@@ -63,8 +65,8 @@ What the plan leaves open. No step waits: what stands in the second column is bu
 | How strong are the shadows, and how warm? | You choose from three pictures | 2.30 |
 | How do the window of settings and the dark windows look? | Two pictures of each before they are built | 2.9, 2.12 |
 | How do Paper, White, Technical, Concept and Rendered look? | Two pictures of each, when its step comes | 4.13 to 4.15 |
-| Which houses come with Ludwig? | The steel house as it is, until your designs are here | 5.7 |
-| Which of the later steps come after the art tools? | None is begun | Later |
+| When is your house of 4 x 4 finished, to come with Ludwig? | The old steel house stays until you say so | 5.7 |
+| Which of the later steps come after the art tools? | None is begun. Options of one design (8.2, 8.4) would come first: you needed one (V455) | Later |
 
 ## 2. Hand aids and windows
 
@@ -73,7 +75,9 @@ Code: `plane/src/snap.rs`, `sketchbook` (tool, instrument, pad), `apps/pad`. Che
 | Step | Work | Done when |
 |---|---|---|
 | 2.30 | Shadows that hold (V426), in five steps; the note is `shadows` in the research folder. (a) The light's box is fitted to the model and stays while the view turns. (b) An offset along the face and a weighted filter: no stripes, no stairs, and a post's shadow meets its foot. (c) Light from the whole sky, read by parts and ground in the live picture too; the blurred footprint goes, which the owner sees as bad. (d) The still picture refines the same terms, so nothing jumps. (e) Strength and tint are the owner's, from three pictures | (a) a turned and shifted view keeps the size of a texel and moves by whole ones; (b) a sun at 5 degrees leaves a lit wall clean; (c) a wall's foot is within 3 of 255 of the still picture, a frame at most 8 ms here, read on the phone too; (d) turning, then resting, changes the mean by less than 1 of 255 |
-| 2.25 | **One table of views, one selection.** (a) A table in `book` says what each view is (V425, V271): its name, the way it looks, plan, section or elevation, whether it is flat, turns, has a scale, and its look. A default view has a look of its own and no scale; a page has one, and each view on it (V426). The session, the engine and the page read it. (b) A selection holds lines of several drawings at once (`tool/things.rs`): commands on whole things take them all; a flat command, such as Trim, with lines of two drawings refuses in one plain sentence. A line that is turned out of its plane, by Rotate about an axis or Mirror, goes on the view that looks that way, else on a drawing of its own on that plane, as Work plane makes one (V443). Group in 3D takes what is picked, and Delete begun first takes lines too, as on a drawing (V453). Zoom to selection in 3D brings all that is picked into sight, lines and several solids (today the last solid alone, `zoom_selection` in `apps/pad/solid.js`) | (a) No other place in the code names a side; `docs/ARCHITECTURE.md`, "What is true", has the rule. (b) A line on Top, one on Front and a box, picked in 3D by clicks and by one window: Move, Copy, Rotate, Mirror, Scale and Delete take all three in one step, and one Undo brings all back |
+| 2.25 | **One selection** over several drawings, what is left of it (picking, Delete, Move and Copy are done). Rotate, Mirror, Align and Scale take lines of several drawings at once. A line that is turned out of its plane goes on the view that looks that way, else on a drawing of its own on that plane, as Work plane makes one (V443). A flat command, such as Trim, with lines of two drawings refuses in one plain sentence. Group in 3D takes what is picked. Zoom to selection in 3D brings all of it into sight (today the last solid alone, `zoom_selection` in `apps/pad/solid.js`) | A line on Top, one on Front and a box, picked in 3D by clicks and by one window: each command takes all three in one step, and one Undo brings all back |
+| 2.48 | **One table of views** in `book` says what each view is (V425, V271): its name, the way it looks, plan, section or elevation, whether it is flat, turns, has a scale, and its look. A default view has a look of its own and no scale; a page has one, and each view on it (V426). The session, the engine and the page read it | No other place in the code names a side; `docs/ARCHITECTURE.md`, "What is true", has the rule |
+| 2.49 | The grid's names stand clear of what is built, by themselves, on a flat view and in 3D (V477). How far is said in metres, for each of the four sides if one wants. The picture of a kept view shows the grid as the window does | A roof and a terrace past the last line: no name under or on them, seen from each side; an older grid keeps its own length |
 | 2.35 | Nine default views, always there: Top, Front, Back, Left, Right, Section front, Section right, Perspective and Axonometric (V434). None is renamed, moved, deleted or turned; only its look is one's own. Top joins them: solids by their own lines, seen from above, and not the outline that made them, as in 3D. A new project opens on Top and has no drawing called Plan. Sections back and left go: a window that shows one gets the other side of the same cut. Looked at again here: a solid that is moved up leaves the height of its outline; Hatch and Boundary clicked in 3D inside lines at a height; the outlines of stairs, bars and panels lie on the figure | The nine are in the menu of a view in a new project and in an old one; a rename, a move and a deletion by hand, typed and by call are refused with one sentence; an old file keeps its own drawings |
 | 2.36 | One model in all nine, live (V413, V436). A line that was drawn on a view that looks another way stands there as a line that follows, as those of solids do now: made by the book without the engine, never saved, and what is picked of it is the line itself. Exact: the nine planes are parallel or square to each other, so a curve stays itself or becomes a straight line. | A line, an arc and a box, made in each of the nine, are in all the others and are picked, moved and deleted there; a saved file has each line once; four views in sight follow a dragged part of the steel house in 100 ms |
 | 2.46 | Of several typed words, one that is refused stops the rest, as one that is not understood does: today `0,0,900 3000,0,300 3000,3000` draws on to the last place. The answer to a word says whether it was taken, not only what the line shows | `typed_sizes.rs`: each kind of refusal in the middle of several words leaves what follows undone, and the line keeps it to be mended |
@@ -96,9 +100,11 @@ Code: `agent`, `mcp`, `llm`, `cli/src/draft`. Check: those crates and `fixtures/
 | Step | Work | Done when |
 |---|---|---|
 | 3.1 | One table, two sizes. Small, for a local model: few tools, one thing a step, commands found by a word, sheet and revision remembered. Full, for a strong one: many rows a step, wide answers, pictures. The host chooses (V312) | A local model does more of the bench's jobs than before; a strong one needs fewer calls; tried with two programs at once |
-| 3.3 | Recipes: a named series of commands with values, tried dry, kept in the project, run by one call at a place. A few come with Ludwig; the steel house's chapters are the worked examples. A name from a stranger's file is data (V314, FH6) | A strong model saves one, a small one runs it; each that comes with Ludwig is run by a test |
+| 3.3 | Recipes: a named series of commands with values, tried dry, kept in the project, run by one call at a place. Run again with another value, it changes what it made, in place: a wider column moves its beams, bands and tiles (V463, V475). A few come with Ludwig; the steel house's chapters are the worked examples. A name from a stranger's file is data (V314, FH6) | A strong model saves one, a small one runs it; a value changed afterwards keeps the ids and what was drawn on them; each that comes with Ludwig is run by a test |
 | 3.5 | Our own loop minds small models: a thought without end is cut short, the request's words choose the commands, time by the computer, quick or thorough by a key. Solids told in words, how they stand to each other: branch `relations` (OC11c, OC11g) | On the bench 4B, 9B and 12B models are right more often than on 2026-12-24 |
 | 3.6 | Diagnosis: an agent goes through a project, or through Ludwig, in named steps and lists what is wrong and where, each shown by a measure (V295) | A fault put in on purpose is on the list, and nothing that is not one |
+| 3.9 | (a) What is typed in the AI window reaches the connected agent (V457, V474): with its next answer, or while it waits for a word; the window says who will read it. (b), later: "Back to before this" and "Undo only this" by call; an agent proposes a rule for the project (N3.8d, e, g) | (a) A sentence typed in the page is read by a program over MCP, once and in order, and its answer stands under it; with none connected the field says so. (b) The talk is never cut; a rule needs the person's yes |
+| 3.12 | An agent changes what stands (V463): the places of a solid and its whole outline by `part`; where a solid stands said in the drawing's own directions; `work_plane` answers with the drawing it made; `extrude` takes a layer, made when it is not there; a note is said once; each call that waits for the person says so, in the window too. What an agent draws leaves the person's views as they are. A step is one short line in the window, its ids and sizes folded. An answer says when a view in sight hides what was changed, such as a colour in White | The columns of the 4 x 4 house made twice as wide with no part deleted, in fewer than ten calls; a drawing made by call changes no view in sight |
 | 3.7 | An installed Ludwig fits its user: recipes, key sets and defaults as data, never code, by hand or by an agent's proposal (V295). With 2.9 | One file takes it to another computer |
 
 ## 4. The 3D picture
@@ -108,10 +114,11 @@ Code: `engine` (view, trip, sight), `solid-web`, `apps/pad` (solid, brush3d, pic
 | Step | Work | Done when |
 |---|---|---|
 | 4.10 | The drawing shown to others in a clean window; a link that plays in a view (OC16 b, c) | The window follows the drawing |
-| 4.12 | **One list of looks for every view**, flat or not (V448, V452): Paper, White, See-through, Lines, By element. A look says four things: faces, see-through, lines, light. What needs a scale (widths of lines, hatches, what is left out) shows only on a view that has one. The review is `view-looks` in the research folder. After 2.25 and 2.30 | Each look on Top, on an elevation, on a section and in 3D, by hand, typed and by call; a kept view and an older file look as before |
+| 4.12 | **One list of looks for every view**, flat or not (V448, V452): Paper, White, See-through, Lines, By element. A look says four things: faces, see-through, lines, light. What needs a scale (widths of lines, hatches, what is left out) shows only on a view that has one. The review is `view-looks` in the research folder. After 2.48 and 2.30. By element with materials uses their own colours, not a code | Each look on Top, on an elevation, on a section and in 3D, by hand, typed and by call; a kept view and an older file look as before |
 | 4.13 | Paper and White mended. Paper: light from above, so tops are lightest; solid colours or a quiet texture, by a switch; the outline a little thicker than the edges within. White: one plaster white with clear glass, its form by soft shade and thin edges. The owner chooses from two pictures each | The chosen pictures stand as tests; the time of a frame is measured before and after |
 | 4.14 | Technical (1:50 to 1:1): exact hatches, a full range of widths, black, and colour only where it means something. Concept (1:250 to 1:50): what is cut is solid, few thin lines, simple dimensions. Both on the print look that is decided. Two pictures each, and a print judged by eye | One section in both looks, on a page and as PDF: the widths measured on paper |
-| 4.15 | Rendered, for 3D, elevations and sections: materials with their texture, a sun with a soft edge, shade where things touch, glass. Quick while it turns, finer at rest. Two pictures first | A turn and a rest differ by less than 1 of 255 in the mean; a frame within the 8 ms of 2.30 |
+| 4.15 | Rendered, for 3D, elevations and sections: materials with a texture on the face (V473: concrete, dark and rough), a sun with a soft edge, shade where things touch, glass. Quick while it turns, finer at rest. Two pictures first | A turn and a rest differ by less than 1 of 255 in the mean; a frame within the 8 ms of 2.30 |
+| 4.17 | Where a clear face lies exactly on a solid one, the solid one shows, and nothing flickers (V476: water on concrete) | The pond's walls with water against them, turned: no patches, in each look |
 
 ## 5. Drawings, pages and files
 
@@ -124,7 +131,7 @@ Code: `book` (page, pdf, dxf, format), `drafting`, `material`. Check: `book`, `d
 | 5.3 | Pictures and PDF pages from files, under a sketch or a drawing, scaled by two points and their true distance (O1) | A site plan dropped in, scaled and traced |
 | 5.4 | Marks: the scale bar on a page, north, revision cloud, arrows bound to what they point at (S7, V285) | Each follows its thing and leaves in SVG, PDF and DXF |
 | 5.5 | Shade in elevations, a scene on a page, joints and courses in true size (V291) | An eave of 1 m throws 10 mm at 1:100; lines stay lines |
-| 5.7 | The houses that come with Ludwig: the owner's own designs, first the steel house turned their way, a concrete one later (V175, V193, V373) | They open from the list, and a build can leave them out |
+| 5.7 | The houses that come with Ludwig: the owner's own designs. First their house of 4 x 4 (V478): a new file with it alone, its steps, its pictures, its tests and page checks in the old one's place, and nothing of the old one left in the repository. A concrete one later (V175, V193, V373) | It opens from the list, and a build can leave it out; no old name, size list or picture is found by a search |
 | 5.9 | An outline extruded round a stair gets a hole where its first step stands, and none for the others (seen in the rehearsal of round T) | A solid that stands in many places makes a hole at each or at none, and the line says which |
 
 ## 6. The engine
@@ -157,12 +164,11 @@ Steps that nobody builds until the owner says so; 7.1 and 7.4 have that word (ro
 | Step | Work | Done when |
 |---|---|---|
 | 3.8 | The record, in the project's file: undo survives closing, and then Never ask runs deletions too; each step with one line; one ranked search (N3.8a, b, c, f) | A file closed and opened takes its last steps back; nine of ten questions about a hundred requests answered right, each under 1,500 tokens |
-| 3.9 | The talk: what is typed reaches an outside agent with its next answer; "Back to before this" and "Undo only this" by call; an agent proposes a rule for the project (N3.8d, e, g) | The talk is never cut; a rule needs the person's yes |
 | 3.10 | Ways in: the window helps to set up a local model; then, by the owner's word, other programs over MCP, a server elsewhere with one's own key, the public page to the model on one's own computer (N3.8h, i) | From a file to the first answer without a terminal; the window names who gets the drawing |
 | 3.11 | A family guessed from two or three drawn sizes (R5b) | One block with values, checked as any family |
 | 4.8 | A walk as a film; the sun by place, day and hour; what is near or far grows soft (CAM5 b, CAM6) | The film has the length and size asked for; the sun is within 0.2° of the tables |
 | 4.9 | A picture made with AI: a scene gives its picture, depth, lines and parts to the person's own agent and takes one back, marked as such, onto a sketch | The four fit each other to a pixel |
-| 4.16 | Urban (1:5000 to 1:500): buildings as black or grey shapes, plots, streets, height by tone. Topographic (1:5000 to 1:250): height lines with each fifth stronger, spot heights, slope, trees as signs (V452). Once there is a site to draw | One site in both looks, on a page |
+| 4.16 | Urban (1:5000 to 1:500): buildings as black or grey shapes, plots, streets, height by tone. Topographic (1:5000 to 1:250): height lines with each fifth stronger, spot heights, slope, trees as signs (V452). With a plot, a slope and a level of water as things of their own: a first site stands, made of solids (V476) | One site in both looks, on a page |
 | 5.6 | Any language, by a font of one's own that fills in what our lettering lacks (V102, D1d) | Its outlines are kept in the file; a font that forbids it is refused by name |
 | 5.8 | Building files (IFC): first which ones a studio is sent most | Link two revisions. Keep units, origin, external ids and local annotations. Identify changed and removed parts |
 | 6.10 | Free surfaces, only when a building needs them: a twisted panel, a smooth loft, ground over points (K6) | Each says how far it is from what it was given |
@@ -193,7 +199,7 @@ Code: `book` (format, edit). Check: `book`, `cli`, every older file in `fixtures
 
 ## Not now
 
-- **When a use asks:** cell patterns and textures for materials, packs of papers and stamps to share, a sheet of steel laid flat, triangles as a file for a printer, a freehand line turned into a smooth curve.
+- **When a use asks:** cell patterns, the weight and strength of a material for a first check of a beam (V462, V475), a grid of beams joined where they cross, packs of papers and stamps to share, a sheet of steel laid flat, triangles as a file for a printer, a freehand line turned into a smooth curve.
 - **Beyond:** a download that works without a network from DXF to a dimensioned PDF, tried on clean machines; building files with issues (BCF), tried with a work preparer.
 - **Not taken:** a history of features to roll back, a solver, a language of formulas, one `set` command for all, joints between bodies, a script tool.
 - **A project is picked for what Ludwig can't do yet** (V197): the leaning tower for bars and spirals, a house of wood or brick for roofs and joints, a panel block for long lists of parts.
