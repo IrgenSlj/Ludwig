@@ -34,6 +34,7 @@ const compare = async (style, picks) => {
     };
     made.start();
     made.pace.whole = true;
+    made.ground.sky = solids.brush.ground.sky;
     solids.rows.forEach((row, i) => row.places?.length && made.batch.set(row.id, solids.bytes(solids.x.solid_mesh(i)).slice().buffer));
     return made;
   };
@@ -76,6 +77,13 @@ try {
   await on(tab, call, 'bar', { radius: 60, name: 'Post', lines: Array.from({ length: 40 }, (_, i) => [[(i % 10) * 800, Math.floor(i / 10) * 1200, 0], [(i % 10) * 800, Math.floor(i / 10) * 1200, 2700]]) });
   await hands(tab, '3d');
   await until(tab, facts, (t) => t.includes('3 parts · all passed'), 'batch: the hall stands');
+  await until(tab, () => Boolean(window.pad.solids.brush?.ground.sky), Boolean, 'batch: the sky has its spots');
+  // Eight of them, the same for every brush: each counted the whole sky anew, over a minute without a graphics card (2027-01-01).
+  await on(tab, () => {
+    const { brush, eye } = window.pad.solids;
+    brush.ground.sky = brush.ground.sky.slice(0, 8);
+    eye.shade = undefined;
+  });
   await shaded(tab);
   for (const [style, picks] of [['paper'], ['see-through'], ['lines'], ['paper', true]]) {
     const got = await on(tab, compare, style, picks);

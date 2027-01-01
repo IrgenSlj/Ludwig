@@ -175,8 +175,15 @@ export function launch() {
         send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) }, sessionId);
       // In one go too: a finger that comes up late may be a long press, which is no click.
       const tap = (x, y) => Promise.all([touch('touchStart', [x, y]), touch('touchEnd')]);
-      /** Two fingers that go apart (`by` over 1) or together, both where the browser itself would enlarge the page. */
-      const pinch = (x, y, by) => send('Input.synthesizePinchGesture', { x, y, scaleFactor: by, gestureSourceType: 'touch' }, sessionId);
+      /** Two fingers that go apart (`by` over 1) or together, both where the browser itself would enlarge the page. They are sent one place after
+       * the other, as the browser's own gesture never came through on the check's machine, which has another system (2027-01-01). */
+      const pinch = async (x, y, by) => {
+        const far = (d) => [[x - d, y], [x + d, y]];
+        const [from, to] = by > 1 ? [100 / by, 100] : [100, 100 * by];
+        await touch('touchStart', ...far(from));
+        for (let i = 1; i <= 12; i++) await touch('touchMove', ...far(from + ((to - from) * i) / 12));
+        await touch('touchEnd');
+      };
       /** The page enlarged by the browser, as it is after such a pinch or a small text field. */
       const enlarged = (pageScaleFactor) => send('Emulation.setPageScaleFactor', { pageScaleFactor }, sessionId);
       const type = (text) => send('Input.insertText', { text }, sessionId);
