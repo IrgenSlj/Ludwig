@@ -214,6 +214,7 @@ export function launch() {
         browser.kill();
         await gone;
       }
+      for (const pipe of browser.stdio) pipe?.destroy(); // its crash reporter may live on with them, and this program with it
       rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
     },
   };
