@@ -6,7 +6,7 @@ use std::process::{Command, Stdio};
 use std::time::Duration;
 
 /// How long a program on this computer may take to say what it is.
-const ASKED: Duration = Duration::from_secs(1);
+const ASKED: Duration = Duration::from_secs(3);
 
 /// Opens the address in the browser the person has chosen.
 pub fn browser(url: &str) -> Result<(), String> {

@@ -140,10 +140,10 @@ pub fn run(args: &[String]) -> Done {
                 eprintln!("agents: http://127.0.0.1:{port}/mcp with the header Authorization: Bearer {token}");
             }
         }
-        if options.show
-            && let Err(why) = show::browser(&link(port, &token))
-        {
-            eprintln!("{why}");
+        if options.show {
+            // Beside the answers: a browser takes seconds to start, and the same drawing opened again meanwhile asks who is here.
+            let link = link(port, &token);
+            std::thread::spawn(move || show::browser(&link).unwrap_or_else(|why| eprintln!("{why}")));
         }
     };
     if options.with_caller {

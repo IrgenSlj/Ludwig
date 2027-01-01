@@ -580,11 +580,11 @@ fn a_drawing_keeps_its_address_and_only_the_person_can_read_it() {
 fn a_drawing_shows_itself_once_and_ends_with_its_window() {
     use std::os::unix::fs::PermissionsExt;
     let folder = Program::folder("show", BOOK);
-    // Stands in for the browser: it writes down what it is told to open.
+    // Stands in for the browser: it writes down what it is told to open, and takes its time as one does that was not running.
     let (bin, told) = (folder.join("bin"), folder.join("told.txt"));
     std::fs::create_dir_all(&bin).unwrap();
     for name in ["open", "xdg-open"] {
-        std::fs::write(bin.join(name), format!("#!/bin/sh\necho \"$1\" >> '{}'\n", told.display())).unwrap();
+        std::fs::write(bin.join(name), format!("#!/bin/sh\necho \"$1\" >> '{}'\nsleep 1.5\n", told.display())).unwrap();
         std::fs::set_permissions(bin.join(name), std::fs::Permissions::from_mode(0o755)).unwrap();
     }
     let path = format!("{}:/usr/bin:/bin", bin.display());
