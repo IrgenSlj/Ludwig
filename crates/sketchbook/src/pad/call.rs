@@ -355,7 +355,7 @@ impl Pad {
         if !lies && let Some(on) = &named {
             for edit in &mut edits {
                 if let Edit::AddPart { def, .. } = edit {
-                    def.about.layer.get_or_insert_with(|| on.id());
+                    def.about.lay_first(on.id());
                     lies = true;
                 }
             }

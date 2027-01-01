@@ -118,6 +118,16 @@ impl About {
         Self { number: None, ..self.clone() }
     }
 
+    /// Lies on `layer` from now on; on its outline's with none.
+    pub fn lay(&mut self, layer: Option<LayerId>) {
+        self.layer = layer;
+    }
+
+    /// The same where it names no layer yet.
+    pub fn lay_first(&mut self, layer: LayerId) {
+        self.layer.get_or_insert(layer);
+    }
+
     /// Whether the book can take it. A layer or a level that is gone since is no fault: the drawing
     /// tells again.
     pub(crate) fn check(&self, book: &Book) -> Result<(), EditError> {
