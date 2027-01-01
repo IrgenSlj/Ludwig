@@ -25,12 +25,40 @@ impl From<Motion> for Carry {
     }
 }
 
-/// What carries the lines of a figure.
+/// What carries the lines of a drawing: along it, and square to it.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum By {
-    Carry(Carry),
+pub struct By {
+    pub flat: Flat,
+    pub up: Up,
+}
+
+/// What it does to them along their drawing.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Flat {
+    Motion(Motion),
     Scale(Scale),
     Pull(Pulled),
+}
+
+/// What becomes of how high a line lies over the zero of its drawing: so many times as far from the height that stays, on its other side
+/// where that is less than none, and then so much higher.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Up {
+    pub stays: f64,
+    pub times: f64,
+    pub by: f64,
+}
+
+impl Up {
+    pub(crate) const RESTS: Self = Self { stays: 0.0, times: 1.0, by: 0.0 };
+
+    pub(crate) fn of(self, high: f64) -> f64 {
+        if self.times == 1.0 { high + self.by } else { self.stays + (high - self.stays) * self.times + self.by }
+    }
+
+    pub(crate) fn rests(self) -> bool {
+        self.times == 1.0 && self.by == 0.0
+    }
 }
 
 /// What lies beyond a line goes by a vector, and the lines to the rest follow.
@@ -52,51 +80,63 @@ impl Pulled {
     }
 }
 
+/// A motion that makes things larger does so with their heights over the figure too.
 impl<T: Into<Carry>> From<T> for By {
     fn from(by: T) -> Self {
-        Self::Carry(by.into())
+        let Carry { motion, rise } = by.into();
+        Self { flat: Flat::Motion(motion), up: Up { stays: 0.0, times: motion.scale(), by: rise } }
+    }
+}
+
+impl From<Scale> for By {
+    fn from(by: Scale) -> Self {
+        Self { flat: Flat::Scale(by), up: Up::RESTS }
+    }
+}
+
+impl From<Pulled> for By {
+    fn from(by: Pulled) -> Self {
+        Self { flat: Flat::Pull(by), up: Up::RESTS }
     }
 }
 
 impl By {
     pub(crate) fn point(&self, p: Point2) -> Point2 {
-        match self {
-            Self::Carry(c) => c.motion.point(p),
-            Self::Scale(s) => s.point(p),
-            Self::Pull(pull) => pull.point(p),
+        match &self.flat {
+            Flat::Motion(motion) => motion.point(p),
+            Flat::Scale(s) => s.point(p),
+            Flat::Pull(pull) => pull.point(p),
         }
     }
 
     pub(crate) fn path(&self, path: &Path, tol: Tol) -> Result<Path, Refused> {
-        match self {
-            Self::Carry(c) => c.motion.path(path, tol),
-            Self::Scale(s) => s.path(path, tol),
-            Self::Pull(pull) => Ok(pulled(path, |p| pull.takes(p), pull.by, tol)?.unwrap_or_else(|| path.clone())),
+        match &self.flat {
+            Flat::Motion(motion) => motion.path(path, tol),
+            Flat::Scale(s) => s.path(path, tol),
+            Flat::Pull(pull) => Ok(pulled(path, |p| pull.takes(p), pull.by, tol)?.unwrap_or_else(|| path.clone())),
         }
     }
 
     pub(crate) fn mirrors(&self) -> bool {
-        matches!(self, Self::Carry(c) if c.motion.mirrors())
+        matches!(&self.flat, Flat::Motion(motion) if motion.mirrors())
     }
 
-    /// Whether every size stays what it is.
-    pub(crate) fn rigid(&self) -> bool {
+    /// The same as a motion of the figure and how far square to it, where every size stays what it is and no height turns over.
+    pub(crate) fn rigid(&self) -> Option<Carry> {
         const RIGID: f64 = 1e-12;
-        matches!(self, Self::Carry(c) if (c.motion.scale() - 1.0).abs() < RIGID)
-    }
-
-    /// How far it takes a thing off its plane, towards who looks at it.
-    pub(crate) fn rise(&self) -> f64 {
-        if let Self::Carry(c) = self { c.rise } else { 0.0 }
+        let Flat::Motion(motion) = self.flat else { return None };
+        let same = |size: f64| (size - 1.0).abs() < RIGID;
+        (same(motion.scale()) && same(self.up.times)).then_some(Carry { motion, rise: self.up.by })
     }
 
     /// Whether everything stays where it is.
     pub(crate) fn rests(&self) -> bool {
-        match self {
-            Self::Carry(c) => c.rise == 0.0 && c.motion.as_similar() == Some((1.0, 0.0, Vec2::ZERO)),
-            Self::Scale(s) => s.even() == Some(1.0),
-            Self::Pull(pull) => pull.by == Vec2::ZERO,
-        }
+        let flat = match &self.flat {
+            Flat::Motion(motion) => motion.as_similar() == Some((1.0, 0.0, Vec2::ZERO)),
+            Flat::Scale(s) => s.even() == Some(1.0),
+            Flat::Pull(pull) => pull.by == Vec2::ZERO,
+        };
+        flat && self.up.rests()
     }
 
     /// Where a construction line's place puts it. It has no size and no sides, so even a mirror only turns and moves it.
@@ -213,13 +253,15 @@ impl Sizes {
         sound.then_some(Self { base, high, by })
     }
 
-    /// The same for what lies on the figure: with one size both ways everything on it can be scaled.
+    /// The same for the lines of the figure: with one size both ways everything on it can be scaled.
     pub(crate) fn lines(&self) -> Option<By> {
-        let [x, y, _] = self.by;
-        if x == y {
-            return Motion::scaled(self.base, x).ok().map(By::from);
-        }
-        Scale::new(self.base, x, y).ok().map(By::Scale)
+        let [x, y, z] = self.by;
+        let flat = if x == y {
+            Flat::Motion(Motion::scaled(self.base, x).ok()?)
+        } else {
+            Flat::Scale(Scale::new(self.base, x, y).ok()?)
+        };
+        Some(By { flat, up: Up { stays: self.high, times: z, by: 0.0 } })
     }
 
     /// The `factor` of a call: one number, or one for each axis; lines have two.

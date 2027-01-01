@@ -15,7 +15,7 @@ pub(crate) mod window;
 
 use crate::combine::live;
 use crate::extrude;
-use crate::sizes::{By, Carry};
+use crate::sizes::{By, Carry, Flat, Up};
 use crate::stair::well::stair_of;
 use crate::transform::Operation;
 use ludwig_book::edit::Edit;
@@ -24,6 +24,7 @@ use ludwig_book::loft::Top;
 use ludwig_book::model::{Book, ItemId, Part, PartId, SheetId, With};
 use ludwig_book::part::{Definition, How, WHOLE_TURN};
 use ludwig_book::places::{PartPlace, PlaceId};
+use ludwig_book::section;
 use ludwig_book::solids::said;
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::tool::Cx;
@@ -424,7 +425,7 @@ pub(crate) fn along(cx: &mut Cx, copied_as: &[(ItemId, ItemId)], by: &By) -> Vec
     let mut ids = Vec::new();
     let mut edits = Vec::new();
     for part in all {
-        let mut def = with_lines(&part.def, &lines, by);
+        let mut def = with_lines(cx, &part.def, &lines, by);
         renamed(&mut def, now);
         edits.push(own(cx, part.id(), def, &called, &mut ids));
     }
@@ -451,7 +452,7 @@ fn renamed(def: &mut Definition, now: impl Fn(&mut ItemId)) {
 
 /// How a solid is made once these lines are carried on the figure, its outline among them. In a mirror what lay
 /// left lies right, and a turn goes the other way.
-fn with_lines(was: &Definition, lines: &[ItemId], by: &By) -> Definition {
+fn with_lines(cx: &Cx, was: &Definition, lines: &[ItemId], by: &By) -> Definition {
     let mut def = was.clone();
     let mirrored = by.mirrors();
     match &mut def.how {
@@ -460,14 +461,14 @@ fn with_lines(was: &Definition, lines: &[ItemId], by: &By) -> Definition {
         {
             turn.degrees = -turn.degrees;
         }
-        How::Along(along) if lines.contains(&along.path) => match by {
-            By::Carry(by) => along.carried(&by.motion),
+        How::Along(along) if lines.contains(&along.path) => match &by.flat {
+            Flat::Motion(motion) => along.carried(motion),
             // Of the drawing only the region's size and its way up count.
-            By::Scale(scale) if lines.contains(&was.outline) => {
+            Flat::Scale(scale) if lines.contains(&was.outline) => {
                 let grows = |way: Vec2| scale.vector(way).dot(way);
                 along.at = Vec2::new(along.at.x * grows(-along.up.perp()), along.at.y * grows(along.up));
             }
-            By::Scale(_) | By::Pull(_) => {}
+            Flat::Scale(_) | Flat::Pull(_) => {}
         },
         How::Loft(loft) if lines.contains(&was.outline) => loft.carried(|p| by.point(p)),
         _ => {}
@@ -476,9 +477,11 @@ fn with_lines(was: &Definition, lines: &[ItemId], by: &By) -> Definition {
         half.left ^= mirrored && lines.contains(&half.line);
     }
     // It stands on that line's plane, wherever that goes.
-    if by.rise() != 0.0 && lines.contains(def.how.stands_on(&def.outline)) {
+    let on = was.how.stands_on(&was.outline);
+    let rise = if lines.contains(on) { risen(cx, was, on, by.up) } else { 0.0 };
+    if rise != 0.0 {
         let up = |p: &PartPlace| match p.pose.frame {
-            Frame::Plane { origin, u, v } => Some(Frame::Plane { origin: origin + u.cross(v) * by.rise(), u, v }),
+            Frame::Plane { origin, u, v } => Some(Frame::Plane { origin: origin + u.cross(v) * rise, u, v }),
             _ => None,
         };
         def.places = def.places.carried(up).unwrap_or(def.places);
@@ -486,10 +489,22 @@ fn with_lines(was: &Definition, lines: &[ItemId], by: &By) -> Definition {
     def
 }
 
+/// How much higher this line of a solid lies then.
+fn risen(cx: &Cx, of: &Definition, line: &ItemId, up: Up) -> f64 {
+    if up.times == 1.0 {
+        return up.by;
+    }
+    let high = || {
+        let sheet = cx.book.sheet(&of.of)?;
+        section::height(sheet, sheet.item(line)?)
+    };
+    high().map_or(0.0, |high| up.of(high) - high)
+}
+
 /// The solids that are made otherwise once their outline and these lines are carried, such as one along a path that turned.
 pub(crate) fn remade(cx: &Cx, lines: &[ItemId], by: &By) -> Vec<Edit> {
     let changed = |part: &Part| {
-        let def = with_lines(&part.def, lines, by);
+        let def = with_lines(cx, &part.def, lines, by);
         (def != part.def).then(|| Edit::SetPart { id: part.id(), def })
     };
     of(cx.book, cx.sheet, lines).into_iter().filter_map(changed).collect()

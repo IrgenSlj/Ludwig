@@ -4,11 +4,11 @@
 //! exact result and the place goes back to identity: a move adds the same vector to every point, so the path's ends
 //! stay shared and level or plumb segments stay so. Any other item (a stroke, a note) moves by its place, as the
 //! pad's own drag moves it. A mirror, which no place makes, carries drafted paths, copies of a block and what a hand drew, both of
-//! which it turns over, and construction lines, which it only turns. A scale with a size of its own along each axis ([`By::Scale`])
+//! which it turns over, and construction lines, which it only turns. A scale with a size of its own along each axis ([`Flat::Scale`])
 //! carries drafted paths, hatches and construction lines; a note goes along and keeps its size, and what has a shape of its own refuses it.
 
 use crate::refs::Fault;
-use crate::sizes::{self, By};
+use crate::sizes::{self, By, Flat};
 use ludwig_book::edit::Edit;
 use ludwig_book::group;
 use ludwig_book::layer::Ink;
@@ -87,10 +87,17 @@ pub(crate) fn carry_by(
 
 /// An item that was carried on its drawing, as high as it lies once it went up or down too. `None` where nothing can lie.
 pub(crate) fn lifted(sheet: &Sheet, item: Item, by: By) -> Option<Item> {
-    if by.rise() == 0.0 {
+    if by.up.rests() {
         return Some(item);
     }
-    let high = section::height(sheet, &item)? + by.rise();
+    let Some(was) = section::height(sheet, &item) else {
+        // What has no height, as on a page, has none that another size could change.
+        return (by.up.times > 0.0 && by.up.by == 0.0).then_some(item);
+    };
+    let high = by.up.of(was);
+    if high == was {
+        return Some(item);
+    }
     (high.abs() <= EXTENT).then_some(Item { high: Some(high), ..item })
 }
 
@@ -99,10 +106,10 @@ pub(crate) fn carried_item(item: &Item, by: By, index: usize, tol: Tol) -> Resul
     if let Body::Construction(c) = &item.body {
         return Ok(Item { place: by.turned(c, &item.place).ok_or(Fault::Missing(index))?, ..item.clone() });
     }
-    match &by {
-        By::Carry(by) => moved_item(item, &by.motion, index, tol),
-        By::Scale(scale) => scaled_item(item, scale, index, tol),
-        By::Pull(_) => match &item.body {
+    match &by.flat {
+        Flat::Motion(motion) => moved_item(item, motion, index, tol),
+        Flat::Scale(scale) => scaled_item(item, scale, index, tol),
+        Flat::Pull(_) => match &item.body {
             Body::Path(p) => {
                 let path = unplaced(&p.path, &item.place, tol).and_then(|p| by.path(&p, tol));
                 let path = path.map_err(|why| Fault::Carried(index, why))?;

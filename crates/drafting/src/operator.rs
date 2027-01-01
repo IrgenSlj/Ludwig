@@ -513,8 +513,11 @@ impl Transform {
 
     /// The lines as they are once they went, and those that go along with them; none where one of them cannot go.
     fn lines_gone(&self, all: &[By], cx: &Cx) -> Vec<Item> {
-        let along =
-            if self.copies() || !all.iter().all(By::rigid) { Vec::new() } else { window::along(cx, &self.items).lines };
+        let along = if self.copies() || !all.iter().all(|by| by.rigid().is_some()) {
+            Vec::new()
+        } else {
+            window::along(cx, &self.items).lines
+        };
         let ids: Vec<ItemId> = self.items.iter().chain(&along).cloned().collect();
         cx.active().map(|sheet| selection::gone(sheet, &ids, all)).unwrap_or_default()
     }

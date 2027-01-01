@@ -3,7 +3,7 @@
 
 use crate::cut::placed_path;
 use crate::refs::TOL;
-use crate::sizes::{By, Sizes};
+use crate::sizes::{By, Flat, Sizes, Up};
 use crate::transform::carried_item;
 use ludwig_book::extent;
 use ludwig_book::finish::{Finish, Rim};
@@ -111,11 +111,11 @@ impl Lines {
     }
 }
 
-/// Another size all ways goes by a motion, which every kind of line takes.
+/// Another size all ways goes by a motion, which every kind of line takes. How high they lie is for the place of their solid to say.
 fn about(flat: Scale, about: Point2) -> By {
     let by = flat.about(about);
     let even = by.even().and_then(|k| Motion::scaled(about, k).ok());
-    even.map_or(By::Scale(by), By::from)
+    By { flat: even.map_or(Flat::Scale(by), Flat::Motion), up: Up::RESTS }
 }
 
 /// The lines a solid is made from: those of its figure, or the same once `laid` has carried them.

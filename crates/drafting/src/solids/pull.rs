@@ -7,7 +7,7 @@ use super::sized::{Figure, straight};
 use super::{Carry, Fault, Taken, carry_on, free, places, whole};
 use crate::extrude;
 use crate::refs::TOL;
-use crate::sizes::{By, Pulled};
+use crate::sizes::{By, Flat, Pulled};
 use crate::transform::Operation;
 use ludwig_book::edit::Edit;
 use ludwig_book::extent;
@@ -474,7 +474,7 @@ impl Pull {
             }
         }
         // A hole goes whole or stays.
-        let mut region = vec![(def.outline.clone(), By::Pull(flat))];
+        let mut region = vec![(def.outline.clone(), By::from(flat))];
         for hole in def.paths().filter(|l| **l != def.outline) {
             let Some(path) = figure.path(hole) else { continue };
             let [low, high] = extent::wide(&path, flat.way);
@@ -493,9 +493,9 @@ impl Pull {
                     return Err(ROUND);
                 }
             }
-            How::Along(along) => region = vec![(along.path.clone(), By::Pull(flat))],
+            How::Along(along) => region = vec![(along.path.clone(), By::from(flat))],
             How::Loft(loft) => match &mut loft.top {
-                Top::Path { path, .. } => region.push((path.clone(), By::Pull(flat))),
+                Top::Path { path, .. } => region.push((path.clone(), By::from(flat))),
                 Top::Point(p) => {
                     ends.push(*p);
                     *p = flat.point(*p);
@@ -504,7 +504,8 @@ impl Pull {
             },
             How::Depth(_) | How::Pipe(_) | How::Roof(_) => {}
         }
-        for path in region.iter().filter(|(_, by)| matches!(by, By::Pull(_))).filter_map(|(line, _)| figure.path(line))
+        for path in
+            region.iter().filter(|(_, by)| matches!(by.flat, Flat::Pull(_))).filter_map(|(line, _)| figure.path(line))
         {
             // Where an oval starts is no corner of it.
             if path.ellipse().is_some() {
