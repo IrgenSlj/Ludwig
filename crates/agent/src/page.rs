@@ -55,6 +55,11 @@ const CODES: [&str; 21] = [
     "wrong_session",
 ];
 
+/// How many parts a step has at most where the person follows each.
+const MOST: usize = 5;
+/// For how many rests of the page (0.4 s each) they see it as a proposal before it is drawn.
+const SEEN: u32 = 2;
+
 /// Hold one for the lifetime of the host's document connection.
 pub struct PageDocument<P> {
     page: P,
@@ -187,6 +192,28 @@ impl<P: Page> PageDocument<P> {
         Ok(())
     }
 
+    /// Together with the person a step is small enough to follow, and comes when their hand is free.
+    fn hand_free(&mut self, request: &Value) -> Result<(), Refusal> {
+        let things = 1 + request["then"].as_array().map_or(0, Vec::len);
+        if things > MOST {
+            let why = format!(
+                "the person follows each step (Together), and this one has {things} parts: send at most {MOST}, one named thing of the \
+                 drawing, and the rest with the next calls. Nothing is drawn"
+            );
+            return Err(refuse("bad_request", why));
+        }
+        let mut asked = 1;
+        while self.ask(&json!({"ask": "hand"}))?["waiting"] == true {
+            if !self.page.rest(asked) {
+                let why = "the person is in the middle of drawing something themselves, so nothing is drawn yet: make the same call again to go \
+                           on waiting";
+                return Err(refuse("not_answered", why));
+            }
+            asked += 1;
+        }
+        Ok(())
+    }
+
     /// The scope as the page knows it, or a refusal when it is of another connection or page session.
     fn at(&self, scope: &Scope) -> Result<Value, Refusal> {
         match &self.known {
@@ -255,6 +282,9 @@ impl<P: Page> Document for PageDocument<P> {
         self.read_file(&mut request)?;
         for step in request.get_mut("then").and_then(Value::as_array_mut).into_iter().flatten() {
             self.read_file(step)?;
+        }
+        if self.pace.together() {
+            self.hand_free(&request)?;
         }
         let mut answer = self.ask(&json!({"ask": "propose", "at": at, "request": request}))?;
         self.proposed = None;
@@ -341,6 +371,10 @@ impl<P: Page> Document for PageDocument<P> {
         }
         let question = json!({"ask": "commit", "at": at, "proposal": id, "person": self.person});
         let mut asked = 1;
+        // The person sees it in the colour of a proposal before it is drawn: about a second is followed best.
+        while self.pace.together() && asked <= SEEN && self.page.rest(asked) {
+            asked += 1;
+        }
         let mut made = self.ask(&question)?;
         while made["waiting"] == true {
             if !self.page.rest(asked) {

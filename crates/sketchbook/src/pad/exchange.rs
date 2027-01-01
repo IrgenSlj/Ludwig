@@ -60,12 +60,14 @@ pub enum Did {
     Looked,
     Proposed,
     Showed,
+    /// It has a step ready, and waits until the person's hand is free.
+    Held,
 }
 
-names!(Did { Looked: "looked", Proposed: "proposed", Showed: "showed" });
+names!(Did { Looked: "looked", Proposed: "proposed", Showed: "showed", Held: "held" });
 
 impl Did {
-    /// `None` for what it asks over and over while it waits, and for what comes with another question.
+    /// `None` for what comes with another question, and for what it asks over and over while it waits: [`Pad::program_held`].
     fn of(asked: &str) -> Option<Self> {
         Some(match asked {
             "read" => Did::Looked,
@@ -217,6 +219,15 @@ impl Pad {
         let Some((program, did)) = self.exchange.program.as_mut().zip(Did::of(asked).filter(|_| !back)) else { return };
         program.did = Some((did, program.did.map_or(1, |(_, n)| n + 1)));
         self.changed.chrome |= self.ai.open;
+    }
+
+    /// The program has a step ready and waits for the person's hand: one sign, however often it asks.
+    pub(super) fn program_held(&mut self) {
+        if let Some(program) = self.exchange.program.as_mut().filter(|p| p.did.is_none_or(|(did, _)| did != Did::Held))
+        {
+            program.did = Some((Did::Held, program.did.map_or(1, |(_, n)| n + 1)));
+            self.changed.chrome = true;
+        }
     }
 
     /// The program says something to the person.

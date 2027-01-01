@@ -3,7 +3,7 @@
 
 import { h } from './dom.js';
 
-const DID = { looked: 'looked at the drawing', proposed: 'sent a step', showed: 'showed a view' };
+const DID = { looked: 'looked at the drawing', proposed: 'sent a step', showed: 'showed a view', held: 'has a step ready for when your hand is free' };
 /** From so many seconds on they are said; after so many the line goes: whoever is quiet so long has most likely ended. */
 const SAID = 10;
 const ENDS = 300;
@@ -29,7 +29,7 @@ export class GoesOn {
     this.el.hidden = !on;
     clearTimeout(this.due);
     if (!on) return;
-    const ago = s < SAID ? '' : s < 60 ? ` · ${s} s ago` : ` · ${Math.floor(s / 60)} min ago`;
+    const ago = s < SAID || program.did === 'held' ? '' : s < 60 ? ` · ${s} s ago` : ` · ${Math.floor(s / 60)} min ago`;
     const text = `${program.name} ${DID[program.did]}${ago}`;
     if (text !== this.el.textContent) this.el.textContent = text;
     this.due = setTimeout(() => this.says(), 1000);

@@ -73,6 +73,10 @@ impl Pace {
         })
     }
 
+    pub(crate) fn together(&self) -> bool {
+        self.together
+    }
+
     pub(crate) fn forget(&mut self) {
         self.told = false;
     }

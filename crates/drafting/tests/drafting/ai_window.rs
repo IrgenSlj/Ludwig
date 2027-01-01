@@ -401,3 +401,34 @@ fn a_program_gives_signs_and_hears_the_pace_that_is_kept() {
     let prefs: Prefs = json::from_str(&kept).unwrap();
     assert_eq!(prefs.ai.pace, Pace::Together, "{kept}");
 }
+
+/// Together the program's next step is held back while the person is in the middle of something; the window says so once.
+#[test]
+fn a_program_that_works_together_waits_for_the_hand() {
+    let mut r = rig();
+    r.cmd(r#"{"do":"program","program":"ludwig"}"#);
+    let hand = |r: &mut Rig| r.pad.answer(r#"{"ask":"hand","program":{"name":"Helper"}}"#).0 == WAITS;
+    let held = |r: &Rig| r.pad.chrome().ai.program.unwrap().did == Some((Did::Held, 1));
+    r.cmd(r#"{"do":"pick","tool":"line"}"#);
+    r.tap(Point2::new(100.0, 100.0));
+    assert!(!hand(&mut r), "fast, it goes on");
+    r.cmd(r#"{"do":"ai","pace":"together"}"#);
+    assert!(hand(&mut r) && hand(&mut r) && held(&r), "a line is begun");
+    r.tap(Point2::new(200.0, 100.0));
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert!(!hand(&mut r), "and done");
+
+    // What is dragged counts too; what is selected does not.
+    r.cmd(r#"{"do":"pick","tool":"select"}"#);
+    r.tap(Point2::new(150.0, 100.0));
+    assert!(!r.pad.chrome().ai.program.unwrap().waits && !hand(&mut r));
+    r.ev(Phase::Down, Point2::new(150.0, 100.0));
+    assert!(hand(&mut r));
+    r.ev(Phase::Up, Point2::new(150.0, 100.0));
+    assert!(!hand(&mut r));
+
+    // The switch is for those that connect: a model in the page's own tab is not asked to wait.
+    r.ev(Phase::Down, Point2::new(150.0, 100.0));
+    r.cmd(r#"{"do":"ai","tab":"local"}"#);
+    assert!(!hand(&mut r));
+}

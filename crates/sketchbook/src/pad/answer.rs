@@ -6,6 +6,7 @@
 //! | Question | Answer |
 //! |---|---|
 //! | `{"ask":"read","known":{"session","revision"} or null,"on":SHEET or null,"person":true or left out}` | `AT`, and `"book"` when it is not the one known |
+//! | `{"ask":"hand"}` | `{"waiting"}`: true where the person works together with the program and is in the middle of something: its next step waits |
 //! | `{"ask":"propose","at":AT,"request":{"id","args","checks"}}` | `{"record","summary"}`, with `"waits":true` where its commit will wait for the person |
 //! | `{"ask":"commit","at":AT,"proposal":ID,"person":true or left out}` | `{"revision"}`; `{"waiting":true}` until the person says yes, where it waits for that ([`Ask`](super::agent::Ask)) |
 //! | `{"ask":"receipt","proposal":ID}` | `{"revision"}`, null when this session never committed it |
@@ -28,7 +29,7 @@
 //! asked for again as a receipt, so nothing is made twice.
 
 use super::agent::Pace;
-use super::exchange::Asker;
+use super::exchange::{Asker, Words};
 use super::gather::Solid;
 use super::record::InShort;
 use super::{Effects, Pad, PadError, ProposalRefusal, Steps};
@@ -102,6 +103,15 @@ impl ToJson for Hand<'_> {
     }
 }
 
+/// An answer with what the program has not heard yet.
+fn with(words: Option<&Words>, fields: &[(&str, &dyn ToJson)]) -> String {
+    let mut fields = fields.to_vec();
+    if let Some(words) = &words {
+        fields.push(("words", words));
+    }
+    json::to_string(&Answer(&fields))
+}
+
 impl Pad {
     /// Answers one question, and says what to refresh: only a commit changes the book.
     pub fn answer(&mut self, question: &str) -> (String, Effects) {
@@ -120,37 +130,18 @@ impl Pad {
         let mut effects = Effects::default();
         let asker: Option<Asker> = f.opt("program").map_err(bad)?;
         let words = asker.and_then(|asker| self.words_for(&asker));
-        let answer = |fields: &[(&str, &dyn ToJson)]| {
-            let mut fields = fields.to_vec();
-            if let Some(words) = &words {
-                fields.push(("words", words));
-            }
-            json::to_string(&Answer(&fields))
-        };
+        let answer = |fields: &[(&str, &dyn ToJson)]| with(words.as_ref(), fields);
         let asked = text("ask")?;
         self.program_did(&asked);
         let said = match asked.as_str() {
-            "read" => {
-                let known: Option<Known> = f.opt("known").map_err(bad)?;
-                self.hosted(f.or("person", false).map_err(bad)?);
-                self.works_on(f.opt::<String>("on").map_err(bad)?.as_deref());
+            "read" => return self.read(&f, words.as_ref()).map_err(bad),
+            "hand" => {
+                let waiting = self.holds_back();
+                if waiting {
+                    self.program_held();
+                }
                 effects = self.finish_call();
-                let session = self.session();
-                let hand = Hand::of(self);
-                let mut said: Vec<(&str, &dyn ToJson)> = vec![
-                    ("session", &session),
-                    ("revision", &self.revision),
-                    ("sheet", &self.sheet.0),
-                    ("hand", &hand),
-                ];
-                let pace = self.pace();
-                if pace != Pace::Fast {
-                    said.push(("pace", &pace));
-                }
-                if known.is_none_or(|k| k.session != session || k.revision != self.revision) {
-                    said.push(("book", &self.book));
-                }
-                answer(&said)
+                answer(&[("waiting", &waiting)])
             }
             "propose" => {
                 let at = at()?;
@@ -212,6 +203,24 @@ impl Pad {
             _ => return Err(PadError::Question("an unknown question".into())),
         };
         Ok((said, effects))
+    }
+
+    /// Where the book stands, what the person has in hand, and the book where the program's copy is another.
+    fn read(&mut self, f: &Fields, words: Option<&Words>) -> Result<(String, Effects), Error> {
+        let known: Option<Known> = f.opt("known")?;
+        self.hosted(f.or("person", false)?);
+        self.works_on(f.opt::<String>("on")?.as_deref());
+        let effects = self.finish_call();
+        let (session, hand, pace) = (self.session(), Hand::of(self), self.pace());
+        let mut said: Vec<(&str, &dyn ToJson)> =
+            vec![("session", &session), ("revision", &self.revision), ("sheet", &self.sheet.0), ("hand", &hand)];
+        if pace != Pace::Fast {
+            said.push(("pace", &pace));
+        }
+        if known.is_none_or(|k| k.session != session || k.revision != self.revision) {
+            said.push(("book", &self.book));
+        }
+        Ok((with(words, &said), effects))
     }
 
     /// The receipt of a proposal for a program that asks after a silence and knows the session it spoke to, which may be gone.

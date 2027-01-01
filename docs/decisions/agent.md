@@ -60,8 +60,12 @@ The owner wants to take part in what an agent draws, at a pace a person can foll
   page can't know whether it still thinks, so it doesn't say so, and after five minutes the line goes. The page keeps the clock: no frame is drawn for it.
 - **A wait holds up nothing.** Calls of a program are met one at a time. A `talk` that waited for a word held up its other calls for up to 40 s (one look took 30.7 s, and
   0.08 s without); now the next call ends the wait.
-- **Not here yet:** a step that waits until the person's hand is free, and a plan they can change.
-- **Would reverse:** agents that draw all at once in spite of Together: then a step with too much in it is refused.
+- **Ludwig keeps the pace, not the agent's goodwill (2.8 b).** In Together a step is refused when it has more than five parts, with the word to split it. It waits while the
+  person is in the middle of something, a line begun or anything dragged, for 40 s at most, and then says so. Before it is drawn it stands for about a second in the colour
+  of a proposal. An agent hears nothing new of this but refusals it knows: `not_answered`, and make the same call again.
+- **The wait comes before the step is made,** not before it is saved. What the person finishes meanwhile changes the drawing, and a step made before that would be refused anyhow.
+- **Not here yet:** a plan they can change. And the view stays where it is: it goes along only after *Follow*, as before.
+- **Would reverse:** five parts that cut one thing in two; people who leave a line begun and wonder why nothing comes.
 
 ## What the person types in the window reaches the connected agent (3.9, V457, V474, 2027-01-01)
 

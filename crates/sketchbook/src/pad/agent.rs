@@ -215,9 +215,14 @@ impl Pad {
         AiView { open: self.ai.open, tab: self.ai.tab, ask, pace, waits, away, along, views, program, talk }
     }
 
-    /// How the person wants a program to work beside them.
+    /// How the person wants a program to work beside them. The window asks it of those that connect alone.
     pub(super) fn pace(&self) -> Pace {
-        self.ai.pace
+        if self.ai.tab == Some(Tab::Local) { Pace::Fast } else { self.ai.pace }
+    }
+
+    /// Whether a program that works together with the person holds its next step back: their hand is in the middle of something.
+    pub(super) fn holds_back(&self) -> bool {
+        self.pace() == Pace::Together && (self.amid() || !self.recognizer.idle())
     }
 
     fn asks_for(&self) -> Ask {

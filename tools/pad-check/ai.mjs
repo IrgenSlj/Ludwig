@@ -163,6 +163,17 @@ try {
   await until(other, signs, (g) => g.pace === 'Together', 'Together is a press');
   check((await on(other, reads)) === 'together', 'and the program is told');
   await shoot(other, 'together');
+  const begun = () => {
+    window.pad.send({ do: 'typed', text: 'line' });
+    window.pad.send({ do: 'typed', text: '0,0' });
+  };
+  const hand = () => JSON.parse(window.pad.answer(JSON.stringify({ ask: 'hand', program: { name: 'Helper' } }))).waiting;
+  check(!(await on(other, hand)), 'a free hand holds no step back');
+  await on(other, begun);
+  check(await on(other, hand), 'a line begun does');
+  await until(other, signs, (g) => g.says === 'Helper has a step ready for when your hand is free', 'and the talk says so');
+  await on(other, () => window.pad.send({ do: 'cancel' }));
+  await until(other, hand, (h) => !h, 'with the line away it goes on');
   const clock = () => import('./goeson.js').then(({ GoesOn }) => {
     let now = 0;
     const line = new GoesOn(() => now);
