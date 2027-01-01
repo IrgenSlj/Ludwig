@@ -21,7 +21,7 @@ use ludwig_book::grid::GridId;
 use ludwig_book::model::{Sheet, SheetKind};
 use ludwig_book::pen::{Change, Opacity, Outline};
 use ludwig_book::placed::{figures, is_figure, stands};
-use ludwig_ops::modes::DRAGS_SOLIDS;
+use ludwig_ops::modes::{DRAGS_POINT, DRAGS_SOLIDS};
 use ludwig_ops::table::{ludwig as l, pad as p, shared as s};
 use ludwig_ops::{CommandSpec, Family, Input, Life, REST, Seen, Step, Steps};
 
@@ -550,7 +550,7 @@ impl Pad {
         }
         if let Some(pull) = &pull {
             let whole = pull.takes.is_none();
-            let steps = self.life.step(Input::Lend(if whole { &l::MOVE } else { &l::STRETCH }));
+            let steps = self.life.step(Input::Lend(DRAGS_POINT[usize::from(whole)]));
             let _ = self.carry(steps, None, "");
             if !whole {
                 let out = self.tell(&Act::Pull(pull.clone()));

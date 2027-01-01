@@ -459,6 +459,8 @@ pub static ON_SOLIDS: [&C; 1] = [&l::UNION];
 pub static DELETES: [&C; 2] = [&s::DELETE, &l::DELETE_SOLID];
 /// What a drag of a solid on a drawing begins, and what with Alt held.
 pub static DRAGS_SOLIDS: [&C; 2] = [&l::MOVE, &l::COPY];
+/// What a drag of a point of a line begins, and what where the whole line goes with the point.
+pub static DRAGS_POINT: [&C; 2] = [&l::STRETCH, &l::MOVE];
 
 static USUAL_DRAWN: [&C; 24] = [
     &s::LINE,
