@@ -151,14 +151,8 @@ impl Pad {
             "propose" => {
                 let at = at()?;
                 self.still(&at)?;
-                let request: Steps = f.req("request").map_err(bad)?;
-                self.works_on(Some(&at.sheet));
-                let row = request.rows(|id| id);
-                let (p, asks) = self.propose_on(&request, &at.sheet)?;
-                let (id, summary) = (p.id.clone(), p.summary(&row, &at.sheet));
-                self.list_proposal(&request, &at.sheet, asks);
-                let (record, waits) =
-                    (InShort(self.proposal.as_ref().expect("the call just answered")), self.asks(&id));
+                let (summary, waits) = self.listed(&f.req("request").map_err(bad)?, &at.sheet)?;
+                let record = InShort(self.proposal.as_ref().expect("the call just answered"));
                 let mut said: Vec<(&str, &dyn ToJson)> = vec![("record", &record), ("summary", &summary)];
                 if waits {
                     said.push(("waits", &true));
@@ -213,6 +207,16 @@ impl Pad {
             _ => return Err(PadError::Question("an unknown question".into())),
         };
         Ok((said, effects))
+    }
+
+    /// A program's steps tried on a sheet and listed in the window: what they do in words, and whether a commit will wait.
+    fn listed(&mut self, request: &Steps, sheet: &str) -> Result<(String, bool), PadError> {
+        self.works_on(Some(sheet));
+        let row = request.rows(|id| id);
+        let (p, asks) = self.propose_on(request, sheet)?;
+        let (id, summary) = (p.id.clone(), p.summary(&row, sheet));
+        self.list_proposal(request, sheet, asks);
+        Ok((summary, self.asks(&id)))
     }
 
     /// Whether the book is as the program read it.
