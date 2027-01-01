@@ -31,6 +31,7 @@ mod free;
 mod golden;
 mod grid;
 mod heights;
+mod hung;
 mod inspect;
 mod kinds;
 mod laser;

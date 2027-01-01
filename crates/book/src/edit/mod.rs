@@ -20,6 +20,7 @@ use crate::Vec2;
 use crate::eye::{Eye, EyeDef, EyeId};
 use crate::family::{Family, Fit};
 use crate::grid::{Grid, GridDef, GridId};
+use crate::hung::Hung;
 use crate::json::{self, ToJson};
 use crate::layer::{Layer, LayerDef, LayerId, Own};
 use crate::level::{Level, LevelDef, LevelId};
@@ -353,6 +354,11 @@ pub enum Edit {
     PrintIn {
         sheet: SheetId,
         print: Option<PrintId>,
+    },
+    /// The files and links that hang on a sketch, all of them.
+    Hang {
+        sheet: SheetId,
+        hung: Vec<Hung>,
     },
     /// Whether a sheet of paper has a legend of what its look prints otherwise.
     LegendSheet {

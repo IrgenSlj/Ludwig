@@ -121,6 +121,7 @@ impl ToJson for SheetHead {
             .field_if(self.print.is_some(), "print", &self.print)
             .field_if(self.legend, "legend", &self.legend)
             .field_if(!self.lists.is_empty(), "lists", &self.lists)
+            .field_if(!self.hung.is_empty(), "hung", &self.hung)
             .field_if(self.family.is_some(), "family", &self.family)
             .field_if(self.shows.is_some(), "shows", &self.shows)
             .field_if(self.stands.is_some(), "stands", &self.stands);
@@ -151,6 +152,7 @@ impl FromJson for SheetHead {
             print: f.opt("print")?,
             legend: f.or("legend", false)?,
             lists: f.or("lists", Vec::new())?,
+            hung: f.or("hung", Vec::new())?,
             family: f.opt("family")?,
         })
     }

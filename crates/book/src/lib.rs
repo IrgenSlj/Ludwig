@@ -57,6 +57,7 @@ pub mod ground;
 pub mod group;
 pub mod hatch;
 pub mod hit;
+pub mod hung;
 pub mod ids;
 pub mod inspect;
 pub mod issue;

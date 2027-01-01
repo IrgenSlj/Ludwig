@@ -21,6 +21,7 @@ use ludwig_book::dash;
 use ludwig_book::facts::Question;
 use ludwig_book::family::{Fit, Told};
 use ludwig_book::ground;
+use ludwig_book::hung::Hung;
 use ludwig_book::json::{Out, ToJson};
 use ludwig_book::light::Glow;
 use ludwig_book::line_type::LineType;
@@ -119,6 +120,8 @@ pub struct SheetView {
     pub legend: bool,
     /// The kinds of part a page can list, and whether it does; none without a part.
     pub lists: Vec<Listed>,
+    /// The files and links that hang on it.
+    pub hung: Vec<Hung>,
     /// A block's named values and types.
     pub family: Option<Told>,
 }
@@ -192,6 +195,7 @@ impl SheetView {
             } else {
                 Vec::new()
             },
+            hung: h.hung.clone(),
             family: Told::of(sheet),
         }
     }
@@ -441,6 +445,7 @@ impl ToJson for SheetView {
             .field_if(self.zero.is_some(), "zero", &self.zero.map(Zero))
             .field_if(self.legend, "legend", &self.legend)
             .field_if(!self.lists.is_empty(), "lists", &self.lists)
+            .field_if(!self.hung.is_empty(), "hung", &self.hung)
             .field_if(self.seen.is_some(), "seen", &self.seen)
             .field_if(self.shows.is_some(), "shows", &self.shows.map(Switches))
             .field_if(self.stands.is_some(), "stands", &self.stands)
@@ -811,7 +816,7 @@ impl Pad {
             line_types: self.book.live_line_types().map(LineTypeView::of).collect(),
             prints: self.prints_view(),
             copies: self.copies_view(),
-            pictures: self.book.pictures().into_iter().map(str::to_owned).collect(),
+            pictures: self.book.media().into_iter().map(str::to_owned).collect(),
             px_per_unit: self.view.px_per_unit,
             zoom: self.zoom(),
             scale: self.shown_scale(),

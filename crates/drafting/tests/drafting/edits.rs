@@ -16,6 +16,7 @@ enum Hand {
     /// These words of a file of the page.
     Drawings(&'static str),
     Sheet(&'static str),
+    Hung(&'static str),
     Layers(&'static str),
     Family(&'static str),
     Views(&'static str),
@@ -25,7 +26,7 @@ enum Hand {
     /// Nowhere yet; the row of the plan that brings it.
     Not(&'static str),
 }
-use Hand::{Drawings, Family, Layers, LineTypes, Materials, Not, Run, Scenes, Sheet, Views};
+use Hand::{Drawings, Family, Hung, Layers, LineTypes, Materials, Not, Run, Scenes, Sheet, Views};
 
 macro_rules! page {
     ($file:literal) => {
@@ -47,6 +48,7 @@ const WAYS: &[(&str, Hand, &str)] = &[
     ("SheetState", Drawings("do: 'sheet_state'"), "sheet"),
     ("MoveSheet", Drawings("do: 'move_sheet'"), "sheet"),
     ("TurnSheet", Sheet("do: 'look'"), "none: paper and trace are the pad's, which no program draws in"),
+    ("Hang", Hung("do: 'hang'"), "none: a file comes from the person's computer, and a program works in the drawing"),
     ("StyleSheet", Run("edit_paper"), "edit_paper"),
     ("ScaleSheet", Run("edit_paper"), "edit_paper"),
     ("TitleSheet", Sheet("do: 'title'"), "title_block"),
@@ -124,6 +126,7 @@ fn every_kind_of_edit_is_made_by_hand_and_by_a_program() {
             Run(id) => hosted(&catalogue).any(|c| c.id == *id),
             Drawings(words) => page(page!("sheetlist.js"), words),
             Sheet(words) => page(page!("sheet.js"), words),
+            Hung(words) => page(page!("hung.js"), words),
             Layers(words) => page(page!("layerlist.js"), words) || page(page!("layersettings.js"), words),
             Family(words) => page(page!("family.js"), words),
             Views(words) => page(page!("viewkey.js"), words),

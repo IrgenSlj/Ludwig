@@ -7,6 +7,7 @@ use crate::Point2;
 use crate::facts::Question;
 use crate::family::Family;
 use crate::frame::Frame;
+use crate::hung::{self, Hung};
 use crate::layer::Layer;
 use crate::list::List;
 use crate::model::{
@@ -47,6 +48,7 @@ impl Writer<'_> {
             print: None,
             legend: false,
             lists: Vec::new(),
+            hung: Vec::new(),
             family: None,
             shows: None,
             stands: None,
@@ -227,6 +229,19 @@ impl Writer<'_> {
             (None, None) => return Err(EditError::Invalid("the sheet has no such list of parts")),
         }
         Ok(self.head(head, |h| h.lists = lists))
+    }
+
+    /// The files and links that hang on a sketch. One that was made a drawing keeps its own, and they can be taken off.
+    pub fn hang(&self, sheet: &SheetId, hung: Vec<Hung>) -> Changed {
+        let head = self.live_head(sheet)?;
+        if head.kind != SheetKind::Trace && hung.len() >= head.hung.len() {
+            return Err(EditError::Invalid("files and links hang on a sketch"));
+        }
+        if hung.len() > hung::MOST {
+            return Err(EditError::Invalid("a sketch holds no more than 100 files and links"));
+        }
+        hung.iter().try_for_each(Hung::check).map_err(EditError::Invalid)?;
+        Ok(self.head(head, |h| h.hung = hung))
     }
 
     pub fn set_family(&self, sheet: &SheetId, family: Option<Family>) -> Changed {

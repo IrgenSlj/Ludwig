@@ -22,6 +22,7 @@ use ludwig_book::eye::HOME;
 use ludwig_book::frame::Frame;
 use ludwig_book::grid::GridId;
 use ludwig_book::hatch::Pattern;
+use ludwig_book::hung::Hung;
 use ludwig_book::json::Value;
 use ludwig_book::light::Glow;
 use ludwig_book::model::{Book, Image, PartId, Place, SheetId, SheetKind, Sticky};
@@ -289,6 +290,16 @@ pub enum Command {
     BesideSolids,
     DeleteSheet {
         sheet: String,
+    },
+    /// Hang a file or a link on a sketch. The page keeps a file's bytes under their hash, as it does a picture's.
+    Hang {
+        sheet: String,
+        thing: Hung,
+    },
+    /// Take the thing at this place of the list off a sketch.
+    Unhang {
+        sheet: String,
+        at: usize,
     },
     /// Lay a sketch once more over itself, with its layers and all that lies on it, and take the copy in hand.
     CopySketch {
@@ -606,6 +617,8 @@ impl Pad {
             Command::Prefs { prefs } => self.take_prefs(*prefs),
             Command::MoveSheet { sheet, by } => self.move_sheet(&sheet, by)?,
             Command::DeleteSheet { sheet } => self.delete_sheet(&sheet)?,
+            Command::Hang { sheet, thing } => self.hang(&sheet, thing)?,
+            Command::Unhang { sheet, at } => self.unhang(&sheet, at)?,
             Command::CopySketch { sheet } => self.copy_sketch(&sheet)?,
             Command::BesideSolids => self.beside_solids(),
             drawing @ (Command::NewFigure { .. }

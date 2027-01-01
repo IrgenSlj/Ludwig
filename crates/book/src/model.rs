@@ -12,13 +12,14 @@ pub use crate::finish::{End, Finish, Rim, Shell};
 use crate::frame::Frame;
 use crate::grid::Grid;
 use crate::hatch::Pattern;
+pub use crate::hung::Hung;
 pub use crate::ids::{ItemId, SheetId};
 use crate::json::names;
 pub use crate::layer::{Layer, LayerId, Layered};
 use crate::level::Level;
 use crate::light::Light;
 use crate::line_type::LineType;
-pub use crate::list::List;
+use crate::list::List;
 use crate::matter::Matter;
 pub use crate::note::{BASELINE, CAPITAL, NOTE_LINE, Note, Sticky};
 use crate::order::OrderKey;
@@ -673,6 +674,8 @@ pub struct SheetHead {
     pub legend: bool,
     /// The parts it lists, each kind of part once.
     pub lists: Vec<List>,
+    /// The files and links that hang on it, in the order they were put there.
+    pub hung: Vec<Hung>,
     /// A block's named values and types ([`crate::family`]).
     pub family: Option<crate::family::Family>,
     /// What an engine draws on it from the solids; `None` for a sheet that is drawn by hand.
@@ -804,14 +807,14 @@ impl Book {
             })
             .filter(|s| !s.head.hidden)
     }
-    /// The kept pictures its live sheets name, by hash, each once and in order: the bytes a saved file carries.
-    pub fn pictures(&self) -> Vec<&str> {
-        let mut out: Vec<&str> = (self.sheets.iter().filter(|s| !s.head.meta.deleted).flat_map(Sheet::live))
-            .filter_map(|i| match &i.body {
-                Body::Image(p) => Some(p.hash.as_str()),
-                _ => None,
-            })
-            .collect();
+    /// The kept pictures on its live sheets and the files that hang there, by hash, each once and in order: the bytes a saved file carries.
+    pub fn media(&self) -> Vec<&str> {
+        let sheets = || self.sheets.iter().filter(|s| !s.head.meta.deleted);
+        let pictures = sheets().flat_map(Sheet::live).filter_map(|i| match &i.body {
+            Body::Image(p) => Some(p.hash.as_str()),
+            _ => None,
+        });
+        let mut out: Vec<&str> = pictures.chain(sheets().flat_map(|s| &s.head.hung).filter_map(Hung::file)).collect();
         ludwig_math::sorted::sort_by(&mut out, |a, b| a.cmp(b));
         out.dedup();
         out

@@ -7,6 +7,7 @@ use super::{Pad, PadError};
 use crate::Point2;
 use ludwig_book::edit::{self, Edit};
 use ludwig_book::frame::Frame;
+use ludwig_book::hung::Hung;
 use ludwig_book::json::{Out, ToJson};
 use ludwig_book::layer::{Layer, LayerDef, LayerId};
 use ludwig_book::model::{Anchor, Body, Book, Image, Item, ItemId, Pen, Place, Rect, Sheet, SheetId, SheetKind};
@@ -211,6 +212,25 @@ impl Pad {
         self.sketch_layer = picked.and_then(|at| self.book.layers_of(&id).nth(at)).map(|l| l.id());
         self.turn_to(id);
         Ok(())
+    }
+
+    /// One more file or link on a sketch, last in its list; the same once more changes nothing.
+    pub(super) fn hang(&mut self, sheet: &str, thing: Hung) -> Result<(), PadError> {
+        let head = &self.live_sheet(sheet)?.head;
+        if head.hung.contains(&thing) {
+            return Ok(());
+        }
+        let hung = head.hung.iter().cloned().chain([thing]).collect();
+        self.commit_or_refuse(vec![Edit::Hang { sheet: SheetId(sheet.to_owned()), hung }])
+    }
+
+    pub(super) fn unhang(&mut self, sheet: &str, at: usize) -> Result<(), PadError> {
+        let mut hung = self.live_sheet(sheet)?.head.hung.clone();
+        if at >= hung.len() {
+            return Err(PadError::Invalid("nothing hangs at that place of the list"));
+        }
+        hung.remove(at);
+        self.commit_or_refuse(vec![Edit::Hang { sheet: SheetId(sheet.to_owned()), hung }])
     }
 
     /// "Sketch 1 copy", or the next number of that; a copy of a copy is called after the first too.

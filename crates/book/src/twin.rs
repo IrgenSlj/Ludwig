@@ -25,6 +25,7 @@ pub fn sketch(
         Edit::SheetState { sheet: sheet(), hidden: false, locked: false, opacity: head.opacity },
         Edit::MoveSheet { sheet: sheet(), above: Some(of.clone()) },
     ];
+    edits.extend((!head.hung.is_empty()).then(|| Edit::Hang { sheet: sheet(), hung: head.hung.clone() }));
     edits.extend(head.home.is_some().then(|| Edit::SetHome { sheet: sheet(), home: head.home }));
 
     // Its own layers, and the one a background of before 2027 lies on, which does not say whose it is.
