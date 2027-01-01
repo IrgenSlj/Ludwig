@@ -122,6 +122,7 @@ mod split;
 mod stair;
 mod stair_opening;
 mod stair_whole;
+mod stands_anew;
 mod step_back;
 mod steps;
 mod straight_shapes;

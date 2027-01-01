@@ -14,7 +14,6 @@ const SEVERAL = 'Several';
 const OWN = 'Instrument’s own';
 /** What a row says where no colour is given: a line has its instrument's, a solid its part's or the view's. */
 const plain = (r) => (r.run !== 'describe' ? OWN : r.usual ? 'As its part' : 'As the view');
-const NUMBERS = ['level', 'height', 'run_past', 'depth', 'degrees', 'rise', 'climb', 'lean', 'radius', 'top', 'tube'];
 
 export class Properties {
   /** `side` holds the window; `why()` is what was last said of a value that was refused; `chosen(seen, alone)` is what the book tells: of the solids too where 3D is `seen()`, and of the picked place `alone`. */
@@ -230,10 +229,9 @@ export class Properties {
 }
 
 /** The part of a call that says `value`: none for an empty one, a number where the field holds one. */
-function given({ field, label }, value) {
+function given({ field, label, number }, value) {
   if (field === 'about') return { about: [{ name: label, to: value || null }] };
   if (field === 'loose') return { loose: value ? value === 'true' : null };
   if (field === 'weight') return { weight: hundredths(value) };
-  const number = NUMBERS.includes(field) && value !== '' && Number.isFinite(Number(value));
-  return { [field]: number ? Number(value) : value || null };
+  return { [field]: number && value !== '' && Number.isFinite(Number(value)) ? Number(value) : value || null };
 }

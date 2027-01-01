@@ -4,6 +4,7 @@ use crate::Command;
 use crate::fields;
 use crate::refs::{Ref, TOL};
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, kept, shown};
+use crate::there;
 use crate::tool::{SAME, add};
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_ops::table::ludwig;
@@ -17,10 +18,16 @@ use ludwig_sketchbook::tool::{Act, Cx, Outcome, Status, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
     "A circle by its radius, points on it or curves it touches.",
-    Entry::tool(&ludwig::CIRCLE, tool, Call::new(call, r#"{"center":[0,0],"radius":500}"#)).controls(CONTROLS),
+    Entry::tool(
+        &ludwig::CIRCLE,
+        tool,
+        Call::new(|args, cx| there::redrawn(args, cx, call), r#"{"center":[0,0],"radius":500}"#),
+    )
+    .controls(CONTROLS),
     &[
         fields::CENTER,
         fields::RADIUS,
+        fields::ITEM,
         (
             "diameter",
             r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"maxItems":2,"description":"The diameter's two ends."}"##,
@@ -89,15 +96,14 @@ pub fn call(args: &Value, cx: &mut Cx) -> Result<Vec<ludwig_book::edit::Edit>, S
 
 fn read(args: &Value, cx: &Cx) -> Result<Path, Error> {
     let fields = Fields::of(args)?;
-    let Value::Obj(keys) = args else { unreachable!("Fields requires an object") };
     let curves = crate::refs::curves(cx);
     let resolve = |r: &Ref| crate::refs::place(cx, &curves, r).ok_or_else(|| Error::new("reference does not resolve"));
-    let path = match keys.as_slice() {
+    let path = match *there::shape(args).as_slice() {
         [_, _] if args.get("tangent").is_some() && args.get("radius").is_some() => {
             return crate::tangent_circle::read(fields, &curves);
         }
-        [(key, _)] if key == "tangent" => return crate::tangent_circle::read(fields, &curves),
-        [(key, _)] if key == "diameter" || key == "through" => {
+        ["tangent"] => return crate::tangent_circle::read(fields, &curves),
+        [key @ ("diameter" | "through")] => {
             let refs: Vec<Ref> = fields.req(key)?;
             let mode = if key == "diameter" { Mode::Diameter } else { Mode::ThreePoints };
             if refs.len() != mode.count() {
@@ -106,8 +112,15 @@ fn read(args: &Value, cx: &Cx) -> Result<Path, Error> {
             let points = refs.iter().enumerate().map(|(i, r)| resolve(r).map_err(|e| e.in_element(i).in_field(key)));
             mode.path(&points.collect::<Result<Vec<_>, _>>()?)
         }
-        [(a, _), (b, _)] if a == "center" && b == "radius" || a == "radius" && b == "center" => {
-            let center = resolve(&fields.req("center")?).map_err(|e| e.in_field("center"))?;
+        ["center", "radius"] | ["radius", "center"] | ["radius"] => {
+            let center = match fields.opt("center")? {
+                Some(at) => resolve(&at).map_err(|e| e.in_field("center"))?,
+                // Another radius for one that is there.
+                None => match there::path(&fields, cx).map_err(Error::new)?.and_then(|(_, path)| path.circle()) {
+                    Some(was) => was.center(),
+                    None => return Err(Error::new("say its `center`, or the `item` of a circle that is there")),
+                },
+            };
             Circle::new(center, fields.req("radius")?, TOL).and_then(circle_path)
         }
         _ => return Err(Error::new("choose center and radius, diameter, through, or tangent picks")),

@@ -27,7 +27,8 @@ impl Chosen {
         rows.extend(dash.map(|r| r.offers(dashes()).broken(Some(look.dash))));
         let weight = said("weight", "Thickness", look.weight.to_string());
         rows.extend(weight.map(|r| r.offers(weights(Some(look.weight)))));
-        rows.extend(said("run_past", "Past the end", json::to_string(&Short(def.look.past.unwrap_or(PAST)))));
+        let past = said("run_past", "Past the end", json::to_string(&Short(def.look.past.unwrap_or(PAST))));
+        rows.extend(past.map(Row::number));
         let binds = [(Binds::Roles, "What has a role"), (Binds::All, "All on it"), (Binds::None, "Nothing")];
         let binds = binds.map(|(b, read)| (b.name().to_owned(), read.to_owned())).to_vec();
         rows.extend(said("binds", "Goes along", def.binds.name().to_owned()).map(|r| r.offers(binds)));

@@ -14,7 +14,7 @@ use crate::Command;
 use crate::mark;
 use crate::refs::{self, Curves, Reach, Ref, TOL};
 use crate::touch::{Touch, then};
-use crate::{CONTROLS, call, fields};
+use crate::{CONTROLS, call, fields, there};
 use ludwig_book::edit::Edit;
 use ludwig_book::layer::Ink;
 use ludwig_book::light;
@@ -48,12 +48,16 @@ pub(crate) const POLYLINE_COMMAND: Command = Command::new(
     Entry::tool(
         &ludwig::POLYLINE,
         || Box::new(Drafter::new(Shape::Polyline)),
-        Call::new(call::polyline, r#"{"refs":[[0,0],[4000,0],[4000,3000],[0,3000]],"closed":true}"#),
+        Call::new(
+            |args, cx| there::redrawn(args, cx, call::polyline),
+            r#"{"refs":[[0,0],[4000,0],[4000,3000],[0,3000]],"closed":true}"#,
+        ),
     )
     .controls(CONTROLS),
     &[
         fields::REFS,
         fields::CLOSED,
+        fields::ITEM,
         (
             "tangent_ends",
             r#"{"type":"array","items":{"type":"integer","minimum":2},"description":"Ascending indices of the points reached by an arc tangent to the segment before; the closing point is refs' length."}"#,

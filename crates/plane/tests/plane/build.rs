@@ -1,8 +1,8 @@
 use ludwig_math::tol::{EXTENT, Tol};
 use ludwig_math::vec::{Point2, Vec2};
-use ludwig_plane::build::{circle_diameter, circle_path, circle_through};
+use ludwig_plane::build::{circle_diameter, circle_path, circle_through, resized, sides};
 use ludwig_plane::curve::{Circle, Curve, Refusal};
-use ludwig_plane::path::Path;
+use ludwig_plane::path::{Path, Span};
 use std::f64::consts::TAU;
 
 const TOL: Tol = Tol::RESOLUTION;
@@ -77,5 +77,42 @@ fn a_closed_circle_path_preserves_shared_ends_winding_and_length() {
         assert_eq!(arcs.curves(), path.curves());
         assert_eq!(arcs.circle(), None);
         assert_eq!(path.circle(), Some(c));
+    }
+}
+
+/// A rectangle from the corner `a` along `side`, then `over`.
+fn rectangle(a: Point2, side: Vec2, over: Vec2) -> Path {
+    let all = [a + side, a + side + over, a + over, a].map(|to| Span::Line { to });
+    Path::new(a, &all, TOL).unwrap()
+}
+
+#[test]
+fn a_rectangle_takes_other_sides_about_its_middle() {
+    let flat = rectangle(Point2::new(100.0, 100.0), Vec2::new(300.0, 0.0), Vec2::new(0.0, 700.0));
+    // The same one drawn up first: its first number is still the side along x.
+    let upright = rectangle(Point2::new(100.0, 100.0), Vec2::new(0.0, 700.0), Vec2::new(300.0, 0.0));
+    for path in [&flat, &upright] {
+        assert_eq!(sides(path, TOL), Some([300.0, 700.0]));
+        let wide = resized(path, [600.0, 700.0], TOL).unwrap().unwrap();
+        assert_eq!(sides(&wide, TOL), Some([600.0, 700.0]));
+        let xs = |p: &Path| p.spans().map(|s| s.to().x).collect::<Vec<_>>();
+        let doubled: Vec<f64> = xs(path).iter().map(|x| if *x == 100.0 { -50.0 } else { 550.0 }).collect();
+        assert_eq!(xs(&wide), doubled, "round sizes stay round, and the corners keep their order");
+    }
+    let (along, over) = (Vec2::new(0.8, 0.6) * 500.0, Vec2::new(-0.6, 0.8) * 200.0);
+    let turned = rectangle(Point2::new(7.0, 3.0), along, over);
+    let back = resized(&resized(&turned, [900.0, 50.0], TOL).unwrap().unwrap(), [500.0, 200.0], TOL).unwrap().unwrap();
+    for (a, b) in turned.spans().zip(back.spans()) {
+        assert!(a.to().distance(b.to()) < 1e-9, "a turned one stays turned");
+    }
+    assert!(resized(&flat, [0.0, 700.0], TOL).unwrap().is_err(), "a side of nothing");
+}
+
+#[test]
+fn only_a_rectangle_has_sides() {
+    let leaning = rectangle(Point2::new(0.0, 0.0), Vec2::new(300.0, 0.0), Vec2::new(50.0, 700.0));
+    let open = Path::new(Point2::new(0.0, 0.0), &[Span::Line { to: Point2::new(5.0, 0.0) }], TOL).unwrap();
+    for path in [&leaning, &open] {
+        assert!(sides(path, TOL).is_none() && resized(path, [1.0, 1.0], TOL).is_none());
     }
 }

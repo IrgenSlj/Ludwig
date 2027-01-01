@@ -51,6 +51,7 @@ mod page;
 mod parts;
 mod paths;
 mod piped;
+mod places;
 mod pointed;
 mod prints;
 mod properties;

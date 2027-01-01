@@ -43,6 +43,12 @@ impl Pose {
         Some((origin, if self.mirrored { -u } else { u }, v, u.cross(v)))
     }
 
+    /// The same way round with its origin at `to`. `None` where it has no plane.
+    pub fn at(self, to: Point3) -> Option<Self> {
+        let Frame::Plane { u, v, .. } = self.frame else { return None };
+        Some(Self { frame: Frame::Plane { origin: to, u, v }, ..self })
+    }
+
     /// Where this stands relative to `was`, carried to `now`. A translation alone stays exact.
     pub fn carried(self, was: Self, now: Self) -> Option<Self> {
         let (origin, u, v, _) = self.axes()?;
@@ -110,10 +116,14 @@ impl Places {
     }
 
     pub fn copy_at(&mut self, of: PlaceId, pose: Pose) -> Option<PlaceId> {
-        let about = self.find(of)?.about.clone().of_a_copy();
+        let of = self.find(of)?.clone();
+        Some(self.copy_of(&of, pose))
+    }
+
+    fn copy_of(&mut self, of: &PartPlace, pose: Pose) -> PlaceId {
         let id = self.put(pose);
-        *self.about(id)? = about;
-        Some(id)
+        self.all.last_mut().expect("it was just put there").about = of.about.clone().of_a_copy();
+        id
     }
 
     /// Takes a place away. The others keep their numbers.
@@ -131,6 +141,26 @@ impl Places {
     pub fn mapped(&self, by: impl Fn(&PartPlace) -> Option<Pose>) -> Option<Self> {
         let carry = |p: &PartPlace| Some(PartPlace { pose: by(p)?, ..p.clone() });
         Some(Self { all: self.all.iter().map(carry).collect::<Option<_>>()?, next: self.next })
+    }
+
+    /// Stands the part with its origin at each of `all` and nowhere else. A place that is where one of them was stays as it is; the
+    /// others go, in their order, to where none is yet, turned as they are. What is left over is taken away, and a place more
+    /// stands as the first one does, under a new number. `None` where one has no plane.
+    pub fn stood(&self, all: &[Point3]) -> Option<Self> {
+        let like = self.all.first()?;
+        let mut left = self.all.clone();
+        let is_there = |p: &PartPlace, to: Point3| matches!(p.frame, Frame::Plane { origin, .. } if origin == to);
+        let mut stay = |to: &Point3| left.iter().position(|p| is_there(p, *to)).map(|i| left.remove(i));
+        let stay: Vec<_> = all.iter().map(&mut stay).collect();
+        let (mut left, mut out) = (left.into_iter(), Self { all: Vec::with_capacity(all.len()), next: self.next });
+        for (&to, place) in all.iter().zip(stay) {
+            let Some(place) = place.or_else(|| left.next()) else {
+                out.copy_of(like, like.pose.at(to)?);
+                continue;
+            };
+            out.all.push(PartPlace { pose: place.pose.at(to)?, ..place });
+        }
+        Some(out)
     }
 
     /// The same places for a copy, none with a number of its own.

@@ -17,6 +17,10 @@ use crate::pen::{Dash, Outline, Pen};
 use crate::placed::{is_block, is_figure};
 use crate::simple::{Simple, simple};
 use ludwig_material::catalogue::Material;
+use ludwig_math::tol::Tol;
+use ludwig_plane::build;
+
+const TOL: Tol = Tol::RESOLUTION;
 
 /// What a call is made for: its fields before the one that is set.
 enum To {
@@ -33,6 +37,8 @@ pub struct Row {
     of: card::Row,
     /// They differ: `said` is empty then.
     several: bool,
+    /// What is typed here goes into the call as a number.
+    number: bool,
     /// How long the lines and gaps of a broken line are, in line widths, where all of them have the same.
     lengths: Option<[f64; 2]>,
     /// The command that sets it; without one the row is only read.
@@ -155,12 +161,16 @@ fn row(field: &'static str, label: &str, said: Shared, choices: Vec<(String, Str
         Shared::Several => (String::new(), true),
     };
     let of = card::Row { field, label: label.into(), said, usual: String::new(), choices };
-    Some(Row { of, several, lengths: None, run: None, to: Vec::new() })
+    Some(Row { of, several, number: false, lengths: None, run: None, to: Vec::new() })
 }
 
 impl Row {
     fn set_by(self, run: &'static str, to: Vec<To>) -> Self {
         Self { run: Some(run), to, ..self }
+    }
+
+    fn number(self) -> Self {
+        Self { number: true, ..self }
     }
 
     /// With the lengths of the one dash all of them have.
@@ -253,7 +263,23 @@ fn items(book: &Book, in_mm: bool, all: &[&Item]) -> Vec<Row> {
     let short = |n: f64| json::to_string(&Short(n));
     let high = shared(&mut all.iter().filter_map(|i| height(i)).map(short));
     let texts = || named(&|i| height(i).is_some()).into_iter().map(To::Item).collect();
-    rows.extend(row("height", "Text size", high, Vec::new()).map(|r| r.set_by("text", texts())));
+    rows.extend(row("height", "Text size", high, Vec::new()).map(|r| r.number().set_by("text", texts())));
+
+    // A rectangle has its two sides, and a circle its radius; of one that lies turned or larger in a copy, neither.
+    let paths = all.iter().filter_map(|i| match &i.body {
+        Body::Path(path) if i.place.is_identity() => Some((*i, &path.path)),
+        _ => None,
+    });
+    let rectangles: Vec<_> = paths.clone().filter_map(|(i, path)| Some((i, build::sides(path, TOL)?))).collect();
+    let circles: Vec<_> = paths.filter_map(|(i, path)| Some((i, [path.circle()?.radius(); 2]))).collect();
+    let mut size = |field, label, run, of: &[(&Item, [f64; 2])], side: usize| {
+        let said = shared(&mut of.iter().map(|(_, sizes)| short(sizes[side])));
+        let to = of.iter().map(|(i, _)| To::Item(id(i))).collect();
+        rows.extend(row(field, label, said, Vec::new()).map(|r| r.number().set_by(run, to)));
+    };
+    size("wide", "Width", "rectangle", &rectangles, 0);
+    size("long", "Height", "rectangle", &rectangles, 1);
+    size("radius", "Radius", "circle", &circles, 0);
 
     // Read only: how long the lines are together, where the sheet is in mm.
     if in_mm && lines().next().is_some() {
@@ -271,7 +297,7 @@ fn sizes(book: &Book, parts: &[&Part]) -> Vec<Row> {
     let size = |field, label, run, of: &dyn Fn(usize) -> Option<f64>| {
         let have = || parts.iter().enumerate().filter_map(|(i, p)| of(i).map(|n| (p, json::to_string(&Short(n)))));
         let to = have().map(|(p, _)| To::Part(p.meta.id.clone(), None)).collect();
-        row(field, label, shared(&mut have().map(|(_, n)| n)), Vec::new()).map(|r| r.set_by(run, to))
+        row(field, label, shared(&mut have().map(|(_, n)| n)), Vec::new()).map(|r| r.number().set_by(run, to))
     };
     let kinds: Vec<Simple> = parts.iter().map_while(|p| simple(book, p)).collect();
     let alike = kinds.len() == parts.len() && kinds.iter().all(|k| k.command() == kinds[0].command());
@@ -312,7 +338,14 @@ fn merged(cards: Vec<(To, Card)>) -> Vec<Row> {
             let same = |r: &Row| r.of.field == of.field && r.of.label == of.label;
             let to = to.again();
             let Some(at) = rows.iter().position(same) else {
-                rows.push(Row { of, several: false, lengths: None, run: Some("describe"), to: vec![to] });
+                rows.push(Row {
+                    of,
+                    several: false,
+                    number: false,
+                    lengths: None,
+                    run: Some("describe"),
+                    to: vec![to],
+                });
                 met.push(1);
                 continue;
             };
@@ -444,7 +477,7 @@ impl ToJson for Row {
     fn write(&self, out: &mut Out) {
         let mut o = out.obj();
         self.of.fields(&mut o);
-        o.field_if(self.lengths.is_some(), "lengths", &self.lengths);
+        o.field_if(self.number, "number", &true).field_if(self.lengths.is_some(), "lengths", &self.lengths);
         o.field_if(self.several, "several", &true).field_if(self.run.is_some(), "run", &self.run).field_if(
             self.run.is_some(),
             "to",

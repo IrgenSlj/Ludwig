@@ -6,6 +6,7 @@ use crate::Command;
 use crate::fields;
 use crate::refs::{Ref, TOL};
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, kept, shown};
+use crate::there;
 use crate::tool::{SAME, add};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, Value};
@@ -20,10 +21,18 @@ use ludwig_sketchbook::tool::{Act, Cx, Outcome, Status, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
     "An ellipse by its middle and axes.",
-    Entry::tool(&ludwig::ELLIPSE, tool, Call::new(call, r#"{"center":[0,0],"axis_ends":[[800,0]],"half_width":500}"#))
-        .controls(CONTROLS),
+    Entry::tool(
+        &ludwig::ELLIPSE,
+        tool,
+        Call::new(
+            |args, cx| there::redrawn(args, cx, call),
+            r#"{"center":[0,0],"axis_ends":[[800,0]],"half_width":500}"#,
+        ),
+    )
+    .controls(CONTROLS),
     &[
         fields::CENTER,
+        fields::ITEM,
         (
             "axis_ends",
             r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":1,"maxItems":2,"description":"One end of an axis of the ellipse with its center, or both ends without it."}"##,

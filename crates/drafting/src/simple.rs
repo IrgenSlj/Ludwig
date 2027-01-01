@@ -18,7 +18,7 @@ use ludwig_math::num::{cos, sin};
 use ludwig_math::tol::EXTENT;
 use ludwig_ops::spec::CommandSpec;
 use ludwig_ops::table::ludwig;
-use ludwig_plane::build::rectangle;
+use ludwig_plane::build::{rectangle, resized};
 use ludwig_plane::curve::Circle;
 use ludwig_plane::path::Path;
 use ludwig_plane::spiral::MOST_TURNS;
@@ -42,7 +42,7 @@ pub(crate) const BOX_COMMAND: Command = Command::new(
         || tool(Shape::Box),
         Call::new(|args, cx| call(Shape::Box, args, cx), r#"{"corners":[[0,0],[600,400]],"height":900}"#),
     ),
-    &[fields::CORNERS, fields::HEIGHT, fields::LEVEL, fields::NAME],
+    &[fields::CORNERS, fields::HEIGHT, fields::LEVEL, fields::NAME, fields::PART, fields::WIDE, fields::LONG],
 );
 pub(crate) const CYLINDER_COMMAND: Command = Command::new(
     "A cylinder by its radius and height.",
@@ -126,6 +126,8 @@ type Sizes = [Option<f64>; 4];
 
 const RADIUS: Size = (&["radius"], "Radius", 0);
 const TALL: Size = (&["height"], "Height", 1);
+const WIDE: Size = (&["wide"], "Width", 0);
+const LONG: Size = (&["long"], "Length", 2);
 
 /// How often a helix goes round until it is typed.
 const TURNS: f64 = 5.0;
@@ -152,6 +154,11 @@ impl Shape {
             Self::Ring => &[RADIUS, (&["tube"], "Tube radius", 1)],
             Self::Helix => &[RADIUS, TALL, (&["turns"], "Turns", 2), (&["tube"], "Tube radius", 3)],
         }
+    }
+
+    /// The sizes that one which stands can be given; a box has its foot's too, which two corners say while it is made.
+    fn changes(self) -> &'static [Size] {
+        if self == Self::Box { &[WIDE, LONG, TALL] } else { self.sizes() }
     }
 
     /// What a size is by hand while it is not typed, where the pointer does not say it.
@@ -388,6 +395,16 @@ fn changed(cx: &mut Cx, part: &Part, shape: Shape, sizes: Sizes, ccw: Option<boo
     // A copy that is a solid of its own has the same lines: that one keeps its sizes.
     let shared = combine::live(cx).any(|p| p.meta.id != part.meta.id && p.def.of == *of && p.def.outline == *outline);
     match (was, on.item(outline).map(|i| (&i.body, i.place.scale()))) {
+        (simple::Simple::Box { wide, long }, Some((Body::Path(drawn), _))) => {
+            if let Some(height) = sizes[1] {
+                def.how = How::Depth(height);
+            }
+            let to = [sizes[0].unwrap_or(wide), sizes[2].unwrap_or(long)];
+            if to != [wide, long] {
+                let path = resized(&drawn.path, to, TOL).ok_or_else(other)?.map_err(|_| SOUND)?;
+                edits.push(Edit::Reshape { sheet: of.clone(), id: outline.clone(), path });
+            }
+        }
         (simple::Simple::Cylinder { radius }, Some((Body::Path(drawn), scale))) => {
             if let Some(height) = sizes[1] {
                 def.how = How::Depth(height);
@@ -455,8 +472,9 @@ fn changed(cx: &mut Cx, part: &Part, shape: Shape, sizes: Sizes, ccw: Option<boo
 fn call(shape: Shape, args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let read = |e: ludwig_book::json::Error| e.to_string();
     let f = Fields::of(args).map_err(read)?;
+    let stands = f.opt::<String>("part").map_err(read)?;
     let mut sizes = Sizes::default();
-    for (field, _, at) in shape.sizes() {
+    for (field, _, at) in if stands.is_some() { shape.changes() } else { shape.sizes() } {
         sizes[*at] = f.opt::<f64>(field[0]).map_err(read)?;
     }
     if sizes.iter().flatten().any(|n| !n.is_finite() || *n < 0.0) {
@@ -466,8 +484,8 @@ fn call(shape: Shape, args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let ccw: Option<bool> = f.opt("ccw").map_err(read)?;
     let centre: Option<Ref> = f.opt("center").map_err(read)?;
     let corners: Option<Vec<Ref>> = f.opt("corners").map_err(read)?;
-    if let Some(id) = f.opt::<String>("part").map_err(read)? {
-        if name.is_some() || level.is_some() || centre.is_some() {
+    if let Some(id) = stands {
+        if name.is_some() || level.is_some() || centre.is_some() || corners.is_some() {
             return Err("with `part` its sizes change: `describe` names it, `move` says where it stands".into());
         }
         let part = combine::part(cx, &id)?;

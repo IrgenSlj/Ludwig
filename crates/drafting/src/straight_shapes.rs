@@ -5,12 +5,13 @@ use crate::Command;
 use crate::fields;
 use crate::refs::{Ref, TOL};
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, kept, shown};
+use crate::there;
 use crate::tool::add;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_math::tol::EXTENT;
 use ludwig_ops::table::ludwig;
-use ludwig_plane::build::{PolygonRadius, rectangle, rectangle_from_side, regular_polygon};
+use ludwig_plane::build::{PolygonRadius, rectangle, rectangle_from_side, regular_polygon, resized, sides};
 use ludwig_plane::curve::Refusal;
 use ludwig_plane::path::{Path, Refused};
 use ludwig_sketchbook::Point2;
@@ -20,23 +21,35 @@ use ludwig_sketchbook::tool::{Act, Cx, Outcome, Status, Tool};
 
 pub(crate) const RECTANGLE_COMMAND: Command = Command::new(
     "A closed rectangle, straight or turned.",
-    Entry::tool(&ludwig::RECTANGLE, rectangle_tool, Call::new(rectangle_call, r#"{"corners":[[0,0],[4000,3000]]}"#))
-        .controls(CONTROLS),
+    Entry::tool(
+        &ludwig::RECTANGLE,
+        rectangle_tool,
+        Call::new(|args, cx| there::redrawn(args, cx, rectangle_call), r#"{"corners":[[0,0],[4000,3000]]}"#),
+    )
+    .controls(CONTROLS),
     &[
         fields::CORNERS,
+        fields::ITEM,
+        fields::WIDE,
+        fields::LONG,
         (
             "side_height",
-            r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":3,"maxItems":3,"description":"Two ends of a side, then a point that sets the height and the side it lies on."}"##,
+            r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":3,"maxItems":3,"description":"Two ends of a side, then a point on the opposite one."}"##,
         ),
     ],
 );
 
 pub(crate) const POLYGON_COMMAND: Command = Command::new(
     "A closed regular shape of equal sides.",
-    Entry::tool(&ludwig::POLYGON, polygon_tool, Call::new(polygon_call, r#"{"sides":6,"vertex":[[0,0],[500,0]]}"#))
-        .controls(CONTROLS),
+    Entry::tool(
+        &ludwig::POLYGON,
+        polygon_tool,
+        Call::new(|args, cx| there::redrawn(args, cx, polygon_call), r#"{"sides":6,"vertex":[[0,0],[500,0]]}"#),
+    )
+    .controls(CONTROLS),
     &[
         ("sides", r#"{"type":"integer","minimum":3,"maximum":65535}"#),
+        fields::ITEM,
         (
             "vertex",
             r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"maxItems":2,"description":"The centre, then a vertex."}"##,
@@ -75,8 +88,16 @@ impl Shape {
 }
 
 pub(crate) fn rectangle_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
-    let count = field_count(args)?;
+    let shape = there::shape(args);
+    let (count, sized) = (shape.len(), !shape.is_empty() && shape.iter().all(|f| ["wide", "long"].contains(f)));
     let fields = Fields::of(args).map_err(|e| e.to_string())?;
+    if sized && let Some((id, was)) = there::path(&fields, cx)? {
+        let old = sides(was, TOL).ok_or_else(|| format!("`{id}` is no rectangle"))?;
+        let size = |field, was| fields.opt::<f64>(field).map_err(|e| e.to_string()).map(|to| to.unwrap_or(was));
+        let to = [size("wide", old[0])?, size("long", old[1])?];
+        let path = resized(was, to, TOL).expect("it has its sides").map_err(|r| refusal(r.why))?;
+        return Ok(vec![add(cx, cx.style.pen, cx.nib(), path)]);
+    }
     if count == 1 && args.get("corners").is_some() {
         return call(Shape::Corners, fields, "corners", cx);
     }
@@ -87,8 +108,7 @@ pub(crate) fn rectangle_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, Str
 }
 
 pub(crate) fn polygon_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
-    let count = field_count(args)?;
-    if count != 2 {
+    if there::shape(args).len() != 2 {
         return Err("supply sides and either a vertex or a side midpoint".into());
     }
     let fields = Fields::of(args).map_err(|e| e.to_string())?;
@@ -102,13 +122,6 @@ pub(crate) fn polygon_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, Strin
         return Err("choose vertex or side_midpoint".into());
     };
     call(Shape::Polygon { sides, radius }, fields, key, cx)
-}
-
-fn field_count(args: &Value) -> Result<usize, String> {
-    match args {
-        Value::Obj(keys) => Ok(keys.len()),
-        _ => Err("expected an object".into()),
-    }
 }
 
 fn call(shape: Shape, fields: Fields, key: &str, cx: &mut Cx) -> Result<Vec<Edit>, String> {

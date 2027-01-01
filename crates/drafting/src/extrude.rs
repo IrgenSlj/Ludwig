@@ -11,7 +11,7 @@ use crate::layers;
 use crate::loft;
 use crate::refs::TOL;
 use crate::roof;
-use crate::solids::places::framed;
+use crate::solids::{self, places::framed};
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, shown, unused};
 use crate::tool::add_in;
 use ludwig_book::Point3;
@@ -46,7 +46,16 @@ const DEPTH: Field = (
 pub(crate) const COMMAND: Command = Command::new(
     "Makes a solid of a closed path, by a height.",
     Entry::tool(&ludwig::EXTRUDE, tool, Call::new(call, r#"{"outline":"room","depth":90}"#)),
-    &[fields::OUTLINE, DEPTH, fields::HOLES, fields::NAME, fields::ORIGINS, fields::PART, fields::LAYER],
+    &[
+        fields::OUTLINE,
+        DEPTH,
+        fields::HOLES,
+        fields::NAME,
+        fields::ORIGINS,
+        fields::SHIFTS,
+        fields::PART,
+        fields::LAYER,
+    ],
 );
 
 const NOT_A_FIGURE: &str = "a part is made from a figure, a sheet drawn in model mm, and this sheet is none: name a figure's, or make one first with `new_figure`";
@@ -321,8 +330,9 @@ fn about(cx: &Cx, outline: &Item, how: &How) -> About {
 
 /// `{"outline": item id, "depth": mm}` on a figure: the part, its holes the closed paths in the outline, standing where
 /// the figure lies. `"holes": [item id, ...]` names them instead, `"name"` is its name, and `"origins": [[x, y, z], ...]`
-/// stands one occurrence for each point, the figure's origin there and its plane parallel. With `"part": id` that solid is
-/// changed: what is named is new, all else of it stays.
+/// stands one occurrence for each point, the figure's origin there and its plane parallel; `"shifts": [[x, y], [x, y, out], ...]`
+/// says the same from where the outline is drawn, in the drawing's own directions. With `"part": id` that solid is
+/// changed: what is named is new, all else of it stays. Its `origins` are then all its places ([`Places::stood`]).
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     called(args, cx, |fields, _, _, was| {
         let was = match was {
@@ -342,6 +352,28 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     })
 }
 
+/// Where a call stands the solid: each figure's origin in the model, as it is said or as far from the one of `sheet`.
+fn places(fields: &Fields, sheet: &Sheet) -> Result<Option<Vec<Point3>>, String> {
+    let origins = fields.opt::<Vec<Point3>>("origins").map_err(|e| e.to_string())?;
+    let all = match (origins, fields.opt::<Vec<Vec<f64>>>("shifts").map_err(|e| e.to_string())?) {
+        (Some(_), Some(_)) => return Err("`origins` and `shifts` both say where it stands: give one of them".into()),
+        (origins, None) => origins,
+        (None, Some(shifts)) => {
+            let frame = section::zero(sheet).ok_or(NOT_A_FIGURE)?;
+            let stands = |by: Vec<f64>| match by[..] {
+                [x, y] => Ok(stood(frame, Point2::new(x, y), 0.0)),
+                [x, y, out] => Ok(stood(frame, Point2::new(x, y), out)),
+                _ => Err("one of `shifts` is [x, y] or [x, y, out]"),
+            };
+            Some(shifts.into_iter().map(stands).collect::<Result<_, _>>()?)
+        }
+    };
+    if all.as_ref().is_some_and(Vec::is_empty) {
+        return Err("a solid stands in one place at least; `delete_solid` takes it away".into());
+    }
+    Ok(all)
+}
+
 /// The part a call names, made or changed as `how` reads from its fields, the figure, the outline and how it was made.
 pub(crate) fn called(
     args: &Value,
@@ -353,22 +385,19 @@ pub(crate) fn called(
     let named = fields.opt::<Vec<String>>("holes").map_err(read)?;
     let named = named.map(|ids| ids.into_iter().map(ItemId).collect::<Vec<_>>());
     let name = fields.opt::<String>("name").map_err(read)?;
-    let origins = fields.opt::<Vec<Point3>>("origins").map_err(read)?;
     let layer = given::<String>(&fields, "layer").map_err(read)?;
     let was = match fields.opt::<String>("part").map_err(read)? {
         Some(id) => Some(crate::combine::part(cx, &id)?),
         None => None,
     };
-    if was.is_some() && (name.is_some() || origins.is_some()) {
-        return Err(
-            "with `part` a solid is changed: `describe` names it, `move`, `copy` and `array` say where it stands"
-                .into(),
-        );
+    if was.is_some() && name.is_some() {
+        return Err("with `part` a solid is changed, and `describe` names it".into());
     }
     let (sheet, frame) = match was {
         Some(part) => (cx.book.sheet(&part.def.of).ok_or(NOT_A_FIGURE)?, None),
         None => figure(cx).map(|(sheet, frame)| (sheet, Some(frame)))?,
     };
+    let origins = places(&fields, sheet)?;
     let outline = fields.opt::<String>("outline").map_err(read)?.map(ItemId);
     let outline = outline.or_else(|| was.map(|part| part.def.outline.clone())).ok_or("name the `outline`")?;
     let around =
@@ -392,7 +421,11 @@ pub(crate) fn called(
         return Err(roof::GONE.into());
     }
     let mut def = match (was, frame) {
-        (Some(part), _) => Definition { outline, holes, how, ..part.def.clone() },
+        (Some(part), _) => {
+            let places = origins.map_or(Some(part.def.places.clone()), |all| part.def.places.stood(&all));
+            let places = places.ok_or(NOT_A_FIGURE)?;
+            Definition { outline, holes, how, places, ..part.def.clone() }
+        }
         (None, Some(frame)) => {
             for other in standing(cx.book, cx.sheet, &outline) {
                 let (name, id) = (&other.def.name, &other.meta.id);
@@ -416,9 +449,11 @@ pub(crate) fn called(
     }
     match was {
         Some(part) if part.def == def => {
-            Err("nothing of it changes: say its new `depth`, `outline`, `holes` or `layer`".into())
+            Err("nothing of it changes: say its new `depth`, `outline`, `holes`, `origins` or `layer`".into())
         }
         Some(part) => {
+            // As the call says it: with the lines taken along, the same call once more would move it again.
+            edits.extend(solids::tools_along(cx, part, &def).map_err(|fault| fault.words())?);
             edits.push(Edit::SetPart { id: part.id(), def });
             Ok(edits)
         }

@@ -63,6 +63,10 @@ fn properties_shows_the_sizes_of_a_shape_and_calls_its_command() {
     let spring = last(&r);
     let of_spring = ["helix radius Radius, mm 300", "helix height Height, mm 900", "helix tube Tube radius, mm 20"];
     assert_eq!(rows(&r, std::slice::from_ref(&spring)), of_spring);
+    call(&mut r, "box", r#"{"corners":[[8000,0],[8600,400]],"height":900}"#).unwrap();
+    let post = last(&r);
+    let of_post = ["box wide Width, mm 600", "box long Length, mm 400", "extrude depth Depth, mm 900"];
+    assert_eq!(rows(&r, std::slice::from_ref(&post)), of_post);
     // Of two kinds only what both have is told.
     assert_eq!(rows(&r, &[cone, column]).iter().filter(|row| row.contains("Radius")).count(), 0);
 }

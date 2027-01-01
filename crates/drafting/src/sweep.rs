@@ -39,6 +39,7 @@ pub(crate) const COMMAND: Command = Command::new(
         fields::HOLES,
         fields::NAME,
         fields::ORIGINS,
+        fields::SHIFTS,
         fields::PART,
         fields::LAYER,
     ],

@@ -25,6 +25,28 @@ pub fn rectangle_from_side(a: Point2, b: Point2, near: Point2, tol: Tol) -> Resu
     straight_loop(a, [b, b + offset, a + offset], tol)
 }
 
+/// The sides of a path that is a rectangle: the one that lies nearer the x axis, then the other.
+pub fn sides(path: &Path, tol: Tol) -> Option<[f64; 2]> {
+    let [Curve::Seg(a), Curve::Seg(b), Curve::Seg(c), Curve::Seg(_)] = path.curves() else { return None };
+    let [a, b, c] = [a, b, c].map(|side| side.b() - side.a());
+    let right = a.dot(b).abs() <= tol.mm() * a.length().max(b.length()) && (a + c).length() <= tol.mm();
+    (path.closed() && right).then(|| if a.x.abs() >= a.y.abs() { [a, b] } else { [b, a] }.map(Vec2::length))
+}
+
+/// A rectangle with other [`sides`]: its middle stays, and so do its turn and the order of its corners.
+pub fn resized(path: &Path, to: [f64; 2], tol: Tol) -> Option<Result<Path, Refused>> {
+    let was = sides(path, tol)?;
+    let corners: Vec<Point2> = path.curves().iter().map(|side| side.at(0.0)).collect();
+    let middle = corners[0].midpoint(corners[2]);
+    let (first, second) = (corners[1] - corners[0], corners[2] - corners[1]);
+    let [i, j] = if first.x.abs() >= first.y.abs() { [0, 1] } else { [1, 0] };
+    // A side along an axis is divided to exactly one there, so round sizes stay round.
+    let half = |side: Vec2, k: usize| Vec2::new(side.x / was[k], side.y / was[k]) * (0.5 * to[k]);
+    let (along, over) = (half(first, i), half(second, j));
+    let corner = |a: f64, b: f64| middle + along * a + over * b;
+    Some(straight_loop(corner(-1.0, -1.0), [corner(1.0, -1.0), corner(1.0, 1.0), corner(-1.0, 1.0)], tol))
+}
+
 /// What the radius witness means on a regular polygon.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PolygonRadius {

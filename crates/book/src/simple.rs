@@ -14,6 +14,7 @@ use crate::refs::CurveRef;
 use crate::{Point2, Vec2, Vec3};
 use ludwig_math::num::sin;
 use ludwig_math::tol::{EXTENT, Tol};
+use ludwig_plane::build;
 use ludwig_plane::curve::{Circle, Curve};
 use ludwig_plane::path::{Path, Span};
 use std::f64::consts::PI;
@@ -146,6 +147,11 @@ impl Helix {
 /// A simple shape as a solid has it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Simple {
+    /// A rectangle on its figure: how wide it is there from left to right, and how long the other way.
+    Box {
+        wide: f64,
+        long: f64,
+    },
     /// Round on its figure; how high it is, is the solid's depth.
     Cylinder {
         radius: f64,
@@ -158,6 +164,7 @@ impl Simple {
     /// The command that makes it and changes its sizes.
     pub fn command(&self) -> &'static str {
         match self {
+            Self::Box { .. } => "box",
             Self::Cylinder { .. } => "cylinder",
             Self::Turned(Turned::Cone { .. }) => "cone",
             Self::Turned(Turned::Sphere { .. }) => "sphere",
@@ -166,11 +173,12 @@ impl Simple {
         }
     }
 
-    /// Its sizes by the fields of that command, and what a person calls them; not a cylinder's height, which every solid that
-    /// goes up from its outline has.
+    /// Its sizes by the fields of that command, and what a person calls them; not the height of a box or a cylinder,
+    /// which every solid that goes up from its outline has.
     pub fn sizes(&self) -> Vec<(&'static str, &'static str, f64)> {
         const RADIUS: &str = "Radius, mm";
         match *self {
+            Self::Box { wide, long } => vec![("wide", "Width, mm", wide), ("long", "Length, mm", long)],
             Self::Cylinder { radius } | Self::Turned(Turned::Sphere { radius }) => vec![("radius", RADIUS, radius)],
             Self::Turned(Turned::Cone { radius, top, height }) => {
                 vec![("radius", RADIUS, radius), ("top", "Top radius, mm", top), ("height", "Height, mm", height)]
@@ -194,7 +202,14 @@ pub fn simple(book: &Book, part: &Part) -> Option<Simple> {
     let item = sheet.item(&part.def.outline)?;
     let Body::Path(outline) = &item.body else { return None };
     match &part.def.how {
-        How::Depth(_) => Some(Simple::Cylinder { radius: outline.path.circle()?.radius() * item.place.scale() }),
+        How::Depth(_) => match outline.path.circle() {
+            Some(round) => Some(Simple::Cylinder { radius: round.radius() * item.place.scale() }),
+            None if item.place.is_identity() => {
+                let [wide, long] = build::sides(&outline.path, TOL)?;
+                Some(Simple::Box { wide, long })
+            }
+            None => None,
+        },
         How::Turn(turn) if turn.closes() && placed::is_outlines(sheet) && item.place.is_identity() => {
             let own = turn.about.item == part.def.outline;
             let about = own || sheet.item(&turn.about.item).is_some_and(|i| is_axis(&i.body));

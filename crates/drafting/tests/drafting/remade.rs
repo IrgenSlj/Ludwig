@@ -121,7 +121,7 @@ fn what_its_maker_does_not_change_is_refused_with_the_way_that_does() {
     let id = frame(&mut r).meta.id;
     for (row, args, why) in [
         ("extrude", format!(r#"{{"part":"{id}","depth":90,"name":"Post"}}"#), "describe"),
-        ("extrude", format!(r#"{{"part":"{id}","origins":[[0,0,0]]}}"#), "move"),
+        ("extrude", format!(r#"{{"part":"{id}","origins":[]}}"#), "one place at least"),
         ("extrude", format!(r#"{{"part":"{id}"}}"#), "depth"),
         ("extrude", format!(r#"{{"part":"{id}","depth":0}}"#), "above zero"),
         ("extrude", r#"{"part":"no","depth":10}"#.into(), "no part"),

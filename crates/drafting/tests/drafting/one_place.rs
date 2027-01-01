@@ -9,13 +9,13 @@ use ludwig_book::model::Part;
 use ludwig_book::{Point2, Point3};
 use ludwig_sketchbook::pad::Request;
 
-fn propose(r: &mut Rig, row: &str, args: &str) -> Result<(), String> {
+pub(crate) fn propose(r: &mut Rig, row: &str, args: &str) -> Result<(), String> {
     let ask = Request { id: row.into(), args: json::parse(args).unwrap(), checks: vec![], layer: None };
     r.pad.propose(ask).map(|_| ()).map_err(|e| e.to_string())
 }
 
 /// Runs the row and says what it told the person, and whether they are asked as for a deletion.
-fn call(r: &mut Rig, row: &str, args: &str) -> (String, bool) {
+pub(crate) fn call(r: &mut Rig, row: &str, args: &str) -> (String, bool) {
     propose(r, row, args).unwrap();
     let p = r.pad.proposal().unwrap();
     let (said, deletes, id) = (p.summary(row, "Frame"), p.deletes(), p.id.clone());
@@ -23,12 +23,12 @@ fn call(r: &mut Rig, row: &str, args: &str) -> (String, bool) {
     (said, deletes)
 }
 
-fn part<'a>(r: &'a Rig, name: &str) -> &'a Part {
+pub(crate) fn part<'a>(r: &'a Rig, name: &str) -> &'a Part {
     r.pad.book().parts.iter().find(|p| !p.meta.deleted && p.def.name == name).unwrap()
 }
 
 /// Each place by its number, with the x and y of how far the middle there is from where it was drawn, at 3000, 0.
-fn stands(r: &Rig, name: &str) -> Vec<(u32, i64, i64)> {
+pub(crate) fn stands(r: &Rig, name: &str) -> Vec<(u32, i64, i64)> {
     let at = |p: Point3| (p.x.round() as i64 - 3000, p.y.round() as i64);
     let round = r.pad.book().sheet(&sid("frame")).unwrap().item(&part(r, name).def.outline).unwrap();
     let round = Shape::of(r.pad.book(), round).bounds().unwrap();
@@ -38,7 +38,7 @@ fn stands(r: &Rig, name: &str) -> Vec<(u32, i64, i64)> {
 }
 
 /// Four posts 1000 apart that are one solid, each with a notch, which is taken out where the first one stands.
-fn posts() -> Rig {
+pub(crate) fn posts() -> Rig {
     let mut r = framed();
     r.cmd(r#"{"do":"select","sheet":"frame"}"#);
     for (radius, name) in [(50, "Post"), (20, "Notch")] {

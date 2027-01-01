@@ -17,7 +17,7 @@ const part = () => {
 /** What its rows say, without those that nobody has said anything in, and without how deep it is. */
 const panel = () => {
   const el = document.getElementById('properties');
-  return el?.checkVisibility() ? [...el.querySelectorAll('input')].filter((f) => !f.closest('label')?.textContent.startsWith('Depth')).map((f) => f.value).filter((t) => t && !/^(Not said|As drawn|By its foot.*|No: .*|As the view)$/.test(t)).join('|') : null;
+  return el?.checkVisibility() ? [...el.querySelectorAll('input')].filter((f) => !/^(Depth|Width|Length)/.test(f.closest('label')?.textContent)).map((f) => f.value).filter((t) => t && !/^(Not said|As drawn|By its foot.*|No: .*|As the view)$/.test(t)).join('|') : null;
 };
 /** Types in the field of that label, and leaves it by Enter. */
 const type = (label, text) => {

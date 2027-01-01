@@ -105,7 +105,11 @@ pub(crate) const NAME: Field = (
 );
 pub(crate) const ORIGINS: Field = (
     "origins",
-    r#"{"type":"array","items":{"type":"array","items":{"type":"number","minimum":-10000000,"maximum":10000000},"minItems":3,"maxItems":3},"description":"Where it stands: the figure's origin in the model, [x,y,z] in mm, once for each occurrence. Omit for one, on the figure's own plane."}"#,
+    r#"{"type":"array","items":{"type":"array","items":{"type":"number","minimum":-10000000,"maximum":10000000},"minItems":3,"maxItems":3},"description":"Where it stands: the figure's origin in the model, [x,y,z] in mm, once for each occurrence. Omit for one, on the figure's own plane. With `part`, all its places: fewer takes some away."}"#,
+);
+pub(crate) const SHIFTS: Field = (
+    "shifts",
+    r#"{"type":"array","items":{"type":"array","items":{"type":"number","minimum":-10000000,"maximum":10000000},"minItems":2,"maxItems":3},"description":"In place of `origins`: how far each occurrence is from where its outline is drawn, [x,y] or [x,y,out] along that drawing's own directions."}"#,
 );
 pub(crate) const REFS: Field =
     ("refs", r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"description":"The points in order."}"##);
@@ -116,6 +120,12 @@ pub(crate) const HEIGHT: Field = (
     "height",
     r#"{"type":"number","exclusiveMinimum":0,"for":{"text typewriter":"How high a label's capitals are, in the sheet's units: 3.5 on a sheet is usual. With an item and no text, that label's letters become so high. Label a figure on the sheet that shows it: a view shows no text.","box cylinder cone loft helix":"In model mm."}}"#,
 );
+pub(crate) const WIDE: Field = (
+    "wide",
+    r#"{"type":"number","exclusiveMinimum":0,"for":{"stair":"How wide it is, in mm: 1000 when left out. Round a point it lies inward from `to`; as wide as that is far, it has no eye.","box rectangle":"Left to right, of one there; its middle stays."}}"#,
+);
+pub(crate) const LONG: Field =
+    ("long", r#"{"type":"number","exclusiveMinimum":0,"description":"The other way, of one there."}"#);
 pub(crate) const RADIUS: Field = ("radius", r#"{"type":"number","exclusiveMinimum":0}"#);
 pub(crate) const CCW: Field = (
     "ccw",
@@ -147,7 +157,7 @@ pub(crate) const GRID: Field = (
 );
 pub(crate) const ITEM: Field = (
     "item",
-    r#"{"type":"string","minLength":1,"for":{"break equal_parts offset":"The id of the path.","sweep":"The id of the path it goes along.","loft":"The id of the closed path it goes up to, drawn in the same figure: as many corners, or none inward in either.","scissors":"The id of the paper to cut, where another lies over it.","laser neon leds":"The id of the item it works on.","hatch":"The id of the one whose material changes.","dimension text":"The id of the one whose text changes.","take_apart":"The id of the copy of a block to take apart."}}"#,
+    r#"{"type":"string","minLength":1,"for":{"break equal_parts offset":"The id of the path.","sweep":"The id of the path it goes along.","loft":"The id of the closed path it goes up to, drawn in the same figure: as many corners, or none inward in either.","scissors":"The id of the paper to cut, where another lies over it.","laser neon leds":"The id of the item it works on.","hatch":"The id of the one whose material changes.","dimension text":"The id of the one whose text changes.","rectangle polygon circle ellipse polyline":"The id of one to draw anew; what is made of it follows.","take_apart":"The id of the copy of a block to take apart."}}"#,
 );
 pub(crate) const ITEMS: Field = (
     "items",

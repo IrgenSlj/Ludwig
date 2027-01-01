@@ -48,10 +48,7 @@ pub(crate) const COMMAND: Command = Command::new(
             r#"{"type":"array","items":{"type":"string","minLength":1},"minItems":2,"maxItems":2,"description":"The names of the level it starts on and of the one it leads to. Omit for the figure's own plane and the next level over it."}"#,
         ),
         fields::STOREY,
-        (
-            "wide",
-            r#"{"type":"number","exclusiveMinimum":0,"description":"How wide it is, in mm: 1000 when left out. Round a point it lies inward from `to`; as wide as that is far, it has no eye."}"#,
-        ),
+        fields::WIDE,
         fields::RISE,
         (
             "going",

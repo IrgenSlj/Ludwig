@@ -357,18 +357,25 @@ pub(crate) fn take(cx: &mut Cx, part: &Part, places: &[PlaceId]) -> Result<Vec<E
     for place in places {
         gone.push((part, Some(def.places.take(*place).ok_or(Fault::Outside)?.id)));
     }
-    let mut edits = Vec::new();
-    if let (Some(was), Some(now)) = (part.def.places.first().filter(|p| places.contains(&p.id)), def.places.first()) {
-        let tools = with_tools(cx, &[part])?;
-        for tool in tools.into_iter().filter(|p| p.meta.id != part.meta.id) {
-            let mut def = tool.def.clone();
-            def.places = def.places.mapped(|at| at.pose.carried(was.pose, now.pose)).ok_or(Fault::Outside)?;
-            edits.push(Edit::SetPart { id: tool.id(), def });
-        }
-    }
+    let mut edits = tools_along(cx, part, &def)?;
     cx.notes.push(format!("removes {}", told(&gone)));
     edits.extend(settled(cx, vec![(part.id(), def)]));
     Ok(edits)
+}
+
+/// The edits that carry along what `part` is made with, where its first place will be another.
+pub(crate) fn tools_along(cx: &Cx, part: &Part, def: &Definition) -> Result<Vec<Edit>, Fault> {
+    let first = |def: &Definition| def.places.first().map(|p| p.pose);
+    let (Some(was), Some(now)) = (first(&part.def), first(def)) else { return Ok(Vec::new()) };
+    if was == now {
+        return Ok(Vec::new());
+    }
+    let tools = with_tools(cx, &[part])?.into_iter().filter(|p| p.meta.id != part.meta.id);
+    let carried = tools.map(|tool| {
+        let places = tool.def.places.mapped(|at| at.pose.carried(was, now)).ok_or(Fault::Outside)?;
+        Ok(Edit::SetPart { id: tool.id(), def: Definition { places, ..tool.def.clone() } })
+    });
+    carried.collect()
 }
 
 /// Adds `def` as a copy of the part `was`: under a name of its own, and made with the copies of what that is made with.
