@@ -776,7 +776,7 @@ export class Solids {
 
   /** The same in words, for a program beside the hand. */
   get failed() {
-    const why = (r) => (r.refused ? `not built: ${r.why}` : r.apart?.length ? `${r.apart.join(', ')} does not touch it` : 'not checked');
+    const why = (r) => (r.refused ? `not built, so it does not show: ${r.why}` : r.apart?.length ? `it shows, but without ${r.apart.join(', ')}, which does not touch it` : 'it shows, but its check failed');
     return this.rows.filter(faulty).map((r) => ({ part: r.id, why: why(r) }));
   }
 

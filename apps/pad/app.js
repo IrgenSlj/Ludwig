@@ -216,6 +216,7 @@ async function main() {
   const send = (cmd) => {
     if (pad.over) return false;
     try {
+      if (cmd.do === 'answer') tick();
       fx(pad.command(cmd));
       if (cmd.do === 'open') solids.opened();
       if (cmd.do === 'cancel') solids?.drop();
@@ -511,6 +512,8 @@ async function main() {
     const asked = JSON.parse(question);
     // What lies where in the window is this page's to say.
     if (asked.ask === 'views') return JSON.stringify(windows?.asked(asked) ?? { refused: { code: 'no_view', message: 'one drawing shows at a time' } });
+    // No hand may have moved for long: what a program draws has the time of now.
+    if (asked.ask !== 'read') tick();
     const { text, bits } = pad.answer(asked.ask === 'propose' ? JSON.stringify({ ...asked, in_sight: windows?.worn() }) : question);
     fx(bits);
     // What holds for the project stands beside its book, which the pad does not read; which solids did not pass only the kernel knows.

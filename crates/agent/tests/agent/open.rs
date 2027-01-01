@@ -44,9 +44,9 @@ fn solids_that_did_not_pass_are_told_by_name_once_and_when_they_change() {
     doc.begin();
     assert_eq!(told(&mut doc), None, "a solid that passed is not open");
 
-    let fault = |part: &str| json!([{"part": part, "why": "Slab does not touch it"}]);
+    let fault = |part: &str| json!([{"part": part, "why": "it shows, but without Slab, which does not touch it"}]);
     doc.page_mut().1 = fault(&part);
-    let row = json!({"id": part, "name": "Foot", "why": "Slab does not touch it"});
+    let row = json!({"id": part, "name": "Foot", "why": "it shows, but without Slab, which does not touch it"});
     let open = json!({"solids_that_did_not_pass": [row]});
     assert_eq!(told(&mut doc), Some(open.clone()));
     assert_eq!(told(&mut doc), None, "it knows them");

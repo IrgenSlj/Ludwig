@@ -2,7 +2,7 @@
 // undo, and a no with words goes back to the program.
 
 import { check } from './common.mjs';
-import { on, ready, served, until } from './page.mjs';
+import { on, ready, served, until, wait } from './page.mjs';
 
 const { url, browser, close } = await served();
 /** What a program does over the page's own line: reads, proposes, and asks to save. */
@@ -112,6 +112,16 @@ try {
     await until(tab, panel, (p) => p.yes === 'Yes', 'moved');
     (await import('node:fs')).writeFileSync(process.env.SHOT, Buffer.from(await tab.shot(), 'base64'));
   }
+  // Its work has the time it was drawn at, though no hand moves: an agent reads from it what is newer than what.
+  const late = () => Date.now() - Math.max(...JSON.parse(window.pad.pad.book()).sheets.flatMap((s) => s.items ?? []).map((i) => i.meta.at_ms));
+  const was = await on(tab, late);
+  await wait(1500);
+  await on(tab, propose, line);
+  await until(tab, panel, (p) => p.yes === 'Yes', 'one more');
+  await on(tab, () => document.querySelector('#agent .proposal .yes').click());
+  await until(tab, panel, (p) => p.yes === null, 'and a yes');
+  const is = await on(tab, late);
+  check(is < was + 700, `what a program draws has its own time: ${was} ms, then ${is} ms ago`);
 } finally {
   await close();
 }

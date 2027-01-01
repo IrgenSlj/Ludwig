@@ -145,6 +145,14 @@ try {
   await opening((row, args) => draw(plan, row, args));
   const drawn = await draw(plan, 'line', { refs: [[0, 0], [3000, 0]] });
   check(drawn.revision > 0, `program: with Never ask a step is drawn at once: ${JSON.stringify(drawn)}`);
+  // With the time of now, though no hand moved.
+  const stamped = () => Math.max(...JSON.parse(window.pad.pad.book()).sheets.flatMap((s) => s.items ?? []).map((i) => i.meta.at_ms));
+  const one = await on(tab, stamped);
+  await wait(900);
+  const later = await draw(plan, 'line', { refs: [[0, 500], [3000, 500]] });
+  const two = await on(tab, stamped);
+  check(two - one >= 900, `program: and stamped with its own time: ${two - one} ms after the one before`);
+  await draw(plan, 'delete', { items: [later.made[0].id] });
   const gone = await draw(plan, 'delete', { items: [drawn.made[0].id] });
   check(gone.revision > 0, `program: and so is a deletion, which one Undo brings back: ${JSON.stringify(gone)}`);
   await ask('Ask each time');
