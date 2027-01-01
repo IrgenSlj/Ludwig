@@ -276,18 +276,20 @@ fn a_solid_goes_up_with_its_outline_and_a_copy_of_both_stands_higher() {
 
 /// The front that every project has, so far along Y, with nothing on it.
 fn front(y: f64) -> Rig {
+    let mut r = upright(y);
+    write(&mut r, vec![Edit::StandView { sheet: SheetId("front".into()), side: Side::Front }]);
+    r.cmd(r#"{"do":"select","sheet":"front"}"#);
+    r
+}
+
+/// A drawing of one's own that is seen as the front is, so far along Y, with nothing on it.
+fn upright(y: f64) -> Rig {
     let mut r = Rig::new(Catalogue::with(&ENTRIES));
     let id = SheetId("front".into());
     let origin = Point3::new(0.0, y, 0.0);
     let frame = Frame::Plane { origin, u: Vec3::new(1.0, 0.0, 0.0), v: Vec3::new(0.0, 0.0, 1.0) };
     let anchor = Anchor::View { view: "front".into(), frame };
-    write(
-        &mut r,
-        vec![
-            Edit::AddSheet { id: id.clone(), name: "Front".into(), kind: SheetKind::Paper, anchor },
-            Edit::StandView { sheet: id, side: Side::Front },
-        ],
-    );
+    write(&mut r, vec![Edit::AddSheet { id, name: "Front".into(), kind: SheetKind::Paper, anchor }]);
     r.cmd(r#"{"do":"select","sheet":"front"}"#);
     r
 }
@@ -300,14 +302,15 @@ fn along_y(r: &Rig) -> f64 {
     origin.y
 }
 
-/// A drawing that is put on another plane takes its lines along, each as far from it as before; it is a view of its own from then on.
+/// A drawing of one's own that is put on another plane takes its lines along, each as far from it as before.
 #[test]
 fn what_is_drawn_goes_along_with_its_drawing() {
-    let mut r = front(-1500.0);
+    let mut r = upright(-1500.0);
     call(&mut r, "line", r#"{"refs":[[0,0],[2000,0]]}"#);
-    assert_eq!(along_y(&r), 0.0);
+    call(&mut r, "move", r#"{"items":["l0"],"rise":500}"#);
+    assert_eq!(along_y(&r), -2000.0);
     call(&mut r, "move_drawing", r#"{"normal":"y","positions":[[0,-1300,0]]}"#);
-    assert_eq!((r.sheet().head.stands, along_y(&r)), (None, 200.0));
+    assert_eq!(along_y(&r), -1800.0);
 }
 
 /// On a view that every project has the height runs towards who looks at it.

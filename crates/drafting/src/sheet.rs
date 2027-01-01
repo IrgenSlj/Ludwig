@@ -43,7 +43,7 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         if others.is_empty() {
             return Err("a book keeps at least one sheet".into());
         }
-        let edits = gone::drawing(cx.book, &sheet)?;
+        let edits = gone::drawing(cx.book, &sheet).map_err(|why| why.to_string())?;
         let kept = gone::made_on(cx.book, &sheet).next().map_or("", |_| "; the solids drawn on it stay");
         cx.notes.push(format!("deletes the sheet {} and all that is on it{kept}", head.name));
         return Ok(edits);

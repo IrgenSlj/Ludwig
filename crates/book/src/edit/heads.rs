@@ -20,6 +20,7 @@ use crate::prints::PrintId;
 use crate::section::{self, Shows, Side};
 use crate::title::Title;
 use crate::view::Home;
+use crate::views;
 
 type Changed = Result<Change, EditError>;
 
@@ -89,16 +90,23 @@ impl Writer<'_> {
         Ok(self.head(self.live_head(sheet)?, |h| h.home = home))
     }
 
+    /// The head of a sheet that may become another one: not that of a view that every project has.
+    fn own_head(&self, sheet: &SheetId) -> Result<&SheetHead, EditError> {
+        let head = self.live_head(sheet)?;
+        views::free(head).map(|()| head)
+    }
+
     pub fn rename_sheet(&self, sheet: &SheetId, name: String) -> Changed {
-        Ok(self.head(self.live_head(sheet)?, |h| h.name = name))
+        Ok(self.head(self.own_head(sheet)?, |h| h.name = name))
     }
 
     pub fn delete_sheet(&self, sheet: &SheetId) -> Changed {
-        Ok(self.head(self.live_head(sheet)?, |h| h.meta.deleted = true))
+        Ok(self.head(self.own_head(sheet)?, |h| h.meta.deleted = true))
     }
 
     pub fn keep_outlines(&self, sheet: &SheetId) -> Changed {
         let was = live_sheet(self.book, sheet)?;
+        views::free(&was.head)?;
         let anchor = placed::outlines_anchor(was);
         let anchor = anchor.ok_or(EditError::Invalid("only a sheet on a plane holds the outlines of solids"))?;
         let blank = self.blank(sheet, was.head.name.clone(), anchor);
@@ -107,18 +115,18 @@ impl Writer<'_> {
 
     pub fn place_sheet(&self, sheet: &SheetId, frame: Frame) -> Changed {
         let was = live_sheet(self.book, sheet)?;
+        views::free(&was.head)?;
         let (Anchor::View { view, .. }, Frame::Plane { .. }, true) = (&was.head.anchor, frame, placed::stands(was))
         else {
             return Err(EditError::Invalid("only a drawing in model mm stands on a plane"));
         };
         let anchor = Anchor::View { view: view.clone(), frame };
         anchor.check().map_err(EditError::Invalid)?;
-        // Where someone puts it, it stays.
-        Ok(self.head(&was.head, |h| (h.anchor, h.stands) = (anchor, None)))
+        Ok(self.head(&was.head, |h| h.anchor = anchor))
     }
 
     pub fn stand_view(&self, sheet: &SheetId, side: Side) -> Changed {
-        Ok(self.head(self.live_head(sheet)?, |h| h.stands = Some(side)))
+        Ok(self.head(self.own_head(sheet)?, |h| h.stands = Some(side)))
     }
 
     pub fn sheet_state(&self, sheet: &SheetId, hidden: bool, locked: bool, opacity: f64) -> Changed {
@@ -146,7 +154,7 @@ impl Writer<'_> {
 
     /// What lies behind a sketch stays behind it as a drawing too; other layers of its own would be out of every list.
     pub fn turn_sheet(&self, sheet: &SheetId, kind: SheetKind) -> Changed {
-        let head = self.live_head(sheet)?;
+        let head = self.own_head(sheet)?;
         let own = |l: &Layer| l.def.system.as_deref() != Some(placed::BEHIND);
         if kind != SheetKind::Trace && self.book.layers_of(sheet).any(own) {
             return Err(EditError::Invalid("a sketch with layers of its own stays a sketch: remove them first"));

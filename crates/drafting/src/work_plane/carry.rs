@@ -8,10 +8,10 @@ use crate::{Command, fields};
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{Fields, Value};
-use ludwig_book::model::{Anchor, Item, ItemId, Part, Sheet};
+use ludwig_book::model::{Anchor, Part, Sheet};
 use ludwig_book::part::Definition;
 use ludwig_book::places::Pose;
-use ludwig_book::{placed, section};
+use ludwig_book::{placed, section, views};
 use ludwig_math::curve::Plane;
 use ludwig_math::vec::Dir3;
 use ludwig_ops::table::ludwig;
@@ -66,17 +66,9 @@ fn with_them<'a>(cx: &Cx<'a>, sheets: &[&Sheet]) -> (Vec<&'a Part>, Vec<(&'a Par
     (goes, stays)
 }
 
-/// A view that every project has is a drawing like any other once it was put somewhere: heights on it are over its own plane then.
-fn lifts(sheet: &Sheet) -> impl Iterator<Item = Edit> {
-    let lift = |item: &Item| {
-        let high = section::over(sheet, item).filter(|high| Some(*high) != item.high)?;
-        Some(Edit::Lift { sheet: sheet.id(), id: ItemId(item.meta.id.clone()), high: Some(high) })
-    };
-    sheet.live().filter_map(lift)
-}
-
 pub(super) fn edits(cx: &mut Cx, to: To, alone: bool) -> Result<Vec<Edit>, String> {
     let (drawing, over) = placed::stack(cx.book, cx.sheet).ok_or(NONE)?;
+    views::free(&drawing.head).map_err(|why| why.to_string())?;
     let Anchor::View { frame: was, .. } = &drawing.head.anchor else { return Err(NONE.into()) };
     if matches!(to, To::At(2, _)) && !was.is_plan() {
         return Err(format!(
@@ -94,7 +86,6 @@ pub(super) fn edits(cx: &mut Cx, to: To, alone: bool) -> Result<Vec<Edit>, Strin
     }
     let sheets: Vec<&Sheet> = std::iter::once(drawing).chain(over).collect();
     let mut edits: Vec<Edit> = sheets.iter().map(|sheet| Edit::PlaceSheet { sheet: sheet.id(), frame: now }).collect();
-    edits.extend(sheets.iter().flat_map(|sheet| lifts(sheet)));
     if alone {
         return Ok(edits);
     }
@@ -144,7 +135,12 @@ impl Work {
             (way, _) if way + 1 < WAYS.len() => format!("Pick where {name} stands, or type its {}", WAYS[way]),
             _ => format!("Pick how high {name} lies, or type its height"),
         };
-        let wants = if alone { format!("{wants} · its solids stay") } else { wants };
+        // What is typed or picked all the same is refused in the same words.
+        let wants = match views::free(&drawing.head) {
+            Err(why) => why.to_string(),
+            Ok(()) if alone => format!("{wants} · its solids stay"),
+            Ok(()) => wants,
+        };
         let talk = Talk::new(wants).way(&[], "Plane", self.way, &WAYS);
         let talk = talk.does(&["alone"], if alone { "Take its solids along" } else { "Leave its solids" });
         match self.way.checked_sub(UPRIGHT) {

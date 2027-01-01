@@ -229,12 +229,13 @@ pub fn height_at(book: &Book, sheet: &Sheet, at: Point2) -> Option<f64> {
 }
 
 /// How high an item that says a height lies over the drawing's own plane, wherever its zero is.
-pub fn over(sheet: &Sheet, item: &Item) -> Option<f64> {
+fn over(sheet: &Sheet, item: &Item) -> Option<f64> {
     let Anchor::View { frame, .. } = &sheet.head.anchor else { return item.high };
     Some(item.high? - off(sheet, frame))
 }
 
-/// Makes of a view that every project has a drawing like any other, on the plane where it is: each thing on it lies where it did.
+/// Makes of a view that every project has a drawing like any other, on the plane where it is: each thing on it lies where it did. For
+/// what an engine is sent, as the book itself keeps the view ([`crate::views::free`]).
 pub fn settle(sheet: &mut Sheet) {
     let highs: Vec<_> = sheet.items.iter().map(|item| over(sheet, item)).collect();
     sheet.head.stands = None;

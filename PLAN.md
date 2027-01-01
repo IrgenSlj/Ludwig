@@ -53,7 +53,7 @@ Each line is one to five rounds.
 
 | | Steps, in this order | What one can do after it | Hours |
 |---|---|---|---|
-| 3 | 2.35, 2.52, 2.53, 2.50 | Nine fixed views of one model. A new project then opens on Top, where most tests begin | 6 |
+| 3 | 2.52, 2.53, 2.50 | Nine fixed views of one model. A new project then opens on Top, where most tests begin | 6 |
 | 4 | 3.3, 3.20, 3.16 | One number, such as the width of a column, and all that hangs on it follows | 9 |
 | 5 | 2.49, 2.51, 2.42, 2.41, 2.33 | See what one works on: names of the grid that stand clear, points on what is picked, hidden lines, hatches and texts in 3D | 6 |
 | 6 | 4.12, 4.13, 4.17, 4.14, 4.22, 4.20, 4.15, 4.23, 4.25, 4.24, 4.21 | One list of looks for every view, each chosen from two pictures (V452); then materials that are deep, made from words or a photo, aged by the weather and laid to measure; and your own pictures on them (V495, V498) | 25 |
@@ -96,7 +96,6 @@ Code: `plane/src/snap.rs`, `sketchbook` (tool, instrument, pad), `apps/pad`. Che
 
 | Step | Work | Done when |
 |---|---|---|
-| 2.35 | Nine default views, always there: Top, Front, Back, Left, Right, Section front, Section right, Perspective and Axonometric (V434). None is renamed, moved, deleted or turned; only its look is one's own, and it has no scale: a page has one, and each view on it (V426). The table of views says which are fixed | The nine are in the menu of a view in a new project and in an old one; a rename, a move and a deletion by hand, typed and by call are refused with one sentence; an old file keeps its own drawings |
 | 2.52 | Top joins them: solids by their own lines, seen from above, and not the outline that made them, as in 3D; and the lines of the other drawings, as in the other views. A new project opens on Top and has no drawing called Plan. Sections back and left go: a window that shows one gets the other side of the same cut | A box raised by 900 shows on Top as it stands, its outline apart; an old file with a section back in sight opens with the same picture |
 | 2.53 | After the nine: a line that is turned or mirrored out of its plane goes on the view that looks that way, else on a drawing of its own on that plane, as Work plane makes one (V443) | A line on Top, turned upright by hand and by call, lies on Front or on one new drawing; one Undo brings it back |
 | 2.50 | What looked odd beside them: a solid that is moved up leaves the height of its outline; Hatch and Boundary clicked in 3D inside lines at a height; the outlines of stairs, bars and panels lie on the figure | One test for each of the three, red before |

@@ -21,6 +21,8 @@ pub enum EditError {
     /// The id is taken (deleted things keep their ids).
     Exists(String),
     Invalid(&'static str),
+    /// It would make another view of one that every project has, by its name ([`crate::views::free`]).
+    Fixed(String),
     /// It stands here for a line of the drawing with this name ([`crate::across`]).
     Elsewhere(String),
     /// What a block's rules would break, by name.
@@ -44,6 +46,10 @@ impl std::fmt::Display for EditError {
             EditError::Locked(name) => write!(f, "{name} is locked"),
             EditError::Exists(id) => write!(f, "id `{id}` is taken"),
             EditError::Invalid(why) => f.write_str(why),
+            EditError::Fixed(name) => write!(
+                f,
+                "every project has this view: {name} can be hidden, but not renamed, moved, turned or deleted"
+            ),
             EditError::Elsewhere(name) => write!(f, "this line is drawn on {name}: change it there"),
             EditError::Breaks(why) => f.write_str(why),
             EditError::Order(e) => e.fmt(f),

@@ -2,7 +2,9 @@
 //! called, which way it looks, and what its drawing shows. Nothing else in the code names one (`qualify`, `views.rs`).
 
 use crate::json::{Out, ToJson};
+use crate::model::SheetHead;
 use crate::placed::Seen;
+use crate::refused::EditError;
 use crate::section::Side;
 
 /// Which way a view looks.
@@ -108,6 +110,12 @@ pub const VIEWS: &[View] = &[
     },
     View::new("eye_level", "Eye level", From::EyeLevel),
 ];
+
+/// Refuses what would make another view of the drawing of one of them: its name, its plane, its kind and its end are not for the
+/// person to change, or a program (V434). What it looks like is.
+pub fn free(head: &SheetHead) -> Result<(), EditError> {
+    if head.stands.is_some() { Err(EditError::Fixed(head.name.clone())) } else { Ok(()) }
+}
 
 /// As the page reads it: `stands` and `seen` are those of the sheet that is its drawing.
 impl ToJson for View {

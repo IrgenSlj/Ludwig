@@ -81,7 +81,7 @@ fn a_drawing_that_carries_outlines_goes_and_they_stay() {
     let text = book.to_json();
     let back = Book::from_json(&text).unwrap();
     assert_eq!((&back, back.to_json()), (&book, text));
-    assert!(gone::drawing(&book, &sid("plan")).unwrap_err().contains("goes with the last of them"));
+    assert!(gone::drawing(&book, &sid("plan")).unwrap_err().to_string().contains("goes with the last of them"));
     assert!(undo(&mut book, &mut h, st(4)));
     assert_eq!((listed(&book), live(&book, "plan")), (listed(&was), live(&was, "plan")));
     assert_eq!(book.sheet(&sid("plan")).unwrap().head.anchor, was.sheet(&sid("plan")).unwrap().head.anchor);

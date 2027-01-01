@@ -27,6 +27,7 @@ mod facts;
 mod families;
 mod figures;
 mod file;
+mod fixed;
 mod frames;
 mod free;
 mod golden;

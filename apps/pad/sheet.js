@@ -110,14 +110,15 @@ export class SheetSettings {
       s.layers && sized && sh.page && !sh.scale && s.sheets.some((v) => v.figure) ? this.views(sh) : null,
       ...this.hung.rows(sh),
       actions([
-        trace
+        // A view that every project has is not made another kind, and not removed.
+        ...(sh.stands ? [] : [trace
           ? { text: 'Make drawing', icon: 'paper', title: 'Turn this sketch into a drawing: it hides what lies below', run: () => look({ kind: 'paper' }) }
-          : { text: 'Make sketch', icon: 'trace', title: 'Turn this drawing into a sketch: what lies below shows through', run: () => look({ kind: 'trace' }) },
+          : { text: 'Make sketch', icon: 'trace', title: 'Turn this drawing into a sketch: what lies below shows through', run: () => look({ kind: 'trace' }) }]),
         ...(trace
           ? [{ text: 'Copy', icon: 'copy', title: 'Lay it once more over itself, with its layers and all that lies on it', run: () => this.send({ do: 'copy_sketch', sheet: sh.id }) }]
           : this.steps(sh)),
         { text: 'Edit paper', title: hand ?? 'Drag a corner, an edge, or the paper', disabled: hand !== null, run: () => this.edit(sh) },
-        { text: 'Remove', icon: 'remove', danger: true, disabled: top === 0, title: 'The solids made on it stay', run: () => this.send({ do: 'delete_sheet', sheet: sh.id }) },
+        ...(sh.stands ? [] : [{ text: 'Remove', icon: 'remove', danger: true, disabled: top === 0, title: 'The solids made on it stay', run: () => this.send({ do: 'delete_sheet', sheet: sh.id }) }]),
       ]),
     ];
   }

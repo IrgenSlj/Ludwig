@@ -103,15 +103,12 @@ fn a_standing_view_goes_with_what_is_seen_of_the_solids() {
 }
 
 #[test]
-fn a_standing_view_that_is_moved_or_was_drawn_on_before_there_were_heights_stays_where_it_is() {
+fn a_standing_view_that_was_drawn_on_before_there_were_heights_stays_where_it_is() {
     let mut r = rig();
     r.edit(vec![drawn("through Front", "note"), before("through Front", "note"), drawn("through Right", "note")]);
-    let elsewhere = Side::Left.plane(Seen::Section, [Point3::ORIGIN; 2]);
-    r.edit(vec![Edit::PlaceSheet { sheet: sid("through Left"), frame: elsewhere }]);
     r.edit(vec![hide(true)]);
     r.recut();
     assert_eq!(origin(&r, "through Front"), [0.0, 3500.0, 0.0], "drawn on");
-    assert_eq!(origin(&r, "through Left"), [0.0, 0.0, 0.0], "moved");
     assert_eq!(origin(&r, "through Back"), [0.0, 1500.0, 0.0], "the others go on");
     assert_eq!(origin(&r, "through Right"), [2000.0, 0.0, 0.0], "drawn on or not");
 
@@ -161,11 +158,18 @@ fn what_the_page_sends_the_engine_says_that_a_view_stays() {
     assert_eq!(side(&r), None);
 }
 
+/// A section or an elevation that a person made is theirs: it stays where it was put, and can be moved and deleted.
 #[test]
-fn a_standing_view_is_not_deleted_and_one_that_was_moved_is() {
+fn a_view_of_ones_own_stays_where_it_is_put() {
     let mut r = rig();
-    assert!(gone::drawing(&r.book, &sid("to Front")).unwrap_err().contains("every project has this view"));
-    let elsewhere = Side::Left.plane(Seen::Elevation, [Point3::ORIGIN; 2]);
-    r.edit(vec![Edit::PlaceSheet { sheet: sid("to Front"), frame: elsewhere }]);
-    assert!(gone::drawing(&r.book, &sid("to Front")).is_ok());
+    let [own, _] = stand("own", Seen::Section, Side::Left);
+    r.edit(vec![own, hide(true)]);
+    r.recut();
+    assert_eq!(origin(&r, "own"), [0.0, 0.0, 0.0], "the others went with the solids");
+    let elsewhere = Side::Left.plane(Seen::Section, [Point3::new(500.0, 0.0, 0.0); 2]);
+    r.edit(vec![Edit::PlaceSheet { sheet: sid("own"), frame: elsewhere }]);
+    r.recut();
+    assert_eq!(origin(&r, "own"), [500.0, 0.0, 0.0]);
+    assert!(gone::drawing(&r.book, &sid("own")).is_ok());
+    assert!(r.refused(Edit::PlaceSheet { sheet: sid("through Left"), frame: elsewhere }).contains("every project has"));
 }

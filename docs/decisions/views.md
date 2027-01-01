@@ -23,7 +23,7 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Evidence:** `heights.rs`, `depths.rs`, `in_space/drawn.rs` (drafting), `standing.rs` (engine), `walks.rs` (book).
 - **Would reverse:** the owner wants lines of two heights not to trim each other as seen from above.
 
-## Every project has ten views (2.14, V395, 2026-12-30)
+## Every project has ten views, and they are fixed (2.14, 2.35, V395, V434, 2027-01-01)
 
 - **Decision.** Perspective, axonometric, four elevations and four sections are in the menu of a view from the start. The first two are places of 3D.
   The sheet of each other one is made when it is first opened, so an unused one costs nothing.
@@ -31,12 +31,15 @@ The index is [DECISIONS.md](../DECISIONS.md).
   across, each seen from both sides). The coordinates are the model's own; only the depth moves.
 - **They fit the window** when they are opened, and after a change of the solids for as long as no hand has moved the view.
 - **Drawn on, one still goes with the solids** (2.43). Tracing paper over it, or a line of a file from before there were heights, keeps it
-  where it is until that is gone. One put on another plane by hand is an ordinary drawing from then on, and the menu offers a new one.
-- **Never deleted:** the edit is refused with the reason, for hand and agent alike. The eye hides it.
+  where it is until that is gone.
+- **Fixed.** None is renamed, put on another plane, made a sketch or deleted. One question says so, `views::free`, asked where the book is changed;
+  hand, typed words and calls read the same sentence, and the page offers none of it. Move drawing says it as it is picked. How one looks is the
+  person's own: hidden, its paper, what it shows beyond the cut, how it opens, its place in the list, and all that is drawn on it.
+- **Older files** stay as they were: a view that was renamed keeps that name, and one that was moved is a drawing of the person's own.
 - **The file** has one new field on a sheet, `stands`: the side it is seen from. A project without it reads as before.
 - **Evidence:** `crates/engine/tests/engine/standing.rs`, `a_view_that_every_project_has_is_made_once_and_stays_whole` (drafting),
-  `tools/pad-check/standing.mjs`.
-- **Rejected:** eight sheets in every new file (they would be computed and listed to agents unseen), and views without a sheet (nothing could be
+  `fixed.rs` (book, drafting), `tools/pad-check/standing.mjs`.
+- **Rejected:** a mark in the table for those that are fixed, as all that are made from it are; eight sheets in every new file (they would be computed and listed to agents unseen), and views without a sheet (nothing could be
   drawn on them).
 - **Would reverse:** the owner wants four different cuts.
 
@@ -64,8 +67,8 @@ The index is [DECISIONS.md](../DECISIONS.md).
   drawing shows. The engine's places of 3D, the session's sheets, the menus of the page, the call `view` and the agent's `views` read it.
 - **One name for one side.** The place of 3D that was called Side is Right, as the elevation from there is.
 - **Numbers that are kept.** A set-up of the window is kept in the browser with the number of its place in `From::ALL`. A new place goes to its end.
-- **Rejected:** a list for the page written out as a file of its own (one more thing to keep in step), and a field for what nobody reads yet: which
-  views are fixed comes with the step that fixes them, a look with the one list of looks.
+- **Rejected:** a list for the page written out as a file of its own (one more thing to keep in step), and a field for what nobody reads yet: a
+  look comes with the one list of looks.
 - **Evidence:** `view_table.rs` (book), `views.rs` (qualify), `a_call_opens_each_view_of_the_table_that_has_a_drawing` (drafting).
 
 ## A drawing goes to another plane by a command of its own (V169, OC10, 2026-12-29)

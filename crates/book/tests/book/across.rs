@@ -240,13 +240,18 @@ fn what_is_drawn_on_a_view_goes_above_one_that_stands_there_or_below() {
 fn a_view_that_is_opened_later_and_a_copy_of_a_peer_have_them_too() {
     let (mut book, mut h) = new();
     let peer = book.clone();
-    commit(&mut book, &mut h, vec![Edit::DeleteSheet { sheet: sid("front") }], st(2)).unwrap();
-    commit(&mut book, &mut h, vec![line("top", "a", [0.0, 0.0], [1000.0, 0.0])], st(3)).unwrap();
+    let (late, frame) = (sid("late"), Side::Front.plane(Seen::Elevation, [Point3::default(); 2]));
+    let made = Edit::AddView { id: late.clone(), name: "late".into(), frame, shows: Shows::new(Seen::Elevation) };
+    commit(&mut book, &mut h, vec![line("top", "a", [0.0, 0.0], [1000.0, 0.0])], st(2)).unwrap();
+    commit(&mut book, &mut h, vec![made, Edit::StandView { sheet: late, side: Side::Front }], st(3)).unwrap();
+    assert_eq!(one(&book, "late", "top", "a"), one(&book, "front", "top", "a"));
     assert!(undo(&mut book, &mut h, st(4)) && undo(&mut book, &mut h, st(5)) && redo(&mut book, &mut h, st(6)));
     assert!(redo(&mut book, &mut h, st(7)));
-    assert!(undo(&mut book, &mut h, st(8)), "the line goes");
+    assert_eq!(one(&book, "late", "top", "a"), one(&book, "front", "top", "a"));
+    assert!(undo(&mut book, &mut h, st(8)));
+    assert!(undo(&mut book, &mut h, st(9)), "the line goes");
     assert!(stands(&book, "back", "top", "a").is_empty());
-    assert!(redo(&mut book, &mut h, st(9)));
+    assert!(redo(&mut book, &mut h, st(10)));
     let mut theirs = peer;
     let mut own = History::default();
     commit(&mut theirs, &mut own, vec![line("back", "b", [0.0, 100.0], [700.0, 100.0])], st(20)).unwrap();

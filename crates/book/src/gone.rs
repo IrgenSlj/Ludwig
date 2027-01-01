@@ -9,6 +9,8 @@ use crate::edit::Edit;
 use crate::group;
 use crate::model::{Book, ItemId, Part, SheetId};
 use crate::placed;
+use crate::refused::EditError;
+use crate::views;
 use ludwig_math::sorted::sort_by;
 
 /// The solids whose outlines lie on `sheet`.
@@ -17,9 +19,9 @@ pub fn made_on<'a>(book: &'a Book, sheet: &'a SheetId) -> impl Iterator<Item = &
 }
 
 /// `sheet` goes with the layers of its own, and all solids stay as they are.
-pub fn drawing(book: &Book, sheet: &SheetId) -> Result<Vec<Edit>, &'static str> {
-    if book.sheet(sheet).is_some_and(|s| s.head.stands.is_some()) {
-        return Err("every project has this view: it can only be hidden");
+pub fn drawing(book: &Book, sheet: &SheetId) -> Result<Vec<Edit>, EditError> {
+    if let Some(on) = book.sheet(sheet) {
+        views::free(&on.head)?;
     }
     let layers = book.layers_of(sheet).map(|l| Edit::DeleteLayer { id: l.id() });
     let whole = || std::iter::once(Edit::DeleteSheet { sheet: sheet.clone() }).chain(layers).collect();
@@ -27,7 +29,7 @@ pub fn drawing(book: &Book, sheet: &SheetId) -> Result<Vec<Edit>, &'static str> 
         return Ok(whole());
     };
     if placed::is_outlines(on) {
-        return Err("it holds the outlines of solids, and goes with the last of them");
+        return Err(EditError::Invalid("it holds the outlines of solids, and goes with the last of them"));
     }
     let used: Vec<&ItemId> = made_on(book, sheet).flat_map(|p| p.def.drawn()).collect();
     let rest = on.live().map(|i| ItemId(i.meta.id.clone())).filter(|id| !used.contains(&id));

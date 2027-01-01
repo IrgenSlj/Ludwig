@@ -128,9 +128,10 @@ export class SheetList {
     const { id } = sh;
     const on = id === s.sheet;
     const row = h('div', { class: `sheet${on ? ' on' : ''}${sh.hidden ? ' hidden' : ''}`, role: 'listitem', 'data-sheet': id });
+    const named = on && !this.solid && !sh.stands; // a view that every project has keeps its name
     const name = h('button', {
-      class: 'name', title: `${titled(sh)} · ${on && !this.solid ? 'press to rename' : 'draw on it'}`, 'aria-current': on ? 'true' : null,
-      onclick: () => (on && !this.solid ? this.rename(sh, name) : this.lists.draw(id)),
+      class: 'name', title: `${titled(sh)} · ${named ? 'press to rename' : 'draw on it'}`, 'aria-current': on ? 'true' : null,
+      onclick: () => (named ? this.rename(sh, name) : this.lists.draw(id)),
     }, `<span>${esc(titled(sh))}</span>`);
     row.append(name);
     if (sh.outlines) {

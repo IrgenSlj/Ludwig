@@ -131,7 +131,7 @@ impl Pad {
         if live.iter().all(|s| *s == id) {
             return Err(PadError::Invalid("a book keeps at least one sheet"));
         }
-        let mut edits = gone::drawing(&self.book, &id).map_err(PadError::Invalid)?;
+        let mut edits = gone::drawing(&self.book, &id).map_err(|why| PadError::Edit(why.to_string()))?;
         edits.extend(self.drops_its_background(&id));
         self.put_down();
         self.commit_or_refuse(edits)?;

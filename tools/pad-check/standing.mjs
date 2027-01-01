@@ -1,9 +1,10 @@
 // The views that every project has, in a real browser (V395): four elevations and four sections stand in the list of an empty
-// project; one is made when it is opened, shows the solids whole, goes with them when a layer is hidden, and is not deleted.
+// project; one is made when it is opened, shows the solids whole, goes with them when a layer is hidden, and is not renamed, turned or
+// deleted (2.35). With the places of 3D they are in the menu of every project, new or from before.
 
 import { writeFileSync } from 'node:fs';
 import { check } from './common.mjs';
-import { drawing, listed, on, ready, served, until } from './page.mjs';
+import { drawing, list, listed, on, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -27,6 +28,13 @@ const stands = () => {
   const { width } = document.getElementById('pad').getBoundingClientRect();
   const [x, y, z] = head.anchor.origin ?? head.anchor.frame?.origin ?? [JSON.stringify(head.anchor)];
   return `${head.name}: ${[x, y, z]}; ${[Math.min(...at), Math.max(...at)].map((x) => Math.round((100 * x) / width)).join()}`;
+};
+/** Of the drawing in hand, in the list of them: what a press on its name does, and what its window offers. */
+const offered = () => {
+  const row = document.querySelector('#layers .sheet.on');
+  row?.querySelector('.edit').click();
+  const keys = [...document.querySelectorAll('#sheet-settings.on button')].map((b) => b.textContent.trim()).filter((t) => ['Make sketch', 'Edit paper', 'Remove'].includes(t));
+  return `${row?.querySelector('.name').title}; ${keys.join(', ')}`;
 };
 const shot = async (tab, name) => {
   if (process.env.SHOT) writeFileSync(`${process.env.SHOT}-${name}.png`, Buffer.from(await tab.shot(), 'base64'));
@@ -73,13 +81,44 @@ try {
   await shot(tab, 'section');
   await on(tab, hide, false);
   await until(tab, stands, (t) => t === 'Section, front: 0,3500,0; 38,62', 'standing: and moves with it: behind it is the shed alone, higher than wide');
-  const said = await on(tab, () => {
-    try {
-      window.pad.send({ do: 'delete_sheet', sheet: window.pad.chrome.state.sheet });
-    } catch (e) { return e.message; }
-    return document.getElementById('toast').textContent;
-  });
-  check(/every project has this view/.test(said), `standing: it is not deleted: ${said}`);
+  for (const cmd of [{ do: 'delete_sheet' }, { do: 'rename_sheet', name: 'Street' }, { do: 'look', kind: 'trace' }]) {
+    const said = await on(tab, (cmd) => {
+      window.pad.send({ ...cmd, sheet: window.pad.chrome.state.sheet });
+      return document.getElementById('toast').textContent;
+    }, cmd);
+    check(said.endsWith('every project has this view: Section, front can be hidden, but not renamed, moved, turned or deleted'), `standing: ${cmd.do} is refused, with why: ${said}`);
+  }
+  // The list of drawings offers none of it: its name is no key to rename it, and its window has no Remove.
+  await list(tab, 'drawings');
+  await until(tab, offered, (t) => t === 'Section, front · draw on it; Edit paper', 'standing: nor does the page offer it');
+  await on(tab, () => window.pad.send({ do: 'select', sheet: window.pad.chrome.state.sheets.find((s) => s.name === 'Ground').id }));
+  await until(tab, offered, (t) => t.startsWith('Ground · press to rename; ') && /Make sketch.*Remove/.test(t), 'standing: as it does for a drawing of one\'s own');
+
+  // Each that is always there is in the menu of a view, in a new project and in one from before, which keeps its own drawings.
+  const always = ['Top', 'Front', 'Back', 'Left', 'Right', 'Section, front', 'Section, right', 'Axonometric', 'Perspective'];
+  const all = async (tab, which) => {
+    const names = [];
+    for (const kind of ['Elevations', 'Sections']) {
+      await menu(tab);
+      await on(tab, press, kind);
+      names.push(...(await until(tab, () => [...document.querySelectorAll('#views.on .names button')].map((b) => b.title), (n) => n.includes(kind === 'Sections' ? 'Section, front' : 'Front'), `standing: the ${kind} of ${which}`)));
+    }
+    await menu(tab);
+    await on(tab, press, '3D');
+    await menu(tab);
+    names.push(...(await until(tab, () => [...document.querySelectorAll('#views.on [aria-label=From] button')].map((b) => b.textContent.trim()), (n) => n.length > 0, `standing: the places of 3D of ${which}`)));
+    check(always.every((name) => names.includes(name)), `standing: all are in the menu of ${which}: ${names}`);
+    return names;
+  };
+  await all(tab, 'a new project');
+  const old = await browser.tab();
+  await old.size(1200, 900);
+  await old.open(`${url()}&book=steel-house`);
+  await ready(old);
+  const own = await on(old, () => window.pad.chrome.state.sheets.filter((s) => s.shows && !s.stands && s.seen !== 'plan').map((s) => s.name));
+  await on(old, drawing, own[0]);
+  const names = await all(old, 'an older one');
+  check(own.length > 0 && own.every((name) => names.includes(name)), `standing: which keeps its own: ${own}`);
 } finally {
   await close();
 }
