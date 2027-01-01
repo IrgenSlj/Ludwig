@@ -140,6 +140,7 @@ impl<'a> Writer<'a> {
     fn dry(&mut self, dry: &Dry, colour: Rgba) {
         self.f64(dry.cell);
         self.u32(u32::from(dry.cut));
+        self.u32(dry.on);
         let words = 5 + dry.ways.iter().map(|way| 1 + 3 * way.len()).sum::<usize>();
         self.len(4 * words);
         self.u32(dry.kind as u32);

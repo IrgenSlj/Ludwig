@@ -94,7 +94,7 @@ class Reader {
         continue;
       }
       if (kind === KIND.DRY) {
-        const cell = this.f64(), cut = this.u32() !== 0, mark = this.copy(this.u32());
+        const cell = this.f64(), cut = this.u32() !== 0, on = this.u32(), mark = this.copy(this.u32());
         const ways = touched(mark, cell, ox, oy);
         for (const pts of ways) {
           for (let k = 0; k < pts.length; k += 2) {
@@ -102,7 +102,7 @@ class Reader {
             box[1] = Math.min(box[1], pts[k + 1] - width / 2), box[3] = Math.max(box[3], pts[k + 1] + width / 2);
           }
         }
-        out.push({ kind, rgba, width, cell, cut, mark, ways });
+        out.push({ kind, rgba, width, cell, cut, on, mark, ways });
         continue;
       }
       const runs = [];

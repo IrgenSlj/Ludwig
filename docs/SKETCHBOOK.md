@@ -85,6 +85,9 @@ once and are equal to the bit on both sides of a cut. The eraser shortens stretc
 stored (crate `paint`, decision A8). Strokes that follow each other on a sheet are one run, as a later one fills what an earlier one left bare; a pen line between them ends the run. The cells of its paint go with the zoom
 it was drawn at, in steps of two. The same bits come out natively and in wasm, and an SVG
 or PDF holds each run as a picture of the very cells that the screen shows, at their true size.
+**The eraser rubs them as on paper**: it lays a stroke of its own over them (`rubs` in the file) that takes paint away and leaves a trace. It reaches all paint that lies
+below it on its layer, under ink too; one pass over several layers leaves one such stroke on each that is not locked. What was drawn is all still there, so an undo brings it back, and nobody
+can click on a rubber's stroke, as nobody sees it. A window eraser and Delete take it like any other. Strokes of two layers do not mix.
 
 Known limits: a stretch ends round under the edge that cuts it, so a wide marker at a slant leaves a small notch; the dot of a dotted line belongs to the paper its centre is on.
 

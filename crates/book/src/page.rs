@@ -113,10 +113,10 @@ impl Page {
             let mut whole = true;
             for part in Derived::on(book, print, item).parts {
                 if let Geom::Dry(dry) = &part.geom {
-                    wet.lay(dry, part.colour, &rect, &mut page.marks);
+                    wet.lay(dry, part.colour, page.marks.len());
                     continue;
                 }
-                wet.ends(&rect, &mut page.marks);
+                wet.parts();
                 // A construction line is for the drawing alone, so a page that leaves it out loses nothing.
                 if matches!(item.body, Body::Construction(_)) {
                     continue;

@@ -194,6 +194,35 @@ try {
   const print = await on(tab, printed);
   if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}-sticks.pdf`, Buffer.from(print.pdf, 'base64'));
   check(print.shown === 1 && print.runs.length === 1 && print.runs[0].some > 10_000 && print.runs[0].off < 3, `sticks: a saved page has the cells of the screen: ${JSON.stringify(print.runs)}`);
+
+  // The eraser rubs all three, and what lies under ink too: a trace stays, a print shows the same, and an undo brings all back.
+  await on(tab, send, { do: 'pick', tool: 'marker' });
+  await tab.drag([700, 280], [700, 460]);
+  await on(tab, send, { do: 'pick', tool: 'pastel' });
+  await tab.drag([480, 480], [720, 480]);
+  await drawn(tab);
+  await until(tab, done, Boolean, 'sticks: pastel after ink');
+  await on(tab, keep);
+  const under = [[590, 302, 20, 8], [590, 476, 20, 8]];
+  const was = [await on(tab, seen, under[0]), await on(tab, seen, under[1])];
+  await on(tab, send, { do: 'pick', tool: 'circle_eraser' });
+  for (let i = 0; i < 2; i++) await tab.drag([600, 290], [600, 390], [600, 490]);
+  await tab.click(900, 700); // away from the paint, as its block shows where the hand is
+  await drawn(tab);
+  await until(tab, done, Boolean, 'sticks: rubbed');
+  await shot(tab, 'rubbed');
+  const rubbed = [await on(tab, seen, under[0]), await on(tab, seen, under[1])];
+  const sum = ({ mean }) => mean[0] + mean[1] + mean[2];
+  const bare = sum(await on(tab, seen, [590, 440, 20, 8]));
+  const dark = (r) => bare - sum(r);
+  check(rubbed.every((r, i) => dark(r) > 2 && dark(r) * 2.5 < dark(was[i])), `sticks: the eraser rubs the paint away but for a trace, before and after the ink: ${JSON.stringify([bare, was, rubbed])}`);
+  check((await on(tab, runs)).map((r) => r.parts).join() === '8,3', `sticks: each run has the rubber's two strokes: ${JSON.stringify(await on(tab, runs))}`);
+  const again = await on(tab, printed);
+  check(again.runs.length === 2 && again.runs.every((r) => r.off < 3), `sticks: a saved page is rubbed too: ${JSON.stringify(again.runs)}`);
+  for (let i = 0; i < 2; i++) await on(tab, send, { do: 'undo' });
+  await drawn(tab);
+  await until(tab, done, Boolean, 'sticks: back');
+  check(await on(tab, kept), 'sticks: undo brings the paint back');
   await on(tab, send, { do: 'pick', tool: 'select' });
 
   // Without the module.

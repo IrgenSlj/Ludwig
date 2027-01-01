@@ -37,6 +37,33 @@ function asked(act) {
   }
 }
 
+/** The number of the rubber among the kinds of sticks (crates/paint/src/stick.rs). */
+const RUBBER = 3;
+/** Whether a mark takes paint away. */
+export const rubs = (mark) => mark[0] === RUBBER;
+
+const others = new WeakMap(); // a mark's part -> the same in cells of other sides, each made once, as a run knows its strokes by identity
+
+/** A stroke in cells of another side, a power of two times its own: the same paint. */
+export function inCells(part, cell) {
+  if (part.cell === cell) return part;
+  if (!others.has(part)) others.set(part, new Map());
+  const known = others.get(part);
+  if (!known.has(cell)) {
+    const mark = part.mark.slice(), words = new DataView(mark.buffer);
+    const times = (at, by) => words.setFloat32(at, words.getFloat32(at, true) * by, true);
+    const finer = part.cell / cell;
+    times(4, finer), times(8, 1 / finer);
+    let at = 20;
+    for (let n = words.getUint32(16, true); n > 0; n--) {
+      const end = at + 4 + words.getUint32(at, true) * 12;
+      for (at += 4; at < end; at += 12) times(at, finer), times(at + 4, finer);
+    }
+    known.set(cell, { ...part, cell, mark });
+  }
+  return known.get(cell);
+}
+
 /** What the module worked out of a run so far, and its pictures. */
 class Paint {
   constructor(cell, tooth) {

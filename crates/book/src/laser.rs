@@ -201,6 +201,7 @@ fn drawing(jobs: [Vec<(ItemId, Body, Place)>; 3]) -> Book {
             outline: Outline::None,
             light: None,
             burn: None,
+            rubs: false,
             on: Some(Layered { layer: LayerId(name.into()), own: Own::default() }),
             tied: None,
             high: None,

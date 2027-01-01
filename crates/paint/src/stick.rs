@@ -3,7 +3,7 @@
 //! Stick and paper are both uneven. The stick sinks until what it presses away carries the hand's force: the heights over its level,
 //! added up, are the force. It leaves pigment where they touch, the more the harder and the longer, and the less the fuller the
 //! cell is. So a light hand marks only the peaks of the paper, a second pass and a firm hand fill the hollows, and nothing
-//! has to say so. Model: contact of two height fields after the published work on wax crayons; the rule is our own.
+//! has to say so. A rubber takes pigment away again. Model: contact of two height fields after the published work on wax crayons; the rule is our own.
 
 use crate::surface::{CELL_MM, FINE, SIDE, Surface, Tooth, over, top};
 use std::ops::Range;
@@ -17,6 +17,8 @@ pub enum Kind {
     Pastel,
     /// Soft and thin: it goes on in one breath and never gets thick.
     Charcoal,
+    /// It leaves nothing and takes away what others left, but for a trace.
+    Rubber,
 }
 
 /// What a kind does, in the surface's own steps.
@@ -38,7 +40,13 @@ struct Nature {
 }
 
 impl Kind {
+    /// Those that leave paint.
     pub const ALL: [Kind; 3] = [Kind::Chalk, Kind::Pastel, Kind::Charcoal];
+
+    /// The kind with this number, which is its `as u32`.
+    pub fn of(number: u32) -> Option<Kind> {
+        [Kind::Chalk, Kind::Pastel, Kind::Charcoal, Kind::Rubber].get(number as usize).copied()
+    }
 
     const fn nature(self) -> Nature {
         match self {
@@ -51,6 +59,7 @@ impl Kind {
             Kind::Charcoal => {
                 Nature { soft: 210.0, leaves: 1.5, full: 22_000.0, mixes: 0.9, grit: 190, rubs: 90, dust: 3 }
             }
+            Kind::Rubber => Nature { soft: 0.0, leaves: 0.0, full: 1.0, mixes: 1.0, grit: 0, rubs: 0, dust: 0 },
         }
     }
 }
@@ -75,6 +84,8 @@ pub struct Stick {
 
 /// The widest end a stick has, mm.
 pub const WIDEST: f64 = 40.0;
+/// A rubber also goes over strokes that were drawn from much nearer, which are finer.
+const WIDEST_RUBBER: f64 = 5_000.0;
 /// Over this no height goes: the paper's 256 steps and the thickest pigment, in quarters.
 const HIGHEST: usize = 256 * FINE as usize + 256;
 
@@ -114,11 +125,13 @@ impl Surface {
 
     /// The stick is set on the paper.
     pub fn set(&mut self, stick: &Stick, at: &Touch, tooth: Tooth) -> Line {
-        let radius = (stick.width.clamp(CELL_MM, WIDEST) / CELL_MM / 2.0) as f32;
+        let rubber = stick.kind == Kind::Rubber;
+        let widest = if rubber { WIDEST_RUBBER } else { WIDEST };
+        let radius = (stick.width.clamp(CELL_MM, widest) / CELL_MM / 2.0) as f32;
         // Close enough together that the end's own edge does not show, and no closer than a cell.
         let gap = (radius / 6.0).max(1.0);
         let last = in_cells(at);
-        let grit = grit(stick.kind, reach(radius));
+        let grit = if rubber { Rc::default() } else { grit(stick.kind, reach(radius)) };
         let mut line = Line { stick: *stick, grit, radius, gap, last, left: gap, spare: 0.0 };
         self.settle(&mut line, last, tooth);
         line
@@ -145,6 +158,9 @@ impl Surface {
     fn settle(&mut self, line: &mut Line, [cx, cy, press]: [f32; 3], tooth: Tooth) {
         if press <= 0.0 {
             return;
+        }
+        if line.stick.kind == Kind::Rubber {
+            return self.rub(line, [cx, cy, press], tooth);
         }
         let end = End::at(line, cx, cy);
         let mut high = vec![BESIDE; (end.wide * end.wide) as usize];
@@ -196,6 +212,32 @@ impl Surface {
             }
         }
         line.spare = refused / given.max(1.0);
+    }
+
+    /// A rubber where it stands, for the way it goes until the next place. How far down it comes hangs on the hand alone, and nothing lies
+    /// where there is no tile: so one as wide as the sheet costs no more than what lies there. It takes a share of what lies over the trace,
+    /// of which the hollows keep more.
+    #[cfg_attr(target_arch = "wasm32", target_feature(enable = "simd128"))]
+    fn rub(&mut self, line: &Line, [cx, cy, press]: [f32; 3], tooth: Tooth) {
+        let end = End::at(line, cx, cy);
+        let (level, way) = (RESTS - press * YIELDS, line.gap * line.stick.worth);
+        let [xs, ys] = [end.xs, end.ys].map(|v| v.map(|v| v.div_euclid(SIDE as i32)));
+        let reached = |&(i, j): &(i32, i32)| (xs[0]..=xs[1]).contains(&i) && (ys[0]..=ys[1]).contains(&j);
+        let there: Vec<_> = self.places().filter(reached).collect();
+        for at in there {
+            let tile = self.tile(at, tooth);
+            for Row { y, x, cells, .. } in end.rows(at) {
+                let up = y as f32 + 0.5 - cy;
+                for (k, (much, paper)) in tile.much[cells.clone()].iter_mut().zip(&tile.paper[cells]).enumerate() {
+                    let over = (x + k as i32) as f32 + 0.5 - cx;
+                    let r = (over * over + up * up) * end.round;
+                    let down = (top(*paper, *much) as f32 - r * r * RIM - level).max(0.0);
+                    let down = if r < 1.0 { down } else { 0.0 };
+                    let more = (f32::from(*much) - f32::from(255 - *paper) * TRACE).max(0.0);
+                    *much -= (more * (down * way * TAKES).min(1.0)) as u16;
+                }
+            }
+        }
     }
 }
 
@@ -308,5 +350,11 @@ const RUBBED: f32 = 0.05;
 const HOLLOWS: f32 = 700.0;
 /// How far under the end a crumb falls, in quarters of a step.
 const CRUMBS: i32 = 400;
+/// How high a rubber stands that is not pressed, in quarters of a step, and how far a full press brings it down.
+const RESTS: f32 = 610.0;
+const YIELDS: f32 = 600.0;
+/// What it takes for each quarter of a step it is down and cell of way, and the trace it leaves for each step a cell lies under the top.
+const TAKES: f32 = 0.000_3;
+const TRACE: f32 = 2.0;
 /// A full cell still takes a little of the new colour.
 const COVERING: f32 = 0.08;

@@ -1,12 +1,13 @@
-//! Chalk, pastel and charcoal: a stroke of them is where the stick touched and how hard, and its paint follows from the
+//! Chalk, pastel, charcoal and the rubber that takes them away: a stroke of them is where the stick touched and how hard, and its paint follows from the
 //! strokes one after the other on one paper ([`ludwig_paint::run`]). The book keeps the strokes, never the paint.
 
 use crate::bounds::Bounds;
 use crate::dash::{self, Piece};
 use crate::drawn::{self, Geom, Part, Rgba};
 use crate::media;
+use crate::model::LayerId;
 use crate::outline::{self, Kept, Node};
-use crate::pen::Pen;
+use crate::pen::{Dash, Pen};
 use crate::{Point2, Vec2};
 use ludwig_paint::run::Mark;
 use ludwig_paint::stick::Kind;
@@ -26,6 +27,8 @@ pub struct Dry {
     pub ways: Vec<Vec<Node>>,
     /// Shown only where the sheet's paper is.
     pub cut: bool,
+    /// The layer it lies on, as a number: marks on one layer mix, and a rubber reaches those of its own.
+    pub on: u32,
 }
 
 /// How large a cell is at most, in px of the screen it was drawn on: fine enough to look like grain, and at true size on a
@@ -70,7 +73,7 @@ fn bounded(mut cell: f64, width: f64, all: &[Kept]) -> f64 {
 /// The marks of the stretches `all` of one line, for a pen that is a stick; none for one that is not.
 pub(crate) fn marks(all: &[Kept], pen: Pen) -> Option<Vec<Part>> {
     let media = media::of(pen.medium);
-    let kind = media.stick?;
+    let kind = if pen.rubs { Kind::Rubber } else { media.stick? };
     let width = 2.0 * all.iter().flat_map(|s| &s.nodes).map(|n| n.r).fold(0.0, f64::max);
     // The scale it was drawn at, with its item's own: a stick is as wide at any pressure.
     let scale = width / (media.nib_px() * pen.size.factor());
@@ -84,14 +87,40 @@ pub(crate) fn marks(all: &[Kept], pen: Pen) -> Option<Vec<Part>> {
         };
         let ways = pieces.map(way).filter(|w| !w.is_empty()).collect();
         Part {
-            geom: Geom::Dry(Dry { kind, cell, width, worth, ways, cut: false }),
+            geom: Geom::Dry(Dry { kind, cell, width, worth, ways, cut: false, on: 0 }),
             colour: layer.ink(drawn::colour(pen)),
         }
     };
-    Some(pen.dash.layers().iter().map(part).collect())
+    let dash = if pen.rubs { Dash::Solid } else { pen.dash };
+    Some(dash.layers().iter().map(part).collect())
+}
+
+/// The layer of an item as [`Dry::on`] has it: 0 for none.
+pub fn on(layer: Option<&LayerId>) -> u32 {
+    let mix = |h: u32, b: u8| (h ^ u32::from(b)).wrapping_mul(0x0100_0193);
+    layer.map_or(0, |id| id.0.bytes().fold(0x811c_9dc5, mix).max(1))
+}
+
+/// Says of the marks of sticks among `parts` which layer they lie on.
+pub fn lie_on(parts: &mut [Part], layer: Option<&LayerId>) {
+    for part in parts {
+        if let Geom::Dry(dry) = &mut part.geom {
+            dry.on = on(layer);
+        }
+    }
 }
 
 impl Dry {
+    /// Whether it takes paint away.
+    pub fn rubs(&self) -> bool {
+        self.kind == Kind::Rubber
+    }
+
+    /// The same mark in cells of another side.
+    pub(crate) fn in_cells(&self, cell: f64) -> Dry {
+        Dry { cell, worth: self.worth * (cell / self.cell) as f32, ways: self.ways.clone(), ..*self }
+    }
+
     /// Where it touches, in cells from the sheet's zero, and how hard. The same numbers go to the page and to a print, so the two
     /// come to the same paint.
     pub fn touches(&self) -> impl Iterator<Item = impl ExactSizeIterator<Item = [f32; 3]> + '_> + '_ {

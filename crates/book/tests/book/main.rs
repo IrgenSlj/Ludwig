@@ -61,6 +61,7 @@ mod properties;
 mod put_away;
 mod reach;
 mod recipes;
+mod rub;
 mod screen;
 mod section;
 mod sift;

@@ -88,6 +88,7 @@ impl Made {
             outline: Outline::None,
             light: None,
             burn: None,
+            rubs: false,
             on: None,
             tied: None,
             high: None,

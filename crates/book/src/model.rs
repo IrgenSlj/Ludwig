@@ -471,6 +471,7 @@ impl Body {
     /// The pen as an item of this body keeps it: only a hatch has an outline, only lines and lettering are lit, and only
     /// those and an area are burnt; typed letters are ink. What is burnt gives no light, and an area is engraved or nothing.
     pub fn keeps(&self, pen: Pen) -> Pen {
+        let pen = Pen { rubs: pen.rubs && matches!(self, Body::Stroke(_)), ..pen };
         match self {
             Body::Hatch(_) => {
                 let bare = matches!(pen.outline, Outline::Alone(_));
@@ -501,6 +502,8 @@ pub struct Item {
     pub light: Option<Light>,
     /// What a laser does to it; nothing on every other item.
     pub burn: Option<Burn>,
+    /// A stroke of a rubber, which takes paint away ([`Pen::rubs`]).
+    pub rubs: bool,
     /// The layer it lies on, whose look it takes ([`Book::pen`]).
     pub on: Option<Layered>,
     /// The group it is in, whatever layer it lies on ([`crate::group`]).
@@ -519,14 +522,15 @@ impl Item {
     /// The item's own pen; [`Book::pen`] is how it is drawn, on a layer or off.
     pub fn pen(&self) -> Pen {
         let (medium, size, dash, colour, opacity) = (self.medium, self.size, self.dash, self.colour, self.opacity);
-        Pen { medium, size, dash, colour, opacity, outline: self.outline, light: self.light, burn: self.burn }
+        let (outline, light, burn, rubs) = (self.outline, self.light, self.burn, self.rubs);
+        Pen { medium, size, dash, colour, opacity, outline, light, burn, rubs }
     }
 
     pub(crate) fn draw_with(&mut self, pen: Pen) {
-        let Pen { medium, size, dash, colour, opacity, outline, light, burn } = pen;
+        let Pen { medium, size, dash, colour, opacity, outline, light, burn, rubs } = pen;
         (self.medium, self.size, self.dash) = (medium, size, dash);
         (self.colour, self.opacity, self.outline) = (colour, opacity, outline);
-        (self.light, self.burn) = (light, burn);
+        (self.light, self.burn, self.rubs) = (light, burn, rubs);
     }
 }
 

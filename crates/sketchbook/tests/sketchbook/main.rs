@@ -20,6 +20,7 @@ mod pad;
 mod paper;
 mod rig;
 mod route;
+mod rubbing;
 mod shortcuts;
 mod stabilization;
 mod sticks;

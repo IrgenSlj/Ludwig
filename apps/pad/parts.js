@@ -1,6 +1,7 @@
 // Parts as the pad sends them (format in crates/sketchbook/src/wire.rs): one Path2D per part, built once, drawn
 // under whatever transform is set. Items, tape, the draft and the instruments all draw through here.
 
+import { rubs } from './dry.js';
 import { KIND } from './scene.js';
 
 /** Notes are set in this family; the note editor measures and shows text in it too. */
@@ -23,7 +24,7 @@ export function css(rgba) {
 
 /** One Path2D per part, ready to fill or stroke. */
 export function build(parts) {
-  return parts.map(({ kind, rgba, width, runs, text, hash, dash, start, closed, spans, both, at: from, along, cell, cut, mark, ways }) => {
+  return parts.map(({ kind, rgba, width, runs, text, hash, dash, start, closed, spans, both, at: from, along, cell, cut, on, mark, ways }) => {
     if (kind === KIND.ENDLESS) return { kind, colour: css(rgba), both, at: from, along };
     if (kind === KIND.PRESS || kind === KIND.LIT) return { kind, on: width === 1 };
     if (kind === KIND.IMAGE) {
@@ -32,7 +33,7 @@ export function build(parts) {
       path.moveTo(x0, y0), path.lineTo(x1, y1), path.lineTo(x2, y2), path.lineTo(x3, y3), path.closePath();
       return { kind, hash, corners: runs[0], path, alpha: (rgba & 0xff) / 255 };
     }
-    if (kind === KIND.DRY) return { kind, colour: css(rgba), alpha: (rgba & 0xff) / 255, width, cell, cut, mark, ways };
+    if (kind === KIND.DRY) return { kind, colour: css(rgba), alpha: (rgba & 0xff) / 255, width, cell, cut, on, mark, ways, rubs: rubs(mark) };
     if (kind === KIND.TEXT) return { kind, colour: css(rgba), frame: runs[0], lines: text.split('\n') };
     if (kind === KIND.LENS) {
       const [x, y, u, v, p = u, q = v] = runs[0];

@@ -72,7 +72,7 @@ impl Writer<'_> {
             }
             None => None,
         };
-        let Pen { medium, size, dash, colour, opacity, outline, light, burn } = pen;
+        let Pen { medium, size, dash, colour, opacity, outline, light, burn, rubs } = pen;
         let meta = fresh(&id.0, top(s)?, self.stamp);
         let high = section::unsaid(s);
         let place = Place::IDENTITY;
@@ -86,6 +86,7 @@ impl Writer<'_> {
             outline,
             light,
             burn,
+            rubs,
             on,
             tied: None,
             high,
@@ -138,7 +139,8 @@ impl Writer<'_> {
     pub fn restyle(&mut self, sheet: &SheetId, id: &ItemId, pen: Pen) -> Changed {
         let item = self.live_item(sheet, id)?;
         check_body(&item.body, pen.size)?;
-        let pen = item.body.keeps(pen);
+        // No pen makes paint of a rubber's stroke, or the other way round.
+        let pen = item.body.keeps(Pen { rubs: item.rubs, ..pen });
         let own = self.book.own(&item, pen);
         Ok(self.item(sheet, item, |i| {
             i.draw_with(pen);

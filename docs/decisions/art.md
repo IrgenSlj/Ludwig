@@ -60,6 +60,10 @@ Light, print, type, laser and paint: the tools of the Art mode and what they are
   fine as the hand saw it, and strokes of one zoom share a grid whatever their width. Strokes that follow each other with such cells are a run,
   in which a later one fills what an earlier one left; anything between them ends it. The module `paint-web` works a run out tile by tile: a
   growing stroke costs only its new end, and the page keeps the tiles as pictures. Without the module a stroke is a plain line.
+- **The eraser (2027-01-01)** is a stroke too, so an undo, a copy and another person's change need nothing new. It takes a share of what lies over a
+  trace, the more the harder the hand, and the hollows of the paper keep more. It acts on the paint below it on its layer, and on that of no other, as a layer can be
+  locked, hidden or moved alone. So paint mixes on one layer only. Rejected: strokes cut in pieces (chalk has no edge to cut at). Known limit: a stroke
+  that is moved alone leaves its rubbed place behind.
 - **On a print (2027-01-01).** A page that is saved works the same runs out and holds each as a picture, a cell a pixel: 0.125 mm is 203 to the
   inch. The packer and the PNG are our own, 150 lines; codes made for each picture would save an eighth and are twice the code.
 - **The papers' hills (2027-01-01)** are a field of slopes on a lattice that lies askew, another way for each size. Heights on a lattice along the

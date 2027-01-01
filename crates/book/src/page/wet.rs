@@ -27,47 +27,71 @@ pub struct Picture {
 /// So many tiles at most in a row or a column of one picture: half a metre of paper at true size.
 const TILES: i32 = 64;
 
-/// The strokes of sticks on a page that follow each other with one cell and one opacity, as their paint mixes.
-pub(super) struct Wet {
-    grain: Grain,
+/// Strokes of sticks that follow each other with one cell and one opacity on one layer: their paint mixes.
+struct Wash {
     cell: f64,
     alpha: u32,
+    on: u32,
     marks: Vec<run::Mark>,
+    /// How many of the page's marks lie under it.
+    over: usize,
+}
+
+/// What the sticks drew on a page, until all of it is known: a rubber reaches what lies under ink too.
+pub(super) struct Wet {
+    grain: Grain,
+    all: Vec<Wash>,
+    /// Something else was drawn since the last stroke.
+    parted: bool,
 }
 
 impl Wet {
     pub fn new(grain: Grain) -> Self {
-        Self { grain, cell: 0.0, alpha: 0, marks: Vec::new() }
+        Self { grain, all: Vec::new(), parted: false }
     }
 
-    /// The stroke goes on with those before it, or begins anew after they are on the page.
-    pub fn lay(&mut self, dry: &Dry, colour: Rgba, rect: &Rect, page: &mut Vec<Mark>) {
-        let alpha = colour.0 & 0xff;
-        if self.cell != dry.cell || self.alpha != alpha {
-            self.ends(rect, page);
-            (self.cell, self.alpha) = (dry.cell, alpha);
-        }
-        self.marks.push(dry.mark(colour));
+    /// Something else comes between two strokes, seen on a page or not: as on the screen, they do not mix.
+    pub fn parts(&mut self) {
+        self.parted = true;
     }
 
-    /// Something else comes: what was drawn till now goes on the page.
-    pub fn ends(&mut self, rect: &Rect, page: &mut Vec<Mark>) {
-        if self.marks.is_empty() {
+    /// The stroke lies over the first `over` marks of the page: it goes on with those before it, or begins anew. A rubber goes over all
+    /// that lies on its layer.
+    pub fn lay(&mut self, dry: &Dry, colour: Rgba, over: usize) {
+        if dry.rubs() {
+            for wash in self.all.iter_mut().filter(|w| w.on == dry.on) {
+                wash.marks.push(dry.in_cells(wash.cell).mark(colour));
+            }
             return;
         }
-        let mut run = Run::new(self.grain);
-        run.show(0, &std::mem::take(&mut self.marks));
-        // From the run's own corner, so that what fits in one picture is one, without a seam.
-        let corner = run.surface().places().reduce(|a, b| (a.0.min(b.0), a.1.min(b.1))).unwrap_or_default();
-        let block = |(i, j): (i32, i32)| ((j - corner.1) / TILES, (i - corner.0) / TILES);
-        let blocks: BTreeSet<_> = run.surface().places().map(block).collect();
-        for of in blocks {
-            let tiles: Vec<_> = run.surface().places().filter(|&at| block(at) == of).collect();
-            let picture = self.picture(&run, &tiles, rect);
-            page.push(Mark { ink: Ink::Picture(picture), colour: Rgba(self.alpha) });
+        let (cell, alpha, on) = (dry.cell, colour.0 & 0xff, dry.on);
+        let mark = dry.mark(colour);
+        let parted = std::mem::take(&mut self.parted);
+        match self.all.last_mut() {
+            Some(w) if !parted && (w.cell, w.alpha, w.on) == (cell, alpha, on) => w.marks.push(mark),
+            _ => self.all.push(Wash { cell, alpha, on, marks: vec![mark], over }),
         }
     }
 
+    /// Puts the paint on the page, each at its place among the marks.
+    pub fn ends(self, rect: &Rect, page: &mut Vec<Mark>) {
+        for wash in self.all.iter().rev() {
+            let mut run = Run::new(self.grain);
+            run.show(0, &wash.marks);
+            // From the run's own corner, so that what fits in one picture is one, without a seam.
+            let corner = run.surface().places().reduce(|a, b| (a.0.min(b.0), a.1.min(b.1))).unwrap_or_default();
+            let block = |(i, j): (i32, i32)| ((j - corner.1) / TILES, (i - corner.0) / TILES);
+            let blocks: BTreeSet<_> = run.surface().places().map(block).collect();
+            let pictures = blocks.into_iter().map(|of| {
+                let tiles: Vec<_> = run.surface().places().filter(|&at| block(at) == of).collect();
+                Mark { ink: Ink::Picture(wash.picture(&run, &tiles, rect)), colour: Rgba(wash.alpha) }
+            });
+            page.splice(wash.over..wash.over, pictures);
+        }
+    }
+}
+
+impl Wash {
     fn picture(&self, run: &Run, tiles: &[run::At], rect: &Rect) -> Picture {
         let bounds = |of: fn(&run::At) -> i32| {
             let all = tiles.iter().map(of);

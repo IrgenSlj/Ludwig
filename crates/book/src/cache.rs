@@ -6,6 +6,7 @@
 //! rebuilt too when the figure it shows changes, which leaves the view's own version alone, and so is everything on a
 //! sheet whose print look changes.
 
+use crate::dry;
 use crate::hit::{Bounds, Shape};
 use crate::keyed::Keyed;
 use crate::model::{Body, Book, Item, SheetId};
@@ -47,6 +48,7 @@ impl Derived {
         if book.fades(item) {
             paint::faint(&mut parts);
         }
+        dry::lie_on(&mut parts, item.on.as_ref().map(|on| &on.layer));
         Self {
             version: item.meta.version,
             nonce: item.meta.nonce,

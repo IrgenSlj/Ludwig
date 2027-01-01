@@ -65,7 +65,7 @@ fn what_is_picked_shows_its_outline_and_no_paint() {
     assert!(!draft.parts.is_empty() && draft.parts.iter().all(|p| !matches!(p.geom, Geom::Dry(_))), "{draft:?}");
 }
 
-/// What the painter hands on, after `handle, sheet, origin, n`: `kind, rgba, width, cell, cut, bytes` and the mark.
+/// What the painter hands on, after `handle, sheet, origin, n`: `kind, rgba, width, cell, cut, layer, bytes` and the mark.
 fn sent(d: &Dry, colour: Rgba) -> Vec<u8> {
     let up = Upsert { handle: 2, sheet: 1, parts: vec![Part { geom: Geom::Dry(d.clone()), colour }] };
     let mut b = Vec::new();
@@ -74,7 +74,7 @@ fn sent(d: &Dry, colour: Rgba) -> Vec<u8> {
     let part = 8 + 8 + 16 + 4;
     assert_eq!((word(part), word(part + 4)), (15, colour.0));
     assert_eq!(f64::from_le_bytes(b[part + 12..part + 20].try_into().unwrap()), d.cell);
-    let (long, mark) = (word(part + 24) as usize, part + 28);
+    let (long, mark) = (word(part + 28) as usize, part + 32);
     assert_eq!(mark + long, b.len());
     b[mark..].to_vec()
 }

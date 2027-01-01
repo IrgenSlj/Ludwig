@@ -44,6 +44,7 @@ fn item(id: &str, order: &str, body: Body) -> Item {
         outline: Outline::None,
         light: None,
         burn: None,
+        rubs: false,
         on: None,
         tied: None,
         high: None,
@@ -141,6 +142,7 @@ fn book() -> Book {
             outline: Outline::Ink(Some(Colour(0x2b_4c8c))),
             light: None,
             burn: None,
+            rubs: false,
             ..item(
                 "h",
                 "8",
@@ -157,6 +159,7 @@ fn book() -> Book {
             outline: Outline::Ink(None),
             light: None,
             burn: None,
+            rubs: false,
             ..item(
                 "i",
                 "9",

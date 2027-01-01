@@ -2,7 +2,7 @@
 //! first.
 //!
 //! A question is `run, grain, keep, n`, then `n` marks: `kind, width: f32, worth: f32, colour, ways`, then for each way its count and as many touches of
-//! `x: f32, y: f32, press: f32`. Kinds and grains are places in [`Kind::ALL`] and [`Grain::ALL`], the colour is `0xRRGGBB`, and widths and places
+//! `x: f32, y: f32, press: f32`. Kinds are as [`Kind::of`] has them, grains places in [`Grain::ALL`], the colour is `0xRRGGBB`, and widths and places
 //! are in cells. The first `keep` marks of the run stay, the new ones follow. The answer is `i: i32, j: i32, there` for each tile that changed;
 //! one that is not there any more shows nothing.
 
@@ -76,7 +76,7 @@ impl Reader<'_> {
     }
 
     fn mark(&mut self) -> Option<Mark> {
-        let kind = *Kind::ALL.get(self.word()? as usize)?;
+        let kind = Kind::of(self.word()?)?;
         let (wide, worth) = (self.number()?, self.number()?);
         let [_, red, green, blue] = self.word()?.to_be_bytes();
         let ways = (0..self.word()?).map(|_| self.way()).collect::<Option<_>>()?;

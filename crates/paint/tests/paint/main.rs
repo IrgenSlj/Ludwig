@@ -2,5 +2,6 @@
 
 mod asks;
 mod grains;
+mod rubber;
 mod runs;
 mod sticks;

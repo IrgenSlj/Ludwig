@@ -14,15 +14,19 @@ use super::{Cx, Draft, Event, Outcome, Style, Tool};
 use crate::gesture::Point;
 use crate::taps::Pointer;
 use ludwig_book::edit::Edit;
-use ludwig_book::model::{Body, EdgeInk, Guide, GuideTurn, Pressure, Sample, SheetId, Stroke};
+use ludwig_book::model::{Body, EdgeInk, Guide, GuideTurn, LayerId, Pressure, Sample, SheetId, Stroke};
 use ludwig_book::outline::{Tracer, align_edges, edgewise, stretches, trace};
-use ludwig_book::paint;
+use ludwig_book::paint::{self, Part};
+use ludwig_book::pen::{Medium, Pen};
 use ludwig_book::route::{Lands, Papers, Reach, Shown};
+use ludwig_book::{dry, media};
 
 /// A stroke in progress (the compass builds its arcs with one too).
 #[derive(Clone, Debug)]
 pub(super) struct Live {
     style: Style,
+    /// The layer it will lie on.
+    layer: Option<LayerId>,
     pressure: Pressure,
     scale: f64,
     t0: f64,
@@ -43,6 +47,7 @@ impl Live {
         let style = cx.style;
         let mut live = Self {
             style,
+            layer: cx.layer.clone(),
             pressure,
             scale: cx.units_per_px,
             t0: p.t_ms,
@@ -58,6 +63,64 @@ impl Live {
         };
         live.push(p);
         live
+    }
+
+    /// A rubber `px` of the screen wide, which stays on the sheet in hand and is held to no edge. Its width lies in the stroke's scale, as
+    /// sizes end before the widest circle; so it rubs as strongly at any width.
+    pub(super) fn rubber(p: &Point, cx: &Cx, px: f64) -> Self {
+        let pen = Pen { medium: Medium::Chalk, rubs: true, ..Pen::default() };
+        let scale = cx.units_per_px * px / media::of(pen.medium).nib_px();
+        let pressure = if p.pointer == Pointer::Pen { Pressure::Device } else { Pressure::Simulated };
+        let mut live = Self {
+            style: Style { pen, ..cx.style },
+            layer: None,
+            pressure,
+            scale,
+            t0: p.t_ms,
+            samples: Vec::new(),
+            tracer: Tracer::new(pen.medium, pen.size, pressure, scale),
+            aligned: None,
+            turns: Vec::new(),
+            stabilization: None,
+            papers: None,
+            reaches: Vec::new(),
+        };
+        live.push(p);
+        live
+    }
+
+    /// The rubber's stroke so far, once for each of these layers.
+    pub(super) fn rubs(&self, layers: &[Option<LayerId>]) -> Vec<Part> {
+        let on = |layer: &Option<LayerId>| {
+            let mut parts = paint::line(&self.tracer.live(), self.style.pen);
+            dry::lie_on(&mut parts, layer.as_ref());
+            parts
+        };
+        layers.iter().flat_map(on).collect()
+    }
+
+    /// The same as items on those layers.
+    pub(super) fn rubbed(self, layers: Vec<Option<LayerId>>, cx: &mut Cx) -> Vec<Edit> {
+        let (pen, stroke) = (self.style.pen, self.stroke(Guide::Hand));
+        let add = |layer| {
+            let id = cx.ids.item(cx.book.sheet(cx.sheet));
+            Edit::Add { sheet: cx.sheet.clone(), id, pen, layer, body: Body::Stroke(stroke.clone()) }
+        };
+        layers.into_iter().map(add).collect()
+    }
+
+    fn stroke(self, guide: Guide) -> Stroke {
+        let (guide, edge_ink) = self.aligned.map_or((guide, None), |(g, ink)| (g, Some(ink)));
+        Stroke {
+            pressure: self.pressure,
+            scale: self.scale,
+            samples: self.samples,
+            guide,
+            turns: self.turns,
+            edge_ink,
+            stabilization: self.stabilization,
+            kept: Vec::new(),
+        }
     }
 
     /// The points come where they belong: nothing is smoothed.
@@ -93,6 +156,11 @@ impl Live {
         let pen = self.style.pen;
         let all = |kept: &[[f64; 2]]| stretches(&nodes, &edgewise(kept, &self.turns, nodes.len()));
         let ink = || if self.turns.is_empty() { paint::line(&nodes, pen) } else { paint::stretches(&all(&[]), pen) };
+        let ink = || {
+            let mut ink = ink();
+            dry::lie_on(&mut ink, self.layer.as_ref());
+            ink
+        };
         let Some((papers, ids)) = &self.papers else {
             return Outcome::draft(Draft { parts: ink(), hidden: Vec::new() });
         };
@@ -110,7 +178,8 @@ impl Live {
                 return None;
             }
             let all = all(&here);
-            let ink = paint::stretches(&all, pen);
+            let mut ink = paint::stretches(&all, pen);
+            dry::lie_on(&mut ink, self.layer.as_ref());
             Some((id.clone(), if papers.cuts(i, &all) { paint::cut(ink) } else { ink }))
         });
         Outcome::laid(here, laid)
@@ -118,18 +187,7 @@ impl Live {
 
     /// The stroke as edits, recording what guided it: one for each sheet it falls on.
     pub(super) fn into_edits(self, cx: &mut Cx, guide: Guide) -> Vec<Edit> {
-        let (guide, edge_ink) = self.aligned.map_or((guide, None), |(g, ink)| (g, Some(ink)));
-        let pen = self.style.pen;
-        let stroke = Stroke {
-            pressure: self.pressure,
-            scale: self.scale,
-            samples: self.samples,
-            guide,
-            turns: self.turns,
-            edge_ink,
-            stabilization: self.stabilization,
-            kept: Vec::new(),
-        };
+        let (pen, stroke) = (self.style.pen, self.stroke(guide));
         let layer = cx.layer.clone();
         let mut add = |sheet: &SheetId, stroke: Stroke| {
             let id = cx.ids.item(cx.book.sheet(sheet));

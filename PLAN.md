@@ -180,7 +180,7 @@ Code: `paint`, `sketchbook` (media), `apps/pad/paint.js`. Exact tools stay in `d
 
 | Step | Work | Done when |
 |---|---|---|
-| 7.1 | The eraser for chalk, pastel and charcoal, and paper tape. The three are in, on the page and on a print (A8) | The eraser lifts and leaves a stain, one undo takes the whole stroke; paper tape keeps paint off, lifts and leaves a clean edge; a stroke keeps the frame within 8 ms |
+| 7.1 | Paper tape. Chalk, pastel, charcoal and the eraser that rubs them are in, on the page and on a print (A8) | Paper tape keeps paint off, lifts and leaves a clean edge; a stroke keeps the frame within 8 ms |
 | 7.2 | Spray can and stencils: distance, tilt, speed, drips (A9) | A spray with distance, tilt and speed is the same bits twice, and time standing still counts; a stencil leaves a clean edge; on the page and in a print |
 | 7.3 | Brushes with a tuft of bristles; first a check that no patent covers it (A10) | The note names what was left out for a patent (the claims on picking up paint are read one by one first); a stroke of a tuft is the same bits twice, and runs out of paint |
 | 7.4 | Ink wash and coffee, then watercolour with its palette: water in paper, pigments that mix (A11, A12) | First measured: how long a page of washes takes to open on the tablet. A wash runs together, dries with a dark rim (more paint at the edge than in the middle), no paint is lost, and it dries to the same picture twice; a page of them opens as it was left |

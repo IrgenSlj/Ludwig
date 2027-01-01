@@ -12,6 +12,7 @@
 
 use crate::dash::lerp;
 use crate::hit::{Bounds, point_segment};
+use crate::media;
 use crate::model::{Body, Item, Line, Sample, Stroke};
 use crate::outline::{self, Node};
 use crate::within::Within;
@@ -206,7 +207,10 @@ pub fn cut(item: &Item, region: &dyn Convex, crumb: f64) -> Left {
     let long = |pts: &[Point2]| pts.windows(2).map(|w| (on(w[1]) - on(w[0])).length()).sum::<f64>() >= crumb;
     match &item.body {
         // A stroke kept in stretches, or one round corners, whose guides count its samples: what is left of them.
-        Body::Stroke(s) if !s.kept.is_empty() || !s.turns.is_empty() => {
+        // And a stick's, whose paint mixes with what lies before and after it: it keeps its place.
+        Body::Stroke(s)
+            if !s.kept.is_empty() || !s.turns.is_empty() || item.rubs || media::of(item.medium).stick.is_some() =>
+        {
             let nodes = outline::trace(item.medium, item.size, s);
             let whole = [[0.0, nodes.len().saturating_sub(1) as f64]];
             let stretches = if s.kept.is_empty() { &whole[..] } else { &s.kept };

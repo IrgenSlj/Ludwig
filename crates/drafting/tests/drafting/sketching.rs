@@ -461,3 +461,32 @@ fn a_sketch_and_what_is_below_it_fade_in_one_step() {
     let drawing = live(&r)[0].head.meta.id.clone();
     assert!(!set(&mut r, &drawing, r#""below":0.5"#));
 }
+
+/// Each layer of a sketch has its paint for itself: the eraser rubs all that the hand comes to, but for what is locked, and says so.
+#[test]
+fn the_eraser_rubs_the_chalk_of_every_layer_that_is_not_locked() {
+    let mut r = ludwig();
+    r.cmd(r#"{"do":"pick","tool":"chalk"}"#);
+    for layer in ["Low", "Kept", "Top"] {
+        if r.pad.active_sheet() != &live(&r)[0].id() {
+            r.cmd(&format!(r#"{{"do":"new_layer","name":"{layer}"}}"#));
+        }
+        stroke(&mut r, (0.3, 0.5), (0.7, 0.5));
+    }
+    let marks = |r: &Rig| -> Vec<(bool, Option<String>)> {
+        let sheet = r.pad.book().sheet(r.pad.active_sheet()).unwrap();
+        sheet.live().map(|i| (i.rubs, i.on.as_ref().map(|on| on.layer.0.clone()))).collect()
+    };
+    let was = marks(&r);
+    let [(false, low), (false, Some(kept)), (false, Some(top))] = &was[..] else { panic!("{was:?}") };
+    assert!(low.as_ref() != Some(kept) && kept != top);
+    r.cmd(&format!(r#"{{"do":"set_layer","layer":"{kept}","locked":true}}"#));
+    r.cmd(r#"{"do":"pick","tool":"eraser"}"#);
+    stroke(&mut r, (0.5, 0.4), (0.5, 0.6));
+    let rubs: Vec<_> = marks(&r).into_iter().filter(|m| m.0).map(|m| m.1).collect();
+    assert_eq!(rubs, [low.clone(), Some(top.clone())]);
+    let said = r.pad.chrome().notice.as_ref().map(|n| n.text.clone()).unwrap_or_default();
+    assert!(said.contains("Kept") && said.contains("locked"), "{said}");
+    r.cmd(r#"{"do":"undo"}"#);
+    assert!(marks(&r).iter().all(|m| !m.0), "one undo takes the rubber back from both");
+}

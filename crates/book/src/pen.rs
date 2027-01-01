@@ -389,6 +389,8 @@ pub struct Pen {
     pub light: Option<Light>,
     /// A line or a solid area that a laser cuts, scores or engraves.
     pub burn: Option<Burn>,
+    /// A stroke of a rubber: it takes away the paint of the sticks below it on its layer, and leaves none.
+    pub rubs: bool,
 }
 
 /// One change to a pen: what a value key or a shortcut sets, and what a selection takes from it.
@@ -435,7 +437,8 @@ impl ToJson for Pen {
             .field_if(self.opacity != Opacity::FULL, "opacity", &self.opacity)
             .field_if(self.outline != Outline::None, "outline", &self.outline)
             .field_if(self.light.is_some(), "light", &self.light)
-            .field_if(self.burn.is_some(), "burn", &self.burn);
+            .field_if(self.burn.is_some(), "burn", &self.burn)
+            .field_if(self.rubs, "rubs", &self.rubs);
     }
 }
 
@@ -452,6 +455,7 @@ impl FromJson for Pen {
             outline: f.or("outline", Outline::None)?,
             light: f.opt("light")?,
             burn: f.opt("burn")?,
+            rubs: f.or("rubs", false)?,
         })
     }
 }
