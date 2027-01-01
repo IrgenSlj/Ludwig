@@ -40,11 +40,6 @@ impl Interval {
         self.lo <= x && x <= self.hi
     }
 
-    /// Whether the interval certainly excludes zero.
-    pub fn excludes_zero(self) -> bool {
-        self.lo > 0.0 || self.hi < 0.0
-    }
-
     pub fn hull(self, o: Interval) -> Interval {
         Interval { lo: self.lo.min(o.lo), hi: self.hi.max(o.hi) }
     }
@@ -201,7 +196,6 @@ mod tests {
         assert!((x * x).lo < 0.0, "x · x loses the dependency; square keeps it");
         assert!(Interval::new(-3.0, -1.0).unwrap().sqrt().is_none());
         assert!(Interval::point(2.0).sqrt().unwrap().contains(2f64.sqrt()));
-        assert!(!Interval::new(-1.0, 1.0).unwrap().excludes_zero());
     }
 
     #[test]

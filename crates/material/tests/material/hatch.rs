@@ -1,7 +1,7 @@
 //! Oracles for M1: coverage, ends on the boundary, exact scaling, origin anchoring, the pattern text round trip,
 //! paper and model space, the minimum gap, and the hatch bits on every target.
 
-use ludwig_material::catalogue::{Density, MIN_GAP_MM, Material, catalogue, closest_gap, hatch_pen_mm};
+use ludwig_material::catalogue::{Density, MIN_GAP_MM, Material, catalogue, closest_gap};
 use ludwig_material::hatch::{HatchError, MAX_LINES, Mark, Placement, area, contains, hatch};
 use ludwig_material::pattern::{Family, Pattern, Space, Units, parse, write};
 use ludwig_math::vec::{Point2 as P2, Vec2};
@@ -143,7 +143,6 @@ fn paper_and_model_space() {
     assert_eq!(Placement::of(&p, 50.0, 1.0).mm_per_unit, 25.4 * 50.0);
     p.space = Space::Model;
     assert_eq!(Placement::of(&p, 50.0, 1.5).mm_per_unit, 25.4);
-    assert_eq!((hatch_pen_mm(50.0), hatch_pen_mm(100.0)), (0.35, 0.25));
 }
 
 #[test]

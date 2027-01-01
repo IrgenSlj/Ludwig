@@ -9,7 +9,7 @@
 //! the top. A stroke that starts on paper within the band of an edge is held to that edge ([`Desk::capture`]); a
 //! press inside a body never draws.
 
-use super::edge::{self, Edge, Held};
+use super::edge::{Edge, Held};
 use super::form::{Form, Sizing};
 use super::handles;
 use super::look::{self, Coat, Look, Posed, Shown};
@@ -408,11 +408,6 @@ impl Desk {
         true
     }
 
-    /// Lets go of whatever is held.
-    pub fn drop_grab(&mut self) {
-        self.grab = None;
-    }
-
     /// The edge a stroke starting at `p` is held to: the protractor's ray centre first, then the nearest edge within
     /// the band. The band continues halfway into the top instrument body so a finger can find an edge from either
     /// side. The centre mark gives way to both: a drawing tool draws there, and Select drags the mark.
@@ -504,23 +499,6 @@ impl Desk {
             }
         }
         best.map(|(_, next)| next)
-    }
-
-    /// Where a held pen point goes, with the points to put before it on a round edge (from the previous one).
-    pub fn guide_point(
-        &self,
-        held: &mut Held,
-        prev: Option<Point2>,
-        p: Point2,
-        scope: &Scope,
-    ) -> (Vec<Point2>, Point2) {
-        if let Held::Ray { .. } = held {
-            return (Vec::new(), held.ray(p, scope.units_per_px));
-        }
-        let Some((e, place)) = self.edge(held, scope) else { return (Vec::new(), p) };
-        let at = place.sheet(e.project(place.local(p)));
-        let before = prev.map(|a| edge::fill(&e, &place, a, at)).unwrap_or_default();
-        (before, at)
     }
 
     /// What a stroke held this way records.

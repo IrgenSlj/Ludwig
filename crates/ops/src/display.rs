@@ -23,10 +23,6 @@ macro_rules! choice {
                     $($ty::$v => $id),+
                 }
             }
-
-            pub fn from_id(id: &str) -> Option<Self> {
-                Self::IDS.iter().position(|i| *i == id).map(|i| Self::ALL[i])
-            }
         }
     };
 }
@@ -229,12 +225,8 @@ mod tests {
     }
 
     #[test]
-    fn choices_read_back_by_id() {
-        for &m in Motion::ALL {
-            assert_eq!(Motion::from_id(m.id()), Some(m));
-        }
-        assert_eq!(Look::from_id("mono"), Some(Look::Mono));
-        assert_eq!(Look::from_id("grey"), None);
+    fn choices_are_listed_by_id() {
+        assert!(Motion::ALL.iter().zip(Motion::IDS).all(|(m, id)| m.id() == *id));
         assert_eq!((Look::IDS.len(), Contrast::IDS.len()), (Look::ALL.len(), Contrast::ALL.len()));
     }
 }

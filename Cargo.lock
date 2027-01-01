@@ -430,8 +430,6 @@ dependencies = [
  "ludwig-math",
  "ludwig-ops",
  "ludwig-plane",
- "proptest",
- "zmij",
 ]
 
 [[package]]

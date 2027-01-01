@@ -51,7 +51,7 @@ export const called = (dash, kept = []) => (dash?.startsWith('made ') || kept.so
 const stroke = (x, to, y, w, strong) => `<path d="M${x.toFixed(1)} ${y}H${to.toFixed(1)}" stroke-width="${w}" opacity="${strong / 100}"/>`;
 
 /** A sample of it, `wide` by `high` px, its line `w` thick. */
-export function sampled(dash, wide, high, w) {
+function sampled(dash, wide, high, w) {
   const pieces = read(dash);
   let [x, out] = [w / 2, ''];
   for (let i = 0; x < wide - w / 2 && i < 200; i++) {

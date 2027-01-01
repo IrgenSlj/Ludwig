@@ -8,7 +8,7 @@ use ludwig_math::intersect::*;
 use ludwig_math::interval::Interval;
 use ludwig_math::num::{Roots, quadratic, two_product, two_sum};
 use ludwig_math::predicates::{Orientation, orient2d, orient3d};
-use ludwig_math::tol::{Side, Tol};
+use ludwig_math::tol::Tol;
 use ludwig_math::transform::{Frame, Transform};
 use ludwig_math::vec::{Dir3, Point2, Point3, Vec2, Vec3};
 use proptest::prelude::*;
@@ -147,21 +147,6 @@ proptest! {
                 let x = l.at(t);
                 prop_assert!(p.signed_distance(x).abs() < 1e-6 && q.signed_distance(x).abs() < 1e-6, "{:?}", x);
             }
-        }
-    }
-
-    #[test]
-    fn segment_crossings_lie_on_the_plane(p in plane(), a in p3(), b in p3()) {
-        match segment_plane(a, b, &p, T) {
-            SegmentPlane::Crossing { t, at } => {
-                prop_assert!(t > 0.0 && t < 1.0);
-                prop_assert!(p.signed_distance(at).abs() < 1e-6);
-            }
-            SegmentPlane::Apart(side) => {
-                prop_assert_eq!(p.side(a, T), side);
-                prop_assert_eq!(p.side(b, T), side);
-            }
-            SegmentPlane::Touches { .. } | SegmentPlane::Contained => prop_assert!(p.side(a, T) == Side::On || p.side(b, T) == Side::On),
         }
     }
 

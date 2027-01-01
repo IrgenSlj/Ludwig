@@ -21,23 +21,6 @@ fn line_meets_plane() {
 }
 
 #[test]
-fn segment_against_floor_plane() {
-    let p = floor(3000.0);
-    let (a, b) = (Point3::new(0.0, 0.0, 0.0), Point3::new(0.0, 0.0, 9000.0));
-    let SegmentPlane::Crossing { t, at } = segment_plane(a, b, &p, T) else { panic!() };
-    assert_eq!((t, at), (1.0 / 3.0, Point3::new(0.0, 0.0, 3000.0)));
-    assert_eq!(
-        segment_plane(a, Point3::new(0.0, 0.0, 3000.0), &p, T),
-        SegmentPlane::Touches { end: End::End, other: Side::Below }
-    );
-    assert_eq!(
-        segment_plane(Point3::new(0.0, 0.0, 3000.0), Point3::new(5.0, 0.0, 3000.0), &p, T),
-        SegmentPlane::Contained
-    );
-    assert_eq!(segment_plane(a, Point3::new(0.0, 0.0, 10.0), &p, T), SegmentPlane::Apart(Side::Below));
-}
-
-#[test]
 fn planes_meet_in_a_line() {
     let wall = Plane::new(Point3::new(1200.0, 0.0, 0.0), Dir3::X);
     let PlanePlane::Line(l) = plane_plane(&floor(45.0), &wall, T) else { panic!() };
@@ -108,15 +91,6 @@ fn three_planes_through_one_line_have_no_corner() {
         }
     }
     assert!(nonzero > 100, "only {nonzero} of 220 triples would have fooled an exact-zero test");
-}
-
-#[test]
-fn skew_lines_nearest_points() {
-    let l1 = Line3 { origin: Point3::ORIGIN, dir: Dir3::X };
-    let l2 = Line3 { origin: Point3::new(5.0, -3.0, 7.0), dir: Dir3::Y };
-    assert_eq!(line_line_3d(&l1, &l2), LineLine3::Nearest { t1: 5.0, t2: 3.0, distance: 7.0 });
-    let l3 = Line3 { origin: Point3::new(0.0, 4.0, 3.0), dir: Dir3::X };
-    assert_eq!(line_line_3d(&l1, &l3), LineLine3::Parallel { distance: 5.0 });
 }
 
 #[test]

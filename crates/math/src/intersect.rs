@@ -9,7 +9,7 @@
 
 use crate::curve::{Circle2, Circle3, Line2, Line3, Plane};
 use crate::num::{acos, atan2, normalize_angle};
-use crate::tol::{EXTENT, REACH, Side, Tol, in_extent, in_model_space};
+use crate::tol::{EXTENT, REACH, Tol, in_extent, in_model_space};
 use crate::vec::{Dir3, Point2, Point3};
 
 /// Line against plane.
@@ -35,43 +35,6 @@ pub fn line_plane(line: &Line3, plane: &Plane, tol: Tol) -> LinePlane {
     let t = -s0 / rate;
     let at = line.at(t);
     if in_model_space(at) { LinePlane::Point { t, at } } else { LinePlane::Parallel }
-}
-
-/// Which end of a segment.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum End {
-    Start,
-    End,
-}
-
-/// Segment against plane, decided by the sides of its two ends.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum SegmentPlane {
-    /// Both ends off the plane, on this side.
-    Apart(Side),
-    /// The ends lie on opposite sides; the segment crosses at fraction `t`.
-    Crossing { t: f64, at: Point3 },
-    /// One end lies on the plane; the other is on side `other`.
-    Touches { end: End, other: Side },
-    /// Both ends lie on the plane.
-    Contained,
-}
-
-/// The segment `a → b` against a plane. Signed distance is affine along a
-/// segment, so the ends decide everything and the crossing fraction is a
-/// ratio of their distances, which always lies in `(0, 1)`.
-pub fn segment_plane(a: Point3, b: Point3, plane: &Plane, tol: Tol) -> SegmentPlane {
-    let (da, db) = (plane.signed_distance(a), plane.signed_distance(b));
-    match (Side::of(da, tol), Side::of(db, tol)) {
-        (Side::On, Side::On) => SegmentPlane::Contained,
-        (Side::On, other) => SegmentPlane::Touches { end: End::Start, other },
-        (other, Side::On) => SegmentPlane::Touches { end: End::End, other },
-        (sa, sb) if sa == sb => SegmentPlane::Apart(sa),
-        _ => {
-            let t = da / (da - db);
-            SegmentPlane::Crossing { t, at: a.lerp(b, t) }
-        }
-    }
 }
 
 /// Plane against plane.
@@ -131,31 +94,6 @@ pub fn three_planes(p: &Plane, q: &Plane, r: &Plane, tol: Tol) -> Option<Point3>
         LinePlane::Point { at, .. } => Some(at),
         LinePlane::Parallel | LinePlane::Contained => None,
     }
-}
-
-/// Nearest approach of two lines in space.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum LineLine3 {
-    /// `first.at(t1)` and `second.at(t2)` are nearest, `distance` apart.
-    Nearest { t1: f64, t2: f64, distance: f64 },
-    /// The lines do not approach inside model space; `distance` is between
-    /// them measured from the first line's origin.
-    Parallel { distance: f64 },
-}
-
-pub fn line_line_3d(l1: &Line3, l2: &Line3) -> LineLine3 {
-    let (d1, d2) = (l1.dir.vec(), l2.dir.vec());
-    let w = l1.origin - l2.origin;
-    let den = d1.cross(d2).length_squared();
-    let (b, d, e) = (d1.dot(d2), d1.dot(w), d2.dot(w));
-    if den > 0.0 {
-        let (t1, t2) = ((b * e - d) / den, (e - b * d) / den);
-        let (p1, p2) = (l1.at(t1), l2.at(t2));
-        if in_model_space(p1) && in_model_space(p2) {
-            return LineLine3::Nearest { t1, t2, distance: p1.distance(p2) };
-        }
-    }
-    LineLine3::Parallel { distance: l2.distance(l1.origin) }
 }
 
 /// Line against line in the plane.

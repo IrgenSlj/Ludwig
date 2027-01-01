@@ -7,7 +7,6 @@
 
 use crate::interval::Box3;
 use crate::num::{atan2, cos, normalize_angle, sin};
-use crate::predicates::{Orientation, orient3d};
 use crate::tol::{Side, Tol};
 use crate::transform::Frame;
 use crate::vec::{Dir2, Dir3, Point2, Point3, Vec2, Vec3};
@@ -154,20 +153,6 @@ impl Plane {
     }
 }
 
-/// Exact side of `d` relative to the plane through three stored points,
-/// with the orientation of [`Plane::through`]. For decisions about input
-/// vertices, where a tolerance would be a guess.
-pub fn side_of_points(a: Point3, b: Point3, c: Point3, d: Point3) -> Option<Side> {
-    if (b - a).cross(c - a).length_squared() == 0.0 {
-        return None;
-    }
-    Some(match orient3d(a, b, c, d) {
-        Orientation::Positive => Side::Above,
-        Orientation::Zero => Side::On,
-        Orientation::Negative => Side::Below,
-    })
-}
-
 /// A circle in space: centre at the frame origin, in the frame's `xy` plane,
 /// angle measured from `frame.x()` towards `frame.y()`.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -292,13 +277,6 @@ mod tests {
         assert_eq!(p.side(Point3::new(0.0, 0.0, 5e-7), Tol::RESOLUTION), Side::On);
         assert_eq!(p.reversed().normal(), -Dir3::Z);
         assert!(Plane::through(Point3::ORIGIN, Point3::new(1.0, 1.0, 1.0), Point3::new(2.0, 2.0, 2.0)).is_none());
-    }
-
-    #[test]
-    fn exact_side_of_stored_points() {
-        let (a, b, c) = (Point3::new(0.1, 0.2, 0.3), Point3::new(1.1, 0.2, 0.3), Point3::new(0.1, 1.2, 0.3));
-        assert_eq!(side_of_points(a, b, c, Point3::new(5.0, 5.0, 0.3)), Some(Side::On));
-        assert_eq!(side_of_points(a, b, c, Point3::new(5.0, 5.0, 0.3f64.next_up())), Some(Side::Above));
     }
 
     #[test]

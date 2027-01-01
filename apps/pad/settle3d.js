@@ -8,7 +8,7 @@ import { WINDOW } from './ground3d.js';
 import { FOOT, LOOK, leaned } from './batch3d.js';
 
 /** Pictures that are added up; 8 bits each, so their sum stays within 16. */
-export const PASSES = 64;
+const PASSES = 64;
 /** As many until it stands for the picture there was. */
 const OVER = 32;
 /** So long nothing changes and no hand moves before a pass, ms: whoever draws or moves the view has the computer for themselves. */
@@ -62,7 +62,7 @@ function leaning([east, north], [a, b]) {
 }
 
 /** What a view is painted with (`Host::looks`), all of it moved by `x` and `y` of the clip space, in the light of a spot of the disc. */
-export function nudged(looks, x, y, disc) {
+function nudged(looks, x, y, disc) {
   const now = looks.slice();
   const end = looks.length;
   const model = looks.subarray(end - MODEL - LIGHT - REST, end - LIGHT - REST);

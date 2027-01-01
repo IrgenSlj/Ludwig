@@ -8,7 +8,7 @@ const MOST = 3; // of the things in the way that are told by name
 const metres = (mm) => `${(mm / 1000).toFixed(1)} m`;
 
 /** What a walk goes through, in words; nothing where the way is free. */
-export function inTheWay({ meets }) {
+function inTheWay({ meets }) {
   if (!meets?.length) return '';
   const more = meets.length > MOST ? ` and ${meets.length - MOST} more` : '';
   return `goes through ${meets.slice(0, MOST).map(({ name, far }) => `${name} at ${metres(far)}`).join(', ')}${more}`;

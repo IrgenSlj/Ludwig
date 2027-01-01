@@ -77,9 +77,7 @@ fn a_stroke_near_an_edge_is_held_and_one_on_the_body_is_not() {
     assert_eq!(d.capture(Point2::new(400.0, 470.0), 12.0, &s), Some(Held::Edge { kind: Kind::Rule, edge: 0 }));
     assert_eq!(d.capture(Point2::new(400.0, 480.0), 12.0, &s), None, "on the body past the drawing band");
     assert_eq!(d.capture(Point2::new(400.0, 450.0), 12.0, &s), None, "too far");
-    let mut h = d.capture(Point2::new(400.0, 463.0), 12.0, &s).unwrap();
-    let (_, at) = d.guide_point(&mut h, None, Point2::new(420.0, 459.0), &s);
-    assert_eq!(at, Point2::new(420.0, 468.0));
+    let h = d.capture(Point2::new(400.0, 463.0), 12.0, &s).unwrap();
     assert_eq!(d.guide(&h, &s), Guide::Ruler { a: Point2::new(300.0, 468.0), b: Point2::new(700.0, 468.0) });
 }
 
@@ -212,7 +210,7 @@ fn the_rule_and_both_set_squares_capture_each_perimeter_and_window_side() {
     let scope = Scope { units_per_px: 1.0, px_per_mm: 1.0, ..scope() };
     for kind in [Kind::Rule, Kind::Square45, Kind::Square60, Kind::Template] {
         let form = Form::of(kind);
-        let mut desk = Desk::from_records(&[DeskRecord {
+        let desk = Desk::from_records(&[DeskRecord {
             kind,
             at: Point2::ORIGIN,
             dir: Dir2::X.vec(),
@@ -229,7 +227,6 @@ fn the_rule_and_both_set_squares_capture_each_perimeter_and_window_side() {
             };
             assert_eq!(desk.capture(from, 0.5, &scope), Some(Held::Edge { kind, edge: i }), "{kind:?} {edge:?}");
         }
-        desk.drop_grab();
     }
 }
 

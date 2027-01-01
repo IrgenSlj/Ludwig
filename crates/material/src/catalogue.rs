@@ -192,11 +192,6 @@ impl Density {
     }
 }
 
-/// The hatch pen, mm: the narrow line of the line group, 0.35 at 1:50 and larger, 0.25 at smaller scales.
-pub fn hatch_pen_mm(scale: f64) -> f64 {
-    if scale <= 50.0 { 0.35 } else { 0.25 }
-}
-
 /// The closest two parallel lines of a pattern come, in pattern units: each family's pitch, and the offset between
 /// families at the same angle and pitch.
 pub fn closest_gap(p: &Pattern) -> f64 {

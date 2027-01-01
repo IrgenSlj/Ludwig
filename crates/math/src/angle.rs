@@ -34,8 +34,6 @@ const DEGREES: [Dir2; 15] = [
     Dir2::unit(0.970_295_726_275_996_5, 0.241_921_895_599_667_73),
 ];
 
-/// cos 2°: a turn this close to a 15° step settles on it.
-pub const COS_2: f64 = DEGREES[2].x();
 /// cos 3°: the most a gap along a round edge may turn before points are put in.
 pub const COS_3: f64 = DEGREES[3].x();
 /// cos 8°: a turn this close to level or plumb settles on it.
