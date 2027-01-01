@@ -118,7 +118,7 @@ try {
   await until(tab, window_, (w) => w.on === 'Survey' && !w.at, 'program: it works in the part that shows its sheet');
   check((await on(tab, views)) === 'Plan,Perspective,Survey,Top', 'program: and no two parts swap places');
   await tab.mouse('mouseWheel', 300, 600, { deltaX: 0, deltaY: 60 });
-  await on(tab, () => window.pad.send({ do: 'pick', tool: 'line' }));
+  await on(tab, () => window.pad.pad.chrome().current === 'line' || window.pad.send({ do: 'pick', tool: 'line' })); // a second pick puts it down
   await tab.click(300, 600);
   const waits = await call('views', { show: ['Top'] });
   check(waits.note && waits.shape === 'four', `program: its views wait for the end of the line: ${JSON.stringify(waits)}`);
