@@ -691,6 +691,13 @@ impl Placed {
                 let of = surface.patch().expect("one of the two");
                 let b = &self.boxes[face];
                 let (far, size) = (b.max.z.min(NEAR) - depth + NEAR, b.max.distance(b.min));
+                // Up to its box there is nothing of the face: the ray begins there.
+                let empty = b.min.z - depth - 1.0;
+                if empty > 0.0 {
+                    let from = q + self.eye * empty;
+                    return far > empty
+                        && of.pierced(from, self.eye, far - empty).into_iter().any(|(t, _)| there(empty + t));
+                }
                 far > 0.0 && of.sights([p, q], self.eye, far, size).into_iter().any(there)
             }
             Surface::Cylinder(c) => {
@@ -836,18 +843,21 @@ fn covered(placed: &[(&Body, &Placed)], all: &[&Strand], wanted: &[usize], piece
     let cuts: Vec<(Box3, &Vec<Flat>)> =
         placed.iter().filter(|(_, p)| !p.cut.is_empty()).filter_map(|(_, p)| Some((whole(p)?, &p.cut))).collect();
     let cut = |q: Point2| cuts.iter().any(|(b, c)| within(b, q) && holds(c, q));
-    let mut found: Vec<[bool; 2]> = pieces.iter().map(|p| sides(p).map(cut)).collect();
-    each_close(&rays, &boxes, |i, k| {
-        if found[i] == [true; 2] {
-            return;
-        }
+    let before = |i: usize, side: usize, k: usize| {
         let ((b, face), piece) = (faces[k], &pieces[i]);
         let (body, placed) = placed[b];
         let own = |q: Point2| placed.own.apply_point(Point3::new(q.x, q.y, piece.depth));
-        let q = sides(piece);
-        for side in 0..2 {
-            found[i][side] |= placed.before(body, face, own(piece.at), own(q[side]), piece.depth);
+        placed.before(body, face, own(piece.at), own(sides(piece)[side]), piece.depth)
+    };
+    // Most lines that show do so on the side that is looked at first, and most faces that cover one side cover both.
+    let mut found: Vec<[bool; 2]> = pieces.iter().map(|p| sides(p).map(cut)).collect();
+    each_close(&rays, &boxes, |i, k| {
+        if !found[i][0] && before(i, 0, k) {
+            found[i] = [true, found[i][1] || before(i, 1, k)];
         }
     });
+    let open: Vec<usize> = (0..pieces.len()).filter(|i| found[*i] == [true, false]).collect();
+    let rays: Vec<Box3> = open.iter().map(|i| rays[*i]).collect();
+    each_close(&rays, &boxes, |n, k| found[open[n]][1] = found[open[n]][1] || before(open[n], 1, k));
     found.into_iter().map(|s| s == [true; 2]).collect()
 }

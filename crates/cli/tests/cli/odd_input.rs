@@ -4,7 +4,8 @@
 //! `ODD_CALLS` and `ODD_SEED` ask for more, or for others. The same two always make the same calls, so a failure comes
 //! back by its seed. `ODD_ONLY` damages the same books and files but opens only the one of that number, writes it to the
 //! folder for temporary files, and says how long each step took: run it with the test of the share that failed.
-//! What a night finds joins [`FOUND`], which every night plays again, as its own seed never comes back by itself.
+//! What a night finds joins [`KEPT`], the call with the book it was asked on, which the failure writes down: every night plays it again. A
+//! seed of [`FOUND`] makes other calls as soon as a row is added.
 
 use ludwig_agent::pad::PadDocument;
 use ludwig_agent::tools::Table;
@@ -19,6 +20,7 @@ use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::io::Write as _;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+use std::sync::Arc;
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::{Duration, Instant};
 
@@ -319,9 +321,23 @@ fn slow(took: Duration, what: &str) {
     });
 }
 
+thread_local! {
+    /// The book that the calls of this share stand on.
+    static HELD: RefCell<Arc<str>> = RefCell::new("".into());
+}
+
+/// Writes the book that a call found a fault on, to play the call on it again: its seed makes other calls as soon as a row is added.
+fn keep(what: &str, book: &str) {
+    if let Some(name) = what.split(':').next().filter(|_| !book.is_empty()) {
+        let path = std::env::temp_dir().join(format!("odd-{}.json", name.replace(", ", "-").replace(' ', "-")));
+        let _ = std::fs::write(&path, book);
+        let _ = writeln!(std::io::stderr(), "{} holds the book before it", path.display());
+    }
+}
+
 /// Runs `f` within the limit; when it panics or doesn't end, says `what` it was. The same seed makes it again.
 fn answered<T>(what: &dyn Fn() -> String, f: impl FnOnce() -> T) -> T {
-    let what = &what();
+    let (what, held) = (&what(), &HELD.with_borrow(Arc::clone));
     let began = Instant::now();
     let (done, wait) = channel::<()>();
     let out = std::thread::scope(|scope| {
@@ -329,6 +345,7 @@ fn answered<T>(what: &dyn Fn() -> String, f: impl FnOnce() -> T) -> T {
             if wait.recv_timeout(LIMIT) == Err(RecvTimeoutError::Timeout) {
                 // Written past the test harness, which drops what it caught when the process ends here.
                 let _ = writeln!(std::io::stderr(), "no answer in {LIMIT:?}: {what}");
+                keep(what, held);
                 std::process::exit(3);
             }
         });
@@ -339,6 +356,7 @@ fn answered<T>(what: &dyn Fn() -> String, f: impl FnOnce() -> T) -> T {
     slow(began.elapsed(), what);
     out.unwrap_or_else(|why| {
         eprintln!("ended the program: {what}");
+        keep(what, held);
         resume_unwind(why)
     })
 }
@@ -454,7 +472,9 @@ fn books(calls: usize, seed: u64) -> Vec<String> {
             rows_taken.insert(row["id"].as_str().unwrap().to_owned());
             points(&asked["args"], &mut near);
             if step == 0 || r.hit(12) {
-                let sheets = ids(&table.call(&mut doc, "inspect", &json!({"what": "sheets"})).ok().unwrap());
+                // Refused when a name is so long that the list of them is: then the sheet it is on stays.
+                let Ok(sheets) = table.call(&mut doc, "inspect", &json!({"what": "sheets"})) else { continue };
+                let sheets = ids(&sheets);
                 let figure = if step == 0 { sheets.iter().find(|s| *s != "sheet-1").cloned() } else { None };
                 on = Some(figure.unwrap_or_else(|| sheets[r.below(sheets.len())].clone()));
             }
@@ -465,7 +485,9 @@ fn books(calls: usize, seed: u64) -> Vec<String> {
             let text = book.to_json();
             let again = answered(&what, || Book::from_json(&text)).unwrap_or_else(|e| panic!("{}: {e}", what()));
             assert!(again.to_json() == text, "saved and opened it says something else: {}", what());
+            HELD.set(text.into());
         }
+        HELD.set("".into());
         made.push(doc.pad().book().to_json());
     }
     println!("{taken} of {calls} calls changed a book, of {} rows", rows_taken.len());
@@ -637,6 +659,33 @@ odd! {
 fn what_was_found_stays_mended() {
     for (of, share, calls) in FOUND {
         books(calls, seed(of, share));
+    }
+    SLOW.with_borrow(|all| all.iter().for_each(|(took, what)| println!("{took:?}: {what}")));
+}
+
+/// A call and the book it was asked on, a line each: as `keep` left the book when a night found it.
+const KEPT: [(&str, &str); 2] = [
+    ("sixteen springs", include_str!("odd/sixteen-springs.json")),
+    ("springs in one place", include_str!("odd/springs-in-one-place.json")),
+];
+
+#[test]
+#[ignore = "takes minutes without optimisation"]
+fn what_was_found_and_kept_is_answered() {
+    for (name, kept) in KEPT {
+        let (call, book) = kept.split_once('\n').unwrap();
+        let call: Value = serde_json::from_str(call).unwrap();
+        let mut pad = pad(7);
+        pad.command(Command::Load { book: book.trim_end().into() }).unwrap();
+        let mut doc = PadDocument::new(&mut pad);
+        let mut table = Table::new(&ludwig_drafting::ARGUMENTS);
+        table.call(&mut doc, "rows", &json!({ "ids": [call["row"]] })).ok().unwrap();
+        let sheets = table.call(&mut doc, "inspect", &json!({"what": "sheets", "sheet": call["sheet"]})).ok().unwrap();
+        let mut asked = call.clone();
+        asked["revision"] = sheets["revision"].clone();
+        let what = || format!("{name}: {call}");
+        let answer = answered(&what, || table.call(&mut doc, "propose", &asked)).ok().unwrap();
+        answered(&what, || table.call(&mut doc, "commit", &json!({"proposal": answer["proposal"]}))).ok().unwrap();
     }
     SLOW.with_borrow(|all| all.iter().for_each(|(took, what)| println!("{took:?}: {what}")));
 }

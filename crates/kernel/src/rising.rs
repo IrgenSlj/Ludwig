@@ -131,8 +131,14 @@ impl Rising {
     /// Which way it looks at a point of it, out of the solid.
     pub(crate) fn front(&self, p: Point3) -> Vec3 {
         let (q, angle) = self.unwound(p);
+        let (n, steep) = self.slope(q, angle);
+        n * (1.0 / steep)
+    }
+
+    /// The same where the point lies in the half plane, and how much longer than one it is left.
+    fn slope(&self, q: Point2, angle: f64) -> (Vec3, f64) {
         let (n, lean, [out, up, on]) = (self.of.meridian.front(q), self.lean(q), self.sides(angle));
-        (out * n.x + up * n.y - on * lean) * (1.0 / Vec2::new(1.0, lean).length())
+        (out * n.x + up * n.y - on * lean, Vec2::new(1.0, lean).length())
     }
 
     /// Whether a helix winds round the same axis and rises as fast.
@@ -320,7 +326,7 @@ impl Rising {
             };
             let bends = speed * speed * round + turns;
             if whole && bends.is_finite() {
-                let rate = self.front(at).dot(along).abs() * Vec2::new(1.0, self.lean(q)).length();
+                let rate = self.slope(q, angle).0.dot(along).abs();
                 if by.abs() > (rate + 0.5 * bends * reach) * reach {
                     continue;
                 }
@@ -364,9 +370,15 @@ impl Rising {
             // So far up or down the half plane reaches none of it on this side of the axis: it is clear of the surface.
             return Room { whole, near, speed: 0.0, turns: f64::INFINITY };
         }
-        // A point comes nearer by no more than this where it stays as near to where it began as this lets it get.
+        // A point comes nearer by no more than this where it stays as near to where it began as this lets it get: close by that holds
+        // for little more than how fast it does here, farther off for half as much again.
         let (along, on) = self.pace(q);
-        let speed = 1.5 * Vec2::new(1.0, along.length() / on).length();
+        let here = Vec2::new(1.0, along.length() / on).length();
+        let holds = |speed: &f64| {
+            let (far, least) = (speed * reach, on - k * speed * reach);
+            least > 0.0 && Vec2::new(1.0, (along.length() + s * far) / least).length() <= *speed
+        };
+        let speed = Some(1.1 * here).filter(holds).unwrap_or(1.5 * here);
         // Where the half plane ends at the axis what lies beyond counts as beside it, and goes up and down by no more than this.
         let inside = q.x > speed * reach;
         let speed = if inside { speed } else { speed.max(Vec2::new(1.0, k * c / near).length()) };

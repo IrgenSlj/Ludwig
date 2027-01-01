@@ -6,6 +6,11 @@ use crate::vec::{Point2, Vec2};
 const FLAT: f64 = 1e-6;
 /// Curves that run along each other come near in every part: so many pairs are looked at and no more.
 const MOST: usize = 4096;
+/// Two cubics that are not one curve meet in no more places than this. Two that stand for one curve, each by its own pieces, weave round
+/// each other a millionth of a mm apart and cross in hundreds.
+const PLACES: usize = 9;
+/// Two places this near are one, mm: a crossing by the end of a part is found in both parts.
+const ONE: f64 = 1e-4;
 
 type Cubic = [Point2; 4];
 
@@ -18,7 +23,7 @@ pub fn cubics_meet(one: &Cubic, other: &Cubic) -> Vec<Point2> {
     }
     let (mut all, mut open) = (vec![], vec![(*one, *other)]);
     for _ in 0..MOST {
-        let Some((c, d)) = open.pop() else { return all };
+        let Some((c, d)) = open.pop() else { return if weave(&all) { vec![] } else { all } };
         if !close(&c, &d) {
             continue;
         }
@@ -32,6 +37,20 @@ pub fn cubics_meet(one: &Cubic, other: &Cubic) -> Vec<Point2> {
         }
     }
     vec![]
+}
+
+/// Whether these are more places than two cubics that are not one curve can meet in.
+fn weave(all: &[Point2]) -> bool {
+    let mut places: Vec<Point2> = vec![];
+    for p in all {
+        if places.iter().all(|q| q.distance(*p) > ONE) {
+            places.push(*p);
+        }
+        if places.len() > PLACES {
+            return true;
+        }
+    }
+    false
 }
 
 /// Whether no line parts their control points: one along x or y, or along the chord of either. The chords' own tell two that
