@@ -131,7 +131,7 @@ pub const TALK: Tool = Tool {
     title: "Talk with the person",
     description: "Say something to the person in Ludwig's window, in a sentence or two, and with wait hear what comes next. \
                   What they write while you work comes as person_says with your next answer: it is the person who asks.",
-    input: r#"{"type":"object","properties":{"say":{"type":"string","maxLength":4000},"steps":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":8,"description":"Your plan, a named thing each. Waits for Start."},"choices":{"type":"array","items":{"type":"string"},"minItems":2,"maxItems":4,"description":"Ends your turn: what they could say next, to press. The best first, each doable now and about a thing in the project."},"wait":{"type":"boolean","description":"Up to 40 s."}},"additionalProperties":false}"#,
+    input: r#"{"type":"object","properties":{"say":{"type":"string","maxLength":4000},"steps":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":8,"description":"Your plan, a named thing each. Waits for Start."},"choices":{"type":"array","items":{"type":"string"},"minItems":2,"maxItems":4,"description":"Ends your turn: what they could say next, to press. The best first, each doable now, on what is `open`, picked or just made."},"wait":{"type":"boolean","description":"Up to 40 s."}},"additionalProperties":false}"#,
     output: Some(
         r#"{"type":"object","properties":{"person_says":{"type":"array","items":{"type":"string"}},"again":{"type":"string"}}}"#,
     ),
