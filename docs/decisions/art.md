@@ -86,3 +86,7 @@ Light, print, type, laser and paint: the tools of the Art mode and what they are
 - **Would reverse:** a drawing whose paint takes longer to work out than to load. Then tiles are kept beside the book, never in it.
 
 **2026-12-23, the owner (V142):** the exact Art tools stay in the drafting module.
+- **Watercolour and its palette (2027-01-01).** Paints mix by what each takes from red, green and blue light, in the slots as on the sheet: lemon and blue are green. That is right for paint that light goes
+  through. Paint that covers needs what it scatters too; that comes with oil (A13). The brush has one colour, and takes one up from a slot, never from the sheet: a stroke then says all
+  there is to know of it, and a page needs no palette to be drawn again. Rejected: pigments by name in the book (a second number for each, and nothing that shows would differ); a brush that carries many
+  colours at once. Known limit: a colour that settles in grains, as some blues do, does not do so here.

@@ -3,6 +3,7 @@
 import { instantiate, Analysis, Files, Modules, Pad, FX } from './wasm.js';
 import { attach } from './input.js';
 import { Painter, cutOut } from './paint.js';
+import { Palette } from './palette.js';
 import { Chrome } from './chrome.js';
 import { BookAutosave, BookStore } from './autosave.js';
 import { FileBook } from './filebook.js';
@@ -83,6 +84,7 @@ async function main() {
   reliefFrom((code) => pad.relief(code));
   const painter = new Painter(canvas);
   const atPointer = new AtPointer(pad);
+  const palette = new Palette((cmd) => send(cmd));
   const video = document.getElementById('screen-view');
   const repaint = () => {
     windows?.panes.forEach((p) => p.painter.again());
@@ -234,7 +236,7 @@ async function main() {
   // What the first paint does not need comes after it: the region tools' module, and the one that
   // writes files, so that an export works where the network has gone since.
   const later = (load) => requestAnimationFrame(() => setTimeout(() => load().catch(console.error)));
-  const regions = () => later(() => Promise.all([analysis.load(ANALYSIS_WASM), loadPaint(PAINT_WASM).then(repaint)]));
+  const regions = () => later(() => Promise.all([analysis.load(ANALYSIS_WASM), loadPaint(PAINT_WASM).then(() => (palette.render(chrome.state), repaint()))]));
 
   /** Runs a command of the table by its id: here where the page has the files or 3D's own view, else in the pad. */
   const local = { save: () => chrome.file.save(), open: () => chrome.file.pick(), export: () => chrome.file.shows(), layers: () => chrome.lists.toggle() };
@@ -352,6 +354,7 @@ async function main() {
         return flush();
       }
       chrome.render(s);
+      palette.render(s);
       const zero = s.sheets.find((sh) => sh.id === s.sheet)?.zero;
       if (JSON.stringify(zero) !== JSON.stringify(painter.zero)) (painter.zero = zero), painter.again();
       keep(s.prefs);

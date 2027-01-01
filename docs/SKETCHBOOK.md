@@ -49,7 +49,7 @@ The page is ES modules without a build step. The first lines of each file say wh
 | Part | Files |
 |---|---|
 | Wiring | `app.js`, `wasm.js`, `input.js`, `scroll.js`, `scene.js` |
-| Painting | `paint.js`, `ground.js`, `parts.js`, `dry.js` (chalk and washes), `desk.js`; 3D: `brush3d.js`, `batch3d.js`, `ground3d.js`, `sky3d.js`, `pace3d.js`, `marks3d.js`, `picture3d.js`, `settle3d.js` |
+| Painting | `paint.js`, `ground.js`, `parts.js`, `dry.js` (chalk and washes), `palette.js`, `desk.js`; 3D: `brush3d.js`, `batch3d.js`, `ground3d.js`, `sky3d.js`, `pace3d.js`, `marks3d.js`, `picture3d.js`, `settle3d.js` |
 | Keys | `chrome.js`, `keys.js`, `tools.js`, `values.js`, `atpointer.js`, `modes.js`, `rest.js`, `fits.js`, `makesway.js` (the hint lets a passing pointer through); `icons.js` is written by `tools/icons/pad.py` |
 | Windows at the corners | `panelframe.js`, `frames.js`, `tiles.js`, and in them `line.js`, `agent.js`, `sift.js`, `properties.js` |
 | Lists and pop-ups | `lists.js` with `sheetlist.js` and `layerlist.js`, `popup.js` (the one template), `sheet.js`, `gridwindow.js` |
@@ -93,6 +93,9 @@ can click on a rubber's stroke, as nobody sees it. A window eraser and Delete ta
 one run: the water of each goes into the one before where that is still wet. Near the hand nothing dries; after three seconds of rest the water goes, in some seconds, and leaves more paint at its rim. The clock has 60 steps a second. The page plays the run on, 100 ms behind
 the hand, so that no touch comes after its time; a book that is opened plays its washes as fast as it can, and until they are there the page shows plain lines. A print plays them until all is dry. A wash
 that is older than the one below it, as a copy is, is laid when all is dry. The eraser and a window eraser take a wash whole.
+
+**Watercolour** (7.4) is a wash in a colour of its own, which the palette mixes (`palette.js`, `crates/paint/src/tray.rs`). A stroke keeps that one colour, so the book knows nothing of
+the palette; the browser keeps what was mixed last in each slot. Paint is counted as the red, green and blue that it takes from the light: two paints add up, in a slot and on the sheet alike.
 
 **Paper tape** is a strip with torn ends, a hatch of its own kind in its place in the order (`tape` in the file: `lies` or `off`). Lines, strokes and hatches drawn
 after it on its layer keep off it from the start: ink is clipped there, paint leaves those cells alone. A tap with the tape tool, the eraser or Delete takes it off,

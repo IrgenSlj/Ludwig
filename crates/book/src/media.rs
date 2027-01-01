@@ -86,7 +86,7 @@ const STICK: Spec = Spec { lo: 1.0, span: 0.0, tapers: false, ..STEADY };
 const WASH: Spec = Spec { width: 36.0, lo: 0.5, span: 1.0, tapers: false, ..STEADY };
 
 /// In the order of [`Medium::ALL`].
-const TABLE: [Media; 10] = [
+const TABLE: [Media; 11] = [
     Media { medium: Medium::Pencil, spec: PENCIL, ink: Colour(0x4f_5358), lays: Lays::Ink },
     Media {
         medium: Medium::Pen,
@@ -132,6 +132,7 @@ const TABLE: [Media; 10] = [
     },
     Media { medium: Medium::InkWash, spec: WASH, ink: Colour(0x76_767c), lays: Lays::Wash },
     Media { medium: Medium::Coffee, spec: WASH, ink: Colour(0xb0_8458), lays: Lays::Wash },
+    Media { medium: Medium::Watercolour, spec: WASH, ink: Colour(0x1c_86b8), lays: Lays::Wash },
 ];
 
 #[cfg(test)]

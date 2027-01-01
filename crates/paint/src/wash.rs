@@ -15,7 +15,7 @@ const ACROSS: i32 = SIDE as i32 / PAPER;
 /// How often it is kept as it was when dry, beside the empty sheet: the last ones.
 const KEPT: usize = 2;
 /// So much paint lets a third of the light through (one part in e).
-const DEEP: f32 = 96_000.0;
+pub(crate) const DEEP: f32 = 96_000.0;
 
 /// Where the brush is, and how many steps of the water after it came down.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -290,7 +290,7 @@ const SHARP: f32 = 4.0;
 const GRAIN: f32 = 0.3;
 
 /// The share of light that so much paint lets through: e to the power of minus it. Of sums and products only, so it is the same everywhere.
-fn through(paint: f32) -> f32 {
+pub(crate) fn through(paint: f32) -> f32 {
     let part = paint / 8.0;
     let part = 1.0 + part * (1.0 + part * (0.5 + part / 6.0));
     let two = part * part;

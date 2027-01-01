@@ -12,5 +12,6 @@ pub mod run;
 pub mod spare;
 pub mod stick;
 pub mod surface;
+pub mod tray;
 pub mod wash;
 pub mod water;

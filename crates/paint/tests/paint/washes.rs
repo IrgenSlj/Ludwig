@@ -148,3 +148,26 @@ fn copies_are_as_dry_and_as_wet_together_as_what_they_were_made_from() {
     assert!(washes.go(9000, u32::MAX));
     assert!(washes.wet() && washes.changed().iter().any(|(at, there)| *there && *at == (1, 6)));
 }
+
+/// The sheet mixes as the palette does, wet in wet and over a dry one. Clear water leaves nothing, and carries the paint on that it runs into.
+#[test]
+fn yellow_and_blue_are_green_on_the_sheet_and_water_carries_them_on() {
+    let [lemon, blue, water] = [[0xf5, 0xdc, 0x2f], [0x1c, 0x86, 0xb8], [255; 3]];
+    // What a tile, 8 mm along and up, looks like on white paper from so many of its rows on.
+    let seen = |all: &[Wash], at: (i32, i32), from: usize| {
+        let page = played(all);
+        let Some(tile) = page.0.get(&at) else { return [255.0; 3] };
+        let over = |px: &[u8]| [0, 1, 2].map(|k| 255.0 - f64::from(px[3]) / 255.0 * (255.0 - f64::from(px[k])));
+        let cells = tile[from * SIDE * 4..].chunks_exact(4).map(over);
+        cells.fold([0.0; 3], |sum, px| [0, 1, 2].map(|k| sum[k] + px[k] / ((SIDE - from) * SIDE) as f64))
+    };
+    for after in [60, 5000] {
+        let [red, green, blue] = seen(&[wash(0, 20.0, lemon), wash(after, 20.0, blue)], (3, 2), 0);
+        assert!(green > red + 30.0 && green > blue + 15.0, "after {after}: {red} {green} {blue}");
+    }
+    assert!(seen(&[wash(0, 20.0, water)], (3, 2), 0) == [255.0; 3]);
+    // From 27 mm up, past the edge of the blue at 26.
+    let [alone, carried] =
+        [&[wash(0, 20.0, blue)][..], &[wash(0, 20.0, blue), wash(60, 30.0, water)]].map(|all| seen(all, (3, 3), 24));
+    assert!(alone[0] > 254.9 && carried[0] < 250.0, "{alone:?} and with water beside it {carried:?}");
+}

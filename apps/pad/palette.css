@@ -1,0 +1,22 @@
+/* The palette of watercolour at the foot of the window (palette.js): a white dish with pans, slots to mix in, coffee and water. */
+#palette{position:fixed;left:50%;bottom:calc(12px + var(--part-below,0px));transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:14px;padding:8px 14px;
+  border-radius:18px;background:var(--sheet-matte);border:1px solid var(--pill-line);box-shadow:0 1px 0 #fff inset,0 3px 10px #0002;touch-action:none}
+#palette .load{width:20px;height:28px;border-radius:50% 50% 50% 50%/68% 68% 32% 32%;background:var(--c);box-shadow:inset 0 0 0 1px #0003}
+#palette .pans{display:grid;grid-template-columns:repeat(5,26px);gap:5px}
+#palette :is(.pan,.cloth){width:26px;height:26px;padding:0;border:0;cursor:pointer;border-radius:5px;background:var(--c);box-shadow:inset 0 2px 3px #0004,inset 0 0 0 1px #0002}
+#palette .slots{display:flex;gap:7px}
+#palette .slot{width:60px;height:60px;border-radius:50%;background:#fff;box-shadow:inset 0 2px 5px #0003,0 0 0 1px var(--pill-line);cursor:crosshair;touch-action:none}
+#palette.wipes .slot{cursor:cell}
+#palette .glasses{display:flex;align-items:center;gap:8px}
+#palette :is(.cup,.glass){width:38px;height:38px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px var(--pill-line),inset 0 2px 4px #0005}
+#palette .glass{background:#dcebf3;box-shadow:0 0 0 1px var(--pill-line),inset 0 2px 4px #0002}
+#palette .cloth{width:32px;height:32px;display:grid;place-items:center;background:none;box-shadow:none}
+#palette .cloth[aria-pressed=true]{background:#fff;box-shadow:inset 0 0 0 1.5px var(--pad-ink)}
+#palette .cloth svg{width:22px;height:22px}
+#palette :is(.pan,.slot,.cloth):focus-visible{outline:2px solid var(--pad-focus);outline-offset:2px}
+body.presenting #palette{visibility:hidden}
+/* Beside the scale bar there is no room for all of it: it stands over that. */
+@media (max-width:1180px){#palette{bottom:calc(12px + var(--part-below,0px) + var(--key))}}
+/* On a phone it stands between the keys of both sides, with four slots. */
+@media (max-width:760px){#palette{flex-wrap:wrap;justify-content:center;gap:8px;width:max-content;max-width:calc(100vw - 2*var(--key-mark) - 40px);padding:8px 6px}
+  #palette .slots{gap:5px}#palette .slot{width:46px;height:46px}#palette .slot:nth-child(n+5){display:none}}

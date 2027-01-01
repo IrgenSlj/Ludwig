@@ -216,7 +216,7 @@ fn the_pad_binds_its_rows_but_these() {
     let hosted: Vec<_> = ludwig_sketchbook::pad::hosted(&Catalogue::pad()).map(|c| c.id).collect();
     let rows = table::shared::ROWS.iter().chain(table::pad::ROWS).map(|c| c.id);
     let waiting: Vec<_> = rows.filter(|id| !hosted.contains(id)).collect();
-    assert_eq!(waiting, ["import", "print", "ask", "watercolour"]);
+    assert_eq!(waiting, ["import", "print", "ask"]);
 }
 
 fn freehand() -> Box<dyn Tool> {

@@ -54,6 +54,9 @@ function asked(act) {
   }
 }
 
+/** Does something with the module for the palette; null while it is not there. */
+export const withPaint = (act) => paint && asked(act);
+
 /** The number of the rubber among the kinds of sticks (crates/paint/src/stick.rs). */
 const RUBBER = 3;
 /** Whether a mark takes paint away. */
