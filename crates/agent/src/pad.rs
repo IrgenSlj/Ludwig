@@ -262,7 +262,7 @@ fn own_materials(book: &Book, rows: &Value) -> Map<String, Value> {
 fn not_here(book: &Book, id: &str) -> String {
     let there = |sheet: &&Sheet| !sheet.head.meta.deleted && sheet.live().any(|item| item.meta.id == id);
     if book.part(&PartId(id.into())).is_some_and(|part| !part.meta.deleted) {
-        format!("`{id}` is a solid: `what` as `parts` tells of the solids")
+        format!("`{id}` is a solid: `what` as `solids` tells of them")
     } else if inspect::sheet(book, id).is_some() {
         format!("`{id}` is a sheet: `what` as `items`, with `{id}` as `sheet`, tells what lies on it")
     } else if let Some(sheet) = book.sheets.iter().find(there) {

@@ -2,10 +2,12 @@
 //! solids where they stand, each time it is asked.
 
 use ludwig_book::model::{PartId, PlaceId};
+use ludwig_book::section::Built;
 use ludwig_geometry::DVec3;
 pub use ludwig_geometry::kernel::Standing;
 use ludwig_geometry::placement::Placement;
 use ludwig_math::sorted::sort_by;
+use ludwig_math::tol::RESOLUTION;
 
 use crate::region::Refusal;
 use crate::solids::{Shape, Solids};
@@ -68,5 +70,34 @@ impl Solids {
         }
         found.extend(nearest.map(|n| n.1));
         Ok(found)
+    }
+
+    /// The other parts that touch any of `these` solids or share room with them, in the book's order; the first few.
+    pub(crate) fn against(&mut self, these: &[(PartId, PlaceId)]) -> Vec<PartId> {
+        let stands = |solids: &Self, id: &PartId, place| {
+            let placed = solids.part(id)?.as_ref().ok()?;
+            let at = *placed.at(place)?;
+            Some((id.clone(), at, room(&placed.shape, &at)))
+        };
+        let own: Vec<_> = these.iter().filter_map(|(id, place)| stands(self, id, *place)).collect();
+        let all = if own.is_empty() { Vec::new() } else { self.standing() };
+        let mut found = Vec::new();
+        for (id, _, places) in all.iter().filter(|(id, ..)| !these.iter().any(|(this, _)| this == id)) {
+            let near = places.iter().filter_map(|s| stands(self, id, s.id)).collect::<Vec<_>>();
+            let pairs = near.iter().flat_map(|(_, at, other)| {
+                own.iter().filter(move |(.., room)| apart(*room, *other) <= RESOLUTION).map(move |one| (at, one))
+            });
+            for (at, (this, here, _)) in pairs {
+                // What cannot be judged meets it too.
+                if !matches!(self.stand([(this, here), (id, at)]), Ok(Standing::Apart { .. })) {
+                    found.push(id.clone());
+                    break;
+                }
+            }
+            if found.len() == Built::AGAINST {
+                break;
+            }
+        }
+        found
     }
 }

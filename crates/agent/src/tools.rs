@@ -110,6 +110,8 @@ pub struct Table {
     session: Option<u64>,
     proposed: Option<Pending>,
     drawing: Option<draw::Drawing>,
+    /// What was told once already, each by its key: it holds for more than the step that it came with.
+    told: BTreeSet<String>,
     /// The steps drawn here, each by its line for the person: one that is taken back is told by it.
     drawn: Vec<String>,
     /// What was looked at last, and what was seen.
@@ -126,7 +128,8 @@ impl Table {
             serde_json::from_str(arguments.parts).ok().filter(Value::is_object).expect("the parts are an object");
         let (window, ask, one) = (false, false, false);
         let (session, proposed, drawing, looked) = (None, None, None, None);
-        Self { arguments, parts, commit: true, window, ask, one, session, proposed, drawing, drawn: Vec::new(), looked }
+        let (drawn, told) = (Vec::new(), BTreeSet::new());
+        Self { arguments, parts, commit: true, window, ask, one, session, proposed, drawing, told, drawn, looked }
     }
 
     /// Inspect and propose only: `commit` is not served.
@@ -208,16 +211,28 @@ impl Table {
         let tool = self.tools().iter().find(|t| t.name == name).ok_or(CallError::UnknownTool)?;
         let none = Value::Object(Map::new());
         let args = if args.is_null() { &none } else { args };
-        let mut answer = match tool.name {
-            "rows" => self.rows(doc, args)?,
-            "inspect" => self.inspect(doc, args)?,
-            "measure" => self.measure(doc, args)?,
-            "propose" => self.propose(doc, args)?,
-            "views" => views(doc, args)?,
-            "settings" => settings(doc, args)?,
-            "talk" => talk(doc, args)?,
-            "draw" => self.draw(doc, args)?,
-            _ => self.commit(doc, args)?,
+        let before = self.became(doc, tool.name, args);
+        let answer = match tool.name {
+            "rows" => self.rows(doc, args).map_err(CallError::from),
+            "inspect" => self.inspect(doc, args).map_err(CallError::from),
+            "measure" => self.measure(doc, args).map_err(CallError::from),
+            "propose" => self.propose(doc, args).map_err(CallError::from),
+            "views" => views(doc, args).map_err(CallError::from),
+            "settings" => settings(doc, args).map_err(CallError::from),
+            "talk" => talk(doc, args).map_err(CallError::from),
+            "draw" => self.draw(doc, args),
+            _ => self.commit(doc, args),
+        };
+        let mut answer = match (answer, before) {
+            (Ok(mut answer), Some(before)) => {
+                answer["before"] = before.into();
+                answer
+            }
+            // A step that did land is often why this one is refused.
+            (Err(CallError::Refused(why)), Some(before)) => {
+                return Err(Refusal { message: format!("{}. {before}", why.message), ..why }.into());
+            }
+            (answer, _) => answer?,
         };
         // Whatever the call was: the person may write at any time.
         let words = doc.person_says();
@@ -342,23 +357,25 @@ impl Table {
     fn inspect(&mut self, doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
         let a = Args::of(args, &["what", "asks", "like", "offset", "id", "sheet"])?;
         let what = a.text("what")?;
+        // A solid is a `part` in every row, so a program that says it here too is understood.
+        let what = if what == Some("parts") { Some("solids") } else { what };
         // Beside the one item it asks for nothing: it is no fault there.
-        if !matches!(what, Some("parts" | "item")) {
-            a.absent("asks", "finds solids: send it with `what` as `parts`")?;
+        if !matches!(what, Some("solids" | "item")) {
+            a.absent("asks", "finds solids: send it with `what` as `solids`")?;
         }
-        if !matches!(what, Some("items" | "item" | "parts")) {
-            a.absent("like", "finds items or solids: send it with `what` as `items` or `parts`")?;
+        if !matches!(what, Some("items" | "item" | "solids")) {
+            a.absent("like", "finds items or solids: send it with `what` as `items` or `solids`")?;
         }
         let query = match what {
-            Some(what @ ("sheets" | "items" | "parts" | "layers" | "levels")) => {
+            Some(what @ ("sheets" | "items" | "solids" | "layers" | "levels")) => {
                 a.absent("id", "is only for `item`")?;
                 let offset = a.uint("offset")?.unwrap_or(0);
                 let offset = usize::try_from(offset).map_err(|_| bad("`offset`: out of range"))?;
                 match what {
                     "sheets" => Query::Sheets { offset },
-                    "items" | "parts" if args.get("like").is_some() => {
+                    "items" | "solids" if args.get("like").is_some() => {
                         a.absent("asks", "goes without `like`: put it all in one")?;
-                        Query::Like { offset, like: &args["like"], solids: what == "parts" }
+                        Query::Like { offset, like: &args["like"], solids: what == "solids" }
                     }
                     "items" => Query::Items { offset },
                     "layers" => Query::Layers { offset },
@@ -367,13 +384,13 @@ impl Table {
                 }
             }
             Some("item") => {
-                a.absent("offset", "is only for `sheets`, `items`, `parts`, `layers` and `levels`")?;
+                a.absent("offset", "is only for `sheets`, `items`, `solids`, `layers` and `levels`")?;
                 Query::Item { id: a.text("id")?.filter(|id| !id.is_empty()).ok_or_else(|| bad("`id`: required"))? }
             }
             Some(other) => {
-                return Err(bad(format!("`what`: `{other}` is not sheets, items, item, parts, layers or levels")));
+                return Err(bad(format!("`what`: `{other}` is not sheets, items, item, solids, layers or levels")));
             }
-            None => return Err(bad("`what`: required: sheets, items, item, parts, layers or levels")),
+            None => return Err(bad("`what`: required: sheets, items, item, solids, layers or levels")),
         };
         if let Some(sheet) = a.text("sheet")? {
             doc.open(sheet)?;
@@ -381,7 +398,7 @@ impl Table {
         let inspection = doc.inspect(query)?;
         let Scope { session, revision, sheet } = inspection.scope;
         if self.session.replace(session) != Some(session) {
-            self.drawing = None;
+            (self.drawing, self.told) = (None, BTreeSet::new());
         }
         let record = plain::plain(inspection.record, &sheet);
         let mut seen = json!({"revision": revision, "sheet": sheet, "record": record});
@@ -431,9 +448,24 @@ impl Table {
             deletes: p.deletes,
             scope: p.scope.clone(),
         });
+        let record = plain::plain(self.once(p.record), &p.scope.sheet);
         Ok(
-            json!({"proposal": p.id, "ok": p.ok, "revision": p.scope.revision, "sheet": p.scope.sheet, "record": plain::plain(p.record, &p.scope.sheet)}),
+            json!({"proposal": p.id, "ok": p.ok, "revision": p.scope.revision, "sheet": p.scope.sheet, "record": record}),
         )
+    }
+
+    /// The record with each of its hints that is news among its notes.
+    fn once(&mut self, mut record: Value) -> Value {
+        let hints = record.as_object_mut().and_then(|r| r.remove("hints"));
+        for hint in hints.as_ref().and_then(Value::as_array).into_iter().flatten() {
+            if self.told.insert(hint["key"].to_string()) {
+                match record["notes"].as_array_mut() {
+                    Some(notes) => notes.push(hint["says"].clone()),
+                    None => record["notes"] = json!([hint["says"]]),
+                }
+            }
+        }
+        record
     }
 
     fn commit(&mut self, doc: &mut dyn Document, args: &Value) -> Result<Value, CallError> {

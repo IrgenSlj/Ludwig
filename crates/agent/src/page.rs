@@ -313,9 +313,11 @@ impl<P: Page> Document for PageDocument<P> {
         Ok(wait && self.words.is_empty())
     }
 
-    /// The page remembers what it committed, so an answer lost on the way is found again here.
+    /// The page remembers what it committed, so an answer lost on the way is found again here. One that was loaded again has
+    /// forgotten, and says that it is another.
     fn receipt(&mut self, id: &str) -> Result<Option<u64>, Refusal> {
-        Ok(self.ask(&json!({"ask": "receipt", "proposal": id}))?["revision"].as_u64())
+        let session = self.known.as_ref().map(|k| &k.session);
+        Ok(self.ask(&json!({"ask": "receipt", "proposal": id, "session": session}))?["revision"].as_u64())
     }
 
     fn commit(&mut self, scope: &Scope, id: &str) -> Result<u64, Refusal> {

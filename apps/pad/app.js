@@ -492,7 +492,7 @@ async function main() {
     const asked = JSON.parse(question);
     // What lies where in the window is this page's to say.
     if (asked.ask === 'views') return JSON.stringify(windows?.asked(asked) ?? { refused: { code: 'no_view', message: 'one drawing shows at a time' } });
-    const { text, bits } = pad.answer(question);
+    const { text, bits } = pad.answer(asked.ask === 'propose' ? JSON.stringify({ ...asked, in_sight: windows?.worn() }) : question);
     fx(bits);
     // What holds for the project stands beside its book, which the pad does not read.
     const { lines } = chrome.agent.rules;

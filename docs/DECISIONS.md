@@ -152,6 +152,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 
 ## Agents: [decisions/agent.md](decisions/agent.md)
 
+- The words an agent reads say what they mean (3.19, V463, 2027-01-01)
 - What took an agent two calls takes one (3.18, V463, 2027-01-01)
 - On "Never ask" nothing that one Undo brings back is asked (3.12, V489, 2027-01-01)
 - An agent that draws leaves the person's views as they are (3.14, V463, 2027-01-01)

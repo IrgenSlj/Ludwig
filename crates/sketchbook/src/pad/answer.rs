@@ -151,6 +151,7 @@ impl Pad {
             "propose" => {
                 let at = at()?;
                 self.still(&at)?;
+                self.exchange.in_sight = f.or("in_sight", Vec::new()).map_err(bad)?;
                 let (summary, waits) = self.listed(&f.req("request").map_err(bad)?, &at.sheet)?;
                 let record = InShort(self.proposal.as_ref().expect("the call just answered"));
                 let mut said: Vec<(&str, &dyn ToJson)> = vec![("record", &record), ("summary", &summary)];
@@ -203,10 +204,19 @@ impl Pad {
                 effects = self.finish_call();
                 answer(&[("settings", &rows)])
             }
-            "receipt" => answer(&[("revision", &self.receipt(&text("proposal")?))]),
+            "receipt" => answer(&[("revision", &self.receipt_in(f.opt("session").map_err(bad)?, &text("proposal")?)?)]),
             _ => return Err(PadError::Question("an unknown question".into())),
         };
         Ok((said, effects))
+    }
+
+    /// The receipt of a proposal for a program that asks after a silence and knows the session it spoke to, which may be gone.
+    fn receipt_in(&self, session: Option<String>, id: &str) -> Result<Option<u64>, PadError> {
+        let made = self.receipt(id);
+        if made.is_none() && session.is_some_and(|theirs| theirs != self.session()) {
+            return Err(PadError::Proposal(ProposalRefusal::OtherSession));
+        }
+        Ok(made)
     }
 
     /// A program's steps tried on a sheet and listed in the window: what they do in words, and whether a commit will wait.

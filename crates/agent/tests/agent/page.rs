@@ -18,6 +18,8 @@ enum Way {
     Shut,
     /// The page commits, and its answer is lost.
     Lost,
+    /// It is gone before it hears of the commit.
+    Gone,
     /// The page answers this instead.
     Says(&'static str),
 }
@@ -29,6 +31,8 @@ struct Link {
     asked: Vec<(Value, String)>,
     /// What the person does, once the program has been told this often to wait.
     person: Option<(u32, bool)>,
+    /// The views of 3D that the page has in sight.
+    in_sight: Value,
 }
 
 impl Page for Link {
@@ -36,9 +40,20 @@ impl Page for Link {
         if self.way == Way::Shut {
             return Err(Refusal { code: "no_page", message: "no page is open".into(), step: None });
         }
-        let answer = self.page.ask(question)?;
-        let question: Value = serde_json::from_str(question).unwrap();
-        let commit = question["ask"] == "commit";
+        let asked: Value = serde_json::from_str(question).unwrap();
+        let commit = asked["ask"] == "commit";
+        if self.way == Way::Gone && commit {
+            return Err(Refusal { code: "no_answer", message: "the page did not answer".into(), step: None });
+        }
+        let question = match &asked {
+            Value::Object(o) if asked["ask"] == "propose" => {
+                let mut o = o.clone();
+                o.insert("in_sight".into(), self.in_sight.clone());
+                Value::Object(o)
+            }
+            _ => asked,
+        };
+        let answer = self.page.ask(&question.to_string())?;
         self.asked.push((question, answer.clone()));
         match self.way {
             Way::Lost if commit => {
@@ -60,7 +75,8 @@ impl Page for Link {
 }
 
 fn open() -> PageDocument<Link> {
-    PageDocument::new(Link { page: Open(pad()), way: Way::Clear, asked: Vec::new(), person: None }, pad())
+    let (page, in_sight) = (Open(pad()), json!([]));
+    PageDocument::new(Link { page, way: Way::Clear, asked: Vec::new(), person: None, in_sight }, pad())
 }
 
 fn live(doc: &mut PageDocument<Link>) -> &mut Pad {
@@ -185,6 +201,84 @@ fn a_step_in_one_call_goes_on_where_it_was_left() {
     doc.page_mut().person = Some((1, true));
     assert_eq!(call(&mut doc, "draw", &figure).unwrap()["drawn"], true);
     assert_eq!(live(&mut doc).book().sheets.len(), 2);
+}
+
+/// The program goes on with another call after a silence of the page: with its answer, or why it is refused, it is told whether the
+/// step before it was drawn. Once, and not of one that the person thinks about still.
+#[test]
+fn after_a_silence_the_next_call_tells_whether_the_step_was_drawn() {
+    let mut doc = open();
+    let mut table = Table::new(&ludwig_drafting::ARGUMENTS).in_one();
+    let mut call = |doc: &mut PageDocument<Link>, name: &str, args: &Value| table.call(doc, name, args);
+    let sheets = json!({"what": "sheets"});
+    let read = call(&mut doc, "inspect", &sheets).unwrap();
+    let line = |read: &Value, to: u32| json!({"revision": read["revision"], "sheet": read["sheet"], "row": "line", "args": {"refs": [[0, 0], [to, 0]]}});
+    doc.page_mut().way = Way::Lost;
+    assert!(call(&mut doc, "draw", &line(&read, 50)).is_err());
+    doc.page_mut().way = Way::Clear;
+    let next = call(&mut doc, "inspect", &sheets).unwrap();
+    let told = next["before"].as_str().unwrap();
+    assert!(told.starts_with("The step before this call was drawn, as revision ") && told.contains("line"), "{told}");
+    assert_eq!(call(&mut doc, "inspect", &sheets).unwrap().get("before"), None, "once");
+
+    // It is why the next step is refused, which was made for the drawing as it was.
+    doc.page_mut().way = Way::Lost;
+    assert!(call(&mut doc, "draw", &line(&next, 60)).is_err());
+    doc.page_mut().way = Way::Clear;
+    let Err(CallError::Refused(stale)) = call(&mut doc, "draw", &line(&next, 70)) else { panic!("it was drawn") };
+    assert!(stale.code == "stale" && stale.message.contains("The step before this call was drawn"), "{stale:?}");
+
+    // The page went before it was asked to draw.
+    let read = call(&mut doc, "inspect", &sheets).unwrap();
+    doc.page_mut().way = Way::Gone;
+    assert!(call(&mut doc, "draw", &line(&read, 80)).is_err());
+    doc.page_mut().way = Way::Clear;
+    let next = call(&mut doc, "inspect", &sheets).unwrap();
+    assert!(next["before"].as_str().unwrap().starts_with("The step before this call was not drawn: "), "{next}");
+
+    // The person has not answered: nothing is over.
+    let figure =
+        json!({"revision": read["revision"], "sheet": read["sheet"], "row": "new_figure", "args": {"name": "Frame"}});
+    assert!(call(&mut doc, "draw", &figure).is_err());
+    assert_eq!(call(&mut doc, "inspect", &sheets).unwrap().get("before"), None);
+
+    // A page loaded again has no receipts: it cannot say, and does not say no.
+    doc.page_mut().way = Way::Lost;
+    let read = call(&mut doc, "inspect", &sheets).unwrap();
+    assert!(call(&mut doc, "draw", &line(&read, 90)).is_err());
+    doc.page_mut().way = Way::Clear;
+    let catalogue = live(&mut doc).catalogue().clone();
+    doc.page_mut().page.0 = Pad::new(Config { project: "test".into(), seed: 7, epoch_ms: 1.1e12, catalogue });
+    let next = call(&mut doc, "inspect", &sheets).unwrap();
+    assert!(next["before"].as_str().unwrap().contains("may have been drawn"), "{next}");
+}
+
+/// A solid is given a colour while the person looks at it in White: the program is told that they do not see it, once for each view.
+#[test]
+fn a_colour_that_the_view_in_sight_does_not_show_is_told_once() {
+    let mut doc = open();
+    // The person has the figure open, so what is drawn on it needs no yes of theirs.
+    live(&mut doc).command(Command::NewFigure { name: "Hut".into() }).unwrap();
+    let mut table = Table::new(&ludwig_drafting::ARGUMENTS).in_one();
+    let mut call = |doc: &mut PageDocument<Link>, name: &str, args: &Value| table.call(doc, name, args).unwrap();
+    let mut now = call(&mut doc, "inspect", &json!({"what": "sheets"}));
+    let mut draw = |doc: &mut PageDocument<Link>, row: &str, args: Value, then: Value| {
+        let step = json!({"revision": now["revision"], "sheet": now["sheet"], "row": row, "args": args, "then": then});
+        now = call(doc, "draw", &step);
+        now.clone()
+    };
+    let solid = json!([{"row": "extrude", "args": {"outline": "step:0", "depth": 50, "name": "Box"}}]);
+    let made = draw(&mut doc, "rectangle", json!({"corners": [[0, 0], [40, 40]]}), solid);
+    let part = &made["parts"][0]["id"];
+    let paint = |colour: &str| json!({"parts": [part], "colour": colour});
+    doc.page_mut().in_sight = json!([{"name": "3D"}, {"name": "Perspective", "dress": {"style": "white"}}]);
+    let mut notes =
+        |colour: &str, doc: &mut PageDocument<Link>| draw(doc, "describe", paint(colour), json!([]))["notes"].clone();
+    let why = "Perspective does not show this colour, as its look is white: paper shows it";
+    assert_eq!(notes("#aa3311", &mut doc), json!(["Box is #aa3311", why]));
+    assert_eq!(notes("#1133aa", &mut doc), json!(["Box is #1133aa"]), "once");
+    doc.page_mut().in_sight = json!([{"name": "3D"}]);
+    assert_eq!(notes("#11aa33", &mut doc), json!(["Box is #11aa33"]), "paper shows it");
 }
 
 /// Another book opened in the window is no change of the one that was read: it is another drawing, whose sheets may have

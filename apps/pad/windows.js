@@ -393,6 +393,11 @@ export class Windows {
     return { shape: this.now.shape, show: this.now.parts.map((p) => p.sheet ?? this.name(p)), note };
   }
 
+  /** The views of 3D in sight, each by its name and what it is dressed in: for a program's step, which may change what none of them shows. */
+  worn() {
+    return this.parts.filter(inSpace).map((p) => ({ name: this.name(p), dress: p.dress }));
+  }
+
   /** What a program is told that names no solid. */
   nobody(to) {
     return { code: 'no_part', message: `no solid in sight has the id or the name \`${to}\`, and no layer of that name holds one` };

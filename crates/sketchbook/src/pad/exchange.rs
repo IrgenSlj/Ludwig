@@ -3,6 +3,7 @@
 //! lost on the way is given again, and none is given twice.
 
 use super::Pad;
+use super::hints::Worn;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value, names};
 
 /// How many lines the window is told of. One that the program has not heard yet is kept beyond that.
@@ -107,6 +108,8 @@ pub(super) struct Exchange {
     words: Vec<Word>,
     last: u64,
     program: Option<Reader>,
+    /// The views of 3D that the person had before them at the program's last step.
+    pub(super) in_sight: Vec<Worn>,
 }
 
 impl Exchange {

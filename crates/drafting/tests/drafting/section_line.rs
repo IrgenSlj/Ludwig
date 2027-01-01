@@ -418,7 +418,7 @@ fn no_drafting_tool_latches_the_pen() {
 #[test]
 fn a_view_that_every_project_has_is_made_once_and_stays_whole() {
     let mut r = rig();
-    r.pad.follow_with(follower(|book: &Book, _: Option<&[[f64; 3]]>| {
+    r.pad.follow_with(follower(|book: &Book, _: Option<&section::Asked>| {
         Some(section::Built { cuts: cut(book), ..Default::default() })
     }));
     r.cmd(r#"{"do":"rename_sheet","sheet":"frame","name":"Section, left"}"#);

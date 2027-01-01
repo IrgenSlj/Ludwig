@@ -590,13 +590,13 @@ impl Bridge {
     }
 
     /// Has the sections cut by `ask`: the least of the book in, what the engine says of it out ([`ludwig_book::section::Built`]), both as JSON;
-    /// `None` while nobody can answer. Points to look at follow the book on a line of their own.
+    /// `None` while nobody can answer. What else is asked ([`ludwig_book::section::Asked`]) follows the book on lines of its own.
     pub fn cut_by(mut self, ask: fn(&[u8]) -> Option<Vec<u8>>) -> Self {
-        self.pad.follow_with(edit::follower(move |book, points| {
+        self.pad.follow_with(edit::follower(move |book, asked| {
             let mut text = book.of_parts().to_json();
-            if let Some(points) = points {
+            if let Some(asked) = asked {
                 text.push('\n');
-                text.push_str(&json::to_string(points));
+                text.push_str(&asked.lines());
             }
             let answer = ask(text.as_bytes())?;
             json::from_str::<Built>(std::str::from_utf8(&answer).ok()?).ok()

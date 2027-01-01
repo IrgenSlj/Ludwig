@@ -11,6 +11,7 @@ use crate::model::{Book, Part, PartPlace};
 use crate::pen::Colour;
 use crate::shine::{Kind, Shine};
 use ludwig_material::look::Look;
+use std::collections::HashMap;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Style {
@@ -157,6 +158,18 @@ impl Dress {
             if faded { Tone { cover: t.cover * FADED, hides: false, ..t } } else { t }
         };
         part.def.places.iter().enumerate().map(paint).collect()
+    }
+
+    /// Whether a solid that stands in both books has another colour in `now` that is seen on paper and not in this.
+    pub fn hides(&self, was: &Book, now: &Book) -> bool {
+        let paper = Self::default();
+        let (before, after) = (self.key(was), self.key(now));
+        let other =
+            |dress: &Self, then: &Part, part: &Part| dress.tones(was, then, &before) != dress.tones(now, part, &after);
+        let stood: HashMap<&str, &Part> = was.parts.iter().map(|p| (&*p.meta.id, p)).collect();
+        let live = now.parts.iter().filter(|p| !p.meta.deleted);
+        live.filter_map(|p| Some((*stood.get(&*p.meta.id)?, p)))
+            .any(|(then, part)| !other(self, then, part) && other(&paper, then, part))
     }
 
     /// What the parts say of the fact the colours go by, each with its colour, in the order it is first said: so a part

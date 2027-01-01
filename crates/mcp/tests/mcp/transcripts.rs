@@ -130,6 +130,11 @@ fn what_took_two_calls_takes_one() {
 }
 
 #[test]
+fn what_an_agent_reads_says_what_it_means() {
+    replay_with("plain-words.txt", || Server::new(&ludwig_drafting::ARGUMENTS, Approval::Checked).in_one());
+}
+
+#[test]
 fn a_step_in_one_call_waits_for_the_persons_yes() {
     replay_with("draw-ask.txt", || Server::new(&ludwig_drafting::ARGUMENTS, Approval::Ask).in_one());
 }

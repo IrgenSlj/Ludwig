@@ -90,9 +90,14 @@ pub(crate) const NUMBER: Field = (
     "number",
     r#"{"type":["string","null"],"for":{"title_block":"The drawing's number, such as A-101.","describe":"The number of the part, or of one place of it, such as D-04. null takes it away."}}"#,
 );
+/// For solids it is not `remove`: that was read as taking the other solid away (V463).
+pub(crate) const APART: Field = (
+    "apart",
+    r#"{"type":"boolean","for":{"leds":"Lamps one by one on a wire, not a strip.","union subtract intersect":"Undoes it: each solid is whole again."}}"#,
+);
 pub(crate) const REMOVE: Field = (
     "remove",
-    r#"{"type":"boolean","for":{"title_block":"Take it off this sheet.","sheet":"Delete it.","layer":"Remove it; its items stay as they look.","print_look":"Remove it, once no sheet prints in it.","view":"Remove the kept view.","material":"Remove it, once nothing is of it.","named_value block_type":"Remove it, once no copy uses it.","union subtract intersect":"Have the part made with those others no more.","part_list":"Take the list of that role off the sheet.","level grid line_type":"Remove it."}}"#,
+    r#"{"type":"boolean","for":{"title_block":"Take it off this sheet.","sheet":"Delete it.","layer":"Remove it; its items stay as they look.","print_look":"Remove it, once no sheet prints in it.","view":"Remove the kept view.","material":"Remove it, once nothing is of it.","named_value block_type":"Remove it, once no copy uses it.","part_list":"Take the list of that role off the sheet.","level grid line_type":"Remove it."}}"#,
 );
 pub(crate) const NAME: Field = (
     "name",

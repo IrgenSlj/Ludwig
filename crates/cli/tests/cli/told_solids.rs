@@ -48,6 +48,24 @@ fn a_solid_cut_in_two_says_so_and_what_cut_it_is_not_told() {
     assert_eq!(cut["solids"].as_array().unwrap().len(), 1, "{cut}");
 }
 
+/// A solid is taken away: what it held up is named, and stays as it is (V463).
+#[test]
+fn what_stood_against_a_solid_that_goes_is_named() {
+    let shop = Shop::new("bared");
+    let (part, _, _) = block(&shop);
+    let on = |name: &str, [x, y, u, v]: [i32; 4], foot: i32| {
+        let outline = shop.drawn("rectangle", json!({"corners": [[x, y], [u, v]]}));
+        shop.solid("extrude", json!({"outline": outline, "depth": 20, "origins": [[0, 0, foot]], "name": name}))
+    };
+    let lid = on("Lid", [0, 0, 100, 80], 60);
+    on("Shelf", [0, 90, 100, 200], 0);
+    // Nobody is there to say yes, so both still stand: the question names what would be left.
+    for (goes, left) in [(&part, format!("Lid ({lid})")), (&lid, format!("Box ({part})"))] {
+        let asked = shop.checked("delete_solid", json!({"parts": [goes]}), json!([])).unwrap_err();
+        assert!(asked.contains(&format!("removes a solid; what stood against it stays: {left}; ")), "{asked}");
+    }
+}
+
 #[test]
 fn a_solid_in_several_places_has_the_box_round_all_and_the_volume_of_one() {
     let shop = Shop::new("places");

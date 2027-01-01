@@ -6,11 +6,11 @@ use crate::bounds::{Bounds, path_bounds};
 use crate::facts;
 use crate::hatch::{self, PX_PER_MM};
 use crate::layer::{LayerDef, LayerId, Layered, Own};
-use crate::model::{Anchor, Body, Book, Hatch, Item, Path, Pen, Place, Sheet, SheetHead, SheetId};
+use crate::model::{Anchor, Body, Book, Hatch, Item, PartId, Path, Pen, Place, PlaceId, Sheet, SheetHead, SheetId};
 use crate::pen::{Dash, Medium, Size};
 use crate::placed::PAPER;
 use crate::scale::STOPS;
-use crate::section::{self, Built, Cut, Loop};
+use crate::section::{self, Asked, Built, Cut, Loop};
 use ludwig_material::catalogue::Material;
 use ludwig_math::tol::RESOLUTION;
 use ludwig_plane::path;
@@ -75,8 +75,8 @@ pub struct Follower {
     uncut: Vec<(SheetId, String)>,
 }
 
-/// What the engine says of a book and of points in it, or, where no points are given, of its views; nothing while it cannot answer.
-type Ask = Box<dyn FnMut(&Book, Option<&[[f64; 3]]>) -> Option<Built>>;
+/// What the engine says of a book and of what else is asked about it, or, where nothing is, of its views; nothing while it cannot answer.
+type Ask = Box<dyn FnMut(&Book, Option<&Asked>) -> Option<Built>>;
 
 /// What a [`Follower`] did.
 #[derive(Default)]
@@ -87,15 +87,21 @@ pub struct Followed {
 }
 
 /// The follower whose engine is `ask`.
-pub fn follower<B: Into<Built>>(mut ask: impl FnMut(&Book, Option<&[[f64; 3]]>) -> Option<B> + 'static) -> Follower {
-    Follower { ask: Box::new(move |book, points| ask(book, points).map(Into::into)), uncut: Vec::new() }
+pub fn follower<B: Into<Built>>(mut ask: impl FnMut(&Book, Option<&Asked>) -> Option<B> + 'static) -> Follower {
+    Follower { ask: Box::new(move |book, asked| ask(book, asked).map(Into::into)), uncut: Vec::new() }
 }
 
 impl Follower {
     /// What the engine says of `book`, which it is not brought up with, and of `points` in it, but not its views; `None` while it
     /// cannot answer.
     pub fn built(&mut self, book: &Book, points: &[[f64; 3]]) -> Option<Built> {
-        (self.ask)(book, Some(points))
+        (self.ask)(book, Some(&Asked { points: points.to_vec(), ..Asked::default() }))
+    }
+
+    /// The parts of `book` that stand against any of these solids, a few of them; none while the engine cannot answer.
+    pub fn against(&mut self, book: &Book, these: Vec<(PartId, PlaceId)>) -> Vec<PartId> {
+        let built = (self.ask)(book, Some(&Asked { against: these, ..Asked::default() }));
+        built.map_or_else(Vec::new, |b| b.against)
     }
 
     /// Brings the sections up to the parts; the engine is asked only when the book has one.

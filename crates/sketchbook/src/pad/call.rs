@@ -15,7 +15,7 @@ use super::agent::Stand;
 use super::checks::{Check, Outcome, Verdict};
 use super::steps::Steps;
 use super::weight::{deletes, drafts_on};
-use super::{Effects, Look, Pad, PadError};
+use super::{Effects, Hint, Look, Pad, PadError};
 use crate::taps::Pointer;
 use crate::tool::Cx;
 use crate::tool::catalogue::{Entry, Measure, Run};
@@ -123,6 +123,8 @@ pub struct Proposal {
     pub layer: Option<String>,
     /// What the row says beside its edits: what of a file it could not read.
     pub notes: Vec<String>,
+    /// What a program is told of it once, whatever the step.
+    pub hints: Vec<Hint>,
     /// It takes something out of the project, judged row by row.
     deletes: bool,
     /// It changes a sheet other than the one it is made on, makes a figure of its own, or is wide ([`Wide::matters`]).
@@ -171,6 +173,7 @@ impl Proposal {
             solids: Vec::new(),
             layer: None,
             notes: Vec::new(),
+            hints: Vec::new(),
             deletes: false,
             matters: false,
             opens: None,
@@ -399,11 +402,9 @@ impl Pad {
         let checks = &steps.first.checks[..];
         let no_solid = |why| PadError::Call(format!("no solid comes of it. {why}"));
         let points: Vec<[f64; 3]> = checks.iter().filter_map(Check::point).collect();
+        notes.extend(self.bared(&copy));
         let tried = self.unbuilt(&copy, checks.iter().any(Check::of_solids), &points).map_err(no_solid)?;
         notes.extend(tried.note);
-        if let Some(names) = solids::flat(&self.book, &copy, &self.sheet) {
-            notes.push(format!("flat, where most outlines here make solids ({names}): extrude makes it one"));
-        }
         // As they are at the end: a later row may have changed what an earlier one made.
         let now = |e: &Edit| match e {
             Edit::Add { sheet, id, .. } => Some(copy.sheet(sheet)?.item(id).and_then(|i| long(&i.body, i.place))),
@@ -464,6 +465,7 @@ impl Pad {
             solids,
             layer,
             notes,
+            hints: self.hints(&copy),
             deletes,
             matters,
             opens,

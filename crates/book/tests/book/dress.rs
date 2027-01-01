@@ -45,6 +45,24 @@ fn elements_are_coloured_by_any_fact_of_them_and_a_place_by_its_own() {
     );
 }
 
+/// White shows no colour that a part is given, and paper does; where the part moves, both show it.
+#[test]
+fn a_look_that_shows_nothing_of_a_new_colour_hides_it() {
+    let was = columns();
+    let white = Dress { style: Style::White, ..Dress::default() };
+    let with = |edit: Edit| {
+        let mut now = was.clone();
+        commit(&mut now, &mut History::default(), vec![edit], st(50)).unwrap();
+        now
+    };
+    let mut def = was.part(&pid("door")).unwrap().def.clone();
+    def.about.colour = Some(Colour(0x00cc_2200));
+    let red = with(Edit::SetPart { id: pid("door"), def });
+    assert!(white.hides(&was, &red));
+    assert!(!Dress::default().hides(&was, &red) && !white.hides(&was, &was));
+    assert!(!white.hides(&was, &with(Edit::DeletePart { id: pid("door") })), "every look shows that it goes");
+}
+
 #[test]
 fn what_is_of_glass_is_seen_through_in_every_style() {
     let mut book = columns();

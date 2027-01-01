@@ -39,14 +39,7 @@ pub(crate) const LEDS_COMMAND: Command = Command::new(
     "Lamps along a line, as a strip or one by one.",
     Entry::tool(&ludwig::LEDS, leds_tool, Call::new(leds_call, r#"{"item":"wall","glow":"warm_white"}"#))
         .controls(&[Control::Glow]),
-    &[
-        fields::REFS,
-        fields::CLOSED,
-        fields::ITEM,
-        GLOW,
-        ("apart", r#"{"type":"boolean","description":"Lamps one by one on a wire, not a strip."}"#),
-        fields::OFF,
-    ],
+    &[fields::REFS, fields::CLOSED, fields::ITEM, GLOW, fields::APART, fields::OFF],
 );
 
 const NO_LINE: &str = "draw the tube, or tap a line or a label to light it";

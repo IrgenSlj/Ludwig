@@ -26,19 +26,19 @@ const WITH: Field = (
 pub(crate) const UNION_COMMAND: Command = Command::new(
     "Makes one solid of several.",
     Entry::tool(&ludwig::UNION, union, Call::new(union_call, r#"{"part":"part","with":["other"]}"#)),
-    &[fields::PART, WITH, fields::REMOVE],
+    &[fields::PART, WITH, fields::APART],
 );
 
 pub(crate) const SUBTRACT_COMMAND: Command = Command::new(
     "Takes solids out of a solid: a door, a window, a hole.",
     Entry::tool(&ludwig::SUBTRACT, subtract, Call::new(subtract_call, r#"{"part":"part","with":["other"]}"#)),
-    &[fields::PART, WITH, fields::REMOVE],
+    &[fields::PART, WITH, fields::APART],
 );
 
 pub(crate) const INTERSECT_COMMAND: Command = Command::new(
     "Keeps what solids share.",
     Entry::tool(&ludwig::INTERSECT, intersect, Call::new(intersect_call, r#"{"part":"part","with":["other"]}"#)),
-    &[fields::PART, WITH, fields::REMOVE],
+    &[fields::PART, WITH, fields::APART],
 );
 
 pub(crate) const NO_PART: &str = "pick the outline of a part: Extrude makes one";
@@ -78,7 +78,7 @@ fn said(by: Option<By>, of: &str, other: &str) -> String {
     }
 }
 
-/// `{"part": id, "with": [id, ...]}`; with `"remove": true` the part is made with those no more, whichever way it was.
+/// `{"part": id, "with": [id, ...]}`; with `"apart": true` the part is made with those no more, whichever way it was.
 fn call(args: &Value, cx: &mut Cx, by: By) -> Result<Vec<Edit>, String> {
     if !cx.layered {
         return Err("a sketch has no 3D".into());
@@ -86,21 +86,21 @@ fn call(args: &Value, cx: &mut Cx, by: By) -> Result<Vec<Edit>, String> {
     let fields = Fields::of(args).map_err(|e| e.to_string())?;
     let of: String = fields.req("part").map_err(|e| e.to_string())?;
     let others: Vec<String> = fields.req("with").map_err(|e| e.to_string())?;
-    let remove = fields.or("remove", false).map_err(|e| e.to_string())?;
+    let apart = fields.or("apart", false).map_err(|e| e.to_string())?;
     let of = part(cx, &of)?;
     if others.is_empty() {
         return Err("`with` names at least one other part".into());
     }
-    let by = (!remove).then_some(by);
+    let by = (!apart).then_some(by);
     let mut ids = Vec::new();
     for other in &others {
         // A part that is gone can still be taken off the list.
         let name = match part(cx, other) {
             Ok(found) => found.def.name.clone(),
-            Err(_) if remove => other.clone(),
+            Err(_) if apart => other.clone(),
             Err(why) => return Err(why),
         };
-        if remove && !of.def.with.iter().any(|w| w.part.0 == *other) {
+        if apart && !of.def.with.iter().any(|w| w.part.0 == *other) {
             return Err(format!("{} is not made with {name}", of.def.name));
         }
         cx.notes.push(said(by, &of.def.name, &name));

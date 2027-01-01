@@ -67,7 +67,7 @@ fn a_refusal_says_the_way_on() {
 
     // One item looked for by the id of something else.
     let mut look = |id: &str| desk.call("inspect", json!({"what": "item", "id": id, "sheet": figure}));
-    said(look(&solid), &["is a solid", "`parts`"]);
+    said(look(&solid), &["is a solid", "`solids`"]);
     said(look(&on_paper), &["lies on `sheet-1`"]);
     said(look("sheet-1"), &["is a sheet", "`items`"]);
     said(look("7-99"), &["no item `7-99`", "`items`"]);
@@ -75,7 +75,7 @@ fn a_refusal_says_the_way_on() {
     // What only solids are asked is no fault beside one item, and elsewhere the way is told.
     let asks = json!({"role": null});
     desk.call("inspect", json!({"what": "item", "id": outline, "asks": asks})).unwrap();
-    said(desk.call("inspect", json!({"what": "items", "asks": asks})), &["`asks` finds solids", "`parts`"]);
+    said(desk.call("inspect", json!({"what": "items", "asks": asks})), &["`asks` finds solids", "`solids`"]);
 }
 
 /// Met on 30 December, by an agent at the port that had read no guide.
@@ -89,7 +89,7 @@ fn a_refusal_names_the_choices_and_the_tool_to_use() {
         let why = answer.unwrap_err();
         words.iter().for_each(|w| assert!(why.contains(w), "{w}: {why}"));
     };
-    said(desk.call("inspect", json!({})), &["`what`: required", "sheets, items, item, parts, layers or levels"]);
+    said(desk.call("inspect", json!({})), &["`what`: required", "sheets, items, item, solids, layers or levels"]);
     let line = json!({"refs": [[0, 0], [5, 0]]});
     said(desk.call("draw", json!({"sheet": "sheet-1", "row": "line", "args": line})), &["`revision`", "inspect"]);
     said(desk.call("draw", json!({"revision": 0, "row": "line", "args": line})), &["`sheet`", "inspect"]);

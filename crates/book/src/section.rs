@@ -11,7 +11,7 @@
 use crate::card::joined;
 use crate::frame::Frame;
 use crate::json::Short;
-use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
+use crate::json::{self, Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::model::{self, Anchor, Body, Book, Item, PartId, PlaceId, Sheet, SheetId};
 use crate::placed::{self, Seen};
 use crate::refs::Curves;
@@ -356,6 +356,42 @@ impl FromJson for Cut {
     }
 }
 
+/// What is asked of a book beside its solids, in place of its views.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Asked {
+    /// What lies at each of these.
+    pub points: Vec<[f64; 3]>,
+    /// Which other parts touch any of these solids.
+    pub against: Vec<(PartId, PlaceId)>,
+}
+
+impl Asked {
+    /// As it goes to another module, after the line that is the book: the points, then the solids, where there are any, as
+    /// `{"parts": ["id", "id"], "places": [0, 2]}`.
+    pub fn lines(&self) -> String {
+        let mut text = json::to_string(&self.points);
+        if !self.against.is_empty() {
+            let (parts, places): (Vec<&str>, Vec<PlaceId>) = self.against.iter().map(|(p, n)| (&*p.0, *n)).unzip();
+            let mut out = Out::default();
+            out.obj().field("parts", &parts).field("places", &places);
+            text = format!("{text}\n{}", out.into_string());
+        }
+        text
+    }
+
+    pub fn of_lines(text: &str) -> Result<Self, Error> {
+        let (points, solids) = text.split_once('\n').map_or((text, None), |(points, solids)| (points, Some(solids)));
+        let mut asked = Self { points: json::from_str(points)?, against: Vec::new() };
+        if let Some(solids) = solids {
+            let solids = json::parse(solids)?;
+            let f = Fields::of(&solids)?;
+            let parts = f.req::<Vec<String>>("parts")?.into_iter().map(PartId);
+            asked.against = parts.zip(f.req::<Vec<PlaceId>>("places")?).collect();
+        }
+        Ok(asked)
+    }
+}
+
 /// What an engine says of a book: its views, cut, and each part it has no solid for.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Built {
@@ -366,6 +402,13 @@ pub struct Built {
     pub apart: Vec<Apart>,
     /// For each point it was asked for, in that order.
     pub held: Vec<Held>,
+    /// What stands against the solids it was asked about, in the book's order, and no more than [`Built::AGAINST`].
+    pub against: Vec<PartId>,
+}
+
+impl Built {
+    /// More are not worth a program's reading.
+    pub const AGAINST: usize = 8;
 }
 
 /// A part and the tool that missed it. Names can change or be shared.
@@ -431,6 +474,8 @@ impl ToJson for Built {
         o.field_if(!self.solids.is_empty(), "solids", &self.solids);
         o.field_if(!self.apart.is_empty(), "apart", &self.apart);
         o.field_if(!self.held.is_empty(), "held", &self.held);
+        let against: Vec<&str> = self.against.iter().map(|id| &*id.0).collect();
+        o.field_if(!against.is_empty(), "against", &against);
     }
 }
 
@@ -438,7 +483,8 @@ impl FromJson for Built {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
         let (left, solids, held) = (f.or("left", Vec::new())?, f.or("solids", Vec::new())?, f.or("held", Vec::new())?);
-        Ok(Self { cuts: f.req("cuts")?, left, solids, held, apart: f.or("apart", Vec::new())? })
+        let against = f.or::<Vec<String>>("against", Vec::new())?.into_iter().map(PartId).collect();
+        Ok(Self { cuts: f.req("cuts")?, left, solids, held, against, apart: f.or("apart", Vec::new())? })
     }
 }
 

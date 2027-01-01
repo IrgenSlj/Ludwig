@@ -145,23 +145,25 @@ fn an_outline_left_flat_among_solids_is_told() {
     let mut r = rig();
     let flat = "flat, where most outlines here make solids (Leaf, Hole, Post): extrude makes it one";
     let ask = r#"{"id":"rectangle","args":{"corners":[[4000,0],[5000,200]]}"#;
-    let steps = |r: &mut Rig, then: &str| {
-        r.pad
-            .propose_steps(&json::from_str::<Steps>(&format!("{ask}{then}}}")).unwrap())
-            .unwrap()
-            .summary("rectangle", "Frame")
+    // For the program alone, which reads it once (V463): it is no part of the line for the person.
+    let told = |r: &mut Rig, asked: &str| {
+        let made = r.pad.propose_steps(&json::from_str::<Steps>(asked).unwrap()).unwrap();
+        assert!(!made.summary("rectangle", "Frame").contains("flat"));
+        made.hints.iter().map(|h| h.says.clone()).collect::<Vec<_>>()
     };
-    let said = steps(&mut r, "");
-    assert!(said.contains(flat), "{said}");
+    let steps = |r: &mut Rig, then: &str| told(r, &format!("{ask}{then}}}"));
+    assert_eq!(steps(&mut r, ""), [flat]);
     let said = steps(&mut r, r#","then":[{"id":"extrude","args":{"outline":"step:0","depth":300,"name":"Beam"}}]"#);
-    assert!(!said.contains("flat"), "it is made a solid in the same step: {said}");
-    let said = call(&mut r, "line", r#"{"refs":[[4000,0],[5000,0]]}"#);
-    assert!(!said.contains("flat"), "a line is no outline: {said}");
+    assert_eq!(said, [""; 0], "it is made a solid in the same step");
+    let line = r#"{"id":"line","args":{"refs":[[4000,0],[5000,0]]}}"#;
+    assert_eq!(told(&mut r, line), [""; 0], "a line is no outline");
     // Where as many lie flat, that is how this figure is drawn.
     for n in 1..4 {
-        assert!(call(&mut r, "rectangle", &format!(r#"{{"corners":[[4000,{n}000],[5000,{n}200]]}}"#)).contains(flat));
+        let args = format!(r#"{{"corners":[[4000,{n}000],[5000,{n}200]]}}"#);
+        assert_eq!(told(&mut r, &format!(r#"{{"id":"rectangle","args":{args}}}"#)), [flat]);
+        call(&mut r, "rectangle", &args);
     }
-    assert!(!call(&mut r, "circle", r#"{"center":[7000,0],"radius":50}"#).contains("flat"));
+    assert_eq!(told(&mut r, r#"{"id":"circle","args":{"center":[7000,0],"radius":50}}"#), [""; 0]);
 }
 
 /// The outlines of the solids, in their order.

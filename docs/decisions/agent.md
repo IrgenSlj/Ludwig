@@ -2,6 +2,19 @@
 
 How an agent reaches Ludwig, what it may do and where it runs. The index is [DECISIONS.md](../DECISIONS.md).
 
+## The words an agent reads say what they mean (3.19, V463, 2027-01-01)
+
+- **Decision:** a list of solids is asked for as `solids`, and a cut is undone with `apart`. What holds for many steps is a hint with a key, and the
+  agent's table passes each on once in a session. After a silence of the page the next call says whether the step before it was drawn. A
+  solid that goes names what stood against it. A colour that a view in sight does not show is told with that view's name.
+- **Why:** in a night of drawing a house the same note came with each of some forty outlines, `remove` was read as a deletion, and after a silence
+  the agent had to read the whole drawing to know where it stood.
+- **Where a rule is:** the session writes hints (`pad/hints.rs`), and only the table knows what was told. The look is judged in `Dress::hides`: paper shows
+  the change and this look does not. What stands against a solid the engine says, of the book before the step.
+- **A page that was loaded again has no receipts.** It answers `wrong_session` rather than that nothing was drawn.
+- **`parts` is still understood** by `inspect`, for a solid is a `part` in every command. The tool's text names `solids` alone.
+- **Rejected:** sending the last answer again by itself after a silence: it may be long, and the agent asked for something else.
+
 ## What took an agent two calls takes one (3.18, V463, 2027-01-01)
 
 - **Decision:** a step that makes one drawing and changes no other leaves that one in hand, and its answer names it, as after a person's own. A solid takes

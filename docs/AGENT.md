@@ -15,7 +15,7 @@ The same tests run on both.
 | Call | What it does |
 |---|---|
 | `rows` | The commands: all in one line each, or some whole (by `ids`, or by everyday words in `find`), with their schema, an example and the tool that runs them. The whole list has a `version`, worked out from the table; `since` with one names the commands that came after it and says whether the others changed |
-| `inspect` | Sheets, items, one item, parts, layers. A page ends at 200 rows or 24 KiB; a record over 32 KiB is refused, a proposal over 16. `solids` tells the solids in short, each by `id` and `name` as in every answer; `again` says nothing changed since the same look; `since` names what the hand did since the agent last read, never the agent's own work |
+| `inspect` | Sheets, items, one item, solids, layers, levels. A page ends at 200 rows or 24 KiB; a record over 32 KiB is refused, a proposal over 16. `solids` tells the solids in short, each by `id` and `name` as in every answer; `again` says nothing changed since the same look; `since` names what the hand did since the agent last read, never the agent's own work |
 | `measure` | A reading, `area` or `measure`, kept nowhere: each value with its name, units and method |
 | `propose` | A call run dry on what was inspected, with a verdict for each check, and in `reach` the edges it moves and the solids and sheets that follow |
 | `commit` | That proposal, on its revision |
@@ -31,6 +31,8 @@ The same tests run on both.
 - **Lost contact.** When the engine checks a change, including undo, a new miss between a solid and one of its
   cuts or joins appears in the proposal and the `draw` answer. The note names both parts by id and, for short names,
   by name. A long list gives the remaining count. The warning returns only after they touch and separate again.
+- **Told once.** What holds for more steps than one, as that outlines stay flat where most others make solids, comes among the `notes` of the first such
+  step alone. A colour that no one sees because of a view's look is told so too, by the view's name. A solid that goes says what stood against it, which stays.
 - **Beside a person** `inspect` tells their "this": what is `selected`, the `solid` picked in 3D, the command their hand `holds` (`person.rs`), and
   `person_on`, the sheet open there. What they write to the agent in the AI window comes as `person_says` with the answer to its next call, whichever that is, once and
   in order ([why](decisions/agent.md#what-the-person-types-in-the-window-reaches-the-connected-agent-39-v457-v474-2027-01-01)). `holds_for_this_project` gives up to 20 lines that the person wrote for every agent.
@@ -40,7 +42,8 @@ The same tests run on both.
   or a layer, `within` a box; what nothing in sight is called is refused (`no_part`).
 - **A refusal is a result that a model reads**, never a protocol error, and it names the way on. Its code is stable: `wrong_session` (the drawing was opened
   anew), `stale`, `sheet_changed`, `superseded`, `nothing_proposed`, `check_failed`, `out_of_scope`, `record_too_large`, or the command's own. From a page also
-  `no_page` (nothing was done), `no_answer` (it may have been: commit again and the page gives its receipt), `bad_answer`.
+  `no_page` (nothing was done), `no_answer` (it may have been: send the same call again, and it is not drawn twice), `bad_answer`. After such a silence the
+  next call, whichever it is, says in `before` whether the step was drawn ([why](decisions/agent.md#the-words-an-agent-reads-say-what-they-mean-319-v463-2027-01-01)).
 
 **The schemas** (`tools/schema.rs`): every object is closed, no root is a combinator, and every keyword is in one subset, which `check::audit` keeps. A command's
 module says what its row does and takes (`Arguments`), and every host reads that; none describes a tool again. `measure` and `draw` serve `args` as

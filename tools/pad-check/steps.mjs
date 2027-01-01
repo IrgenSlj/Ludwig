@@ -59,6 +59,15 @@ try {
   const open = (await on(tab, lines)).at(-2);
   check(/\n.*Makes 1 item/s.test(open.text), `a press opens it: ${JSON.stringify(open)}`);
   if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}-steps.png`, Buffer.from(await tab.shot(), 'base64'));
+  // A colour that the view in sight does not show, as its look is white, is told by the view's name.
+  const white = { kept: 'In white', stand: { middle: [3000, 0, 1200], turn: 240, tilt: 10, height: 9000, perspective: true }, dress: { style: 'white' } };
+  await on(tab, step, 'view', white, plan);
+  await on(tab, (sheet) => window.pad.windows.asked({ show: [sheet, 'In white'] }), plan);
+  await until(tab, () => window.pad.windows.worn(), (v) => v.length === 1 && v[0].name === 'In white' && v[0].dress?.style === 'white', 'the white view is in sight');
+  const { made } = (await on(tab, step, 'rectangle', { corners: [[0, 3000], [300, 3300]] }, plan)).record;
+  const post = (await on(tab, step, 'extrude', { outline: made[0].id, depth: 2500, name: 'Red post' }, plan)).record.parts[0].id;
+  const painted = await on(tab, step, 'describe', { parts: [post], colour: '#cc2200' }, plan);
+  check(painted.record?.hints?.some((h) => h.says.startsWith('In white does not show this colour')), `it is told: ${JSON.stringify(painted).slice(0, 400)}`);
   // One press goes along, and the next drawing it works on comes into sight.
   const away = () => ({ at: document.querySelector('#agent-at').hidden ? null : document.querySelector('#agent-at').textContent, sheet: window.pad.pad.chrome().sheet });
   const upper = Object.fromEntries(await on(tab, sheets))['Upper floor alone'];

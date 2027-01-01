@@ -13,7 +13,7 @@ use ludwig_book::json::{self, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::layer::LayerId;
 use ludwig_book::model::{Book, End, How, Part, PartId, PlaceId, SheetId, With};
 use ludwig_book::pen::Colour;
-use ludwig_book::section;
+use ludwig_book::section::{self, Asked};
 use ludwig_book::shine::Shine;
 use ludwig_book::{Point2, Point3};
 use ludwig_engine::Refusal;
@@ -338,18 +338,18 @@ impl Host {
     /// answer at once.
     pub fn cut(&mut self, text: &[u8]) -> Result<&str, String> {
         if self.cut.0 != text {
-            // A book is one line; the points that are asked for are the next.
-            let (book, points) = match text.iter().position(|b| *b == b'\n') {
+            // A book is one line; what else is asked follows.
+            let (book, asked) = match text.iter().position(|b| *b == b'\n') {
                 Some(at) => (&text[..at], Some(&text[at + 1..])),
                 None => (text, None),
             };
-            let points = points.map(|p| {
-                let p = std::str::from_utf8(p).map_err(|e| e.to_string())?;
-                json::from_str::<Vec<[f64; 3]>>(p).map_err(|e| e.to_string())
+            let asked = asked.map(|lines| {
+                let lines = std::str::from_utf8(lines).map_err(|e| e.to_string())?;
+                Asked::of_lines(lines).map_err(|e| e.to_string())
             });
-            let points = points.transpose()?;
+            let asked = asked.transpose()?;
             self.read(book)?;
-            self.cut = (text.to_vec(), json::to_string(&self.solids.built(&self.book, points.as_deref())));
+            self.cut = (text.to_vec(), json::to_string(&self.solids.built(&self.book, asked.as_ref())));
         }
         Ok(&self.cut.1)
     }

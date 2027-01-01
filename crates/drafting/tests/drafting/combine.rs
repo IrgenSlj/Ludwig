@@ -76,7 +76,7 @@ fn the_hand_and_the_call_take_one_part_out_of_another_in_one_step() {
 }
 
 #[test]
-fn another_way_takes_the_place_of_the_one_before_and_remove_ends_it() {
+fn another_way_takes_the_place_of_the_one_before_and_apart_ends_it() {
     let (mut r, leaf, glass) = rig();
     let args = format!(r#"{{"part":"{}","with":["{}"]}}"#, leaf.0, glass.0);
     for (row, by) in [("union", By::Join), ("subtract", By::Cut), ("intersect", By::Common)] {
@@ -84,7 +84,7 @@ fn another_way_takes_the_place_of_the_one_before_and_remove_ends_it() {
         assert_eq!(with(&r), [With { by, part: glass.clone() }]);
     }
     assert_eq!(propose(&mut r, "intersect", &args), Err("the call makes nothing".into()));
-    let off = args.replace('}', r#","remove":true}"#);
+    let off = args.replace('}', r#","apart":true}"#);
     assert!(call(&mut r, "union", &off).contains("parts Glass from Leaf"));
     assert_eq!(with(&r), []);
     assert!(propose(&mut r, "union", &off).unwrap_err().contains("Leaf is not made with Glass"));

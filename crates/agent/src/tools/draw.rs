@@ -17,10 +17,14 @@ pub(super) struct Drawing {
     summary: String,
     /// What was answered once it was drawn.
     answer: Option<Value>,
+    /// The page fell silent before it said whether the step was drawn.
+    silent: bool,
 }
 
 /// The refusals after which a step may still be drawn, or be drawn already. After any other the same call is a new step.
-const OPEN: [&str; 5] = ["not_answered", "no_answer", "no_page", "bad_answer", "save_uncertain"];
+const OPEN: [&str; 5] = [THINKS, "no_answer", "no_page", "bad_answer", "save_uncertain"];
+/// The person has the step before them still.
+const THINKS: &str = "not_answered";
 
 impl Table {
     pub(super) fn draw(&mut self, doc: &mut dyn Document, args: &Value) -> Result<Value, CallError> {
@@ -56,18 +60,44 @@ impl Table {
                     record: proposed["record"].take(),
                     summary: pending.summary.clone(),
                     answer: None,
+                    silent: false,
                 }
             }
         };
         let commit = json!({"proposal": step.proposal});
         self.drawing = Some(step);
         let done = self.commit(doc, &commit).inspect_err(|e| {
-            if matches!(e, CallError::Refused(r) if !OPEN.contains(&r.code)) {
-                self.drawing = None;
+            let CallError::Refused(why) = e else { return };
+            self.drawing.take_if(|_| !OPEN.contains(&why.code));
+            if let Some(step) = &mut self.drawing {
+                step.silent = why.code != THINKS;
             }
         })?;
         // A document that kept the receipt of a lost answer gives the revision alone.
         Ok(if done["drawn"] == true { done } else { self.drawn(doc, &done) })
+    }
+
+    /// What became of the last step, told with the call after it, where its own answer never came (V463). The same call sent
+    /// again tells it by itself.
+    pub(super) fn became(&mut self, doc: &mut dyn Document, tool: &str, args: &Value) -> Option<String> {
+        let step = self.drawing.take_if(|d| d.answer.is_none() && !(tool == "draw" && d.args == *args))?;
+        let did = &step.summary;
+        match doc.receipt(&step.proposal) {
+            Ok(Some(revision)) => {
+                let said = format!("The step before this call was drawn, as revision {revision}: {did}");
+                self.drawn.push(step.summary);
+                Some(said)
+            }
+            Ok(None) if step.silent => Some(format!("The step before this call was not drawn: {did}")),
+            Err(why) if why.code == "wrong_session" => Some(format!(
+                "The drawing was opened anew since the step before this call, which may have been drawn: {did}"
+            )),
+            // The person thinks still, or the page is silent still.
+            _ => {
+                self.drawing = Some(step);
+                None
+            }
+        }
     }
 
     /// What is answered when `proposal` is committed: for a step in one call, all that stands now.

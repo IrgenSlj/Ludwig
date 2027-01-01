@@ -4,7 +4,7 @@ use ludwig_book::edit::{self, Follower};
 use ludwig_book::frame::Frame;
 use ludwig_book::model::{Book, PartId};
 use ludwig_book::placed::Seen;
-use ludwig_book::section::{self, Built, Bulk, Cut, Left, Loop, Side, views};
+use ludwig_book::section::{self, Asked, Built, Bulk, Cut, Left, Loop, Side, views};
 use ludwig_book::{Point2, Vec2};
 use ludwig_geometry::kernel::{CurveKind, KernelAdapter, SectionPlane};
 use ludwig_geometry::placement::Placement;
@@ -21,25 +21,26 @@ const TOL: Tol = Tol::RESOLUTION;
 /// What a session's book is brought up with after each change (`ludwig_book::edit::Follower`), on `kernel`.
 pub fn follower(kernel: Box<dyn KernelAdapter>) -> Follower {
     let mut solids = Solids::new(kernel);
-    edit::follower(move |book, points| {
+    edit::follower(move |book, asked| {
         solids.follow(book);
-        Some(solids.built(book, points))
+        Some(solids.built(book, asked))
     })
 }
 
 impl Solids {
-    /// What this engine says of `book` as of the last [`Solids::follow`]: its solids, the parts with none, and what holds each of
-    /// `points`; or, without points, its views, which take the longest by far.
-    pub fn built(&mut self, book: &Book, points: Option<&[[f64; 3]]>) -> Built {
+    /// What this engine says of `book` as of the last [`Solids::follow`]: its solids, the parts with none, and what is `asked`
+    /// beside; or, where nothing is, its views, which take the longest by far.
+    pub fn built(&mut self, book: &Book, asked: Option<&Asked>) -> Built {
         let left = |(part, made): &(_, Result<_, Refusal>)| {
             Some(Left { part: Clone::clone(part), why: made.as_ref().err()?.detail.clone() })
         };
         let left = self.parts().iter().filter_map(left).collect();
         let solid = |(part, made): &(_, Result<Placed, _>)| made.as_ref().ok().map(|placed| bulk(part, placed));
         let solids = self.parts().iter().filter_map(solid).collect();
-        let held = points.unwrap_or_default().iter().map(|p| self.held(*p)).collect();
-        let cuts = if points.is_none() { self.cuts(book) } else { Vec::new() };
-        Built { left, solids, cuts, held, apart: self.apart(book) }
+        let held = asked.map_or_else(Vec::new, |a| a.points.iter().map(|p| self.held(*p)).collect());
+        let against = asked.map_or_else(Vec::new, |a| self.against(&a.against));
+        let cuts = if asked.is_none() { self.cuts(book) } else { Vec::new() };
+        Built { left, solids, cuts, held, against, apart: self.apart(book) }
     }
 
     /// Every live view of `book`, drawn from the solids as of the last [`Solids::follow`].

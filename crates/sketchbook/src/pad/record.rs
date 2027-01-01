@@ -8,7 +8,6 @@ use ludwig_book::json::Short;
 use ludwig_book::json::{self, Out, ToJson};
 use ludwig_book::model::{Body, Book, Definition, ItemId, PartId, Place, SheetId};
 use ludwig_book::section::{Apart, Bulk};
-use std::collections::HashMap;
 
 /// How many new solids are told one by one, as many as the places of one that are, and in short how many items.
 const TOLD: usize = 8;
@@ -111,17 +110,21 @@ impl ToJson for Figure<'_> {
     }
 }
 
+/// A solid by its name and its id, for a program.
+pub(super) fn named(book: &Book, id: &PartId) -> String {
+    match book.part(id).map(|p| &p.def.name) {
+        Some(label) if !label.is_empty() && label.len() <= 128 && *label != id.0 => format!("{label} ({})", id.0),
+        _ => id.0.clone(),
+    }
+}
+
 impl Proposal {
     /// Report a new miss once. Names can change or be shared, so always identify both parts by id.
     pub(super) fn warn(&mut self, book: &Book, sheet: &SheetId, missed: Vec<Apart>) {
         if missed.is_empty() {
             return;
         }
-        let names: HashMap<_, _> = book.parts.iter().map(|p| (&p.meta.id, &p.def.name)).collect();
-        let name = |id: &PartId| match names.get(&id.0) {
-            Some(label) if !label.is_empty() && label.len() <= 128 && **label != id.0 => format!("{label} ({})", id.0),
-            _ => id.0.clone(),
-        };
+        let name = |id: &PartId| named(book, id);
         // Include the sheet, the notes field and the count of any further misses in the allowance.
         let used = json::to_string(&InShort(self)).len() + json::to_string(&sheet.0).len();
         let mut room = InShort::MAX_BYTES.saturating_sub(used + 128);
@@ -168,6 +171,7 @@ impl Proposal {
             .field_if(self.solids.len() > TOLD, "solid_count", &self.solids.len())
             .field_if(self.layer.is_some(), "layer", &self.layer)
             .field_if(!self.notes.is_empty(), "notes", &self.notes)
+            .field_if(!self.hints.is_empty(), "hints", &self.hints)
             .field("checks", &self.verdicts)
             .field("ok", &self.ok());
     }
