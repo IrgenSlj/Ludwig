@@ -92,7 +92,7 @@ A rising face is refused by name in joins, in moved faces, by eased edges and in
 - **Decide, then build.** An intersection is first told apart, touching, crossing or the same, by a distance against the tolerance; then the point is worked out. Points as they were given are asked by exact predicates.
 - **No tolerance for angles.** Two lines are parallel when they don't meet inside the space, and the same when they stay within the tolerance all across it. Three planes have a corner only where the line of two crosses the third.
 - **Exact predicates.** Which side in 2D and 3D, inside a circle or a ball: adaptive arithmetic (Shewchuk 1997). It reads what is under 2⁻¹⁰⁰ mm as zero and takes nothing over 2¹⁰⁰ mm; there the sign is exact, tested against whole numbers.
-- **The same bits.** Sines and roots come from one implementation in Rust. Degrees are reduced exactly, so turns by 90° are exact. `tests/math/determinism.rs` pins the bits, natively and on wasm.
+- **The same bits.** Sines and roots come from one implementation in Rust. Degrees are reduced exactly, so turns by 90° are exact. `crates/math/tests/math/determinism.rs` pins the bits, natively and on wasm.
 - **Sums** are taken from the first corner with compensation; areas of lines and arcs are in closed form.
 - **Types.** A point is not a vector, a direction has length one, a frame is square and right-handed. No scale and no shear reaches the kernel.
 

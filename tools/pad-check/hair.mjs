@@ -28,8 +28,7 @@ try {
     await on(tab, send, { do: 'pick', tool });
     await tab.drag([200, y], [300, y], [400, y], [500, y]);
     await drawn(tab);
-    const at = [200, [202, 350, 498]];
-    at[0] = y;
+    const at = [y, [202, 350, 498]];
     seen[tool] = await until(tab, wide, (n) => n[1] > 5, `${tool}: it leaves ink`, at);
   }
   await shot(tab, 'lines');

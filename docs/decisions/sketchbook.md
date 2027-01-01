@@ -273,7 +273,7 @@ DECISIONS "An exact pen is as wide as its paper says"). Density follows the area
   the medium and colour they drew, and a book is written back under the current names.
 - **Why:** a medium is how a line answers the hand; a colour is a choice on any medium. Media that differ only in ink double every
   per-medium table (shader, grain depth). Former media keep their outline bits, and an older book reads as the same book
-  (`tests/golden/book-before-media.json`).
+  (`crates/book/tests/golden/book-before-media.json`).
 - **Rejected:** a format version bump: a reader absorbs the rename, and an old reader fails loudly on a new name rather than drawing the wrong line.
 - **Would reverse:** a medium whose look depends on its colour (a reason to key a record by both).
 

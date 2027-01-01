@@ -45,7 +45,7 @@ The same tests run on both.
   `no_page` (nothing was done), `no_answer` (it may have been: send the same call again, and it is not drawn twice), `bad_answer`. After such a silence the
   next call, whichever it is, says in `before` whether the step was drawn ([why](decisions/agent.md#the-words-an-agent-reads-say-what-they-mean-319-v463-2027-01-01)).
 
-**The schemas** (`tools/schema.rs`): every object is closed, no root is a combinator, and every keyword is in one subset, which `check::audit` keeps. A command's
+**The schemas** (`crates/agent/src/tools/schema.rs`): every object is closed, no root is a combinator, and every keyword is in one subset, which `check::audit` keeps. A command's
 module says what its row does and takes (`Arguments`), and every host reads that; none describes a tool again. `measure` and `draw` serve `args` as
 one object closed over the names of all fields, as some hosts empty an open one; the call is then checked against its own row, so a misspelt or foreign field
 is refused by name. The tools, the list and one row stay under 20,000 bytes, which a test holds.

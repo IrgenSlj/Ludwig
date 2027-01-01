@@ -6,7 +6,7 @@ The one list of open work. A finished step leaves this file: git has its commit,
 
 Ludwig is one program on one page, with an agent beside the hand if one wants it.
 
-- **Sketch:** pens, pencils, markers and instruments on paper, over a drawing or over the model; chalk, pastel and charcoal with an eraser that rubs them, paper tape and stencils, spray, ink wash, coffee and watercolour, oil, acrylic and the palette knife.
+- **Sketch:** pens, pencils, markers and instruments on paper, over a drawing or over the model; chalk, pastel and charcoal with an eraser that rubs them, paper tape and stencils, spray, ink wash, coffee and watercolour, two ink brushes, oil, acrylic and the palette knife.
 - **2D:** exact lines, arcs, ellipses and smooth curves, snapped, cut, dimensioned, hatched, placed on pages; SVG, PDF and DXF out, DXF in.
 - **3D:** solids drawn up, turned, swept, joined, cut, hollowed, rounded, scaled and stretched by our own kernel; plans, sections and elevations of them; STEP out.
 - **One model:** elevations, sections, perspective and axonometric show the same model live; a command works in the view in hand, and what is picked is picked in all of them.
@@ -72,7 +72,7 @@ Each line is one to five rounds.
 |---|---|---|---|
 | 1 | 7.6, 7.4 | **All that is left of Sketch** (V496): papers that measure true in a print; how long a page of washes takes to open on the tablet | 5 |
 | 3 | 2.47 | It makes every later round quicker. While it is open, the first lane puts new checks in files of their own | 4 |
-| 4 | 6.12, 6.17 | A hull that is refused; beams that cross | 3 |
+| 4 | 6.18, 6.12, 6.17 | Many springs or ramps drawn without a wait; a hull that is refused; beams that cross | 6 |
 | 5 | 6.11, 6.7, 6.9, 6.8 | The hard part of the kernel (V373); 6.11 is half built | 12 |
 
 ## To talk about with the owner
@@ -164,6 +164,7 @@ Code: `kernel`, `geometry`, `math`, `plane`. Check: native and wasm, and the com
 | Step | Work | Done when |
 |---|---|---|
 | 6.12 | The offset of a region never refuses for a hair: where the distance lies within about 1e-6 mm of one at which the outline changes its shape, or is itself below the resolution, it says `OffCircle` or `Degenerate` (`shapes::a_region_reaches_as_far_as_it_is_asked`, once on wasm in the check of round T; none in 2.4 million random cases after it) | A test that seeks those distances by halving, and looks at them and close beside them, has a region or a plain `Collapsed` at each |
+| 6.18 | One limit for all the views of a project together. Each may take some 5 s (`seen::MOST`) and a project has nine: what is not on screen is worked out after what is, and the hand waits for neither. Lines are counted against the limit, faces that rise are not | Sixteen springs in a row (`odd/sixteen-springs.json`, 7 s on 2027-01-01, 19 before): the view in hand in under 1 s, the others follow |
 | 6.11 | One new kind of edge, a fitted curve that tells how far off it is: unequal pipes, a cone cut along its side or steeper, a ramp between two paths that widens on a turn (B4, B5, OC15h c) | A tapered column in a wall; no gap wider than the bound it tells |
 | 6.7 | Reading STEP: fitted curves and surfaces, after 6.11 (flat, cylinder, cone, ball and ring faces are read already, ours and others') | A part with a fitted edge comes back with the volume its file tells |
 | 6.16 | The command for it: what an opened part is in a book, and where it stands | A part of another program is opened, placed, cut and undone, by hand and by call |
@@ -199,7 +200,8 @@ A round leaves five numbers no higher than it found them: files over 1,000 lines
   The long tests walk the steel house's chapters instead of shapes of their own (V223, FH7).
 - Split functions over 100 lines by responsibility when touching their code.
 - Two random kernel tests (`slanting_bodies_add_up`, `turned_shapes_anywhere`) may rarely fail: `repeat.yml` finds the case, and it becomes a fixed test.
-- Circles between modules (86 on 2026-12-31): none added, and those in a file that is touched go. The second lane takes the rest between its steps, in files that no open round has.
+- Circles between modules (111 on 2027-01-01, 92 the day before; `agora health` names them, 71 are in `book`): none added, and those in a file that is touched go. The second lane takes the rest between its steps, in files that no open round has.
+- A name has no longest length: one of thousands of letters fills the list of sheets, and an agent is refused it from then on.
 
 ## Later (V350)
 
