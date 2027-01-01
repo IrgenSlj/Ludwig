@@ -5,6 +5,7 @@ use crate::linked::{Rig, add, frame, iid, p, pid, polyline, side};
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::model::Definition;
+use ludwig_book::section::Side;
 use ludwig_book::{Point3, Vec3};
 use ludwig_engine::solids::{Face, Stood};
 use ludwig_engine::view::{EYE_LEVEL, From, Look, Pick, View};
@@ -272,8 +273,8 @@ fn from_the_top_the_front_and_the_side_the_model_lies_as_a_drawing_does() {
     };
     for (at, x, y, z) in [
         (From::Top, [1.0, 0.0], [0.0, 1.0], [0.0, 0.0]),
-        (From::Front, [1.0, 0.0], [0.0, 0.0], [0.0, 1.0]),
-        (From::Side, [0.0, 0.0], [1.0, 0.0], [0.0, 1.0]),
+        (From::Side(Side::Front), [1.0, 0.0], [0.0, 0.0], [0.0, 1.0]),
+        (From::Side(Side::Right), [0.0, 0.0], [1.0, 0.0], [0.0, 1.0]),
     ] {
         let view = from(&r, at);
         assert_eq!([way(&view, DVec3::X), way(&view, DVec3::Y), way(&view, DVec3::Z)], [x, y, z], "{at:?}");

@@ -108,6 +108,7 @@ fn it_follows_the_solids_and_its_height_says_what_is_cut() {
 
 #[test]
 fn mirrored_wall_keeps_its_opening_and_its_part() {
+    use ludwig_book::section::Side;
     use ludwig_engine::view::From;
     use ludwig_geometry::DVec3;
 
@@ -130,7 +131,7 @@ fn mirrored_wall_keeps_its_opening_and_its_part() {
     let plane = r.solids.face_plane(&pid("wall"), copy, &jamb).unwrap();
     assert_eq!(plane.normal().vec(), Vec3::new(1.0, 0.0, 0.0));
     assert_eq!(plane.origin().x, 8100.0);
-    let front = crate::sight::from(&r, From::Front);
+    let front = crate::sight::from(&r, From::Side(Side::Front));
     let pick = |x| front.pick(r.solids.parts(), front.screen(DVec3::new(x, 0.0, 1000.0)));
     assert!(pick(8500.0).is_none());
     let face = pick(7500.0).unwrap();

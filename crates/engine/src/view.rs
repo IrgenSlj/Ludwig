@@ -18,6 +18,7 @@ mod light;
 mod pick;
 
 pub use light::spot;
+pub use ludwig_book::views::From;
 pub use pick::Pick;
 
 use self::light::leans;
@@ -76,39 +77,6 @@ pub struct View {
     cut: Option<cut::Plane>,
     /// It paints no faces ([`View::bare`]).
     pub(crate) bare: bool,
-}
-
-/// A place to look from, one tap each (V125).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum From {
-    /// Straight down, as a plan is drawn: x to the right, y up.
-    Top,
-    /// Along y, x to the right.
-    Front,
-    /// From the right, y to the right.
-    Side,
-    /// From the front left and above, parallel: lengths along each axis compare.
-    Axonometric,
-    /// From the same side, as a camera there sees it: how the page opens 3D.
-    Perspective,
-    /// Level, at a standing person's height, in perspective.
-    EyeLevel,
-}
-
-impl From {
-    pub const ALL: [Self; 6] =
-        [Self::Top, Self::Front, Self::Side, Self::Axonometric, Self::Perspective, Self::EyeLevel];
-
-    /// Degrees round the upright axis and above the ground, as [`View`] has them.
-    const fn way(self) -> (f64, f64) {
-        match self {
-            Self::Top => (-90.0, 90.0),
-            Self::Front => (-90.0, 0.0),
-            Self::Side => (0.0, 0.0),
-            Self::Axonometric | Self::Perspective => (-120.0, 30.0),
-            Self::EyeLevel => (-120.0, 0.0),
-        }
-    }
 }
 
 /// The picture's right and up and the way before it, and the way from its middle to the eye, as unit vectors of the model.
@@ -298,7 +266,7 @@ impl View {
     pub fn stand(&mut self, at: From, parts: &Parts) {
         (self.turn, self.tilt) = at.way();
         (self.lens, self.lean, self.format) = (LENS, 1.0, None);
-        self.perspective = matches!(at, From::Perspective | From::EyeLevel);
+        self.perspective = at.perspective();
         self.fit(parts);
     }
 

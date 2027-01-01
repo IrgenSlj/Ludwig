@@ -6,6 +6,7 @@ use ludwig_book::edit::Edit;
 use ludwig_book::eye::Stand;
 use ludwig_book::frame::Frame;
 use ludwig_book::model::Definition;
+use ludwig_book::section::Side;
 use ludwig_engine::trip::Trip;
 use ludwig_engine::view::{From, View};
 use ludwig_geometry::DVec3;
@@ -25,7 +26,7 @@ fn stood(trip: &Trip, gone: f64, even: bool) -> Stand {
 #[test]
 fn a_way_begins_and_ends_exactly_and_goes_the_nearer_way_round() {
     let r = Rig::new();
-    let (mut a, mut b) = (from(&r, From::Perspective).kept(), from(&r, From::Side).kept());
+    let (mut a, mut b) = (from(&r, From::Perspective).kept(), from(&r, From::Side(Side::Right)).kept());
     (a.turn, b.turn, b.height) = (350.0, 20.0, a.height / 100.0);
     let trip = Trip::To { from: a, to: b };
     // The view keeps px for each mm, so a height comes back but for its last bits.

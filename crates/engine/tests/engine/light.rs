@@ -4,6 +4,7 @@ use crate::linked::{Rig, frame, pid};
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::model::Definition;
+use ludwig_book::section::Side;
 use ludwig_book::shine::{Kind, Shine};
 use ludwig_book::{Point3, Vec3};
 use ludwig_engine::view::{From, View, spot, stands};
@@ -113,7 +114,7 @@ fn the_light_sees_what_lies_nearest_to_it() {
 #[test]
 fn a_drawings_light_comes_over_the_left_shoulder() {
     let drawing = Shine { kind: Kind::Drawing, ..Shine::default() };
-    for at in [From::Top, From::Front] {
+    for at in [From::Top, From::Side(Side::Front)] {
         let (_, view) = standing(at);
         let light = view.light(&drawing).unwrap();
         let (from, to) = (view.screen(light * 100.0), view.screen(DVec3::ZERO));

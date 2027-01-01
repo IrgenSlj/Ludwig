@@ -7,12 +7,10 @@ import { h, esc, joined, word } from './dom.js';
 import { Hanging, pictured } from './hanging.js';
 import { askName, keepScene } from './scenes.js';
 import { DISPLAY } from './screen.js';
-import { PLACES, SHAPES, drawings, flat, inSpace, standing } from './setup.js';
+import { PERSPECTIVE, SHAPES, drawings, flat, inSpace, places, standing } from './setup.js';
 import { ViewSets, picture } from './viewsets.js';
 
 const KINDS = [['plan', 'Plans'], ['section', 'Sections'], ['elevation', 'Elevations'], [undefined, 'Other']];
-const PERSPECTIVE = 4;
-const TITLES = { 3: 'From the front left and above, with parallel lines', 4: 'From the front left and above, as a camera sees it' };
 /** What the solids look like in 3D, by `dress::Style`. */
 const LOOKS = [
   ['paper', 'Paper', 'Paper and ink'], ['white', 'White', 'White, with thin edges'], ['see-through', 'See-through', 'All seen through, the edges behind faint'],
@@ -222,8 +220,8 @@ export class ViewKeys {
 
   places() {
     const { at, windows } = this;
-    const from = row('From', PLACES.map((name, place) =>
-      this.look(place, this.dress, { name, title: TITLES[place], on: at.place === place && !at.turned && !at.cut, run: () => windows.show(at, { place }) })), true);
+    const from = row('From', places(windows.s.views).map(({ name, place, says }) =>
+      this.look(place, this.dress, { name, title: says, on: at.place === place && !at.turned && !at.cut, run: () => windows.show(at, { place }) })), true);
     from.append(this.round());
     return from;
   }
@@ -259,7 +257,7 @@ export class ViewKeys {
   drawn() {
     const { at, windows } = this;
     const held = drawings(windows.s.sheets);
-    const kinds = KINDS.map(([kind, label]) => [label, [...standing(held, kind), ...held.filter((sh) => sh.seen === kind && !sh.stands)]]).filter(([, of]) => of.length);
+    const kinds = KINDS.map(([kind, label]) => [label, [...standing(windows.s.views, held, kind), ...held.filter((sh) => sh.seen === kind && !sh.stands)]]).filter(([, of]) => of.length);
     const shows = (sh) => this.away((at) => (sh.id ? windows.show(at, { sheet: sh.id }) : windows.showStanding(at, sh)));
     const live = DISPLAY.available();
     const here = (sh) => sh.id !== undefined && sh.id === (at.cut ?? at.sheet); // one that is not made yet has none

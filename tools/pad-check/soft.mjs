@@ -53,7 +53,7 @@ try {
   const tab = await browser.tab();
   await room(tab);
   // To a place: several pictures on the way, and exactly there.
-  const went = await on(tab, watched, { show: ['Side'], seconds: 1.5 });
+  const went = await on(tab, watched, { show: ['Right'], seconds: 1.5 });
   check(went.length > 4, `soft: it goes there in several pictures: ${went.length}`);
   // One slow picture, as the first of a large model may be, does not eat the way: what follows it is still soft.
   const held = (asked) => {
@@ -71,9 +71,9 @@ try {
   };
   const slow = await on(tab, held, { show: ['Top'], seconds: 0.5 });
   check(slow > 4, `soft: after one slow picture it goes on softly: ${slow}`);
-  await on(tab, watched, { show: ['Side'], seconds: 0.1 });
+  await on(tab, watched, { show: ['Right'], seconds: 0.1 });
   const side = await on(tab, stands);
-  check(side.tilt === 0 && side.name === 'Side' && !side.perspective, `soft: and stands exactly there: ${JSON.stringify(side)}`);
+  check(side.tilt === 0 && side.name === 'Right' && !side.perspective, `soft: and stands exactly there: ${JSON.stringify(side)}`);
 
   // "Orbit the house at eye level" is one call, right after the person looked at it in 3D: level all the way, once round.
   const said = await on(tab, views, { show: ['Eye level'], orbit: 360, seconds: 0.8 });
@@ -112,7 +112,7 @@ try {
   await room(calm);
   const at = await on(calm, () => {
     const { solids } = window.pad;
-    window.pad.answer(JSON.stringify({ ask: 'views', show: ['Side'] }));
+    window.pad.answer(JSON.stringify({ ask: 'views', show: ['Right'] }));
     return { tilt: solids.stands().tilt, on: solids.trips.on.size };
   });
   check(at.tilt === 0 && at.on === 0, `soft: with less motion it is there at once: ${JSON.stringify(at)}`);

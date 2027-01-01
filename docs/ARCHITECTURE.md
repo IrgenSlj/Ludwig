@@ -56,6 +56,8 @@ The page is `apps/pad`: ES modules without a build step or anyone else's code. T
 
 - **A drawing shows the model.** A solid's outline is the model's own; a section, a plan or an elevation is a figure that the engine fills. Taking a drawing away takes away no solid.
 - **A line lies in the model:** on the plane of its drawing, or so high over it (`high`, mm towards who looks at it). `section::plane_of` alone says where.
+- **A view is said once.** `ludwig_book::views` has each view that nobody has to make: its id, its name, which way it looks and what its drawing
+  shows. The session, the engine, the page and a program read it, and no other source names one (`qualify`, `views.rs`).
 - **Paper ink is on paper.** It lies in paper mm and never becomes geometry by itself. A sketch lies over a drawing or over the model and never lands on it.
 - **Exact stays exact.** Measures, sections and snaps come from curves and checked solids, never from triangles or pixels. What can only be approached says how near it is.
 

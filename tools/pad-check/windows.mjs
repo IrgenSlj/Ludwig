@@ -1,6 +1,7 @@
 // The parts of Ludwig's window in a real browser (W3b, W3c): the view key, the five set-ups, another drawing and 3D
 // views beside the one worked on, the double tap, the lines between them, and a reload.
 
+import { AXONOMETRIC, PERSPECTIVE } from '../../apps/pad/setup.js';
 import { check } from './common.mjs';
 import { drawing, hands, on, ready, served, until } from './page.mjs';
 
@@ -275,6 +276,8 @@ try {
   await until(tab, parts, (p) => p === 'Top 0,0,1200,800', 'windows: the whole window is 3D');
   await says({ show: [Plan, Frame] }, 'beside', [Plan, Frame], 'and two drawings again');
   await until(tab, parts, (p) => p === 'Plan 80,0,560,800 | Frame* 640,0,560,800', 'windows: the open one is worked on where it lies');
+  const numbers = await on(tab, () => window.pad.pad.chrome().views.filter((v) => ['axonometric', 'perspective'].includes(v.id)).map((v) => v.place));
+  check(numbers.join() === [AXONOMETRIC, PERSPECTIVE].join(), `windows: the page calls a turned view by the numbers of the table: ${numbers}`);
   check((await on(tab, views, { show: ['Left'] })).refused?.code === 'no_view', 'windows: a view there is none of is refused');
   for (const show of [[null], [Plan, null], [4], ['']]) {
     const { refused } = await on(tab, views, { show });

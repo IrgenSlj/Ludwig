@@ -18,7 +18,8 @@ use ludwig_book::model::{Anchor, Sheet, SheetId};
 use ludwig_book::paint::{Geom, Part};
 use ludwig_book::pen::Dash;
 use ludwig_book::placed::{self, Seen};
-use ludwig_book::section::{self, Shows, Side};
+use ludwig_book::section::{self, Shows};
+use ludwig_book::views::VIEWS;
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
@@ -119,21 +120,19 @@ pub(crate) fn make(cx: &mut Cx, kind: &Kind, frame: Frame, name: Option<String>)
 
 /// The sheet of a view that every project has. It is made when it is first asked for: one that nobody looks at costs nothing.
 pub(crate) fn standing(cx: &mut Cx, which: &str) -> Result<Vec<Edit>, String> {
-    let (kind, of) = which.strip_prefix("section_").map_or((&ELEVATION, which), |side| (&SECTION, side));
-    let sides = [(Side::Front, "Front"), (Side::Back, "Back"), (Side::Left, "Left"), (Side::Right, "Right")];
-    let Some((side, name)) = sides.into_iter().find(|(_, name)| name.eq_ignore_ascii_case(of)) else {
+    let view = VIEWS.iter().find(|v| v.id == which);
+    let Some((name, (side, seen))) = view.and_then(|v| Some((v.name, v.stands()?))) else {
         return Err("`standing` is front, back, left or right, or one of them after section_".into());
     };
-    let seen = kind.shows.seen;
+    let kind = if seen == Seen::Section { &SECTION } else { &ELEVATION };
     let has = |s: &&Sheet| {
         !s.head.meta.deleted && s.head.stands == Some(side) && s.head.shows.is_some_and(|h| h.seen == seen)
     };
     if let Some(there) = cx.book.sheets.iter().find(has) {
         return Err(format!("it is there already: {}", there.head.name));
     }
-    let name = if seen == Seen::Section { ["Section, ", of].concat() } else { name.into() };
     // A drawing of the person's own may have that name.
-    let name = named(cx, kind.name, Some(name.clone())).unwrap_or_else(|_| name + " (view)");
+    let name = named(cx, kind.name, Some(name.into())).unwrap_or_else(|_| [name, " (view)"].concat());
     let mut edits = make(cx, kind, side.plane(seen, [Point3::ORIGIN; 2]), Some(name))?;
     if let Some(Edit::AddView { id, .. }) = edits.first() {
         edits.push(Edit::StandView { sheet: id.clone(), side });

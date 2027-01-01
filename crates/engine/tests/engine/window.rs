@@ -5,6 +5,7 @@ use crate::sight::{from, nested, posts};
 use ludwig_book::edit::Edit;
 use ludwig_book::hit::Window;
 use ludwig_book::layer::{LayerDef, LayerId, Own};
+use ludwig_book::section::Side;
 use ludwig_engine::view::{From, View};
 use ludwig_geometry::DVec3;
 use ludwig_math::vec::Point2;
@@ -33,7 +34,7 @@ fn to_the_right_it_takes_what_lies_wholly_in_it_and_to_the_left_what_it_touches(
 #[test]
 fn where_no_faces_are_painted_a_window_touches_lines_alone() {
     let r = nested();
-    let mut view = from(&r, From::Front);
+    let mut view = from(&r, From::Side(Side::Front));
     let at = |x: f64, z: f64| DVec3::new(x, 0.0, z);
     let round = [at(1800.0, 900.0), at(1200.0, 2100.0)];
     assert_eq!(taken(&r, &view, round), ["small", "large"], "a face is touched");

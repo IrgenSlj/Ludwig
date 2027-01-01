@@ -40,6 +40,16 @@ The index is [DECISIONS.md](../DECISIONS.md).
   drawn on them).
 - **Would reverse:** the owner wants four different cuts.
 
+## One table says what each view is (2.48, V425, 2027-01-01)
+
+- **Decision.** `ludwig_book::views` lists the views that nobody has to make, in the order of every menu: id, name, the way the eye looks, and what its
+  drawing shows. The engine's places of 3D, the session's sheets, the menus of the page, the call `view` and the agent's `views` read it.
+- **One name for one side.** The place of 3D that was called Side is Right, as the elevation from there is.
+- **Numbers that are kept.** A set-up of the window is kept in the browser with the number of its place in `From::ALL`. A new place goes to its end.
+- **Rejected:** a list for the page written out as a file of its own (one more thing to keep in step), and a field for what nobody reads yet: which
+  views are fixed comes with the step that fixes them, a look with the one list of looks.
+- **Evidence:** `view_table.rs` (book), `views.rs` (qualify), `a_call_opens_each_view_of_the_table_that_has_a_drawing` (drafting).
+
 ## A drawing goes to another plane by a command of its own (V169, OC10, 2026-12-29)
 
 - **Decision.** Move drawing puts the drawing in hand on another plane; Work plane moves nothing (V348). One tool takes the plane for both.

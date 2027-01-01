@@ -13,6 +13,7 @@ import { Sight } from './sight.js';
 import { ROUND, Trips } from './trip.js';
 import { stale } from './ground3d.js';
 import { SPARE } from './picture3d.js';
+import { AXONOMETRIC, PERSPECTIVE } from './setup.js';
 import { QUIET, Settle } from './settle3d.js';
 
 const SOLID_WASM = new URL('./solid.wasm', import.meta.url);
@@ -25,8 +26,6 @@ const size = (r) => `${r.size.map(mm).join(' × ')} mm · ${Number((r.volume / 1
 const faulty = (r) => !r.checked || r.apart?.length;
 /** So far the key turns the solids, degrees: to the next corner. */
 const CORNER = 45;
-/** Two of the places, by their order in `view::From::ALL`: what a view is called once it was turned. */
-export const [AXONOMETRIC, PERSPECTIVE] = [3, 4];
 /** The kept view that Home goes to, where a book has one of this name. */
 const HOME = 'Home';
 /** A small picture of the solids, device px, four times as fine as it is shown so that the edges are thin. */
@@ -36,7 +35,7 @@ const CLOSER = 1.25;
 const REFUSED = 0x80000000;
 /**
  * A 3D view of the window (windows.js makes them): `n` is its number in the module, `el` takes its pointer, `box` is
- * `[x, y, width, height]` in px, and it looks from `place`, a number of `view::From::ALL`, or from the kept view of the name
+ * `[x, y, width, height]` in px, and it looks from `place`, a number of the table of views (setup.js), or from the kept view of the name
  * `kept`; `dress` is what the solids look like there (`ludwig_book::dress`), paper where it says none. This file adds `key`, the colours of
  * elements, `looks`, what to paint with, and `stood` and `sized`, what the module `by` was last told.
  */

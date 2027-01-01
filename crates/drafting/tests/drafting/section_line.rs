@@ -12,6 +12,7 @@ use ludwig_book::paint::{Geom, Part, SELECT};
 use ludwig_book::pen::Dash;
 use ludwig_book::placed::{Seen, seen_as};
 use ludwig_book::section::{self, Cut, Loop, views};
+use ludwig_book::views::VIEWS;
 use ludwig_book::{Point3, Vec3};
 use ludwig_drafting::ENTRIES;
 use ludwig_drafting::refs::TOL;
@@ -455,4 +456,24 @@ fn a_view_that_every_project_has_is_made_once_and_stays_whole() {
     let moved = middle(&r);
     r.cmd(r#"{"do":"undo"}"#);
     assert_eq!(middle(&r), moved, "a hand has moved it");
+}
+
+/// The call names the views that have a drawing by their ids in the one table, in its order (V425).
+#[test]
+fn a_call_opens_each_view_of_the_table_that_has_a_drawing() {
+    let schema =
+        ludwig_drafting::ARGUMENTS.rows.iter().flat_map(|r| r.fields).find(|(name, _)| *name == "standing").unwrap().1;
+    let ids: Vec<String> = VIEWS.iter().filter(|v| v.stands().is_some()).map(|v| format!("\"{}\"", v.id)).collect();
+    assert!(schema.contains(&format!("[{}]", ids.join(","))), "{schema}");
+    for view in VIEWS {
+        let mut r = rig();
+        let made = run(&mut r, "view", &format!(r#"{{"standing":"{}"}}"#, view.id));
+        let Some((side, seen)) = view.stands() else {
+            assert!(made.is_err(), "{} has no drawing", view.id);
+            continue;
+        };
+        made.unwrap();
+        let sheet = r.pad.book().sheets.iter().find(|s| s.head.stands == Some(side)).unwrap();
+        assert_eq!((sheet.head.name.as_str(), sheet.head.shows.map(|h| h.seen)), (view.name, Some(seen)));
+    }
 }

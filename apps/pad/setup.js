@@ -1,6 +1,6 @@
 // The set-ups of the window (W3): how many views it shows, how they lie and what each shows. No page here, only the
 // arithmetic of it. A part is what one view shows: `{ sheet }`, a sheet's id; `{ place }`, a place 3D is looked at from,
-// by its number in `view::From::ALL`; `{ kept }`, a kept view's name; or `{ live: true }`, what the person shares from another
+// by its number in the session's table of views; `{ kept }`, a kept view's name; or `{ live: true }`, what the person shares from another
 // tab or window, in one part at most and never alone. One of 3D may say its `dress`, what the solids look like. A set-up is `{ shape, x, y, parts, worked }`: where its upright and its level line lie, as shares of the window, and
 // the part that is drawn in, none (-1) where all are 3D; `own` is its name where a person made it. Of four parts, one of the two lines may be in two pieces, each where it was
 // dragged to: `below` is the upright line under the level one, `right` the level line right of the upright one.
@@ -14,9 +14,12 @@ export const SHAPES = {
   four: { name: 'Four', count: 4, x: 0.5, y: 0.5 },
 };
 
-/** The places of 3D, in the order of `view::From::ALL`. */
-export const PLACES = ['Top', 'Front', 'Side', 'Axonometric', 'Perspective', 'Eye level'];
-const PERSPECTIVE = 4;
+/** What a view of 3D is called once it was turned: two of the places, by their numbers in the table of views (`ludwig_book::views`). */
+export const [AXONOMETRIC, PERSPECTIVE] = [3, 4];
+/** Those of the table that 3D is looked at from; the one of a number; and their names, as a refusal lists them. */
+export const places = (views) => views.filter((v) => v.place !== undefined);
+export const placed = (views, n) => views.find((v) => v.place === n);
+export const offered = (views, kept) => [...places(views).map((v) => v.name), ...kept].join(', ');
 
 /** No part gets narrower or lower than this, px. */
 const LEAST = 160;
@@ -37,10 +40,8 @@ export const titled = (sh) => (sh?.outlines ? `Outlines · ${sh.name}` : sh?.nam
 export const drawings = (sheets) => sheets.filter((sh) => sh.seen || (sh.page && sh.kind === 'paper'));
 
 /** The views of a kind that every project has (V395), a sheet each once it was asked for. */
-export const standing = (sheets, seen) => (seen === 'elevation' || seen === 'section' ? ['Front', 'Back', 'Left', 'Right'] : []).map((side) => {
-  const stands = side.toLowerCase();
-  return sheets.find((sh) => sh.stands === stands && sh.seen === seen) ?? { stands, seen, name: seen === 'section' ? `Section, ${stands}` : side };
-});
+export const standing = (views, sheets, seen) => views.filter((v) => v.stands && v.seen === seen).map((v) => drawingOf(v, sheets) ?? { name: v.name, view: v });
+export const drawingOf = ({ stands, seen }, sheets) => sheets.find((sh) => sh.stands === stands && sh.seen === seen);
 
 const within = (px, all) => Math.max(Math.min(LEAST, all / 2), Math.min(Math.max(all - LEAST, all / 2), px));
 
@@ -115,12 +116,12 @@ export const same = (a, b) => a.sheet === b.sheet && a.place === b.place && a.cu
 export const SHAPE_FOR = [undefined, 'one', 'beside', 'three', 'four'];
 
 /** The part a program names: a sheet by its id, a place of 3D, `live` or a kept view by its name, in capitals or not; `kept()` lists those. */
-export function named(name, sheets, kept) {
+export function named(name, { sheets, views }, kept) {
   if (typeof name !== 'string') return null;
   if (sheets.some((sh) => sh.id === name)) return { sheet: name };
   const is = (one) => one.toLowerCase() === name.toLowerCase();
-  const place = PLACES.findIndex(is);
-  if (place >= 0) return { place };
+  const place = places(views).find((v) => is(v.name));
+  if (place) return { place: place.place };
   if (is('live')) return { live: true };
   const own = kept().find(is);
   return own === undefined ? null : { kept: own };
@@ -152,10 +153,10 @@ export const plain = (setup) =>
   setup && { ...setup, parts: setup.parts.map(({ sheet, place, cut, kept, live, dress }) => ({ sheet, place, cut, kept, live, dress })) };
 
 /** A kept set-up read back; null for what is none. */
-export function read(setup) {
+export function read(setup, views) {
   const shape = SHAPES[setup?.shape];
   const parts = Array.isArray(setup?.parts) ? setup.parts : [];
-  const whole = parts.every((p) => typeof p?.sheet === 'string' || typeof p?.kept === 'string' || p?.live === true || PLACES[p?.place]);
+  const whole = parts.every((p) => typeof p?.sheet === 'string' || typeof p?.kept === 'string' || p?.live === true || placed(views, p?.place));
   if (!shape || !whole || parts.every((p) => p.live) || parts.length !== shape.count) return null;
   const share = (of) => shape[of] && (setup[of] > 0 && setup[of] < 1 ? setup[of] : shape[of]);
   const piece = (of) => (setup.shape === 'four' && setup[of] > 0 && setup[of] < 1 ? setup[of] : undefined);

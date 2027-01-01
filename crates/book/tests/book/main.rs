@@ -67,6 +67,7 @@ mod typed;
 mod types;
 mod unread;
 mod view_part;
+mod view_table;
 mod view_title;
 mod views;
 mod walks;

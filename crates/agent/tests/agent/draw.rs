@@ -9,6 +9,7 @@ use ludwig_book::model::{Body, Book, SheetKind};
 use ludwig_book::nib::made_for;
 use ludwig_book::pen::Pen;
 use ludwig_book::view::CSS_PX_PER_MM;
+use ludwig_book::views::{From, VIEWS};
 use ludwig_sketchbook::pad::{Config, Pad};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 use serde_json::{Value, json};
@@ -334,4 +335,12 @@ fn a_row_with_nothing_to_change_is_told_in_the_answer() {
     let done = call(&mut t, &mut doc, "draw", &first);
     assert_eq!(done["made"].as_array().unwrap().len(), 1, "{done}");
     assert!(done["notes"].to_string().contains("step 1, layer: nothing to change"), "{done}");
+}
+
+/// The places of 3D that `views` takes are those of the one table, by their names there (V425).
+#[test]
+fn views_lists_the_places_of_the_table() {
+    let input = ludwig_agent::tools::VIEWS.input;
+    let places = From::ALL.map(|from| VIEWS.iter().find(|v| v.from == from).unwrap().name);
+    assert!(input.contains(&format!("({})", places.join(", "))), "{input}");
 }

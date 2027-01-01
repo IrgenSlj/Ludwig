@@ -35,6 +35,7 @@ use ludwig_book::placed::{Seen, eye_under, is_block, is_figure, is_outlines, lis
 use ludwig_book::scale::{Bar, STOPS};
 use ludwig_book::section::{Shows, Side};
 use ludwig_book::title::{self, Title};
+use ludwig_book::views::{VIEWS, View};
 use ludwig_book::{Point2, Vec2};
 
 use super::display::Stored;
@@ -331,6 +332,8 @@ pub struct Chrome {
     pub values_at: Option<[f64; 2]>,
     /// Paper stocks, sizes and the standard scales on offer.
     pub stocks: Vec<StockView>,
+    /// The views that nobody has to make.
+    pub views: &'static [View],
     pub formats: Vec<&'static str>,
     pub stops: &'static [f64],
     /// What to keep for the next session.
@@ -567,6 +570,7 @@ impl ToJson for Chrome {
             .field("wheel", &self.wheel)
             .field("values_at", &self.values_at)
             .field("stocks", &self.stocks)
+            .field("views", &self.views)
             .field("formats", &self.formats)
             .field("stops", &self.stops)
             .field("prefs", &self.prefs)
@@ -825,6 +829,7 @@ impl Pad {
             wheel: self.wheel_view(),
             values_at: self.values_at.map(|p| [p.x, p.y]),
             stocks: stocks(),
+            views: VIEWS,
             formats: FORMATS.iter().map(|f| f.name).collect(),
             stops: &STOPS,
             prefs: self.prefs(),

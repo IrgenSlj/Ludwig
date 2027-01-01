@@ -4,7 +4,7 @@
 import { h } from './dom.js';
 import { Painter } from './paint.js';
 import { picture } from './picture3d.js';
-import { PLACES, inSpace, named, same } from './setup.js';
+import { inSpace, named, offered, same } from './setup.js';
 
 /** The number of the pad's view that only makes pictures: the window shows three others at most. */
 const SITTER = 3;
@@ -22,11 +22,11 @@ export class Sitter {
   async picture(name, [w, h], within, about) {
     const { s, now, solids } = this.windows;
     const kept = () => this.windows.keptNames();
-    const to = named(name, s.sheets, kept) ?? s.sheets.find((sh) => sh.name.toLowerCase() === name.toLowerCase());
+    const to = named(name, s, kept) ?? s.sheets.find((sh) => sh.name.toLowerCase() === name.toLowerCase());
     const sheet = to?.sheet ?? to?.id;
     if (sheet && (about !== undefined || within?.length === 6)) return { refused: { code: 'bad_arguments', message: 'a sheet has a part `within` four numbers: the lowest x and y, then the highest' } };
     if (sheet) return (this.sitting = this.sitting.catch(() => {}).then(() => this.drawing(sheet, w, h, within)));
-    if (!to || !inSpace(to)) return { refused: { code: 'no_view', message: `a picture is of a sheet, by its id or name, or of a view of 3D: ${[...PLACES, ...kept()].join(', ')}` } };
+    if (!to || !inSpace(to)) return { refused: { code: 'no_view', message: `a picture is of a sheet, by its id or name, or of a view of 3D: ${offered(s.views, kept())}` } };
     if (within?.length === 4) return { refused: { code: 'bad_arguments', message: 'a view of 3D has a part `within` six numbers: the lowest x, y and z, then the highest' } };
     const near = about ?? within;
     try {

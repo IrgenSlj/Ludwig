@@ -15,14 +15,13 @@ import { h } from './dom.js';
 import { Live } from './live.js';
 import { DISPLAY } from './screen.js';
 import { Beneath } from './under3d.js';
-import { FREE, PLACES, SHAPES, SHAPE_FOR, besides, boxes, dragged, edges, flat, free, inSpace, mixed, named, plain, read, same, shaped, straightened, titled } from './setup.js';
+import { FREE, PERSPECTIVE, SHAPES, SHAPE_FOR, besides, boxes, dragged, drawingOf, edges, flat, free, inSpace, mixed, named, offered, placed, plain, read, same, shaped, straightened, titled } from './setup.js';
 import { ViewKeys } from './viewkey.js';
 import { walkNote } from './walks.js';
 
 const STORE = 'ludwig.window/1';
 /** A window narrower than this, px, shows the part worked on alone. */
 const NARROW = 700;
-const PERSPECTIVE = 4;
 
 function stored(at) {
   try {
@@ -91,12 +90,12 @@ export class Windows {
   /** The book is there: the set-up of last time, or one view. */
   start() {
     const { now, last, own, hidden } = stored(this.at);
-    this.own = (Array.isArray(own) ? own : []).map((o) => ({ name: String(o?.name), setup: read(o?.setup) })).filter((o) => o.setup);
-    this.hidden = Array.isArray(hidden) ? hidden.map(String) : [];
     const s = (this.s = this.pad.chrome());
-    this.last = read(last);
+    this.own = (Array.isArray(own) ? own : []).map((o) => ({ name: String(o?.name), setup: read(o?.setup, s.views) })).filter((o) => o.setup);
+    this.hidden = Array.isArray(hidden) ? hidden.map(String) : [];
+    this.last = read(last, s.views);
     this.deep = null; // how 3D was left in another project says nothing here
-    this.now = read(now) ?? { shape: 'one', parts: [this.solid ? { place: PERSPECTIVE } : { sheet: s.sheet }], worked: this.solid ? -1 : 0 };
+    this.now = read(now, s.views) ?? { shape: 'one', parts: [this.solid ? { place: PERSPECTIVE } : { sheet: s.sheet }], worked: this.solid ? -1 : 0 };
     this.tidy();
     if (s.sheets.length === 1 && mixed(this.now)) this.besideSolids(); // a new project, opened as the last one was left
     this.set(this.now);
@@ -120,7 +119,7 @@ export class Windows {
   name(part) {
     if (flat(part)) return titled(this.s.sheets.find((sh) => sh.id === part.sheet));
     const cut = part.cut !== undefined && this.s.sheets.find((sh) => sh.id === part.cut);
-    return part.live ? 'Live' : part.kept ?? `${cut ? `${titled(cut)} in 3D` : PLACES[part.place]}${part.turned ? (part.turned === true ? ', turned' : `, ${part.turned}`) : ''}`;
+    return part.live ? 'Live' : part.kept ?? `${cut ? `${titled(cut)} in 3D` : placed(this.s.views, part.place).name}${part.turned ? (part.turned === true ? ', turned' : `, ${part.turned}`) : ''}`;
   }
 
   /** A sheet that is gone gives its part to the drawing worked on, and one that cut a view of 3D cuts it no more. */
@@ -316,7 +315,7 @@ export class Windows {
   stage() {
     const solid = { kept: 'Home' };
     if (this.painter.canvas.clientWidth < NARROW) return this.set({ shape: 'one', parts: [solid], worked: -1 });
-    this.set(read({ shape: 'above', parts: [solid, { sheet: this.pad.chrome().sheet }], worked: 1 }));
+    this.set(read({ shape: 'above', parts: [solid, { sheet: this.pad.chrome().sheet }], worked: 1 }, this.s.views));
   }
 
   /** Has the window take another shape, with what it shows now in it. */
@@ -348,11 +347,11 @@ export class Windows {
     const here = [...now.parts, ...(this.last?.parts ?? [])];
     const parts = [];
     const goes = []; // the views of 3D in sight that look from somewhere else, each with where
-    const tos = (show ?? []).map((name) => named(name, s.sheets, () => this.keptNames()));
+    const tos = (show ?? []).map((name) => named(name, s, () => this.keptNames()));
     const spare = now.parts.filter((p) => inSpace(p) && !tos.some((to) => to && same(p, to)));
     for (const [i, name] of (show ?? []).entries()) {
       const to = tos[i];
-      if (!to) return { refused: { code: 'no_view', message: `no view is called \`${name}\`: name a sheet by its id, or ${[...PLACES, ...this.keptNames()].join(', ')}` } };
+      if (!to) return { refused: { code: 'no_view', message: `no view is called \`${name}\`: name a sheet by its id, or ${offered(s.views, this.keptNames())}` } };
       const there = here.find((p) => same(p, to) && !parts.includes(p)); // it stays as the person turned it
       const moved = !there && inSpace(to) && spare.shift(); // another view of 3D goes there, as by hand
       if (moved) goes.push([moved, to]);
@@ -363,7 +362,7 @@ export class Windows {
     const live = show && this.live.stream && now.parts.find((p) => p.live);
     if (live && !parts.includes(live) && parts.length < 4) parts.push(live), (shape = undefined);
     if (show && parts.every((p) => p.live)) return { refused: { code: 'no_view', message: 'the live view is never alone: name a drawing or a view of 3D beside it' } };
-    if ((orbit !== undefined || to !== undefined) && !(show ? parts : now.parts).some(inSpace)) return { refused: { code: 'no_view', message: `there is no view of 3D to move in: name one in \`show\`, one of ${[...PLACES, ...this.keptNames()].join(', ')}` } };
+    if ((orbit !== undefined || to !== undefined) && !(show ? parts : now.parts).some(inSpace)) return { refused: { code: 'no_view', message: `there is no view of 3D to move in: name one in \`show\`, one of ${offered(s.views, this.keptNames())}` } };
     if (to !== undefined && this.solids.x && !this.solids.name(to)) return { refused: this.nobody(to) };
     const move = () => {
       const v = this.now.parts.find(inSpace);
@@ -445,7 +444,7 @@ export class Windows {
   /** Takes a set-up a person made. */
   use({ name, setup }) {
     if (this.now.parts.length > 1 && setup.parts.length === 1) this.last = this.now;
-    this.now = { ...read(plain(setup)), own: name };
+    this.now = { ...read(plain(setup), this.s.views), own: name };
     this.tidy();
     this.set(this.now);
   }
@@ -498,10 +497,10 @@ export class Windows {
   }
 
   /** Shows a view that every project has; its sheet is made when it is first asked for. */
-  showStanding(part, { stands, seen }) {
-    let id = this.s.sheets.find((sh) => sh.stands === stands && sh.seen === seen)?.id;
+  showStanding(part, { view }) {
+    let id = drawingOf(view, this.s.sheets)?.id;
     if (!id) {
-      const made = this.pad.call({ id: 'view', args: { standing: seen === 'section' ? `section_${stands}` : stands } });
+      const made = this.pad.call({ id: 'view', args: { standing: view.id } });
       this.fx(this.pad.commit(made));
       ({ id } = made.figures[0]);
     }
