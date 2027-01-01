@@ -1,8 +1,8 @@
 //! Strokes that lie on one paper one after the other, and their paint, kept in step while a hand draws.
 //!
 //! The paint follows from the strokes alone: shown in steps or all at once, it is the same to the bit. What was shown last is where the
-//! next begins, so a stroke that grows costs only its new end, and one that is taken back only the tiles it lay on. A change further back works
-//! all of it out again.
+//! next begins, so a stroke that grows costs only its new end, and one that is taken back only the tiles it lay on. A change further back, and
+//! a second one taken back, work all of it out again.
 
 use crate::grain::{Grain, Heights};
 use crate::light::Light;
@@ -29,21 +29,16 @@ pub struct Run {
     paper: Heights,
     marks: Vec<Mark>,
     surface: Surface,
-    /// The tiles under the last mark as they were before it; none where there was no tile.
-    before: BTreeMap<At, Option<Tile>>,
+    /// The tiles under the last mark as they were before it, none where there was no tile. Nothing is known of the mark that is last
+    /// once the one after it was taken back.
+    before: Option<BTreeMap<At, Option<Tile>>>,
     /// The last mark's stick where it is now, while it has one way.
     line: Option<Line>,
 }
 
 impl Run {
     pub fn new(grain: Grain) -> Self {
-        Self {
-            paper: Heights::new(grain),
-            marks: Vec::new(),
-            surface: Surface::default(),
-            before: BTreeMap::new(),
-            line: None,
-        }
+        Self { paper: Heights::new(grain), marks: Vec::new(), surface: Surface::default(), before: None, line: None }
     }
 
     pub fn marks(&self) -> &[Mark] {
@@ -106,9 +101,10 @@ impl Run {
             return;
         }
         self.line = None;
-        if keep + 1 == self.marks.len() {
+        let before = self.before.take();
+        if let Some(before) = before.filter(|_| keep + 1 == self.marks.len()) {
             self.marks.pop();
-            for (at, tile) in std::mem::take(&mut self.before) {
+            for (at, tile) in before {
                 self.surface.put(at, tile);
                 changed.insert(at);
             }
@@ -116,14 +112,13 @@ impl Run {
         }
         changed.extend(self.surface.places());
         self.surface.clear();
-        self.before.clear();
         let mut kept = std::mem::take(&mut self.marks);
         kept.truncate(keep);
         kept.iter().for_each(|mark| self.lay(mark, changed));
     }
 
     fn lay(&mut self, mark: &Mark, changed: &mut BTreeSet<At>) {
-        self.before.clear();
+        self.before = Some(BTreeMap::new());
         self.line = None;
         let spares: Rc<[Spare]> = mark.spares.as_slice().into();
         for way in &mark.ways {
@@ -145,7 +140,7 @@ impl Run {
     fn keep_before(&mut self, changed: &mut BTreeSet<At>) {
         for (at, tile) in self.surface.touched() {
             changed.insert(at);
-            self.before.entry(at).or_insert(tile);
+            self.before.get_or_insert_default().entry(at).or_insert(tile);
         }
     }
 }

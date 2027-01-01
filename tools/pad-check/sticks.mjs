@@ -102,6 +102,7 @@ try {
   await ready(tab);
   await on(tab, send, { do: 'mode', mode: 'sketch' });
   await on(tab, send, { do: 'pick', tool: 'chalk' });
+  await drawn(tab); // without a graphics card nothing is on the canvas yet
   const paper = await on(tab, seen, ALONG);
   await tab.drag([300, 300], [500, 300], [700, 300]);
   await drawn(tab);
@@ -109,7 +110,7 @@ try {
   const one = await on(tab, seen, ALONG);
   await on(tab, keep);
   await shot(tab, 'one');
-  check(paper.bare === 1 && one.bare > 0.05 && one.part > 0.5, `sticks: chalk lies on the peaks and leaves hollows: ${JSON.stringify(one)}`);
+  check(paper.bare === 1 && one.bare > 0.05 && one.part > 0.5, `sticks: chalk lies on the peaks and leaves hollows: ${JSON.stringify([paper, one])}`);
   check(one.mean[0] > one.mean[2] + 12, `sticks: in its own red: ${one.mean}`);
 
   await tab.drag([300, 300], [500, 300], [700, 300]);
@@ -203,7 +204,7 @@ try {
   await drawn(tab);
   await until(tab, done, Boolean, 'sticks: pastel after ink');
   await on(tab, keep);
-  const under = [[590, 302, 20, 8], [590, 476, 20, 8]];
+  const under = [[590, 312, 20, 8], [590, 476, 20, 8]]; // in the middle of the two strokes of chalk, which sag to 312 and 320, and of the pastel
   const was = [await on(tab, seen, under[0]), await on(tab, seen, under[1])];
   await on(tab, send, { do: 'pick', tool: 'circle_eraser' });
   for (let i = 0; i < 2; i++) await tab.drag([600, 290], [600, 390], [600, 490]);
@@ -213,15 +214,17 @@ try {
   await shot(tab, 'rubbed');
   const rubbed = [await on(tab, seen, under[0]), await on(tab, seen, under[1])];
   const sum = ({ mean }) => mean[0] + mean[1] + mean[2];
-  const bare = sum(await on(tab, seen, [590, 440, 20, 8]));
+  const bare = sum(await on(tab, seen, [590, 400, 20, 8])); // between pastel and charcoal
   const dark = (r) => bare - sum(r);
   check(rubbed.every((r, i) => dark(r) > 2 && dark(r) * 2.5 < dark(was[i])), `sticks: the eraser rubs the paint away but for a trace, before and after the ink: ${JSON.stringify([bare, was, rubbed])}`);
   check((await on(tab, runs)).map((r) => r.parts).join() === '8,3', `sticks: each run has the rubber's two strokes: ${JSON.stringify(await on(tab, runs))}`);
   const again = await on(tab, printed);
   check(again.runs.length === 2 && again.runs.every((r) => r.off < 3), `sticks: a saved page is rubbed too: ${JSON.stringify(again.runs)}`);
-  for (let i = 0; i < 2; i++) await on(tab, send, { do: 'undo' });
-  await drawn(tab);
-  await until(tab, done, Boolean, 'sticks: back');
+  for (let i = 0; i < 2; i++) { // each in a frame of its own, as a hand does it
+    await on(tab, send, { do: 'undo' });
+    await drawn(tab);
+    await until(tab, done, Boolean, 'sticks: back');
+  }
   check(await on(tab, kept), 'sticks: undo brings the paint back');
   await on(tab, send, { do: 'pick', tool: 'select' });
 

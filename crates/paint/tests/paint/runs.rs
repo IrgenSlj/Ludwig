@@ -89,6 +89,20 @@ fn a_stroke_taken_back_leaves_no_trace_wherever_it_lay() {
     }
 }
 
+/// Each Undo in a frame of its own, as a hand presses it (2027-01-01: the second one left its paint).
+#[test]
+fn strokes_taken_back_one_after_the_other_leave_no_trace() {
+    let marks = three();
+    let (mut run, mut page) = (Run::new(Grain::ROUGH), Pictures::new());
+    step(&mut run, &mut page, 0, &marks);
+    for left in [2, 1, 0] {
+        step(&mut run, &mut page, left, &[]);
+        assert_eq!(page, fresh(&marks[..left]), "{left} left");
+    }
+    step(&mut run, &mut page, 0, &marks);
+    assert_eq!(page, fresh(&marks), "all again");
+}
+
 #[test]
 fn what_is_shown_again_changes_nothing() {
     let marks = three();

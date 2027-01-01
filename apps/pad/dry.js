@@ -98,6 +98,7 @@ class Paint {
     this.canvases = new Map(); // 'i,j' -> { i, j, g }
     this.light = ''; // where the light comes from that its picture is in
     this.old = new Map(); // 'i,j' -> the tiles whose picture is out of date, and whether they are there
+    this.spent = false; // its last stroke was taken back, and what lay under the one before is not kept
   }
 
   /** How many of these it has already, from the first on. */
@@ -107,9 +108,9 @@ class Paint {
     return n;
   }
 
-  /** Whether it can go on to these: all but its last stroke stay. */
+  /** Whether it can go on to these: all but its last stroke stay, or all, where one was just taken back. */
   leadsTo({ parts, cell }, tooth) {
-    return this.cell === cell && this.tooth === tooth && this.has(parts) >= this.parts.length - 1;
+    return this.cell === cell && this.tooth === tooth && this.has(parts) >= this.parts.length - (this.spent ? 0 : 1);
   }
 
   /** Goes on to these strokes, in this light, until the time is up; whether it came to the end, its pictures too. */
@@ -134,6 +135,7 @@ class Paint {
 
   /** Keeps the first strokes and lays `more` on them. */
   show(keep, more) {
+    this.spent = !more.length && (this.spent || keep < this.parts.length);
     return this.ask(keep, more, (x, n) => this.changed(x, x.paint_show(n), 0));
   }
 
