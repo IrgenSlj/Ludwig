@@ -75,7 +75,7 @@ export function stood(ends, m, [w, h], taken = [], finger = false) {
 }
 
 /** The names in one view of 3D. */
-class Standing extends GridNames {
+export class Standing extends GridNames {
   /** Lays them for the view that sees by `m`, `[w, h]` px large, and draws them on `g`, whose corner is the view's. */
   stand(g, m, size) {
     this.shown = stood(this.ends, m, size, this.taken, this.finger);

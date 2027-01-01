@@ -20,7 +20,7 @@ export class Sitter {
   /** A picture by a view's name, `w` by `h` px, in base64: a view of 3D as the person has it where it is in sight, else all of the
    * solids from there, or what is named (`about`, or the box `within`) alone; or a drawing, all of it or its part `within`. */
   async picture(name, [w, h], within, about) {
-    const { s, now, solids } = this.windows;
+    const { s, now, solids, pad } = this.windows;
     const kept = () => this.windows.keptNames();
     const to = named(name, s, kept) ?? s.sheets.find((sh) => sh.name.toLowerCase() === name.toLowerCase());
     const sheet = to?.sheet ?? to?.id;
@@ -34,7 +34,7 @@ export class Sitter {
       if (near !== undefined && !solids.name(near)) return { refused: this.windows.nobody(near) };
       const view = now.parts.find((p) => same(p, to) && solids.views.includes(p) && p.by === solids.x);
       const dress = now.parts.find(inSpace)?.dress;
-      return { picture: picture(solids, { ...(view ? { view } : { place: to.kept ?? to.place, dress }), near }, w, h).toDataURL('image/png').split(',')[1] };
+      return { picture: picture(solids, { ...(view ? { view } : { place: to.kept ?? to.place, dress }), near, ends: near === undefined ? pad.groundEnds().ends : [] }, w, h).toDataURL('image/png').split(',')[1] };
     } catch (e) {
       return { refused: { code: 'no_picture', message: e.message } };
     }

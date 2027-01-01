@@ -100,7 +100,7 @@ const PICKED: &[(&str, &[&str])] = &[
 const ELSEWHERE: &[(&str, &[&str], &str)] = &[
     ("grid", &["row"], "the way the pointer lies from the last crossing"),
     ("grid", &["held", "rename", "after"], "the properties window, each line in a row of its own"),
-    ("grid", &["run_past", "in_order"], "the foot of the properties window"),
+    ("grid", &["run_past", "run_clear", "in_order"], "its own window, under Look"),
     ("grid", &["binds"], "the properties window"),
     ("restore", &["grid"], "a deleted one has nothing left to pick"),
     ("trim", &["boundaries"], "it is cut at whatever crosses it"),

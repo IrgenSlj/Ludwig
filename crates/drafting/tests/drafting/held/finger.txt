@@ -131,8 +131,8 @@ rim 1: 7f8cd e4ca1 bd88e 7eb8d 7eb8d b718d 76403
 rim 2: ad179 dee68 a6f70 f05d3 f05d3 22654 76403
 rim 3: 53879 70368 e0273 decd7 decd7 e5354 76403
 delete_solid 0: 49a0a f37c6 37efd 92d6f 92d6f ea375 76403
-grid 0: 9efb1 0adcb 488a3 c0d9c 35738 3f330 a0d97
-grid 1: d1498 fa8d3 9d979 87756 d6c78 7487b a0d97
+grid 0: 9efb1 0adcb 5edfa 43e4e 20914 80e5d a0d97
+grid 1: d1498 fa8d3 7dacf 8061e 65592 500a0 a0d97
 restore 0: f2f1f 7931c 7931c 44aeb 44aeb 7931c 8329a
 types 0: 88106 1915c 62507 f307f a271f d80a5 ab1cc
 types 1: 23bd9 6d802 66272 a1b58 24b5a ce263 eabf6

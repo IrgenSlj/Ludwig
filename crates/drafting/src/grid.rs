@@ -5,12 +5,14 @@ pub(crate) mod explode;
 pub(crate) mod guess;
 mod hand;
 mod leads;
+mod length;
 pub(crate) mod restore;
 pub(crate) mod slide;
 
 use crate::Command;
 use crate::fields;
 use leads::moved;
+use length::{CLEAR, Length, PAST};
 use ludwig_book::Point2;
 use ludwig_book::edit::Edit;
 use ludwig_book::grid::look::{self, Look};
@@ -73,11 +75,6 @@ const NAMES: Field = (
     r#"{"type":"number","minimum":1,"maximum":50,"description":"How high the names of the grid's lines are, in mm on paper; 3.5 when left out of a new grid."}"#,
 );
 
-const PAST: Field = (
-    "run_past",
-    r#"{"type":"number","minimum":0,"maximum":500,"description":"How far the grid's lines run past the last one they cross, at the end with the name, in mm on paper; half of it at the other end. 10 when left out of a new grid."}"#,
-);
-
 const IN_ORDER: Field = (
     "in_order",
     r#"{"type":"boolean","description":"Names all lines of the grid anew as they stand: 1, 2, 3 across and A, B, C up."}"#,
@@ -105,6 +102,7 @@ pub(crate) const COMMAND: Command = Command::new(
         fields::COLOUR,
         NAMES,
         PAST,
+        CLEAR,
         IN_ORDER,
         fields::RENAME,
         fields::REMOVE,
@@ -143,7 +141,7 @@ struct Said {
 
 /// `{"steps_across": "3x6000 4500", "steps_up": "2x5000"}` lays the grid, or lays those rows of it anew.
 /// `{"grid_line": "B", …}` changes one line, or adds it with `row` and `stands`; `{"row": "across", "after": 6000}` adds the
-/// next one by itself. A run of lines is `2-8`; `{"held": true}` alone holds every line. `binds` says what goes along with a line. `weight`, `dash`, `colour`, `name_height` and `run_past` are the look of all of it, and
+/// next one by itself. A run of lines is `2-8`; `{"held": true}` alone holds every line. `binds` says what goes along with a line. `weight`, `dash`, `colour`, `name_height`, `run_past` and `run_clear` are the look of all of it, and
 /// `{"in_order": true}` names its lines anew. `{"remove": true}` alone takes the grid away. `{"grid": "Grid 2", …}` says which one.
 fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     if !cx.layered {
@@ -169,14 +167,14 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     };
     let (line, said, (across, up, corner, turned)) = read().map_err(|e: Error| e.to_string())?;
     let more = |f: Fields| {
-        let sizes = (f.opt::<f64>("name_height")?, f.opt::<f64>("run_past")?);
+        let sizes = (f.opt::<f64>("name_height")?, Length::read(&f)?);
         let ways = (f.or("alone", false)?, f.opt::<Binds>("binds")?);
         Ok((ways, Relayer::read(&f)?, sizes, f.or("in_order", false)?, f.opt::<String>("grid")?))
     };
-    let ((alone, binds), lines, (names, past), in_order, which) =
+    let ((alone, binds), lines, (names, length), in_order, which) =
         Fields::of(args).and_then(more).map_err(|e| e.to_string())?;
     let grid = one_of(cx.book, which.as_deref(), across.is_some() || up.is_some())?;
-    let looks = lines != Relayer::default() || names.is_some() || past.is_some() || binds.is_some();
+    let looks = lines != Relayer::default() || names.is_some() || length.is_some() || binds.is_some();
     let whole = across.is_some() || up.is_some() || corner.is_some() || turned.is_some() || looks;
     let one = said.row.is_some() || said.stands.is_some() || said.after.is_some();
     if let Some(name) = line {
@@ -231,7 +229,9 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     }
     def.look = def.look.with(&lines.onto(&def.look.onto(look::layer(cx.book))), &look::layer(cx.book));
     def.look.names = names.or(def.look.names);
-    def.look.past = past.or(def.look.past);
+    if let Some(length) = length {
+        length.onto(&mut def.look);
+    }
     def.binds = binds.unwrap_or(def.binds);
     if let Some(held) = said.held {
         def.hold(held);

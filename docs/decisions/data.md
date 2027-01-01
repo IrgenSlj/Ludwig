@@ -38,6 +38,10 @@ related parts after a rename, and changing a type rebuilds no solid. An ordinary
   A key lets a dimension or wall name a line that is renamed or gets a neighbour.
 - **Shown:** `grid/shown.rs` derives lines, circles and names per figure, sized for the view's scale: plans show all, what stands shows the
   lines it sees end on, 3D shows them once on the ground. One layer, Grid, has the look and hides it.
+- **Clear of what is built (2.49, V477):** `grid/clear.rs` reckons at each look, and keeps nothing: the field of the lines grows by each solid
+  in sight that lies in it or so near that a name would stand on it, and the lines end 10 mm on paper past that, or as far as `run_clear`
+  says, in mm in the model. What stands apart, as another house, makes no line longer. A grid of before keeps its `run_past`, mm on paper past
+  the last line, until it is given the other. On the ground both ends go as far, for in 3D either may have the name.
 - **By hand:** each step is its own line and undo, so uneven steps need no typed list. A click finds lines as a tool's temporary curves
   (`shown::near`), so a crossing is kept as a point: what stands on a line is found when it moves.
 - **It leads:** `drafting/src/grid/leads.rs` finds what stands on a moving line, keeping no tie: a solid centred on it that does not reach the

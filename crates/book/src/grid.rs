@@ -10,6 +10,7 @@ use look::Look;
 use ludwig_math::tol::RESOLUTION;
 use std::ops::Range;
 
+mod clear;
 pub mod look;
 pub mod shown;
 pub mod table;

@@ -14,7 +14,6 @@ use ludwig_book::part::{Definition, How, axis};
 use ludwig_book::places::Pose;
 use ludwig_book::roof::{GABLE, LEAST_SLOPE};
 use ludwig_math::angle;
-use ludwig_plane::curve::Curve;
 use ludwig_plane::path::Path;
 use ludwig_plane::place::Motion;
 use ludwig_plane::scale::Scale;
@@ -209,7 +208,8 @@ impl Seen {
                 turn.rise *= long;
             }
             How::Along(along) => {
-                let wide = self.flat.even().or_else(|| self.along(straight(&figure.path(&along.path)?)?.perp()));
+                let wide =
+                    self.flat.even().or_else(|| self.along(extent::straight(&figure.path(&along.path)?)?.perp()));
                 let wide = wide.ok_or(SWEPT)?;
                 if along.climb != 0.0 && self.even().is_none() {
                     return Err(CLIMBS);
@@ -267,13 +267,6 @@ impl Seen {
         }
         Ok(lines)
     }
-}
-
-/// Which way a path of one straight run goes.
-pub(super) fn straight(path: &Path) -> Option<Vec2> {
-    let way = Dir2::new(path.end() - path.start())?.vec();
-    let runs = |c: &Curve| matches!(c, Curve::Seg(s) if (s.b() - s.a()).cross(way).abs() <= LEVEL * s.length());
-    path.curves().iter().all(runs).then_some(way)
 }
 
 fn finish(finish: &mut Finish, by: f64) {

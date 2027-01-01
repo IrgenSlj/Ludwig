@@ -142,6 +142,8 @@ impl ToJson for Table {
             .field("in_order", &def.in_order())
             .field("dash", &dash.name())
             .field("text", &Short(def.look.names.unwrap_or(HEIGHT)))
+            .field("past", &def.look.past.map(Short))
+            .field("clear", &def.look.clear.map(|all| all.map(Short)))
             .field("corner", &[Short(def.corner.x), Short(def.corner.y)])
             .field("turned", &Short(def.turned));
     }

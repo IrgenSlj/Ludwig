@@ -90,6 +90,22 @@ const press = async (tab, text) => {
   if (at) await tab.click(...at);
 };
 
+/** How far its lines go past what is built (V477), in metres under Look. */
+const clear = async (tab) => {
+  const set = () => JSON.stringify(JSON.parse(window.pad.pad.book()).grids.filter((g) => !g.meta.deleted)[0].run_clear ?? null);
+  const shows = () => [...document.querySelectorAll('#grid label.field')].find((l) => l.textContent.startsWith('Clear'))?.querySelector('input').value;
+  await until(tab, shows, (v) => v === 'Auto', 'grid: by itself its lines go clear of what is built');
+  for (const [typed, has, says] of [['2,5', '[2500,2500,2500,2500]', '2.5'], ['1, 2, 3, 4', '[1000,2000,3000,4000]', '1, 2, 3, 4']]) {
+    await type(tab, 'Clear', typed);
+    await until(tab, set, (v) => v === has, `grid: typed in metres, ${typed}`);
+    await until(tab, shows, (v) => v === says, `grid: and said in metres, ${says}`);
+  }
+  await type(tab, 'Clear', 'far');
+  await until(tab, () => document.querySelector('#grid [role=alert]')?.textContent ?? '', (t) => t.includes('Auto'), 'grid: what is no distance is refused');
+  await type(tab, 'Clear', 'auto');
+  await until(tab, set, (v) => v === 'null', 'grid: and by itself again');
+};
+
 /** Hidden and shown at its foot, and deleted under Look after a yes alone (V241). */
 const whole = async (tab) => {
   const keys = () => [...document.querySelectorAll('#grid .actions button')].map((b) => b.textContent).join();
@@ -103,6 +119,7 @@ const whole = async (tab) => {
   await press(tab, 'Look');
   if (process.env.SHOT) await inked(tab, 'look');
   await until(tab, keys, (t) => t === 'Explode,Delete', 'grid: under Look stands what is done with all of it');
+  await clear(tab);
   await press(tab, 'Solid');
   await until(tab, () => JSON.parse(window.pad.pad.book()).grids[0].dash, (d) => d === 'solid', 'grid: its lines are solid');
   await on(tab, send, { do: 'undo' });
@@ -267,6 +284,8 @@ const window_ = async (tab) => {
   if (process.env.SHOT) await inked(tab, 'wrong');
   await type(tab, '3, mm from the line before', '4300');
   await until(tab, rows, (t) => t === said, 'grid: each was one step');
+  // A grid of before, whose lines go so far on paper, still says so.
+  await on(tab, call, 'grid', { run_past: 10 });
   // What is refused stays in its field, and the window says why. An undo let go of what was chosen.
   await tab.click(...at);
   await until(tab, () => document.querySelector('#properties.on') !== null, Boolean, 'grid: chosen again');
@@ -284,6 +303,7 @@ const window_ = async (tab) => {
   };
   const [stays, why] = (await until(tab, wrong, (w) => w?.[0] === 'askew', 'grid: a wrong value stays in its field')) ?? [];
   check(why?.length > 5, `grid: and the window says why: ${stays}, ${why}`);
+  await on(tab, send, { do: 'undo' });
   await floors(tab);
   await whole(tab);
   await apart(tab, at);

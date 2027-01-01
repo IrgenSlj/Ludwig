@@ -1,6 +1,7 @@
 // A clean picture of a sheet or a view of 3D (CAM5 a): for an agent by its name, whether it is in sight or not, and by hand from the
 // export window as wide as asked. The same view gives the same picture, whatever is picked, and the window shows nothing of it.
 
+import { writeFileSync } from 'node:fs';
 import { check } from './common.mjs';
 import { exported, hands, on, ready, served, until } from './page.mjs';
 
@@ -113,6 +114,16 @@ try {
   const near = await taken(tab, 'Perspective', [900, 600], null, 'Post');
   check(near.sum !== plain.sum && near.sum !== post.sum, 'picture: near a solid as the person has it turned');
   check((await on(tab, screen)) === before, `picture: and they still stand where they stood: ${before} ${await on(tab, screen)}`);
+  // The names of the grid's lines are in it, for who asked reads them; near one solid they are not.
+  await on(tab, call, 'grid', { steps_across: '4000', steps_up: '2000' });
+  await on(tab, async () => (window.pad.solids.changed(), window.pad.solids.ready())); // what is called here past the page is not told to it
+  const named = await taken(tab, 'Perspective', [900, 600]);
+  await on(tab, () => (window.pad.pad.groundEnds = () => ({ ends: [], shift: null })));
+  const bare = await taken(tab, 'Perspective', [900, 600]);
+  await on(tab, () => delete window.pad.pad.groundEnds);
+  check(named.sum !== bare.sum, `picture: the grid's names are in it: ${named.all} ${bare.all}`);
+  if (process.env.SHOT) writeFileSync(`${process.env.SHOT}-names.png`, Buffer.from((await on(tab, () => window.pad.windows.picture('Perspective', [900, 600]))).picture, 'base64'));
+  await on(tab, send, { do: 'undo' });
   const large = await taken(tab, 'Perspective', [3600, 2400]);
   check(large.width === 3600 && Math.abs(large.all / plain.all - 1) < 0.03, `picture: four times as large it shows the same: ${large.all} ${plain.all}`);
 

@@ -1,5 +1,9 @@
 //! How big a part is as it is drawn, and how high it stands: from its outline, its depth and the lines it is split by, without making its solid.
 
+mod around;
+
+pub use around::{around, straight};
+
 use crate::frame::{AXIS_TOL, Frame};
 use crate::hit::Bounds;
 use crate::loft::Top;
@@ -145,8 +149,13 @@ pub fn on(book: &Book, part: &Part, at: Pose, figure: &Frame) -> Option<Bounds> 
 
 /// The same along any unit vector of the model, from the model's zero.
 pub fn along(book: &Book, part: &Part, at: impl Into<Pose>, way: Vec3) -> Option<[f64; 2]> {
-    let (origin, u, v, z) = at.into().axes()?;
     let (outline, sides) = drawn(book, part)?;
+    told(book, part, at.into(), way, (outline, &sides))
+}
+
+/// As its outline and the lines that split it tell.
+fn told(book: &Book, part: &Part, at: Pose, way: Vec3, (outline, sides): (&Path, &[Side])) -> Option<[f64; 2]> {
+    let (origin, u, v, z) = at.axes()?;
     // How much a step on the drawing goes that way.
     let up = Vec2::new(u.dot(way), v.dot(way));
     let through = match &part.def.how {
@@ -210,7 +219,7 @@ pub fn along(book: &Book, part: &Part, at: impl Into<Pose>, way: Vec3) -> Option
     let [low, high] = match Dir2::new(up) {
         // It lies flat.
         None => [0.0, 0.0],
-        Some(d) => reach(&ends(outline, &sides, d.vec()), &sides, up),
+        Some(d) => reach(&ends(outline, sides, d.vec()), sides, up),
     };
     let [low, high] = [low + through.min(0.0), high + through.max(0.0)].map(|h| origin.to_vec().dot(way) + h);
     (low.is_finite() && high.is_finite()).then_some([low, high])
@@ -254,9 +263,14 @@ fn item<'a>(book: &'a Book, part: &Part, id: &ItemId) -> Option<&'a Item> {
     figure.item(id).filter(|i| !i.meta.deleted)
 }
 
+/// A part's outline.
+fn drawn_path<'a>(book: &'a Book, part: &Part) -> Option<&'a Path> {
+    Some(&path(book, part, &part.def.outline)?.path)
+}
+
 /// A part's outline and the lines it is split by.
 fn drawn<'a>(book: &'a Book, part: &Part) -> Option<(&'a Path, Vec<Side>)> {
-    let outline = &path(book, part, &part.def.outline)?.path;
+    let outline = drawn_path(book, part)?;
     let mut sides = Vec::new();
     for half in &part.def.halves {
         let [at, to] = path(book, part, &half.line)?.straight()?;

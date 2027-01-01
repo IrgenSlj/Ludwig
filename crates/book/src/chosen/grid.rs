@@ -2,7 +2,7 @@
 //! have a window of their own ([`crate::grid::table`]). What sets them is the grid's own call.
 
 use super::{Chosen, Row, Shared, To, dashes, row, weights};
-use crate::grid::look::{self, PAST};
+use crate::grid::look;
 use crate::grid::{Binds, GridId};
 use crate::json::Short;
 use crate::json::{self, Named};
@@ -27,7 +27,8 @@ impl Chosen {
         rows.extend(dash.map(|r| r.offers(dashes()).broken(Some(look.dash))));
         let weight = said("weight", "Thickness", look.weight.to_string());
         rows.extend(weight.map(|r| r.offers(weights(Some(look.weight)))));
-        let past = said("run_past", "Past the end", json::to_string(&Short(def.look.past.unwrap_or(PAST))));
+        // What is built says how long the lines of any other are; the grid's own window has that.
+        let past = def.look.past.and_then(|past| said("run_past", "Past the end", json::to_string(&Short(past))));
         rows.extend(past.map(Row::number));
         let binds = [(Binds::Roles, "What has a role"), (Binds::All, "All on it"), (Binds::None, "Nothing")];
         let binds = binds.map(|(b, read)| (b.name().to_owned(), read.to_owned())).to_vec();

@@ -223,7 +223,12 @@ export class GridWindow {
   look(t) {
     const of = (name, value, unit, given) => {
       const wrong = this.wrong?.name === name ? this.wrong : null;
-      const box = field(name, { value: wrong?.value ?? value }, (v) => v && v !== value && this.set(given(v), name, v));
+      const box = field(name, { value: wrong?.value ?? value }, (v) => {
+        if (!v || v === value) return;
+        const to = given(v);
+        if (typeof to === 'string') this.refuse(name, v, to);
+        else this.set(to, name, v);
+      });
       box.classList.toggle('wrong', Boolean(wrong));
       box.append(h('small', {}, unit));
       return this.said(box, wrong);
@@ -232,10 +237,25 @@ export class GridWindow {
     return [
       oneOf('Look', LOOKS.map(([value, text]) => ({ value, text, pressed: value === t.dash })), (dash) => this.set({ dash })),
       of('Text', String(t.text), 'mm', (v) => ({ name_height: number(v) })),
+      this.clear(t, of),
       of('Corner', t.corner.join(', '), 'mm', (v) => ({ corner: v.split(/[\s,;]+/).map(Number) })),
       of('Turn', String(t.turned), '°', (v) => ({ turned: number(v) })),
       ...this.whole(t),
     ];
+  }
+
+  /** How far the lines go past what is built, in m: by itself, as far everywhere, or on the left, on the right, below and above. */
+  clear(t, of) {
+    const metres = (mm) => String(mm / 1000);
+    const all = t.clear && (new Set(t.clear).size === 1 ? t.clear.slice(0, 1) : t.clear);
+    const now = all ? all.map(metres).join(', ') : t.past === null ? 'Auto' : `${t.past} mm on paper`;
+    const row = of('Clear', now, all ? 'm' : '', (v) => {
+      const far = v.split(/[\s;]+|,\s+/).filter(Boolean).map((n) => Math.round(Number(plain(n)) * 1e6) / 1000);
+      if (/^auto$/i.test(v)) return { run_clear: 'auto' };
+      return far.every(Number.isFinite) && [1, 4].includes(far.length) ? { run_clear: far.length === 1 ? far[0] : far } : 'Not a distance in m. Try 10, or Auto.';
+    });
+    row.title = 'How far the lines go past what is built, in m: Auto, one distance, or four: left, right, below, above';
+    return row;
   }
 
   /** What is done with all of it. It goes only after a yes: much stands on it. */

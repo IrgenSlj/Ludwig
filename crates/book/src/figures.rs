@@ -103,7 +103,7 @@ pub fn packed(pieces: &[Piece3]) -> Vec<u8> {
 
 /// The building's grid lies on the ground, once.
 fn grid(book: &Book, out: &mut Vec<Piece3>) {
-    on(book, &Frame::plan(Point3::default()), crate::grid::shown::ground(book).iter(), out);
+    on(book, &Frame::plan(Point3::default()), crate::grid::shown::lying(book).iter(), out);
 }
 
 fn on<'a>(book: &Book, frame: &Frame, items: impl Iterator<Item = &'a Item>, out: &mut Vec<Piece3>) {

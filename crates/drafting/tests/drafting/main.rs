@@ -42,6 +42,7 @@ mod fixed;
 mod floor_plan;
 mod grid;
 mod grid_chosen;
+mod grid_clear;
 mod grid_crossings;
 mod grid_explode;
 mod grid_hand;

@@ -9,8 +9,8 @@ use crate::refused::EditError;
 
 /// How high a name is lettered where the grid does not say, in mm on paper.
 pub const HEIGHT: f64 = 3.5;
-/// How far a line runs past the last one it crosses, at the end with its name, where the grid does not say, in mm on paper. At its
-/// plain end it is half.
+/// How far a line runs past what is built, and past the last line it crosses, at the end with its name, where the grid does not say,
+/// in mm on paper. At its plain end it is half.
 pub const PAST: f64 = 10.0;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -23,8 +23,11 @@ pub struct Look {
     pub colour: Option<Option<Colour>>,
     /// How high the names are, in mm on paper.
     pub names: Option<f64>,
-    /// How far its lines run past the last one they cross, in mm on paper.
+    /// How far its lines run past the last one they cross, in mm on paper, whatever is built there: how it was said at first.
     pub past: Option<f64>,
+    /// How far they run clear of what is built, in mm in the model: on the left, on the right, below and above ([`super::clear`]).
+    /// With neither they go as far on paper as [`PAST`] past that.
+    pub clear: Option<[f64; 4]>,
 }
 
 impl Look {
@@ -36,6 +39,7 @@ impl Look {
             colour: (def.colour != layer.colour).then_some(def.colour),
             names: self.names,
             past: self.past,
+            clear: self.clear,
         }
     }
 
@@ -59,6 +63,14 @@ impl Look {
         if self.past.is_some_and(|p| !(0.0..=500.0).contains(&p)) {
             return Err(EditError::Invalid("a grid's lines run 0 to 500 mm on paper past the last one they cross"));
         }
+        if self.clear.is_some_and(|all| !all.iter().all(|far| (0.0..=1e6).contains(far))) {
+            return Err(EditError::Invalid("a grid's lines run 0 to 1000 m clear of what is built"));
+        }
+        if self.past.is_some() && self.clear.is_some() {
+            return Err(EditError::Invalid(
+                "a grid's lines run past the last one they cross, or clear of what is built",
+            ));
+        }
         Ok(())
     }
 
@@ -73,6 +85,7 @@ impl Look {
             "run_past",
             &self.past,
         );
+        o.field_if(self.clear.is_some(), "run_clear", &self.clear);
     }
 
     pub(super) fn read(f: &Fields) -> Result<Self, Error> {
@@ -82,7 +95,8 @@ impl Look {
             Some(c) => Some(Some(Colour::parse(c).ok_or_else(|| Error::new("a colour is written #rrggbb"))?)),
         };
         let (names, past) = (f.opt("name_height")?, f.opt("run_past")?);
-        Ok(Self { weight: f.opt("weight")?, dash: f.opt("dash")?, colour, names, past })
+        let clear = f.opt("run_clear")?;
+        Ok(Self { weight: f.opt("weight")?, dash: f.opt("dash")?, colour, names, past, clear })
     }
 }
 

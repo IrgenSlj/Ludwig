@@ -46,10 +46,7 @@ fn a_line_of_it_that_is_chosen_tells_of_its_grid() {
     click(&mut r, 700.0, 250.0);
     assert!(r.pad.chrome().status.grid.is_some());
     assert_eq!(r.pad.chrome().status.selected, 0);
-    assert_eq!(
-        told(&r).unwrap(),
-        "Grid | Colour: medium | Line: dash_dot | Thickness: 13 | Past the end: 10 | Goes along: roles"
-    );
+    assert_eq!(told(&r).unwrap(), "Grid | Colour: medium | Line: dash_dot | Thickness: 13 | Goes along: roles");
 
     // Beside it nothing is chosen, and neither is it with something else.
     click(&mut r, 550.0, 250.0);

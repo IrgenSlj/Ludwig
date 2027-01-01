@@ -618,6 +618,7 @@ pub fn seen(book: &Book, print: Option<&Print>, item: &Item) -> u64 {
     });
     // What is drawn beside its items: of its parts, and of the grids.
     mark = grid::shown::metas(book).fold(mark, fold);
+    mark = grid::shown::built(book).fold(mark, |mark, n| (mark ^ n).wrapping_mul(0x100_0000_01b3).rotate_left(29));
     book.parts.iter().filter(|p| p.def.of == view.of).fold(mark, |mark, p| fold(mark, &p.meta))
 }
 

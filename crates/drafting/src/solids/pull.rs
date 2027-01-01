@@ -3,7 +3,7 @@
 
 use super::change::{Change, Going, Planned, Which, changed, going, inside, lines, picks, placed};
 use super::places::{Axes, framed, seen_from};
-use super::sized::{Figure, straight};
+use super::sized::Figure;
 use super::{Carry, Fault, Taken, carry_on, free, places, whole};
 use crate::extrude;
 use crate::refs::TOL;
@@ -18,7 +18,6 @@ use ludwig_book::outline;
 use ludwig_book::part::{Definition, Half, How, axis};
 use ludwig_book::pipe::Leg;
 use ludwig_book::places::{PartPlace, PlaceId, Pose};
-use ludwig_math::angle;
 use ludwig_math::area::polygon_area;
 use ludwig_math::curve::Line2;
 use ludwig_plane::hit::{Hit, hits, line_hits};
@@ -78,7 +77,7 @@ impl Pull {
         let mut reach = [f64::INFINITY, f64::NEG_INFINITY];
         for &(part, only) in taken {
             for place in places((part, only)) {
-                let [low, high] = spans(cx, part, place.pose, ahead).ok_or(Fault::Outside)?;
+                let [low, high] = extent::around(cx.book, part, place.pose, ahead).ok_or(Fault::Outside)?;
                 reach = [reach[0].min(low), reach[1].max(high)];
             }
         }
@@ -176,59 +175,6 @@ fn cuts(figure: &Figure, def: &Definition) -> Option<Vec<Cut>> {
     Some(halves.iter().flat_map(met).filter(|(p, _)| stays(p)).collect())
 }
 
-/// From where to where a solid at this place reaches a way through the model. Where its lines alone don't tell, it is no less
-/// than that.
-fn spans(cx: &Cx, part: &Part, at: Pose, way: Vec3) -> Option<[f64; 2]> {
-    if let Some(exact) = extent::along(cx.book, part, at, way) {
-        return Some(exact);
-    }
-    let (def, (origin, x, y, z)) = (&part.def, at.axes()?);
-    let figure = Figure { sheet: cx.book.sheet(&def.of)?, laid: None };
-    let (flat, up) = (Vec2::new(way.dot(x), way.dot(y)), way.dot(z));
-    let (outline, far) = (figure.path(&def.outline)?, |path: &Path| extent::wide(path, flat));
-    let thick = |[low, high]: [f64; 2], by: f64| [low + by.min(0.0), high + by.max(0.0)];
-    let [low, high] = match &def.how {
-        How::Loft(loft) => {
-            let ([low, high], rise) = (far(&outline), loft.height * up);
-            let [top, over] = match &loft.top {
-                Top::Path { path, .. } => far(&figure.path(path)?),
-                Top::Point(p) => [p.to_vec().dot(flat); 2],
-                Top::Lean(by) => {
-                    let lean = angle::direction(*by)?;
-                    // Outwards it gets wider.
-                    let out = (loft.height * lean.y() / lean.x()).min(0.0).abs() * flat.length();
-                    [low - out, high + out]
-                }
-            };
-            [low.min(top + rise), high.max(over + rise)]
-        }
-        How::Along(along) => {
-            let path = figure.path(&along.path)?;
-            let ([left, right], [foot, top]) =
-                (extent::wide(&outline, along.up.perp()), extent::wide(&outline, along.up));
-            // Its region stands square to the path: beside a straight one as far as it is wide, beside any other at most so far.
-            let beside = straight(&path).map_or(1.0, |to| flat.cross(to).abs());
-            let out = ((right - left) / 2.0 + along.at.x.abs()) * beside;
-            let [low, high] = thick(thick(far(&path), along.climb * up), (top - foot) * up);
-            [low - along.at.y * up - out, high - along.at.y * up + out]
-        }
-        How::Turn(turn) => {
-            let [a, b] = axis(figure.sheet.item(&turn.about.item)?, turn.about.span)?;
-            let along = Dir2::new(b - a)?.vec();
-            let on = |way: Vec2, n: f64| n - a.to_vec().dot(way);
-            let out = extent::wide(&outline, along.perp()).map(|n| on(along.perp(), n).abs());
-            let ends = thick(extent::wide(&outline, along).map(|n| on(along, n)), turn.rise);
-            // As far as the way goes along the axis, and as far as it goes square to that.
-            let (as_far, square) = (flat.dot(along), Vec2::new(flat.cross(along), up).length());
-            let [low, high] = ends.map(|n| a.to_vec().dot(flat) + n * as_far);
-            [low.min(high) - out[0].max(out[1]) * square, low.max(high) + out[0].max(out[1]) * square]
-        }
-        How::Depth(_) | How::Pipe(_) | How::Roof(_) => return None,
-    };
-    let on = (origin - Point3::ORIGIN).dot(way);
-    Some([on + low, on + high]).filter(|all| all.iter().all(|n| n.is_finite()))
-}
-
 /// What goes of the solids that are picked, each by its places.
 struct Parted<'a> {
     pull: Pull,
@@ -243,7 +189,8 @@ fn parted<'a>(cx: &Cx<'a>, taken: &[Taken<'a>], ends: [Point3; 2]) -> Result<Par
     let pull = Pull::of(cx, taken, &figure, ends)?;
     let mut all = Parted { pull, whole: Vec::new(), through: Vec::new() };
     for &(part, only) in taken {
-        let lies = |place: &PartPlace| Some((place.id, pull.lies(spans(cx, part, place.pose, pull.way)?)));
+        let lies =
+            |place: &PartPlace| Some((place.id, pull.lies(extent::around(cx.book, part, place.pose, pull.way)?)));
         let lies: Vec<(PlaceId, Lies)> = places((part, only)).filter_map(lies).collect();
         let some = |of: Lies| lies.iter().filter(move |(_, l)| *l == of);
         let through = some(Lies::Through).count();
@@ -307,7 +254,7 @@ fn tools(cx: &mut Cx, all: &mut Vec<Going>) -> Result<Vec<Edit>, Fault> {
     for of in all.iter().filter(linked).filter(|g| !g.root) {
         let Change::Pull(pull) = of.change else { continue };
         let at = of.first().ok_or(Fault::Outside)?;
-        match pull.lies_in(spans(cx, of.part, at, pull.way).ok_or(Fault::Outside)?) {
+        match pull.lies_in(extent::around(cx.book, of.part, at, pull.way).ok_or(Fault::Outside)?) {
             Lies::Through => free(cx, &[of.part], &among)?,
             Lies::Before => stay.push(of.part),
             Lies::Beyond => {
@@ -332,7 +279,7 @@ fn tools(cx: &mut Cx, all: &mut Vec<Going>) -> Result<Vec<Edit>, Fault> {
 /// How a solid is made when it has been pulled.
 pub(super) fn planned(cx: &Cx, of: &Going, pull: &Pull) -> Result<Planned, Fault> {
     let at = of.first().ok_or(Fault::Outside)?;
-    let lies = pull.lies_in(spans(cx, of.part, at, pull.way).ok_or(Fault::Outside)?);
+    let lies = pull.lies_in(extent::around(cx.book, of.part, at, pull.way).ok_or(Fault::Outside)?);
     if !of.root && lies != Lies::Through {
         let step = if lies == Lies::Beyond { pull.by } else { Vec3::ZERO };
         let (mut def, keeps) = (of.def.clone(), |line: &ItemId| (line.clone(), None));

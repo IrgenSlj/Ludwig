@@ -1,7 +1,8 @@
-// A clean picture of a view of 3D (CAM5 a): the solids in the view's look, on paper, at any size. No key lies on it, no grid, no
-// mark of the origin, and nothing in it is picked. It is painted on the canvas that the views share and copied off within one frame,
+// A clean picture of a view of 3D (CAM5 a): the solids in the view's look, on paper, at any size. No key lies on it, no mark of the
+// origin, and nothing in it is picked; the grid's lines have their names where a program asks, which reads them. It is painted on the canvas that the views share and copied off within one frame,
 // so the window shows nothing of it.
 
+import { Standing } from './gridspace.js';
 import { MOVE } from './pointer3d.js';
 
 /** What stands behind the solids. */
@@ -18,8 +19,9 @@ export const fits = (w, h) => (w >= 16 && h >= 16 && w <= SIDE && h <= SIDE && w
 
 /** A canvas of `w` by `h` px with what `view` shows, all of its part of the window and more at the sides where the shape is another;
  * or, for a `place` (its number, or a kept view's name), all of the solids as seen from there; or what a sketch over the model lies on,
- * `through` its place, as a window of `size` px shows it. With `near`, what that names alone (`Solid.name`). */
-export function picture(solids, { view, place, through, near, size: shown, dress }, w, h) {
+ * `through` its place, as a window of `size` px shows it. With `near`, what that names alone (`Solid.name`); with `ends`, the lines of the grid that
+ * have their names there. */
+export function picture(solids, { view, place, through, near, size: shown, dress, ends = [] }, w, h) {
   const why = fits(w, h);
   if (why) throw new Error(why);
   const { brush, canvas, trips, x } = solids;
@@ -57,6 +59,11 @@ export function picture(solids, { view, place, through, near, size: shown, dress
     g.fillStyle = PAPER;
     g.fillRect(0, 0, w, h);
     g.drawImage(canvas, 0, 0);
+    const seen = ends.length && brush.seen(v);
+    if (seen) {
+      g.setTransform(ratio, 0, 0, ratio, 0, 0);
+      Object.assign(new Standing(), { ends }).stand(g, seen, size);
+    }
     return out;
   } finally {
     [canvas.width, canvas.height] = was;

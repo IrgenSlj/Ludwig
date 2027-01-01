@@ -145,7 +145,7 @@ fn space_shows_it_once_and_the_file_has_it() {
     let r = rig();
     let book = r.pad.book();
     // The ends of line 2 before A, on the ground.
-    let near = |p: &Point3| (p.x - 6000.0).abs() < 1e-3 && (p.y + 250.0).abs() < 1.0 && p.z == 0.0;
+    let near = |p: &Point3| (p.x - 6000.0).abs() < 1e-3 && (p.y + 500.0).abs() < 1.0 && p.z == 0.0;
     let count = |all: &[figures::Piece3]| all.iter().filter(|p| p.ends.iter().any(near)).count();
     assert!(count(&figures::loose(book)) > 0);
     assert_eq!(count(&figures::loose(book)), count(&figures::pieces(book)), "once, not on each plan");
