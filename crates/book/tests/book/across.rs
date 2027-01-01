@@ -209,7 +209,7 @@ fn it_is_changed_where_it_is_drawn_and_nowhere_else() {
     let was = book.clone();
     for edit in [Edit::Delete { sheet: sid("front"), id: id.clone() }, lift("front", &id.0, 20.0)] {
         let why = commit(&mut book, &mut h, vec![edit], st(3)).unwrap_err();
-        assert!(matches!(why, EditError::Invalid(why) if why.contains("another drawing")), "{why:?}");
+        assert_eq!(why, EditError::Elsewhere("top".into()));
     }
     assert_eq!(book, was);
 }
@@ -256,4 +256,22 @@ fn a_view_that_is_opened_later_and_a_copy_of_a_peer_have_them_too() {
     assert!(stands(&theirs, "left", "back", "b").is_empty(), "seen from its end it is a point");
     assert_eq!(merge(&mut theirs, &book), 0, "what follows is nobody's news");
     holds(&theirs);
+}
+
+/// A solid is made from what is drawn on its own drawing, and the refusal names that one.
+#[test]
+fn a_solid_is_made_of_the_line_itself_and_not_of_what_stands_for_it() {
+    let (mut book, mut h) = new();
+    let square = [p(2.0, 0.0), p(2.0, 2.0), p(0.0, 2.0), p(0.0, 0.0)].map(|to| Span::Line { to });
+    commit(&mut book, &mut h, vec![drawn("back", "a", p(0.0, 0.0), &square)], st(2)).unwrap();
+    let front = book.sheet(&sid("front")).unwrap();
+    let stood = front.live().next().unwrap().meta.id.clone();
+    let of = |sheet: &str, outline: &str| {
+        let (name, of, places) = ("Box".into(), sid(sheet), vec![Frame::plan(Point3::default())].into());
+        let def = Definition { name, of, outline: iid(outline), places, holes: vec![], ..crate::parts::frame() };
+        vec![Edit::AddPart { id: PartId("box".into()), def }]
+    };
+    let why = commit(&mut book, &mut h, of("front", &stood), st(3)).unwrap_err();
+    assert_eq!(why.to_string(), "this line is drawn on back: change it there");
+    commit(&mut book, &mut h, of("back", "a"), st(4)).unwrap();
 }

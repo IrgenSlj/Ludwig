@@ -8,7 +8,7 @@
 //! stands in several is given it alone.
 
 use super::talk::{Talk, Where};
-use super::{Act, Cx, Draft, Event, Outcome, Seeks, Spot, Tool, under};
+use super::{Act, Away, Cx, Draft, Event, Outcome, Seeks, Spot, Things, Tool, under};
 use crate::Point2;
 use ludwig_book::edit::Edit;
 use ludwig_book::facts::Worn;
@@ -73,8 +73,12 @@ impl Matcher {
     fn tap(&mut self, p: Point2, cx: &mut Cx) -> Vec<Edit> {
         let top = under(cx, p).into_iter().next();
         let book = cx.book;
-        match (top.and_then(|id| book.sheet(cx.sheet)?.item(&id)), &self.taken) {
-            (Some(item), Some(t)) if t.from.0 != item.meta.id => return give(t, item, cx),
+        let sheet = book.sheet(cx.sheet);
+        match (top.and_then(|id| sheet?.item(&id)), &self.taken) {
+            (Some(item), Some(t)) if t.from.0 != item.meta.id => {
+                let of = Things::drawn(book, cx.sheet, vec![ItemId(item.meta.id.clone())]);
+                return of.lines(cx.sheet).flat_map(|line| give(t, &line, cx)).collect();
+            }
             (Some(item), None) => self.taken = Some(take(item, book)),
             _ => self.taken = None,
         }
@@ -82,13 +86,12 @@ impl Matcher {
     }
 }
 
-/// The edits that give `items` the look of the topmost thing at `p`; `None` where nothing lies there.
-pub(super) fn from(p: Point2, items: &[ItemId], cx: &mut Cx) -> Option<Vec<Edit>> {
+/// The edits that give these lines the look of the topmost thing at `p`; `None` where nothing lies there.
+pub(super) fn from(p: Point2, to: &Things, cx: &mut Cx) -> Option<Vec<Edit>> {
     let top = under(cx, p).into_iter().next()?;
-    let sheet = cx.book.sheet(cx.sheet)?;
-    let taken = take(sheet.item(&top)?, cx.book);
-    let others = items.iter().filter(|id| **id != top).filter_map(|id| sheet.item(id));
-    Some(others.flat_map(|item| give(&taken, item, cx)).collect())
+    let taken = take(cx.book.sheet(cx.sheet)?.item(&top)?, cx.book);
+    let others = to.lines(cx.sheet).filter(|(on, id)| (on, id) != (cx.sheet, &top));
+    Some(others.flat_map(|line| give(&taken, &line, cx)).collect())
 }
 
 fn live_parts<'a>(cx: &Cx<'a>) -> impl Iterator<Item = &'a ludwig_book::model::Part> + use<'a> {
@@ -128,8 +131,8 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let one =
         sheet.item(&from).filter(|i| !i.meta.deleted).ok_or_else(|| format!("{} is not on this sheet", from.0))?;
     let taken = take(one, cx.book);
-    let others = items.iter().filter(|id| **id != from).filter_map(|id| sheet.item(id));
-    Ok(others.flat_map(|item| give(&taken, item, cx)).collect())
+    let others = items.into_iter().filter(|id| *id != from).map(|id| (cx.sheet.clone(), id));
+    Ok(others.flat_map(|line| give(&taken, &line, cx)).collect())
 }
 
 fn take(item: &Item, book: &Book) -> Taken {
@@ -141,8 +144,9 @@ fn take(item: &Item, book: &Book) -> Taken {
     Taken { from, ink: book.ink(item), fill, note: matches!(item.body, Body::Note(_)) }
 }
 
-/// The edits that give `item` the style taken; none where it has it already.
-fn give(t: &Taken, item: &Item, cx: &Cx) -> Vec<Edit> {
+/// The edits that give the line `(on, id)` the style taken, on whichever drawing it lies; none where it has it already.
+fn give(t: &Taken, (on, id): &Away, cx: &Cx) -> Vec<Edit> {
+    let Some(item) = cx.book.sheet(on).and_then(|s| s.item(id)) else { return Vec::new() };
     let id = ItemId(item.meta.id.clone());
     let mut pen = t.ink.pen;
     if t.note != matches!(item.body, Body::Note(_)) {
@@ -153,20 +157,15 @@ fn give(t: &Taken, item: &Item, cx: &Cx) -> Vec<Edit> {
     let Ink { pen: was, layer } = cx.book.ink(item);
     let moves = cx.layered && layer != t.ink.layer;
     if moves {
-        edits.push(Edit::Lay {
-            sheet: cx.sheet.clone(),
-            id: id.clone(),
-            layer: t.ink.layer.clone(),
-            own: Own::default(),
-        });
+        edits.push(Edit::Lay { sheet: on.clone(), id: id.clone(), layer: t.ink.layer.clone(), own: Own::default() });
     }
     if moves || pen != was {
-        edits.push(Edit::Restyle { sheet: cx.sheet.clone(), id: id.clone(), pen });
+        edits.push(Edit::Restyle { sheet: on.clone(), id: id.clone(), pen });
     }
     if let (Body::Hatch(h), Some(fill)) = (&item.body, &t.fill) {
         let fill = fill.onto(Some(&h.fill));
         if h.fill != fill {
-            edits.push(Edit::Refill { sheet: cx.sheet.clone(), id, fill });
+            edits.push(Edit::Refill { sheet: on.clone(), id, fill });
         }
     }
     edits

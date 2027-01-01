@@ -84,7 +84,7 @@ pub(crate) fn closed(item: &Item) -> Option<Laid> {
 fn beside<'a>(figure: &'a Sheet, outline: &str) -> impl Iterator<Item = &'a Item> {
     let plane = |item: &Item| section::plane_of(figure, item);
     let of = figure.item(&ItemId(outline.into())).and_then(plane);
-    figure.live().filter(move |i| i.meta.id != outline && plane(i) == of)
+    figure.own().filter(move |i| i.meta.id != outline && plane(i) == of)
 }
 
 /// The closed paths that lie wholly in the outline, clear of it and on its plane, and in no other of them, in the order of the sheet.

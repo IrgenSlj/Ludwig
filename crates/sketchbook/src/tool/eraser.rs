@@ -13,6 +13,7 @@
 use super::{Cx, Draft, Event, Outcome, Tool, look};
 use crate::Point2;
 use crate::taps::Pointer;
+use ludwig_book::across;
 use ludwig_book::cache::Derived;
 use ludwig_book::cut::{self, Capsule, Convex, Left, Rect};
 use ludwig_book::edit::Edit;
@@ -91,7 +92,7 @@ impl Eraser {
         let Some(sheet) = cx.book.sheet(cx.sheet) else { return };
         let tol = RUBBER_PX * cx.units_per_px;
         let Some(reach) = Bounds::of([a, b]).map(|r| r.grow(tol)) else { return };
-        for item in sheet.live() {
+        for item in sheet.own() {
             if self.has(item) || cx.book.passes(item) {
                 continue;
             }
@@ -118,7 +119,7 @@ impl Eraser {
             }
             t.left = left;
         }
-        for item in sheet.live() {
+        for item in sheet.own() {
             if self.has(item) {
                 continue;
             }
@@ -151,6 +152,7 @@ impl Eraser {
                         self.taken = w
                             .items(cx.book, sheet)
                             .into_iter()
+                            .filter(|i| !across::is_line(sheet, i))
                             .map(|i| Taken { item: i.clone(), left: Vec::new() })
                             .collect();
                     }

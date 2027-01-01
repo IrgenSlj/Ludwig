@@ -3,6 +3,7 @@
 //! the lens, how far up or down along a line, the picture. The engine works out where the eye is at each moment.
 
 use crate::Point3;
+use crate::across;
 use crate::eye::EyeId;
 use crate::frame::Frame;
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
@@ -62,7 +63,7 @@ impl Walk {
                 }
                 let sheet = book.sheet(on).filter(|s| !s.head.meta.deleted);
                 let sheet = sheet.ok_or_else(|| EditError::NoSheet(on.clone()))?;
-                let item = sheet.live().find(|i| i.meta.id == line.0).ok_or_else(|| EditError::NoItem(line.clone()))?;
+                let item = across::drawn(book, sheet, line)?;
                 if !matches!(item.body, Body::Path(_)) {
                     return bad("a walk goes along a line, an arc or a curve");
                 }

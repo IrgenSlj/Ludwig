@@ -10,8 +10,9 @@
 use crate::card::joined;
 use crate::frame::{AXIS_TOL, Frame};
 use crate::hit::Shape;
-use crate::model::{Anchor, Body, Book, Item, Path, Place, Sheet, View};
+use crate::model::{Anchor, Body, Book, Item, ItemId, Path, Place, Sheet, SheetId, View};
 use crate::placed::{self, DEEPEST, Seen};
+use crate::refused::EditError;
 use crate::section;
 use crate::{Point2, Vec2, Vec3};
 use ludwig_math::sorted::sort_by;
@@ -40,6 +41,15 @@ pub fn is_line(sheet: &Sheet, item: &Item) -> bool {
 pub(crate) fn named(id: &str) -> Option<(&str, &str)> {
     let (_, rest) = id.strip_prefix(LINE)?.split_once('/')?;
     rest.split_once('/')
+}
+
+/// An item that is there and that was drawn on this sheet, for what is made from it or changes it.
+pub(crate) fn drawn<'a>(book: &Book, sheet: &'a Sheet, id: &ItemId) -> Result<&'a Item, EditError> {
+    if let Some((of, _)) = line_of(sheet, &id.0) {
+        let of = book.sheet(&SheetId(of.into())).map_or(of, |s| &s.head.name);
+        return Err(EditError::Elsewhere(of.into()));
+    }
+    sheet.item(id).filter(|i| !i.meta.deleted).ok_or_else(|| EditError::NoItem(id.clone()))
 }
 
 /// What was drawn on a sheet and is saved with it: all but what stands for a line of another.

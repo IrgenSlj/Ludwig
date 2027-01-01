@@ -159,6 +159,11 @@ impl Things {
         }
     }
 
+    /// The lines, each with its drawing; `sheet` is the one in hand.
+    pub(crate) fn lines(&self, sheet: &SheetId) -> impl Iterator<Item = Away> {
+        self.items.iter().map(move |id| (sheet.clone(), id.clone())).chain(self.away.iter().cloned())
+    }
+
     /// The lines, and the drawing they lie on: the one in hand, or another where all of them are on that.
     pub(crate) fn on_one(&self, sheet: &SheetId) -> (SheetId, Vec<ItemId>) {
         match &mut by_sheet(&self.away)[..] {

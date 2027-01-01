@@ -4,6 +4,7 @@
 
 use crate::Point2;
 use crate::about::About;
+use crate::across;
 use crate::along::Along;
 use crate::finish::Finish;
 use crate::frame::Frame;
@@ -272,28 +273,26 @@ impl Definition {
                 return bad("a part is made with another one once");
             }
         }
-        if let How::Turn(t) = &self.how {
-            let line = figure.item(&t.about.item).filter(|i| !i.meta.deleted);
-            if axis(line.ok_or_else(|| EditError::NoItem(t.about.item.clone()))?, t.about.span).is_none() {
-                return bad("a part is turned about a straight line of its figure");
-            }
+        if let How::Turn(t) = &self.how
+            && axis(across::drawn(book, figure, &t.about.item)?, t.about.span).is_none()
+        {
+            return bad("a part is turned about a straight line of its figure");
         }
-        if let How::Along(a) = &self.how {
-            let path = figure.item(&a.path).filter(|i| !i.meta.deleted);
-            if !carries(path.ok_or_else(|| EditError::NoItem(a.path.clone()))?) || self.paths().any(|p| *p == a.path) {
-                return bad("a part goes along another path of its figure");
-            }
+        if let How::Along(a) = &self.how
+            && (!carries(across::drawn(book, figure, &a.path)?) || self.paths().any(|p| *p == a.path))
+        {
+            return bad("a part goes along another path of its figure");
         }
         if let How::Loft(l) = &self.how
             && let Some(top) = l.path()
         {
-            closed(figure, top)?;
+            closed(book, figure, top)?;
             if self.outline == *top {
                 return bad("a loft goes from its outline to another path of its figure");
             }
         }
         for (i, half) in self.halves.iter().enumerate() {
-            straight(figure, &half.line)?;
+            straight(book, figure, &half.line)?;
             if self.halves[..i].iter().any(|h| h.line == half.line) {
                 return bad("a part is split by a line once");
             }
@@ -302,7 +301,7 @@ impl Definition {
             return bad("a part cannot be made with itself");
         }
         for (i, id) in self.paths().enumerate() {
-            closed(figure, id)?;
+            closed(book, figure, id)?;
             if self.paths().take(i).any(|before| before == id) {
                 return bad("a part's outline and holes are different paths");
             }
@@ -378,16 +377,16 @@ impl Book {
     }
 }
 
-fn closed<'a>(figure: &'a Sheet, id: &ItemId) -> Result<&'a Item, EditError> {
-    let item = figure.item(id).filter(|i| !i.meta.deleted).ok_or_else(|| EditError::NoItem(id.clone()))?;
+fn closed<'a>(book: &Book, figure: &'a Sheet, id: &ItemId) -> Result<&'a Item, EditError> {
+    let item = across::drawn(book, figure, id)?;
     match &item.body {
         Body::Path(p) if p.path.closed() => Ok(item),
         _ => Err(EditError::Invalid("a part's outline and holes are closed drafted paths")),
     }
 }
 
-fn straight(figure: &Sheet, id: &ItemId) -> Result<(), EditError> {
-    let item = figure.item(id).filter(|i| !i.meta.deleted).ok_or_else(|| EditError::NoItem(id.clone()))?;
+fn straight(book: &Book, figure: &Sheet, id: &ItemId) -> Result<(), EditError> {
+    let item = across::drawn(book, figure, id)?;
     match &item.body {
         Body::Path(p) if p.straight().is_some() => Ok(()),
         _ => Err(EditError::Invalid("a part is split by one straight line of its figure")),

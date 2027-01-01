@@ -169,7 +169,7 @@ fn what_changes_a_line_by_its_shape_says_to_do_it_where_it_is_drawn() {
     r.tap(FIRST);
     assert_eq!(lines(&r), was);
     let said = r.pad.chrome().notice.map(|n| n.text).unwrap_or_default();
-    assert!(said.contains("on another drawing"), "{said}");
+    assert!(said.contains("is drawn on Plan"), "{said}");
 }
 
 /// What Properties tells of what is picked, as the page reads it.
@@ -230,4 +230,56 @@ fn zoom_to_selection_on_a_view_goes_to_the_line_that_is_picked_there() {
     r.cmd(r#"{"do":"run","id":"zoom_selection"}"#);
     let near = r.pad.view()[0];
     assert!(near > 1.5 * whole, "{near} after {whole}");
+}
+
+/// What is drawn on a parallel plane stands inside an outline on the view, and is no hole in it.
+#[test]
+fn what_stands_inside_an_outline_is_no_hole_in_its_solid() {
+    let mut r = rig();
+    let back = named(&r, "Back");
+    open(&mut r, &back);
+    call(&mut r, "rectangle", r#"{"corners":[[-800,200],[-200,600]]}"#);
+    let front = named(&r, "Front");
+    open(&mut r, &front);
+    call(&mut r, "rectangle", r#"{"corners":[[0,0],[1000,1000]]}"#);
+    let outline = r.pad.book().sheet(r.pad.active_sheet()).unwrap().own().next().unwrap().meta.id.clone();
+    call(&mut r, "extrude", &format!(r#"{{"outline":"{outline}","depth":500,"name":"Wall"}}"#));
+    let part = r.pad.book().parts.first().unwrap();
+    assert!(part.def.holes.is_empty(), "{:?}", part.def.holes);
+}
+
+/// Rubbing over a view takes what was drawn on that view alone.
+#[test]
+fn the_eraser_leaves_what_stands_on_a_view() {
+    let mut r = rig();
+    call(&mut r, "line", r#"{"refs":[[500,-300],[500,300]]}"#);
+    r.cmd(r#"{"do":"pick","tool":"eraser"}"#);
+    r.drag(p(400.0, 0.0), p(600.0, 0.0));
+    let front = r.pad.book().sheet(r.pad.active_sheet()).unwrap();
+    assert_eq!((front.own().count(), lines(&r).len(), standing(&r, "Front")), (0, 2, 2), "{:?}", r.pad.chrome().notice);
+}
+
+/// The look of a thing goes to a line that is pointed at on a view: with the tool, and from Properties to the line that is picked.
+#[test]
+fn a_line_on_a_view_takes_the_look_of_another() {
+    for tool in [true, false] {
+        let mut r = rig();
+        let (first, second) = (lines(&r)[0].clone(), lines(&r)[1].meta.id.clone());
+        open(&mut r, "plan");
+        call(&mut r, "restyle", &format!(r##"{{"items":["{second}"],"colour":"#a84a2c"}}"##));
+        let front = named(&r, "Front");
+        open(&mut r, &front);
+        if tool {
+            r.cmd(r#"{"do":"pick","tool":"match"}"#);
+            r.tap(SECOND);
+            r.tap(FIRST);
+        } else {
+            r.tap(FIRST);
+            r.cmd(r#"{"do":"like","on":true}"#);
+            r.tap(SECOND);
+        }
+        let now = lines(&r);
+        assert!(now[0].pen() != first.pen(), "{tool}: {:?}", r.pad.chrome().notice);
+        assert_eq!(now[0].pen().colour, now[1].pen().colour);
+    }
 }

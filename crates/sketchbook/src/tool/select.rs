@@ -234,6 +234,34 @@ impl Select {
         }
     }
 
+    /// Takes the next of what lies where the hand pointed in place of the one that is picked.
+    fn cycle(&mut self, cx: &mut Cx) -> Outcome {
+        if !self.things_there()
+            && let Some(of) = &mut self.grid
+        {
+            of.next(cx.book);
+            self.stack = None;
+            return self.show(cx);
+        }
+        let Some(s) = &self.stack else { return Outcome::default() };
+        let at = s.at;
+        let there = |things: &Things| {
+            let mut left = things.clone();
+            left.prune(cx.book, cx.sheet);
+            left == *things
+        };
+        if s.choices.len() < 2 || !s.choices.iter().all(there) {
+            return Outcome::default();
+        }
+        if self.gathers {
+            // The next one in place of this one, beside what was picked elsewhere.
+            let last = s.choices[s.pick].clone();
+            self.picked = std::mem::take(&mut self.picked).less(&last);
+        }
+        self.tap(at, self.gathers, cx);
+        self.show(cx)
+    }
+
     /// Another drawing came in hand in place of `from`: what is picked stays so, and what belongs to that one alone is let go.
     fn turned(&mut self, from: &SheetId, cx: &mut Cx) -> Outcome {
         if self.picked.is_empty() && self.grid.is_none() {
@@ -256,8 +284,8 @@ impl Select {
     /// While the look is asked for: the thing clicked gives it to those that are lit, as one step, and all stay selected.
     fn liken(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
         let Event::End { p, tap: Some(_) } = ev else { return Outcome::default() };
-        let mut lit = self.lit().to_vec();
-        let said = cx.free(&mut lit);
+        let mut lit = Things { items: self.lit().to_vec(), away: self.picked.away.clone(), ..Things::default() };
+        let said = lit.free(cx.book, cx.sheet);
         let Some(edits) = matcher::from(p.at, &lit, cx) else {
             return Outcome {
                 refusal: Some("nothing lies there: click the thing to copy from".into()),
@@ -265,7 +293,8 @@ impl Select {
             };
         };
         self.likens = false;
-        let refusal = edits.is_empty().then_some("they look like that already".into());
+        let why = || said.clone().map_or("they look like that already".into(), Into::into);
+        let refusal = edits.is_empty().then(why);
         Outcome { edits, said, refusal, ..self.show(cx) }
     }
 
@@ -669,7 +698,7 @@ impl Tool for Select {
                 self.show(cx)
             }
             Act::Like(on) if !self.gathers => {
-                self.likens = *on && !self.picked.items.is_empty();
+                self.likens = *on && self.picked.len() > self.picked.solids.len();
                 Outcome::default()
             }
             Act::Name(on) => {
@@ -705,33 +734,7 @@ impl Tool for Select {
                 Outcome::default()
             }
             Act::Delete if self.gathers => Outcome::default(),
-            Act::Cycle
-                if !self.things_there()
-                    && let Some(of) = &mut self.grid =>
-            {
-                of.next(cx.book);
-                self.stack = None;
-                self.show(cx)
-            }
-            Act::Cycle => {
-                let Some(s) = &self.stack else { return Outcome::default() };
-                let at = s.at;
-                let there = |things: &Things| {
-                    let mut left = things.clone();
-                    left.prune(cx.book, cx.sheet);
-                    left == *things
-                };
-                if s.choices.len() < 2 || !s.choices.iter().all(there) {
-                    return Outcome::default();
-                }
-                if self.gathers {
-                    // The next one in place of this one, beside what was picked elsewhere.
-                    let last = s.choices[s.pick].clone();
-                    self.picked = std::mem::take(&mut self.picked).less(&last);
-                }
-                self.tap(at, self.gathers, cx);
-                self.show(cx)
-            }
+            Act::Cycle => self.cycle(cx),
             Act::Delete if let Some(of) = &self.grid => {
                 let gone = of.delete(cx.book);
                 if !gone.edits.is_empty() {

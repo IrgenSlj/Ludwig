@@ -7,7 +7,9 @@ use crate::bounds::{Bounds, path_bounds};
 use crate::facts;
 use crate::hatch::{self, PX_PER_MM};
 use crate::layer::{LayerDef, LayerId, Layered, Own};
-use crate::model::{Anchor, Body, Book, Hatch, Item, PartId, Path, Pen, Place, PlaceId, Sheet, SheetHead, SheetId};
+use crate::model::{
+    Anchor, Body, Book, Hatch, Item, ItemId, PartId, Path, Pen, Place, PlaceId, Sheet, SheetHead, SheetId,
+};
 use crate::pen::{Dash, Medium, Size};
 use crate::placed::PAPER;
 use crate::scale::STOPS;
@@ -291,9 +293,9 @@ fn made(id: &str, (drawn, high): (Drawn, Option<f64>), scale: f64, look: &Look, 
 /// its group are the person's. Of a line that stands for one of another drawing nothing is.
 pub(super) fn hold(book: &Book, c: Change) -> Result<Change, EditError> {
     if let State::Item(sheet, now) = &c.after
-        && book.sheet(sheet).is_some_and(|s| across::is_line(s, now))
+        && let Some(on) = book.sheet(sheet).filter(|s| across::is_line(s, now))
     {
-        return Err(EditError::Invalid("this line is drawn on another drawing: change it there"));
+        across::drawn(book, on, &ItemId(now.meta.id.clone()))?;
     }
     if let (Some(State::Item(_, was)), State::Item(sheet, now)) = (&c.before, &c.after)
         && (was.body != now.body

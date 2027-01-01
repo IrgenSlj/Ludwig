@@ -171,7 +171,7 @@ impl Goes {
         let by = match (self.line, self.through) {
             (Some(line), None) => {
                 let line = ItemId(line);
-                let has = |s: &&Sheet| s.live().any(|i| i.meta.id == line.0);
+                let has = |s: &&Sheet| s.own().any(|i| i.meta.id == line.0);
                 // An id may be on more sheets than one: the line it has comes first, then the sheet in hand.
                 let had = was.and_then(|w| w.by.line()).filter(|(_, l)| **l == line).map(|(on, _)| on.clone());
                 let live = || cx.book.sheets.iter().filter(|s| !s.head.meta.deleted);
