@@ -96,7 +96,7 @@ mod weight;
 mod zoom;
 mod zooming;
 
-pub use agent::{AiKept, AiView, Ask, Said, Stand, Tab};
+pub use agent::{AiKept, AiView, Ask, Pace, Said, Stand, Tab};
 pub use ask::AskView;
 pub use assist::{AssistView, Reassist, SignView};
 pub use call::{Proposal, ProposalRefusal, ProposedChange, ProposedPaper, Request};
@@ -104,7 +104,7 @@ use checks::Tried;
 pub use checks::{Check, Verdict};
 pub use chrome::{Chrome, EntryView, KeyView, Notice, SheetView, StockView, WheelView};
 pub use command::{Command, PadError, Tint};
-pub use exchange::{Reader, Voice, Word};
+pub use exchange::{Did, Reader, Voice, Word};
 pub use fitting::FitsView;
 pub use gather::{By, Solid, Takes};
 pub(crate) use group::{back_call, delete_call, dissolve_call, front_call, named, tie_call};

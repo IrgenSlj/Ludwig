@@ -150,6 +150,29 @@ try {
   await patient(4);
   check(asked.includes('solid.wasm') && asked.indexOf('solid.wasm') < asked.lastIndexOf('page/next'), 'its first step is answered when that is here');
 
+  // What the program does, as a line of the talk, and the pace the person chooses for it (V510).
+  const signs = () => {
+    const p = document.querySelector('#agent');
+    const pace = [...p.querySelectorAll('[aria-label="How the agent works with you"] button')];
+    return { says: p.querySelector('.talk > [role=status]:not([hidden])')?.textContent ?? '', pace: pace.find((b) => b.ariaPressed === 'true')?.textContent };
+  };
+  const reads = () => JSON.parse(window.pad.answer(JSON.stringify({ ask: 'read', program: { name: 'Helper' } }))).pace ?? 'fast';
+  check((await on(other, signs)).pace === 'Fast' && (await on(other, reads)) === 'fast', 'a program is as fast as it can be at first');
+  await until(other, signs, (g) => g.says === 'Helper looked at the drawing', 'what it did stands in the talk');
+  await on(other, () => [...document.querySelectorAll('#agent button')].find((b) => b.textContent === 'Together').click());
+  await until(other, signs, (g) => g.pace === 'Together', 'Together is a press');
+  check((await on(other, reads)) === 'together', 'and the program is told');
+  await shoot(other, 'together');
+  const clock = () => import('./goeson.js').then(({ GoesOn }) => {
+    let now = 0;
+    const line = new GoesOn(() => now);
+    const at = (s, program) => (now = s * 1000, program === undefined ? line.says() : line.hears(program), line.el.hidden ? '' : line.el.textContent);
+    const one = { name: 'Helper', waits: false, did: 'proposed', n: 1 };
+    return [at(0, null), at(5, one), at(14), at(16), at(125), at(126, { ...one, n: 2 }), at(127, { ...one, n: 2, waits: true }), at(128, { ...one, n: 2 }), at(500)];
+  });
+  const told = await on(other, clock);
+  check(told.join('|') === '|Helper sent a step|Helper sent a step|Helper sent a step · 11 s ago|Helper sent a step · 2 min ago|Helper sent a step||Helper sent a step|', `after ten seconds it says how long ago, and ends: ${told.join('|')}`);
+
   // The chat with a model on this computer.
   const talk = () => {
     const p = document.querySelector('#agent');

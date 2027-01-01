@@ -14,6 +14,8 @@ struct Link {
     loses: u32,
     writes: Option<(u32, &'static str)>,
     asked: u32,
+    /// Another call of the program is there.
+    wanted: bool,
 }
 
 impl Page for Link {
@@ -33,6 +35,10 @@ impl Page for Link {
         }
         asked < 5
     }
+
+    fn wanted(&self) -> bool {
+        self.wanted
+    }
 }
 
 fn tell(link: &mut Link, words: &str) {
@@ -41,7 +47,7 @@ fn tell(link: &mut Link, words: &str) {
 
 /// An agent on the open page, by the name its program gives.
 fn connected() -> (PageDocument<Link>, Table) {
-    let mut doc = PageDocument::new(Link { page: Open(pad()), loses: 0, writes: None, asked: 0 }, pad());
+    let mut doc = PageDocument::new(Link { page: Open(pad()), loses: 0, writes: None, asked: 0, wanted: false }, pad());
     doc.called_by("Draughty");
     (doc, Table::new(&ludwig_drafting::ARGUMENTS).in_one().beside_window())
 }
@@ -82,6 +88,12 @@ fn an_agent_answers_and_waits_for_the_next_word() {
     let said = table.call(&mut doc, "talk", &json!({"wait": true})).unwrap();
     assert!(said.get("person_says").is_none() && said["again"].is_string(), "{said}");
     assert!(!doc.page_mut().page.0.chrome().ai.program.unwrap().waits);
+
+    // Another call of its own ends the wait at once.
+    let before = doc.page_mut().asked;
+    doc.page_mut().wanted = true;
+    let said = table.call(&mut doc, "talk", &json!({"wait": true})).unwrap();
+    assert!(said["again"].is_string() && doc.page_mut().asked == before + 2, "{said}");
 
     // Without a wait one question is enough.
     let before = doc.page_mut().asked;

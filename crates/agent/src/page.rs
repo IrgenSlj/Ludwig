@@ -7,7 +7,7 @@
 use crate::pad::{RULES, inspected, measured, next_session, no_sheet, proposed, refusal, refuse, rows, turned_down};
 use crate::person;
 use crate::port::{Document, Inspection, Measured, Proposed, Query, Refusal, Row, Scope, Views};
-use crate::rules::{self, Rules};
+use crate::rules::{self, Pace, Rules};
 use crate::since::Told;
 use ludwig_book::{inspect, json as own};
 use ludwig_sketchbook::pad::{Command, Pad, PadError, ProposalRefusal};
@@ -23,6 +23,11 @@ pub trait Page {
     /// Rests before the page is asked again whether the person has answered, which it was `asked` times. False when the
     /// program has waited long enough and should be told so.
     fn rest(&mut self, asked: u32) -> bool;
+
+    /// Whether the program has asked for something else meanwhile: then it is not kept waiting for a word of the person.
+    fn wanted(&self) -> bool {
+        false
+    }
 }
 
 /// What a page may refuse with. A code goes on to the model, so a word not in this list does not.
@@ -62,6 +67,7 @@ pub struct PageDocument<P> {
     proposed: Option<(Scope, String)>,
     told: Told,
     rules: Rules,
+    pace: Pace,
     /// The person says yes to each commit in the page.
     person: bool,
     /// The sheet the agent opened to work on (V157); else it is where the person is.
@@ -91,6 +97,7 @@ impl<P: Page> PageDocument<P> {
             proposed: None,
             told: Told::default(),
             rules: Rules::default(),
+            pace: Pace::default(),
             person: false,
             on: None,
             program: None,
@@ -109,6 +116,7 @@ impl<P: Page> PageDocument<P> {
     pub fn begin(&mut self) {
         (self.session, self.proposed, self.told, self.on) = (next_session(), None, Told::default(), None);
         self.rules.forget();
+        self.pace.forget();
     }
 
     pub fn page_mut(&mut self) -> &mut P {
@@ -149,8 +157,10 @@ impl<P: Page> PageDocument<P> {
             // Another page, this one loaded again, or another book opened in it: nothing read or proposed before holds.
             (self.session, self.proposed, self.told, self.on) = (next_session(), None, Told::default(), None);
             self.rules.forget();
+            self.pace.forget();
         }
         self.rules.hold(rules::lines(&now["rules"]));
+        self.pace.hold(&now["pace"]);
         if !book.is_null() {
             self.known = None;
             self.copy.command(Command::Load { book: book.to_string() }).map_err(|e| garbled(&e.to_string()))?;
@@ -297,7 +307,9 @@ impl<P: Page> Document for PageDocument<P> {
             // The person sees at once that it was read. Failing that, the next question says so.
             let _ = self.ask(&json!({"ask": "talk"}));
         }
-        std::mem::take(&mut self.words)
+        let mut words = std::mem::take(&mut self.words);
+        words.extend(self.pace.news());
+        words
     }
 
     fn talk(&mut self, say: Option<&str>, wait: bool) -> Result<bool, Refusal> {
@@ -306,7 +318,7 @@ impl<P: Page> Document for PageDocument<P> {
         let mut asked = 1;
         while now["waiting"] == true {
             // The last question says that it waits no more.
-            waits = self.page.rest(asked);
+            waits = self.page.rest(asked) && !self.page.wanted();
             asked += 1;
             now = self.ask(&json!({"ask": "talk", "waits": waits}))?;
         }

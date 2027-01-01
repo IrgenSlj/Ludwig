@@ -12,7 +12,7 @@ use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{Sender, channel};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const BOOK: &str = include_str!("../../../book/tests/golden/book.json");
 
@@ -414,6 +414,16 @@ fn an_agent_hears_what_is_written_in_the_window() {
         let lines: Vec<_> = talk.iter().map(|w| (w.text.as_str(), w.read)).collect();
         let all = [("make the patio round", true), ("and deeper", true), ("Round and deeper.", false), ("good", true)];
         assert_eq!(lines, all);
+
+        // A program that waits for a word can go on working: its next call ends the wait, which would last 40 seconds.
+        let waiting = s.spawn(|| program.call(&agent, "talk", json!({"wait": true})));
+        while !window.with(|pad| pad.chrome().ai.program.is_some_and(|p| p.waits)) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let since = Instant::now();
+        program.call(&agent, "inspect", json!({"what": "sheets"})).unwrap();
+        assert!(since.elapsed() < Duration::from_secs(10), "{:?}", since.elapsed());
+        assert!(waiting.join().unwrap().unwrap()["again"].is_string());
         program.page("GET", "/page/book?page=end", "");
     });
 }

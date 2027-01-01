@@ -292,7 +292,10 @@ impl Host<'_> {
             ("POST", "/mcp") if request.body.len() > MAX_LINE => {
                 Reply::error(413, "too_large", "the message is over 4 MiB")
             }
-            ("POST", "/mcp") => return drop(self.calls.send(call)),
+            ("POST", "/mcp") => {
+                self.relay.call_came();
+                return drop(self.calls.send(call));
+            }
             (_, "/mcp") => Reply { headers: vec![("Allow", "POST".into())], ..Reply::error(405, "post_only", "") },
             ("GET", path) => match self.files.get_key_value(if path == "/" { "/index.html" } else { path }) {
                 Some((name, bytes)) => {
@@ -402,6 +405,7 @@ fn agent(relay: &Relay, approval: Approval, one: bool, calls: Receiver<Call>) {
     let http = Http::new(&ludwig_drafting::ARGUMENTS, approval, new_token).beside_window();
     let mut http = if one { http.in_one() } else { http };
     for call in calls {
+        relay.call_taken();
         let post = Post {
             version: call.header("MCP-Protocol-Version"),
             method: call.header("Mcp-Method"),

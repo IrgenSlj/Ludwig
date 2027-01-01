@@ -326,7 +326,7 @@ fn the_window_goes_along_to_the_sheet_an_agent_works_on() {
     let page = read(&mut doc).sheet;
     live(&mut doc).command(Command::NewFigure { name: "Frame".into() }).unwrap();
     let figure = read(&mut doc).sheet;
-    let follow = Command::Ai { open: None, tab: None, model: None, ask: None, follow: Some(true) };
+    let follow = Command::Ai { open: None, tab: None, model: None, ask: None, pace: None, follow: Some(true) };
     live(&mut doc).command(follow).unwrap();
     doc.open(&page).unwrap();
     let there = doc.inspect(Query::Items { offset: 0 }).unwrap();
@@ -521,7 +521,7 @@ fn a_proposal_says_that_its_commit_will_wait() {
     let gone = json!({"id": "delete", "args": {"items": [made.record["made"][0]["id"]]}});
     let base = read(&mut doc);
     assert_eq!(doc.propose(&base, &gone).unwrap().record["waits"], true);
-    let never = Command::Ai { open: None, tab: None, model: None, ask: Some(Ask::Never), follow: None };
+    let never = Command::Ai { open: None, tab: None, model: None, ask: Some(Ask::Never), pace: None, follow: None };
     live(&mut doc).command(never).unwrap();
     let gone = doc.propose(&base, &gone).unwrap();
     assert!(gone.deletes && gone.record.get("waits").is_none());

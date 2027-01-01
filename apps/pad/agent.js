@@ -8,6 +8,7 @@ import { Chat } from './chat.js';
 import { esc, h, word } from './dom.js';
 import { PanelFrame } from './panelframe.js';
 import { icon, keyIcon } from './icons.js';
+import { GoesOn } from './goeson.js';
 import { key } from './keys.js';
 import { oneOf } from './popup.js';
 import { Rules } from './rules.js';
@@ -25,6 +26,12 @@ const ASK = [
   ['each', 'Ask each time', 'Every step waits for your yes.'],
   ['matters', 'Ask when it matters', 'A step is drawn at once. One waits for your yes if it deletes, makes a drawing, changes one you did not open, or touches more than one storey or 20 things.'],
   ['never', 'Never ask', 'Every step is drawn at once, a deletion too, and one Undo takes it back.'],
+];
+
+/** How the program works beside the person (V510); it is told with its next step. */
+const PACE = [
+  ['together', 'Together', 'The agent says its steps first and draws one thing at a time, so that you can follow and help.'],
+  ['fast', 'Fast', 'The agent finishes as soon as it can, in steps as large as it likes.'],
 ];
 
 /** What the window says for itself. */
@@ -75,9 +82,10 @@ export class Agent {
     this.view = new TalkView(this.talks, () => this.turned(), (proposal) => this.send({ do: 'answer', proposal, yes: false, words: '' }));
     const { view } = this;
     this.works = h('p', { class: 'waits', hidden: '' }, 'Working …');
+    this.goesOn = new GoesOn();
     this.box = h('div', { class: 'proposal', role: 'group', 'aria-label': 'Proposal', hidden: '' });
     this.talk = h('div', { class: 'talk' });
-    this.talk.append(view.earlier, view.log, this.works, this.box);
+    this.talk.append(view.earlier, view.log, this.works, this.goesOn.el, this.box);
     this.ends = true; // the person is at its end
     this.talk.addEventListener('scroll', () => (this.ends = talkEnds(this.talk)));
     this.frame.rows.append(this.permits, this.note, this.who, view.tabs, this.rules.el, this.talk, view.list);
@@ -198,13 +206,17 @@ export class Agent {
     const steps = tab === 'none' ? [] : (s.agent ?? []);
     this.steps(steps);
     this.writes(ai.talk ?? []);
+    this.goesOn.hears(ai.open ? this.program : null);
     if (!ai.open) return;
-    const now = JSON.stringify([tab, this.link, steps, s.sheet, ai.ask, ai.waits, ai.program]);
+    const now = JSON.stringify([tab, this.link, steps, s.sheet, ai.ask, ai.pace, ai.waits, ai.program?.name, ai.program?.waits]);
     if (now === this.shown) return;
     this.shown = now;
-    const row = oneOf('', ASK.map(([value, text, title]) => ({ value, text, title, pressed: value === ai.ask })), (value) => this.send({ do: 'ai', ask: value }));
-    row.setAttribute('aria-label', 'When the agent asks you');
-    this.permits.replaceChildren(row);
+    const keys = (all, is, label) => {
+      const row = oneOf('', all.map(([value, text, title]) => ({ value, text, title, pressed: value === ai[is] })), (value) => this.send({ do: 'ai', [is]: value }));
+      row.setAttribute('aria-label', label);
+      return row;
+    };
+    this.permits.replaceChildren(keys(ASK, 'ask', 'When the agent asks you'), ...(tab === 'mcp' ? [keys(PACE, 'pace', 'How the agent works with you')] : []));
     this.choose(this.choosing);
     const open = steps.at(-1)?.stand === 'open' ? steps.at(-1) : null;
     const fresh = open?.proposal !== this.open?.proposal;

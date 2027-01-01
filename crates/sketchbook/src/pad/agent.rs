@@ -105,6 +105,18 @@ impl Ask {
     }
 }
 
+/// How a program works beside the person (V510).
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum Pace {
+    /// As large steps as it likes.
+    #[default]
+    Fast,
+    /// One named thing at a time, each handed over as soon as it is ready.
+    Together,
+}
+
+names!(Pace { Fast: "fast", Together: "together" });
+
 /// What is kept of the AI window between visits (T5): on this computer, so no file brings a key with it.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct AiKept {
@@ -115,18 +127,27 @@ pub struct AiKept {
     pub model: Option<String>,
     /// The person's own key; with none the program's host decides.
     pub ask: Option<Ask>,
+    pub pace: Pace,
 }
 
 impl ToJson for AiKept {
     fn write(&self, out: &mut Out) {
-        out.obj().field("open", &self.open).field("tab", &self.tab).field("model", &self.model).field("ask", &self.ask);
+        let mut o = out.obj();
+        o.field("open", &self.open).field("tab", &self.tab).field("model", &self.model).field("ask", &self.ask);
+        o.field_if(self.pace != Pace::Fast, "pace", &self.pace);
     }
 }
 
 impl FromJson for AiKept {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
-        Ok(Self { open: f.or("open", false)?, tab: f.opt("tab")?, model: f.opt("model")?, ask: f.opt("ask")? })
+        Ok(Self {
+            open: f.or("open", false)?,
+            tab: f.opt("tab")?,
+            model: f.opt("model")?,
+            ask: f.opt("ask")?,
+            pace: f.or("pace", Pace::Fast)?,
+        })
     }
 }
 
@@ -137,6 +158,7 @@ pub struct AiView {
     pub tab: Option<Tab>,
     /// Which steps wait: the person's key, else what the host of the program asks for.
     pub ask: Ask,
+    pub pace: Pace,
     /// A proposal waits for the person's yes or no.
     pub waits: bool,
     /// The sheet the program works on, where another one is open.
@@ -156,6 +178,7 @@ impl ToJson for AiView {
         let away = self.away.as_ref().map(|on| &on.0);
         let mut o = out.obj();
         o.field("open", &self.open).field("tab", &self.tab).field("ask", &self.ask).field("waits", &self.waits);
+        o.field("pace", &self.pace);
         o.field_if(away.is_some(), "away", &away)
             .field_if(self.along, "along", &true)
             .field_if(self.views, "views", &true)
@@ -188,7 +211,13 @@ impl Pad {
         let along = self.along.from.is_some();
         let (program, talk) = self.exchanged();
         let views = self.along.views && self.amid();
-        AiView { open: self.ai.open, tab: self.ai.tab, ask, waits, away, along, views, program, talk }
+        let pace = self.ai.pace;
+        AiView { open: self.ai.open, tab: self.ai.tab, ask, pace, waits, away, along, views, program, talk }
+    }
+
+    /// How the person wants a program to work beside them.
+    pub(super) fn pace(&self) -> Pace {
+        self.ai.pace
     }
 
     fn asks_for(&self) -> Ask {
@@ -272,6 +301,7 @@ impl Pad {
         tab: Option<Tab>,
         model: Option<String>,
         ask: Option<Ask>,
+        pace: Option<Pace>,
         follow: Option<bool>,
     ) -> Result<(), PadError> {
         if let Some(follow) = follow {
@@ -289,6 +319,7 @@ impl Pad {
         self.ai.tab = tab.or(self.ai.tab);
         self.ai.model = model.or(self.ai.model.take());
         self.ai.ask = ask.or(self.ai.ask);
+        self.ai.pace = pace.unwrap_or(self.ai.pace);
         self.changed.chrome = true;
         match self.waiting().map(|s| s.proposal.clone()) {
             Some(id) if left => self.answer_proposal(&id, false, ""),

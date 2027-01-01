@@ -18,7 +18,8 @@
 //! asked: `"words":{"heard":HEARD,"said":[TEXT]}`, which it sends back as what it has heard ([`Exchange`](super::exchange)).
 //!
 //! A read tells the person's `"hand"` too: `{"items":[ID],"count","solid":{"part","place"},"solids":[the same],"holds":COMMAND}`, what they have selected, the solid
-//! picked last in 3D, all of them where they are several, and the command in their hand, each left out where there is none.
+//! picked last in 3D, all of them where they are several, and the command in their hand, each left out where there is none. Where the person wants to
+//! work together with the program it has `"pace":"together"` ([`Pace`]).
 //!
 //! `AT` is where the book was read: `"session"`, `"revision"`, `"sheet"`, which is the program's to choose. A question that cannot be met is answered
 //! `{"refused":{"code","message"}}`. `on` is the sheet the program works on, if it chose one: the window says so, and goes there where the
@@ -26,6 +27,7 @@
 //! a yes is then found as done, and a no is refused as `declined` with their words. A lost answer to a commit is
 //! asked for again as a receipt, so nothing is made twice.
 
+use super::agent::Pace;
 use super::exchange::Asker;
 use super::gather::Solid;
 use super::record::InShort;
@@ -126,9 +128,7 @@ impl Pad {
             json::to_string(&Answer(&fields))
         };
         let asked = text("ask")?;
-        if asked != "talk" {
-            self.program_waits(false);
-        }
+        self.program_did(&asked);
         let said = match asked.as_str() {
             "read" => {
                 let known: Option<Known> = f.opt("known").map_err(bad)?;
@@ -143,6 +143,10 @@ impl Pad {
                     ("sheet", &self.sheet.0),
                     ("hand", &hand),
                 ];
+                let pace = self.pace();
+                if pace != Pace::Fast {
+                    said.push(("pace", &pace));
+                }
                 if known.is_none_or(|k| k.session != session || k.revision != self.revision) {
                     said.push(("book", &self.book));
                 }

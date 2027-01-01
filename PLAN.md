@@ -53,7 +53,7 @@ Each line is one to five rounds.
 
 | | Steps, in this order | What one can do after it | Hours |
 |---|---|---|---|
-| 4 | 2.8, its first part: Together and Fast (V510); the rest of 3.3 once the owner has chosen | One follows an agent step by step at a pace one chooses, or lets it run | 4 |
+| 4 | 2.8, its first part: a step that waits for the person's free hand, then a plan they can change (V510; the switch is there); the rest of 3.3 once the owner has chosen | One follows an agent step by step at a pace one chooses, or lets it run | 4 |
 | 5 | 2.49, 2.51, 2.42, 2.41, 2.33 | See what one works on: names of the grid that stand clear, points on what is picked, hidden lines, hatches and texts in 3D | 6 |
 | 6 | 4.12, 4.13, 4.17, 4.14, 4.22, 4.20, 4.15, 4.23, 4.25, 4.24, 4.21 | One list of looks for every view, each chosen from two pictures (V452); then materials that are deep, made from words or a photo, aged by the weather and laid to measure; and your own pictures on them (V495, V498) | 25 |
 | 7 | 4.16, 5.10, 4.18 | A plot, a slope, water; people, trees and signs as stamps (V513); then the site at 1:1000, which uses them | 10 |

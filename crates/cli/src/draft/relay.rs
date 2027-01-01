@@ -7,6 +7,7 @@ use ludwig_agent::port::Refusal;
 use ludwig_local::Reply;
 use serde::Deserialize;
 use serde_json::json;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -27,6 +28,8 @@ pub struct Relay {
     desk: Mutex<Desk>,
     said: Condvar,
     patience: Duration,
+    /// How many calls of the program came and are not taken up yet.
+    calls: AtomicUsize,
 }
 
 /// Whom the page lets ask: its AI window has a tab for each, and one is on at a time.
@@ -73,11 +76,21 @@ struct Next {
 
 impl Relay {
     pub fn new(patience: Duration) -> Self {
-        Self { desk: Mutex::default(), said: Condvar::new(), patience }
+        Self { desk: Mutex::default(), said: Condvar::new(), patience, calls: AtomicUsize::new(0) }
     }
 
     fn desk(&self) -> MutexGuard<'_, Desk> {
         self.desk.lock().expect("no thread stops while it holds the desk")
+    }
+
+    /// A call of the program came. They are taken up one at a time.
+    pub fn call_came(&self) {
+        self.calls.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// The oldest of them is taken up.
+    pub fn call_taken(&self) {
+        self.calls.fetch_sub(1, Ordering::Relaxed);
     }
 
     /// This window has the drawing from now on, and is given any question still open.
@@ -198,6 +211,10 @@ impl Page for &Relay {
     fn rest(&mut self, asked: u32) -> bool {
         std::thread::sleep(REST);
         asked < RESTS
+    }
+
+    fn wanted(&self) -> bool {
+        self.calls.load(Ordering::Relaxed) > 0
     }
 }
 

@@ -49,6 +49,20 @@ How an agent reaches Ludwig, what it may do and where it runs. The index is [DEC
 - **Where:** `pad/agent.rs` (`Along`), `talkview.js` (`lineOf`); page check `steps`.
 - **Would reverse:** people who miss what an agent draws because it is on another sheet: then the step's own line goes there.
 
+## Together and Fast (2.8, V510, 2027-01-01)
+
+The owner wants to take part in what an agent draws, at a pace a person can follow, or to let it run.
+
+- **One switch, two words.** Fast is how it was and stays the first choice. Together asks the agent to say its steps first and to draw one named thing at a time. It is
+  kept over a visit, as the other choices of the window are.
+- **Told once, and when it changes,** as a line of `person_says`, for it is the person who chose it. It costs an agent that is fast nothing, and no word of its guide.
+- **What goes on is said, not guessed.** A line in the talk has the last thing the program asked and, after ten seconds, how long ago: *looked at the drawing · 40 s ago*. The
+  page can't know whether it still thinks, so it doesn't say so, and after five minutes the line goes. The page keeps the clock: no frame is drawn for it.
+- **A wait holds up nothing.** Calls of a program are met one at a time. A `talk` that waited for a word held up its other calls for up to 40 s (one look took 30.7 s, and
+  0.08 s without); now the next call ends the wait.
+- **Not here yet:** a step that waits until the person's hand is free, and a plan they can change.
+- **Would reverse:** agents that draw all at once in spite of Together: then a step with too much in it is refused.
+
 ## What the person types in the window reaches the connected agent (3.9, V457, V474, 2027-01-01)
 
 The owner typed in the AI window while another program drew, and the field was shut: "Ask in the program itself". Now the field writes to that program.

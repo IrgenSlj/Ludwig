@@ -4,6 +4,7 @@ mod arguments;
 mod check;
 mod draw;
 mod look;
+mod pace;
 mod pad;
 mod page;
 mod person;

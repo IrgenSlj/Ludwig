@@ -7,7 +7,7 @@ use ludwig_book::json;
 use ludwig_drafting::ENTRIES;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::gesture::{Mods, Phase};
-use ludwig_sketchbook::pad::{Command, Prefs, Stand, Tab};
+use ludwig_sketchbook::pad::{Command, Did, Pace, Prefs, Stand, Tab};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 
 fn rig() -> Rig {
@@ -377,4 +377,27 @@ fn a_change_of_two_storeys_or_of_many_things_waits_for_a_yes() {
     assert!(!waits("never", "[0,0,0],[0,0,2800]"));
     assert!(!waits("matters", &row(20)));
     assert!(waits("matters", &row(21)), "many");
+}
+
+/// The line that says what goes on, and the pace the person chose (V510).
+#[test]
+fn a_program_gives_signs_and_hears_the_pace_that_is_kept() {
+    let mut r = rig();
+    let did = |r: &Rig| r.pad.chrome().ai.program.and_then(|p| p.did);
+    let asks = |r: &mut Rig, ask: &str| r.pad.answer(&format!(r#"{{"ask":"{ask}","program":{{"name":"Helper"}}}}"#)).0;
+    assert!(!asks(&mut r, "read").contains("pace"), "fast is what it is anyway");
+    assert_eq!(did(&r), Some((Did::Looked, 1)));
+    r.cmd(r#"{"do":"ai","pace":"together"}"#);
+    assert!(asks(&mut r, "read").contains(r#""pace":"together""#));
+    asks(&mut r, "talk");
+    assert_eq!(did(&r), Some((Did::Looked, 2)), "to ask for a word is no sign");
+    let open = r.pad.active_sheet().0.clone();
+    assert!(step(&mut r, &open, LINE, false).contains("revision"));
+    asks(&mut r, "read");
+    assert_eq!(did(&r), Some((Did::Proposed, 4)), "what came of its step is read back with it");
+    asks(&mut r, "read");
+    assert_eq!(did(&r), Some((Did::Looked, 5)));
+    let kept = json::to_string(&r.pad.chrome().prefs);
+    let prefs: Prefs = json::from_str(&kept).unwrap();
+    assert_eq!(prefs.ai.pace, Pace::Together, "{kept}");
 }

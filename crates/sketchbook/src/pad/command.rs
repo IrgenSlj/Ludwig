@@ -3,7 +3,7 @@
 //! A command is data (`{"do": "pick", "tool": "eraser"}`), so the UI, keyboard shortcuts, tests and an agent all
 //! drive the pad the same way. Its wire form is read by [`super::envelope`].
 
-use super::agent::{Ask, Tab};
+use super::agent::{Ask, Pace, Tab};
 use super::assist::Reassist;
 use super::dropper::Of;
 use super::fitting::Clicked;
@@ -364,13 +364,14 @@ pub enum Command {
         open: bool,
         lent: bool,
     },
-    /// Opens or shuts the AI window, or chooses its tab or model, or has the window go along with the program; what is
+    /// Opens or shuts the AI window, or chooses its tab, model or pace, or has the window go along with the program; what is
     /// absent stays.
     Ai {
         open: Option<bool>,
         tab: Option<Tab>,
         model: Option<String>,
         ask: Option<Ask>,
+        pace: Option<Pace>,
         follow: Option<bool>,
     },
     /// The person writes to the program that is connected.
@@ -828,7 +829,7 @@ impl Pad {
             Command::LayerAlone { layer } => self.layer_alone(&layer)?,
             Command::PickLayer { layer } => self.pick_layer(layer)?,
             Command::Row { id, sheet, args } => self.run_row(&id, &sheet, &args)?,
-            Command::Ai { open, tab, model, ask, follow } => self.set_ai(open, tab, model, ask, follow)?,
+            Command::Ai { open, tab, model, ask, pace, follow } => self.set_ai(open, tab, model, ask, pace, follow)?,
             Command::Tell { words } => self.write_to_program(&words),
             Command::Answer { proposal, yes, words } => self.answer_proposal(&proposal, yes, &words)?,
             Command::TouchPrint { x, y } => self.touch_print(Point2::new(x, y)),

@@ -297,6 +297,7 @@ impl FromJson for Command {
                 tab: f.opt("tab")?,
                 model: f.opt("model")?,
                 ask: f.opt("ask")?,
+                pace: f.opt("pace")?,
                 follow: f.opt("follow")?,
             },
             Verb::Tell => Command::Tell { words: f.req("words")? },

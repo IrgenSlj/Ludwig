@@ -48,3 +48,32 @@ impl Rules {
         self.told.clear();
     }
 }
+
+/// How the person wants the agent to work beside them (V510), which their window says; fast where it says nothing.
+#[derive(Default)]
+pub(crate) struct Pace {
+    told: bool,
+    together: bool,
+}
+
+const TOGETHER: &str = "(Chosen in the AI window) Together: I follow and help. Say first, with `talk`, the 3 to 8 steps you will take. Then draw \
+one named thing at a time, each as soon as it is ready, and read what I changed before the next";
+const FAST: &str = "(Chosen in the AI window) Fast: finish as soon as you can, in steps as large as you like";
+
+impl Pace {
+    pub(crate) fn hold(&mut self, pace: &Value) {
+        self.together = pace == "together";
+    }
+
+    /// What holds, where the agent does not know it yet: that it is fast only after it was not.
+    pub(crate) fn news(&mut self) -> Option<String> {
+        (self.told != self.together).then(|| {
+            self.told = self.together;
+            (if self.together { TOGETHER } else { FAST }).into()
+        })
+    }
+
+    pub(crate) fn forget(&mut self) {
+        self.told = false;
+    }
+}

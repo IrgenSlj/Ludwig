@@ -50,11 +50,39 @@ pub struct Reader {
     pub name: String,
     /// It waits for a word now; else it hears one with the answer to its next question.
     pub waits: bool,
+    /// What it did last, and the how manieth of its signs that is: the page keeps the clock.
+    pub did: Option<(Did, u64)>,
+}
+
+/// What a question of a program is to the person beside it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Did {
+    Looked,
+    Proposed,
+    Showed,
+}
+
+names!(Did { Looked: "looked", Proposed: "proposed", Showed: "showed" });
+
+impl Did {
+    /// `None` for what it asks over and over while it waits, and for what comes with another question.
+    fn of(asked: &str) -> Option<Self> {
+        Some(match asked {
+            "read" => Did::Looked,
+            "propose" => Did::Proposed,
+            "look" => Did::Showed,
+            _ => return None,
+        })
+    }
 }
 
 impl ToJson for Reader {
     fn write(&self, out: &mut Out) {
-        out.obj().field("name", &self.name).field("waits", &self.waits);
+        let mut o = out.obj();
+        o.field("name", &self.name).field("waits", &self.waits);
+        if let Some((did, n)) = &self.did {
+            o.field("did", did).field("n", n);
+        }
     }
 }
 
@@ -110,6 +138,8 @@ pub(super) struct Exchange {
     program: Option<Reader>,
     /// The views of 3D that the person had before them at the program's last step.
     pub(super) in_sight: Vec<Worn>,
+    /// Its last question was to commit: it reads next what came of it.
+    commits: bool,
 }
 
 impl Exchange {
@@ -165,7 +195,7 @@ impl Pad {
         let visit = format!("{:x}-{:x}", self.session_seed, self.epoch_ms.to_bits());
         let name: String = asker.name.trim().chars().filter(|c| !c.is_control()).take(NAME).collect();
         if self.exchange.program.as_ref().is_none_or(|p| p.name != name) {
-            self.exchange.program = Some(Reader { name, waits: false });
+            self.exchange.program = Some(Reader { name, ..Reader::default() });
             self.changed.chrome = true;
         }
         if let Some(heard) = asker.heard.as_ref().filter(|h| h.visit == visit) {
@@ -175,6 +205,18 @@ impl Pad {
         let said: Vec<String> = left.map(|w| w.text.clone()).collect();
         let heard = Heard { visit, to: self.exchange.last };
         (!said.is_empty()).then_some(Words { heard, said })
+    }
+
+    /// A sign of the program: it waits no more, and the line that says what goes on has it. The look right after a commit is the step's own,
+    /// read back.
+    pub(super) fn program_did(&mut self, asked: &str) {
+        if asked != "talk" {
+            self.program_waits(false);
+        }
+        let back = std::mem::replace(&mut self.exchange.commits, asked == "commit") && asked == "read";
+        let Some((program, did)) = self.exchange.program.as_mut().zip(Did::of(asked).filter(|_| !back)) else { return };
+        program.did = Some((did, program.did.map_or(1, |(_, n)| n + 1)));
+        self.changed.chrome |= self.ai.open;
     }
 
     /// The program says something to the person.
