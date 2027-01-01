@@ -123,10 +123,11 @@ export class Files {
   /** The sheet as 'svg', 'pdf' or 'dxf' bytes, and what was left out in words; throws with the reason for none. */
   async write(kind, sheet, book) {
     const request = enc.encode(`${kind}\n${sheet}\n${book}`);
-    const { x, read } = await this.give(request);
-    const out = x.files_write(request.length);
-    if (out & REFUSED) throw new Error(dec.decode(read(out & 0x7fffffff)));
-    return { bytes: read(out), told: dec.decode(read(x.files_told())) };
+    return this.ask(request, (x, read) => {
+      const out = x.files_write(request.length);
+      if (out & REFUSED) throw new Error(dec.decode(read(out & 0x7fffffff)));
+      return { bytes: read(out), told: dec.decode(read(x.files_told())) };
+    });
   }
 
   /** All pages of the book as one file, and what of them is not as the model has it, a line each; no bytes where that is to be
@@ -144,18 +145,15 @@ export class Files {
     const request = new Uint8Array(head.length + bytes.length);
     request.set(head);
     request.set(bytes, head.length);
-    const { x, read } = await this.give(request);
-    const out = x.files_read(request.length);
-    const answer = dec.decode(read(out & 0x7fffffff));
+    const [out, text] = await this.ask(request, (x, read) => answered(x.files_read(request.length), read));
+    const answer = dec.decode(text);
     if (out & REFUSED) throw new Error(answer);
     return JSON.parse(answer);
   }
 
   /** Takes a saved file's bytes apart: the text of its book, and its other parts, `{ name, blob }` each. Throws as `write`. */
   async open(bytes) {
-    const { x, read } = await this.give(bytes);
-    const out = x.files_open(bytes.length);
-    const answer = read(out & 0x7fffffff);
+    const [out, answer] = await this.ask(bytes, (x, read) => answered(x.files_open(bytes.length), read));
     if (out & REFUSED) throw new Error(dec.decode(answer));
     let at = answer.indexOf(10) + 1;
     const head = JSON.parse(dec.decode(answer.subarray(0, at)));
@@ -171,21 +169,23 @@ export class Files {
     const rows = parts.map(({ name, blob }) => ({ name, type: blob.type, size: blob.size }));
     const head = enc.encode(`${JSON.stringify({ book: text.length, parts: rows })}\n`);
     const message = new Uint8Array(await new Blob([head, text, ...all]).arrayBuffer());
-    const { x, read } = await this.give(message);
-    const out = x.files_save(message.length);
-    const answer = read(out & 0x7fffffff);
+    const [out, answer] = await this.ask(message, (x, read) => answered(x.files_save(message.length), read));
     if (out & REFUSED) throw new Error(dec.decode(answer));
     return answer;
   }
 
-  /** Puts a request into the module's buffer; the module, and what reads an answer of `len` bytes out of it. */
-  async give(bytes) {
+  /** Puts a request into the module's buffer and gives what `call` makes of the module and of `read`, which copies an answer of `len`
+   *  bytes out. All in one go: the buffer is one, so nothing may wait between the request and its answer. */
+  async ask(bytes, call) {
     const x = await this.load();
     const ptr = x.io_reserve(bytes.length);
     new Uint8Array(x.memory.buffer, ptr, bytes.length).set(bytes);
-    return { x, read: (len) => new Uint8Array(x.memory.buffer, x.io_ptr(), len).slice() };
+    return call(x, (len) => new Uint8Array(x.memory.buffer, x.io_ptr(), len).slice());
   }
 }
+
+/** What a call answered, and the bytes of it. */
+const answered = (out, read) => [out, read(out & 0x7fffffff)];
 
 export class Pad {
   /** Whether the module has stopped: it answers nothing more, and what it held is lost. `stopped` hears of it. */

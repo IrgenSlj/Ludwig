@@ -28,6 +28,9 @@ for (const kind of ['svg', 'pdf']) {
   const { bytes: file, told } = await written(made, kind);
   check(new TextDecoder().decode(file) === golden(`page-a4.${kind}`) && told === '', `the module writes the A4's ${kind} as the CLI does`);
 }
+// Two asked for at once do not get into each other's request.
+const both = await Promise.all(['svg', 'pdf'].map((kind) => written(made, kind).then(({ bytes }) => new TextDecoder().decode(bytes), (e) => e.message)));
+check(both[0] === golden('page-a4.svg') && both[1] === golden('page-a4.pdf'), `two files at once are each its own: ${both.map((t) => t.slice(0, 50))}`);
 const { bytes: file } = await written(made, 'dxf');
 check(/^\s*0\r?\nSECTION/.test(new TextDecoder().decode(file)), 'the module writes the A4 as DXF');
 const pictured = JSON.parse(made.book());
