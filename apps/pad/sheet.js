@@ -5,6 +5,7 @@
 
 import { h } from './dom.js';
 import { familyRows } from './family.js';
+import { Hung } from './hung.js';
 import { Popup, keys, oneOf, choose, slider, field, actions, note } from './popup.js';
 
 const EDGES = [
@@ -31,9 +32,10 @@ const WORDS = [
 ];
 
 export class SheetSettings {
-  /** `send(cmd)` runs a pad command; `done()` closes the windows so the sheet is free to work on. */
-  constructor(send, done) {
+  /** `send(cmd)` runs a pad command; `done()` closes the windows so the sheet is free to work on; `hung` keeps the bytes of files and gives them back. */
+  constructor(send, done, hung) {
     this.send = send;
+    this.hung = new Hung(send, hung);
     this.done = done;
     this.popup = new Popup('sheet-settings', 'Sheet settings');
     this.state = null;
@@ -106,6 +108,7 @@ export class SheetSettings {
       ...(sized && sh.page ? this.title(sh) : []),
       ...(s.prints && sh.lists ? [this.lists(sh)] : []),
       s.layers && sized && sh.page && !sh.scale && s.sheets.some((v) => v.figure) ? this.views(sh) : null,
+      ...this.hung.rows(sh),
       actions([
         trace
           ? { text: 'Make drawing', icon: 'paper', title: 'Turn this sketch into a drawing: it hides what lies below', run: () => look({ kind: 'paper' }) }

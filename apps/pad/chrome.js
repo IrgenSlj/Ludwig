@@ -123,7 +123,7 @@ export class Chrome {
     this.scenes = new Scenes(side, send, on.views);
     this.sift = new Sift(side, send);
     this.grid = new GridWindow(side, send, (which) => pad.grid(which), () => this.el.toastBox.textContent);
-    this.lists = new Lists(side, send, { held: () => pad.onLayers(), grid: () => this.grid.toggle(), draw: on.draw, over: on.over, behind: on.behind, screen });
+    this.lists = new Lists(side, send, { held: () => pad.onLayers(), grid: () => this.grid.toggle(), draw: on.draw, over: on.over, behind: on.behind, screen, hung: { pictures: on.pictures, hand: (blob, name) => this.file.hand(blob, name), say: (text) => this.toast(text) } });
     this.grid.frame.by = this.lists.key;
     this.scale = new ScaleBar($('#bar'), side, this.lists.key, (shown) => this.shows(shown));
     this.fits = new Fits(send, on.act, () => canvas.getBoundingClientRect());

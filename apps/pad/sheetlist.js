@@ -21,9 +21,9 @@ const sketch = (sh) => sh.kind === 'trace';
 
 export class SheetList {
   /** `lists` is the window; `send(cmd)` runs a pad command and says whether the pad took it. */
-  constructor(lists, send, screen) {
+  constructor(lists, send, screen, hung) {
     Object.assign(this, { lists, frame: lists.frame, el: lists.el, send, state: null, shown: '' });
-    this.settings = new SheetSettings(send, () => this.close());
+    this.settings = new SheetSettings(send, () => this.close(), hung);
     this.more = new Popup('new-drawing', 'New drawing');
     this.share(screen);
   }

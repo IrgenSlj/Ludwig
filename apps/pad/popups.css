@@ -17,6 +17,8 @@
 /* A field is written on a line. The line is blue while one types, dashed where the things chosen differ, and heavy with the
    reason under it where the value was refused. */
 :is(.popup,.change) .field{display:flex;align-items:center;min-height:32px;color:var(--win-quiet);font-size:12px}
+#sheet-settings .hung{display:flex;align-items:center;gap:8px}
+#sheet-settings .hung>:first-child{flex:1;min-width:0;padding:4px 0;border:0;background:none;font:13px/18px system-ui,sans-serif;text-align:left;color:var(--win-ink);text-decoration:underline;text-underline-offset:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 :is(.popup,.change) .field span{flex:0 0 80px}
 :is(.popup,.change) .field :is(input,select,output){flex:1;min-width:0;height:var(--button);padding:3px 0;border:0;border-radius:0;outline:0;background:none;font:13px/18px system-ui,sans-serif;color:var(--win-ink);user-select:text;-webkit-user-select:text}
 :is(.popup,.change) .field input[type=checkbox]{flex:none;width:16px;height:16px;margin:0;box-shadow:none}

@@ -44,7 +44,7 @@ export class Mies {
     const { book, parts } = await this.files.open(bytes);
     const beside = [];
     for (const part of parts) {
-      if (part.name.startsWith(MEDIA)) await this.pictures.put(part.blob);
+      if (part.name.startsWith(MEDIA)) await this.pictures.store(part.blob); // a picture is read when it is drawn
       else beside.push(part);
     }
     return { book, beside };

@@ -61,6 +61,13 @@ export class Pictures {
     return { hash: name, w: bitmap.width, h: bitmap.height };
   }
 
+  /** Stores the bytes of a file that hangs on a sketch, or of a picture that is drawn later; resolves with their hash. */
+  async store(blob) {
+    const name = await hash(await blob.arrayBuffer());
+    await within('readwrite', (s) => s.put(blob, name));
+    return name;
+  }
+
   /** The bitmap to draw for `name`, or nothing yet: the first ask fetches it, and a frame follows when it comes. */
   get(name) {
     const b = this.bitmaps.get(name);
