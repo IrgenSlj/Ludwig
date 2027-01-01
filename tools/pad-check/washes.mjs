@@ -49,6 +49,7 @@ try {
   await ready(tab);
   await on(tab, send, { do: 'mode', mode: 'sketch' });
   await on(tab, send, { do: 'pick', tool: 'ink_wash' });
+  await drawn(tab); // without a graphics card nothing is on the canvas yet
   const paper = (await on(tab, across, [500, 380, 1]))[0];
   await tab.drag([300, 300], [500, 300], [700, 300]);
   await drawn(tab);
