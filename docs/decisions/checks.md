@@ -39,6 +39,9 @@
 - **Chosen:** the Rust tests run on three machines there (the program's, the kernel's, all others) and the page checks on three (`SHARE=2/3 node
   tools/pad-check.mjs`); the publish waits for all. From the push to the answer on main: Rust 314 s (the median of 39 green rounds), the site 394 s (of 32). Split, on a branch: Rust 172 to 238 s in four rounds, the site 185 to 267 in three. Here all parts run in one go as
   before, with the same 101 page checks.
+- **Dealt by length** (2027-01-01, `tools/pad-check/dealt.mjs`): the page checks went to the machines by their place in the list, so one new check moved all
+  after it. The two longest of 3D came to one machine, on an evening when GitHub's were 1.4 times slower (the page before, run again, was too), and
+  one had no answer within its minute, twice. Now the longest goes first, to the machine with the least to do, and at most two heavy ones run beside each other.
 - **The random tool calls** open their damaged books in four tests for each share: the same 2,400 books, none left out. One share alone took 39 s, longer than
   all other native tests; the longest of the sixteen takes 14. A long hunt (`ODD_CALLS`) and a single book (`ODD_ONLY`) run whole, in the first of the four.
 - **At night** each of the three hunts runs, whatever the one before it found: a red first one had kept the hand at random from running for three nights.

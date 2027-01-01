@@ -11,10 +11,13 @@
 
 import { availableParallelism } from 'node:os';
 import { ANALYSIS_GZIP, BUDGET, DRAFTING_GZIP, FILES_GZIP, SOLID_GZIP, check, fails } from './pad-check/common.mjs';
+import { dealt, heavy } from './pad-check/dealt.mjs';
 
 const page = (part) => import(`./pad-check/${part}.mjs`).catch((e) => {
   throw new Error(`the part "${part}": ${e.message}`, { cause: e });
 });
+/** How long the house at the end takes, in s on the site's machine: the second share has it. */
+const HOUSE = 24;
 const AT_ONCE = Number(process.env.AT_ONCE) || Math.min(4, availableParallelism());
 /** How long each part that opens a browser took, in ms. */
 const timings = {};
@@ -26,12 +29,14 @@ const timed = async (part) => {
     timings[part] = Math.round(performance.now() - started);
   }
 };
-/** Runs the parts of a list, a few at a time: what each gave, by its name. */
-const all = async (left) => {
+/** Runs the parts of a list, a few at a time and half as many heavy ones: what each gave, by its name. */
+const all = async (parts) => {
   const done = {};
-  const hand = async () => {
+  const [heavies, others] = [parts.filter(heavy), parts.filter((part) => !heavy(part))];
+  const hand = async (_, nth) => {
+    const next = () => (nth < AT_ONCE / 2 ? (heavies.shift() ?? others.shift()) : others.shift());
     // One that stops is a fault like any other, and the others say theirs in the same run.
-    for (let part; (part = left.shift()); ) done[part] = await timed(part).catch((e) => void fails.push(`${e.message} (it stopped)`));
+    for (let part; (part = next()); ) done[part] = await timed(part).catch((e) => void fails.push(`${e.message} (it stopped)`));
   };
   await Promise.all(Array.from({ length: AT_ONCE }, hand));
   return done;
@@ -46,9 +51,8 @@ if (process.argv.length > 2) {
 // side, and three times in two days the pen's slowest input was timed beside starting browsers: 2 to 3 ms, alone 0.3 (2026-12-25).
 const [nth, of] = (process.env.SHARE ?? '1/1').split('/').map(Number);
 if (!(nth >= 1 && nth <= of)) throw new Error(`SHARE is ${process.env.SHARE}: say 2/3 for the second of three`);
-/** Whether the part at a place of the list is in this share. */
+/** Whether this share has what is no part of the list: one more is the last of three. */
 const mine = (at) => at % of === nth - 1;
-// The first share has the longest part of all, so these are in the last of three.
 const own = mine(2) && {
   pad: await page('pad'),
   drafting: await page('drafting'),
@@ -68,8 +72,8 @@ const PARTS = [
   'present', 'start', 'windows', 'modes', 'still', 'combine', 'collage', 'press', 'laser', 'light', 'typewriter',
   'notes', 'colours', 'linetype', 'phone', 'write', 'steps', 'match', 'ask', 'about', 'props', 'sift', 'materials', 'assist', 'thin', 'standing', 'makes-way', 'fits', 'looks', 'sunlight', 'shadows', 'below', 'ground', 'rests', 'edges', 'through', 'finer', 'shine', 'batch', 'roof', 'camera', 'scenes', 'walks', 'clash', 'lost', 'grid', 'grid-names', 'grid-space', 'revolve', 'bar', 'finish', 'open', 'line', 'typed', 'at-pointer', 'strip', 'frames', 'shortcuts', 'wheel', 'live', 'move-solid', 'in-space', 'first-solid', 'in-view', 'one-set', 'stands-anew', 'every-view', 'extents', 'touch3d', 'measure', 'issue', 'work-plane', 'pointer', 'names', 'soft', 'picture', 'over3d', 'follows', 'dark', 'behind', 'sketch-layers', 'hung', 'fade', 'papers', 'sticks', 'tape', 'washes', 'palette', 'spray', 'oil', 'hair', 'scale-bar', 'mouse', 'rail', 'loads',
 ];
-// Start the long house playback first. The house's opening, which is timed, and the large book in the database come alone at the end.
-const done = await all(PARTS.filter((_, at) => mine(at)));
+// The longest first. The house's opening, which is timed, and the large book in the database come alone at the end.
+const done = await all(dealt(PARTS, Array.from({ length: of }, (_, at) => (at === 1 ? HOUSE : 0)))[nth - 1]);
 // Its opening and the hand on it are timed, so they run after the others: beside some forty browsers it took 20 s on the check's machine (2026-12-24).
 const house = mine(1) && (await timed('house'));
 const hand = mine(1) && (await timed('keeps-up'));
