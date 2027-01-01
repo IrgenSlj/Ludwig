@@ -6,7 +6,7 @@ The one list of open work. A finished step leaves this file: git has its commit,
 
 Ludwig is one program on one page, with an agent beside the hand if one wants it.
 
-- **Sketch:** pens, pencils, markers and instruments on paper, over a drawing or over the model.
+- **Sketch:** pens, pencils, markers and instruments on paper, over a drawing or over the model; chalk, pastel and charcoal with an eraser that rubs them, paper tape and stencils, spray, ink wash, coffee and watercolour, oil, acrylic and the palette knife.
 - **2D:** exact lines, arcs, ellipses and smooth curves, snapped, cut, dimensioned, hatched, placed on pages; SVG, PDF and DXF out, DXF in.
 - **3D:** solids drawn up, turned, swept, joined, cut, hollowed, rounded, scaled and stretched by our own kernel; plans, sections and elevations of them; STEP out.
 - **One model:** elevations, sections, perspective and axonometric show the same model live; a command works in the view in hand, and what is picked is picked in all of them.
@@ -29,7 +29,7 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 
 1. What its steps share comes first, as one commit. Then one small commit each, its test before it, and `tools/check.sh code` once before it.
 2. A step is at most three commits. A larger one is split into rows when its round begins, so that each part can be tried by hand
-   (now 2.8, 4.14, 4.15, 4.16, 4.20, 4.21, 7.1, 7.2, 7.4 and 7.5). What only the owner can judge goes to `lab/TESTS.md` and holds no step.
+   (now 2.8, 4.14, 4.15, 4.16, 4.20 and 4.21). What only the owner can judge goes to `lab/TESTS.md` and holds no step.
 3. After at most six commits: `tools/check.sh`, one push, a build for the owner's tab and one card. A step that is half done never holds the push.
    A change of documents alone goes along with the next round.
 4. Then `lab/NEXT.md` says where it stands.
@@ -70,7 +70,7 @@ Each line is one to five rounds.
 
 | | Steps, in this order | Why | Hours |
 |---|---|---|---|
-| 1 | 2.7, 2.19, 7.6, 7.1, 7.4, 7.2, 7.5, 7.3 | **All that is left of Sketch** (V496): a sketch that holds what belongs to it, its opacity; papers and tape first, as every medium lies on them; then chalk, pastel and charcoal, ink and watercolour, spray, oil, tufted brushes | 28 |
+| 1 | 7.3, 7.6, 7.4 | **All that is left of Sketch** (V496): tufted brushes, which are begun; papers that measure true in a print; how long a page of washes takes to open on the tablet | 5 |
 | 3 | 2.47 | It makes every later round quicker. While it is open, the first lane puts new checks in files of their own | 4 |
 | 4 | 6.12, 6.17 | A hull that is refused; beams that cross | 3 |
 | 5 | 6.11, 6.7, 6.9, 6.8 | The hard part of the kernel (V373); 6.11 is half built | 12 |
@@ -85,7 +85,7 @@ What the plan leaves open. No step waits: what stands in the second column is bu
 | How do Paper, White, Technical, Concept and Rendered look? | Two pictures of each, when its step comes | 4.13 to 4.15 |
 | When is your house of 4 x 4 finished, to come with Ludwig? | The old steel house stays until you say so | 5.7 |
 | May this computer show a drawing to your phone, over your own network? | Off until you switch it on | 4.10 |
-| How do the papers, and each new medium, look? | Two pictures of each, and a card to try it by hand | 7.1 to 7.6 |
+| How do the papers, and each new medium, look? | Two pictures of each, and a card to try it by hand | 7.3, 7.6 |
 | Which of the later steps come after these? | None is begun | Later |
 
 ## 2. Hand aids and windows
@@ -103,7 +103,6 @@ Code: `plane/src/snap.rs`, `sketchbook` (tool, instrument, pad), `apps/pad`. Che
 | 2.10 | Groups above the layers, as tabs of their window: structure, facade, interior, services from the start, and one's own (V237, V250, V368). A layer is in one group; what a new part is suggests it. A tab hides, fades, locks or picks all in it | Hiding the facade leaves the rest; an old file looks the same |
 | 2.9 | Settings, what is left: the window made from the table, with search, groups and what was changed (V259, V260, DS12). How it looks is the owner's | No kept value without a row; an agent never changes its own limits, keys or models |
 | 2.12 | Dark, by one switch in the settings: light, dark, or as the computer has it. Windows, 3D and the screen of every drawing turn dark together; what is printed or saved as a file stays as it is (V383). With 2.9 | One press turns all of it, both ways; a PDF is the same byte for byte |
-| 2.19 | The opacity of a sketch and of what is under it, linked or apart, in Edit: the drawing under a sketch shows in full unless one says otherwise (V274, ON5) | One slider moves both when linked, one alone when not; undo brings both back |
 | 2.8 | One sees what the agent does: its proposal in 3D too; what it reads lights up; its last steps are a list; it points at things; after a step everyone hears the same short record. With it the command Ask (N3.7g, N3.7h, OC17) | A person asks, sees and answers in one place; no module keeps a list of changes of its own |
 | 2.47 | One way to test the page, first step (V453). A table of every command by view and by way of asking; then about ten page checks become scripts in one format. Most run without a browser, on the session itself; two or three also in the page, for what only a page shows. The note is `one-test-system` in the research folder. A part that takes three times its last time counts as red. An old check goes when its new one was seen red on a fault put in on purpose. It ends there if the new ones catch less, or if more than two of the ten need code of their own | The time of the ten before and after, shown to the owner. Only after their word: the other page checks, running only what a change can affect, and their test cards played by the machine first |
 
@@ -180,12 +179,9 @@ Code: `paint`, `sketchbook` (media), `apps/pad/paint.js`. Exact tools stay in `d
 
 | Step | Work | Done when |
 |---|---|---|
-| 7.1 | Built: chalk, pastel, charcoal, the eraser that rubs them and paper tape, on the page and on a print (A8) | Paper tape keeps paint off, lifts and leaves a clean edge; a stroke keeps the frame within 8 ms |
-| 7.2 | Built: spray can and stencils, with distance, tilt, speed and drips, on the page and on a print (A9) | A spray with distance, tilt and speed is the same bits twice, and time standing still counts; a stencil leaves a clean edge; on the page and in a print |
 | 7.3 | Brushes with a tuft of bristles; first a check that no patent covers it (A10) | The note names what was left out for a patent (the claims on picking up paint are read one by one first); a stroke of a tuft is the same bits twice, and runs out of paint |
-| 7.4 | Built: ink wash, coffee, and watercolour with a palette to mix on, on the page and on a print (A11, A12) | Still to measure: how long a page of washes takes to open on the tablet. A wash runs together, dries with a dark rim (more paint at the edge than in the middle), no paint is lost, and it dries to the same picture twice; a page of them opens as it was left |
-| 7.5 | Built: oil, acrylic and the palette knife, with the palette for thick paint and a light that turns, on the page and on a print (A13) | The light on it turns with the sun of the page; the same bits twice; the same patent note as 7.3 |
-| 7.6 | Papers at true size with their edges, on a sketch too; grain that takes the medium (S6) | A sheet measures true in a print; each dry medium shows the grain of its paper |
+| 7.4 | How long a page of washes takes to open on the tablet; the washes themselves are in (A11, A12) | A number from the tablet, and a page of them opens as it was left |
+| 7.6 | The look of each paper, chosen from two pictures; then a test that a sheet measures true in a print. The papers, their grain and a sketch on any of them are in (S6) | The owner has chosen; a sheet measures true in a print |
 
 ## 8. The project and its file
 
