@@ -18,7 +18,7 @@ pub const CELL_MM: f64 = 0.5;
 pub const STEPS_A_SECOND: u32 = 60;
 
 /// Paper cells along a water cell.
-const PAPER: i32 = (CELL_MM / surface::CELL_MM) as i32;
+pub(crate) const PAPER: i32 = (CELL_MM / surface::CELL_MM) as i32;
 /// Water cells after which the paper repeats, along and up.
 const PERIOD: i32 = grain::PERIOD / PAPER;
 /// How much water a brush leaves, and the most that stands on a cell.
@@ -181,6 +181,29 @@ impl Water {
         let least = [0, 1].map(|k| span.low[k].min(low[k]));
         self.span = Some(Span { low: least, high: [0, 1].map(|k| span.high[k].max(high[k])) });
         self.rims(Span { low, high });
+    }
+
+    /// Steps that went by.
+    pub fn steps(&self) -> u64 {
+        self.steps
+    }
+
+    /// Nothing moves until this step: for a sheet that is dry.
+    pub fn wait(&mut self, until: u64) {
+        self.steps = self.steps.max(until);
+    }
+
+    /// The cells among which something may move: the lowest and the highest.
+    pub fn part(&self) -> Option<[[i32; 2]; 2]> {
+        let Frame { x, y, .. } = self.frame;
+        let place = |at: [usize; 2], less: i32| [x + at[0] as i32 - less, y + at[1] as i32 - less];
+        self.span.map(|span| [place(span.low, 0), place(span.high, 1)])
+    }
+
+    /// All the cells that there are.
+    pub fn whole(&self) -> Option<[[i32; 2]; 2]> {
+        let Frame { x, y, wide, high } = self.frame;
+        (wide > 0).then(|| [[x, y], [x + wide as i32 - 1, y + high as i32 - 1]])
     }
 
     /// Time goes by.

@@ -6,4 +6,5 @@ mod rubber;
 mod runs;
 mod spares;
 mod sticks;
+mod washes;
 mod water;
