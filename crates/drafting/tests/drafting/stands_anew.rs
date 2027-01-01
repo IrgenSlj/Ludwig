@@ -3,8 +3,9 @@
 
 use crate::one_place::{call, part, posts, propose, stands};
 use crate::rig::{Rig, path};
-use ludwig_book::Point2;
+use ludwig_book::frame::Frame;
 use ludwig_book::model::{Body, How, Item};
+use ludwig_book::{Point2, Point3, Vec3};
 
 fn post(r: &Rig, rest: &str) -> String {
     format!(r#"{{"part":"{}",{rest}}}"#, part(r, "Post").id().0)
@@ -84,6 +85,30 @@ fn a_call_says_places_in_the_directions_of_its_drawing() {
     assert!(propose(&mut r, "extrude", &both).unwrap_err().contains("give one of them"));
     let one = format!(r#"{{"part":"{id}","shifts":[[7]]}}"#);
     assert!(propose(&mut r, "extrude", &one).is_err());
+}
+
+/// One that is turned says where its x and its y go. A solid that is there keeps what was said of each place.
+#[test]
+fn a_call_says_a_place_that_is_turned_or_mirrored() {
+    let mut r = upright();
+    let outline = last(&r).meta.id;
+    let made = format!(r#"{{"outline":"{outline}","depth":50,"holes":[],"name":"Plate","shifts":[[0,0],[400,200]]}}"#);
+    call(&mut r, "extrude", &made);
+    let id = part(&r, "Plate").id().0;
+    call(&mut r, "describe", &format!(r#"{{"part":"{id}","place":1,"number":"P2"}}"#));
+    let turned = r#"[[0,0],{"at":[400,200],"u":[0,1],"v":[-1,0],"mirrored":true}]"#;
+    call(&mut r, "extrude", &format!(r#"{{"part":"{id}","shifts":{turned}}}"#));
+    let places = &part(&r, "Plate").def.places;
+    let stands: Vec<_> = places.iter().map(|p| (p.about.number.clone(), p.pose.mirrored)).collect();
+    assert_eq!(stands, [(None, false), (Some("P2".into()), true)]);
+    let stands = Frame::Plane {
+        origin: Point3::new(500.0, 400.0, 200.0),
+        u: Vec3::new(0.0, 0.0, 1.0),
+        v: Vec3::new(0.0, -1.0, 0.0),
+    };
+    assert_eq!(places[1].frame, stands);
+    let skew = r#"[{"at":[0,0],"u":[1,0],"v":[1,0]}]"#;
+    assert!(propose(&mut r, "extrude", &format!(r#"{{"part":"{id}","shifts":{skew}}}"#)).is_err());
 }
 
 /// The item drawn last.

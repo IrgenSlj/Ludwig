@@ -163,6 +163,14 @@ impl Places {
         Some(out)
     }
 
+    /// The same by whole places: each is turned as it says too.
+    pub fn posed(&self, all: &[Pose]) -> Option<Self> {
+        let at: Option<Vec<Point3>> = all.iter().map(|pose| pose.axes().map(|(at, ..)| at)).collect();
+        let mut out = self.stood(&at?)?;
+        out.all.iter_mut().zip(all).for_each(|(place, pose)| place.pose = *pose);
+        Some(out)
+    }
+
     /// The same places for a copy, none with a number of its own.
     pub fn of_a_copy(mut self) -> Self {
         for place in &mut self.all {

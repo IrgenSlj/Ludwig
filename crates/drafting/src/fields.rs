@@ -109,7 +109,7 @@ pub(crate) const ORIGINS: Field = (
 );
 pub(crate) const SHIFTS: Field = (
     "shifts",
-    r#"{"type":"array","items":{"type":"array","items":{"type":"number","minimum":-10000000,"maximum":10000000},"minItems":2,"maxItems":3},"description":"In place of `origins`: how far each occurrence is from where its outline is drawn, [x,y] or [x,y,out] along that drawing's own directions."}"#,
+    r#"{"type":"array","items":{"oneOf":[{"type":"array","items":{"type":"number","minimum":-10000000,"maximum":10000000},"minItems":2,"maxItems":3},{"type":"object","properties":{"at":{"type":"array"},"u":{"type":"array"},"v":{"type":"array"},"mirrored":{"type":"boolean"}},"required":["at","u","v"],"additionalProperties":false}]},"description":"In place of `origins`: how far each occurrence is from where its outline is drawn, [x,y] or [x,y,out] along that drawing's own directions. For one that is turned, {at,u,v}: where its x and its y go."}"#,
 );
 pub(crate) const REFS: Field =
     ("refs", r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"description":"The points in order."}"##);

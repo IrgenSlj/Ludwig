@@ -19,13 +19,13 @@ use ludwig_book::about::{About, Role};
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::hit::innermost;
-use ludwig_book::json::{self, Fields, Value};
+use ludwig_book::json::{self, Fields, FromJson, Value};
 use ludwig_book::layer::{Ink, Kind};
 use ludwig_book::loft::Top;
 use ludwig_book::model::{Body, Book, Definition, How, Item, ItemId, Part, Path, Sheet, SheetId};
 use ludwig_book::paint::{Geom, Part as Drawn};
 use ludwig_book::placed;
-use ludwig_book::places::Pose;
+use ludwig_book::places::{Places, Pose};
 use ludwig_book::refs::CurveRef;
 use ludwig_book::section;
 use ludwig_ops::table::ludwig;
@@ -149,7 +149,7 @@ pub(crate) fn outlines(cx: &Cx, items: &[ItemId]) -> Vec<ItemId> {
 }
 
 /// The plane that a solid of this outline stands on. What is not drawn yet is on the figure's.
-fn under((sheet, frame): (&Sheet, Frame), outline: &ItemId, how: &How) -> Frame {
+pub(crate) fn under((sheet, frame): (&Sheet, Frame), outline: &ItemId, how: &How) -> Frame {
     sheet.item(how.stands_on(outline)).and_then(|item| section::plane_of(sheet, item)).unwrap_or(frame)
 }
 
@@ -397,26 +397,58 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     })
 }
 
+/// Where a call stands a solid.
+enum Stands {
+    /// Each figure's origin in the model; it is turned as it was.
+    At(Vec<Point3>),
+    /// How each is turned too.
+    As(Vec<Pose>),
+}
+
+/// One of `shifts`, along the directions of the drawing on `frame`: `[x, y]`, `[x, y, out]`, or `{"at", "u", "v", "mirrored"}`.
+fn shifted(frame: Frame, by: &Value) -> Result<Pose, String> {
+    const SHIFTS: &str = "one of `shifts` is [x, y], [x, y, out] or {at, u, v}";
+    let read = |v: &Value| match Vec::<f64>::read(v).ok().as_deref() {
+        Some([x, y]) => Ok([*x, *y, 0.0]),
+        Some([x, y, out]) => Ok([*x, *y, *out]),
+        _ => Err(SHIFTS.to_owned()),
+    };
+    if by.as_array().is_some() {
+        let [x, y, out] = read(by)?;
+        return Ok(Pose::from(&moved(frame, stood(frame, Point2::new(x, y), out))));
+    }
+    let f = Fields::of(by).map_err(|_| SHIFTS)?;
+    let place = |key: &str| read(f.need(key).map_err(|e| e.to_string())?);
+    let along = |key: &str| {
+        place(key).map(|[x, y, out]| stood(frame, Point2::new(x, y), out) - stood(frame, Point2::ORIGIN, 0.0))
+    };
+    let [x, y, out] = place("at")?;
+    let frame = Frame::Plane { origin: stood(frame, Point2::new(x, y), out), u: along("u")?, v: along("v")? };
+    frame.check()?;
+    Ok(Pose { frame, mirrored: f.or("mirrored", false).map_err(|e| e.to_string())? })
+}
+
 /// Where a call stands the solid: each figure's origin in the model, as it is said or as far from the one of `sheet`.
-fn places(fields: &Fields, sheet: &Sheet) -> Result<Option<Vec<Point3>>, String> {
+fn places(fields: &Fields, sheet: &Sheet) -> Result<Option<Stands>, String> {
     let origins = fields.opt::<Vec<Point3>>("origins").map_err(|e| e.to_string())?;
-    let all = match (origins, fields.opt::<Vec<Vec<f64>>>("shifts").map_err(|e| e.to_string())?) {
+    let all = match (origins, fields.opt::<Vec<Value>>("shifts").map_err(|e| e.to_string())?) {
         (Some(_), Some(_)) => return Err("`origins` and `shifts` both say where it stands: give one of them".into()),
-        (origins, None) => origins,
+        (Some(origins), None) => Stands::At(origins),
         (None, Some(shifts)) => {
             let frame = section::zero(sheet).ok_or(NOT_A_FIGURE)?;
-            let stands = |by: Vec<f64>| match by[..] {
-                [x, y] => Ok(stood(frame, Point2::new(x, y), 0.0)),
-                [x, y, out] => Ok(stood(frame, Point2::new(x, y), out)),
-                _ => Err("one of `shifts` is [x, y] or [x, y, out]"),
-            };
-            Some(shifts.into_iter().map(stands).collect::<Result<_, _>>()?)
+            let poses = shifts.iter().map(|by| shifted(frame, by)).collect::<Result<Vec<_>, _>>()?;
+            let at = |pose: &Pose| pose.axes().map(|(at, ..)| at);
+            match poses.iter().map(at).collect() {
+                Some(all) if shifts.iter().all(|by| by.as_array().is_some()) => Stands::At(all),
+                _ => Stands::As(poses),
+            }
         }
+        (None, None) => return Ok(None),
     };
-    if all.as_ref().is_some_and(Vec::is_empty) {
+    if matches!(&all, Stands::At(all) if all.is_empty()) {
         return Err("a solid stands in one place at least; `delete_solid` takes it away".into());
     }
-    Ok(all)
+    Ok(Some(all))
 }
 
 /// The part a call names, made or changed as `how` reads from its fields, the figure, the outline and how it was made.
@@ -442,7 +474,7 @@ pub(crate) fn called(
         Some(part) => (cx.book.sheet(&part.def.of).ok_or(NOT_A_FIGURE)?, None),
         None => figure(cx).map(|(sheet, frame)| (sheet, Some(frame)))?,
     };
-    let origins = places(&fields, sheet)?;
+    let stands = places(&fields, sheet)?;
     let outline = fields.opt::<String>("outline").map_err(read)?.map(ItemId);
     let outline = outline.or_else(|| was.map(|part| part.def.outline.clone())).ok_or("name the `outline`")?;
     let around =
@@ -469,8 +501,11 @@ pub(crate) fn called(
     }
     let mut def = match (was, frame) {
         (Some(part), _) => {
-            let places = origins.map_or(Some(part.def.places.clone()), |all| part.def.places.stood(&all));
-            let places = places.ok_or(NOT_A_FIGURE)?;
+            let places = match stands {
+                None => part.def.places.clone(),
+                Some(Stands::At(all)) => part.def.places.stood(&all).ok_or(NOT_A_FIGURE)?,
+                Some(Stands::As(all)) => part.def.places.posed(&all).ok_or(NOT_A_FIGURE)?,
+            };
             Definition { outline, holes, how, places, ..part.def.clone() }
         }
         (None, Some(frame)) => {
@@ -480,8 +515,13 @@ pub(crate) fn called(
             }
             let mut def = part(cx, (sheet, frame), outline, holes, how);
             def.name = name.unwrap_or(def.name);
-            if let Some(all) = origins {
-                def.places = all.into_iter().map(|p| moved(frame, p)).collect();
+            match stands {
+                None => {}
+                Some(Stands::At(all)) => def.places = all.into_iter().map(|p| moved(frame, p)).collect(),
+                Some(Stands::As(all)) => {
+                    def.places = Places::default();
+                    all.into_iter().for_each(|pose| _ = def.places.put(pose));
+                }
             }
             def
         }
