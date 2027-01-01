@@ -83,6 +83,7 @@ impl Program {
             ("drafting.wasm", "w"),
             ("analysis.wasm", "w"),
             ("files.wasm", "w"),
+            ("paint.wasm", "w"),
             ("solid.wasm", "w"),
             ("b.json", book),
         ] {
