@@ -95,10 +95,12 @@ pub(crate) fn beside(mut made: Vec<Edit>, lines: Vec<Edit>) -> Vec<Edit> {
 }
 
 /// The thing that an edit carries.
-fn of_edit(edit: &Edit) -> Option<String> {
+fn of_edit(edit: &Edit) -> Option<(Option<SheetId>, String)> {
     match edit {
-        Edit::Reshape { id, .. } | Edit::Place { id, .. } | Edit::TurnOver { id, .. } => Some(id.0.clone()),
-        Edit::SetPart { id, .. } => Some(id.0.clone()),
+        Edit::Reshape { sheet, id, .. } | Edit::Place { sheet, id, .. } | Edit::TurnOver { sheet, id, .. } => {
+            Some((Some(sheet.clone()), id.0.clone()))
+        }
+        Edit::SetPart { id, .. } => Some((None, id.0.clone())),
         _ => None,
     }
 }

@@ -130,8 +130,7 @@ impl Pad {
             let what = if left == 1 { "One line is".to_owned() } else { format!("{left} lines are") };
             self.refuse(format!("{what} left out: this works on lines of the drawing in hand"));
         }
-        let sheet = self.book.sheet(&self.sheet);
-        if let Some(said) = sheet.and_then(|s| group::free(&self.book, s, &mut things.items)) {
+        if let Some(said) = things.free(&self.book, &self.sheet) {
             self.refuse(said);
         }
         things
@@ -206,11 +205,6 @@ impl Pad {
     /// Whether nothing is in hand.
     pub(super) fn idle(&self) -> bool {
         self.life.current() == REST
-    }
-
-    /// Whether the solids are in sight with no command in hand for them.
-    pub(super) fn solids_rest(&self) -> bool {
-        self.in_space && self.idle()
     }
 
     /// Whether a window over the solids picks now.

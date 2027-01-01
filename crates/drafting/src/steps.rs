@@ -21,7 +21,9 @@ use ludwig_plane::snap::{On, Snap};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::taps::Pairs;
 use ludwig_sketchbook::tool::talk::{Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Dimensioner, Draft, Event, Outcome, PlanePick, Seeks, Shift, Status, Tool};
+use ludwig_sketchbook::tool::{
+    Act, Away, Cx, Dimensioner, Draft, Event, Outcome, PlanePick, Seeks, Shift, Status, Tool,
+};
 
 /// What a step takes from under the pointer.
 pub(crate) enum Takes {
@@ -150,6 +152,11 @@ pub(crate) trait Steps {
 
     fn selection(&self) -> Vec<ItemId> {
         Vec::new()
+    }
+
+    /// The lines in hand that lie on other drawings ([`Tool::away`]).
+    fn away(&self) -> Option<Vec<Away>> {
+        None
     }
 
     fn status(&self) -> Status {
@@ -414,6 +421,10 @@ impl Tool for Hand {
     /// Two quick clicks close together are two places: a bar that stands, or an origin beside the line that was picked (V440).
     fn pairs(&self) -> Pairs {
         Pairs::Never
+    }
+
+    fn away(&self) -> Option<Vec<Away>> {
+        self.steps.away()
     }
 
     fn solids(&self) -> Option<Vec<(PartId, Option<PlaceId>)>> {

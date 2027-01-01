@@ -165,11 +165,9 @@ impl Pad {
         let for_home = self.home_waits();
         self.zoom_ends();
         let row = self.catalogue.of(self.mode).find(|e| e.cmd.id == id);
-        if id == s::DELETE.id
-            && self.idle()
-            && (!self.modelled().solids.is_empty() || self.in_space && self.holds_none())
-        {
-            return self.erase_solids(key);
+        if id == s::DELETE.id && self.idle() && !self.modelled().solids.is_empty() {
+            self.erase_solids();
+            return Ok(());
         }
         // The chord says whether it asks for its things.
         if self.erases(id) {

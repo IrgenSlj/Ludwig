@@ -38,6 +38,11 @@ pub(crate) fn free(book: &Book, sheet: &SheetId, ids: &mut Vec<ItemId>) -> Optio
     said
 }
 
+/// What is told of two things, in one sentence.
+pub(crate) fn and(one: Option<String>, more: Option<String>) -> Option<String> {
+    one.into_iter().chain(more).reduce(|a, b| format!("{a}, {b}"))
+}
+
 /// The items lie on the sheet in hand, and what is picked on other drawings is beside them, so a command of one drawing knows what it
 /// can work on. The solids are of the project.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -135,16 +140,22 @@ impl Things {
         });
     }
 
-    /// The edits that delete the lines, on whichever drawing they lie, and what is said of those that stay.
-    pub(crate) fn erased(&self, book: &Book, sheet: &SheetId) -> (Vec<Edit>, Option<String>) {
-        let here = (sheet.clone(), self.items.clone());
-        let (mut edits, mut said) = (Vec::new(), None);
-        for (sheet, mut ids) in std::iter::once(here).chain(by_sheet(&self.away)) {
-            let why = free(book, &sheet, &mut ids);
-            said = said.into_iter().chain(why).reduce(|a, b| format!("{a}, {b}"));
-            edits.extend(ids.into_iter().map(|id| Edit::Delete { sheet: sheet.clone(), id }));
+    /// Lets go the lines that are locked, on whichever drawing they lie, and says why.
+    pub(crate) fn free(&mut self, book: &Book, sheet: &SheetId) -> Option<String> {
+        let mut said = book.sheet(sheet).and_then(|on| group::free(book, on, &mut self.items));
+        for (sheet, mut ids) in by_sheet(&std::mem::take(&mut self.away)) {
+            let why = book.sheet(&sheet).and_then(|on| group::free(book, on, &mut ids));
+            said = and(said, why);
+            self.away.extend(ids.into_iter().map(|id| (sheet.clone(), id)));
         }
-        (edits, said)
+        said
+    }
+
+    /// The edits that delete the lines, on whichever drawing they lie, and what is said of those that are locked and stay.
+    pub(crate) fn erased(mut self, book: &Book, sheet: &SheetId) -> (Vec<Edit>, Option<String>) {
+        let said = self.free(book, sheet);
+        let here = self.items.into_iter().map(|id| (sheet.clone(), id));
+        (here.chain(self.away).map(|(sheet, id)| Edit::Delete { sheet, id }).collect(), said)
     }
 
     /// The outlines on this sheet of the solids that are held in all of their places: on the drawing such a solid is its outline.

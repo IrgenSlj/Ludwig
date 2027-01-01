@@ -4,12 +4,12 @@
 
 use super::life::Instant;
 use super::{Pad, PadError};
-use crate::tool::{Act, Outcome, Select, Things};
+use crate::tool::{Act, Outcome, Select, Things, and};
 use ludwig_book::edit::Edit;
 use ludwig_book::group;
 use ludwig_book::layer::{Layer, LayerDef, LayerId, Own};
 use ludwig_book::model::{Body, ItemId, SheetId};
-use ludwig_ops::modes::{Mode, ON_SOLIDS};
+use ludwig_ops::modes::{DELETES, Mode};
 use ludwig_ops::table::{ludwig as l, shared as s};
 use ludwig_ops::{CommandSpec, Family, Input, REST};
 
@@ -134,7 +134,7 @@ fn names(defs: &[&LayerDef]) -> String {
 impl Pad {
     /// Whether this is Delete where it can ask what it deletes.
     pub(super) fn erases(&self, id: &str) -> bool {
-        !self.in_space && self.mode != Mode::Sketch && id == s::DELETE.id
+        self.mode != Mode::Sketch && id == s::DELETE.id
     }
 
     /// Deletes what is selected. With nothing selected a letter or a word asks for it, as every command that works on things
@@ -147,31 +147,27 @@ impl Pad {
         self.by_layer(Way::Erase);
     }
 
-    /// Deletes the solids that are picked, and the lines with them, as one step. With none picked, in 3D, a word asks which; the key
-    /// does nothing.
-    pub(super) fn erase_solids(&mut self, key: &str) -> Result<(), PadError> {
-        let Some(own) = self.catalogue.find_in(self.mode, ON_SOLIDS.delete.id) else { return Ok(()) };
-        let Things { mut items, solids, .. } = self.modelled();
-        if solids.is_empty() {
-            if key.len() <= 1 {
-                self.start(own);
-            }
-            return Ok(());
-        }
-        let Some(mut tool) = own.make() else { return Ok(()) };
-        let mut out = tool.act(&Act::Parts(solids), &mut self.call_cx(own));
-        let gone = |id: &ItemId| out.edits.iter().any(|e| matches!(e, Edit::Delete { id: of, .. } if of == id));
-        items.retain(|id| !gone(id));
-        if out.refusal.is_none() && !items.is_empty() {
-            let said = self.call_cx(self.entry).free(&mut items);
-            out.said = out.said.into_iter().chain(said).reduce(|a, b| format!("{a}, {b}"));
-            out.edits.extend(items.into_iter().map(|id| Edit::Delete { sheet: self.sheet.clone(), id }));
+    /// Deletes the solids that are picked, and the lines with them on whichever drawing they lie, as one step.
+    pub(super) fn erase_solids(&mut self) {
+        let mut all = self.modelled();
+        let [_, solids] = DELETES;
+        let Some(own) = self.catalogue.find_in(self.mode, solids.id) else { return };
+        let Some(mut tool) = own.make() else { return };
+        let mut out = tool.act(&Act::Parts(std::mem::take(&mut all.solids)), &mut self.call_cx(own));
+        if out.refusal.is_none() {
+            let gone = |on: &SheetId, id: &ItemId| {
+                out.edits.iter().any(|e| matches!(e, Edit::Delete { sheet, id: of } if sheet == on && of == id))
+            };
+            all.items.retain(|id| !gone(&self.sheet, id));
+            all.away.retain(|(sheet, id)| !gone(sheet, id));
+            let (edits, said) = all.erased(&self.book, &self.sheet);
+            out.edits.extend(edits);
+            out.said = and(out.said, said);
         }
         if !out.edits.is_empty() {
             self.hold(Things::default());
         }
         self.apply(Outcome { draft: None, ..out });
-        Ok(())
     }
 
     /// The command in hand goes down, and nothing is.
@@ -273,7 +269,8 @@ impl Pad {
             // The things are the hand's again, and go as they do by the Delete key.
             self.layer_ends();
             if self.holds_solids() {
-                return self.erase_solids("").is_ok();
+                self.erase_solids();
+                return true;
             }
             self.act(&Act::Delete);
             return true;

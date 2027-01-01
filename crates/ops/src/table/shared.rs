@@ -70,7 +70,7 @@ pub static MATCH: C = C::new("match", "Match properties", F::Change, T::Change, 
     .words("copy style properties paint same look matchprop");
 pub static DELETE: C = C::new("delete", "Delete", F::Change, T::Change, L::Instant)
     .alias("E")
-    .keys(&[Key::canvas("e").only(&[Mode::Design]), Key::canvas("Delete"), Key::canvas("Backspace")])
+    .keys(&[Key::canvas("e").only(&[Mode::Design, Mode::Solid]), Key::canvas("Delete"), Key::canvas("Backspace")])
     .needs(Needs::SELECTION)
     .words("remove erase take away clear er del");
 /// Ties what is selected, so that it is picked and moved as one, whatever layers it lies on.

@@ -367,9 +367,8 @@ pub static RIM: C = op("rim", "Rim", F::Solid, T::Make, "RI")
     .keys(&[Key::canvas("r").only(IN_3D)])
     .words("fillet chamfer bevel edges corner round solid 3d");
 /// Takes a part out of the project; its figure stays.
-pub static DELETE_SOLID: C = op("delete_solid", "Delete solid", F::Solid, T::Change, "DS")
-    .keys(&[Key::canvas("e").only(IN_3D)])
-    .words("remove erase demolish take away part 3d");
+pub static DELETE_SOLID: C =
+    op("delete_solid", "Delete solid", F::Solid, T::Change, "DS").words("remove erase demolish take away part 3d");
 pub static UNION: C = op("union", "Union", F::Solid, T::Make, "UN")
     .keys(&[Key::canvas("n").only(IN_3D)])
     .words("join merge add together boolean 3d");

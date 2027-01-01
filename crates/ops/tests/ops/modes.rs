@@ -121,7 +121,8 @@ fn three_d_runs_only_what_works_without_the_drawing() {
     // Select puts down what runs there; a press picks a part with any tool.
     assert!(three.runs(&shared::SELECT));
     assert!(three.runs(&shared::GROUP), "what is drawn can be picked there");
-    for r in [&shared::DELETE, &pad::CYCLE, &pad::LARGER, &pad::OPACITY] {
+    assert!(three.runs(&shared::DELETE), "and deleted there (V453)");
+    for r in [&pad::CYCLE, &pad::LARGER, &pad::OPACITY] {
         assert!(two.runs(r) && !three.runs(r), "{}", r.id);
     }
     assert!(!two.runs(&pad::ERASER), "a row of another mode");

@@ -259,7 +259,8 @@ fn the_word_that_a_hand_knows_a_command_by_runs_it() {
     assert_eq!(answer(&r).split(':').next(), Some("Hide layer (LH)"), "{}", answer(&r));
 }
 
-/// D is Dimension and E deletes in every mode (V321): in 3D, D ran Delete solid, and E left the solids for the drawing.
+/// D is Dimension and E deletes in every mode (V321): in 3D, D ran Delete solid, and E left the solids for the drawing. It is the one
+/// Delete of lines and solids there too (V453).
 #[test]
 fn d_is_dimension_and_e_deletes_in_every_mode() {
     for mode in ["design", "3d", "sketch"] {
@@ -274,14 +275,9 @@ fn d_is_dimension_and_e_deletes_in_every_mode() {
             let mut r = ludwig(mode);
             offered(&mut r, word);
             let taken = r.pad.chrome().line.offers[0];
-            let solid = mode == "3d" && name == "Delete";
-            assert_eq!(
-                (taken.name, taken.taken),
-                (if solid { "Delete solid" } else { name }, true),
-                "{word} in {mode}"
-            );
+            assert_eq!((taken.name, taken.taken), (name, true), "{word} in {mode}");
             typed(&mut r, word);
-            let stays = if mode == "3d" && !solid { "design" } else { mode };
+            let stays = if mode == "3d" && name != "Delete" { "design" } else { mode };
             assert_eq!(r.pad.chrome().prefs.mode.as_deref(), Some(stays), "{word} in {mode}: {}", answer(&r));
         }
     }
@@ -586,7 +582,7 @@ fn every_name_with_a_space_in_it_is_typed_as_it_is_said() {
             let is_one = |w: &str| tools().iter().any(|(m, e)| m.id() != "sketch" && e.name.eq_ignore_ascii_case(w));
             let two = e.name.split(' ').all(is_one);
             // Delete takes lines and solids alike, and its space has run it.
-            let two = two || (mode, e.name) == ("design", "Delete solid");
+            let two = two || e.name == "Delete solid";
             if spaced != joined && !two {
                 wrong.push(format!("{mode} `{}`: {spaced:?}, not {joined:?}", e.name));
             }

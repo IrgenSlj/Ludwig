@@ -39,7 +39,6 @@ use ludwig_book::{Point2, Vec2};
 use super::display::Stored;
 use crate::tool::talk::Talk;
 use crate::tool::{Seeks, Status, Style};
-use ludwig_ops::table::shared as s;
 use ludwig_ops::{CommandSpec, Display, Key, REST};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -597,11 +596,6 @@ impl Pad {
         if self.zoom_waiting() && !typing {
             let letter = |name: &str| name.chars().take(1).collect();
             keys.extend(WAYS.iter().map(|(name, (c, _))| KeyView { chord: letter(name), id: c.id, canvas: true }));
-        }
-        // The keys of Delete are there for the solids that are picked, too.
-        if self.solids_rest() && self.holds_solids() {
-            let words = s::DELETE.keys.iter().filter(|k| k.key.len() > 1);
-            keys.extend(words.map(|k| KeyView { chord: k.chord(), id: s::DELETE.id, canvas: true }));
         }
         for in_hand in [true, false] {
             for c in super::life::hosted(&self.catalogue).filter(|c| self.runs(c) && self.seen(c)) {

@@ -60,7 +60,9 @@ is on a drawing, and what it makes is the same. A line behind a solid is not tak
 brings that one in hand, unless the command holds something of the one before.
 
 What is picked stays picked as another drawing comes in hand, and shows in every view of it (V437). So a selection holds lines of several
-drawings at once: a click with Shift adds one of another drawing, and a window in 3D takes the lines of all of them.
+drawings at once: a click with Shift adds one of another drawing, and a window in 3D takes the lines of all of them. Move, Copy and
+Delete take them all, with the solids among them, as one step. Each goes as far in the model, so what goes along one drawing may leave
+the plane of another, and lies that much higher on it. A line on a page has no place in the model, and Move says so.
 
 Few commands leave 3D, and each says why: the sketch's
 pens and papers, what belongs to a page, and Named value. Grid and Stair stand on a floor plan: from an upright view they take one by
@@ -88,10 +90,10 @@ One key starts a command while the command line is shut. While it is open letter
 <!-- keys: written by the test -->
 | Mode | Keys |
 |---|---|
-| On every drawing | `-` Zoom out · `/` No stroke · `1` `2` `3` `4` `5` `6` `7` `8` `9` `0` Opacity · `=` `+` Zoom in · `[` Smaller · `]` Larger · `C` Close the line · `Shift D` Default colours (Sketch) · `E` `Delete` `Backspace` Delete (Design) · `F` Full screen · `Shift F` Present · `H` Horizontal lock · `L` Lock axis · `P` Previous selection · `R` Reference · `U` Undo · `V` Vertical lock · `X` Swap fill and stroke · `Z` Zoom selection or extents · `{` Fainter · `}` Stronger · `F10` Angle steps · `F3` Snap · `F8` Ortho · `Tab` Next under the pointer |
+| On every drawing | `-` Zoom out · `/` No stroke · `1` `2` `3` `4` `5` `6` `7` `8` `9` `0` Opacity · `=` `+` Zoom in · `[` Smaller · `]` Larger · `C` Close the line · `Shift D` Default colours (Sketch) · `E` `Delete` `Backspace` Delete (Design, 3D) · `F` Full screen · `Shift F` Present · `H` Horizontal lock · `L` Lock axis · `P` Previous selection · `R` Reference · `U` Undo · `V` Vertical lock · `X` Swap fill and stroke · `Z` Zoom selection or extents · `{` Fainter · `}` Stronger · `F10` Angle steps · `F3` Snap · `F8` Ortho · `Tab` Next under the pointer |
 | Sketch | `A` Arc · `Shift A` Smooth curve · `B` Brush · `Shift B` Marker · `C` Copy · `Shift C` Circle · `D` Dimension · `E` Eraser · `H` Hatch · `I` Technical pen · `J` Join · `K` Trim · `Shift K` Extend · `L` Line · `Shift L` Free line · `M` Move · `Shift M` Match properties · `N` Pencil · `Shift N` Pen · `O` Offset · `Shift O` Compass · `P` Polyline · `Shift P` Pan · `Q` Rotate · `Shift Q` Align · `R` Rectangle · `Shift R` Scale rule · `S` 45° set square · `Shift S` Scale · `T` Text · `Shift T` Sticky note · `V` Select · `Shift W` Typewriter · `Shift X` Construction line · `Y` Mirror · `Shift Y` Array |
 | Design | `A` Arc · `Shift A` Smooth curve · `B` Place block · `Shift B` Make block · `C` Copy · `Shift C` Circle · `D` Dimension · `Shift D` Level mark · `Shift E` Extrude · `G` Break · `Shift G` Equal parts · `H` Hatch · `I` Fillet · `Shift I` Chamfer · `J` Join · `Shift J` Combine · `K` Trim · `Shift K` Extend · `L` Line · `M` Move · `Shift M` Match properties · `N` Boundary · `Shift N` Area · `O` Offset · `Shift O` Move edge · `P` Polyline · `Shift P` Pan · `Q` Rotate · `Shift Q` Align · `R` Rectangle · `Shift R` Revolve · `S` Stretch · `Shift S` Scale · `T` Text · `Shift T` Leader · `Shift U` Measure · `V` Select · `Shift X` Construction line · `Y` Mirror · `Shift Y` Array |
-| 3D | `B` Place block · `Shift B` Make block · `C` Copy · `E` Delete solid · `Shift E` Extrude · `H` Shell · `I` Intersect · `M` Move · `Shift M` Match properties · `N` Union · `O` Orbit · `Q` Rotate · `Shift Q` Align · `R` Rim · `Shift R` Revolve · `S` Subtract · `Shift S` Scale · `T` Types · `Shift U` Measure · `V` Select · `W` Work plane · `Shift W` Move drawing · `Y` Mirror · `Shift Y` Array |
+| 3D | `B` Place block · `Shift B` Make block · `C` Copy · `Shift E` Extrude · `H` Shell · `I` Intersect · `M` Move · `Shift M` Match properties · `N` Union · `O` Orbit · `Q` Rotate · `Shift Q` Align · `R` Rim · `Shift R` Revolve · `S` Subtract · `Shift S` Scale · `T` Types · `Shift U` Measure · `V` Select · `W` Work plane · `Shift W` Move drawing · `Y` Mirror · `Shift Y` Array |
 <!-- keys: end -->
 
 ## Windows that tell and change
@@ -199,7 +201,8 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
 - Stair: from the figure's level to the next, or between two `levels`; steps as near 175 mm as the height allows, each as deep as walks well. `turn` makes two flights with a landing or `winders`. A level that moves counts the steps anew. It cuts its opening in the floor of the level it leads to, over every step with
   less than 2000 mm to the floor's underside: a solid of its own, drawn dashed in the stair's group, so it goes where the stair goes and is drawn anew when a level moves. A floor on a locked layer, or one solid standing in several places, stays whole and is named (V402).
   In 3D it starts at the height where its foot is picked, as on a platform. A click takes the whole stair, with its landing or winders; one more click takes the step alone.
-- Delete and Backspace in 3D take away the solids that are picked; with none picked they do nothing. Delete solid asks which.
+- Delete is one command in 2D and in 3D (V453): it takes the lines and the solids that are picked. With none picked the letter and the
+  word ask which, and the keys Delete and Backspace do nothing. Delete solid, typed whole, takes solids alone.
   The outline that a command drew for its solid, as Box does, goes with it; one that was there before stays, and so does one that another solid stands on.
   What a Subtract, a Union or an Intersect used up goes with the result.
 - Section, Elevation and Floor plan draw the solids along a line, from a line, and cut level at a height. They follow every change.

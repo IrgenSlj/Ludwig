@@ -11,6 +11,7 @@ mod arc;
 mod arguments;
 mod array;
 mod at_once;
+mod away;
 mod bar;
 mod block;
 mod building;

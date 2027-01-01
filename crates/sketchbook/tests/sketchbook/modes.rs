@@ -167,7 +167,8 @@ fn the_drawing_waits_behind_3d_as_it_was_left() {
     for id in ["undo", "redo", "save", "open", "full_screen", "present", "zoom_in", "zoom_out", "zoom_fit", "select"] {
         assert!(ids.contains(&id), "{id}");
     }
-    for id in ["delete", "group", "cycle", "larger", "opacity"] {
+    assert!(ids.contains(&"delete"), "what is selected shows there, and is deleted there (V453)");
+    for id in ["group", "cycle", "larger", "opacity"] {
         assert!(!ids.contains(&id), "{id} acts on what is not in sight");
     }
     r.cmd(r#"{"do":"in_view","space":false}"#);

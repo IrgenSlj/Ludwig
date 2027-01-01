@@ -46,6 +46,7 @@ pub use region::{Region, sliver};
 pub use select::Select;
 pub use space::{Edge, InSpace};
 pub use sweeper::{Sweep, Sweeper};
+pub(crate) use things::and;
 pub use things::{Away, Spot, Things, by_sheet};
 pub use writer::{Writer, Writes};
 

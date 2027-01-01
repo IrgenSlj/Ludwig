@@ -7,7 +7,7 @@ use crate::solids::window::{self, Windows};
 use crate::transform::{carried_item, carry_by, lifted};
 use ludwig_book::cache::Derived;
 use ludwig_book::edit::Edit;
-use ludwig_book::model::{Item, ItemId};
+use ludwig_book::model::{Item, ItemId, Sheet};
 use ludwig_book::{figures, section};
 use ludwig_sketchbook::tool::{Cx, Edge};
 
@@ -46,8 +46,7 @@ pub(crate) fn carry_row(cx: &mut Cx, items: &[ItemId], by: By, copy: bool, count
 }
 
 /// These lines as each of `all` leaves them, to be shown on the way; none where one of them cannot go there.
-pub(crate) fn gone(cx: &Cx, items: &[ItemId], all: &[By]) -> Vec<Item> {
-    let Some(sheet) = cx.active() else { return Vec::new() };
+pub(crate) fn gone(sheet: &Sheet, items: &[ItemId], all: &[By]) -> Vec<Item> {
     let gone = |by: By, index: usize| {
         let item = sheet.item(&items[index]).filter(|i| !i.meta.deleted)?;
         lifted(sheet, carried_item(item, by, index, TOL).ok()?, by)
@@ -56,9 +55,8 @@ pub(crate) fn gone(cx: &Cx, items: &[ItemId], all: &[By]) -> Vec<Item> {
     every.collect::<Option<_>>().unwrap_or_default()
 }
 
-/// What these are in the model, each on its own plane.
-pub(crate) fn edges(cx: &Cx, items: &[Item]) -> Vec<Edge> {
-    let Some(sheet) = cx.active() else { return Vec::new() };
+/// What these items of a sheet are in the model, each on its own plane.
+pub(crate) fn edges(cx: &Cx, sheet: &Sheet, items: &[Item]) -> Vec<Edge> {
     let edges = |item: &Item| {
         let plane = section::plane_of(sheet, item)?;
         Some(figures::shown(&plane, &Derived::on(cx.book, cx.print(), item).parts))

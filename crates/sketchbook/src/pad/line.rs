@@ -10,7 +10,7 @@ use crate::tool::talk::{half, plain};
 use ludwig_book::card::joined;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::measure::number;
-use ludwig_ops::modes::{Mode, ON_DRAWN, ON_SOLIDS};
+use ludwig_ops::modes::{DELETES, Mode};
 use ludwig_ops::table::{self, ludwig as l, pad as p, shared as s};
 use ludwig_ops::{CommandSpec, Family, REST, Seen};
 use std::iter;
@@ -232,7 +232,7 @@ fn known_as(word: &str, here: &[Named]) -> Vec<Named> {
 
 /// The command that has the word for its own name: its id, its short name or its name.
 fn named(word: &str, here: &[Named]) -> Option<Named> {
-    here.iter().find(|n| n.is(word)).or_else(|| here.iter().find(|n| n.deletes_for(word))).copied()
+    here.iter().find(|n| n.is(word)).copied()
 }
 
 /// The command that the word, typed whole, means here: the one of that name, else the only one that has it among its others. It
@@ -246,10 +246,9 @@ fn whole(word: &str, here: &[Named]) -> Option<Named> {
     if let [one] = known[..] {
         return Some(one);
     }
-    // What deletes lines and what deletes solids answer to the same words, and either takes whatever is chosen.
-    let deletes = known.iter().all(Named::takes_away) && !table::known_as(word, &[&s::DELETE]).is_empty();
-    let first = || known.iter().find(|n| n.id == s::DELETE.id).or_else(|| here.iter().find(|n| n.takes_away()));
-    if deletes { first().copied() } else { None }
+    // Delete and Delete solid answer to the same words, and Delete takes whatever is chosen.
+    let deletes = known.iter().all(Named::takes_away);
+    known.into_iter().find(|n| deletes && *n.row == s::DELETE)
 }
 
 impl Named {
@@ -257,14 +256,9 @@ impl Named {
         [self.row.alias, self.id, self.name].iter().any(|n| !n.is_empty() && plain(n) == word)
     }
 
-    /// Whether it deletes and the word names Delete, which means the solids where no drawing is worked on (V321).
-    fn deletes_for(&self, word: &str) -> bool {
-        self.takes_away() && [s::DELETE.id, s::DELETE.alias].map(plain).contains(&word.to_owned())
-    }
-
     /// Whether it deletes what is chosen: never what a few letters may become, only a name typed whole.
     fn takes_away(&self) -> bool {
-        [ON_DRAWN.delete, ON_SOLIDS.delete].contains(&self.row)
+        DELETES.contains(&self.row)
     }
 
     /// Whether the word is the first word or words of its name, and not all of it.
@@ -720,7 +714,7 @@ impl Pad {
         let at_once = super::life::is_clients(row) || super::life::is_instant(row);
         self.line.at_once = at_once.then_some(named);
         // Its files are the client's, and so is the zoom of a mode that shows no drawing.
-        let waits = [&s::ZOOM, &s::ZOOM_WINDOW, &l::SELECT_ALL, &s::GROUP, &s::UNGROUP].contains(&row)
+        let waits = [&s::ZOOM, &s::ZOOM_WINDOW, &l::SELECT_ALL, &s::GROUP, &s::UNGROUP, &s::DELETE].contains(&row)
             || is_by_layer(row)
             || is_assist(row);
         let paged = !waits && self.in_space && super::life::is_instant(row);

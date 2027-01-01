@@ -396,6 +396,7 @@ pub static SOLID: Profile = Profile {
         &s::ZOOM_PREVIOUS,
         &l::PREVIOUS,
         &l::SELECT_ALL,
+        &s::DELETE,
         &l::LOCK_AXIS,
         &l::HORIZONTAL,
         &l::VERTICAL,
@@ -419,18 +420,13 @@ pub static SOLID: Profile = Profile {
     ]),
 };
 
-/// The commands offered on what is chosen (V246), in the order of their keys. The pad shows those that would change something.
-pub struct Offers {
-    /// What works on several things at once, or on one.
-    pub works: &'static [&'static C],
-    pub delete: &'static C,
-}
-
-pub static ON_DRAWN: Offers = Offers {
-    works: &[&l::JOIN, &s::GROUP, &s::UNGROUP, &l::MAKE_BLOCK, &l::TAKE_APART, &l::RESTORE, &s::TO_FRONT, &s::TO_BACK],
-    delete: &s::DELETE,
-};
-pub static ON_SOLIDS: Offers = Offers { works: &[&l::UNION], delete: &l::DELETE_SOLID };
+/// The commands offered on what is chosen (V246), in the order of their keys: what works on several things at once, or on one. The pad
+/// shows those that would change something, and Delete after them.
+pub static ON_DRAWN: [&C; 8] =
+    [&l::JOIN, &s::GROUP, &s::UNGROUP, &l::MAKE_BLOCK, &l::TAKE_APART, &l::RESTORE, &s::TO_FRONT, &s::TO_BACK];
+pub static ON_SOLIDS: [&C; 1] = [&l::UNION];
+/// What deletes: whatever is picked, and solids alone.
+pub static DELETES: [&C; 2] = [&s::DELETE, &l::DELETE_SOLID];
 /// What a drag of a solid on a drawing begins, and what with Alt held.
 pub static DRAGS_SOLIDS: [&C; 2] = [&l::MOVE, &l::COPY];
 

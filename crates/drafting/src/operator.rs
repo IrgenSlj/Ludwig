@@ -1,6 +1,7 @@
 //! Two-point motions on the active selection.
 
 use crate::Command;
+use crate::away;
 use crate::grid::slide;
 use crate::refs::{Fault, TOL};
 use crate::selection::{self, carry_row};
@@ -13,7 +14,7 @@ use crate::transform::{MOST, Operation, rotation};
 use crate::{call, fields, solids};
 use ludwig_book::cache::Derived;
 use ludwig_book::edit::Edit;
-use ludwig_book::model::{Item, ItemId, PartId};
+use ludwig_book::model::{Item, ItemId, Part, PartId, SheetId};
 use ludwig_book::places::PlaceId;
 use ludwig_book::scale::{length, whole_mm};
 use ludwig_book::{Point3, Vec3};
@@ -22,7 +23,7 @@ use ludwig_ops::table::ludwig;
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field};
 use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, InSpace, Outcome, PlanePick, Status, Tool, polar};
+use ludwig_sketchbook::tool::{Act, Away, Cx, Draft, InSpace, Outcome, PlanePick, Status, Tool, by_sheet, polar};
 use ludwig_sketchbook::{Dir2, Point2, Vec2};
 
 pub(crate) const MOVE_COMMAND: Command = Command::new(
@@ -142,6 +143,8 @@ struct Transform {
     op: Operation,
     /// The lines that go, and no line that one of the solids is drawn by.
     items: Vec<ItemId>,
+    /// Those on other drawings that go with them: Move and Copy take them as far in the model.
+    away: Vec<Away>,
     /// The solids that go with them. Of one that stands in several places, one that was picked goes alone.
     parts: Vec<(PartId, Option<PlaceId>)>,
     /// The lines of those solids that were picked too: Tab has the lines go in place of the solids.
@@ -171,6 +174,7 @@ impl Transform {
         hand(Self {
             op,
             items: Vec::new(),
+            away: Vec::new(),
             parts: Vec::new(),
             under: Vec::new(),
             model: false,
@@ -369,11 +373,26 @@ impl Transform {
             }
         };
         // A line that goes along its drawing says no more than on that.
-        let said = self.told(&by, cx).filter(|_| by.rise != 0.0 || !self.parts.is_empty());
-        match self.beside(made, by.into(), copy, count, cx) {
-            Ok(edits) => Outcome { said, ..self.made(edits) },
-            Err(_) => Outcome::refusal("a line cannot stand there"),
+        let far = self.afar(cx);
+        let said = self.told(&by, cx).filter(|_| by.rise != 0.0 || !self.parts.is_empty() || !far.is_empty());
+        let Ok(made) = self.beside(made, by.into(), copy, count, cx) else {
+            return Outcome::refusal("a line cannot stand there");
+        };
+        match away::carry(cx, &far, &by, copy, count) {
+            Ok(more) => Outcome { said, ..self.made(solids::beside(made, more)) },
+            Err(why) => Outcome::refusal(why),
         }
+    }
+
+    /// The lines on other drawings, by drawing, without those that one of the solids is drawn by: they go as it does.
+    fn afar(&self, cx: &Cx) -> Vec<(SheetId, Vec<ItemId>)> {
+        let parts: Vec<&Part> = solids::picked(&self.parts, cx.book).into_iter().map(|(part, _)| part).collect();
+        let mut all = by_sheet(&self.away);
+        for (sheet, ids) in &mut all {
+            solids::own_lines(&parts, ids, sheet);
+        }
+        all.retain(|(_, ids)| !ids.is_empty());
+        all
     }
 
     /// What carries the solids, and the lines that go with them.
@@ -432,8 +451,9 @@ impl Transform {
     fn space(&self, by: Option<&Go>, cx: &Cx) -> InSpace {
         let mut space = InSpace { copies: self.copies(), ..InSpace::default() };
         let (Some(by), parts) = (by, solids::picked(&self.parts, cx.book)) else { return space };
-        if cx.high.is_some() || !parts.is_empty() {
-            space.edges = selection::edges(cx, &self.lines_gone(&self.by(Some(by)), cx));
+        let far = self.afar(cx);
+        if let Some(sheet) = cx.active().filter(|_| cx.high.is_some() || !parts.is_empty() || !far.is_empty()) {
+            space.edges = selection::edges(cx, sheet, &self.lines_gone(&self.by(Some(by)), cx));
         }
         let edges = |by| parts.iter().flat_map(|p| solids::edges(cx, *p, by)).collect();
         let by = match by {
@@ -445,7 +465,9 @@ impl Transform {
             }
         };
         if matches!(self.op, Operation::Move | Operation::Copy) {
-            for by in solids::row(*by, self.count.unwrap_or(1).min(SHOWN)) {
+            let row = solids::row(*by, self.count.unwrap_or(1).min(SHOWN));
+            space.edges.extend(away::edges(cx, &far, &row));
+            for by in row {
                 let Some(by) = solids::gone(cx, &by) else { continue };
                 let stand = parts.iter().flat_map(|p| solids::places(*p).map(|place| (p.0.id(), place.id)));
                 space.went.extend(stand.map(|(part, place)| (part, place, [by.x, by.y, by.z])));
@@ -494,7 +516,7 @@ impl Transform {
         let along =
             if self.copies() || !all.iter().all(By::rigid) { Vec::new() } else { window::along(cx, &self.items).lines };
         let ids: Vec<ItemId> = self.items.iter().chain(&along).cloned().collect();
-        selection::gone(cx, &ids, all)
+        cx.active().map(|sheet| selection::gone(sheet, &ids, all)).unwrap_or_default()
     }
 
     /// The lines where they go, on their drawing.
@@ -614,6 +636,14 @@ impl Steps for Transform {
                 }
                 None => Heard::Not,
             },
+            Act::Away(away) => {
+                for line in away {
+                    if !self.away.contains(line) {
+                        self.away.push(line.clone());
+                    }
+                }
+                Heard::Done(Outcome::draft(self.draft(None, cx)).in_space(self.space(None, cx)))
+            }
             Act::Parts(parts) => {
                 self.model = true;
                 let own = solids::join(&mut self.parts, parts, &mut self.items, cx);
@@ -645,7 +675,7 @@ impl Steps for Transform {
 
     fn given(&mut self, items: Vec<ItemId>, _cx: &mut Cx) -> Outcome {
         self.items = items;
-        (self.parts, self.under) = (Vec::new(), Vec::new());
+        (self.away, self.parts, self.under) = (Vec::new(), Vec::new(), Vec::new());
         Outcome::clear()
     }
 
@@ -714,6 +744,10 @@ impl Steps for Transform {
         self.items.clone()
     }
 
+    fn away(&self) -> Option<Vec<Away>> {
+        matches!(self.op, Operation::Move | Operation::Copy).then(|| self.away.clone())
+    }
+
     fn solids(&self) -> Option<Vec<(PartId, Option<PlaceId>)>> {
         Some(self.parts.clone())
     }
@@ -724,7 +758,7 @@ impl Steps for Transform {
 
     fn status(&self) -> Status {
         Status {
-            selected: self.items.len(),
+            selected: self.items.len() + self.away.len(),
             choice: (self.op == Operation::Mirror || self.op == Operation::Align && self.parts.is_empty())
                 .then_some([usize::from(self.other), 2]),
             ..Status::default()

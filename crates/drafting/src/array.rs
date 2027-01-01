@@ -283,7 +283,9 @@ impl ArrayTool {
                 }
             }
             let all: Vec<By> = steps(&motions, self.rising()).take(SHOWN).map(By::from).collect();
-            space.edges.extend(selection::edges(cx, &selection::gone(cx, &self.items, &all)));
+            if let Some(sheet) = cx.active() {
+                space.edges.extend(selection::edges(cx, sheet, &selection::gone(sheet, &self.items, &all)));
+            }
         }
         Outcome::clear().in_space(space)
     }

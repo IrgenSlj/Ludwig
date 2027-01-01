@@ -14,7 +14,7 @@ use crate::tool::select::choices;
 use ludwig_book::json::{Out, ToJson, Value};
 use ludwig_book::model::{Body, ItemId};
 use ludwig_ops::modes::{self, Mode, ON_DRAWN, ON_SOLIDS};
-use ludwig_ops::table::ludwig as l;
+use ludwig_ops::table::{ludwig as l, shared as s};
 use ludwig_ops::{CommandSpec, REST};
 
 /// What was clicked at a place, for the last command again or for the keys that fit.
@@ -149,15 +149,14 @@ impl Pad {
             return Vec::new();
         }
         let lines = picked.solids.is_empty();
-        let offers = if lines { &ON_DRAWN } else { &ON_SOLIDS };
         let mut keys = Vec::new();
         let mut may_go = true;
         if lines {
             let (items, _) = self.free();
-            may_go = !items.is_empty();
-            keys.extend(offers.works.iter().copied().filter(|row| self.changes(row, &items)));
+            may_go = !items.is_empty() || !picked.away.is_empty();
+            keys.extend(ON_DRAWN.into_iter().filter(|row| self.changes(row, &items)));
         } else if picked.solids.len() > 1 {
-            keys.extend(offers.works);
+            keys.extend(ON_SOLIDS);
         }
         if self.mode != Mode::Sketch {
             if may_go && self.book.live_layers().next().is_some() {
@@ -170,7 +169,7 @@ impl Pad {
         let shut = [(&l::PROPERTIES, !self.properties), (&l::CHOOSE, !self.choosing.open)];
         keys.extend(shut.into_iter().filter(|(row, shut)| *shut && self.runs(row)).map(|(row, _)| row));
         if may_go {
-            keys.push(if lines || picked.items.is_empty() { offers.delete } else { ON_DRAWN.delete });
+            keys.push(&s::DELETE);
         }
         keys
     }
