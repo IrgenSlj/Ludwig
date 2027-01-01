@@ -5,12 +5,18 @@
 //! `x: f32, y: f32, press: f32`, then the count of its spares and for each its count and as many corners `x: f32, y: f32`. Kinds are as [`Kind::of`] has them, grains places in [`Grain::ALL`], the colour is `0xRRGGBB`, and widths and places
 //! are in cells. The first `keep` marks of the run stay, the new ones follow. The answer is `i: i32, j: i32, there` for each tile that changed;
 //! one that is not there any more shows nothing.
+//!
+//! Washes need time to dry, so they have two questions. The first is as above, with `width: f32, colour, at` and the ways for each wash,
+//! a touch being `x: f32, y: f32, press: f32, after`, and then its spares; `at` and `after` are steps of the water ([`crate::wash`]). It has no answer but
+//! that it was taken. The second has the water go on, and is answered by whether it came to the end, and then the tiles.
 
 use crate::grain::Grain;
-use crate::run::{Mark, Run};
+use crate::run::{At, Mark, Run};
 use crate::spare::Spare;
 use crate::stick::{Kind, Stick, Touch};
 use crate::surface::CELL_MM;
+use crate::wash::{self, Dab, Wash, Washes};
+use crate::water::{self, Brush};
 use std::collections::BTreeMap;
 
 /// A stick as wide as so many cells. Cells come as `f32`, here and from a book, so the two are the same to the bit.
@@ -27,6 +33,7 @@ pub fn touch([x, y, press]: [f32; 3]) -> Touch {
 #[derive(Default)]
 pub struct Runs {
     runs: BTreeMap<u32, (u32, Run)>,
+    wet: BTreeMap<u32, (u32, Washes)>,
 }
 
 impl Runs {
@@ -46,21 +53,47 @@ impl Runs {
             return None;
         }
         let changed = run.1.show(keep as usize, &marks);
-        let there = |at| u32::from(run.1.surface().has(at));
-        Some(
-            changed.iter().flat_map(|&(i, j)| [i as u32, j as u32, there((i, j))]).flat_map(u32::to_le_bytes).collect(),
-        )
+        Some(tiles(changed.iter().map(|at| (*at, run.1.surface().has(*at)))).collect())
+    }
+
+    /// Takes the washes of a question; none for bytes that are not one.
+    pub fn wet(&mut self, question: &[u8]) -> Option<()> {
+        let mut r = Reader(question);
+        let [id, paper, keep, n] = [r.word()?, r.word()?, r.word()?, r.word()?];
+        let grain = *Grain::ALL.get(paper as usize)?;
+        let new: Vec<Wash> = (0..n).map(|_| r.wash()).collect::<Option<_>>()?;
+        let fresh = || (paper, Washes::new(grain));
+        let run = self.wet.entry(id).or_insert_with(fresh);
+        if run.0 != paper {
+            *run = fresh();
+        }
+        (keep as usize <= run.1.washes().len()).then(|| run.1.show(keep as usize, &new))
+    }
+
+    /// Has the water of a run go on to the step `until`, `u32::MAX` for until it is dry, but no more than `most` steps.
+    pub fn flow(&mut self, id: u32, until: u32, most: u32) -> Option<Vec<u8>> {
+        let (_, washes) = self.wet.get_mut(&id)?;
+        let until = if until == u32::MAX { u64::MAX } else { u64::from(until) };
+        let done = u32::from(washes.go(until, most));
+        Some(done.to_le_bytes().into_iter().chain(tiles(washes.changed().into_iter())).collect())
     }
 
     /// A tile's picture ([`crate::surface::Surface::picture`]).
     pub fn tile(&self, id: u32, at: (i32, i32)) -> Option<Vec<u8>> {
-        self.runs.get(&id).map(|(_, run)| run.surface().picture(at))
+        let dry = self.runs.get(&id).map(|(_, run)| run.surface().picture(at));
+        dry.or_else(|| self.wet.get(&id).map(|(_, washes)| washes.picture(at)))
     }
 
     /// Forgets a run.
     pub fn end(&mut self, id: u32) {
         self.runs.remove(&id);
+        self.wet.remove(&id);
     }
+}
+
+/// Tiles and whether they are there, in bytes.
+fn tiles(of: impl Iterator<Item = (At, bool)>) -> impl Iterator<Item = u8> {
+    of.flat_map(|((i, j), there)| [i as u32, j as u32, u32::from(there)]).flat_map(u32::to_le_bytes)
 }
 
 struct Reader<'a>(&'a [u8]);
@@ -81,12 +114,32 @@ impl Reader<'_> {
         let (wide, worth) = (self.number()?, self.number()?);
         let [_, red, green, blue] = self.word()?.to_be_bytes();
         let ways = (0..self.word()?).map(|_| self.way()).collect::<Option<_>>()?;
-        let spares = (0..self.word()?).map(|_| self.spare()).collect::<Option<_>>()?;
+        let spares = (0..self.word()?).map(|_| self.spare(1.0)).collect::<Option<_>>()?;
         Some(Mark { stick: stick(kind, wide, worth, [red, green, blue]), ways, spares })
     }
 
-    fn spare(&mut self) -> Option<Spare> {
-        (0..self.word()?).map(|_| Some([self.number()?, self.number()?])).collect::<Option<_>>().map(Spare::new)
+    fn wash(&mut self) -> Option<Wash> {
+        let width = f64::from(self.number()?) * CELL_MM;
+        let [_, red, green, blue] = self.word()?.to_be_bytes();
+        let at = u64::from(self.word()?);
+        let ways = (0..self.word()?).map(|_| self.dabs()).collect::<Option<_>>()?;
+        // The water's cells are larger.
+        let larger = (CELL_MM / water::CELL_MM) as f32;
+        let spares = (0..self.word()?).map(|_| self.spare(larger)).collect::<Option<_>>()?;
+        Some(Wash { brush: Brush { width, paint: wash::paint([red, green, blue]) }, at, ways, spares })
+    }
+
+    fn dabs(&mut self) -> Option<Vec<Dab>> {
+        let dab = |r: &mut Self| {
+            let touch = touch([r.number()?, r.number()?, r.number()?]);
+            Some(Dab { touch, after: r.word()? })
+        };
+        (0..self.word()?).map(|_| dab(self)).collect()
+    }
+
+    fn spare(&mut self, by: f32) -> Option<Spare> {
+        let corner = |r: &mut Self| Some([r.number()? * by, r.number()? * by]);
+        (0..self.word()?).map(|_| corner(self)).collect::<Option<_>>().map(Spare::new)
     }
 
     fn way(&mut self) -> Option<Vec<Touch>> {

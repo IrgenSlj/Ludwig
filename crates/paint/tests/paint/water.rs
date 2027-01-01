@@ -15,8 +15,8 @@ fn touch(x: f64, y: f64) -> Touch {
 fn lay(water: &mut Water, stroke: u32, paint: [i32; 3], from: (f64, f64), to: (f64, f64)) {
     let brush = Brush { width: 20.0, paint };
     let (a, b) = (touch(from.0, from.1), touch(to.0, to.1));
-    water.lay(stroke, &brush, &a, &a);
-    water.lay(stroke, &brush, &a, &b);
+    water.lay(stroke, &brush, &[], &a, &a);
+    water.lay(stroke, &brush, &[], &a, &b);
 }
 
 fn dry(water: &mut Water) -> u32 {
@@ -112,7 +112,7 @@ fn a_dab_at_any_distance_from_another_dries() {
         let mut water = Water::new(Grain::SMOOTH);
         let brush = Brush { width: 4.0, paint: BLUE };
         for (stroke, at) in [(1, 0.0), (2, -f64::from(off) * CELL_MM), (3, -f64::from(off) * CELL_MM)] {
-            water.lay(stroke, &brush, &touch(at, at), &touch(at, at));
+            water.lay(stroke, &brush, &[], &touch(at, at), &touch(at, at));
         }
         dry(&mut water);
     }

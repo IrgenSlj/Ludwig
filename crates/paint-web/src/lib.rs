@@ -54,6 +54,22 @@ pub extern "C" fn paint_show(n: u32) -> u32 {
     put(question.and_then(|q| RUNS.with(|runs| runs.borrow_mut().show(&q))))
 }
 
+/// Takes the washes of the question in the buffer's first `n` bytes (`Runs::wet`); 0 if it is one.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn paint_wet(n: u32) -> u32 {
+    let question = IO.with(|io| io.borrow().get(..n as usize).map(<[u8]>::to_vec));
+    let taken = question.and_then(|q| RUNS.with(|runs| runs.borrow_mut().wet(&q)));
+    taken.map_or(REFUSED, |()| 0)
+}
+
+/// Has a run's water go on (`Runs::flow`).
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn paint_flow(run: u32, until: u32, most: u32) -> u32 {
+    put(RUNS.with(|runs| runs.borrow_mut().flow(run, until, most)))
+}
+
 /// Puts the picture of a run's tile in the buffer (`Runs::tile`).
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]

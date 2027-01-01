@@ -5,6 +5,8 @@ use ludwig_paint::grain::Grain;
 use ludwig_paint::run::{Mark, Run};
 use ludwig_paint::spare::Spare;
 use ludwig_paint::stick::Kind;
+use ludwig_paint::wash::{Dab, Wash, Washes, paint};
+use ludwig_paint::water::Brush;
 
 const WAY: [[f32; 3]; 3] = [[-30.5, 10.0, 0.4], [20.25, 40.0, 0.6], [90.0, 41.5, 0.8]];
 const SPARE: [[f32; 2]; 3] = [[0.0, 0.0], [30.0, 0.0], [10.5, 60.0]];
@@ -63,4 +65,56 @@ fn bytes_that_are_no_question_get_no_answer() {
     }
     assert!(runs.show(&question(1, 99, 0, 1)).is_none(), "no such paper");
     assert!(runs.show(&question(1, 0, 5, 0)).is_none(), "keeps more than there is");
+}
+
+/// A question with washes along [`WAY`], a dab in each tenth step; each begins where it is told.
+fn washes(run: u32, paper: u32, keep: u32, at: &[u32]) -> Vec<u8> {
+    let mut words = vec![run, paper, keep, at.len() as u32];
+    for at in at {
+        words.extend([80.0f32.to_bits(), 0x00c8_5a28, *at, 1, WAY.len() as u32]);
+        for (i, [x, y, press]) in (0..).zip(WAY) {
+            words.extend([x.to_bits(), y.to_bits(), press.to_bits(), 10 * i]);
+        }
+        words.extend([1, SPARE.len() as u32]);
+        words.extend(SPARE.iter().flatten().map(|v| v.to_bits()));
+    }
+    words.into_iter().flat_map(u32::to_le_bytes).collect()
+}
+
+#[test]
+fn washes_are_taken_and_flow_when_they_are_asked_to() {
+    let mut runs = Runs::default();
+    runs.wet(&washes(7, PAPER, 0, &[0, 60])).unwrap();
+    assert!(runs.flow(7, 100, 5).unwrap().starts_with(&[0; 4]), "five steps are not enough");
+    while runs.flow(7, u32::MAX, 100).unwrap().starts_with(&[0; 4]) {}
+    let mut own = Washes::new(Grain::ALL[PAPER as usize]);
+    let dabs = (0..).zip(WAY).map(|(i, at)| Dab { touch: touch(at), after: 10 * i }).collect();
+    // The water's cells are four of the paper's.
+    let spares = vec![Spare::new(SPARE.map(|p| p.map(|v| v / 4.0)).to_vec())];
+    let wash = Wash { brush: Brush { width: 10.0, paint: paint([200, 90, 40]) }, at: 0, ways: vec![dabs], spares };
+    own.show(0, &[wash.clone(), Wash { at: 60, ..wash }]);
+    assert!(own.go(u64::MAX, u32::MAX));
+    let mut painted = 0;
+    for (at, there) in own.changed() {
+        assert_eq!(runs.tile(7, at).unwrap(), own.picture(at));
+        painted += u32::from(there);
+    }
+    assert!(painted > 4);
+    // None left: its tiles are told of as gone.
+    runs.wet(&washes(7, PAPER, 0, &[])).unwrap();
+    let gone = runs.flow(7, u32::MAX, 0).unwrap();
+    assert!(gone[..4] == [1, 0, 0, 0] && gone.len() > 4 && tiles(&gone[4..]).iter().all(|t| t[2] == 0));
+    runs.end(7);
+    assert!(runs.flow(7, 0, 0).is_none() && runs.tile(7, (0, 0)).is_none());
+}
+
+#[test]
+fn bytes_that_are_no_washes_are_not_taken() {
+    let mut runs = Runs::default();
+    let whole = washes(1, 0, 0, &[0]);
+    for short in [0, 3, 16, whole.len() - 1] {
+        assert!(runs.wet(&whole[..short]).is_none(), "{short} bytes");
+    }
+    assert!(runs.wet(&washes(1, 99, 0, &[0])).is_none(), "no such paper");
+    assert!(runs.wet(&washes(1, 0, 5, &[])).is_none(), "keeps more than there is");
 }

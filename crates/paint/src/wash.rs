@@ -5,6 +5,7 @@
 
 use crate::grain::{Grain, Heights};
 use crate::run::At;
+use crate::spare::Spare;
 use crate::stick::Touch;
 use crate::surface::SIDE;
 use crate::water::{Brush, PAPER, Water};
@@ -29,6 +30,8 @@ pub struct Wash {
     pub brush: Brush,
     pub at: u64,
     pub ways: Vec<Vec<Dab>>,
+    /// Where tape lay as it was drawn, in the water's cells.
+    pub spares: Vec<Spare>,
 }
 
 impl Wash {
@@ -39,7 +42,7 @@ impl Wash {
     /// Whether `to` is this wash and more.
     fn leads_to(&self, to: &Wash) -> bool {
         let ([was], [way]) = (&self.ways[..], &to.ways[..]) else { return false };
-        self.brush == to.brush && self.at == to.at && way.starts_with(was)
+        self.brush == to.brush && self.at == to.at && self.spares == to.spares && way.starts_with(was)
     }
 }
 
@@ -170,7 +173,7 @@ impl Washes {
         }
         let way = &wash.ways[way];
         let (from, to) = (&way[dab.saturating_sub(1)].touch, &way[dab].touch);
-        self.water.lay(at as u32 + 1, &wash.brush, from, to);
+        self.water.lay(at as u32 + 1, &wash.brush, &wash.spares, from, to);
         self.next.dab += 1;
         self.skip();
         self.touched(self.water.part());

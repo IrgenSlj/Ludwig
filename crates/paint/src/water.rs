@@ -9,6 +9,7 @@
 //! same to the bit.
 
 use crate::grain::{self, Grain};
+use crate::spare::Spare;
 use crate::stick::Touch;
 use crate::surface;
 
@@ -148,8 +149,9 @@ impl Water {
         [0, 1, 2].map(|k| self.swims[k][i] + self.lies[k][i])
     }
 
-    /// A brush goes straight from one place to the next. A stroke wets a cell once, and a wider one the harder the hand.
-    pub fn lay(&mut self, stroke: u32, brush: &Brush, from: &Touch, to: &Touch) {
+    /// A brush goes straight from one place to the next. A stroke wets a cell once, and more of them the harder the hand; none where
+    /// one of the `spares`, in cells, keeps it off.
+    pub fn lay(&mut self, stroke: u32, brush: &Brush, spares: &[Spare], from: &Touch, to: &Touch) {
         let cells = |t: &Touch| [(t.x / CELL_MM) as f32, (t.y / CELL_MM) as f32];
         let wide = |t: &Touch| (brush.width / CELL_MM / 2.0 * (0.5 + t.press.clamp(0.0, 1.0))) as f32;
         let ([a, b], [thin, thick]) = ([cells(from), cells(to)], [wide(from), wide(to)]);
@@ -159,8 +161,13 @@ impl Water {
         self.reach(low.map(|v| v - BEYOND), high.map(|v| v + BEYOND));
         let way = [b[0] - a[0], b[1] - a[1]];
         let long = (way[0] * way[0] + way[1] * way[1]).max(1e-6);
+        let mut open = vec![true; (high[0] - low[0] + 1) as usize];
         for (x, y) in (low[1]..=high[1]).flat_map(|y| (low[0]..=high[0]).map(move |x| (x, y))) {
-            let Some(i) = self.frame.at(x, y) else { continue };
+            if x == low[0] && !spares.is_empty() {
+                open.fill(true);
+                spares.iter().for_each(|spare| spare.fill(x, y, &mut open, false));
+            }
+            let Some(i) = self.frame.at(x, y).filter(|_| open[(x - low[0]) as usize]) else { continue };
             let off = [x as f32 + 0.5 - a[0], y as f32 + 0.5 - a[1]];
             let t = ((off[0] * way[0] + off[1] * way[1]) / long).clamp(0.0, 1.0);
             let (over, up) = (off[0] - way[0] * t, off[1] - way[1] * t);

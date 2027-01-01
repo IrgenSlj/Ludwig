@@ -1,6 +1,7 @@
 //! Washes of one sheet: played live or again they come to the same, and their picture is the colour that was asked for.
 
 use ludwig_paint::grain::Grain;
+use ludwig_paint::spare::Spare;
 use ludwig_paint::stick::Touch;
 use ludwig_paint::surface::SIDE;
 use ludwig_paint::wash::{Dab, Wash, Washes, paint};
@@ -12,7 +13,12 @@ const BLUE: [u8; 3] = [94, 168, 226];
 /// A stroke along x from 10 to 50 mm at this height, a dab in every second step.
 fn wash(at: u64, y: f64, colour: [u8; 3]) -> Wash {
     let dab = |i: u32| Dab { touch: Touch { x: 10.0 + 2.0 * f64::from(i), y, press: 0.5 }, after: 2 * i };
-    Wash { brush: Brush { width: 12.0, paint: paint(colour) }, at, ways: vec![(0..21).map(dab).collect()] }
+    Wash {
+        brush: Brush { width: 12.0, paint: paint(colour) },
+        at,
+        ways: vec![(0..21).map(dab).collect()],
+        spares: Vec::new(),
+    }
 }
 
 /// Its first dabs.
@@ -102,4 +108,16 @@ fn a_wash_has_its_colour_in_the_middle_a_dark_rim_and_a_clear_sheet_around_it() 
     let rim = light(30.0, 13.9);
     assert!(rim[0] < middle[0] - 10.0, "rim {rim:?}, middle {middle:?}");
     assert_eq!(light(30.0, 10.0), [255.0; 3]);
+}
+
+#[test]
+fn where_tape_lay_the_paper_stays_dry() {
+    // A tape of 10 mm across the stroke, in cells of half a millimetre.
+    let tape = Spare::new(vec![[50.0, 0.0], [70.0, 0.0], [70.0, 80.0], [50.0, 80.0]]);
+    let mut washes = Washes::new(Grain::ROUGH);
+    washes.show(0, &[Wash { spares: vec![tape], ..wash(0, 20.0, BLUE) }]);
+    assert!(washes.go(u64::MAX, u32::MAX));
+    let tile = |i| washes.picture((i, 2)).chunks_exact(4).filter(|px| px[3] > 0).count();
+    // The tile from 24 to 32 mm lies beneath, but for a millimetre; those on both sides are painted.
+    assert!(tile(3) < SIDE * SIDE / 4 && tile(2) > SIDE * SIDE / 2 && tile(5) > SIDE * SIDE / 2);
 }
