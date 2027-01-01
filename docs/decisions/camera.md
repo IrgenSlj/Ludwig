@@ -86,8 +86,8 @@ What a drawing of the building shows is in [views.md](views.md). The index is [D
   edges were seen. The sample house at 1,400 by 900 px was done in 1.2 s in the test browser, 4.8 ms a pass.
 - **The shade on the ground belongs to the model (2.30 c, 2026-12-31).** What the solids take of the sky is counted once in a square of the ground seen from
   above (`Host::over`, `ground3d.js`), by 256 spots, and each view lays the square where it sees it: as wide from near and from afar, in soft light and in a
-  sun, moving and at rest. It is made again when a solid changes; while one is dragged, 32 spots stand for all, and on letting go the shade changes by 1.8 of
-  255 on the mean, 20 at most. Edges of single spots are smoothed, those of the shade itself stay: a high wall's foot is half as dark, within 2 %. The sample house, 763 places: 18 ms once after a change, 6 to 7 ms a frame while dragging, of which the shade is 4, and one frame in
+  sun, moving and at rest. It is made again when a solid changes; while one is dragged, 32 spots stand for all, and on letting go the shade changes by 2 of
+  255 on the mean, 15 at most. Edges of single spots are smoothed, those of the shade itself stay: a high wall's foot is half as dark, within 2 %. The sample house, 763 places: 18 ms once after a change, 6 to 7 ms a frame while dragging, of which the shade is 4, and one frame in
   twenty over 10 on a busy computer (a square half as wide saves 0.5 ms: the cost is the 32 passes), nothing more while the view turns.
   Rejected: the footprint blurred on the screen, a rim as wide in px at any zoom that a sun's picture lacked until it stood still; 64 spots, whose
   single edges were seen; a place's lean worked out in the page for each spot, 108 ms after a change. A solid dragged far out of the square has no shade until it is let go.
@@ -98,6 +98,12 @@ What a drawing of the building shows is in [views.md](views.md). The index is [D
   A frame of it, 1,400 by 900 px: 3.4 ms while the view turns (2.3 before), 6.7 while a solid is dragged (as before), 22 once after a change (18). At
   2,800 by 1,800 px 7.3 (4.3), 10.2 (8.4) and 26 (20). Rejected: 16 spots, 1 ms less there, but single ones show as wedges on a slab's front; painting
   the depth first, which saved nothing; 32 spots without opposites, 8.7 ms.
+- **The shade takes what the machine has (2027-01-01).** Without a graphics card a spot of the sky takes 12 ms, here 0.1: the sample house stood still for 3.1 s
+  after each change, and GitHub's page checks took 20 minutes, 6 before. So a few spots are timed after a change (`pace3d.js`), as many follow as fit into 64 ms, and
+  the others once the view stands and no hand moves. Where not even 32 fit, the ground has no shade until all are counted then. A machine that cannot count all
+  at once leaves out the shade that solids give each other until the picture grows finer. A picture that is kept always has all. Without a card, after a change,
+  dragging and turning: 147, 139 and 148 ms (3,984, 826 and 380 before; 91, 95 and 106 without any shade); the house is played in 30 s (26 without any). Rejected:
+  asking for the name of the graphics, which says nothing of an old tablet; 8 spots at once there, which made the house's play 90 s.
 - **In a light a material shines (V291, 4.11):** a gloss mirrors a little of the white around, and more where a face is seen aslant, with a bright streak
   toward the light; a metal mirrors all in its own colour. What stands around is made up: a light sky over ground as light as paper, no other
   solids. What is matt, and every view in soft light, is as it was, to the bit. A new material of the kind metal starts as one.

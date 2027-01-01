@@ -3,6 +3,7 @@
 
 import { check } from './common.mjs';
 import { hands, on, ready, served, until } from './page.mjs';
+import { shaded } from './shade.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -20,6 +21,7 @@ const compare = async (style, picks) => {
   const { Brush } = await import('./brush3d.js');
   solids.dress(solids.eye, { style });
   await new Promise((r) => setTimeout(r, 100));
+  solids.paint(); // the shade on the ground is made once, and is not what is counted
   const own = HTMLCanvasElement.prototype.getContext;
   const brush = (many) => {
     const { width, height } = solids.canvas;
@@ -31,6 +33,7 @@ const compare = async (style, picks) => {
       return gl;
     };
     made.start();
+    made.pace.whole = true;
     solids.rows.forEach((row, i) => row.places?.length && made.batch.set(row.id, solids.bytes(solids.x.solid_mesh(i)).slice().buffer));
     return made;
   };
@@ -73,6 +76,7 @@ try {
   await on(tab, call, 'bar', { radius: 60, name: 'Post', lines: Array.from({ length: 40 }, (_, i) => [[(i % 10) * 800, Math.floor(i / 10) * 1200, 0], [(i % 10) * 800, Math.floor(i / 10) * 1200, 2700]]) });
   await hands(tab, '3d');
   await until(tab, facts, (t) => t.includes('3 parts · all passed'), 'batch: the hall stands');
+  await shaded(tab);
   for (const [style, picks] of [['paper'], ['see-through'], ['lines'], ['paper', true]]) {
     const got = await on(tab, compare, style, picks);
     const fine = got.errors === '0,0,0' && got.inked > 10000 && got.fresh === 0 && got.other === 0 && (!got.many || got.calls < 10) && got.calls <= got.each && (!picks || (got.whole === 0 && got.marked > 0));

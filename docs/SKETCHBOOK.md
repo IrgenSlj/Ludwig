@@ -49,7 +49,7 @@ The page is ES modules without a build step. The first lines of each file say wh
 | Part | Files |
 |---|---|
 | Wiring | `app.js`, `wasm.js`, `input.js`, `scroll.js`, `scene.js` |
-| Painting | `paint.js`, `ground.js`, `parts.js`, `desk.js`; 3D: `brush3d.js`, `batch3d.js`, `ground3d.js`, `sky3d.js`, `marks3d.js`, `picture3d.js`, `settle3d.js` |
+| Painting | `paint.js`, `ground.js`, `parts.js`, `desk.js`; 3D: `brush3d.js`, `batch3d.js`, `ground3d.js`, `sky3d.js`, `pace3d.js`, `marks3d.js`, `picture3d.js`, `settle3d.js` |
 | Keys | `chrome.js`, `keys.js`, `tools.js`, `values.js`, `atpointer.js`, `modes.js`, `rest.js`, `fits.js`, `makesway.js` (the hint lets a passing pointer through); `icons.js` is written by `tools/icons/pad.py` |
 | Windows at the corners | `panelframe.js`, `frames.js`, `tiles.js`, and in them `line.js`, `agent.js`, `sift.js`, `properties.js` |
 | Lists and pop-ups | `lists.js` with `sheetlist.js` and `layerlist.js`, `popup.js` (the one template), `sheet.js`, `gridwindow.js` |

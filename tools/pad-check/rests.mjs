@@ -3,6 +3,7 @@
 
 import { check } from './common.mjs';
 import { drawn, hands, on, ready, served, until } from './page.mjs';
+import { shaded } from './shade.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -28,7 +29,7 @@ const EASTS = [-1060, -6000];
 
 try {
   const tab = await browser.tab();
-  await tab.size(1200, 800);
+  await tab.size(600, 400); // small, as a machine without a graphics card paints it 64 times
   await tab.still();
   await tab.open(url());
   await ready(tab);
@@ -39,6 +40,7 @@ try {
   }
   await on(tab, call, 'view', { kept: 'Above', stand: { middle: [0, 0, 0], turn: -90, tilt: 90, height: TALL }, dress: { style: 'white', light: 'sun', sun: [180, 45] } });
   await hands(tab, '3d');
+  await shaded(tab);
   await on(tab, () => window.pad.solids.changed());
   await until(tab, () => !window.pad.solids.stale && window.pad.solids.names.includes('Above'), Boolean, 'rests: the view is kept');
   await on(tab, () => window.pad.windows.show(window.pad.solids.eye, { kept: 'Above' }));
@@ -70,6 +72,13 @@ try {
   await on(tab, went, [0]);
   const back = await on(tab, seen, [TALL, EASTS]);
   check(back.at[0] === moving.at[0], `rests: let go where it was, it is there again: ${back.at}`);
+  // Where nothing stands that throws a shade, no program was in hand for the numbers of one.
+  await on(tab, () => {
+    const { solids } = window.pad;
+    solids.eye.skies.without = null;
+    solids.brush.view(solids.eye, Object.create(solids, { rows: { value: [] } }));
+    solids.eye.skies.without = null;
+  });
   check((await on(tab, () => window.pad.solids.gl.getError())) === 0, 'rests: the graphics have nothing to say');
 } finally {
   await close();

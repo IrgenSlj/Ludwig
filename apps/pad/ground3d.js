@@ -16,8 +16,10 @@ const WIDE = 1024;
 const SPOTS = 512;
 /** They are added up in so many sums side by side, one for each colour of a texel, as one of 8 bits is too coarse for all. */
 const SUMS = 4;
-/** While something is on its way every so many-th spot of the first sum stands for all. */
-const FEW = 2;
+/** While something is on its way so many spots stand for all, where the machine can count as many. */
+const FEW = 32;
+/** How many further from one spot to the next that is counted: so the first few lie all over the sky. */
+const FURTHER = 75;
 /** Texels to each side over which the edges of single shades are smoothed. */
 const SMOOTH = 10;
 /** Single shades that make a difference which is still smoothed; what differs by more is the shade itself, and stays. */
@@ -131,7 +133,8 @@ export class Ground {
   spots(solids, read) {
     const ways = Array.from({ length: SPOTS }, (_, i) => [...read(solids.x.solid_sky(i, SPOTS)).subarray(0, 3)]).filter(([, , z]) => z > 0);
     const sums = Array.from({ length: SUMS }, (_, sum) => ways.filter((_, i) => i % SUMS === sum));
-    return sums.flatMap((of, sum) => shares(of).map((count, i) => ({ way: of[i], sum, count })));
+    const all = sums.flatMap((of, sum) => shares(of).map((count, i) => ({ way: of[i], sum, count })));
+    return all.map((_, i) => all[(i * FURTHER) % all.length]);
   }
 
   /** Smooths the sums of so many `spots`, `of` each so much, into the square of a view. */
@@ -154,8 +157,9 @@ export class Ground {
   }
 
   /** The square of a view with its shade, made again where the solids it shows changed (`stale`) or some `went`; none where nothing stands
-   * on the ground. A view keeps its own, and hands it on to the copies that are made of it. */
-  made(v, solids, went) {
+   * on the ground. A view keeps its own, and hands it on to the copies that are made of it. It has as many spots of the sky as the machine can count
+   * in a frame (pace3d.js), all with `whole`; `more` counts the others. Where not even a few fit there is none until all are counted. */
+  made(v, solids, went, whole) {
     const shade = (v.shade ??= {});
     const read = (len) => new Float32Array(solids.bytes(len).slice().buffer);
     const known = shade.over && shade.by === this;
@@ -165,37 +169,90 @@ export class Ground {
     }
     if (!shade.over.length) return null;
     if (shade.by !== this) Object.assign(shade, this.square(this.brush.gl.R8), { by: this });
-    if (known && !shade.went && !went.length) return shade;
+    if (!known || shade.went || went.length) Object.assign(shade, { spots: 0, laid: false });
+    shade.went = went.length > 0;
+    if (shade.laid && !(whole && this.lacks(shade))) return shade;
     this.sky ??= this.spots(solids, read);
+    if (whole || !this.slow) this.begin(shade, solids, went, whole);
+    return shade.laid ? shade : null;
+  }
+
+  /** Counts from the first spot. */
+  begin(shade, solids, went, whole) {
+    const { gl, pace } = this.brush;
+    shade.spots = 0;
+    this.of = shade;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.sums.frame);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const clip = this.counted(shade, solids, went, (count) => {
+      if (!went.length && !whole) pace.tries(count);
+      count(Math.min(went.length ? FEW : this.sky.length, whole ? Infinity : pace.fits) - shade.spots);
+    });
+    const [low, high] = [-1, 1].map((n) => [0, 1].map((k) => (n - clip[12 + k]) / clip[5 * k]));
+    shade.square = [...low, ...high];
+  }
+
+  /** Whether the machine counts not even a few spots in a frame. */
+  get slow() {
+    return !this.brush.pace.whole && this.brush.pace.fits < FEW;
+  }
+
+  /** Whether the machine counts the whole sky in one frame. */
+  get swift() {
+    return !this.sky || this.brush.pace.fits >= this.sky.length;
+  }
+
+  /** Whether a shade lacks spots that a view at rest has. */
+  lacks(shade) {
+    return Boolean(shade?.over?.length) && shade.by === this && !shade.went && shade.spots < this.sky.length;
+  }
+
+  /** Counts as many more spots for a view as fit into a frame, and says whether there is more to see. Another view may have taken the sums since:
+   * then it begins again. */
+  more({ shade }, solids) {
+    this.brush.onto = null; // what was painted last may have gone into a frame that is no more
+    if (this.of !== shade || !shade.spots) this.begin(shade, solids, [], false);
+    else this.counted(shade, solids, [], (count) => count(this.brush.pace.fits));
+    this.brush.gl.bindVertexArray(null); // or a mesh that comes now is written into it
+    return shade.laid;
+  }
+
+  /** Has `counts` add spots to the sums, by a function that takes how many, and smooths them into the square. The matrix from the model to it. */
+  counted(shade, solids, went, counts) {
     const { gl, batch } = this.brush;
     const { placed, clip } = this.brush.going(solids.rows, shade.over, went, [0, 0], 0);
     const casts = (p) => p.look[TONE + 4]; // through the others light goes
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.sums.frame);
     gl.disable(gl.SCISSOR_TEST);
     gl.viewport(0, 0, WIDE, WIDE);
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.CONSTANT_COLOR, gl.ONE);
     batch.stand(placed);
     const paint = batch.ready(this.thrown, batch.runs('indices', casts, (_, all) => [[0, all, FALLEN]]), gl.TRIANGLES);
-    const sky = went.length ? this.sky.filter(({ sum }, i) => sum === 0 && i % FEW === 0) : this.sky;
-    const counted = sky.reduce((all, { count }) => all + count, 0) / 255;
-    sky.forEach(({ way: [x, y, z], sum, count }, i) => {
-      gl.uniform4fv(this.thrown.lean, [0, 1, 2, 3].map((k) => (clip[k] * x + clip[4 + k] * y) / z));
-      // All that one spot sees lies at one depth, nearer than for the last: the first there keeps the others out, so two solids over each other are as dark as one.
-      const deep = 1 - (i + 1) / (sky.length + 1);
-      gl.depthRange(deep, deep);
-      gl.blendColor(...Array.from({ length: SUMS }, (_, k) => (k === sum ? count / 255 : 0)));
-      paint();
+    const { sky } = this;
+    counts((many) => {
+      for (const { way: [x, y, z], sum, count } of sky.slice(shade.spots, shade.spots + Math.max(0, many))) {
+        gl.uniform4fv(this.thrown.lean, [0, 1, 2, 3].map((k) => (clip[k] * x + clip[4 + k] * y) / z));
+        // All that one spot sees lies at one depth, nearer than for the last: the first there keeps the others out, so two solids over each other are as dark as one.
+        const deep = 1 - ++shade.spots / (sky.length + 1);
+        gl.depthRange(deep, deep);
+        gl.blendColor(...Array.from({ length: SUMS }, (_, k) => (k === sum ? count / 255 : 0)));
+        paint();
+      }
     });
     gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);
     gl.depthRange(0, 1);
-    this.eased(sky.length, Array(SUMS).fill(1 / counted), shade);
-    const [low, high] = [-1, 1].map((n) => [0, 1].map((k) => (n - clip[12 + k]) / clip[5 * k]));
-    return Object.assign(shade, { went: went.length > 0, square: [...low, ...high] });
+    if (!this.slow || shade.spots === sky.length) {
+      const all = sky.slice(0, shade.spots).reduce((sum, { count }) => sum + count, 0) / 255;
+      this.eased(shade.spots, Array(SUMS).fill(1 / all), shade);
+      shade.laid = true;
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.brush.onto);
+    return clip;
   }
 
   /** Lays it on the ground that `clip` shows, added to what lies there: `most` is how dark it is where nothing of the sky is seen. */

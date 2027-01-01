@@ -3,6 +3,7 @@
 
 import { check } from './common.mjs';
 import { drawn, hands, on, ready, served, until } from './page.mjs';
+import { shaded } from './shade.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -46,6 +47,7 @@ try {
     await on(tab, call, 'extrude', { outline, depth, name: 'Box' });
     await on(tab, call, 'view', view(light));
     await hands(tab, '3d');
+    await shaded(tab);
     await on(tab, () => window.pad.solids.changed());
     const id = await on(tab, () => JSON.parse(window.pad.pad.book()).parts.find((p) => !p.meta.deleted).meta.id);
     await until(tab, (id) => window.pad.solids.rows.some((r) => r.id === id && r.places?.length), Boolean, 'below: the box stands', id);

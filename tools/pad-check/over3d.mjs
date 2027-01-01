@@ -3,6 +3,7 @@
 
 import { check } from './common.mjs';
 import { hands, list, on, ready, served, until, wait } from './page.mjs';
+import { shaded } from './shade.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -54,6 +55,7 @@ try {
   const before = await on(tab, stands);
   await hands(tab, '3d');
   await until(tab, steady, (n) => n === 2, 'over3d: two solids stand in 3D');
+  await shaded(tab);
 
   // In perspective and in a parallel view.
   for (const [place, what] of [[4, 'a camera'], [3, 'a parallel view']]) {

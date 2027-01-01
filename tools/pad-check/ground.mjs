@@ -1,8 +1,9 @@
 // The shade on the ground belongs to the model (2.30 c): beside a box it is darkest at its foot and ends some way out, as far in mm however near
-// one looks and wherever from, and a sun's picture that moves has the same shade as the one that has grown finer.
+// one looks and wherever from, and a sun's picture that moves has the same shade as the one that has grown finer. A slow machine counts it when no hand moves.
 
 import { check } from './common.mjs';
 import { drawn, hands, on, ready, served, until } from './page.mjs';
+import { shaded } from './shade.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -41,6 +42,7 @@ try {
     const name = `${light} ${tall}`;
     await on(tab, call, 'view', { kept: name, stand: { middle: [0, 0, 0], turn: -90, tilt: 90, height: tall }, dress: { style: 'white', light, sun: [180, 45] } });
     await hands(tab, '3d');
+    await shaded(tab);
     await on(tab, () => window.pad.solids.changed());
     await until(tab, (name) => !window.pad.solids.stale && window.pad.solids.names.includes(name), Boolean, `ground: the view ${name} is kept`, name);
     await on(tab, (name) => window.pad.windows.show(window.pad.solids.eye, { kept: name }), name);
@@ -60,6 +62,22 @@ try {
   await until(tab, () => window.pad.solids.settle.says, (s) => s.startsWith('Fine'), 'ground: the picture has grown fine');
   const fine = await on(tab, dark, [8000, EASTS.map((x) => -x), 0]);
   check(fine.every((a, i) => Math.abs(a - moving[i]) <= 3), `ground: the picture that moves has the same: ${moving}, not ${fine}`);
+  // A machine as slow as one without a graphics card, 12 ms for each spot of the sky.
+  const slow = await on(tab, () => {
+    const { solids } = window.pad;
+    const { brush, eye } = solids;
+    solids.settle.drop();
+    brush.pace.whole = false;
+    brush.pace.times = Array(5).fill(12);
+    brush.pace.tries = (count) => count(8);
+    eye.shade.over = null;
+    solids.draw();
+    return [eye.shade.spots, brush.ground.sky.length, brush.ground.swift, eye.shade.laid];
+  });
+  check(slow[0] === 0 && slow[1] === 256 && !slow[2] && !slow[3], `ground: after a change a slow machine counts none of the sky: ${slow}`);
+  await until(tab, () => window.pad.solids.eye.shade.spots, (n) => n === 256, 'ground: it does when no hand moves');
+  const whole = await on(tab, dark, [8000, EASTS.map((x) => -x), 0]);
+  check(whole.every((a, i) => Math.abs(a - moving[i]) <= 1), `ground: and it is the same in the end: ${moving}, not ${whole}`);
   check((await on(tab, () => window.pad.solids.gl.getError())) === 0, 'ground: the graphics have nothing to say');
   if (process.env.SHOTS) (await import('node:fs')).writeFileSync(`${process.env.SHOTS}/ground.png`, await tab.shot(), 'base64');
 } finally {

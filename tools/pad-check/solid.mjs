@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { check } from './common.mjs';
 import { hands, on, pressed, ready, served, until, wait } from './page.mjs';
+import { shaded } from './shade.mjs';
 
 export const sBytes = readFileSync(new URL('../../apps/pad/solid.wasm', import.meta.url));
 
@@ -110,6 +111,7 @@ try {
   await go(tab, '3d');
   const made = await says(tab, /0\.052524/);
   check(made.startsWith('1 part · passed') && made.includes('1200 × 1450 × 90 mm · 0.052524 m³'), `3D: the frame is made, and one line says so: ${made}`);
+  await shaded(tab);
   const [any, , shade] = await on(tab, painted);
   check(any > 0.05 && any < 0.95, `3D: the solid is painted (${any.toFixed(3)} of the view)`);
   await on(tab, () => window.pad.solids.move(0, 0, -200));

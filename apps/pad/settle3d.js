@@ -119,11 +119,11 @@ export class Settle {
     return this.count < PASSES ? `Growing finer: ${this.count} of ${PASSES}` : `Fine after ${(this.took / 1000).toFixed(1)} s`;
   }
 
-  /** What is shown changed: the sum is of something else. It begins again once all is quiet, where there is a light. */
+  /** What is shown changed: the sum is of something else. It begins again once all is quiet, where there is a light or a shade on the ground. */
   again() {
     this.drop();
     const v = this.solids.eye;
-    if (v?.looks?.at(3 - REST)) this.waits = setTimeout(() => this.next(v), QUIET);
+    if (v?.looks?.at(3 - REST) || v?.looks?.at(-1)) this.waits = setTimeout(() => this.next(v), QUIET);
   }
 
   /** Nothing is added up, and the memory is free. */
@@ -150,6 +150,12 @@ export class Settle {
       const { solids } = this;
       if (!solids.views.includes(v) || solids.gl.isContextLost()) return this.drop();
       if (performance.now() - this.hand < QUIET) return void (this.waits = setTimeout(() => this.next(v), QUIET));
+      const { ground } = solids.brush;
+      if (ground.lacks(v.shade)) {
+        if (ground.more(v, solids)) solids.paint();
+        return this.next(v);
+      }
+      if (!v.looks.at(3 - REST)) return;
       if (!this.count) this.began = performance.now();
       this.pass(v);
       this.took = performance.now() - this.began;

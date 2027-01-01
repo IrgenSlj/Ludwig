@@ -3,6 +3,7 @@
 
 import { Batch, CHOSEN, FALLEN, FOOT, LOOK, OWN, TINTED, TONE, UP } from './batch3d.js';
 import { GROUND, Ground } from './ground3d.js';
+import { Pace } from './pace3d.js';
 import { CORNERS, PX, SHUT, STANDS, Skies } from './sky3d.js';
 import { standing } from './zerocross.js';
 
@@ -29,9 +30,9 @@ export const SPOTS = 4;
 // A face is lit by how far it looks at us; where there is a light, `lights` has it in shadow too, and in the shade of
 // the whole sky (sky3d.js) or, with `sky`, of a few spots of it.
 // `Batch.head` goes before it.
-const faces = (lights, sky) => `
+const faces = (lights, sky, whole) => `
 ${lights ? 'uniform mat4 falls;\nout vec3 inlight;\nout float sunny;\nout vec3 mirrors;\nflat out vec2 shine;' : ''}
-${sky ? `uniform mat4 skies[${SPOTS}];\nout vec3 insky[${SPOTS}];\nout vec4 open;` : lights ? CORNERS : ''}
+${sky ? `uniform mat4 skies[${SPOTS}];\nout vec3 insky[${SPOTS}];\nout vec4 open;` : whole ? CORNERS : ''}
 layout(location=0) in vec3 at;
 layout(location=1) in vec3 normal;
 out float facing;
@@ -59,7 +60,7 @@ void main() {
   if (colour < ${FALLEN}) {
     gl_Position = seen(at);
     ${lights ? LIT('own', 'falls', 'sunny', 'inlight', SEES) + MIRRORS : ''}
-    ${sky ? each((i) => LIT(`over${i}`, `skies[${i}]`, `open[${i}]`, `insky[${i}]`, SKY)) : lights ? STANDS('ownFar.xyz / ownFar.w', 'own') : ''}
+    ${sky ? each((i) => LIT(`over${i}`, `skies[${i}]`, `open[${i}]`, `insky[${i}]`, SKY)) : whole ? STANDS('ownFar.xyz / ownFar.w', 'own') : ''}
     return;
   }
   // Flat on the ground. Its depth is the point's height, and what is less than none is cut off: nothing below the ground leaves a shade on it.
@@ -106,10 +107,10 @@ const CLOSES = `float shut = 0.0;
   ${each((i) => `shut += max(open[${i}], 0.0) * (1.0 - texture(heights, vec3((clamp(insky[${i}].xy, 0.001, 0.999) + vec2(${i % 2}, ${i >> 1})) * 0.5, insky[${i}].z)));`)}
   shut *= ${(4 / SPOTS).toFixed(4)};`;
 // The same in a light: what it does not reach, or only grazes, has a share of its colour.
-const SUNLIT = (sky) => `#version 300 es
+const SUNLIT = (sky, whole) => `#version 300 es
 precision mediump float;
 uniform highp sampler2DShadow shadows;
-${sky ? 'uniform highp sampler2DShadow heights;\nin highp vec3 insky[4];\nin vec4 open;' : PX}
+${sky ? 'uniform highp sampler2DShadow heights;\nin highp vec3 insky[4];\nin vec4 open;' : whole ? PX : ''}
 in float facing;
 in highp vec3 inlight;
 in float sunny;
@@ -143,7 +144,7 @@ void main() {
     vec3 other = mix(colour.rgb, vec3(around * lit.a), 0.6 * much) + 0.5 * spark * lit.a;
     colour.rgb = min(mix(other, mix(colour.rgb, metal, 0.35 + 0.65 * shine.x), shine.y), vec3(lit.a));
   }
-  ${sky ? CLOSES : SHUT(NEAR, ASIDE)}
+  ${sky ? CLOSES : whole ? SHUT(NEAR, ASIDE) : 'float shut = 0.0;'}
   colour.rgb *= 1.0 - ${CLOSED} * shut;
 }`;
 // An edge as thin as there is: its ends are read from the list of them all.
@@ -281,7 +282,7 @@ export class Brush {
     this.casts = null;
     const lists = ['looks', 'calls', 'call'];
     this.at = made(this.batch.head() + faces(false), FRAGMENT, lists);
-    this.sunlit = this.fine = null; // made with the first light, and with the first picture that grows finer
+    this.plainly = this.sunlit = this.fine = null; // made with the first light, and with the first picture that grows finer
     this.thin = made(this.batch.head() + EDGES, FLAT, [...lists, 'ends', 'ink']);
     this.strip = made(this.batch.head() + STRIP, FLAT, [...lists, 'ends', 'size', 'px', 'ink']);
     this.plain = made(PLAIN, FLAT, ['ink']);
@@ -292,6 +293,7 @@ export class Brush {
     gl.bindVertexArray(this.strewn.strips);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.strewn.ends);
     this.pairs();
+    this.pace = new Pace(gl);
     this.ground = new Ground(this);
     this.skies = new Skies(this);
     this.cross = { lines: gl.createVertexArray(), ends: gl.createBuffer() };
@@ -338,13 +340,12 @@ export class Brush {
   }
 
   /** What the light sees of the places in hand, `falls` the matrix to it: the faces painted after it are in its shadow; and with a `sky`, spots of it, in
-   * the shade of those too, else in that of `skies`, all of it. The program for them. */
+   * the shade of those too, else in that of `skies`, all of it, where there is one. The program for them. */
   shadows(falls, runs, sky, skies, clip) {
     const { gl, batch } = this;
     const lists = ['looks', 'calls', 'call', 'falls', 'shadows', 'skies', 'heights'];
-    this.sunlit ??= this.made(batch.head() + faces(true), SUNLIT(false), [...lists, 'home', 'ways']);
-    if (sky) this.fine ??= this.made(batch.head() + faces(true, true), SUNLIT(true), lists);
-    const lit = sky ? this.fine : this.sunlit;
+    const kind = sky ? 'fine' : skies ? 'sunlit' : 'plainly';
+    const lit = (this[kind] ??= this.made(batch.head() + faces(true, sky, skies), SUNLIT(sky, skies), [...lists, 'home', 'ways']));
     const see = (map, unit, name, falls, wide) => {
       const across = falls.length > 1 ? 2 : 1;
       const { texture } = (this.sees[map] ??= this.deep(across * wide, across * wide, gl.DEPTH_COMPONENT24));
@@ -358,7 +359,7 @@ export class Brush {
     };
     see('shadows', 4, 'falls', [falls], SEES);
     if (sky) see('heights', 6, 'skies', sky.map((spot) => spot.falls), SKY);
-    else this.skies.reads(lit, skies, falls, clip, 6);
+    else if (skies) this.skies.reads(lit, skies, falls, clip, 6);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.onto);
     return lit;
   }
@@ -463,8 +464,10 @@ export class Brush {
     const [open, east, north, light, wide, high, line, behind, ground] = looks.subarray(-REST);
     let falls = looks.subarray(-LIGHT - REST, -REST);
     const { placed, clip } = this.going(rows, looks, went, [east, north], open);
-    const shade = ground && this.ground.made(v, solids, went);
-    const skies = light && !into?.sky && this.skies.made(v, solids, went);
+    const whole = bare || this.pace.whole;
+    const shade = ground && this.ground.made(v, solids, went, whole);
+    // A machine that cannot count the ground's shade in a frame paints this one only for a picture that is kept.
+    const skies = light && !into?.sky && (whole || this.ground.swift) && this.skies.made(v, solids, went);
     if (went.length) {
       falls = falls.map((n, i) => (i >> 2 === 2 ? n * 10 : i >> 2 === 3 ? n + 9 * open * falls[i - 4] : n)); // from those depths
     }

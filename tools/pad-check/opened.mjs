@@ -3,6 +3,7 @@
 
 import { check } from './common.mjs';
 import { on, ready, served, until } from './page.mjs';
+import { shaded } from './shade.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -94,6 +95,7 @@ try {
   check((await on(tab, open)) === 1 && turned.join() === '0110,0110', `opened: turned, they lie in the model: ${turned}`);
 
   // The walls that are cut away leave no shade on the ground before the cut; what stands behind it has its own.
+  await shaded(tab);
   const shades = [await on(tab, dark, 4850, 1300), await on(tab, dark, 2500, 2450)];
   check(shades[0] === 0 && shades[1] > 20, `opened: the ground before the cut is bare: ${shades}`);
 

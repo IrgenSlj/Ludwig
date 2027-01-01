@@ -180,9 +180,9 @@ export class Batch {
   /** The same made ready: each call of what it gives paints them, so what is painted many times over is sent once. */
   ready(at, runs, mode, per) {
     const { gl, many } = this;
+    this.use(at); // also for none, as whoever asks sets its numbers next
     if (!runs.length) return () => {};
     this.fill(this.calls, new Float32Array(runs.flatMap((r) => [r.first, r.colour, 0, 0])));
-    this.use(at);
     gl.bindVertexArray(per ? this.none : this.faces);
     const [starts, counts, places] = [runs.map((r) => r.from * (per || 4)), runs.map((r) => r.count * (per || 1)), runs.map((r) => r.places)];
     if (many) {
