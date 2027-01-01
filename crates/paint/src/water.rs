@@ -41,6 +41,10 @@ const AT_RIM: i32 = 1_200;
 /// Deep water runs easier than shallow, but no more than this share of 16384 of a difference goes to each side in a step: from a quarter on,
 /// two cells would pass it to and fro for ever.
 const FASTEST: i32 = 3_400;
+/// The share of the water on two cells that mixes in a step, so that paints bleed into each other where no water runs: of what stands higher
+/// than this. Shallow water only brings paint to the rim.
+const BLEEDS: f32 = 0.2;
+const STANDS: i32 = 11_000;
 /// How fast paint sinks to the paper: in the hollows faster.
 const SINKS: i32 = 1_280;
 /// How far around a cell looks for dry paper, in cells.
@@ -410,11 +414,13 @@ struct Flow {
     /// Water, more than 0 from the first to the second.
     water: Vec<i32>,
     paint: [Vec<i32>; 3],
+    /// How much of the water that stands on both mixes.
+    shared: Vec<f32>,
 }
 
 impl Flow {
     fn new(long: usize) -> Self {
-        Self { water: vec![0; long], paint: [(); 3].map(|()| vec![0; long]) }
+        Self { water: vec![0; long], paint: [(); 3].map(|()| vec![0; long]), shared: vec![0.0; long] }
     }
 
     /// Works out what goes from the cells `a` to `b`, by their water, paper and whether they are wet.
@@ -427,10 +433,14 @@ impl Flow {
             let falls = ((z + h - z_b - h_b) * ((h + h_b) >> 3).min(FASTEST)) / 16_384;
             *flow = falls.min(open(*h, *wet_b, *z_b)).max(-open(*h_b, *wet, *z));
         }
+        for (shared, (h, h_b)) in self.shared.iter_mut().zip(water.iter().zip(water_b)) {
+            *shared = ((*h).min(*h_b) - STANDS).max(0) as f32 * BLEEDS;
+        }
         for (k, paint) in self.paint.iter_mut().enumerate() {
             let thick = thick[0][k].iter().zip(thick[1][k]);
-            for ((paint, q), (a, b)) in paint.iter_mut().zip(&self.water).zip(thick) {
-                *paint = (*q as f32 * if *q > 0 { *a } else { *b }) as i32;
+            let both = self.water.iter().zip(&self.shared);
+            for ((paint, (q, both)), (a, b)) in paint.iter_mut().zip(both).zip(thick) {
+                *paint = (*q as f32 * if *q > 0 { *a } else { *b } + *both * (*a - *b)) as i32;
             }
         }
     }

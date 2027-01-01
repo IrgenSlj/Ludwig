@@ -90,7 +90,7 @@ below it on its layer, under ink too; one pass over several layers leaves one su
 can click on a rubber's stroke, as nobody sees it. A window eraser and Delete take it like any other. Strokes of two layers do not mix.
 
 **Ink wash and coffee** (7.4) are strokes that say when the brush came down (`began`, in ms since 1970; each of their points has its own time as before). Washes that follow each other on one layer are
-one run: the water of each goes into the one before where that is still wet. Near the hand nothing dries; after three seconds of rest the water goes, in some seconds, and leaves more paint at its rim. The clock has 60 steps a second. The page plays the run on, 100 ms behind
+one run: the water of each goes into the one before where that is still wet: paints that touch there bleed into each other. Near the hand nothing dries; after three seconds of rest the water goes, in some seconds, and leaves more paint at its rim. The clock has 60 steps a second. The page plays the run on, 100 ms behind
 the hand, so that no touch comes after its time; a book that is opened plays its washes as fast as it can, and until they are there the page shows plain lines. A print plays them until all is dry. A wash
 that is older than the one below it, as a copy is, is laid when all is dry. The eraser and a window eraser take a wash whole.
 

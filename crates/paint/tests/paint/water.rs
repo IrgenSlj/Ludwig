@@ -126,6 +126,25 @@ fn rows_laid_one_after_the_other_dry_as_one_field() {
     }
 }
 
+/// Two paints that touch while both are wet bleed into each other: how much of the one there is falls slowly across the seam.
+#[test]
+fn wet_paints_that_touch_have_no_hard_seam() {
+    let mut water = Water::new(Grain::ROUGH);
+    lay(&mut water, 1, BLUE, (20.0, 20.0), (60.0, 20.0));
+    water.go(60);
+    lay(&mut water, 2, RED, (20.0, 38.0), (60.0, 38.0));
+    dry(&mut water);
+    // The share of the blue in all the paint of a line, by its red part: 0.89 in blue alone, 0.11 in red.
+    let share = |y: i32| {
+        let of =
+            |k| mean(&water, k, |x, at| (30.0..50.0).contains(&x) && (f64::from(y)..f64::from(y) + 1.0).contains(&at));
+        of(0) / (of(0) + of(2))
+    };
+    let between = (10..48).filter(|y| (0.2..0.8).contains(&share(*y))).count();
+    assert!((5..14).contains(&between), "the seam is {between} mm wide");
+    assert!(share(14) > 0.87 && share(44) < 0.13, "far from it each is itself: {} {}", share(14), share(44));
+}
+
 /// Deep water comes to rest: in a pool of several coats no cell differs much from those beside it.
 #[test]
 fn a_deep_pool_lies_still() {
@@ -174,5 +193,5 @@ fn played_in_slices_or_at_once_it_is_the_same_everywhere() {
     let whole = play(60);
     assert_eq!(play(1), whole);
     assert_eq!(play(12), whole);
-    assert_eq!(whole, 0xd17e_c60f_a288_849f, "{whole:#018x}");
+    assert_eq!(whole, 0x4f41_1062_428f_efeb, "{whole:#018x}");
 }
