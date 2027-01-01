@@ -134,7 +134,7 @@ pub enum Rows {
     Try { each: Vec<(String, Vec<Value>)>, edits: Vec<Edit>, proof: Option<Proof> },
     /// The two lists run apart, as they ran before and as they run now, `on` the drawing where they did, and are taken `over` alike. What
     /// came of both says what is to change in the project.
-    Again { called: String, on: SheetId, runs: [Vec<Value>; 2], over: Vec<Over>, settle: Settle },
+    Again { called: String, on: SheetId, runs: [Vec<Value>; 2], over: Vec<Over>, settle: Box<dyn Settle> },
 }
 
 /// What came of rows that ran apart.
@@ -146,8 +146,14 @@ pub struct Came {
     pub things: Vec<(Vec<usize>, String)>,
 }
 
-/// The edits for the project, and what there is to say of them.
-pub type Settle = Box<dyn FnOnce(&Book, [&Came; 2]) -> Result<(Vec<Edit>, Vec<String>), String>>;
+/// What is made of the two runs.
+pub trait Settle {
+    /// What takes both over in place of what did, where the project has what they made elsewhere: told by the first, as it ran before.
+    fn elsewhere(&mut self, book: &Book, was: &Came) -> Result<Option<Vec<Over>>, String>;
+
+    /// The edits for the project, and what there is to say of them.
+    fn edits(self: Box<Self>, book: &Book, both: [&Came; 2]) -> Result<(Vec<Edit>, Vec<String>), String>;
+}
 
 /// What rows were written from.
 pub struct Proof {

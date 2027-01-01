@@ -2,13 +2,14 @@
 //! of the project is held against the first ([`weigh`]). So nothing has to be written down of what a person changed.
 
 use super::weigh::Weighed;
-use super::{Changes, over};
+use super::{Changes, moved, over};
+use ludwig_book::Point2;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields};
 use ludwig_book::model::{Book, PartId, SheetId};
 use ludwig_book::used::{UseDef, UseId};
 use ludwig_sketchbook::tool::Cx;
-use ludwig_sketchbook::tool::catalogue::{Came, Rows};
+use ludwig_sketchbook::tool::catalogue::{Came, Over, Rows, Settle};
 
 /// `{"use": "a-12", "values": [{"name": "height", "to": 2800}], "take": ["a-14"]}`: the run is named by any thing that it made.
 pub(super) fn again(f: &Fields, cx: &Cx) -> Result<Rows, String> {
@@ -39,21 +40,29 @@ pub(super) fn again(f: &Fields, cx: &Cx) -> Result<Rows, String> {
         return Err(format!("the drawing that {called} was placed on is gone"));
     }
     let over = over(cx.book, def.base, &next)?;
-    let settle = Settle { id, used: next, called: called.clone(), take };
-    Ok(Rows::Again { called, on, runs, over, settle: Box::new(|book, [was, now]| settle.edits(book, was, now)) })
+    let settle = Box::new(Changed { id, used: next, base: def.base, called: called.clone(), take });
+    Ok(Rows::Again { called, on, runs, over, settle })
 }
 
-struct Settle {
+struct Changed {
     id: UseId,
     /// With its new values, and with what it made before.
     used: UseDef,
+    base: Point2,
     called: String,
     take: Vec<String>,
 }
 
-impl Settle {
-    fn edits(self, book: &Book, was: &Came, now: &Came) -> Result<(Vec<Edit>, Vec<String>), String> {
-        let Settle { id, mut used, called, take } = self;
+impl Settle for Changed {
+    fn elsewhere(&mut self, book: &Book, was: &Came) -> Result<Option<Vec<Over>>, String> {
+        let pairs = self.used.made.iter().zip(&was.things).map(|(mine, (_, was))| (&**mine, &**was));
+        let Some(there) = moved::moved(book, &was.book, &self.used, pairs) else { return Ok(None) };
+        self.used = there;
+        over(book, self.base, &self.used).map(Some)
+    }
+
+    fn edits(self: Box<Self>, book: &Book, [was, now]: [&Came; 2]) -> Result<(Vec<Edit>, Vec<String>), String> {
+        let Changed { id, mut used, called, take, .. } = *self;
         if was.things.len() != used.made.len() {
             return Err(format!("{called} no longer makes what it made then: place it anew"));
         }

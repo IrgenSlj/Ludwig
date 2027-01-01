@@ -242,15 +242,22 @@ impl Pad {
                 }
                 Ok(Ran { edits, notes, ..Ran::default() })
             }
-            Rows::Again { called, on, runs, over, settle } => {
+            Rows::Again { called, on, runs: [was, now], mut over, mut settle } => {
+                let (was, now) = (read(&was)?, read(&now)?);
                 let seen = self.standing_on();
-                self.stand_on(on, &seen);
-                let [was, now] = runs.map(|steps| {
-                    let steps = read(&steps)?;
-                    self.apart(|pad| pad.came(&steps, &over)).map_err(|e| of(&called, e))
-                });
-                self.stand_on(seen.sheet.clone(), &seen);
-                let (edits, notes) = settle(&self.book, [&was?, &now?]).map_err(PadError::Call)?;
+                let ran = |pad: &mut Self, steps: &[Step], over: &[Over]| {
+                    pad.stand_on(on.clone(), &seen);
+                    let came = pad.apart(|pad| pad.came(steps, over)).map_err(|e| of(&called, e));
+                    pad.stand_on(seen.sheet.clone(), &seen);
+                    came
+                };
+                let mut first = ran(self, &was, &over)?;
+                if let Some(there) = settle.elsewhere(&self.book, &first).map_err(PadError::Call)? {
+                    over = there;
+                    first = ran(self, &was, &over)?;
+                }
+                let second = ran(self, &now, &over)?;
+                let (edits, notes) = settle.edits(&self.book, [&first, &second]).map_err(PadError::Call)?;
                 Ok(Ran { deletes: self.takes_away(&edits), edits, notes, ..Ran::default() })
             }
         }

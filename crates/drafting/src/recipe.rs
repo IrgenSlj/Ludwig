@@ -3,6 +3,7 @@
 
 mod again;
 mod hand;
+mod moved;
 mod weigh;
 
 use crate::call::TURN;

@@ -15,26 +15,26 @@ fn bay(span: f64) -> Rig {
     r
 }
 
-fn made(r: &Rig) -> Vec<String> {
+pub fn made(r: &Rig) -> Vec<String> {
     r.pad.book().live_uses().next().unwrap().0.def.made.clone()
 }
 
 /// The ids of its solids of this name, in the order in which they came.
-fn called(r: &Rig, name: &str) -> Vec<String> {
+pub fn called(r: &Rig, name: &str) -> Vec<String> {
     let book = r.pad.book();
     let of = |id: &String| book.parts.iter().any(|p| p.meta.id == *id && !p.meta.deleted && p.def.name == name);
     made(r).into_iter().filter(of).collect()
 }
 
 /// The call that gives the run with this thing in it other values, and the notes it is proposed with.
-fn change(r: &mut Rig, of: &str, more: &str) -> Result<Vec<String>, String> {
+pub fn change(r: &mut Rig, of: &str, more: &str) -> Result<Vec<String>, String> {
     let call = format!(r#"{{"id":"recipe","args":{{"use":"{of}",{more}}}}}"#);
     propose(r, &call)?;
     let notes = r.pad.proposal().unwrap().notes.clone();
     send(r, &call).map(|()| notes)
 }
 
-const WIDER: &str = r#""values":[{"name":"span","to":5000}]"#;
+pub const WIDER: &str = r#""values":[{"name":"span","to":5000}]"#;
 
 #[test]
 fn a_changed_value_gives_what_a_run_at_it_gives_and_every_thing_keeps_its_id() {
