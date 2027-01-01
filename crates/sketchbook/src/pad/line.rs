@@ -53,6 +53,18 @@ impl FromJson for LineKept {
     }
 }
 
+/// What a typed word came to: taken, with what it did, or refused, with why. Either may say nothing.
+pub(super) type Told = Result<String, String>;
+
+/// Whether a typed word was taken. One that was not stops those that follow it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Word {
+    Taken,
+    Refused,
+    /// It means nothing here.
+    Unknown,
+}
+
 /// One line of it: what was typed, or the answer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Spoken {
@@ -204,12 +216,23 @@ impl Line {
     }
 
     /// What was typed, and what it is answered with where there is something to say.
-    fn answer(&mut self, text: &str, answer: String) {
-        for (typed, text) in [(true, text), (false, &answer)] {
-            if !text.is_empty() {
-                self.say(typed, text);
-            }
+    fn answer(&mut self, text: &str, told: Told) -> Word {
+        if !text.is_empty() {
+            self.say(true, text);
         }
+        self.told(told)
+    }
+
+    /// The answer alone.
+    fn told(&mut self, told: Told) -> Word {
+        let (word, said) = match told {
+            Ok(said) => (Word::Taken, said),
+            Err(why) => (Word::Refused, why),
+        };
+        if !said.is_empty() {
+            self.say(false, said);
+        }
+        word
     }
 }
 
@@ -456,34 +479,44 @@ impl Pad {
     }
 
     /// Enter in the line, or the space bar: runs what was typed. What is pasted with spaces in it is typed one word after the
-    /// other, up to one that is not understood, which stays with all that follow it.
+    /// other, up to one that is refused or not understood, which stays with all that follow it: what follows would be done
+    /// without it, somewhere else than was meant.
     pub(super) fn typed(&mut self, text: &str) -> Result<(), PadError> {
         self.changed.chrome = true;
         self.line.typing.clear();
         self.line.wrong.clear();
         let mut rest = text.trim();
         let whole = rest;
-        while self.several(rest) || !self.understood(rest)? {
+        loop {
+            let word = if self.several(rest) { Word::Unknown } else { self.understood(rest)? };
+            if word != Word::Unknown {
+                // One word alone that is refused has its answer, and the line is free for another.
+                if word == Word::Refused && rest != whole {
+                    rest.clone_into(&mut self.line.wrong);
+                }
+                return Ok(());
+            }
             let Some((word, after)) = self.first_of(rest).filter(|_| whole.contains(|c: char| c.is_ascii_digit()))
             else {
                 let said = if rest == whole { rest } else { rest.split_whitespace().next().unwrap_or_default() };
                 let answer = self.unknown(said, &plain(said));
                 self.line.asks = None;
-                self.line.answer(said, answer);
+                self.line.answer(said, Err(answer));
                 rest.clone_into(&mut self.line.wrong);
                 return Ok(());
             };
-            if !self.understood(word)? {
-                // What follows would be done without it, somewhere else than was meant.
+            let came = self.understood(word)?;
+            if came == Word::Unknown {
                 let answer = self.unknown(word, &plain(word));
                 self.line.asks = None;
-                self.line.answer(word, answer);
+                self.line.answer(word, Err(answer));
+            }
+            if came != Word::Taken {
                 rest.clone_into(&mut self.line.wrong);
                 return Ok(());
             }
             rest = after;
         }
-        Ok(())
     }
 
     /// Whether these are numbers one after the other, though they would read as a sum: in `400 -200` the sign belongs to the second.
@@ -505,25 +538,25 @@ impl Pad {
     }
 
     /// `h3000` and `v2700`: the next place is that far along the line, whatever it was held to before (V398).
-    fn held_typed(&mut self, text: &str) -> Option<String> {
+    fn held_typed(&mut self, text: &str) -> Option<Told> {
         let (word, far) = text.split_at_checked(1).filter(|(_, far)| Self::is_place(far) && !far.starts_with('@'))?;
         let axis = Self::holds(self.own_word(word)?)?;
         let before = self.places.axis.replace(axis);
         let answer = self.answered(far).or_else(|| self.placed(far));
-        if answer.is_none() {
+        if !matches!(answer, Some(Ok(_))) {
             self.places.axis = before;
         }
         answer
     }
 
-    /// The first of several words, and the rest: as many as are a command's name together, else one that is understood alone.
+    /// The first of several words, and the rest: as many as are a command's name together, or a setting's with what it becomes, else one that is understood alone.
     fn first_of<'a>(&self, text: &'a str) -> Option<(&'a str, &'a str)> {
         let ends = text.char_indices().filter(|(_, c)| c.is_whitespace()).take(LONGEST);
         let cuts: Vec<_> = ends.filter_map(|(i, _)| text.split_at_checked(i)).collect();
         let here = self.typeable(self.mode);
         let means = |word: &str| {
             let there = |(mode, _)| whole(&plain(word), &self.typeable(mode)).is_some();
-            whole(&plain(word), &here).is_some() || self.elsewhere(word).is_some_and(there)
+            whole(&plain(word), &here).is_some() || self.elsewhere(word).is_some_and(there) || Self::is_assist(word)
         };
         let named = cuts.iter().rev().find(|(word, _)| means(word));
         let alone = || {
@@ -540,73 +573,69 @@ impl Pad {
 
     /// Enter on an empty line does as a right click: it finishes the command and leaves it, and at rest it does the last one again,
     /// one done at once too.
-    fn nothing_typed(&mut self) -> Result<bool, PadError> {
+    fn nothing_typed(&mut self) -> Result<Word, PadError> {
         // Asked for a number, it keeps the one there is.
         if let Some(name) = self.line.asks.take() {
             let kept = self.talk().settings.iter().position(|s| s.name == name);
             let kept = kept.map_or(String::new(), |i| self.set_to(i));
             self.line.say(false, kept);
-            return Ok(true);
+            return Ok(Word::Taken);
         }
         if self.moves_lines() {
             self.line.say(false, self.current().name);
-            return Ok(true);
+            return Ok(Word::Taken);
         }
         let rested = self.life.current() == REST;
         let (name, before) = (self.current().name, self.last_notice());
         if rested && let Some(last) = self.line.at_once {
-            return self.run_named(last).map(|()| true);
+            return self.run_named(last);
         }
         self.aside();
         if rested && self.life.current() != REST {
             self.line.say(false, self.current().name);
         } else if self.last_notice() != before {
             let done = self.done(name, before);
-            self.line.say(false, done);
+            return Ok(self.line.told(done));
         }
-        Ok(true)
+        Ok(Word::Taken)
     }
 
-    /// Runs what was typed, where it is one thing that is understood: whether it was.
-    fn understood(&mut self, text: &str) -> Result<bool, PadError> {
-        if self.turned(text) || self.words_typed(text) {
-            return Ok(true);
+    /// Runs what was typed, where it is one thing that is understood, and says what it came to.
+    fn understood(&mut self, text: &str) -> Result<Word, PadError> {
+        if let Some(word) = self.turned(text) {
+            return Ok(word);
+        }
+        if self.words_typed(text) {
+            return Ok(Word::Taken);
         }
         if let Some(answer) = self.zoom_typed(text) {
-            self.line.answer(text, answer);
-            return Ok(true);
+            return Ok(self.line.answer(text, answer));
         }
         self.zoom_ends();
         if let Some(answer) = self.layer_typed(text) {
-            self.line.answer(text, answer);
-            return Ok(true);
+            return Ok(self.line.answer(text, answer));
         }
         if let Some(answer) = self.held_typed(text) {
-            self.line.answer(text, answer);
-            return Ok(true);
+            return Ok(self.line.answer(text, answer));
         }
         if let Some(row) = self.own_word(text) {
             let before = self.last_notice();
             self.run_id(row.id, "")?;
             let done = self.done(row.name, before);
-            self.line.answer(text, done);
-            return Ok(true);
+            return Ok(self.line.answer(text, done));
         }
         if let Some(answer) = self.rest_of_place(text) {
-            self.line.answer(text, answer);
-            return Ok(true);
+            return Ok(self.line.answer(text, answer));
         }
         if text.is_empty() {
             return self.nothing_typed();
         }
         // What the tool in hand knows comes before a command of the same name.
         if let Some(answer) = self.answered(text).or_else(|| self.placed(text)) {
-            self.line.answer(text, answer);
-            return Ok(true);
+            return Ok(self.line.answer(text, answer));
         }
         if let Some(answer) = self.setting_typed(text).or_else(|| self.assist_typed(text)) {
-            self.line.answer(text, answer);
-            return Ok(true);
+            return Ok(self.line.answer(text, answer));
         }
         let word = plain(text);
         if let Some((mode, there)) = self.elsewhere(text) {
@@ -617,7 +646,7 @@ impl Pad {
             if there.id != l::ORBIT.id || self.in_space {
                 self.set_mode(mode.id())?;
             }
-            self.run_named(there)?;
+            let came = self.run_named(there)?;
             if let Seen::Flat(why) = there.row.needs.seen
                 && solids
                 && !self.in_space
@@ -632,20 +661,19 @@ impl Pad {
             {
                 last.text = format!("In {} now: {}", self.program.word(mode), last.text);
             }
-            return Ok(true);
+            return Ok(came);
         }
         let here = self.typeable(self.mode);
         if let Some(found) = self.named_on(&word, &here).or_else(|| self.taken(text, &here)) {
             self.line.asks = None;
             self.line.say(true, text);
+            let came = self.run_named(found)?;
             if !found.is(&word) {
-                self.run_named(found)?;
                 self.line.teach(&found);
-                return Ok(true);
             }
-            return self.run_named(found).map(|()| true);
+            return Ok(came);
         }
-        Ok(false)
+        Ok(Word::Unknown)
     }
 
     /// The command of another mode that a word means, and that mode: a mode is only its keys (V411). One of that name comes before
@@ -699,16 +727,14 @@ impl Pad {
     }
 
     /// Runs a command by its name, and says what it did.
-    fn run_named(&mut self, named: Named) -> Result<(), PadError> {
+    fn run_named(&mut self, named: Named) -> Result<Word, PadError> {
         let Named { id, name, row } = named;
         if id == l::ORBIT.id && !self.in_space {
-            self.line.say(false, format!("{name} goes round the solids: open a 3D view for it."));
-            return Ok(());
+            return Ok(self.line.told(Err(format!("{name} goes round the solids: open a 3D view for it."))));
         }
         if super::life::is_called(&self.catalogue, row) {
             let ways = self.by_hand(named);
-            self.line.say(false, ways);
-            return Ok(());
+            return Ok(self.line.told(Err(ways)));
         }
         self.line.learn(id);
         let at_once = super::life::is_clients(row) || super::life::is_instant(row);
@@ -725,32 +751,32 @@ impl Pad {
                 self.line.ask_page(id, Vec::new());
                 self.line.say(false, name);
             }
-            return Ok(());
+            return Ok(Word::Taken);
         }
         let before = self.last_notice();
         self.run_id(id, "")?;
-        let done = self.assist_said(row).unwrap_or_else(|| self.done(name, before));
-        self.line.say(false, done);
-        Ok(())
+        let done = self.assist_said(row).map_or_else(|| self.done(name, before), Ok);
+        Ok(self.line.told(done))
     }
 
-    /// Whether what was typed says how far to turn the solids: after Orbit, or pasted with its name.
-    fn turned(&mut self, text: &str) -> bool {
+    /// What was typed says how far to turn the solids, after Orbit or pasted with its name: what that came to.
+    fn turned(&mut self, text: &str) -> Option<Word> {
         let asked = std::mem::take(&mut self.line.turning) && self.in_space;
         let named = |(name, _): &(&str, &str)| [l::ORBIT.id, l::ORBIT.alias].map(plain).contains(&plain(name));
         let degrees = match text.split_once(' ').filter(named) {
             Some((_, rest)) if self.in_space => rest,
             _ if asked && (text.is_empty() || Self::is_place(text)) => text,
-            _ => return false,
+            _ => return None,
         };
         let read = || degrees.split(',').map(|n| number(n.trim())).collect::<Option<Vec<f64>>>();
         let with = if degrees.is_empty() { Some(Vec::new()) } else { read().filter(|w| w.len() <= 2) };
         self.line.turning = with.is_none();
-        self.line.answer(text, if with.is_some() { String::new() } else { format!("Degrees are typed {DEGREES}.") });
+        let told = if with.is_some() { Ok(String::new()) } else { Err(format!("Degrees are typed {DEGREES}.")) };
+        let word = self.line.answer(text, told);
         if let Some(with) = with {
             self.line.ask_page(l::ORBIT.id, with);
         }
-        true
+        Some(word)
     }
 
     /// The number of the last notice.
@@ -759,10 +785,11 @@ impl Pad {
     }
 
     /// What was done, by its name, with why it was not where a notice has said so since.
-    pub(super) fn done(&self, name: &str, before: Option<u32>) -> String {
+    pub(super) fn done(&self, name: &str, before: Option<u32>) -> Told {
         match self.notice.as_ref().filter(|n| Some(n.seq) != before) {
-            Some(n) => format!("{name}: {}", n.text),
-            None => name.to_owned(),
+            Some(n) if n.refused => Err(format!("{name}: {}", n.text)),
+            Some(n) => Ok(format!("{name}: {}", n.text)),
+            None => Ok(name.to_owned()),
         }
     }
 

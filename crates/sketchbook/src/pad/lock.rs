@@ -5,6 +5,7 @@
 
 use super::Pad;
 use super::life::Instant;
+use super::line::Told;
 use crate::tool::Act;
 use crate::tool::talk::{Talk, plain};
 use crate::{Point2, Vec2};
@@ -161,8 +162,8 @@ impl Pad {
     }
 
     /// What is in hand goes `n` along the lock.
-    pub(super) fn lift(&mut self, n: f64) -> String {
-        let Some(axis) = self.places.along() else { return String::new() };
+    pub(super) fn lift(&mut self, n: f64) -> Told {
+        let Some(axis) = self.places.along() else { return Ok(String::new()) };
         let up = axis == Axis::Up && self.in_space;
         let (base, level, down) = match self.base() {
             Some(base) => {
@@ -171,7 +172,7 @@ impl Pad {
             }
             None => {
                 let zero = Point2::new(0.0, 0.0);
-                self.tap_at(zero, up.then_some(0.0));
+                self.tap_at(zero, up.then_some(0.0))?;
                 (zero, 0.0, false)
             }
         };

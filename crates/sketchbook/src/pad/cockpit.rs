@@ -1,6 +1,7 @@
 //! The settings by the rows of the one table (`ludwig_ops::settings`, V259): how each stands, what it becomes, and as it was at
 //! first. A row says where its value stands in the record of what is kept, so no setting has code of its own here.
 
+use super::line::Told;
 use super::prefs::{Prefs, Whole};
 use super::summary::number;
 use super::{Pad, PadError};
@@ -150,7 +151,7 @@ impl Pad {
     }
 
     /// `set double tap 500`, `set steady strokes` for how it stands, `set ortho reset`, and `set` alone for all that was changed.
-    pub(super) fn setting_typed(&mut self, text: &str) -> Option<String> {
+    pub(super) fn setting_typed(&mut self, text: &str) -> Option<Told> {
         let words: Vec<&str> = text.split_whitespace().collect();
         let (first, words) = words.split_first()?;
         if plain(first) != "set" {
@@ -158,7 +159,7 @@ impl Pad {
         }
         if words.is_empty() {
             let all: Vec<_> = self.settings_changed().into_iter().map(|s| self.setting_said(s)).collect();
-            return Some(if all.is_empty() { "Every setting is as at first.".into() } else { all.join(", ") });
+            return Some(Ok(if all.is_empty() { "Every setting is as at first.".into() } else { all.join(", ") }));
         }
         // The longest name that the words begin with, for some begin alike.
         let (row, to) = (1..=words.len()).rev().find_map(|n| {
@@ -167,9 +168,9 @@ impl Pad {
             Some((SETTINGS.iter().find(|s| [s.id, s.name].map(plain).contains(&name))?, to.join(" ")))
         })?;
         Some(match to.as_str() {
-            "" => format!("{}. {}: {}.", self.setting_said(row), row.about, takes(row.kind)),
-            "reset" => self.set_setting(row, None).unwrap_or_else(|why| why),
-            to => self.set_setting(row, Some(to)).unwrap_or_else(|why| why),
+            "" => Ok(format!("{}. {}: {}.", self.setting_said(row), row.about, takes(row.kind))),
+            "reset" => self.set_setting(row, None),
+            to => self.set_setting(row, Some(to)),
         })
     }
 }

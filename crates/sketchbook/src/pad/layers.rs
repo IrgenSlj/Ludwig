@@ -370,7 +370,7 @@ impl Pad {
         if !edits.is_empty() {
             self.commit_or_refuse(edits)?;
             if let Some(said) = said {
-                self.refuse(said);
+                self.report(said);
             }
         }
         self.layer = layer;

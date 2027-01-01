@@ -59,7 +59,7 @@ parts or Split. A name goes before another command's other name, and so does a n
   finds nothing at a typed place says that; `typed_sizes.rs` types into every command to hold it.
   A command that asks what it works on takes what a typed place is on, else the innermost closed path round it; in 3D the solid that
   stands there, and with a height the one that reaches it, so `0,2000,1000` is the wall and not the slab under it. `all` gives it everything.
-  Of several words the first that is not understood stops the rest: nothing is made without it. `pad-check/typed.mjs` builds a pavilion this way.
+  Of several words the first that is not understood, or is refused, stops the rest: nothing is made without it. `pad-check/typed.mjs` builds a pavilion this way.
   A count typed
   after a count is the next one: the columns of an array, then its rows (V385).
 - **Zoom** (V423): `z`, then `a` all, `e` extents, `s` selection, `w` window, `h` home, `p` the view before, or as one word, `ze`; Enter alone is
@@ -68,7 +68,8 @@ parts or Split. A name goes before another command's other name, and so does a n
 - **More that takes a place or words** (V385): Zoom its two corners, Delete what stands there, Text its words once it was placed. Enter says
   why nothing was done.
 - **Several at once** (V322): `line 0,0 3000,0 3m,2m`, pasted or brought back, is typed one word after the other, up to the first that is not
-  understood, which stays in the line with those after it. Of several lines pasted an empty one is Enter alone, and two columns of a table are
+  understood or is refused, such as a place too far off or a count of 3000. It stays in the line with those after it, to be mended, and what was done
+  before it stands. What is only said, such as `ortho on`, stops nothing. Of several lines pasted an empty one is Enter alone, and two columns of a table are
   places. Words without any number are one name, never several commands.
 - **A tool starts as it was last set** (owner), but for what belongs to one drawing: the figure or block to place, the line in progress, and
   a number that the pointer gives while nothing is typed.

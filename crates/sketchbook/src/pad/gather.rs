@@ -4,6 +4,7 @@
 
 use super::Pad;
 use super::life::Instant;
+use super::line::Told;
 use crate::instrument::On;
 use crate::taps::Pointer;
 pub(super) use crate::tool::Things;
@@ -122,16 +123,16 @@ impl Pad {
             things.add(Things { items: outlines, ..Things::default() });
             if left > 0 {
                 let what = if left == 1 { "One solid is".to_owned() } else { format!("{left} solids are") };
-                self.refuse(format!("{what} left out: this works on lines of the drawing in hand"));
+                self.report(format!("{what} left out: this works on lines of the drawing in hand"));
             }
         }
         if op.away().is_none() && !things.away.is_empty() {
             let left = std::mem::take(&mut things.away).len();
             let what = if left == 1 { "One line is".to_owned() } else { format!("{left} lines are") };
-            self.refuse(format!("{what} left out: this works on lines of the drawing in hand"));
+            self.report(format!("{what} left out: this works on lines of the drawing in hand"));
         }
         if let Some(said) = things.free(&self.book, &self.sheet) {
-            self.refuse(said);
+            self.notes(said, things.is_empty());
         }
         things
     }
@@ -379,7 +380,7 @@ impl Pad {
 
     /// A place typed in 3D, or with its height, for the command that asks for solids: it takes the one that stands there, as a
     /// click on it does. What that says, where there is one.
-    pub(super) fn takes_standing(&mut self, at: Point2, high: Option<f64>) -> Option<String> {
+    pub(super) fn takes_standing(&mut self, at: Point2, high: Option<f64>) -> Option<Told> {
         let flat = !self.in_space;
         let picks = self.tool.picks_solids();
         if !(self.gathering && !flat || picks && (!flat || high.is_some())) {
@@ -396,7 +397,7 @@ impl Pad {
         let new = !self.held_things().has(&one);
         self.adds_things(Things { solids: vec![one], ..Things::default() }, true);
         self.changed.chrome = true;
-        new.then(String::new)
+        new.then(|| Ok(String::new()))
     }
 
     /// A place typed where no line is, for the command that asks for its things: it takes the innermost closed path round it,

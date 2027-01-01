@@ -3,6 +3,7 @@
 //! back what it changed, but for what was changed since, and that is kept for the session, not in the file.
 
 use super::life::Instant;
+use super::line::Told;
 use super::{Pad, PadError};
 use crate::tool::{Act, Outcome, Select, Things, and};
 use ludwig_book::edit::Edit;
@@ -247,7 +248,7 @@ impl Pad {
     }
 
     /// A layer typed by its name while it waits: what was done, or `None` where that is no layer.
-    pub(super) fn layer_typed(&mut self, text: &str) -> Option<String> {
+    pub(super) fn layer_typed(&mut self, text: &str) -> Option<Told> {
         let asking = self.asking.clone()?;
         let before = self.last_notice();
         if text.is_empty() {
@@ -362,7 +363,7 @@ impl Pad {
             n => format!("{} alone: {n} more are {how}", names(&kept)),
         };
         self.alone = (!set.is_empty()).then_some(Alone { way, set });
-        self.refuse(said);
+        self.report(said);
         true
     }
 
@@ -385,7 +386,7 @@ impl Pad {
         }
         self.layer_ends();
         if self.set_states(&to) {
-            self.refuse("The layers are as they were".into());
+            self.report("The layers are as they were".into());
         }
         true
     }
@@ -422,7 +423,7 @@ impl Pad {
             self.lit.clear();
             self.hold(Things::default());
         }
-        self.refuse(said);
+        self.report(said);
         true
     }
 
@@ -433,7 +434,7 @@ impl Pad {
         let to: Vec<_> =
             self.book.live_layers().map(|l| (l.id(), State { hidden: false, faded: false, locked: false })).collect();
         if self.set_states(&to) {
-            self.refuse("All layers are shown and free".into());
+            self.report("All layers are shown and free".into());
         }
     }
 
@@ -450,7 +451,7 @@ impl Pad {
         }
         self.layer = layer;
         self.own = Default::default();
-        self.refuse(said);
+        self.report(said);
         true
     }
 
@@ -467,7 +468,7 @@ impl Pad {
         let name = layer.and_then(|id| Some(self.book.layer(&id)?.def.name.clone()));
         let on = name.unwrap_or_else(|| "no layer".into());
         let said = format!("{count} {} on {on} now", if count == 1 { "is" } else { "are" });
-        self.refuse(left.map_or_else(|| said.clone(), |left| format!("{said}, {left}")));
+        self.report(left.map_or_else(|| said.clone(), |left| format!("{said}, {left}")));
         true
     }
 

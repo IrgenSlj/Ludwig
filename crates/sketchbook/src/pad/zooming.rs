@@ -5,6 +5,7 @@
 //! be home (V238): a window, all, what is selected, a share of all, a sheet's size, or the view as it stands.
 
 use super::life::Instant;
+use super::line::Told;
 use super::places;
 use super::zoom::extent;
 use super::{Pad, PadError};
@@ -96,25 +97,25 @@ impl Pad {
     }
 
     /// What was typed for home and is no letter: a share of all, or a sheet, at the finest standard scale all fits it at.
-    fn home_typed(&mut self, word: &str) -> Option<String> {
+    fn home_typed(&mut self, word: &str) -> Option<Told> {
         let all = self.all()?;
         let share = word.strip_suffix('%').unwrap_or(word).trim_end();
         if let Some(n) = number(share) {
             if !(1.0..=1000.0).contains(&n) {
-                return Some("A share of all is from 1 to 1000 %".into());
+                return Some(Err("A share of all is from 1 to 1000 %".into()));
             }
             self.zoom_ends();
             self.fit(all);
             self.move_view(ViewMove::Zoom { about: self.view.at, k: n / 100.0 });
             self.keep_home();
-            return Some(format!("Home is {share} % of all"));
+            return Some(Ok(format!("Home is {share} % of all")));
         }
         let paper = match word.split_once('x') {
             Some((w, h)) => Vec2::new(number(w)?, number(h)?),
             None => Format::find(&word.to_ascii_uppercase())?.size((all.max - all.min).x >= (all.max - all.min).y),
         };
         if !(paper.x >= 10.0 && paper.y >= 10.0) {
-            return Some("A sheet is at least 10 mm wide and high".into());
+            return Some(Err("A sheet is at least 10 mm wide and high".into()));
         }
         let per_mm = 1.0 / self.anchor().paper_per_unit().unwrap_or(1.0);
         let size = all.max - all.min;
@@ -125,7 +126,7 @@ impl Pad {
         self.zoom_ends();
         self.fit(Bounds { min: middle - half, max: middle + half });
         self.keep_home();
-        Some(format!("Home is {word} at {}", ratio(scale)))
+        Some(Ok(format!("Home is {word} at {}", ratio(scale))))
     }
 
     /// What it says while it waits.
@@ -157,7 +158,7 @@ impl Pad {
     }
 
     /// Runs what was typed after it, and says it by name; `None` where that is no way of its own.
-    pub(super) fn zoom_typed(&mut self, text: &str) -> Option<String> {
+    pub(super) fn zoom_typed(&mut self, text: &str) -> Option<Told> {
         if !self.zoom_waiting() {
             return None;
         }
@@ -166,13 +167,13 @@ impl Pad {
                 None => self.zooming = Some(Zooming { from: Some(at), home: self.home_waits() }),
                 Some(from) => self.zoom_to(from, at),
             }
-            return Some(String::new());
+            return Some(Ok(String::new()));
         }
         let word = plain(text);
         if self.home_waits() {
             if word.is_empty() {
                 self.home_here();
-                return Some("Home is the view as it stands".into());
+                return Some(Ok("Home is the view as it stands".into()));
             }
             if let Some(said) = self.home_typed(&text.trim().to_ascii_lowercase()) {
                 return Some(said);
@@ -185,7 +186,7 @@ impl Pad {
             _ => *WAYS.iter().find(|(n, _)| n.starts_with(&word))?.1.0,
         };
         self.zoom_by(row.id).ok()?;
-        Some(row.name.into())
+        Some(Ok(row.name.into()))
     }
 
     /// Goes one of its ways, in the view in hand: a view of 3D is the page's to move.

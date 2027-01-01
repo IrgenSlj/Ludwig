@@ -2,6 +2,7 @@
 //! takes all three the same way ([`Act`]); what it says of itself ([`Talk`]) names what can be set. A setting is kept
 //! as last chosen, for the next time the command starts and from one visit to the next.
 
+use super::line::Told;
 use super::{Cx, Pad};
 use crate::taps::Pointer;
 use crate::tool::talk::{Number, Setting, Talk, UNSHIFT, Unit, Val, Where};
@@ -168,7 +169,7 @@ impl Pad {
 
     /// Takes a word or a number typed for the tool in hand and says what it is set to now; `None` where it means
     /// nothing to the tool. A number's name alone asks for the number, and says nothing yet.
-    pub(super) fn answered(&mut self, text: &str) -> Option<String> {
+    pub(super) fn answered(&mut self, text: &str) -> Option<Told> {
         let talk = self.talk();
         // A scale is typed as it is written, 1:50, or by its number alone.
         let scale = text.strip_prefix("1:");
@@ -179,7 +180,11 @@ impl Pad {
             }
             let fits = |v: &Val| matches!(v, Val::Number(n) if scale.is_none() || n.unit == Unit::Scale);
             let i = talk.settings.iter().position(|s| asked.is_none_or(|name| s.name == name) && fits(&s.value))?;
-            return Some(self.numbered(&talk, i, n));
+            let told = self.set_number(&talk, i, n);
+            if told.is_err() {
+                self.line.asks = asked; // it is asked for still
+            }
+            return Some(told);
         }
         // A name and its number at once: r20, radius=20.
         let word: String = text.chars().take_while(|c| !matches!(c, '0'..='9' | '.' | '-' | '+' | '=' | ':')).collect();
@@ -191,9 +196,9 @@ impl Pad {
         match (value, way) {
             (Val::Number(_), _) if rest.is_empty() => {
                 self.line.asks = Some(name);
-                return Some(String::new());
+                return Some(Ok(String::new()));
             }
-            (Val::Number(_), _) => return worked_out(&rest).map(|n| self.numbered(&talk, i, n)),
+            (Val::Number(_), _) => return worked_out(&rest).map(|n| self.set_number(&talk, i, n)),
             (Val::Does, _) => {
                 let before = self.last_notice();
                 self.act(&Act::Close);
@@ -206,16 +211,11 @@ impl Pad {
         self.keep_settings();
         // Another way of working has settings of its own, so it may stand elsewhere among them.
         let now = self.talk().settings.iter().position(|s| s.name == *name);
-        Some(self.set_to(now.unwrap_or(i)))
+        Some(Ok(self.set_to(now.unwrap_or(i))))
     }
 
     /// Sets a number and says what it is now, or why it cannot be that.
-    pub(super) fn numbered(&mut self, talk: &Talk, i: usize, typed: Worked) -> String {
-        self.set_number(talk, i, typed).unwrap_or_else(|why| why)
-    }
-
-    /// The same, and whether it was set.
-    pub(super) fn set_number(&mut self, talk: &Talk, i: usize, Worked { n, length }: Worked) -> Result<String, String> {
+    pub(super) fn set_number(&mut self, talk: &Talk, i: usize, Worked { n, length }: Worked) -> Told {
         let Setting { name, value: Val::Number(number), .. } = &talk.settings[i] else { return Ok(String::new()) };
         if number.takes(n) && (!length || number.unit == Unit::Length) {
             self.type_number(i, n);

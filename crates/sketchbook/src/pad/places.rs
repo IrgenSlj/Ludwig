@@ -3,6 +3,7 @@
 //! drawn aside by nothing, so the same drawing by hand, by line and by call is the same to the bit.
 
 use super::Pad;
+use super::line::Told;
 use super::lock::Axis;
 use super::sight::Deep;
 use crate::gesture::{Gesture, Mods, Point, PointerInput};
@@ -287,10 +288,10 @@ impl Places {
 impl Pad {
     /// Takes a place or a length typed for the tool in hand and says why, where it is not taken. `None` where the text is
     /// neither.
-    pub(super) fn placed(&mut self, text: &str) -> Option<String> {
+    pub(super) fn placed(&mut self, text: &str) -> Option<Told> {
         if matches!(self.talk().step, Step::Each(_)) && text.contains([',', 'x']) && !text.starts_with('@') {
             return Some(match self.no_place() {
-                Some(why) => why,
+                Some(why) => Err(why),
                 None => {
                     self.look();
                     self.heard(|pad| pad.act(&Act::Steps(text.into())))
@@ -306,7 +307,7 @@ impl Pad {
 
     /// The second number of a place, or why it is none; `None` where no place was begun. One that several words begin with is
     /// not said yet: the place waits.
-    pub(super) fn rest_of_place(&mut self, text: &str) -> Option<String> {
+    pub(super) fn rest_of_place(&mut self, text: &str) -> Option<Told> {
         let y = length(text);
         if y.is_none() && text.contains(char::is_whitespace) {
             return None;
@@ -314,28 +315,28 @@ impl Pad {
         let (half, _) = self.places.half.take()?;
         match y {
             Some(y) => Some(self.place(half.and(y), None)),
-            None => text.is_empty().then(|| HALF.into()),
+            None => text.is_empty().then(|| Err(HALF.into())),
         }
     }
 
     /// The tool takes a place of the model: the one that lies there on the drawing in hand, or so `high` over it.
-    fn place_in_model(&mut self, at: Point2, high: Option<f64>) -> String {
+    fn place_in_model(&mut self, at: Point2, high: Option<f64>) -> Told {
         let frame = self.figure().unwrap_or(Frame::plan(Point3::ORIGIN));
-        let (Some(foot), Frame::Plane { u, v, .. }) = (frame.to_world(at), frame) else { return TOO_FAR.into() };
+        let (Some(foot), Frame::Plane { u, v, .. }) = (frame.to_world(at), frame) else { return Err(TOO_FAR.into()) };
         let place = foot + u.cross(v) * high.unwrap_or(0.0);
         self.places.last = Some(at);
         self.heard(|pad| pad.refers_to(&Act::Position(place), None))
     }
 
     /// Taps there, `high` over the figure where that was typed too: over the last place, for one that is said from it.
-    fn place(&mut self, form: Form, high: Option<f64>) -> String {
+    fn place(&mut self, form: Form, high: Option<f64>) -> Told {
         self.line.asks = None;
         if let Some(why) = self.no_place() {
-            return why;
+            return Err(why);
         }
         let flat = self.flat();
         if high.is_some() && flat && !self.draws() {
-            return format!("{} works flat on the drawing: type two numbers, such as 0,0.", self.current().name);
+            return Err(format!("{} works flat on the drawing: type two numbers, such as 0,0.", self.current().name));
         }
         let high = match form {
             // Without a height it lies on the figure, also after a place that was over it; on a flat view, on what is there.
@@ -347,13 +348,13 @@ impl Pad {
         };
         if flat && self.tool.busy() && high.is_some_and(|high| high != self.places.level) {
             let lies = scale::read(self.places.level);
-            return format!("{} is level: it lies at {lies}. Type two numbers, such as 0,0.", self.current().name);
+            return Err(format!("{} is level: it lies at {lies}. Type two numbers, such as 0,0.", self.current().name));
         }
         if let Form::Half(half) = form {
             let from = if half.from_last { self.base().or(self.places.last).map_or(0.0, |from| from.x) } else { 0.0 };
             self.places.half = Some((half, from + half.x));
             self.see_again();
-            return String::new();
+            return Ok(String::new());
         }
         self.look();
         if let Form::Turn(degrees) = form {
@@ -366,9 +367,9 @@ impl Pad {
             Form::By(by) => Some(from + by),
             Form::Along(n, degrees) => along(from, n, degrees),
             Form::Length(n) => self.towards(from, n),
-            Form::Half(_) | Form::Turn(_) => return HALF.into(),
+            Form::Half(_) | Form::Turn(_) => return Err(HALF.into()),
         };
-        let Some(at) = at else { return TOO_FAR.into() };
+        let Some(at) = at else { return Err(TOO_FAR.into()) };
         if self.in_space && self.tool.plane_pick() == Some(PlanePick::Point) {
             return self.place_in_model(at, high);
         }
@@ -377,27 +378,27 @@ impl Pad {
         }
         let stands = |pad: &Self| (pad.talk().wants, pad.revision, pad.life.current());
         let before = stands(self);
-        let said = self.tap_at(at, high);
+        let said = self.tap_at(at, high)?;
         // A command that is in the middle of something may go on in the same words; else the place did nothing.
         if !said.is_empty() || self.tool.busy() || stands(self) != before || self.takes_round(at) {
-            return said;
+            return Ok(said);
         }
-        format!("{}: there is nothing to pick at that place.", self.current().name)
+        Err(format!("{}: there is nothing to pick at that place.", self.current().name))
     }
 
     /// Holds the next place to an angle from the last one, until it is taken.
-    fn turns(&mut self, degrees: f64) -> String {
+    fn turns(&mut self, degrees: f64) -> Told {
         if !matches!(self.means(&self.talk()), Means::Length(..)) {
-            return ANGLE.into();
+            return Err(ANGLE.into());
         }
         self.places.turned = Some(degrees);
         self.changed.chrome = true;
         self.see_again();
-        String::new()
+        Ok(String::new())
     }
 
     /// Takes a number typed alone, for what it is to the tool in hand now.
-    pub(super) fn lone(&mut self, typed: Worked) -> String {
+    pub(super) fn lone(&mut self, typed: Worked) -> Told {
         let n = typed.n;
         let no_place = self.no_place();
         // A line of the grid that a drag holds is where it was seen last, and the number is how far that goes.
@@ -411,7 +412,7 @@ impl Pad {
             let nought = match means {
                 Means::First(_) | Means::Nothing => true,
                 Means::Set(i) => match self.set_number(&talk, self.after(&talk, i), typed) {
-                    Ok(said) => return said,
+                    Ok(said) => return Ok(said),
                     Err(_) => true,
                 },
                 _ => false,
@@ -423,37 +424,35 @@ impl Pad {
         match (means, no_place) {
             (Means::Set(i), _) => {
                 let i = self.after(&talk, i);
-                self.numbered(&talk, i, typed)
+                self.set_number(&talk, i, typed)
             }
-            (_, Some(why)) => why,
-            (Means::Bare(name), _) if typed.length => format!("{name}: a number without a unit."),
+            (_, Some(why)) => Err(why),
+            (Means::Bare(name), _) if typed.length => Err(format!("{name}: a number without a unit.")),
             _ if self.lifts() => self.lift(n),
             (Means::Own(name) | Means::Bare(name), _) => {
-                let said = self.heard(|pad| pad.act(&Act::Measure(n)));
+                let said = self.heard(|pad| pad.act(&Act::Measure(n)))?;
                 // Kept for what is still to be picked, it says what it is now.
                 let kept = |s: &Setting| s.name == name && matches!(&s.value, Val::Number(v) if v.now == Some(n));
                 let kept = self.talk().settings.iter().position(kept).filter(|_| said.is_empty() && !self.tool.busy());
-                kept.map_or(said, |i| self.set_to(i))
+                Ok(kept.map_or(said, |i| self.set_to(i)))
             }
             // As `@3000,` does: the first side, along the sheet's x; the next number is the other one.
             (Means::Corner, _) => self.place(Form::Half(Half { from_last: true, x: n }), None),
             (Means::First(_), _) => self.at_nought(typed),
             (Means::Length(_, base), _) => {
-                self.towards(base, n).map_or_else(|| TOO_FAR.into(), |at| self.tap_at(at, self.places.held()))
+                self.towards(base, n).map_or_else(|| Err(TOO_FAR.into()), |at| self.tap_at(at, self.places.held()))
             }
-            (Means::Nothing, _) => {
-                format!("{} takes no number here: {}", self.current().name, talk.wants)
-            }
+            (Means::Nothing, _) => Err(format!("{} takes no number here: {}", self.current().name, talk.wants)),
         }
     }
 
     /// A size typed before any place: the thing stands at 0,0, and a line goes from there to the right, wherever the pointer is.
-    fn at_nought(&mut self, typed: Worked) -> String {
-        let why = self.tap(Point2::ORIGIN);
+    fn at_nought(&mut self, typed: Worked) -> Told {
+        let said = self.tap(Point2::ORIGIN)?;
         let talk = self.talk();
         match self.means(&talk) {
-            _ if !why.is_empty() => why,
-            Means::First(_) => String::new(),
+            _ if !said.is_empty() => Ok(said),
+            Means::First(_) => Ok(String::new()),
             Means::Length(_, base) => self.tap(Point2::new(base.x + typed.n, base.y)),
             _ => self.lone(typed),
         }
@@ -547,7 +546,7 @@ impl Pad {
             return Some(format!("{} takes no typed place.", self.current().name));
         }
         let why = self.blocked()?;
-        Some(self.heard(|pad| pad.refuse(why)))
+        self.heard(|pad| pad.refuse(why)).err()
     }
 
     /// Where a length starts: the place the tool draws from, or the last one where it is in the middle of something.
@@ -586,14 +585,14 @@ impl Pad {
     }
 
     /// A tap exactly there: no aid, no instrument and nothing near draws it aside.
-    fn tap(&mut self, at: Point2) -> String {
+    fn tap(&mut self, at: Point2) -> Told {
         self.tap_at(at, None)
     }
 
     /// The same, so high over the figure.
-    pub(super) fn tap_at(&mut self, at: Point2, high: Option<f64>) -> String {
+    pub(super) fn tap_at(&mut self, at: Point2, high: Option<f64>) -> Told {
         if !in_plane(at) || !high.is_none_or(|h| h.abs() <= EXTENT) {
-            return TOO_FAR.into();
+            return Err(TOO_FAR.into());
         }
         let scale = self.places.scale().unwrap_or(1.0 / self.view.px_per_unit);
         self.line.counted = None;
@@ -624,10 +623,10 @@ impl Pad {
     }
 
     /// Does something for the tool in hand, shows the pointer what it draws now, and says what a notice says of it.
-    pub(super) fn heard(&mut self, run: impl FnOnce(&mut Self)) -> String {
+    pub(super) fn heard(&mut self, run: impl FnOnce(&mut Self)) -> Told {
         let (name, before) = (self.current().name, self.last_notice());
         run(self);
-        let said = if self.last_notice() == before { String::new() } else { self.done(name, before) };
+        let said = if self.last_notice() == before { Ok(String::new()) } else { self.done(name, before) };
         self.see_again();
         said
     }

@@ -385,11 +385,13 @@ pub struct Swatch {
     pub colour: String,
 }
 
-/// A refused change, numbered so that re-reading the chrome does not repeat it.
+/// A refused change, or what one did, numbered so that re-reading the chrome does not repeat it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Notice {
     pub seq: u32,
     pub text: String,
+    /// Nothing was done, and this is why.
+    pub refused: bool,
 }
 
 impl ToJson for EntryView {

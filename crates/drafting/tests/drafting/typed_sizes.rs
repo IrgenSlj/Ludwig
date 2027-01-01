@@ -303,6 +303,50 @@ fn a_word_that_is_not_understood_stops_what_follows() {
     assert_eq!(kept(&r), before, "no box at 0,0 instead");
 }
 
+/// What was refused was not done, so what follows would go on from the place before it: it waits, with the word that was refused, to be
+/// mended. What was typed before it stands.
+#[test]
+fn a_word_that_is_refused_stops_what_follows() {
+    let far = "90000000000,0";
+    for (mode, tool, words, left, why) in [
+        (Mode::Design, "polyline", "0,0 3000,0,300 3000,3000", "3000,0,300 3000,3000", "two numbers, such as 0,0"),
+        (Mode::Solid, "polyline", "0,0,900 3000,0,300 3000,3000", "3000,0,300 3000,3000", "is level: it lies at 900"),
+        (Mode::Design, "spiral", "3000 500 2000", "3000 500 2000", "Turns cannot be 3000."),
+        (Mode::Design, "spiral", "turns 3000 500 2000", "3000 500 2000", "Turns cannot be 3000."),
+        (Mode::Design, "polygon", "-5 500", "-5 500", "a whole number from 3 up"),
+        (
+            Mode::Design,
+            "polyline",
+            &format!("0,0 {far} 3000,0"),
+            &format!("{far} 3000,0"),
+            "further off than a drawing reaches",
+        ),
+        (Mode::Design, "rectangle", "<30 3000 2000", "<30 3000 2000", "An angle alone"),
+        (Mode::Design, "polyline", "0,0 polar 7 3000,0", "polar 7 3000,0", "The angle steps are"),
+        (Mode::Design, "offset", "500 90000,90000 100,100", "90000,90000 100,100", "no exact line is near enough"),
+    ] {
+        let (mut r, mut upto) = (ready(mode, tool, 0), ready(mode, tool, 0));
+        let said = said(&mut r, words);
+        assert!(said.contains(why), "{tool}: {words}: {said}");
+        let line = r.pad.chrome().line;
+        assert_eq!(line.wrong, left, "{tool}: {words}");
+        let before = words.strip_suffix(left).unwrap().trim();
+        before.split_whitespace().for_each(|word| typed(&mut upto, word));
+        assert_eq!(kept(&r), kept(&upto), "{tool}: {words}: what follows is undone");
+        assert_eq!(line.takes, upto.pad.chrome().line.takes, "{tool}: {words}: it waits where it was");
+    }
+}
+
+/// What a word did may be said too, and is no refusal: what follows is done.
+#[test]
+fn what_is_only_said_stops_nothing() {
+    let mut r = ready(Mode::Design, "line", 0);
+    let before = kept(&r);
+    said(&mut r, "ortho on osnap off 0,0 3000,0");
+    assert_ne!(kept(&r), before, "{}", answer(&r));
+    assert_eq!(r.pad.chrome().line.wrong, "");
+}
+
 /// A wall and, on the same outline, the slab under it; and the door that is to go out of the wall.
 fn wall_over_slab(mode: Mode) -> crate::rig::Rig {
     let mut r = ready(mode, "box", 0);

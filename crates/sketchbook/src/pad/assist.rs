@@ -4,6 +4,7 @@
 use super::Pad;
 use super::command::PadError;
 use super::life::Instant;
+use super::line::Told;
 use crate::tool::talk::plain;
 use crate::tool::{Assist, SIGNS, STEPS, strokes};
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
@@ -87,6 +88,20 @@ pub(super) fn signs() -> Vec<SignView> {
     SIGNS.iter().map(|s| SignView { id: s.id, name: s.name, lines: strokes(s.kind) }).collect()
 }
 
+/// The row whose name these words begin with, and the last of them: what it becomes.
+fn named(text: &str) -> Option<(&'static CommandSpec, String)> {
+    let (name, to) = text.rsplit_once(' ')?;
+    let name = plain(name);
+    let rows = [&l::ORTHO, &l::POLAR, &l::OSNAP, &l::LINE_WEIGHTS, &l::AT_POINTER];
+    let row = rows.into_iter().find(|row| [row.id, row.name].map(plain).contains(&name))?;
+    Some((row, plain(to)))
+}
+
+/// An angle step as it is typed: `30`, `30°`.
+fn degrees(step: &str) -> Option<u32> {
+    step.trim_end_matches('°').parse().ok()
+}
+
 /// Whether the row is one of the three, which work the same with a drawing in sight and without one.
 pub(super) fn is_assist(row: &CommandSpec) -> bool {
     [&l::ORTHO, &l::POLAR, &l::OSNAP, &l::LINE_WEIGHTS, &l::AT_POINTER, &l::ASSIST].contains(&row)
@@ -148,25 +163,26 @@ impl Pad {
     }
 
     /// One of the three with what it becomes, typed: `ortho on`, `polar 30`. The name alone is a command as any other.
-    pub(super) fn assist_typed(&mut self, text: &str) -> Option<String> {
-        let (name, to) = text.rsplit_once(' ')?;
-        let name = plain(name);
-        let row = [&l::ORTHO, &l::POLAR, &l::OSNAP, &l::LINE_WEIGHTS, &l::AT_POINTER]
-            .into_iter()
-            .find(|row| [row.id, row.name].map(plain).contains(&name))?;
-        match plain(to).as_str() {
+    pub(super) fn assist_typed(&mut self, text: &str) -> Option<Told> {
+        let (row, to) = named(text)?;
+        match to.as_str() {
             "on" => self.turn_assist(row, Some(true)),
             "off" => self.turn_assist(row, Some(false)),
             step if *row == l::POLAR => {
-                let step = step.trim_end_matches('°').parse().ok();
+                let step = degrees(step);
                 let done = step.map(|step| self.set_assist(Reassist { step: Some(step), ..Reassist::default() }));
                 if !matches!(done, Some(Ok(()))) {
-                    return Some(NO_STEP.into());
+                    return Some(Err(NO_STEP.into()));
                 }
             }
             _ => return None,
         }
-        self.assist_said(row)
+        self.assist_said(row).map(Ok)
+    }
+
+    /// Whether these are two words that go together, among others: `ortho on`, `polar 30`.
+    pub(super) fn is_assist(text: &str) -> bool {
+        named(text).is_some_and(|(row, to)| matches!(&*to, "on" | "off") || *row == l::POLAR && degrees(&to).is_some())
     }
 
     /// How one of the three stands.

@@ -815,7 +815,7 @@ impl Pad {
                 if out.read {
                     self.line.reads = Some(said.clone());
                 }
-                self.refuse(self.seen_here(said));
+                self.report(self.seen_here(said));
             }
             if let Some(id) = &out.wears {
                 self.look_of(id, None);
@@ -862,9 +862,19 @@ impl Pad {
     }
 
     /// Tells the person something: why it did not happen, or what happened out of sight.
+    /// Says why nothing was done.
     fn refuse(&mut self, text: String) {
+        self.notes(text, true);
+    }
+
+    /// Says what was done.
+    fn report(&mut self, text: String) {
+        self.notes(text, false);
+    }
+
+    fn notes(&mut self, text: String, refused: bool) {
         let seq = self.notice.as_ref().map_or(1, |n| n.seq.wrapping_add(1));
-        self.notice = Some(Notice { seq, text });
+        self.notice = Some(Notice { seq, text, refused });
         self.changed.chrome = true;
     }
 

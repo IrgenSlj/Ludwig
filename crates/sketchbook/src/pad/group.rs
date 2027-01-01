@@ -124,7 +124,7 @@ impl Pad {
     pub(super) fn commit_saying(&mut self, edits: Vec<Edit>, said: Option<String>) -> bool {
         let done = self.commit(edits);
         if let Some(said) = said.filter(|_| done) {
-            self.refuse(said);
+            self.report(said);
         }
         done
     }
