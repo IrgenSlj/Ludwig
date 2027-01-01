@@ -166,7 +166,7 @@ impl Sighted {
 
     pub(super) fn seen(&self) -> Seen {
         let eye = Eye { through: self.through, way: self.eye, away: self.away, mm_per_px: self.mm_per_px };
-        Seen { eye, face: self.face, all: self.all, behind: Vec::new() }
+        Seen { eye, face: self.face, all: self.all, behind: Vec::new(), hidden: Vec::new() }
     }
 
     /// A corner of a solid is the place itself.

@@ -145,6 +145,8 @@ Ctrl 4 opens Assist. The choices stay with the person across books and modes.
   lies on, never one that a solid hides; one more click there, or Tab, takes the next. A window takes lines and solids alike.
 - In the look Lines a face stops no click (V448): the solid whose line is under the pointer comes first, then those whose faces lie there, the nearest first;
   one more click there, or Tab, goes one deeper, and a window touches a solid by its lines (`engine/src/view/pick.rs`).
+- In every other look a click stays on the solid in front, and **Tab goes on to those it hides** (V511), the nearest first, and after the last to the first again; Shift Tab goes
+  back, here as on a drawing. The one it takes shows through what covers it, and the hint says its name and "2 of 5". What was added with Shift before stays picked.
 - **One selection.** Lines and solids are held in one set (`tool/things.rs`), in every view: Shift adds either kind, and what is picked stays
   picked when another view is taken in hand, and through an undo and a redo, less what those take away. The page keeps no list of its own.
   Picks for a command that waits end with Enter or a right click, in 3D as on a drawing.

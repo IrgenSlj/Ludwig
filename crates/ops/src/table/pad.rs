@@ -58,6 +58,10 @@ pub static STENCIL: C = hand("stencil", "Stencil", F::Note);
 pub static CYCLE: C =
     C::new("cycle", "Next under the pointer", F::View, T::Look, L::Instant).keys(&[Key::canvas("Tab")]);
 
+/// Shift Tab: the one before it again (V511).
+pub static CYCLE_BACK: C = C::new("cycle_back", "Previous under the pointer", F::View, T::Look, L::Instant)
+    .keys(&[Key { shift: true, ..Key::canvas("Tab") }]);
+
 /// C: the line in progress runs back to its first point and ends, as in the common drafting programs (B25).
 pub static CLOSE: C =
     C::new("close", "Close the line", F::Sketch, T::Draw, L::Instant).keys(&[Key::canvas("c").in_hand()]);
@@ -131,6 +135,7 @@ pub static ROWS: &[&C] = &[
     &TAPE,
     &STENCIL,
     &CYCLE,
+    &CYCLE_BACK,
     &CLOSE,
     &SWAP_COLOURS,
     &DEFAULT_COLOURS,

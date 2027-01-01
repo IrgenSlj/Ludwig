@@ -812,12 +812,13 @@ fn in_a_look_without_faces_a_pick_tells_what_lies_behind() {
     };
     let met = amid(&host);
     assert_eq!((&met["part"], met.get("behind")), (&json!("over"), None), "{met}");
+    assert_eq!(met["hidden"], json!([{"part": "frame", "place": 0}]), "Tab goes on to it (V511)");
     assert!(met.get("at").is_some() && met.get("out").is_some());
     host.dress(wears(Style::Lines));
     host.turn(Move::Keep);
     let met = amid(&host);
     assert_eq!((&met["part"], &met["behind"]), (&json!("over"), &json!([{"part": "frame", "place": 0}])), "{met}");
-    assert_eq!((met.get("at"), met.get("out")), (None, None), "it hides nothing");
+    assert_eq!((met.get("at"), met.get("out"), met.get("hidden")), (None, None, None), "it hides nothing");
     host.dress(wears(Style::White));
     host.turn(Move::Back);
     assert_eq!(amid(&host).get("behind"), None);

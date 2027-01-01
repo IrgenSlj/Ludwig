@@ -52,6 +52,29 @@ fn a_second_tap_or_tab_steps_down_through_overlapping_items() {
     assert_ne!(left[0], second);
 }
 
+/// Shift Tab goes the other way (V511): three strokes cross, so back is not the same as on.
+#[test]
+fn shift_tab_steps_back_up_through_overlapping_items() {
+    let mut r = Rig::new();
+    for (from, to) in
+        [((100.0, 200.0), (300.0, 200.0)), ((200.0, 100.0), (200.0, 300.0)), ((100.0, 100.0), (300.0, 300.0))]
+    {
+        r.drag(from, to);
+    }
+    r.settle();
+    r.cmd(r#"{"do":"run","id":"select"}"#);
+    r.click(200.0, 200.0);
+    let on = |r: &Rig| r.pad.chrome().status.choice;
+    let key = |r: &Rig| r.pad.chrome().keys.iter().any(|k| k.chord == "shift+tab");
+    assert_eq!((on(&r), key(&r)), (Some([0, 3]), true));
+    for (id, at) in [("cycle", 1), ("cycle_back", 0), ("cycle_back", 2), ("cycle_back", 1)] {
+        r.cmd(&format!(r#"{{"do":"run","id":"{id}"}}"#));
+        assert_eq!(on(&r), Some([at, 3]), "{id}");
+    }
+    r.cmd(r#"{"do":"run","id":"pencil"}"#);
+    assert!(!key(&r), "a pen has nothing to go back through");
+}
+
 #[test]
 fn alt_drag_moves_copies_and_leaves_the_originals() {
     let mut r = two_crossing_strokes();

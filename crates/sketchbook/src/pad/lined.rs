@@ -6,7 +6,8 @@ use super::Pad;
 use super::gather::{By, Solid};
 use super::sight::Sighted;
 use crate::taps::Pointer;
-use crate::tool::{Draft, GUIDE, InSpace, Seeks, Things};
+use crate::tool::talk::Talk;
+use crate::tool::{Act, Draft, GUIDE, InSpace, Seeks, Things};
 use crate::{Point3, Vec3};
 use ludwig_book::cache::Derived;
 use ludwig_book::figures::{self, Drawn, Eye, Met, Pyramid};
@@ -30,6 +31,8 @@ pub struct Seen {
     pub(super) all: bool,
     /// The solids behind the one that lies there, where the view paints no faces: the next clicks take them.
     pub(super) behind: Vec<Solid>,
+    /// Those that its face hides: Tab alone goes on to them (V511).
+    pub(super) hidden: Vec<Solid>,
 }
 
 impl Seen {
@@ -44,7 +47,14 @@ impl FromJson for Seen {
         let f = Fields::of(v)?;
         let out: Option<Point3> = f.opt("out")?;
         let face = f.opt("at")?.zip(out.map(Point3::to_vec));
-        Ok(Self { eye: Eye::read(v)?, face, all: f.or("all", false)?, behind: f.or("behind", Vec::new())? })
+        let solids = |name| f.or(name, Vec::new());
+        Ok(Self {
+            eye: Eye::read(v)?,
+            face,
+            all: f.or("all", false)?,
+            behind: solids("behind")?,
+            hidden: solids("hidden")?,
+        })
     }
 }
 
@@ -78,7 +88,11 @@ enum Under {
 pub(super) struct Stack {
     eye: Eye,
     all: Vec<Under>,
+    /// How many of them, from the first, a click goes through; the others a face hides, and only Tab takes them.
+    open: usize,
     now: usize,
+    /// It was put beside what is picked.
+    more: bool,
 }
 
 /// The lines that 3D shows, at this revision of the book, and what lay under the last click there.
@@ -141,20 +155,25 @@ impl Pad {
         }
         // The solids that one click takes together are one.
         let mut taken: Vec<Solid> = Vec::new();
-        for one in solid.into_iter().chain(seen.behind.iter().cloned()) {
+        let mut add = |all: &mut Vec<Under>, one: Solid| {
             if !taken.contains(&one) {
                 taken.extend(self.stair(&one));
                 all.push(Under::Solid(one));
             }
-        }
+        };
+        solid.into_iter().chain(seen.behind.iter().cloned()).for_each(|one| add(&mut all, one));
+        let open = all.len();
+        seen.hidden.iter().cloned().for_each(|one| add(&mut all, one));
         let reach = hand.reach_px() * seen.eye.mm_per_px;
         let again = self.lines.under.as_ref().filter(|was| {
-            was.all.len() == all.len()
+            was.open == open
+                && was.all.len() == all.len()
                 && was.all.iter().all(|one| all.contains(one))
                 && (was.eye.through - seen.eye.through).length() <= reach
         });
         // The same things, whichever is nearer now: down through them as they were.
-        let (all, now) = again.map_or((all, 0), |was| (was.all.clone(), (was.now + 1) % was.all.len().max(1)));
+        let (all, now) =
+            again.map_or((all, 0), |was| (was.all.clone(), if was.now + 1 < open { was.now + 1 } else { 0 }));
         self.lines.under = None;
         match all.get(now).cloned() {
             Some(Under::Things(sheet, items)) => self.pick_things(&sheet, items, by),
@@ -162,28 +181,87 @@ impl Pad {
             None => self.pick_solid(None, by),
         }
         // A solid alone has a next of its own: the step of its stair.
-        self.lines.under = (all.len() > 1).then_some(Stack { eye: seen.eye, all, now });
+        self.lines.under = (all.len() > 1).then_some(Stack { eye: seen.eye, all, open, now, more: by.more });
     }
 
-    /// Tab: the next of what lay under the last click in 3D, in place of the one that was picked; whether there is one.
-    pub(super) fn next_there(&mut self) -> bool {
-        let Some(mut stack) = self.lines.under.take().filter(|_| self.windows()) else { return false };
-        let next = (stack.now + 1) % stack.all.len();
-        if self.adds(By::default()) {
-            // It was put beside the others: it goes, and they stay.
-            self.pick_under(stack.all[stack.now].clone());
+    /// Tab: the next of what lies under the pointer, or the next way of the tool in hand.
+    pub(super) fn cycle(&mut self) {
+        if !self.next_there(false) {
+            self.act(&Act::Cycle);
         }
-        stack.now = next;
-        self.pick_under(stack.all[next].clone());
+    }
+
+    /// Shift Tab: the one before. On a drawing that is as many on as there are others.
+    pub(super) fn cycle_back(&mut self) {
+        if self.steps_back() && !self.next_there(true) {
+            let others = self.tool.status().choice.map_or(0, |[_, of]| of.saturating_sub(1));
+            (0..others).for_each(|_| self.act(&Act::Cycle));
+        }
+    }
+
+    /// Whether Tab goes through what lies under the last click, and so back too.
+    pub(super) fn steps_back(&self) -> bool {
+        self.windows() && self.lines.under.is_some()
+            || !self.in_space && self.picks() && self.tool.status().choice.is_some()
+    }
+
+    /// The next of what lay under the last click in 3D, or the one before, in place of the one that was picked; whether there is one.
+    fn next_there(&mut self, back: bool) -> bool {
+        let Some(mut stack) = self.lines.under.take().filter(|_| self.windows()) else { return false };
+        let (by, many) = (By { more: stack.more, touch: None }, stack.all.len());
+        let adds = self.adds(by);
+        if adds && self.holds_under(&stack.all[stack.now]) {
+            // It was put beside the others: it goes, and they stay.
+            self.pick_under(stack.all[stack.now].clone(), by);
+        }
+        let on = if back { many - 1 } else { 1 };
+        let mut next = (1..=many).map(|i| (stack.now + i * on) % many);
+        // One that is picked already would be let go.
+        let next = next.find(|i| !(adds && self.holds_under(&stack.all[*i])));
+        if let Some(next) = next {
+            stack.now = next;
+            self.pick_under(stack.all[next].clone(), by);
+        }
         self.lines.under = Some(stack);
         true
     }
 
-    fn pick_under(&mut self, one: Under) {
+    fn pick_under(&mut self, one: Under, by: By) {
         match one {
-            Under::Things(sheet, items) => self.pick_things(&sheet, items, By::default()),
-            Under::Solid(solid) => self.pick_solid(Some(solid), By::default()),
+            Under::Things(sheet, items) => self.pick_things(&sheet, items, by),
+            Under::Solid(solid) => self.pick_solid(Some(solid), by),
         }
+    }
+
+    /// Whether it is among what is picked.
+    fn holds_under(&self, one: &Under) -> bool {
+        let things = match one {
+            Under::Things(sheet, items) => self.lines_on(sheet, items.clone()),
+            Under::Solid(solid) => Things { solids: vec![solid.clone().into()], ..Things::default() },
+        };
+        things.less(&self.held_things()).is_empty()
+    }
+
+    /// What lay under the last click in 3D, while the one of it that was taken is still picked.
+    fn taken_there(&self) -> Option<&Stack> {
+        let stack = self.lines.under.as_ref().filter(|_| self.windows())?;
+        self.holds_under(&stack.all[stack.now]).then_some(stack)
+    }
+
+    /// Whether what was taken there lies behind a face.
+    pub(super) fn covered(&self) -> bool {
+        self.taken_there().is_some_and(|stack| stack.now >= stack.open)
+    }
+
+    /// The words of a pick in 3D where more than one thing lies: which solid it is, and how many there are.
+    pub(super) fn names_there(&self, talk: Talk) -> Talk {
+        let Some(stack) = self.taken_there() else { return talk };
+        let named = match &stack.all[stack.now] {
+            Under::Solid(solid) if self.life.current() == REST => self.book.part(&solid.part),
+            _ => None,
+        };
+        let talk = named.map_or(talk, |part| Talk::new(part.def.name.clone()));
+        talk.of_several(Some([stack.now, stack.all.len()]))
     }
 
     /// The lines picked in 3D on this sheet, which comes in hand with them. With `more`, or for a command that asks for its things,

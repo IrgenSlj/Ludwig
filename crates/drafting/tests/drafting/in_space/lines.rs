@@ -119,6 +119,70 @@ fn where_no_faces_are_painted_each_click_goes_one_deeper() {
     assert_eq!(picked(&r), (0, vec![0]), "with nothing behind it there is one");
 }
 
+/// Of a post at place 0 whose face is met, with the posts at these places behind it.
+fn covering(r: &Rig, hidden: &[u32], more: bool) -> String {
+    let post = part(r, "Post").id().0;
+    let met = [[3000.0, -40.0, 200.0], [0.0, -1.0, 0.0]];
+    let seen = seen(met[0], Some(met));
+    let hidden: Vec<_> = hidden.iter().map(|p| format!(r#"{{"part":"{post}","place":{p}}}"#)).collect();
+    let seen = format!(r#"{},"hidden":[{}]}}"#, seen.strip_suffix('}').unwrap(), hidden.join(","));
+    format!(r#"{{"do":"part","part":"{post}","place":0,"more":{more},"touch":false,"seen":{seen}}}"#)
+}
+
+const TAB: &str = r#"{"do":"run","id":"cycle","key":"tab"}"#;
+const BACK: &str = r#"{"do":"run","id":"cycle_back","key":"shift+tab"}"#;
+
+/// Where faces are painted a click stays on the first solid, and Tab goes on to what it covers (V511).
+#[test]
+fn tab_goes_on_to_the_solids_that_the_first_one_covers() {
+    let mut r = with_a_line();
+    let on = covering(&r, &[2, 1], false);
+    for _ in 0..2 {
+        r.cmd(&on);
+        assert_eq!(picked(&r), (0, vec![0]), "a click takes the one in front, and once more");
+        assert!(!r.pad.chrome().covered);
+    }
+    let says = |r: &Rig| r.pad.chrome().talk.wants.to_string();
+    assert_eq!(says(&r), "Post · 1 of 3 · Tab for the next");
+    for (key, place, nth) in [(TAB, 2, 2), (TAB, 1, 3), (TAB, 0, 1), (BACK, 1, 3), (BACK, 2, 2), (BACK, 0, 1)] {
+        r.cmd(key);
+        assert_eq!(picked(&r), (0, vec![place]));
+        assert_eq!(says(&r), format!("Post · {nth} of 3 · Tab for the next"));
+        assert_eq!(r.pad.chrome().covered, place != 0, "it shows through what covers it");
+    }
+    r.cmd(TAB);
+    r.cmd(&on);
+    assert_eq!(picked(&r), (0, vec![0]), "a click begins in front again");
+    r.cmd(&covering(&r, &[], false));
+    assert_ne!(says(&r), "Post · 1 of 1 · Tab for the next", "with nothing behind it there is no next");
+}
+
+#[test]
+fn what_was_picked_with_shift_stays_as_tab_goes_on() {
+    let mut r = with_a_line();
+    click(&mut r, [1000.0, 5000.0, 0.0], Some((3, [[6000.0, -40.0, 200.0], [0.0, -1.0, 0.0]])), false);
+    r.cmd(&covering(&r, &[3, 2], true));
+    assert_eq!(picked(&r), (0, vec![3, 0]));
+    r.cmd(TAB);
+    assert_eq!(picked(&r), (0, vec![3, 2]), "the one that is picked already is passed over, and not let go");
+    r.cmd(BACK);
+    assert_eq!(picked(&r), (0, vec![3, 0]));
+}
+
+#[test]
+fn tab_has_its_key_in_3d_alone_while_something_lies_behind() {
+    let mut r = with_a_line();
+    let keys = |r: &Rig| {
+        let has = |chord: &str| r.pad.chrome().keys.iter().any(|k| k.chord == chord);
+        [has("tab"), has("shift+tab")]
+    };
+    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    r.cmd(&covering(&r, &[], false));
+    assert_eq!(keys(&r), [false, false]);
+    r.cmd(&covering(&r, &[1], false));
+    assert_eq!(keys(&r), [true, true]);
+}
+
 #[test]
 fn a_window_takes_the_lines_inside_it_or_those_it_touches() {
     let mut r = with_a_line();

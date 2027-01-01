@@ -1,5 +1,5 @@
 //! What a click on a view of the solids meets: the face under the pointer, and in a look that paints no faces each solid that lies
-//! there, one behind the other (V448).
+//! there, one behind the other (V448). What a face hides is told beside it, for Tab (V511).
 
 use super::{NEAR, Parts, Sight, View};
 use crate::solids::{Shape, Stood};
@@ -40,6 +40,18 @@ impl View {
         });
         let (_, id, place, met) = met.reduce(|a, b| if b.0 > a.0 { b } else { a })?;
         Some(ray.pick(id, place, &met))
+    }
+
+    /// Every solid whose face lies under a point of the screen, each once, the nearest to the eye first, whether another hides it or not.
+    pub fn all_under(&self, parts: &Parts, at: [f64; 2]) -> Vec<Pick> {
+        let ray = self.ray(at);
+        let met = standing(parts).filter_map(|(id, shape, stood)| {
+            let met = ray.meets(shape, &stood.at)?;
+            Some((met.height, ray.pick(id, stood.id, &met)))
+        });
+        let mut all: Vec<(f64, Pick)> = met.collect();
+        sort_by(&mut all, |(a, _), (b, _)| b.total_cmp(a));
+        all.into_iter().map(|(_, pick)| pick).collect()
     }
 
     /// The solids that a click goes down through, each once, in the order it takes them. Where faces are painted there is one, whose face

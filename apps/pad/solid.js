@@ -72,6 +72,7 @@ export class Solids {
     this.grid = null; // the names of the building's grid (gridspace.js), set by the page
     this.lit = []; // the solids that are picked, as the session has them: `{ part, place }`, all its places where that is null
     this.looked = []; // those that a step would choose which the pointer is on (sift.js)
+    this.covered = false; // the one that is picked lies behind a face, and shows through it
     this.names = []; // the kept views, as the module read them from the book
     this.labels = []; // what elements can be coloured by, each with its `id` and `name`
     const fit = () => this.move(MOVE.FIT);
@@ -717,7 +718,7 @@ export class Solids {
   seen(v, at, met) {
     this.x.solid_look(v.n);
     met ??= this.under(at);
-    return { ...this.json(this.x.solid_sight(...at, 0, 0)), at: met?.at ?? null, out: met?.out ?? null, behind: met?.behind ?? [], all: this.drawings(v) };
+    return { ...this.json(this.x.solid_sight(...at, 0, 0)), at: met?.at ?? null, out: met?.out ?? null, behind: met?.behind ?? [], hidden: met?.hidden ?? [], all: this.drawings(v) };
   }
 
   /** What a tool that looks for a line has to know of a point of the view: the face that hides what lies behind it. */
@@ -784,12 +785,13 @@ export class Solids {
     return this.lit.some((s) => s.part === part && (s.place ?? place) === place) ? this.met : null;
   }
 
-  /** The session says which solids are picked, for a command that is done lets them go, and whether a window picks now. */
-  lets(lit, framing, looked = []) {
+  /** The session says which solids are picked, for a command that is done lets them go, and whether a window picks now; `covered`, that the one
+   * picked lies behind a face and shows through it. */
+  lets(lit, framing, looked = [], covered = false) {
     this.framing = framing;
     if (!framing && !this.waits) this.drop();
-    const same = JSON.stringify(looked) === JSON.stringify(this.looked);
-    this.looked = looked;
+    const same = JSON.stringify(looked) === JSON.stringify(this.looked) && covered === this.covered;
+    Object.assign(this, { looked, covered });
     if (JSON.stringify(lit) === JSON.stringify(this.lit)) return void (same || this.again());
     this.lit = lit;
     this.tell();

@@ -30,7 +30,7 @@ type Run = Option<fn(&mut Pad, &str)>;
 pub(super) type Instant = (&'static CommandSpec, Run);
 
 /// The commands the pad runs at once, and what each does here. Save and open are the client's: it has the files.
-static INSTANTS: [Instant; 30] = [
+static INSTANTS: [Instant; 31] = [
     (&s::UNDO, Some(|p, _| p.undo(true))),
     (&s::REDO, Some(|p, _| p.undo(false))),
     (
@@ -59,7 +59,8 @@ static INSTANTS: [Instant; 30] = [
     (&s::UNGROUP, Some(|p, _| p.group(false))),
     (&s::TO_FRONT, Some(|p, _| p.reorder(front))),
     (&s::TO_BACK, Some(|p, _| p.reorder(back))),
-    (&p::CYCLE, Some(|p, _| p.act(&Act::Cycle))),
+    (&p::CYCLE, Some(|p, _| p.cycle())),
+    (&p::CYCLE_BACK, Some(|p, _| p.cycle_back())),
     (&p::CLOSE, Some(|p, _| p.close())),
     (&p::SWAP_COLOURS, Some(|p, _| p.change(Change::Swap))),
     (&p::DEFAULT_COLOURS, Some(|p, _| p.change(Change::Defaults))),

@@ -464,7 +464,7 @@ export class Brush {
   view(v, solids, dpr = this.canvas.width / this.canvas.clientWidth, into = null) {
     const { gl, at, batch } = this;
     const { box, looks, dress, cut } = v;
-    const { rows, lit: chosen, looked, picked, works, figures, section, sight, grid, bare } = solids;
+    const { rows, lit: chosen, looked, picked, works, figures, section, sight, grid, bare, covered } = solids;
     const [, , w, h] = box;
     const { width, height } = this.canvas;
     const lies = into?.lies ?? this.lies(box, dpr);
@@ -533,7 +533,9 @@ export class Brush {
     this.laying(grid?.lines() ?? [], clip, dpr, lies, open);
     gl.disable(gl.BLEND);
     this.edges(line * dpr || (bare && dpr > 1 ? dpr / 2 : 0), INK, lies); // in a large picture the thinnest is as thin as on a fine screen
+    if (covered) gl.disable(gl.DEPTH_TEST); // what Tab took behind a face is seen all the same
     if (marks.length && !works) this.edges(WIDE * dpr, PICKED, lies, (p) => !p.went && marked(p));
+    gl.enable(gl.DEPTH_TEST);
     const cross = clip && !bare && standing(clip, [w, h], open);
     if (cross) {
       gl.useProgram(this.plain.program);

@@ -128,6 +128,22 @@ fn where_no_faces_are_painted_a_click_goes_through_them() {
     }
 }
 
+/// What Tab goes through (V511): a face hides nothing from it.
+#[test]
+fn every_solid_there_is_told_the_nearest_first_whether_faces_are_painted_or_not() {
+    let r = nested();
+    for (at, bare) in [(From::Axonometric, false), (From::Perspective, false), (From::Axonometric, true)] {
+        let mut view = from(&r, at);
+        view.bare(bare);
+        let through = |place: DVec3| -> Vec<String> {
+            view.all_under(r.solids.parts(), view.screen(place)).into_iter().map(|pick| pick.part.0).collect()
+        };
+        assert_eq!(through(DVec3::new(1580.0, 1300.0, 1500.0)), ["large", "small"]);
+        assert_eq!(through(DVec3::new(500.0, 0.0, 1500.0)), ["large"], "each solid once");
+        assert!(through(DVec3::new(-9000.0, 0.0, 0.0)).is_empty());
+    }
+}
+
 #[test]
 fn from_straight_above_the_head_of_a_post_is_meant_and_not_its_foot() {
     let r = posts();

@@ -65,6 +65,14 @@ try {
   await wears('white');
   const met = [await click(40, 30), await click(40, 30)];
   check(met.join(' ') === 'Large Large', `through: a painted face hides what lies in the box: ${met}`);
+  // Tab goes on to what the face hides, which shows through it, and back (V511).
+  const key = async (shift) => {
+    await tab.key('Tab', shift ? 8 : 0);
+    await drawn(tab);
+    return [await on(tab, picked), await on(tab, () => window.pad.solids.covered)].join();
+  };
+  const tabs = [await key(false), await key(false), await key(true)];
+  check(tabs.join(' ') === 'Small,true Large,false Small,true', `through: Tab takes what a face hides, and Shift Tab goes back: ${tabs}`);
   await none();
   await wears('lines');
   const edge = await on(tab, half);

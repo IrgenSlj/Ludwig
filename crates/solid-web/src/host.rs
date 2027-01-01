@@ -672,14 +672,16 @@ impl Host {
         Ok(face)
     }
 
-    /// The solid that a click at a point of the screen takes, as JSON, and those behind it that the next clicks take ([`View::under`]); empty
-    /// when there is none.
+    /// The solid that a click at a point of the screen takes, as JSON, and those behind it that the next clicks take ([`View::under`]), or
+    /// where its face hides them, Tab alone ([`View::all_under`]); empty when there is none.
     pub fn pick(&self, x: f64, y: f64, px: f64) -> String {
-        let under = self.view().under(self.shown(), [x, y], px);
+        let hides = !self.views[self.at].dress.bare();
+        let (view, parts) = (self.view(), self.shown());
+        let under = if hides { view.all_under(parts, [x, y]) } else { view.under(parts, [x, y], px) };
         let Some((pick, behind)) = under.split_first() else { return String::new() };
         let made = self.solids.part(&pick.part).and_then(|made| made.as_ref().ok());
         let faces = pick.face.zip(made).map_or(&[][..], |(face, placed)| &placed.shape.faces[face]);
-        json::to_string(&Picked { host: self, pick, faces, behind, hides: !self.views[self.at].dress.bare() })
+        json::to_string(&Picked { host: self, pick, faces, behind, hides })
     }
 
     /// The solids that a window from the first of these corners to the second takes, as a JSON list ([`View::within`]).
@@ -889,7 +891,7 @@ impl ToJson for Picked<'_> {
         o.field("part", &part.0).field("name", &self.host.called(part)).field("place", place);
         o.field_if(self.hides, "at", &at.to_array()).field_if(self.hides, "out", &out.to_array());
         let behind: Vec<_> = self.behind.iter().map(|p| Stands { part: &p.part, place: p.place }).collect();
-        o.field_if(!behind.is_empty(), "behind", &behind);
+        o.field_if(!behind.is_empty(), if self.hides { "hidden" } else { "behind" }, &behind);
         // A face that another part left is that part's.
         let face = match self.faces {
             [Face::Of(part, face)] => {

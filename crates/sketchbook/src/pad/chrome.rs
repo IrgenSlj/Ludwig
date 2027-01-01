@@ -300,6 +300,8 @@ pub struct Chrome {
     pub picks: bool,
     /// The solids picked in 3D, or those the command in hand works on: one that is done lets them go.
     pub solids: Vec<Solid>,
+    /// The one that Tab took lies behind a face: it shows through what covers it.
+    pub covered: bool,
     /// Whether two clicks beside the solids draw a window that picks: nothing is in hand, or what is asks for its solids.
     pub windows: bool,
     /// The entry whose key shows pressed: the tool in hand's, or the instrument's whose turn it is.
@@ -604,6 +606,7 @@ impl ToJson for Chrome {
             .field_if(self.begun, "begun", &true)
             .field_if(self.picks, "picks", &true)
             .field_if(!self.solids.is_empty(), "solids", &self.solids)
+            .field_if(self.covered, "covered", &true)
             .field_if(self.windows, "windows", &true)
             .field("current", &self.current)
             .field("desk", &self.desk)
@@ -858,6 +861,7 @@ impl Pad {
             begun: self.begun(),
             picks: self.picks(),
             solids: self.lit_now(),
+            covered: self.covered(),
             windows: self.windows(),
             current: current.id,
             desk: self

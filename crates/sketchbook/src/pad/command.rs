@@ -568,11 +568,7 @@ impl Pad {
                 let style = self.wheeled(self.style(), to, fine);
                 self.wear(style);
             }
-            Command::Cycle => {
-                if !self.next_there() {
-                    self.act(&Act::Cycle);
-                }
-            }
+            Command::Cycle => self.cycle(),
             chosen @ (Command::Part { .. }
             | Command::Parts { .. }
             | Command::Again

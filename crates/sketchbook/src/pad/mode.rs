@@ -146,11 +146,15 @@ impl Pad {
         !matches!(row.family, Family::Solid | Family::Building) || self.program.modes.contains(&Mode::Solid)
     }
 
-    /// Whether a row runs in the mode by its key. Tab runs in 3D for a tool that works there, as it goes through its ways.
+    /// Whether a row runs in the mode by its key. Tab runs in 3D for a tool that works there, as it goes through its ways,
+    /// and where more than one thing lies under the last click; Shift Tab only where Tab goes through such things.
     pub(super) fn runs(&self, row: &CommandSpec) -> bool {
+        if row.id == ludwig_ops::table::pad::CYCLE_BACK.id {
+            return self.steps_back();
+        }
         if row.id == ludwig_ops::table::pad::CYCLE.id && !self.profile().on_drawing() {
             let own = self.profile().group_of(self.entry.cmd).is_some();
-            return self.life.current() != REST && (own || self.tool.aims());
+            return self.steps_back() || self.life.current() != REST && (own || self.tool.aims());
         }
         self.own_mode().map_or_else(|| self.profile().runs(row), |o| o.has(row) || modes::modes(row).next().is_none())
     }
