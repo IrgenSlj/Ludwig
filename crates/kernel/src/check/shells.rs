@@ -1,6 +1,6 @@
 //! Which faces hang together, and on which side of each closed shell the solid lies.
 
-use crate::body::{Body, Face};
+use crate::body::{Body, Course, Face};
 use crate::draft::Surface;
 use crate::fault::{Fault, Part};
 use crate::measure::volume;
@@ -121,15 +121,30 @@ fn pierces(body: &Body, shell: &[usize], p: Point3) -> Option<bool> {
         let mut times = 0;
         for f in shell.iter().map(|n| &body.faces[*n]) {
             for q in struck(&f.surface, p, along, far)? {
-                // Wider than an edge may be off its place, and than rounding moves the place a ray strikes.
-                let near = |c: usize| {
-                    let ends = [c, body.coedges[c].next].map(|c| body.vertices[body.coedges[c].from].tol.mm());
-                    body.course(c).distance(q) <= 10.0 * ends[0].max(ends[1])
-                };
-                if f.loops.iter().cloned().flatten().any(near) {
-                    return None;
+                let mut room: Option<Box3> = None;
+                for c in f.loops.iter().cloned().flatten() {
+                    let ends = [c, body.coedges[c].next].map(|c| &body.vertices[body.coedges[c].from]);
+                    // Wider than an edge may be off its place, and than rounding moves the place a ray strikes.
+                    let wide = 10.0 * ends[0].tol.mm().max(ends[1].tol.mm());
+                    let course = body.course(c);
+                    // A ball about the middle of its chord holds an edge, unless it is an arc of more than half a turn.
+                    let middle = ends[0].at.lerp(ends[1].at, 0.5);
+                    let half = match &course {
+                        Course::Straight(_) => middle.distance(ends[0].at) + wide,
+                        Course::Round(arc) if arc.sweep <= PI => middle.distance(ends[0].at) + wide,
+                        _ => f64::INFINITY,
+                    };
+                    if middle.distance(q) <= half + wide && course.distance(q) <= wide {
+                        return None;
+                    }
+                    let own = Box3 { min: middle, max: middle }.expand(half);
+                    room = Some(room.map_or(own, |r| r.union(own)));
                 }
-                times += usize::from(covers(&f.surface, &body.flat(f), q));
+                // A flat face, and one of straight lines, lies between its edges. Most are nowhere near.
+                let lined = matches!(f.surface, Surface::Plane(_) | Surface::Cylinder(_));
+                if !lined || room.is_some_and(|r| r.contains(q, Tol::RESOLUTION)) {
+                    times += usize::from(covers(&f.surface, &body.flat(f), q));
+                }
             }
         }
         Some(times % 2 == 1)
