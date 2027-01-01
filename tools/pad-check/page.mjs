@@ -193,3 +193,12 @@ export const post = (place) => {
   }
   return null;
 };
+
+/** Whether a graphics card paints the solids. Where the processor does, as on the check's own machine, a time says nothing about a person's: it is only told. */
+export const painted = async (tab) => {
+  const painter = await on(tab, () => {
+    const { gl } = window.pad.solids;
+    return gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER);
+  });
+  return !/swiftshader|llvmpipe|software/i.test(painter);
+};

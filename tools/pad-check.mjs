@@ -70,8 +70,9 @@ const PARTS = [
 ];
 // Start the long house playback first. The house's opening, which is timed, and the large book in the database come alone at the end.
 const done = await all(PARTS.filter((_, at) => mine(at)));
-// Its opening is timed, so it runs after the others: beside some forty browsers it took 20 s on the check's machine (2026-12-24).
+// Its opening and the hand on it are timed, so they run after the others: beside some forty browsers it took 20 s on the check's machine (2026-12-24).
 const house = mine(1) && (await timed('house'));
+const hand = mine(1) && (await timed('keeps-up'));
 // It writes a book of 8.5 MB to the browser's database again and again: 9 s alone, 28 to 75 s beside three others, and twice
 // it had no answer within the minute (2026-12-29).
 const store = mine(2) && (await timed('store'));
@@ -92,6 +93,7 @@ if (own) {
 if (done.solid) report.solid = { raw: done.solid.sBytes.length, gzip: sizes.solid, gzipBudget: SOLID_GZIP, ...done.solid.solidReport };
 if (done.section) report.section = done.section.sectionReport;
 if (house) report.house = house.houseReport;
+if (hand) report.hand = hand.handReport;
 if (store) report.store = store.storeReport;
 Object.assign(report, { timings, fails });
 console.log(JSON.stringify(report, null, 2));

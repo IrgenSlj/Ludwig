@@ -1,5 +1,6 @@
 // One selection and one zoom for all views of the window (V437): what is picked in one with a real click is blue in every view that has
-// it, and a right click on a zoom key goes in all of them. A right click on a view takes the last command there too (V438).
+// it, and a right click on a zoom key goes in all of them. A right click on a view takes the last command there too (V438). A line
+// drawn on the ground stands on the front too, and is picked, dragged and deleted there as the line that it is (2.36, V413).
 
 import { check } from './common.mjs';
 import { drawn, on, ready, served, solid, until } from './page.mjs';
@@ -78,7 +79,7 @@ try {
   check((await on(tab, blue)) === 'false,false,false', 'every view: nothing is picked, and nothing is blue');
 
   await tab.click(...(await on(tab, place, [2000, -1500])));
-  await until(tab, blue, (t) => t === 'true,false,true', 'every view: a line picked on the ground is blue in both views of it');
+  await until(tab, blue, (t) => t === 'true,true,true', 'every view: a line picked on the ground is blue in both views of it and on the front');
   await shot('line');
   await tab.key('Escape');
   await until(tab, blue, (t) => t === 'false,false,false', 'every view: let go in one, let go in all');
@@ -108,6 +109,29 @@ try {
   await drawn(tab);
   check((await on(tab, near)) !== was && changed(was, await on(tab, near)).split('true').length === 2, 'every view: the left button is for one view alone');
   await shot('zoom');
+
+  // The line of the ground, by the hand on the front: 1000 mm to the right, off the drawing, and back by Undo.
+  const line = () => {
+    const ground = JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Ground');
+    const { place, body, meta } = ground.items.at(-1);
+    return `${ground.items.filter((i) => !i.meta.deleted).length} ${meta.deleted ? 'gone' : Math.round((place?.t?.[0] ?? 0) + body.start[0])}`;
+  };
+  const was_at = await on(tab, line);
+  await on(tab, () => window.pad.windows.work(1));
+  await drawn(tab);
+  await tab.click(...(await on(tab, place, [4700, 0])));
+  await until(tab, blue, (t) => t === 'true,true,true', 'every view: the line picked on the front is blue on the ground');
+  await shot('front');
+  await tab.drag(await on(tab, place, [4700, 0]), await on(tab, place, [5700, 0]));
+  const moved = await until(tab, line, (t) => t !== was_at, 'every view: dragged on the front, it lies elsewhere on the ground');
+  check(was_at.startsWith('2 ') && moved.startsWith('2 '), `every view: it is one line: ${was_at}, ${moved}`);
+  await until(tab, () => window.pad.pad.chrome().tool, (t) => t === 'select', 'every view: and Select is in hand again');
+  await until(tab, blue, (t) => t === 'true,true,true', 'every view: what was dragged stays picked');
+  await tab.key('Delete');
+  await until(tab, line, (t) => t.startsWith('1 '), 'every view: deleted on the front, it is gone from the ground');
+  await on(tab, send, { do: 'undo' });
+  await on(tab, send, { do: 'undo' });
+  await until(tab, line, (t) => t === was_at, 'every view: two steps back it is as it was');
 } finally {
   await close();
 }
