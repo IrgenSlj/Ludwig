@@ -67,7 +67,7 @@ use ludwig_book::level::LevelId;
 use ludwig_book::light::Glow;
 use ludwig_book::line_type::LineTypeId;
 use ludwig_book::matter::MatterId;
-use ludwig_book::model::{Anchor, Book, CAPITAL, Guide, ItemId, PartId, Sheet, SheetId, Sticky};
+use ludwig_book::model::{Anchor, Book, CAPITAL, Guide, ItemId, PartId, Sheet, SheetId, SheetKind, Sticky};
 use ludwig_book::nib;
 use ludwig_book::paint::Part;
 use ludwig_book::paper;
@@ -375,7 +375,7 @@ pub struct Cx<'a> {
     pub style: Style,
     /// The layer new marks go on.
     pub layer: Option<LayerId>,
-    /// Whether the mode has layers: the pad's Sketch has none, though it keeps those of a book of Ludwig's.
+    /// Whether what is drawn lies on the project's layers, at the drawing's scale: in Sketch it does not ([`Cx::sketch`]).
     pub layered: bool,
     /// Sheet units per screen px at the current zoom.
     pub units_per_px: f64,
@@ -411,6 +411,11 @@ impl Cx<'_> {
 
     pub fn active(&self) -> Option<&Sheet> {
         self.book.sheet(self.sheet)
+    }
+
+    /// The sketch in hand, which has layers of its own (2.7); `None` where a layer's name means one of the project.
+    pub fn sketch(&self) -> Option<&SheetId> {
+        self.active().filter(|s| !self.layered && s.head.kind == SheetKind::Trace).map(|_| self.sheet)
     }
 
     /// Leaves in `ids` the items that may change, and says why the others are out. With none of them free all stay in: the book

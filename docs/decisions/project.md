@@ -94,7 +94,8 @@ The index is [DECISIONS.md](../DECISIONS.md).
   furniture hidden on one page still shows on another. The model's own choice does not change a page. With one view selected, the
   list's eyes are for that view, and its heading says so.
 - **Where they are.** Under the same key as the pad's sheets and traces. In Ludwig the Model section lists the layers, each with its
-  options in the row's Edit; pages stay in Sheets. The pad keeps sheets and traces and has no layers.
+  options in the row's Edit; pages stay in Sheets. The pad keeps sheets and traces and has no layers. A sketch has its own (2.7):
+  a program names them as it names those of a drawing, and the list of layers tells which sketch each is of.
 - **Drawing.** The layer picked in the list takes what is drawn. A tool whose work has a kind, such as a dimension, takes the layer of
   that kind when there is one.
 - **DXF.** A layer comes in and goes out as a layer with its name, weight, dash, colour and lock. A name that is there already is the

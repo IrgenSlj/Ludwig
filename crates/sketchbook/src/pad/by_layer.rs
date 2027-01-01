@@ -179,8 +179,8 @@ impl Pad {
     }
 
     fn by_layer(&mut self, way: Way) {
-        if self.mode == Mode::Sketch {
-            return self.refuse("a sketch has no layers".into());
+        if !self.means_layers() {
+            return self.refuse("first draw a sketch: its layers are its own".into());
         }
         if matches!(way, Way::Alone | Way::Fade) && self.goes_back() {
             return;
@@ -256,7 +256,7 @@ impl Pad {
         } else if asking.way == Way::PutOn && asking.goes.is_none() {
             return None;
         } else {
-            let id = self.book.layer_named(text, None)?.id();
+            let id = self.named(text).ok()?.id();
             if self.with_layers(asking.way, asking.goes, vec![Some(id)]) {
                 self.layer_ends();
             }

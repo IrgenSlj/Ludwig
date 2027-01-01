@@ -55,8 +55,8 @@ const KINDS: usize = 20;
 
 /// `{"dxf": text, "name": text}`, with `"unit"` for a file that does not state its own or states it wrong and `"weights"` for
 /// one that states no line weights; or as `dxf` the drawing already read from it with those. Its layers join the project's:
-/// what lies on one whose name is there already follows that one's look. A sketch has no layers, and its lines are in the
-/// hand's ink.
+/// what lies on one whose name is there already follows that one's look. In Sketch its lines are on
+/// none, in the hand's ink.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let fields = Fields::of(args).map_err(|e| e.to_string())?;
     let said = |e: Error| e.to_string();

@@ -1,6 +1,6 @@
 //! The look a program gives a row's new marks in the call itself: a pen, a width, a dash, a colour and an opacity of their own,
-//! whatever their layer's, so that no second step has to dress them. In a sketch, which has no layers, a program chooses its
-//! pens in no other way.
+//! whatever their layer's, so that no second step has to dress them. In a sketch, whose layers give
+//! no look, it is how a program chooses its pens.
 
 use super::Tint;
 use ludwig_book::edit::Edit;

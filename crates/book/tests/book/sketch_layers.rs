@@ -68,6 +68,8 @@ fn a_sketch_has_layers_of_its_own_and_the_project_does_not_list_them() {
     assert_eq!(names(book.layers_of(&sid("one")).collect()), ["l1"]);
     assert_eq!(names(book.layers_of(&sid("two")).collect()), ["l2"]);
     assert_eq!(book.layer_named("shadows", None).unwrap().meta.id, "all", "a name that a call says is the project's");
+    let called = |on: &str| book.layer_called(Some(&sid(on)), " shadows", None).map(|l| l.meta.id.as_str());
+    assert_eq!([called("one"), called("two"), called("none")], [Some("l1"), Some("l2"), None], "on a sketch, its own");
 }
 
 #[test]

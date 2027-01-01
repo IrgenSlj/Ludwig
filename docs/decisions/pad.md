@@ -117,7 +117,7 @@ the way it was dragged". Each region is hatched whole; the gesture is one undo s
 A tap on an item takes its pen (and a hatch's pattern); each later tap on another item gives it, one undo step each. The size goes over only
 between two notes or two marks, since a note's size is its lettering. A tap on empty paper, on the source, or Esc lets the style go. It is a
 tool, not an operator: it stays in hand. What it takes is also set for the pen in hand, with its layer, so what is drawn next looks the same
-(V188). In Ludwig the item also goes on the source's layer; the pad has no layers (V119).
+(V188). In Ludwig the item also goes on the source's layer; the pad has no layers (V119); in Ludwig a sketch has its own (2.7).
 
 - **Two keys take a look for the hand alone** (V188): one under a tool's values, one in the window of a colour. They are no tools: they wait
   for one click (`pad/dropper.rs`), so the tool in hand and a line in progress go on. Pen values are shared by all tools, so the look is set

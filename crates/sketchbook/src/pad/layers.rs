@@ -192,8 +192,17 @@ impl Pad {
         if !self.is_ludwig() {
             return Whose::Nobody;
         }
-        let sketch = self.book.sheet(&self.sheet).is_some_and(|s| s.head.kind == SheetKind::Trace);
-        if sketch { Whose::Sketch(&self.sheet) } else { Whose::Project }
+        self.sketch_in_hand().map_or(Whose::Project, Whose::Sketch)
+    }
+
+    fn sketch_in_hand(&self) -> Option<&SheetId> {
+        let sketch = self.book.sheet(&self.sheet).filter(|s| s.head.kind == SheetKind::Trace);
+        sketch.filter(|_| self.mode == Mode::Sketch).map(|_| &self.sheet)
+    }
+
+    /// Whether a layer can be meant by what lies on it: on a drawing, and on a sketch, by its own.
+    pub(super) fn means_layers(&self) -> bool {
+        self.mode != Mode::Sketch || matches!(self.whose(), Whose::Sketch(_))
     }
 
     /// The live layers that the list shows, in the order they were made.
@@ -363,9 +372,9 @@ impl Pad {
         Ok(())
     }
 
-    /// The live layer a call names; the sketch has none.
+    /// The live layer a call or a hand names: on a sketch one of its own, else the project's.
     pub(super) fn named(&self, name: &str) -> Result<Layer, PadError> {
-        let found = self.book.layer_named(name, None).filter(|_| self.mode != Mode::Sketch);
+        let found = self.book.layer_called(self.sketch_in_hand(), name, None);
         found.cloned().ok_or_else(|| PadError::NoLayer(name.to_owned()))
     }
 

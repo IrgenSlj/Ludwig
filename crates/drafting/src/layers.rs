@@ -38,12 +38,10 @@ pub(crate) const COMMAND: Command = Command::new(
 
 /// `{"layer": "Walls", "kind", "weight", "dash", "colour", "hidden", "faded", "locked", "system", "name", "items": [ids]}` makes the layer or
 /// changes what is given of it, then lays the items on it in its look; `"layer": null` takes them off theirs.
+/// On a sketch they are the sketch's own (2.7), which hold marks and give them no look.
 /// `"others": "hide"` hides all but it, and `"show"` shows and unlocks them.
 /// `{"layer", "view": id, "hidden"}` is for that view alone. `{"layer", "remove": true}` removes it, with what lies on it.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
-    if !cx.layered {
-        return Err("a sketch has no layers".into());
-    }
     let read = || {
         let f = Fields::of(args)?;
         let (layer, items) = (f.opt::<String>("layer")?, f.or("items", Vec::<String>::new())?);
@@ -58,7 +56,8 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         }
         return Ok(lay(items, None, cx));
     };
-    let found = cx.book.layer_named(&name, None).map(|l| (l.id(), l.def.clone()));
+    let of = cx.sketch().cloned();
+    let found = cx.book.layer_called(of.as_ref(), &name, None).map(|l| (l.id(), l.def.clone()));
     if view.is_some() || remove {
         let (id, def) = found.ok_or_else(|| format!("no layer is called {name}"))?;
         return match view {
@@ -78,9 +77,17 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         };
     }
     let mut edits = Vec::new();
-    let (id, was) = found.map_or((None, LayerDef::new(name.trim().to_owned())), |(id, def)| (Some(id), def));
+    let (id, was) = found
+        .map_or((None, LayerDef { of: of.clone(), ..LayerDef::new(name.trim().to_owned()) }), |(id, def)| {
+            (Some(id), def)
+        });
+    if of.is_some()
+        && (Relayer { hidden: None, faded: None, locked: None, name: None, ..change.clone() }) != Relayer::default()
+    {
+        return Err("a sketch's layer gives no look: its marks take theirs from `look`".into());
+    }
     let def = change.onto(&was);
-    if cx.book.layer_named(&def.name, id.as_ref()).is_some() {
+    if cx.book.layer_called(of.as_ref(), &def.name, id.as_ref()).is_some() {
         return Err("another layer has that name".into());
     }
     let id = match id {
@@ -115,7 +122,9 @@ fn set_others(but: &LayerId, others: &str, cx: &mut Cx) -> Result<Vec<Edit>, Str
         let def = LayerDef { hidden: hide, faded: hide && l.def.faded, locked: hide && l.def.locked, ..l.def.clone() };
         (l.id() != *but && def != l.def).then(|| Edit::SetLayer { id: l.id(), def })
     };
-    let edits: Vec<Edit> = cx.book.live_layers().filter_map(set).collect();
+    let of = cx.sketch();
+    let there = cx.book.layers.iter().filter(|l| !l.meta.deleted && l.def.of.as_ref() == of);
+    let edits: Vec<Edit> = there.filter_map(set).collect();
     cx.notes.push(format!("{} other layers {how}", edits.len()));
     Ok(edits)
 }
@@ -151,12 +160,17 @@ fn leave_out(layer: LayerId, def: &LayerDef, view: String, change: Relayer, cx: 
 /// `Walls: wall, 0.50 mm, dashed, #a84a2c, locked`.
 fn told(def: &LayerDef) -> String {
     let mut said: Vec<String> = def.kind.iter().map(|k| k.name().to_owned()).collect();
-    said.push(mm(def.weight));
-    said.push(def.dash.said());
+    if def.of.is_none() {
+        said.push(mm(def.weight));
+        said.push(def.dash.said());
+    }
     said.extend(def.colour.map(|c| c.to_string()));
     let states = [(def.hidden, "hidden"), (def.faded, "faded"), (def.locked, "locked")];
     said.extend(states.iter().filter(|s| s.0).map(|s| s.1.to_owned()));
     said.extend(def.system.iter().map(|s| format!("in {s}")));
+    if said.is_empty() {
+        return format!("{}: a layer of the sketch", def.name);
+    }
     format!("{}: {}", def.name, said.join(", "))
 }
 

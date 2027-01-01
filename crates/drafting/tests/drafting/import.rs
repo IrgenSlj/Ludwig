@@ -213,7 +213,7 @@ fn an_imported_area_has_its_own_colour_and_no_outline() {
     assert_eq!(made.outline, Outline::None);
 }
 
-/// A sketch has no layers: its lines are in the hand's ink, and so is what the file fills in no colour of its own.
+/// In Sketch a file's lines are in the hand's ink and on no layer, and so is what the file fills in no colour of its own.
 #[test]
 fn in_a_sketch_a_file_comes_in_the_hand_s_ink() {
     let area = "0 SOLID 62 7 10 0 20 0 11 3 21 0 12 0 22 3 0 LINE 62 1 10 0 20 0 11 3 21 0 0 SOLID 62 1 10 0 20 0 11 3 21 0 12 0 22 3 ";

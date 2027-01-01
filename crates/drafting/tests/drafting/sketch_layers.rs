@@ -2,6 +2,7 @@
 //! layers of the project stay as they were.
 
 use crate::rig::Rig;
+use crate::rig::line::typed;
 use ludwig_book::json;
 use ludwig_book::layer::LayerId;
 use ludwig_book::model::SheetId;
@@ -119,6 +120,22 @@ fn a_layer_is_hidden_alone_and_deleted_with_its_marks_each_in_one_step() {
     assert_eq!(list(&r), "People 1*");
     r.cmd(r#"{"do":"undo"}"#);
     assert_eq!(list(&r), "Shadows 1, People 1*");
+}
+
+/// By hand: what lies on a layer is picked, or its name is typed, as on a drawing.
+#[test]
+fn the_layer_commands_work_on_a_sketch_by_its_own_layers() {
+    let mut r = sketched();
+    r.cmd(r#"{"do":"new_layer","name":"Walls"}"#);
+    stroke(&mut r, 0.5);
+    r.cmd(r#"{"do":"new_layer","name":"People"}"#);
+    stroke(&mut r, 0.6);
+    let hidden = |r: &Rig, name: &str| listed(r).unwrap().list.iter().find(|l| l.def.name == name).unwrap().def.hidden;
+    r.cmd(r#"{"do":"run","id":"hide_layer"}"#);
+    typed(&mut r, "walls");
+    assert!(hidden(&r, "Walls") && !hidden(&r, "People"));
+    mode(&mut r, "design");
+    assert!(!hidden(&r, "Walls"), "the project's own of that name is as it was");
 }
 
 #[test]

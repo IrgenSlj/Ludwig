@@ -340,9 +340,6 @@ impl Pad {
             (_, Run::Back) => return Err(PadError::Call("it is a call of its own".into())),
             (_, Run::Read(_)) => return Err(PadError::Proposal(ProposalRefusal::Reads)),
         };
-        if on.is_some() && self.mode == Mode::Sketch {
-            return Err(PadError::Call("a sketch has no layers: its marks take a `look` instead".into()));
-        }
         let named = on.map(|name| self.named(name)).transpose()?;
         let mut cx = self.call_cx(entry);
         if let Some(layer) = &named {
@@ -554,7 +551,7 @@ impl Pad {
     }
 
     /// Turns to `sheet` for a call. One that is not in sight is taken as it would open: its lines have the width of its own
-    /// scale, and only a drawing has layers.
+    /// scale, and its layers are the sketch's own or the project's.
     pub(super) fn stand_on(&mut self, sheet: SheetId, seen: &InSight) {
         (self.view, self.mode) = (seen.view, seen.mode);
         if sheet != seen.sheet {

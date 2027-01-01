@@ -7,7 +7,7 @@ use ludwig_book::json::{self, Named};
 use ludwig_book::media;
 use ludwig_book::model::{Body, Book, SheetKind};
 use ludwig_book::nib::made_for;
-use ludwig_book::pen::{Medium, Pen};
+use ludwig_book::pen::{Colour, Medium, Pen};
 use ludwig_book::view::CSS_PX_PER_MM;
 use ludwig_book::views::{From, VIEWS};
 use ludwig_sketchbook::pad::{Config, Pad};
@@ -288,8 +288,8 @@ fn a_drawing_that_is_not_open_has_its_own_pen() {
     assert_eq!(made_at(pad.book(), &empty["figures"][0]["id"]), [50.0], "and on an empty one, while the page is open");
 }
 
-/// A program lays a sketch over a drawing and draws on it in the same call (V312): its marks have a look and no layer, and
-/// those on a drawing have one, whichever of the two is in sight.
+/// A program lays a sketch over a drawing and draws on it in the same call (V312). A layer it names is the sketch's own there
+/// and the project's on a drawing, whichever of the two is in sight (2.7).
 #[test]
 fn a_program_lays_a_sketch() {
     let (mut pad, mut t) = (pad(), table());
@@ -307,7 +307,7 @@ fn a_program_lays_a_sketch() {
     on["sheet"] = id.clone();
     on["layer"] = json!("Sea");
     let (_, why) = refused(&mut t, &mut doc, "draw", &on);
-    assert!(why.contains("a sketch has no layers"), "{why}");
+    assert!(why.contains("Sea"), "{why}");
     let sized = step(1, "new_sheet", json!({"name": "B", "sketch": true, "format": "A3"}));
     let (_, why) = refused(&mut t, &mut doc, "draw", &sized);
     assert!(why.contains("a sketch has no paper size"), "{why}");
@@ -323,20 +323,37 @@ fn a_program_lays_a_sketch() {
     assert!(pad.book().sheets[0].live().all(|i| i.on.is_some()));
 }
 
-/// In a sketch, which has no layers, a look is how a program chooses its pens; it asks for a layer in vain.
+/// The layers a program makes on a sketch are that sketch's, and go by their names there. They give no look, so it is told to send one (2.7).
 #[test]
-fn a_sketch_takes_a_look_and_no_layer() {
+fn a_program_works_with_the_layers_of_a_sketch() {
     let (mut pad, mut t) = (pad(), table());
-    pad.command(json::from_str(r#"{"do":"mode","mode":"sketch"}"#).unwrap()).unwrap();
     let mut doc = PadDocument::new(&mut pad);
     call(&mut t, &mut doc, "inspect", &json!({"what": "items"}));
-    let mut one = line(0, json!([]));
-    one["look"] = json!({"colour": "#b5651d", "pen": "pencil"});
-    call(&mut t, &mut doc, "draw", &one);
-    let mut on = line(1, json!([]));
-    on["layer"] = json!("Sea");
+    let across = || json!({"refs": [[0, 0], [50, 0]]});
+    let mut lay = step(0, "new_sheet", json!({"name": "Site study", "sketch": true}));
+    lay["then"] = json!([{"row": "layer", "args": {"layer": "Sea"}}]);
+    let laid = call(&mut t, &mut doc, "draw", &lay);
+    let id = laid["figures"][0]["id"].clone();
+    let mut on = step(1, "layer", json!({"layer": "sea", "colour": "#a9cbe8"}));
+    on["sheet"] = id.clone();
     let (_, why) = refused(&mut t, &mut doc, "draw", &on);
-    assert!(why.contains("a sketch has no layers"), "{why}");
+    assert!(why.contains("`look`"), "{why}");
+    on["args"] = json!({"layer": "sea"});
+    on["then"] = json!([
+        {"row": "line", "args": across(), "layer": "Sea"},
+        {"row": "line", "args": across(), "layer": "Sea", "look": {"colour": "#b5651d"}},
+    ]);
+    call(&mut t, &mut doc, "draw", &on);
+    let listed = call(&mut t, &mut doc, "inspect", &json!({"what": "layers"}));
+    let rows: Vec<_> =
+        listed["record"]["rows"].as_array().unwrap().iter().map(|l| (&l["name"], &l["sketch"])).collect();
+    assert_eq!(rows, [(&json!("Sea"), &Value::Null), (&json!("sea"), &id)], "the one is the project's");
+
+    let sketch = pad.book().sheets.iter().find(|s| id == s.id().0).unwrap();
+    let looks: Vec<_> =
+        sketch.live().map(|i| (pad.book().layer_of(i).unwrap().def.of.clone(), pad.book().pen(i).colour)).collect();
+    let own = Some(sketch.id());
+    assert_eq!(looks, [(own.clone(), None), (own, Some(Colour(0xb5_651d)))]);
 }
 
 /// A row that finds all as it asks is no fault of the rows beside it, and the program is told.

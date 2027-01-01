@@ -188,16 +188,26 @@ impl ToJson for LineRow<'_> {
     }
 }
 
-/// The project's layers, in the order they were made.
+/// The project's layers, in the order they were made, then those of its sketches, each with the id of its `sketch`.
 pub fn layers(book: &Book, offset: usize) -> Page<LayerRow<'_>> {
-    page("ludwig.draft-layers/1", offset, book.live_layers().map(LayerRow))
+    let own = book.layers.iter().filter(|l| !l.meta.deleted && l.def.of.is_some());
+    page("ludwig.draft-layers/1", offset, book.live_layers().chain(own).map(LayerRow))
 }
 
 pub struct LayerRow<'a>(pub &'a Layer);
 
 impl ToJson for LayerRow<'_> {
     fn write(&self, out: &mut Out) {
-        self.0.def.fields(out.obj().field("id", &self.0.meta.id));
+        let Layer { meta, def } = self.0;
+        let mut o = out.obj();
+        // In words: an answer about one sheet leaves out what is `of` it, and this would then pass for a layer of the project.
+        o.field("id", &meta.id);
+        let Some(sketch) = &def.of else { return def.fields(&mut o) };
+        // It has no look to give, so none is told.
+        o.field("name", &def.name).field("sketch", &sketch.0);
+        o.field_if(def.hidden, "hidden", &true)
+            .field_if(def.faded, "faded", &true)
+            .field_if(def.locked, "locked", &true);
     }
 }
 

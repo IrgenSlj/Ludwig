@@ -7,7 +7,7 @@ use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::media;
 use crate::model::{Body, Book, Item, ItemId, Meta, SheetId};
 use crate::pen::{Colour, Dash, Medium, Pen, Size};
-use crate::placed::PAPER;
+use crate::placed::{self, PAPER};
 use crate::prints::Print;
 use crate::refused::EditError;
 use std::borrow::Cow;
@@ -249,10 +249,22 @@ impl Book {
         self.layers.iter().find(|l| l.meta.id == id.0)
     }
 
-    /// The project's live layer of that name, whatever its case, `but` one: a drawing's file names its layers, and so does a call.
+    /// The project's live layer of that name, whatever its case, `but` one: a drawing's file names its layers.
     pub fn layer_named(&self, name: &str, but: Option<&LayerId>) -> Option<&Layer> {
+        self.layer_called(None, name, but)
+    }
+
+    /// The same of the layers of a sketch, `of`, or of the project, as a call names them. A sketch's background is called as the
+    /// sketch, and gives way to a layer that was given that name.
+    pub fn layer_called(&self, of: Option<&SheetId>, name: &str, but: Option<&LayerId>) -> Option<&Layer> {
         let name = name.trim();
-        self.live_layers().find(|l| l.def.name.eq_ignore_ascii_case(name) && but.is_none_or(|b| b.0 != l.meta.id))
+        let called = |l: &&Layer| {
+            !l.meta.deleted && l.def.of.as_ref() == of && l.def.name.eq_ignore_ascii_case(name) && but != Some(&l.id())
+        };
+        let mut all = self.layers.iter().filter(called);
+        let first = all.next()?;
+        let behind = of.is_some() && first.def.system.as_deref() == Some(placed::BEHIND);
+        Some(all.next().filter(|_| behind).unwrap_or(first))
     }
 
     /// The record of the layer an item lies on, a deleted one's too: its items keep the look it had.
