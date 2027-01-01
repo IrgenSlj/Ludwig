@@ -16,7 +16,7 @@ else follows the book and can be made again from it: solids, sections, elevation
 |---|---|---|---|
 | `math` | 0 | – | Numbers, tolerance, exact predicates, intersections, integrals, angles, the one stable sort |
 | `plane` | 0 | math | [The 2D kernel](PLANE.md): curves, snaps, constructions, regions, lettering |
-| `paint` | 0 | – | Paint on paper: a surface of cells, and what a stick leaves on its tooth |
+| `paint` | 0 | – | Paint on paper: the papers' grain, a surface of cells, and what a stick leaves on its tooth |
 | `ops` | 1 | – | [The command table](COMMANDS.md): ids, names, keys, modes, lifecycle, display settings |
 | `geometry` | 1 | math, plane | The contract of a solid kernel (`KernelAdapter`): checked profiles, places, budgets, what made each face |
 | `material` | 2 | math | Section hatches and their exact clip; how materials look, and the library of them |
@@ -27,7 +27,7 @@ else follows the book and can be made again from it: solids, sections, elevation
 | `book` | 3 | material, math, plane | The document: model, codec, edits with history, merge, inspection, the issued page, DXF |
 | `qualify` | 3 | geometry; test: kernel | The fixtures' runner and report, and the tests about the repository itself |
 | `engine` | 4 | book, geometry, math, plane; test: kernel | The solids of a book's parts, their sections and views, the eye they are seen from. It saves nothing |
-| `sketchbook` | 4 | book, material, math, ops, plane | [The session](SKETCHBOOK.md), the book's one writer: gestures, tools, instruments, the scene |
+| `sketchbook` | 4 | book, material, math, ops, paint, plane | [The session](SKETCHBOOK.md), the book's one writer: gestures, tools, instruments, the scene |
 | `drafting` | 5 | book, material, math, ops, plane, sketchbook | The exact commands of 2D and 3D, by hand and by call |
 | `agent` | 5 | book, llm, ops, sketchbook; test: drafting | [The agent's port and tools](AGENT.md), proposals, our own loop |
 | `mcp` | 6 | agent; test: drafting, sketchbook | The tools over the Model Context Protocol, no I/O |
