@@ -181,7 +181,7 @@ fn slender_triangles_at_a_slant_are_ruled_out_together() {
 }
 
 /// A column near the middle of a ring that is far wider: much of the ring is as far from it but for a few millimetres, which is less than
-/// its triangles may lie off it. So the search measured every two triangles there: 60 times the drawing, and as it is 13. Of two faces
+/// its triangles may lie off it. So the search measured every two triangles there: 60 times the drawing, and as it is 3. Of two faces
 /// only the nearest two triangles count, and what is no nearer than those is passed over.
 #[test]
 fn what_is_as_far_as_the_nearest_is_passed_over() {
@@ -191,6 +191,33 @@ fn what_is_as_far_as_the_nearest_is_passed_over() {
     let column = column.placed(&level).unwrap();
     let took = times_drawn(&[&ring, &column], || close(gap(&column, &ring).unwrap().distance, 2_289_000.0));
     assert!(took < 30.0, "{took:.1} times as long as to draw them");
+}
+
+/// An oval plate with a wall of 240 arcs in the same ring. Each arc is a face of its own, so 88 pairs of faces may hold the nearest points;
+/// the box around a triangle of the ring reached past it by more than these differ. The search took 32 times the drawing, and as it is 7:
+/// boxes lie along the triangles' sides, two single triangles are told apart by their own corners, and what reaches farther is halved.
+#[test]
+fn a_box_around_a_triangle_reaches_no_farther_than_it() {
+    let ring = about_y(&[circle(2_550_000.0, 0.0, 255_000.0)], None).unwrap().body;
+    let n = 240;
+    let on = |i: usize| {
+        let (sin, cos) = (2.0 * PI * i as f64 / n as f64).sin_cos();
+        (5700.0 * cos, 3800.0 * sin)
+    };
+    // The middle of each arc lies square to its chord, as far in as the oval bends there.
+    let wall = |i: usize| {
+        let ((ax, ay), (bx, by)) = (on(i), on(i + 1));
+        let (mx, my, dx, dy) = ((ax + bx) / 2.0, (ay + by) / 2.0, bx - ax, by - ay);
+        let bend = ((mx / 5700.0 * 3800.0).hypot(my / 3800.0 * 5700.0)).powi(3) / (5700.0 * 3800.0);
+        let far = bend / dx.hypot(dy);
+        ((ax, ay), arc(mx - dy * far, my + dx * far, true))
+    };
+    let plate: Round = (0..n).map(wall).collect();
+    let plate = Body::new(round_prism(&plate, &[], 0.0, 3400.0)).unwrap();
+    let level = Transform::rotation(Point3::ORIGIN, Dir3::new(Vec3::new(1.0, 0.0, 0.0)).unwrap(), 90.0);
+    let plate = plate.placed(&level).unwrap();
+    let took = times_drawn(&[&ring, &plate], || close(gap(&plate, &ring).unwrap().distance, 2_289_300.0));
+    assert!(took < 20.0, "{took:.1} times as long as to draw them");
 }
 
 /// The nearest two of many points of both.

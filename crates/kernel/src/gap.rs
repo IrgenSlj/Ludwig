@@ -13,7 +13,7 @@ use crate::turned::{half, spoke};
 use ludwig_math::curve::Arc3;
 use ludwig_math::interval::Box3;
 use ludwig_math::num::atan2;
-use ludwig_math::sorted::{sort_by, sort_by_number};
+use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::{RESOLUTION, Tol};
 use ludwig_math::vec::{Dir3, Point2, Point3, Vec2, Vec3};
 use std::ops::Range;
@@ -81,24 +81,31 @@ struct Crate {
 const CRATED: usize = 256;
 
 impl Crate {
-    /// Along the line from the point farthest from any one to the one farthest from that, and as flat as the run is beside it.
+    /// Along the second side of a tile, and as flat as the run is beside it: the two tiles that share their longest side fill such a box,
+    /// and a box along that side is twice as large and reaches past them.
     fn around(tiles: &[Tile]) -> Option<Crate> {
         let all = || tiles.iter().flat_map(|t| t.at);
-        let farthest = |from: &dyn Fn(Point3) -> Vec3| {
-            all().map(from).max_by(|a, b| a.length_squared().total_cmp(&b.length_squared())).expect("a body has faces")
-        };
-        let one = tiles[0].at[0];
-        let end = one + farthest(&|p| p - one);
-        let long = Dir3::new(farthest(&|p| p - end))?.vec();
-        let wide = Dir3::new(farthest(&|p| (p - end) - long * (p - end).dot(long)))?.vec();
-        let axes = [long, wide, long.cross(wide)];
-        let sides = axes.map(|axis| {
-            let along = all().map(|p| (p - end).dot(axis));
+        let [p, q, r] = tiles[0].at;
+        let mut sides = [q - p, r - q, p - r];
+        sort_by(&mut sides, |a, b| b.length_squared().total_cmp(&a.length_squared()));
+        let long = Dir3::new(sides[1])?.vec();
+        let off = all().map(|at| (at - p) - long * (at - p).dot(long));
+        let wide = Dir3::new(off.max_by(|a, b| a.length_squared().total_cmp(&b.length_squared()))?)?.vec();
+        let mut middle = p;
+        let mut half = [long, wide, long.cross(wide)].map(|axis| {
+            let along = all().map(|at| (at - p).dot(axis));
             let [low, high] =
                 along.fold([f64::INFINITY, f64::NEG_INFINITY], |[low, high], at| [low.min(at), high.max(at)]);
-            [axis * low.midpoint(high), axis * ((high - low) / 2.0)]
+            middle = middle + axis * low.midpoint(high);
+            axis * ((high - low) / 2.0)
         });
-        Some(Crate { middle: sides.iter().fold(end, |p, [to, _]| p + *to), half: sides.map(|[_, half]| half) })
+        sort_by(&mut half, |a, b| b.length_squared().total_cmp(&a.length_squared()));
+        Some(Crate { middle, half })
+    }
+
+    /// How far it goes to either side of its middle along a way, times the length of that.
+    fn reach(&self, way: Vec3) -> f64 {
+        self.half.iter().map(|h| h.dot(way).abs()).sum()
     }
 
     /// How far apart two are at the least: along the way between their middle lines, where they come nearest to each other.
@@ -106,8 +113,7 @@ impl Crate {
         let core = |c: &Crate| [c.middle - c.half[0], c.middle + c.half[0]];
         let [p, q] = segments(core(self), core(on));
         let Some(way) = Dir3::new(q - p).map(Dir3::vec) else { return 0.0 };
-        let reach = self.half.iter().chain(&on.half).map(|h| h.dot(way).abs()).sum::<f64>();
-        (on.middle - self.middle).dot(way) - reach
+        (on.middle - self.middle).dot(way) - self.reach(way) - on.reach(way)
     }
 }
 
@@ -116,6 +122,19 @@ struct Tile {
     at: [Point3; 3],
     face: usize,
     room: Room,
+}
+
+impl Tile {
+    /// How far apart two are at the least: along the way between their middles. A box around one reaches past it, and this tells two apart
+    /// in a fraction of the time that it takes to measure them.
+    fn apart(&self, on: &Tile) -> f64 {
+        let middle = |t: &Tile| t.at[0] + ((t.at[1] - t.at[0]) + (t.at[2] - t.at[0])) * (1.0 / 3.0);
+        let from = middle(self);
+        let Some(way) = Dir3::new(middle(on) - from) else { return 0.0 };
+        let along = |t: &Tile| t.at.map(|p| (p - from).dot(way.vec()));
+        let ([a, b, c], [d, e, f]) = (along(self), along(on));
+        d.min(e).min(f) - a.max(b).max(c)
+    }
 }
 
 /// Tiles by halves, each run halved when the search comes to it: of hundreds of thousands it looks at a few hundred.
@@ -140,6 +159,19 @@ impl Node {
         let room = self.room.apart(&on.room);
         self.lies.as_ref().zip(on.lies.as_ref()).map_or(room, |(a, b)| room.max(a.apart(b)))
     }
+
+    /// Whether it reaches farther than another along the way between the two. By as much may it be farther off than it looks, so it is
+    /// the one to halve: a plate of a few metres far from a ring of kilometres is, though every triangle of the ring is larger.
+    fn reaches_past(&self, on: &Node) -> bool {
+        let middle = |n: &Node| n.lies.as_ref().map_or(centre(&n.room.boxed), |lies| lies.middle);
+        let way = middle(on) - middle(self);
+        let reach = |n: &Node| {
+            let size = n.room.boxed.size() * 0.5;
+            let upright = size.x * way.x.abs() + size.y * way.y.abs() + size.z * way.z.abs();
+            n.lies.as_ref().map_or(upright, |lies| lies.reach(way))
+        };
+        reach(self) >= reach(on)
+    }
 }
 
 impl Tree {
@@ -158,26 +190,42 @@ impl Tree {
         self.nodes.len() - 1
     }
 
-    /// The two halves of a node with more than one tile, along the side on which their middles lie farthest apart.
+    /// The two halves of a node with more than one tile: on either side of the middle of where their own middles lie, across the side on
+    /// which these lie farthest apart. To put them in order first took longer than the search.
     fn halves(&mut self, of: usize) -> [usize; 2] {
         let Node { ref run, halves, .. } = self.nodes[of];
         if let Some(halves) = halves {
             return halves;
         }
         let run = run.clone();
-        let place = |t: &Tile| t.room.boxed.min.lerp(t.room.boxed.max, 0.5);
-        let size = Box3::around(self.tiles[run.clone()].iter().map(place)).expect("more than one").size();
+        let place = |t: &Tile| centre(&t.room.boxed);
+        let places = Box3::around(self.tiles[run.clone()].iter().map(place)).expect("more than one");
+        let size = places.size();
         let along = |p: Point3| match size {
             _ if size.x >= size.y && size.x >= size.z => p.x,
             _ if size.y >= size.z => p.y,
             _ => p.z,
         };
-        sort_by_number(&mut self.tiles[run.clone()], |t| along(place(t)));
-        let middle = run.start + run.len() / 2;
+        let half = along(centre(&places));
+        let mut middle = run.start;
+        for k in run.clone() {
+            if along(place(&self.tiles[k])) < half {
+                self.tiles.swap(k, middle);
+                middle += 1;
+            }
+        }
+        // All in one place: any half of them.
+        if middle == run.start {
+            middle += run.len() / 2;
+        }
         let halves = [self.node(run.start..middle), self.node(middle..run.end)];
         self.nodes[of].halves = Some(halves);
         halves
     }
+}
+
+fn centre(boxed: &Box3) -> Point3 {
+    boxed.min.lerp(boxed.max, 0.5)
 }
 
 /// How far apart two boxes are.
@@ -355,14 +403,13 @@ pub fn gap(first: &Body, second: &Body) -> Option<Gap> {
             continue;
         }
         let (many, others) = (one.run.len() > 1, other.run.len() > 1);
-        let mut next: Vec<(usize, usize, f64)> =
-            if many && (!others || one.room.boxed.size().length() >= other.room.boxed.size().length()) {
-                a.halves(i).map(|i| (i, j, 0.0)).to_vec()
-            } else if others {
-                b.halves(j).map(|j| (i, j, 0.0)).to_vec()
-            } else {
-                vec![]
-            };
+        let mut next: Vec<(usize, usize, f64)> = if many && (!others || one.reaches_past(other)) {
+            a.halves(i).map(|i| (i, j, 0.0)).to_vec()
+        } else if others {
+            b.halves(j).map(|j| (i, j, 0.0)).to_vec()
+        } else {
+            vec![]
+        };
         next.iter_mut().for_each(|(i, j, d)| *d = a.nodes[*i].apart(&b.nodes[*j]));
         // The nearer one is looked at first.
         sort_by(&mut next, |p, q| q.2.total_cmp(&p.2));
@@ -371,6 +418,9 @@ pub fn gap(first: &Body, second: &Body) -> Option<Gap> {
             continue;
         }
         let (s, t) = (&a.tiles[a.nodes[i].run.start], &b.tiles[b.nodes[j].run.start]);
+        if s.apart(t) > most(&found, least, &a.nodes[i], &b.nodes[j]) {
+            continue;
+        }
         let (pair, at) = ([s.face, t.face], tiles(&s.at, &t.at));
         least = least.min(wide(&at));
         let was = found.iter_mut().find(|f| f.0 == pair);
