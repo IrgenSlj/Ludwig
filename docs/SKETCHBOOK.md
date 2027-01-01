@@ -81,9 +81,10 @@ Ink goes to the sheet in hand, also under a trace. For each stretch of a line, i
 A line is cut at the painted outlines, torn edges included. All its pieces are one edit. Each sheet keeps the whole movement and the stretches that lie on it (`Stroke::kept`), so smoothing, pressure and taper are worked out
 once and are equal to the bit on both sides of a cut. The eraser shortens stretches and moves nothing. Exact lines and typed commands stay whole on their sheet.
 
-**Chalk** is a stroke like the others: what is stored is the way of the hand and how hard it pressed. Its paint follows from that, from the paper's grain and from the strokes before it, and is never
+**Chalk, pastel and charcoal** are strokes like the others: what is stored is the way of the hand and how hard it pressed; of a mouse, how fast it went. Its paint follows from that, from the paper's grain and from the strokes before it, and is never
 stored (crate `paint`, decision A8). Strokes that follow each other on a sheet are one run, as a later one fills what an earlier one left bare; a pen line between them ends the run. The cells of its paint go with the zoom
-it was drawn at, in steps of two. The same bits come out natively and in wasm, so a print shows what the screen showed.
+it was drawn at, in steps of two. The same bits come out natively and in wasm, and an SVG
+or PDF holds each run as a picture of the very cells that the screen shows, at their true size.
 
 Known limits: a stretch ends round under the edge that cuts it, so a wide marker at a slant leaves a small notch; the dot of a dotted line belongs to the paper its centre is on.
 

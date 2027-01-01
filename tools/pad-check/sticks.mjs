@@ -1,5 +1,5 @@
 // Chalk (7.1): a stroke lies on the paper's grain as the hand draws it, stays as it was when the hand lifts, mixes with the one before it,
-// and an undo takes it back. Without its module it is a plain line.
+// and an undo takes it back. A saved page holds the very cells that the screen shows. Without its module it is a plain line.
 
 import { check } from './common.mjs';
 import { drawn, on, ready, served, until } from './page.mjs';
@@ -43,6 +43,54 @@ const runs = () => window.pad.painter.runs.laid.map((l) => ({ parts: l.parts.len
 /** Whether every run is in its picture as it is wanted. */
 const done = () => window.pad.painter.runs.laid.every((l) => !l.next && !l.now.old.size && l.now.parts.length === l.parts.length);
 const shot = async (tab, name) => process.env.SHOT && (await import('node:fs')).writeFileSync(`${process.env.SHOT}-sticks-${name}.png`, Buffer.from(await tab.shot(), 'base64'));
+/** The cells of a run on the screen against those of the picture in the sheet's SVG, each from where its paint begins: how many have
+ * some, and by how much the two differ at most. And the PDF, as letters. */
+const printed = async () => {
+  const { Files } = await import('./wasm.js');
+  const { pad, painter } = window.pad;
+  const files = new Files(new URL('./files.wasm', location.href));
+  const [svg, pdf] = await Promise.all(['svg', 'pdf'].map((kind) => files.write(kind, pad.chrome().sheet, pad.book()).then((w) => w.bytes.slice())));
+  const images = [...new DOMParser().parseFromString(new TextDecoder().decode(svg), 'image/svg+xml').querySelectorAll('image')];
+  const inked = (c) => {
+    const g = c.getContext('2d');
+    const { data } = g.getImageData(0, 0, c.width, c.height);
+    let [l, r, t, b] = [c.width, -1, c.height, -1];
+    for (let i = 3; i < data.length; i += 4) {
+      if (!data[i]) continue;
+      const [x, y] = [(i >> 2) % c.width, Math.floor((i >> 2) / c.width)];
+      (l = Math.min(l, x)), (r = Math.max(r, x)), (t = Math.min(t, y)), (b = Math.max(b, y));
+    }
+    return { w: r - l + 1, h: b - t + 1, px: g.getImageData(l, t, r - l + 1, b - t + 1).data };
+  };
+  const shown = painter.runs.laid.map(({ now: { canvases } }) => {
+    const all = [...canvases.values()];
+    const [i0, j1] = [Math.min(...all.map((c) => c.i)), Math.max(...all.map((c) => c.j))];
+    const c = new OffscreenCanvas((Math.max(...all.map((a) => a.i)) - i0 + 1) * 512, (j1 - Math.min(...all.map((a) => a.j)) + 1) * 512);
+    const g = c.getContext('2d');
+    for (const { i, j, g: { canvas } } of all) g.setTransform(1, 0, 0, -1, (i - i0) * 512, (j1 - j + 1) * 512), g.drawImage(canvas, 0, 0);
+    return inked(c);
+  });
+  const runs = [];
+  for (const [k, image] of images.entries()) {
+    const picture = new Image();
+    picture.src = image.getAttribute('href');
+    await picture.decode();
+    const c = new OffscreenCanvas(picture.width, picture.height);
+    c.getContext('2d').drawImage(picture, 0, 0);
+    const [a, b] = [inked(c), shown[k]];
+    let [some, off] = [0, a.w === b?.w && a.h === b.h ? 0 : 999];
+    if (!off) {
+      // Each colour by how much it covers, as a canvas keeps it.
+      for (let i = 0; i < a.px.length; i += 4) {
+        some += a.px[i + 3] > 0;
+        off = Math.max(off, Math.abs(a.px[i + 3] - b.px[i + 3]));
+        for (let n = 0; n < 3; n++) off = Math.max(off, Math.abs(a.px[i + n] * a.px[i + 3] - b.px[i + n] * b.px[i + 3]) / 255);
+      }
+    }
+    runs.push({ some, off });
+  }
+  return { shown: shown.length, runs, pdf: btoa(Array.from(pdf, (b) => String.fromCharCode(b)).join('')) };
+};
 /** Along the first stroke, within it. */
 const ALONG = [320, 294, 360, 12];
 
@@ -132,6 +180,22 @@ try {
   });
   check((await on(tab, runs)).map((r) => r.parts).join() === '1,3' && (await on(tab, kept)), 'sticks: one further back goes without a trace');
 
+  // A sheet of each stick, and its print.
+  await on(tab, send, { do: 'new_sheet', kind: 'paper', name: 'Sticks' });
+  await on(tab, send, { do: 'look', sheet: await on(tab, () => window.pad.pad.chrome().sheet), format: 'A4' });
+  await on(tab, () => window.pad.painter.again());
+  for (const [i, tool] of ['chalk', 'pastel', 'charcoal'].entries()) {
+    await on(tab, send, { do: 'pick', tool });
+    for (const y of [300, 308]) await tab.drag([480, y + 60 * i], [600, y + 60 * i + 12], [720, y + 60 * i]);
+  }
+  await drawn(tab);
+  await until(tab, done, Boolean, 'sticks: a sheet of the three');
+  await shot(tab, 'kinds');
+  const print = await on(tab, printed);
+  if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}-sticks.pdf`, Buffer.from(print.pdf, 'base64'));
+  check(print.shown === 1 && print.runs.length === 1 && print.runs[0].some > 10_000 && print.runs[0].off < 3, `sticks: a saved page has the cells of the screen: ${JSON.stringify(print.runs)}`);
+  await on(tab, send, { do: 'pick', tool: 'select' });
+
   // Without the module.
   await on(tab, async () => {
     (await import('./dry.js')).leavePaint();
@@ -139,7 +203,7 @@ try {
     painter.again();
     painter.frame();
   });
-  const plain = await on(tab, seen, ALONG);
+  const plain = await on(tab, seen, [500, 303, 40, 8]);
   await shot(tab, 'plain');
   check(plain.full > 0.8, `sticks: without its module a stroke is a plain line: ${JSON.stringify(plain)}`);
 } finally {

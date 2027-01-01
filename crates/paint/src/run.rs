@@ -4,7 +4,7 @@
 //! next begins, so a stroke that grows costs only its new end, and one that is taken back only the tiles it lay on. A change further back works
 //! all of it out again.
 
-use crate::grain::Grain;
+use crate::grain::{Grain, Heights};
 use crate::stick::{Line, Stick, Touch};
 use crate::surface::{Surface, Tile};
 use std::collections::{BTreeMap, BTreeSet};
@@ -21,7 +21,7 @@ pub type At = (i32, i32);
 
 /// The paint of a run of strokes on a paper of one grain.
 pub struct Run {
-    grain: Grain,
+    paper: Heights,
     marks: Vec<Mark>,
     surface: Surface,
     /// The tiles under the last mark as they were before it; none where there was no tile.
@@ -32,7 +32,13 @@ pub struct Run {
 
 impl Run {
     pub fn new(grain: Grain) -> Self {
-        Self { grain, marks: Vec::new(), surface: Surface::default(), before: BTreeMap::new(), line: None }
+        Self {
+            paper: Heights::new(grain),
+            marks: Vec::new(),
+            surface: Surface::default(),
+            before: BTreeMap::new(),
+            line: None,
+        }
     }
 
     pub fn marks(&self) -> &[Mark] {
@@ -70,9 +76,9 @@ impl Run {
         if last.stick != to.stick || !way.starts_with(was) {
             return false;
         }
-        let grain = self.grain;
+        let Self { paper, surface, .. } = self;
         for touch in &way[was.len()..] {
-            self.surface.go(&mut line, touch, &|x, y| grain.height(x, y));
+            surface.go(&mut line, touch, &|x, y| paper.at(x, y));
         }
         *last = to.clone();
         self.line = Some(line);
@@ -103,14 +109,14 @@ impl Run {
     }
 
     fn lay(&mut self, mark: &Mark, changed: &mut BTreeSet<At>) {
-        let grain = self.grain;
-        let tooth = |x: i32, y: i32| grain.height(x, y);
         self.before.clear();
         self.line = None;
         for way in &mark.ways {
             let Some((first, rest)) = way.split_first() else { continue };
-            let mut line = self.surface.set(&mark.stick, first, &tooth);
-            rest.iter().for_each(|touch| self.surface.go(&mut line, touch, &tooth));
+            let (paper, surface) = (&self.paper, &mut self.surface);
+            let tooth = |x: i32, y: i32| paper.at(x, y);
+            let mut line = surface.set(&mark.stick, first, &tooth);
+            rest.iter().for_each(|touch| surface.go(&mut line, touch, &tooth));
             self.line = Some(line);
         }
         if mark.ways.len() != 1 {

@@ -75,4 +75,5 @@ mod view_table;
 mod view_title;
 mod views;
 mod walks;
+mod wet;
 mod wide;

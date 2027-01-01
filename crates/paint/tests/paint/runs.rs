@@ -99,5 +99,5 @@ fn what_is_shown_again_changes_nothing() {
 fn the_bits_are_these_on_every_target() {
     let bytes = fresh(&three()).into_values().flatten();
     let hash = bytes.fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3));
-    assert_eq!(hash, 0xf750_2b27_e48f_22d5, "{hash:#x}");
+    assert_eq!(hash, 0x4be8_5adc_20b2_bd55, "{hash:#x}");
 }

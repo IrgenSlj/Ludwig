@@ -49,7 +49,7 @@ impl Kind {
                 Nature { soft: 300.0, leaves: 1.4, full: 48_000.0, mixes: 0.25, grit: 90, rubs: 130, dust: 1 }
             }
             Kind::Charcoal => {
-                Nature { soft: 210.0, leaves: 0.6, full: 15_000.0, mixes: 0.9, grit: 190, rubs: 90, dust: 3 }
+                Nature { soft: 210.0, leaves: 1.5, full: 22_000.0, mixes: 0.9, grit: 190, rubs: 90, dust: 3 }
             }
         }
     }

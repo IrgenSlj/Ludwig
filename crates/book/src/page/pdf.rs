@@ -4,8 +4,9 @@
 //! lettering is strokes, so no font is needed. A measure viewport over the page carries the sheet's scale, so a reader's measuring tool reads model
 //! mm. Numbers are the shortest decimals that read back (`svg::num`), so the bytes are the same on every platform.
 
+use super::pack::packed;
 use super::svg::{num, opacity};
-use super::{Ink, Mark, Page};
+use super::{Ink, Mark, Page, Picture};
 use crate::paint::Rgba;
 use crate::{Point2, Vec2};
 use ludwig_math::num::{cos, sin};
@@ -34,8 +35,17 @@ pub fn pdf(page: &Page) -> Vec<u8> {
         }
         resources.push_str(" >> ");
     }
+    let pictures: Vec<&Picture> =
+        page.marks.iter().filter_map(|m| if let Ink::Picture(p) = &m.ink { Some(p) } else { None }).collect();
+    if !pictures.is_empty() {
+        resources.push_str("/XObject <<");
+        for i in 0..pictures.len() {
+            let _ = write!(resources, " /p{i} {} 0 R", FIRST + 2 * i);
+        }
+        resources.push_str(" >> ");
+    }
     let measure = page.scale.map(|s| viewport(w, h, s)).unwrap_or_default();
-    let objects = [
+    let mut objects: Vec<Vec<u8>> = [
         "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
         "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_owned(),
         format!(
@@ -44,13 +54,21 @@ pub fn pdf(page: &Page) -> Vec<u8> {
             num(h)
         ),
         format!("<< /Length {} >>\nstream\n{body}\nendstream", body.len()),
-    ];
-    // Every byte is ASCII, so the header needs no binary comment and the file reads as text.
+    ]
+    .map(String::into_bytes)
+    .into();
+    objects.extend(pictures.iter().enumerate().flat_map(|(i, p)| picture(p, FIRST + 2 * i + 1)));
+    // Every byte is ASCII but a picture's, so without one the header needs no binary comment and the file reads as text.
     let mut out = b"%PDF-1.7\n".to_vec();
+    if !pictures.is_empty() {
+        out.extend(b"%\xe2\xe3\xcf\xd3\n");
+    }
     let mut at = Vec::new();
     for (i, o) in objects.iter().enumerate() {
         at.push(out.len());
-        out.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+        out.extend_from_slice(format!("{} 0 obj\n", i + 1).as_bytes());
+        out.extend_from_slice(o);
+        out.extend_from_slice(b"\nendobj\n");
     }
     let xref = out.len();
     let mut tail = format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1);
@@ -60,6 +78,28 @@ pub fn pdf(page: &Page) -> Vec<u8> {
     let _ = write!(tail, "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objects.len() + 1);
     out.extend_from_slice(tail.as_bytes());
     out
+}
+
+/// The number of the first picture's object: the catalogue, the pages, the page and its content come before.
+const FIRST: usize = 5;
+
+/// A picture's colours, and how much each cell covers as the object after it, numbered `mask`.
+fn picture(p: &Picture, mask: usize) -> [Vec<u8>; 2] {
+    let (wide, high) = (p.wide, p.cells.len() / 4 / p.wide);
+    let object = |space: &str, more: &str, bytes: Vec<u8>| {
+        let bytes = packed(&bytes);
+        let mut out = format!(
+            "<< /Type /XObject /Subtype /Image /Width {wide} /Height {high} /ColorSpace /{space} /BitsPerComponent 8{more} /Filter /FlateDecode /Length {} >>\nstream\n",
+            bytes.len()
+        )
+        .into_bytes();
+        out.extend(bytes);
+        out.extend(b"\nendstream");
+        out
+    };
+    let colours = p.cells.chunks_exact(4).flat_map(|c| [c[0], c[1], c[2]]).collect();
+    let covers = p.cells.iter().skip(3).step_by(4).copied().collect();
+    [object("DeviceRGB", &format!(" /SMask {mask} 0 R"), colours), object("DeviceGray", "", covers)]
 }
 
 /// A viewport over the whole page whose measure is the sheet's scale: a point of paper is `25.4 / 72 × N` model mm.
@@ -79,13 +119,15 @@ fn viewport(w: f64, h: f64, scale: f64) -> String {
 /// The content stream: paper mm from the top left, y down, round caps and joins; each mark in its own state.
 fn content(page: &Page, alphas: &mut Vec<u32>) -> String {
     let mut out = format!("{} 0 0 {} 0 {} cm 1 J 1 j\n", num(PT), num(-PT), num(page.size.y * PT));
+    let mut pictures = 0;
     for m in &page.marks {
-        mark(&mut out, m, alphas);
+        mark(&mut out, m, alphas, &mut pictures);
     }
     out
 }
 
-fn mark(out: &mut String, m: &Mark, alphas: &mut Vec<u32>) {
+/// A mark's operators; of pictures, `pictures` came before.
+fn mark(out: &mut String, m: &Mark, alphas: &mut Vec<u32>, pictures: &mut usize) {
     if let Ink::Clip(ring) = &m.ink {
         if ring.is_empty() {
             return out.push_str("Q\n");
@@ -131,6 +173,12 @@ fn mark(out: &mut String, m: &Mark, alphas: &mut Vec<u32>) {
                 let _ = write!(out, "{at} m {at} l ");
             }
             out.push('S');
+        }
+        // A picture is a unit square with its top row at 1, and y runs down here.
+        Ink::Picture(p) => {
+            let (Vec2 { x: w, y: h }, at) = (p.size, pt(Point2::new(p.at.x, p.at.y + p.size.y)));
+            let _ = write!(out, "{} 0 0 {} {at} cm /p{pictures} Do", num(w), num(-h));
+            *pictures += 1;
         }
         Ink::Clip(_) | Ink::Press(_) => {}
     }

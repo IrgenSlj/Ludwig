@@ -359,7 +359,7 @@ fn drawn(page: &Page) -> String {
                     .collect(),
             },
             Ink::Segments { segs, .. } => segs.iter().map(|[a, b]| seg(*a, *b)).collect(),
-            Ink::Fill { .. } | Ink::Dots { .. } | Ink::Clip(_) | Ink::Press(_) => continue,
+            Ink::Fill { .. } | Ink::Dots { .. } | Ink::Clip(_) | Ink::Press(_) | Ink::Picture(_) => continue,
         };
         strokes.push(format!("[{i},[{}]]", curves.join(",")));
     }

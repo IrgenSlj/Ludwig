@@ -95,6 +95,19 @@ DRAWN = {
         f'<path d="M2 21.6H5.4M7.4 21.9H9.6M11.8 21.5H15.6M17.6 21.8H18.8"{ACT}/>',
         CLAY,
     ),
+    # A stick of pastel in its paper sleeve, and the broad field it leaves.
+    "pastel": (
+        f'<path d="{band(3, 9, 2.6)}"/>'
+        f'<path d="{band(9, 20, 3.4)}"/>'
+        f'<path d="M1.8 21.9H13.6M2.6 20.4H4.2"{ACT}/>',
+        OCHRE,
+    ),
+    # A twig of charcoal: thin, a little crooked, and its one soft line.
+    "charcoal": (
+        f'<path d="{poly(at(2.2, -0.6), at(3, 1.2), at(11, 1.9), at(21, 1.2), at(21, -1.4), at(12, -0.9), at(3.2, -1.6))}"/>'
+        f'<path d="M2 21.8C6 20.6 10 22.6 15.6 21.4"{ACT}/>',
+        INK,
+    ),
     # Hatch: a section hatch, 45-degree lines in a thin dashed boundary (H7).
     "hatch": (
         '<path d="M4 4H20V20H4Z" data-dash="2.2 1.5" data-w="0.6"/>'
@@ -485,7 +498,7 @@ SHARED = {
 }
 
 # Ids drawn at both weights (the tool keys); the rest only at the small weight.
-TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brush", "marker", "chalk"]
+TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brush", "marker", "chalk", "pastel", "charcoal"]
 TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "window_hatch", "text", "sticky"]
 TOOLS += ["dimension", "leader", "level_mark", "polyline", "move", "copy", "rotate", "mirror", "scale", "align", "array"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]

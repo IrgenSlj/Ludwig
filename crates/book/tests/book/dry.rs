@@ -65,7 +65,7 @@ fn a_chalk_stroke_from_a_file_has_the_same_paint_everywhere() {
     let Body::Stroke(again) = json::from_str(&text).unwrap() else { panic!("{text}") };
     let paint = painted(&[dry(&one, chalk())]);
     assert_eq!(paint, painted(&[dry(&again, chalk())]));
-    assert_eq!(paint, 0xca39_bd6f_38af_043c, "{paint:#x}");
+    assert_eq!(paint, 0x687b_a232_b295_bd36, "{paint:#x}");
 }
 
 #[test]
@@ -160,4 +160,19 @@ fn a_moved_mark_finds_other_grain_and_its_bounds_hold_all_of_it() {
         lo.x <= q.x - d.width / 2.0 && q.x + d.width / 2.0 <= hi.x && lo.y <= q.y - d.width / 2.0
     };
     assert!(d.ways[0].iter().all(|n| inside(n.at)));
+}
+
+/// A hand with a mouse: how fast it goes stands for how hard it presses, and that too is the same numbers everywhere.
+#[test]
+fn without_a_pen_a_slow_hand_presses_harder_and_its_paint_is_the_same_everywhere() {
+    let drawn = |speed: f64| {
+        let slower = |s: Sample| Sample { t_ms: s.t_ms / speed, pressure: 0.5, ..s };
+        let samples = stroke(TRUE).samples.into_iter().map(slower).collect();
+        dry(&Stroke { pressure: Pressure::Simulated, samples, ..stroke(TRUE) }, chalk())
+    };
+    let mean = |d: &Dry| d.ways[0].iter().map(|n| n.press).sum::<f64>() / d.ways[0].len() as f64;
+    let (slow, fast) = (drawn(0.25), drawn(4.0));
+    assert!(mean(&slow) > mean(&fast) + 0.1, "{} {}", mean(&slow), mean(&fast));
+    let paint = painted(&[slow, fast]);
+    assert_eq!(paint, 0x981e_7199_c7eb_414f, "{paint:#x}");
 }

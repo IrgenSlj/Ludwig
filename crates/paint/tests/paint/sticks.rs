@@ -105,5 +105,5 @@ fn the_bits_are_the_same_everywhere() {
         let all = s.places().collect::<Vec<_>>().into_iter().flat_map(|at| s.picture(at));
         all.fold(0xcbf2_9ce4_8422_2325, |h: u64, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3))
     });
-    assert_eq!(bits, [0x1556_e0aa_be65_1e20, 0x97d0_beca_639f_1529, 0x90b2_14b2_4b6b_1ed4], "{bits:#x?}");
+    assert_eq!(bits, [0x1556_e0aa_be65_1e20, 0x97d0_beca_639f_1529, 0x1ae8_f77c_a76a_a480], "{bits:#x?}");
 }

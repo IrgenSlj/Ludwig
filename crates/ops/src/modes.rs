@@ -152,7 +152,18 @@ static TRANSFORM: Group = Group {
 static MEDIA: Group = Group {
     id: "draw",
     name: "Draw",
-    rows: &[&p::PENCIL, &p::FREE, &p::PEN, &p::INK, &p::BRUSH, &p::MARKER, &p::CHALK, &p::WATERCOLOUR],
+    rows: &[
+        &p::PENCIL,
+        &p::FREE,
+        &p::PEN,
+        &p::INK,
+        &p::BRUSH,
+        &p::MARKER,
+        &p::CHALK,
+        &p::PASTEL,
+        &p::CHARCOAL,
+        &p::WATERCOLOUR,
+    ],
 };
 
 /// Exact on a sketch too: a host that draws exactly brings them, also the ones the hand has a way of its own for.

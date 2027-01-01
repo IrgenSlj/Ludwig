@@ -1,6 +1,6 @@
 //! The papers' grain: what a light hand leaves on it, and where it repeats.
 
-use ludwig_paint::grain::{Grain, PERIOD};
+use ludwig_paint::grain::{Grain, Heights, PERIOD};
 use ludwig_paint::stick::{Kind, Stick, Touch};
 use ludwig_paint::surface::Surface;
 
@@ -61,6 +61,10 @@ fn a_paper_repeats_and_has_the_same_bits_everywhere() {
         for (x, y) in [(0, 0), (-1, 7), (300, -40), (511, 511)] {
             assert_eq!(grain.height(x, y), grain.height(x + PERIOD, y - PERIOD));
         }
+        let kept = Heights::new(grain);
+        for (x, y) in (-700..700).step_by(37).flat_map(|y| (-700..700).step_by(29).map(move |x| (x, y))) {
+            assert_eq!((kept.at(x, y), kept.at(x, y)), (grain.height(x, y), grain.height(x, y)), "{x} {y}");
+        }
     }
     let bits = ALL.map(|g| {
         let cells = (0..96).flat_map(|y| (0..96).map(move |x| g.height(x, y)));
@@ -68,7 +72,38 @@ fn a_paper_repeats_and_has_the_same_bits_everywhere() {
     });
     assert_eq!(
         bits,
-        [0xd592_7ae6_b3c8_293e, 0xc616_5ec3_76bb_9d2d, 0xcd73_0b58_506a_85f3, 0x4c76_2575_2021_05c1],
+        [0x4dd8_e98e_73b0_2c66, 0x2b3f_c17a_1744_6cff, 0x289d_76e4_34a0_a049, 0x8f43_d477_1c41_0a10],
         "{bits:#x?}"
     );
+}
+
+/// How alike the heights are so many cells along and up: 1 the same, 0 nothing to do with each other.
+fn alike(grain: Grain, far: [i32; 2]) -> f64 {
+    let all = || (0..PERIOD).flat_map(|y| (0..PERIOD).map(move |x| (x, y)));
+    let of = |x, y| f64::from(grain.height(x, y)) - 127.0;
+    let own = all().map(|(x, y)| of(x, y) * of(x, y)).sum::<f64>();
+    all().map(|(x, y)| of(x, y) * of(x + far[0], y + far[1])).sum::<f64>() / own
+}
+
+/// Which way the slopes face: 1 all along the sheet or up it, -1 all askew, 0 any way alike.
+fn squares(grain: Grain) -> f64 {
+    let of = |x, y| f64::from(grain.height(x, y));
+    let slope = |(x, y)| (of(x + 2, y) - of(x - 2, y), of(x, y + 2) - of(x, y - 2));
+    let all =
+        (0..PERIOD).flat_map(|y| (0..PERIOD).map(move |x| (x, y))).map(slope).filter(|(a, b)| a * a + b * b > 0.0);
+    let (facing, steep) = all.fold((0.0, 0.0), |(facing, steep), (a, b)| {
+        let g = a * a + b * b;
+        (facing + g - 8.0 * a * a * b * b / g, steep + g)
+    });
+    facing / steep
+}
+
+/// Hills that stand in squares along the sheet, or come again beside themselves, are seen at once in a field of chalk.
+#[test]
+fn a_rough_paper_has_slopes_that_face_any_way_and_no_hills_come_twice() {
+    let all = ALL.map(squares);
+    assert!(all.iter().all(|v| v.abs() < 0.1), "{all:?}");
+    for far in [[128, 0], [256, 0], [0, 192], [128, 64], [96, -64], [256, 256]] {
+        assert!(alike(Grain::ROUGH, far).abs() < 0.1, "{far:?}: {}", alike(Grain::ROUGH, far));
+    }
 }

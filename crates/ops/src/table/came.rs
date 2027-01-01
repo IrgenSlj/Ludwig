@@ -190,4 +190,6 @@ pub const CAME: &[&str] = &[
     "recipe",
     "keep_recipe",
     "chalk",
+    "pastel",
+    "charcoal",
 ];

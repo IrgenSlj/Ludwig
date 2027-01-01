@@ -4,6 +4,7 @@
 //! decimals that read back to the same bits, with no exponent and no -0, so the bytes are the same on every platform.
 //! The lettering is strokes, so no font is needed. Each mark is one element on one line, in paint order.
 
+use super::pack::{letters, png};
 use super::{Ink, Mark, Page};
 use crate::Point2;
 use crate::paint::Rgba;
@@ -107,6 +108,18 @@ fn mark(out: &mut String, i: usize, m: &Mark) {
                 let _ = write!(out, "<circle cx=\"{}\" cy=\"{}\" r=\"{r}\"/>", num(p.x), num(p.y));
             }
             writeln!(out, "</g>")
+        }
+        Ink::Picture(p) => {
+            let (opacity, of) = (opacity(m.colour.0 & 0xff), letters(&png(p.wide, &p.cells)));
+            writeln!(
+                out,
+                "<image x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" opacity=\"{}\" preserveAspectRatio=\"none\" href=\"data:image/png;base64,{of}\"/>",
+                num(p.at.x),
+                num(p.at.y),
+                num(p.size.x),
+                num(p.size.y),
+                num(opacity)
+            )
         }
         Ink::Press(true) => writeln!(out, "<g style=\"mix-blend-mode:multiply\">"),
         Ink::Press(false) => writeln!(out, "</g>"),

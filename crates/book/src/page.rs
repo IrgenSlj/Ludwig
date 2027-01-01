@@ -4,7 +4,8 @@
 //! the way SVG counts. It is built from what the painter draws, so it shows what the sheet shows: a centreline
 //! keeps its segments, arcs and circles exactly (the y flip turns each arc the other way about its own centre),
 //! the pen's ink and a wash are filled rings, a hatch is its segments, a dimension's number is the lettering's
-//! strokes. What a page cannot carry yet, a note in the hand's font or a picture, is left out and its item named.
+//! strokes; what a stick drew is a picture of its paint. What a page cannot carry yet, a note in the hand's font or
+//! a placed picture, is left out and its item named.
 //! Only paper is paged: a loose page or a drawing sheet, whose units are paper mm, with a size.
 
 use crate::beside;
@@ -16,9 +17,14 @@ use crate::{Point2, Vec2};
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::{Circle, Refusal};
 use ludwig_plane::path::{Path, Refused, Span};
+use wet::Wet;
 
+pub mod pack;
 pub mod pdf;
 pub mod svg;
+mod wet;
+
+pub use wet::Picture;
 
 /// A sheet as paper.
 #[derive(Clone, Debug, PartialEq)]
@@ -56,6 +62,8 @@ pub enum Ink {
     Clip(Vec<Point2>),
     /// What follows multiplies with what lies under it, until this says no more.
     Press(bool),
+    /// Paint, as a picture; of the mark's colour only the opacity counts.
+    Picture(Picture),
 }
 
 /// Why a sheet has no page.
@@ -100,10 +108,19 @@ impl Page {
             Page { size: rect.max - rect.min, scale: anchor.world_per_unit(), marks: Vec::new(), left_out: Vec::new() };
         let (strip, print) =
             (beside::items(book, sheet), sheet.head.print.as_ref().and_then(|_| book.print_on(&sheet.id())));
-        // A construction line is for the drawing alone, so a page that leaves it out loses nothing.
-        for item in sheet.live().filter(|i| !matches!(i.body, Body::Construction(_))).chain(&strip) {
+        let mut wet = Wet::new(sheet.head.stock().relief());
+        for item in sheet.live().chain(&strip) {
             let mut whole = true;
             for part in Derived::on(book, print, item).parts {
+                if let Geom::Dry(dry) = &part.geom {
+                    wet.lay(dry, part.colour, &rect, &mut page.marks);
+                    continue;
+                }
+                wet.ends(&rect, &mut page.marks);
+                // A construction line is for the drawing alone, so a page that leaves it out loses nothing.
+                if matches!(item.body, Body::Construction(_)) {
+                    continue;
+                }
                 match ink(&part.geom, &rect)
                     .map_err(|fault| Unpaged::Path { item: ItemId(item.meta.id.clone()), fault })?
                 {
@@ -115,6 +132,7 @@ impl Page {
                 page.left_out.push(ItemId(item.meta.id.clone()));
             }
         }
+        wet.ends(&rect, &mut page.marks);
         Ok(page)
     }
 }
@@ -136,12 +154,12 @@ fn ink(geom: &Geom, rect: &Rect) -> Result<Option<Ink>, Refused> {
         Geom::Lines { segs, width } => Ink::Segments { segs: segs.iter().map(|s| s.map(&f)).collect(), width: *width },
         Geom::Stretches { rings, .. } => Ink::Fill { rings: rings.iter().map(|r| all(r)).collect(), even_odd: false },
         Geom::Ink(ring) => Ink::Fill { rings: vec![all(ring)], even_odd: false },
-        Geom::Dry(dry) => Ink::Fill { rings: dry.rings().iter().map(|r| all(r)).collect(), even_odd: false },
         Geom::Rings(rings) => Ink::Fill { rings: rings.iter().map(|r| all(r)).collect(), even_odd: true },
         Geom::Dots { at, r } => Ink::Dots { at: all(at), r: *r },
         Geom::Clip(ring) => Ink::Clip(all(ring)),
         Geom::Press(on) => Ink::Press(*on),
-        Geom::Endless { .. }
+        Geom::Dry(_)
+        | Geom::Endless { .. }
         | Geom::Text { .. }
         | Geom::Image { .. }
         | Geom::Frame(_)

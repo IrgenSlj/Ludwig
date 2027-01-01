@@ -60,6 +60,11 @@ Light, print, type, laser and paint: the tools of the Art mode and what they are
   fine as the hand saw it, and strokes of one zoom share a grid whatever their width. Strokes that follow each other with such cells are a run,
   in which a later one fills what an earlier one left; anything between them ends it. The module `paint-web` works a run out tile by tile: a
   growing stroke costs only its new end, and the page keeps the tiles as pictures. Without the module a stroke is a plain line.
+- **On a print (2027-01-01).** A page that is saved works the same runs out and holds each as a picture, a cell a pixel: 0.125 mm is 203 to the
+  inch. The packer and the PNG are our own, 150 lines; codes made for each picture would save an eighth and are twice the code.
+- **The papers' hills (2027-01-01)** are a field of slopes on a lattice that lies askew, another way for each size. Heights on a lattice along the
+  sheet showed its squares in every field of chalk. From here a change to these rules changes saved drawings: it comes as a new edition that a
+  book names, and a book that names none has this one.
 - **Speed (2027-01-01).** 200 strokes of 900 px took 16.5 s to work out, which opening a book, or a change to an old stroke, asks for; now 1.7 s.
   The module is built for speed (2.3 times), a row of cells has no branch and uses vector instructions (1.9), and cells are never under
   0.45 px (2.3). The page gives it 8 ms of a frame and shows the old picture until the new one is there. A stroke's own frame takes 1.6 ms.

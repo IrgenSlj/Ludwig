@@ -496,7 +496,7 @@ const fn lay(cmd: &'static CommandSpec, k: instrument::Kind) -> Entry {
 }
 
 /// Every entry, a command's variants after its own entry.
-pub static ENTRIES: [Entry; 36] = [
+pub static ENTRIES: [Entry; 38] = [
     tool(&p::FREE, Kind::Freehand),
     tool(&s::LINE, Kind::Polyline),
     tool(&s::PAN, Kind::Hand),
@@ -533,6 +533,8 @@ pub static ENTRIES: [Entry; 36] = [
     tool(&s::TO_FRONT, Kind::Instant(Call::new(crate::pad::front_call, r#"{"items":["table"]}"#))),
     tool(&s::TO_BACK, Kind::Instant(Call::new(crate::pad::back_call, r#"{"items":["table"]}"#))),
     medium(&p::CHALK, Medium::Chalk),
+    medium(&p::PASTEL, Medium::Pastel),
+    medium(&p::CHARCOAL, Medium::Charcoal),
 ];
 
 /// The entries a session offers: the pad's, and a host's beside them.

@@ -69,7 +69,7 @@ const STEADY: Spec = Spec { tilt_widens: false, ..PENCIL };
 const STICK: Spec = Spec { lo: 1.0, span: 0.0, tapers: false, ..STEADY };
 
 /// In the order of [`Medium::ALL`].
-const TABLE: [Media; 6] = [
+const TABLE: [Media; 8] = [
     Media { medium: Medium::Pencil, spec: PENCIL, ink: Colour(0x4f_5358), stick: None },
     Media {
         medium: Medium::Pen,
@@ -100,6 +100,18 @@ const TABLE: [Media; 6] = [
         spec: Spec { width: 14.0, ..STICK },
         ink: Colour(0x93_4a36),
         stick: Some(Kind::Chalk),
+    },
+    Media {
+        medium: Medium::Pastel,
+        spec: Spec { width: 18.0, ..STICK },
+        ink: Colour(0xb5_833a),
+        stick: Some(Kind::Pastel),
+    },
+    Media {
+        medium: Medium::Charcoal,
+        spec: Spec { width: 10.0, ..STICK },
+        ink: Colour(0x2a_2826),
+        stick: Some(Kind::Charcoal),
     },
 ];
 
