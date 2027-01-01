@@ -37,7 +37,7 @@ const AROUND: usize = 2;
 /// So far from any water paper is dry again, and a later wash has an edge there.
 const DRY: usize = 4;
 /// Steps after which it looks again where the water's edge is.
-const LOOKS: u64 = 8;
+pub(crate) const LOOKS: u64 = 8;
 /// Until the next look water goes a cell a step at most: so far beyond it there are cells, and something may move.
 const BEYOND: i32 = LOOKS as i32 + DRY as i32 + 1;
 /// Cells that are made beyond those asked for, so that a brush on its way seldom asks.

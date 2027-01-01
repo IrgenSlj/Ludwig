@@ -8,7 +8,7 @@ use crate::run::At;
 use crate::spare::Spare;
 use crate::stick::Touch;
 use crate::surface::SIDE;
-use crate::water::{Brush, PAPER, Water};
+use crate::water::{Brush, LOOKS, PAPER, Water};
 
 /// Water cells along a tile's side.
 const ACROSS: i32 = SIDE as i32 / PAPER;
@@ -24,7 +24,8 @@ pub struct Dab {
     pub after: u32,
 }
 
-/// One stroke of a wet brush, in one way or more. It begins `at` so many steps after the sheet's first, or when the one before it ends.
+/// One stroke of a wet brush, in one way or more. It begins `at` this step of the clock, or when the one before it
+/// ends. One that is older than the one before it, as a copy is, begins when all is dry, and those after it keep their distance to it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Wash {
     pub brush: Brush,
@@ -54,6 +55,14 @@ struct Next {
     dab: usize,
 }
 
+/// The sheet's own time: how far it is ahead of the clock that the washes were drawn by, and which wash began last, and when.
+#[derive(Clone, Copy, Debug, Default)]
+struct Time {
+    ahead: u64,
+    last: Option<usize>,
+    began: u64,
+}
+
 /// A part of the sheet in water cells: its lowest and its highest.
 type Part = [[i32; 2]; 2];
 
@@ -62,11 +71,10 @@ pub struct Washes {
     paper: Heights,
     water: Water,
     washes: Vec<Wash>,
-    /// When each begins.
-    begins: Vec<u64>,
+    time: Time,
     next: Next,
     /// All dry, before the wash of this number: the empty sheet first.
-    dry: Vec<(usize, Water)>,
+    dry: Vec<(usize, Water, Time)>,
     changed: Option<Part>,
 }
 
@@ -75,10 +83,10 @@ impl Washes {
         let water = Water::new(grain);
         Self {
             paper: Heights::new(grain),
-            dry: vec![(0, water.clone())],
+            dry: vec![(0, water.clone(), Time::default())],
             water,
             washes: Vec::new(),
-            begins: Vec::new(),
+            time: Time::default(),
             next: Next::default(),
             changed: None,
         }
@@ -95,32 +103,27 @@ impl Washes {
         let grows = self.washes.get(keep).zip(new.first()).is_some_and(|(was, to)| was.leads_to(to));
         // One that only grows is played as far as it was known; what has begun of any other is taken back.
         let stays = keep + usize::from(grows);
-        let begun = self.next.wash + usize::from(self.next.way + self.next.dab > 0);
+        let begun = self.time.last.map_or(0, |last| last + 1);
         self.washes.truncate(keep);
         self.washes.extend_from_slice(new);
-        self.begins.truncate(keep);
-        for wash in &self.washes[self.begins.len()..] {
-            let before = self.begins.len().checked_sub(1);
-            let end = before.map_or(0, |i| self.begins[i] + self.washes[i].long());
-            self.begins.push(wash.at.max(end));
-        }
         self.skip();
-        let late = self.due().is_some_and(|due| due < self.water.steps());
+        let late = !self.waits() && self.due().is_some_and(|due| due < self.water.steps());
         if begun > stays || late {
             self.back(keep);
         }
     }
 
-    /// Plays on until the step `until`, or until all is dry, but no more than `most` steps of water. Whether it came there.
+    /// Plays on until the step `until` of the clock, or until all is dry, but no more than `most` steps of water. Whether it came there.
     pub fn go(&mut self, until: u64, mut most: u32) -> bool {
         loop {
-            let due = self.due().filter(|due| *due <= until);
-            let now = self.water.steps();
-            if due.is_some_and(|due| due <= now || !self.water.wet()) {
+            let (now, wet, waits) = (self.water.steps(), self.water.wet(), self.waits());
+            let end = until.saturating_add(self.time.ahead);
+            let comes = if waits { !wet } else { self.due().is_some_and(|due| due <= end && (due <= now || !wet)) };
+            if comes {
                 self.lay();
                 continue;
             }
-            if !self.water.wet() || now >= until {
+            if !wet || (now >= end && !waits) {
                 return true;
             }
             if most == 0 {
@@ -152,23 +155,47 @@ impl Washes {
         (-1..=ACROSS).any(|y| (-1..=ACROSS).any(|x| self.water.paint(at.0 * ACROSS + x, at.1 * ACROSS + y) != [0; 3]))
     }
 
-    /// When the next dab comes.
+    /// Whether the next wash has to wait until all is dry.
+    fn waits(&self) -> bool {
+        let next = self.next.wash;
+        let older = || Some(self.washes.get(next)?.at < self.washes.get(next.checked_sub(1)?)?.at);
+        self.time.last != Some(next) && older().unwrap_or(false)
+    }
+
+    /// When the next dab comes, by the sheet's own time.
     fn due(&self) -> Option<u64> {
-        let Next { wash, way, dab } = self.next;
-        let dab = self.washes.get(wash)?.ways.get(way)?.get(dab)?;
-        Some(self.begins[wash] + u64::from(dab.after))
+        let Next { wash: next, way, dab } = self.next;
+        let wash = self.washes.get(next)?;
+        let after = u64::from(wash.ways.get(way)?.get(dab)?.after);
+        Some(match self.time.last {
+            Some(last) if last == next => self.time.began + after,
+            last => {
+                let end = last.and_then(|last| self.washes.get(last)).map_or(0, |last| self.time.began + last.long());
+                (wash.at + self.time.ahead).max(end)
+            }
+        })
     }
 
     fn lay(&mut self) {
         let Next { wash: at, way, dab } = self.next;
-        let (Some(due), Some(wash)) = (self.due(), self.washes.get(at)) else { return };
-        if !self.water.wet() {
-            if way + dab == 0 && self.dry.last().is_none_or(|(before, _)| *before < at) {
-                self.dry.push((at, self.water.clone()));
+        let (waits, due) = (self.waits(), self.due());
+        let (Some(mut due), Some(wash)) = (due, self.washes.get(at)) else { return };
+        let dry = !self.water.wet();
+        if self.time.last != Some(at) {
+            if dry && self.dry.last().is_none_or(|(before, ..)| *before < at) {
+                self.dry.push((at, self.water.clone(), self.time));
                 if self.dry.len() > KEPT + 1 {
                     self.dry.remove(1);
                 }
             }
+            if waits {
+                // Whole looks of the water, so that it goes as it did where this is a copy of.
+                self.time.ahead = self.water.steps().saturating_sub(wash.at).next_multiple_of(LOOKS);
+                due = wash.at + self.time.ahead;
+            }
+            (self.time.last, self.time.began) = (Some(at), due);
+        }
+        if dry {
             self.water.wait(due);
         }
         let way = &wash.ways[way];
@@ -199,9 +226,9 @@ impl Washes {
     /// Back to the last time that all was dry before the wash `keep` came.
     fn back(&mut self, keep: usize) {
         self.touched(self.water.whole());
-        self.dry.retain(|(before, _)| *before <= keep);
-        if let Some((before, water)) = self.dry.last() {
-            self.water = water.clone();
+        self.dry.retain(|(before, ..)| *before <= keep);
+        if let Some((before, water, time)) = self.dry.last() {
+            (self.water, self.time) = (water.clone(), *time);
             self.next = Next { wash: *before, way: 0, dab: 0 };
         }
         self.skip();

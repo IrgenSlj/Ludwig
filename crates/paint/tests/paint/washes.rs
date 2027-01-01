@@ -121,3 +121,30 @@ fn where_tape_lay_the_paper_stays_dry() {
     // The tile from 24 to 32 mm lies beneath, but for a millimetre; those on both sides are painted.
     assert!(tile(3) < SIDE * SIDE / 4 && tile(2) > SIDE * SIDE / 2 && tile(5) > SIDE * SIDE / 2);
 }
+
+/// Copies carry the times of what they were made from, so the clock goes back at them.
+#[test]
+fn copies_are_as_dry_and_as_wet_together_as_what_they_were_made_from() {
+    let set = [wash(700, 20.0, BLUE), wash(770, 28.0, [230, 150, 90]), wash(5000, 24.0, BLUE)];
+    // The paper repeats after 64 mm, so there a copy comes to the same picture.
+    let copy = |wash: &Wash| {
+        let mut wash = wash.clone();
+        wash.ways[0].iter_mut().for_each(|dab| dab.touch.y += 64.0);
+        wash
+    };
+    let all: Vec<Wash> = set.iter().cloned().chain(set.iter().map(copy)).collect();
+    let page = played(&all);
+    let alone = played(&set);
+    for ((i, j), tile) in &alone.0 {
+        assert!(page.0.get(&(*i, *j)) == Some(tile), "the first ones at {i}, {j}");
+        assert!(page.0.get(&(*i, j + 8)) == Some(tile), "their copies at {i}, {j}");
+    }
+    // One drawn live after them shows at once, whatever their clock says.
+    let mut washes = Washes::new(Grain::ROUGH);
+    washes.show(0, &all);
+    assert!(washes.go(u64::MAX, u32::MAX));
+    washes.changed();
+    washes.show(all.len(), &[wash(9000, 50.0, BLUE)]);
+    assert!(washes.go(9000, u32::MAX));
+    assert!(washes.wet() && washes.changed().iter().any(|(at, there)| *there && *at == (1, 6)));
+}
