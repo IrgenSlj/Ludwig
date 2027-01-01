@@ -168,8 +168,6 @@ pub enum Move {
     Stand(From),
     /// To the kept view at a place in the report's list.
     Kept(usize),
-    /// One part, by its place in the report's list, in the middle.
-    Part(usize),
     /// By degrees, as typed: the model to the right, the eye up.
     Turn {
         right: f64,
@@ -218,7 +216,6 @@ impl Move {
             5 => Move::Stand(*From::ALL.get(nth(a)?)?),
             6 => Move::Kept(nth(a)?),
             7 => Move::Turn { right: a, up: b },
-            8 => Move::Part(nth(a)?),
             9 => Move::Keep,
             10 => Move::Back,
             11 => Move::Leave { still: a != 0.0 },
@@ -238,13 +235,24 @@ pub enum Named {
     Solids(String),
     /// All that lies between its lowest corner and its highest.
     Box([[f64; 3]; 2]),
+    /// What is picked: solids at one of their places or at all of them, and the straight pieces of lines.
+    Picked { solids: Vec<(PartId, Option<u32>)>, lines: Vec<[[f64; 3]; 2]> },
 }
 
-/// A name, or `[x, y, z, x, y, z]`.
+/// A name, `[x, y, z, x, y, z]`, or `{"solids": [{"part", "place"}], "lines": [[[x, y, z], [x, y, z]]]}`.
 impl FromJson for Named {
     fn read(v: &Value) -> Result<Self, json::Error> {
         if let Value::Str(name) = v {
             return Ok(Self::Solids(name.clone()));
+        }
+        if let Value::Obj(_) = v {
+            let f = Fields::of(v)?;
+            let solids = f.req::<Vec<Value>>("solids")?;
+            let one = |v: &Value| Fields::of(v).and_then(|f| Ok((PartId(f.req("part")?), f.opt("place")?)));
+            return Ok(Self::Picked {
+                solids: solids.iter().map(one).collect::<Result<_, _>>()?,
+                lines: f.req("lines")?,
+            });
         }
         let [a, b, c, d, e, f] = <[f64; 6]>::read(v)?;
         Ok(Self::Box([[a, b, c], [d, e, f]]))
@@ -449,7 +457,6 @@ impl Host {
             Move::Zoom { x, y, by } => view.zoom([x, y], by),
             Move::Resize { width, height } => view.resize(width, height),
             Move::Fit => view.fit_with(parts, lines),
-            Move::Part(i) => view.fit(parts.get(i..=i).unwrap_or(parts)),
             Move::Stand(at) => {
                 view.stand(at, parts);
                 view.fit_with(parts, lines);
@@ -518,32 +525,38 @@ impl Host {
 
     /// Names what [`Move::Near`] and [`Move::About`] mean: how many solids in sight it is, each place counted. With 0 they move nothing.
     pub fn name(&mut self, to: &Named) -> usize {
-        let name = match to {
-            Named::Box(ends) => {
-                self.named = vec![corners(*ends)];
-                return 1;
-            }
-            Named::Solids(name) => name,
-        };
-        let (book, parts) = (&self.book, self.shown());
-        let layer = book.layer_named(name, None).map(|l| l.id());
-        let on = |part: &Part, at: PlaceId| {
-            let on = part.def.places.find(at).and_then(|at| part.on_layer(book, at));
-            on.is_some_and(|l| Some(l.id()) == layer)
-        };
-        let mut all = Vec::new();
-        for (id, made) in parts {
+        let (book, mut all) = (&self.book, Vec::new());
+        for (id, made) in self.shown() {
             let (Some(part), Ok(made)) = (self.part(id), made) else { continue };
             all.extend(made.seen().map(|s| (part, s.id, stands(made, s))));
         }
-        let is = |way, part: &Part, at| match way {
-            0 => part.meta.id == *name,
-            1 => part.def.name == *name,
-            _ => on(part, at),
+        let those = |is: &dyn Fn(&Part, PlaceId) -> bool| -> Vec<Corners> {
+            all.iter().filter(|(part, at, _)| is(part, *at)).map(|(.., c)| *c).collect()
         };
-        let mut ways =
-            (0..3).map(|way| all.iter().filter(move |(part, at, _)| is(way, part, *at)).map(|(.., c)| *c).collect());
-        self.named = ways.find(|found: &Vec<Corners>| !found.is_empty()).unwrap_or_default();
+        self.named = match to {
+            Named::Box(ends) => vec![corners(*ends)],
+            Named::Picked { solids, lines } => {
+                let is = |part: &Part, at: PlaceId| {
+                    solids.iter().any(|(id, place)| id.0 == part.meta.id && place.is_none_or(|place| place == at.0))
+                };
+                those(&is).into_iter().chain(lines.iter().map(|ends| corners(*ends))).collect()
+            }
+            Named::Solids(name) => {
+                let layer = book.layer_named(name, None).map(|l| l.id());
+                let on = |part: &Part, at: PlaceId| {
+                    let on = part.def.places.find(at).and_then(|at| part.on_layer(book, at));
+                    on.is_some_and(|l| Some(l.id()) == layer)
+                };
+                let mut found = those(&|part, _| part.meta.id == *name);
+                if found.is_empty() {
+                    found = those(&|part, _| part.def.name == *name);
+                }
+                if found.is_empty() {
+                    found = those(&on);
+                }
+                found
+            }
+        };
         self.named.len()
     }
 

@@ -493,11 +493,15 @@ fn one_part_fills_the_view_and_one_that_is_not_there_is_all_of_them() {
     let amid =
         |host: &Host| serde_json::from_str::<Value>(&host.pick(400.0, 300.0, 6.0)).map(|v| v["part"].clone()).ok();
     assert_eq!(amid(&host), None, "nothing lies between the two");
-    host.turn(Move::of(8, 1.0, 0.0, 0.0).unwrap());
-    assert_eq!(amid(&host), Some(json!("far")));
-    host.turn(Move::of(8, 2.0, 0.0, 0.0).unwrap());
-    assert_eq!(host.looks(), all);
-    assert_eq!(Move::of(8, 0.5, 0.0, 0.0), None);
+    let mut near = |id: &str| {
+        let picked = format!(r#"{{"solids":[{{"part":"{id}"}}],"lines":[]}}"#);
+        let there = host.name(&json::from_str(&picked).unwrap());
+        host.turn(if there == 0 { Move::Fit } else { Move::Near });
+        (amid(&host), host.looks() == all)
+    };
+    assert_eq!(near("far"), (Some(json!("far")), false));
+    assert!(near("gone").1, "one that is not there");
+    assert_eq!(Move::of(8, 1.0, 0.0, 0.0), None, "a number that no move has any more");
 }
 
 #[test]
@@ -708,6 +712,28 @@ fn a_view_comes_near_what_a_program_names() {
     host.turn(Move::About { right: 90.0 });
     host.turn(Move::Along { gone: 1.0, even: false });
     assert_eq!(middle(&host), (at, near));
+}
+
+/// Zoom to what is picked: one place of a solid, all of them, and lines, which lie beside the solids or with none of them.
+#[test]
+fn a_view_comes_near_what_is_picked() {
+    let (mut host, _) = opened();
+    host.turn(Move::Stand(ludwig_engine::view::From::ALL[0]));
+    let mut near = |picked: &str| {
+        let n = host.name(&ludwig_book::json::from_str(picked).unwrap());
+        host.turn(Move::Near);
+        let frame: Value = serde_json::from_str(&host.frame()).unwrap();
+        (n, frame["frame"]["origin"][0].as_f64().unwrap().round(), frame["half"].as_f64().unwrap())
+    };
+    let (_, both, wide) = near(r#"{"solids":[{"part":"frame","place":null}],"lines":[]}"#);
+    let (one, first, half) = near(r#"{"solids":[{"part":"frame","place":0}],"lines":[]}"#);
+    assert_eq!((one, first), (1, 600.0), "its middle");
+    assert!(first < both && half < wide, "{first} {both}, {half} {wide}");
+    let far = "[[9000,0,0],[9800,400,0]]";
+    let (n, at, _) = near(&format!(r#"{{"solids":[{{"part":"frame","place":0}}],"lines":[{far}]}}"#));
+    assert_eq!((n, at), (2, 4900.0), "from the frame's side to the end of the line");
+    assert_eq!(near(&format!(r#"{{"solids":[],"lines":[{far}]}}"#)).1, 9400.0);
+    assert_eq!(near(r#"{"solids":[{"part":"gone","place":null}],"lines":[]}"#).0, 0);
 }
 
 #[test]

@@ -83,10 +83,7 @@ export class Solids {
       zoom_fit: fit,
       zoom_all: fit,
       zoom_extents: fit,
-      zoom_selection: () => {
-        const at = this.rows.findIndex((r) => r.id === this.lit.at(-1)?.part);
-        at < 0 ? fit() : this.move(MOVE.PART, at);
-      },
+      zoom_selection: () => this.move(this.x && this.name({ solids: this.lit, lines: this.sight.space()?.edges ?? [] }) ? MOVE.NEAR : MOVE.FIT),
       zoom_home: () => (this.names.includes(HOME) ? this.go(this.eye, HOME) : fit()),
       zoom_previous: () => this.move(MOVE.BACK),
       orbit: (right = CORNER, up = 0) => this.move(MOVE.TURN, right, up),
@@ -506,7 +503,8 @@ export class Solids {
   }
 
   /** Names what a program means: a solid's id, a name that solids or a layer have, or a box, `[x, y, z, x, y, z]` in mm from its
-   * lowest corner to its highest. How many solids in sight it is, or 1 for a box. */
+   * lowest corner to its highest; or what is picked, `{ solids, lines }`. How many solids in sight it is, each piece of a line counted
+   * too, or 1 for a box. */
   name(to) {
     if (this.stale) this.paints(), this.follow();
     return Number(new TextDecoder().decode(served(this.x, 'solid_name', new TextEncoder().encode(JSON.stringify(to)))));
@@ -538,7 +536,7 @@ export class Solids {
   move(...by) {
     const v = this.eye;
     if (!this.x || !v) return;
-    const whole = [MOVE.FIT, MOVE.PART, MOVE.TURN].includes(by[0]);
+    const whole = [MOVE.FIT, MOVE.NEAR, MOVE.TURN].includes(by[0]);
     const softly = whole || by[0] === MOVE.BACK;
     v.held ||= by[0] !== MOVE.FIT;
     if (!softly || this.trips.rounds(v)) this.trips.stop(v);

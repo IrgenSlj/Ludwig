@@ -1,5 +1,5 @@
 // Zoom extents in 3D shows all that 3D paints, the lines as well as the solids (2.32, V423, V437): typed, by the command and by a right
-// click on the zoom key; lines alone fill the view, and a hidden drawing counts for nothing.
+// click on the zoom key; lines alone fill the view, and a hidden drawing counts for nothing. Zoom to selection shows all that is picked.
 
 import { check } from './common.mjs';
 import { hands, on, ready, served, until } from './page.mjs';
@@ -69,6 +69,18 @@ try {
     await until(tab, shares, sees, `extents: ${name} brings the line and the house into sight`, [...house, ...far]);
   }
   if (process.env.SHOT) (await import('node:fs')).writeFileSync(process.env.SHOT, Buffer.from(await tab.shot(), 'base64'));
+
+  // What is picked, a line alone and then the house with it.
+  const pick = (seen) => window.pad.send({ do: 'part', touch: false, ...seen });
+  await on(tab, pick, { more: false, seen: { through: [62000, 3500, 0], eye: [0, 0, 1], mm_per_px: 5 } });
+  await on(tab, () => window.pad.chrome.on.act('zoom_selection'));
+  await until(tab, shares, sees, 'extents: the line that is picked comes into sight', far);
+  check(!sees(await on(tab, shares, house)), 'extents: and it alone');
+  const row = await on(tab, () => window.pad.solids.rows[0]);
+  await on(tab, pick, { more: true, part: row.id, place: row.places[0] });
+  await until(tab, () => window.pad.solids.lit.length, (n) => n === 1, 'extents: the page knows that the house is picked');
+  await on(tab, () => window.pad.chrome.on.act('zoom_selection'));
+  await until(tab, shares, sees, 'extents: the line and the house that are picked come into sight', [...house, ...far]);
 
   // The lines alone, with the solid gone, fill the view.
   await on(tab, () => {
