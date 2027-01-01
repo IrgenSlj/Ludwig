@@ -47,6 +47,7 @@ try {
   await drawn(tab);
   const short = await on(tab, cells);
   await on(tab, send, { do: 'undo' });
+  await drawn(tab);
   await until(tab, cells, (c) => c.sum === line.sum, 'spray: an undo takes it back');
   await tab.click(800, 250, 4000);
   await drawn(tab);

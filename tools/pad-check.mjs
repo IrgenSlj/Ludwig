@@ -11,7 +11,7 @@
 
 import { availableParallelism } from 'node:os';
 import { ANALYSIS_GZIP, BUDGET, DRAFTING_GZIP, FILES_GZIP, SOLID_GZIP, check, fails } from './pad-check/common.mjs';
-import { dealt, heavy } from './pad-check/dealt.mjs';
+import { byClock, dealt, heavy } from './pad-check/dealt.mjs';
 
 const page = (part) => import(`./pad-check/${part}.mjs`).catch((e) => {
   throw new Error(`the part "${part}": ${e.message}`, { cause: e });
@@ -29,16 +29,20 @@ const timed = async (part) => {
     timings[part] = Math.round(performance.now() - started);
   }
 };
-/** Runs the parts of a list, a few at a time and half as many heavy ones: what each gave, by its name. */
+/** Runs the parts of a list, a few at a time and half as many heavy ones, and those that go by the clock after them, half as many too: what each gave, by its name. */
 const all = async (parts) => {
+  const first = await some(parts.filter((part) => !byClock(part)), AT_ONCE);
+  return { ...first, ...(await some(parts.filter(byClock), Math.ceil(AT_ONCE / 2))) };
+};
+const some = async (parts, hands) => {
   const done = {};
   const [heavies, others] = [parts.filter(heavy), parts.filter((part) => !heavy(part))];
   const hand = async (_, nth) => {
-    const next = () => (nth < AT_ONCE / 2 ? (heavies.shift() ?? others.shift()) : others.shift());
+    const next = () => (nth < hands / 2 ? (heavies.shift() ?? others.shift()) : others.shift());
     // One that stops is a fault like any other, and the others say theirs in the same run.
     for (let part; (part = next()); ) done[part] = await timed(part).catch((e) => void fails.push(`${e.message} (it stopped)`));
   };
-  await Promise.all(Array.from({ length: AT_ONCE }, hand));
+  await Promise.all(Array.from({ length: hands }, hand));
   return done;
 };
 if (process.argv.length > 2) {

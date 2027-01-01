@@ -12,10 +12,15 @@ const LONG = {
 const [SHORT, HEAVY] = [7, 30];
 const long = (part) => LONG[part] ?? SHORT;
 export const heavy = (part) => long(part) >= HEAVY;
+/** Those that paint by the clock: water dries, a hand that rests sprays on. Beside two of 3D one took 113 s in place of 18, and its water was
+ * dry before it looked (2027-01-01); so they come when all others are done, two at a
+ * time: as slow as there, four at once failed here as well. */
+const CLOCK = ['washes', 'spray', 'tape', 'hair', 'sticks', 'oil', 'palette'];
+export const byClock = (part) => CLOCK.includes(part);
 
 /** The parts of each of `loads.length` machines, where each has so many s to do already; the longest first. */
 export function dealt(parts, loads) {
-  const unknown = Object.keys(LONG).filter((part) => !parts.includes(part));
+  const unknown = [...Object.keys(LONG), ...CLOCK].filter((part) => !parts.includes(part));
   if (unknown.length) throw new Error(`no such check: ${unknown}`);
   const shares = loads.map((load) => ({ load, parts: [] }));
   for (const part of [...parts].sort((a, b) => long(b) - long(a))) {
