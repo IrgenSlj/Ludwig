@@ -5,7 +5,7 @@ use crate::build::House;
 use crate::tasks::{Stands, standing};
 
 use ludwig_book::json;
-use ludwig_sketchbook::pad::{Play, Request};
+use ludwig_sketchbook::pad::{Command, Play, Request};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -234,4 +234,43 @@ fn as_a_recipe_it_stands_at_any_width_of_its_columns() {
     for wide in [200.0, 400.0] {
         stands(&run_of(wide), wide);
     }
+}
+
+/// Gives the columns of the one house another width, and the notes it is done with.
+fn widen(h: &mut House, wide: f64) -> Vec<String> {
+    let id = h.book().live_uses().next().expect("a run").0.def.made[0].clone();
+    call(h, "recipe", &json!({"use": id, "values": [{"name": "columns", "to": wide}]}))
+}
+
+/// The columns as a value: all that hangs on them follows, and every solid and place keeps its id.
+#[test]
+fn another_width_of_its_columns_takes_all_that_hangs_on_them_along() {
+    let mut h = run_of(200.0);
+    let (was, revision) = (known(&h), h.pad.revision());
+    for wide in [400.0, 300.0] {
+        assert_eq!(widen(&mut h, wide), [""; 0]);
+        stands(&h, wide);
+        assert_eq!(known(&h), was, "the same solids in the same places");
+    }
+    assert_eq!(h.pad.revision(), revision + 2, "a step each");
+    h.pad.command(Command::Undo).expect("a step back");
+    stands(&h, 400.0);
+}
+
+/// Two parts are changed by hand: one where the width reaches it, which is told, and one where it does not.
+#[test]
+fn what_was_changed_by_hand_stays_when_the_columns_get_wider() {
+    let mut h = run_of(200.0);
+    let part = |h: &House, name: &str| h.book().parts.iter().find(|p| p.def.name == name).expect(name).clone();
+    let (roof, tiles) = (part(&h, "Roof"), part(&h, "Tiles"));
+    call(&mut h, "extrude", &json!({"part": roof.id().0, "depth": 250}));
+    call(&mut h, "rectangle", &json!({"item": tiles.def.outline.0, "wide": 3000, "long": 3000}));
+    let notes = widen(&mut h, 400.0);
+    let id = tiles.id().0;
+    let why = format!("Tiles {id}: you changed its `outline`, so that stays; `take` it to have it as the recipe does");
+    assert_eq!(notes, [why]);
+    let high = |h: &House| standing(h.book()).iter().map(|s| s.max[2]).fold(0.0, f64::max);
+    assert_eq!(high(&h), 3250.0, "the roof is as thick as it was made by hand");
+    call(&mut h, "recipe", &json!({"use": id, "take": [id, roof.id().0]}));
+    stands(&h, 400.0);
 }

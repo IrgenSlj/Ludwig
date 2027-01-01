@@ -132,7 +132,22 @@ pub enum Rows {
     /// Each list is tried alone, under what it is called, and let go. If all of them can be, these edits are what it makes. The first
     /// is held against what it was written from, where there is such a thing.
     Try { each: Vec<(String, Vec<Value>)>, edits: Vec<Edit>, proof: Option<Proof> },
+    /// The two lists run apart, as they ran before and as they run now, `on` the drawing where they did, and are taken `over` alike. What
+    /// came of both says what is to change in the project.
+    Again { called: String, on: SheetId, runs: [Vec<Value>; 2], over: Vec<Over>, settle: Settle },
 }
+
+/// What came of rows that ran apart.
+pub struct Came {
+    /// The project after them, with nothing else in it.
+    pub book: Book,
+    pub edits: Vec<Edit>,
+    /// The lines, solids and drawings that they made, in turn, each with the steps that lead to it: of a recipe in a recipe more than one.
+    pub things: Vec<(Vec<usize>, String)>,
+}
+
+/// The edits for the project, and what there is to say of them.
+pub type Settle = Box<dyn FnOnce(&Book, [&Came; 2]) -> Result<(Vec<Edit>, Vec<String>), String>>;
 
 /// What rows were written from.
 pub struct Proof {

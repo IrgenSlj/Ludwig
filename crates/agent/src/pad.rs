@@ -220,7 +220,7 @@ pub(crate) fn inspected(pad: &Pad, query: Query<'_>, scope: &Scope, told: &mut T
     }
     if let Some(left) = recipes.len().checked_sub(1) {
         const MOST: usize = 30;
-        record["recipes"] = decode_record(&RecipesShown(recipes.into_iter().take(MOST).collect()))?;
+        record["recipes"] = decode_record(&RecipesShown(book, recipes.into_iter().take(MOST).collect()))?;
         if left >= MOST {
             record["recipes_left_out"] = json!(left + 1 - MOST);
         }

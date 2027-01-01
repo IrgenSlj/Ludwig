@@ -125,6 +125,7 @@ const ELSEWHERE: &[(&str, &[&str], &str)] = &[
     ("make_block", &["name"], "it is a sheet, renamed in the list of sheets"),
     ("keep_recipe", &["name", "text", "varies", "rename", "remove"], "the list of recipes"),
     ("keep_recipe", &["steps"], "they are written from what is picked"),
+    ("recipe", &["use", "take"], "the fields beside a thing that it made are planned (3.16 c)"),
     ("place_view", &["titled"], "the list of layers, while the view is selected"),
     ("part_list", &["remove"], "the settings of its sheet"),
     ("extrude", &["name"], "the fields beside a part that is picked"),

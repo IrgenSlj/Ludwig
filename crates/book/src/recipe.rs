@@ -232,6 +232,11 @@ impl RecipeDef {
             match step.get("row").and_then(Value::as_str) {
                 None => return Err(EditError::Breaks(format!("step {n} names no command"))),
                 Some(KEEP) => return Err(EditError::Breaks(format!("step {n} keeps a recipe, which none can do"))),
+                Some(RUN) if step.at("args.use").is_some() => {
+                    return Err(EditError::Breaks(format!(
+                        "step {n} changes what a recipe made: a step runs one by its name"
+                    )));
+                }
                 Some(_) => {}
             }
         }

@@ -60,10 +60,16 @@ The index is [DECISIONS.md](../DECISIONS.md).
   is one run of the row in a copy of the project, moved along until something of it changes. Measured in the page (2027-01-01): 100 steps
   take 20 ms, and 45 in a project of 400 solids; 320 steps take 125 and 325, so above 100 only the place shows.
 - **A run is remembered** (3.16): its recipe, values and place, and the ids of what came of it in their order. The same run makes the same things in the
-  same order, so a run at other values will say what each of them becomes, and what differs from a run at the same values was changed by hand: no
+  same order, so a run at other values says what each of them becomes, and what differs from a run at the same values was changed by hand: no
   seal is kept. What the project has once (layers, levels, grids) is none of it. A recipe kept anew lets go of the runs that would come out
   otherwise, and says so: what is there stays.
-- **Not yet:** a value is named by hand (3.3); what a run made follows when a value of it is changed (3.16 b, c).
+- **A value of a run is changed in place** (3.16 b): the recipe runs twice apart, as before and at the new values, and each thing of the project is held
+  against both, field by field. As it came, it takes the new; changed by hand, it stays, and is told where the recipe changes the same field, until
+  it is to be taken (`take`). A thing keeps its id. Which thing is which, the steps that led to it say, so more or fewer of one change nothing for the
+  rest. A solid and the lines it is drawn by are one: what stays keeps both. 2,000 places take 20 ms, 1,000 boxes 0.8 s.
+- **Known limits:** where the number of places changes and a person moved one, the places stay as they are and are told. A layer or a material that
+  a recipe sets is not changed with its values.
+- **Not yet:** a value is named by hand (3.3), and changed by hand for what was made (3.16 c).
 
 ## What is drawn is kept as a recipe by writing it as rows (3.3, V463, V489, 2027-01-01)
 

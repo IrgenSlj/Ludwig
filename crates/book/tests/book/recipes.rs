@@ -145,6 +145,11 @@ fn a_recipe_that_cannot_run_is_not_kept() {
         (r#""row":"array""#, r#""row":"keep_recipe""#, "step 2 keeps a recipe, which none can do"),
         (
             r#""row":"array","args":{"#,
+            r#""row":"recipe","args":{"use":"a-1","#,
+            "step 2 changes what a recipe made: a step runs one by its name",
+        ),
+        (
+            r#""row":"array","args":{"#,
             r#""row":"recipe","args":{"name":"Bay","#,
             "Other runs `Bay`, and no recipe has that name",
         ),

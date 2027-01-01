@@ -255,6 +255,8 @@ pub(super) struct Ran {
     pub made: Vec<Vec<String>>,
     /// Of all that its steps made, what is there at the end.
     pub stays: Vec<String>,
+    /// As [`Came::things`](crate::tool::catalogue::Came) has them.
+    pub things: Vec<(Vec<usize>, String)>,
 }
 
 impl Ran {
@@ -395,14 +397,7 @@ impl Pad {
         if edits.is_empty() {
             return Err(PadError::Proposal(ProposalRefusal::Empty));
         }
-        // One place of a solid that is taken away is a deletion as well.
-        let leaves = |e: &Edit| match e {
-            Edit::SetPart { id, def } => {
-                self.book.part(id).is_some_and(|p| p.def.places.iter().any(|at| def.places.find(at.id).is_none()))
-            }
-            _ => false,
-        };
-        let deletes = deletes(&edits) || edits.iter().any(leaves);
+        let deletes = self.takes_away(&edits);
         let layers = layer.map(|l| l.def.name.clone()).into_iter().collect();
         Ok(Ran { layers, edits, notes, deletes, ..Ran::default() })
     }
@@ -653,6 +648,17 @@ impl Pad {
             assist: Default::default(),
             ..cx!(self, entry)
         }
+    }
+
+    /// Whether anything goes: one place of a solid that is taken away is a deletion as well.
+    pub(super) fn takes_away(&self, edits: &[Edit]) -> bool {
+        let leaves = |e: &Edit| match e {
+            Edit::SetPart { id, def } => {
+                self.book.part(id).is_some_and(|p| p.def.places.iter().any(|at| def.places.find(at.id).is_none()))
+            }
+            _ => false,
+        };
+        deletes(edits) || edits.iter().any(leaves)
     }
 
     /// The latest dry call's answer on the current revision.

@@ -17,6 +17,7 @@ use crate::reach::as_many;
 use crate::recipe::{Input, Recipe, RecipeDef};
 use crate::sift::{self, Kept, Thing};
 use crate::solids;
+use crate::used::Use;
 use ludwig_math::interval::Box2;
 use ludwig_math::tol::Tol;
 use ludwig_plane::place::Motion;
@@ -139,21 +140,34 @@ impl ToJson for GridsShown<'_> {
     }
 }
 
-/// The project's recipes, each with what it is run with: its name, what it makes, and its values with their ranges.
-pub struct RecipesShown<'a>(pub Vec<&'a Recipe>);
+/// Recipes of a project, each with what it is run with: its name, what it makes, its values with their ranges, and the first of its runs
+/// that are there, for who gives one of them other values.
+pub struct RecipesShown<'a>(pub &'a Book, pub Vec<&'a Recipe>);
+
+/// So many runs of a recipe are named; of more, how many there are.
+const RUNS: usize = 8;
 
 impl ToJson for RecipesShown<'_> {
     fn write(&self, out: &mut Out) {
-        struct Run<'a>(&'a RecipeDef);
-        impl ToJson for Run<'_> {
+        struct Shown<'a>(&'a RecipeDef, Vec<&'a Use>);
+        impl ToJson for Shown<'_> {
             fn write(&self, out: &mut Out) {
                 let RecipeDef { name, text, varies, .. } = self.0;
                 let values: Vec<_> = varies.iter().map(Range).collect();
-                out.obj().field("name", name).field_if(!text.is_empty(), "text", text).field_if(
-                    !values.is_empty(),
-                    "values",
-                    &values,
-                );
+                let (runs, all) = (self.1.iter().take(RUNS).map(|used| Run(used)).collect::<Vec<_>>(), self.1.len());
+                out.obj()
+                    .field("name", name)
+                    .field_if(!text.is_empty(), "text", text)
+                    .field_if(!values.is_empty(), "values", &values)
+                    .field_if(all > 0, "runs", &runs)
+                    .field_if(all > RUNS, "runs_left_out", &(all.saturating_sub(RUNS)));
+            }
+        }
+        struct Run<'a>(&'a Use);
+        impl ToJson for Run<'_> {
+            fn write(&self, out: &mut Out) {
+                let (id, def) = (&self.0.meta.id, &self.0.def);
+                out.obj().field("use", id).field_if(!def.values.0.is_empty(), "values", &def.values);
             }
         }
         struct Range<'a>(&'a Input);
@@ -167,7 +181,9 @@ impl ToJson for RecipesShown<'_> {
                 );
             }
         }
-        self.0.iter().map(|r| Run(&r.def)).collect::<Vec<_>>().write(out);
+        let runs =
+            |r: &Recipe| self.0.live_uses().filter(|(_, of)| of.meta.id == r.meta.id).map(|(used, _)| used).collect();
+        self.1.iter().map(|r| Shown(&r.def, runs(r))).collect::<Vec<_>>().write(out);
     }
 }
 

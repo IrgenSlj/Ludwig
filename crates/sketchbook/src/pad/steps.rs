@@ -6,7 +6,7 @@
 use super::call::{InSight, ProposalRefusal, Ran, Request};
 use super::weight::only_takes;
 use super::{Look, Pad, PadError};
-use crate::tool::catalogue::{Over, Rows};
+use crate::tool::catalogue::{Came, Over, Rows};
 use crate::tool::{self, Outcome};
 use ludwig_book::cache::Cache;
 use ludwig_book::card::joined;
@@ -220,7 +220,7 @@ impl Pad {
                 ran.made = vec![std::mem::take(&mut ran.stays)];
                 // One that runs in another is made anew with that one.
                 ran.edits.retain(|edit| !matches!(edit, Edit::AddUse { .. }));
-                let def = UseDef { made: came(&ran.edits), ..used };
+                let def = UseDef { made: ran.things.iter().map(|(_, id)| id.clone()).collect(), ..used };
                 ran.edits.push(Edit::AddUse { id: self.ids.used(&self.book), def });
                 Ok(ran)
             }
@@ -237,7 +237,21 @@ impl Pad {
                 });
                 self.stand_on(seen.sheet.clone(), &seen);
                 let notes = notes?;
+                if edits.is_empty() {
+                    return Err(PadError::Proposal(ProposalRefusal::Empty));
+                }
                 Ok(Ran { edits, notes, ..Ran::default() })
+            }
+            Rows::Again { called, on, runs, over, settle } => {
+                let seen = self.standing_on();
+                self.stand_on(on, &seen);
+                let [was, now] = runs.map(|steps| {
+                    let steps = read(&steps)?;
+                    self.apart(|pad| pad.came(&steps, &over)).map_err(|e| of(&called, e))
+                });
+                self.stand_on(seen.sheet.clone(), &seen);
+                let (edits, notes) = settle(&self.book, [&was?, &now?]).map_err(PadError::Call)?;
+                Ok(Ran { deletes: self.takes_away(&edits), edits, notes, ..Ran::default() })
             }
         }
     }
@@ -258,6 +272,14 @@ impl Pad {
         take_dry(&mut copy, &ran)?;
         self.unbuilt(&copy, false, &[]).map_err(PadError::Call)?;
         Ok((copy, ran.made))
+    }
+
+    /// Runs rows for what comes of them, where `over` takes it.
+    fn came(&mut self, rows: &[Step], over: &[Over]) -> Result<Came, PadError> {
+        let ran = self.run_list(rows, over)?;
+        let mut book = self.book.clone();
+        take_dry(&mut book, &ran)?;
+        Ok(Came { book, edits: ran.edits, things: ran.things })
     }
 
     /// Runs rows in turn, takes all that they made over, and gives their edits as one step's.
@@ -315,6 +337,10 @@ impl Pad {
                 ran.notes.clear();
             }
             things.push(ran.made.pop().unwrap_or_else(|| made(&ran.edits, &self.book)));
+            all.things.extend(match std::mem::take(&mut ran.things) {
+                own if own.is_empty() => came(&ran.edits).into_iter().map(|id| (vec![n], id)).collect(),
+                inner => inner.into_iter().map(|(way, id)| ([&[n], &*way].concat(), id)).collect::<Vec<_>>(),
+            });
             take_dry(&mut self.book, &ran).map_err(|e| fault(e.to_string()))?;
             all.add(ran);
         }

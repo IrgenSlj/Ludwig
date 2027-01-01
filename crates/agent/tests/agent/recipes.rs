@@ -50,6 +50,22 @@ fn a_recipe_that_one_agent_kept_is_run_by_the_next() {
     let names: Vec<_> = solids["record"]["rows"].as_array().unwrap().iter().map(|row| row["name"].clone()).collect();
     assert_eq!(names, ["Foot", "Post"]);
 
+    // The run is there to be given another height, and its solids stay the same ones.
+    let recipes = |table: &mut Table, doc: &mut PadDocument<'_>| {
+        call(table, doc, "inspect", json!({"what": "sheets"}))["record"]["recipes"][0]["runs"].clone()
+    };
+    let runs = recipes(&mut small, &mut doc);
+    assert_eq!(runs[0]["values"], json!({"height": 3000.0}), "{runs}");
+    run(&mut small, &mut doc, "recipe", json!({"use": runs[0]["use"], "values": [{"name": "height", "to": 3500}]}));
+    let after = call(&mut small, &mut doc, "inspect", json!({"what": "solids"}));
+    let ids = |seen: &Value| -> Vec<Value> {
+        seen["record"]["rows"].as_array().unwrap().iter().map(|row| row["id"].clone()).collect()
+    };
+    assert_eq!(
+        (ids(&after), recipes(&mut small, &mut doc)[0]["values"].clone()),
+        (ids(&solids), json!({"height": 3500.0}))
+    );
+
     // What it reads is the call that keeps it: changed in a word and sent again, it is changed.
     let mut whole =
         call(&mut small, &mut doc, "inspect", json!({"what": "item", "id": "post"}))["record"]["recipe"].clone();

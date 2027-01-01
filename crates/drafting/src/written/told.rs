@@ -104,13 +104,13 @@ fn numbers_apart(a: &Value, b: &Value, at: &mut String, tell: &mut impl FnMut(&s
 }
 
 /// A line or a solid as it is compared: its record, without what is only its own.
-struct Told {
-    name: String,
-    fields: Value,
+pub(crate) struct Told {
+    pub name: String,
+    pub fields: Value,
 }
 
 /// `among` has all that is compared: of a group only those count.
-fn told(book: &Book, id: &str, among: &[&str]) -> Option<Told> {
+pub(crate) fn told(book: &Book, id: &str, among: &[&str]) -> Option<Told> {
     if let Some(part) = book.part(&PartId(id.to_owned())) {
         return Some(Told { name: part.def.name.clone(), fields: written_as(part) });
     }
@@ -147,7 +147,7 @@ fn told(book: &Book, id: &str, among: &[&str]) -> Option<Told> {
 const ITS_OWN: [&str; 5] = ["meta", "id", "own", "scale", "next_place"];
 
 /// The fields of two records that say something else; of what a solid is, each thing that is said of it.
-fn unlike(a: &Value, b: &Value, same: &impl Fn(&str, &str) -> bool) -> Vec<String> {
+pub(crate) fn unlike(a: &Value, b: &Value, same: &impl Fn(&str, &str) -> bool) -> Vec<String> {
     let (Value::Obj(was), Value::Obj(now)) = (a, b) else { return Vec::new() };
     let gone = now.iter().filter(|(key, _)| a.get(key).is_none());
     let mut all = Vec::new();

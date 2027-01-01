@@ -145,6 +145,7 @@ mod two_clicks;
 mod typed_places;
 mod typed_sizes;
 mod upright;
+mod used_anew;
 mod uses;
 mod view_in_hand;
 mod written;

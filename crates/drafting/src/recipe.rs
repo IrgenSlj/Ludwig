@@ -1,7 +1,9 @@
 //! Recipes by call (3.3, V463): `recipe` runs one that is kept, at a place and with values of its own, and `keep_recipe` keeps steps
 //! as one. The session runs the steps ([`Rows`]): here is only which they are, and what they are tried at before they are kept.
 
+mod again;
 mod hand;
+mod weigh;
 
 use crate::call::TURN;
 use crate::family::Changes;
@@ -9,7 +11,7 @@ use crate::refs::{Ref, TOL, curves};
 use crate::sizes::Carry;
 use crate::transform::rotation;
 use crate::written::{self, Written, told};
-use crate::{Command, extrude, fields, solids};
+use crate::{Command, fields, solids};
 use ludwig_book::card::joined;
 use ludwig_book::edit::Edit;
 use ludwig_book::family::{Values, mm};
@@ -19,6 +21,7 @@ use ludwig_book::model::Book;
 use ludwig_book::places::Pose;
 use ludwig_book::recipe::{Input, Recipe, RecipeDef};
 use ludwig_book::used::{UseDef, UseId};
+use ludwig_book::{placed, section};
 use ludwig_ops::table::ludwig;
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::Point2;
@@ -26,13 +29,27 @@ use ludwig_sketchbook::tool::Cx;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry, Over, Rows};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Runs a kept recipe at a place.",
+    "Runs a kept recipe at a place, or gives what it made other values.",
     Entry::tool(
         &ludwig::RECIPE,
         hand::run_tool,
         Call::rows(run, r#"{"name":"Bay","at":[8000,0],"values":[{"name":"height","to":2800}]}"#),
     ),
-    &[fields::NAME, fields::AT, fields::DEGREES, fields::RISE, fields::VALUES],
+    &[
+        fields::NAME,
+        fields::AT,
+        fields::DEGREES,
+        fields::RISE,
+        fields::VALUES,
+        (
+            "use",
+            r#"{"type":"string","description":"In place of name: any thing that a run made, by its id. What it made changes in place to the `values`; the others stay as they are. What a person changed since stays too, and the answer names it."}"#,
+        ),
+        (
+            "take",
+            r#"{"type":"array","items":{"type":"string"},"description":"With use: things of it that a person changed or took away, by their ids, to have them as the recipe makes them."}"#,
+        ),
+    ],
 );
 
 pub(crate) const KEEP_COMMAND: Command = Command::new(
@@ -87,8 +104,11 @@ fn point(p: Point2) -> Value {
     Value::Arr(vec![Value::Float(p.x), Value::Float(p.y)])
 }
 
-/// `{"name": "Bay", "at": [8000, 0], "degrees": 90, "rise": 3000, "values": [{"name": "height", "to": 2800}]}`.
+/// `{"name": "Bay", "at": [8000, 0], "degrees": 90, "rise": 3000, "values": [{"name": "height", "to": 2800}]}`, or [`again::again`].
 fn run(args: &Value, cx: &mut Cx) -> Result<Rows, String> {
+    if args.get("use").is_some() {
+        return again::again(&Fields::of(args).map_err(|e| e.to_string())?, cx);
+    }
     let read = |f: Fields| {
         let at = (f.opt::<Ref>("at")?, f.or("degrees", 0.0)?, f.or("rise", 0.0)?);
         Ok::<_, Error>((f.req::<String>("name")?, at, f.opt::<Changes>("values")?))
@@ -106,23 +126,29 @@ fn run(args: &Value, cx: &mut Cx) -> Result<Rows, String> {
         changes.to(&mut values);
     }
     let steps = def.steps_at(&values)?;
-    let figure = extrude::figure(cx).ok().map(|(_, figure)| figure);
+    let used = UseDef { recipe: recipe.id(), values, on: cx.sheet.clone(), at, degrees, rise, made: Vec::new() };
+    Ok(Rows::Run { called: def.name.clone(), steps, over: over(cx.book, def.base, &used)?, used })
+}
+
+/// What takes all that a recipe makes, where its steps draw it, to where a run has it.
+fn over(book: &Book, base: Point2, run: &UseDef) -> Result<Vec<Over>, String> {
+    let UseDef { ref on, at, degrees, rise, .. } = *run;
+    let figure = book.sheet(on).filter(|s| placed::is_figure(s)).and_then(section::zero);
     // By the same motion as the solids, to the bit.
     let over = |row: Value, by: Carry| {
         let plane = move |frame: &Frame| by.pose(Pose::from(frame), figure.as_ref()?).map(|at| at.frame);
         Over { row, plane: Box::new(plane) }
     };
     let mut all = Vec::new();
-    if at != def.base || rise != 0.0 {
-        let to = vec![("base", point(def.base)), ("target", point(at)), ("rise", Value::Float(rise))];
-        all.push(over(row("move", to), Carry { motion: Motion::moved(at - def.base), rise }));
+    if at != base || rise != 0.0 {
+        let to = vec![("base", point(base)), ("target", point(at)), ("rise", Value::Float(rise))];
+        all.push(over(row("move", to), Carry { motion: Motion::moved(at - base), rise }));
     }
     if degrees != 0.0 {
         let turn = vec![("base", point(at)), ("degrees", Value::Float(degrees))];
         all.push(over(row("rotate", turn), rotation(at, degrees).ok_or(TURN)?.into()));
     }
-    let used = UseDef { recipe: recipe.id(), values, on: cx.sheet.clone(), at, degrees, rise, made: Vec::new() };
-    Ok(Rows::Run { called: def.name.clone(), steps, over: all, used })
+    Ok(all)
 }
 
 /// A value as a call says it: what it is drawn at may be left out where a number goes along whole. In place of what goes along, what
