@@ -94,10 +94,11 @@ try {
   // 1.5 × 0.2 × 2.7 m, and what is left of 1.782 m³.
   await until(tab, facts, (t) => t.includes('0.81 m³') && t.includes('Wall 2') && t.includes('0.972 m³'), 'combine: two halves, the door in one');
   check(!(await on(tab, () => document.getElementById('hint').checkVisibility({ visibilityProperty: true }))), 'combine: 3D has no key for split, so no hint');
-  // One of them is deleted by a pick of its face, with its key's letter; an undo brings it back.
+  // One of them is deleted with its key's letter, a pick of its face and Enter, as a line is (V453); an undo brings it back.
   await on(tab, (key) => dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })), 'e');
-  await until(tab, hint, (t) => t.includes('solid to delete'), 'combine: E in 3D asks for the solid');
+  await until(tab, hint, (t) => t.includes('Pick what to delete'), 'combine: E in 3D asks for the solid');
   await tab.click(...(await on(tab, seen, 'Wall 2')));
+  await on(tab, (key) => dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })), 'Enter');
   await until(tab, facts, (t) => !t.includes('Wall 2') && t.includes('0.81 m³'), 'combine: one pick deletes it, and no other');
   await on(tab, send, { do: 'undo' });
   await until(tab, facts, (t) => t.includes('Wall 2'), 'combine: an undo brings it back');
