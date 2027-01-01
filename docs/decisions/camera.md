@@ -107,6 +107,12 @@ What a drawing of the building shows is in [views.md](views.md). The index is [D
 - **In a light a material shines (V291, 4.11):** a gloss mirrors a little of the white around, and more where a face is seen aslant, with a bright streak
   toward the light; a metal mirrors all in its own colour. What stands around is made up: a light sky over ground as light as paper, no other
   solids. What is matt, and every view in soft light, is as it was, to the bit. A new material of the kind metal starts as one.
+- **A look says how strong and how warm its shadows are (2.54, V492, 2027-01-01).** One number for strength, 0 to 200 percent, and one for warmth, -100 to 100,
+  in any light; 100 and 0 are as before, and only another choice is kept (`Shine::shadows`). Strength is for all shade alike: on the ground, on
+  another part and where solids take the sky from each other. Warm is brown, cool is blue: it takes more of one colour from what lies in
+  shadow, and what the light reaches keeps its own. Nothing is counted again when only the light of a look changes, so a step of a held slider costs the sample
+  house 6 ms, as a frame does. Rejected: one strength for the ground and one for faces, two sliders for what reads as one thing; a slider that lights the
+  faces that the sun only grazes, which changed what lies in no shadow.
 - **What is not painted stops no hand (2.45, V448, 2026-12-31).** In the look Lines a click goes through faces, since one that is not seen cannot be meant.
   The engine lists the solids there (`View::under`) and the session steps through them as through lines. With faces painted a click takes the first, as before.
   See-through keeps its faces, so there a face is still taken. Evidence: `crates/engine/tests/engine/{sight,window}.rs`, `tools/pad-check/through.mjs`.

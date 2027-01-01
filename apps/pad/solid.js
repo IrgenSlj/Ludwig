@@ -388,9 +388,10 @@ export class Solids {
     this.view(v, v.kept === undefined ? MOVE.STAND : MOVE.PAN, v.kept === undefined ? v.place : 0);
   }
 
-  /** Tells the module what the solids look like in a view; or, not to `tell` it, asks, as a kept view has its own look. */
-  wear(v, tell = true) {
-    stale(v);
+  /** Tells the module what the solids look like in a view; or, not to `tell` it, asks, as a kept view has its own look. With `only` its light
+   * changed what was counted of the sky holds. */
+  wear(v, tell = true, only = false) {
+    if (!only) stale(v);
     const ask = (dress) => served(this.x, 'solid_dress', new TextEncoder().encode(dress ? JSON.stringify(dress) : ''));
     this.x.solid_look(v.n);
     let said;
@@ -406,9 +407,10 @@ export class Solids {
 
   /** The solids look so in one view, for now. */
   wears(v, dress) {
+    const only = ['style', 'by'].every((one) => v.dress?.[one] === dress?.[one]);
     v.dress = dress;
     if (!this.x || !this.gl) return;
-    this.wear(v);
+    this.wear(v, true, only);
     this.view(v, MOVE.PAN);
     this.again();
   }

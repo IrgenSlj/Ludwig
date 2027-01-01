@@ -121,7 +121,7 @@ fn a_shadow_falls_in_a_cut_view_as_in_a_whole_one() {
     let r = Rig::new();
     let parts = r.solids.parts();
     for (i, view) in before(&r).iter().enumerate() {
-        let light = view.light(&Shine { kind: Kind::Sun, sun: [200.0, 45.0] }).unwrap();
+        let light = view.light(&Shine { kind: Kind::Sun, ..Shine::default() }).unwrap();
         let (cut, falls) = (view.model(parts), view.falls(parts, light));
         let lit = |p: DVec3| times(&falls, times(&cut, [p.x, p.y, p.z, 1.0]));
         for p in [DVec3::new(10.0, 20.0, 0.0), DVec3::new(900.0, 1400.0, 90.0)] {

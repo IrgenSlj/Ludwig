@@ -37,7 +37,7 @@ pub(crate) const COMMAND: Command = Command::new(
         ),
         (
             "dress",
-            r#"{"type":"object","properties":{"style":{"enum":["paper","white","see-through","lines","element"]},"by":{"type":"string","minLength":1,"description":"For element, what its colours go by: role, material, layer, level or the name of a property. Omit for role."},"light":{"enum":["soft","drawing","sun"],"description":"Whether shadows fall: soft has none, drawing from the upper left, sun from where sun says. Omit for soft."},"sun":{"type":"array","items":{"type":"number"},"minItems":2,"maxItems":2,"description":"Degrees the sun stands round the upright axis from +x, and above the ground, 1 to 90."},"figures":{"type":"boolean","description":"Whether the lines drawn on the plans, sections and elevations are seen in their place among the solids. Omit for false."}},"required":["style"],"additionalProperties":false,"description":"What the solids look like in a kept view. Omit it on a new one for paper."}"#,
+            r#"{"type":"object","properties":{"style":{"enum":["paper","white","see-through","lines","element"]},"by":{"type":"string","minLength":1,"description":"For element, what its colours go by: role, material, layer, level or the name of a property. Omit for role."},"light":{"enum":["soft","drawing","sun"],"description":"Whether shadows fall: soft has none, drawing from the upper left, sun from where sun says. Omit for soft."},"sun":{"type":"array","items":{"type":"number"},"minItems":2,"maxItems":2,"description":"Degrees the sun stands round the upright axis from +x, and above the ground, 1 to 90."},"shadows":{"type":"array","items":{"type":"number"},"minItems":2,"maxItems":2,"description":"How strong shadows are, 0 to 200 percent of the usual, and how warm, from -100, blue, to 100, brown. Omit for [100, 0]."},"figures":{"type":"boolean","description":"Whether the lines drawn on the plans, sections and elevations are seen in their place among the solids. Omit for false."}},"required":["style"],"additionalProperties":false,"description":"What the solids look like in a kept view. Omit it on a new one for paper."}"#,
         ),
         (
             "without",
@@ -66,8 +66,8 @@ pub(crate) const COMMAND: Command = Command::new(
 );
 
 /// `{"kept": "From the street", "stand": {"middle": [x, y, z], "turn", "tilt", "height", "perspective", "lens", "upright", "format"}}`
-/// keeps a view, or has the kept one of that name look from there; `"name"` calls it otherwise, `"dress": {"style", "by", "light", "sun"}` says what
-/// the solids look like in it, `"without": ["Roof"]` which layers it leaves out, and
+/// keeps a view, or has the kept one of that name look from there; `"name"` calls it otherwise, `"dress": {"style", "by", "light", "sun",
+/// "shadows"}` says what the solids look like in it, `"without": ["Roof"]` which layers it leaves out, and
 /// `"nth": 1` where it comes among them. `"walk": {"line": "i7", "eye", "back", "pace"}` or `{"through": ["Street", "Hall"]}` has it go
 /// along ([`ludwig_book::walk`]). `{"kept", "remove": true}` removes it.
 /// `{"standing": "section_front"}` opens a view that every project has ([`ludwig_book::section::standing`]).

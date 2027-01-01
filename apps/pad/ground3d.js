@@ -7,8 +7,16 @@ import { FALLEN, TONE, UP } from './batch3d.js';
 /** The whole window in one triangle. */
 export const WINDOW = `#version 300 es
 void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0.0, 1.0); }`;
-/** The colour of a shade on the ground. */
-export const GROUND = 'vec3(0.11, 0.106, 0.098)';
+/** The colour of a shade on the ground, as a rule and at both ends of its warmth. */
+const [GROUND, WARM, COOL] = [[0.11, 0.106, 0.098], [0.38, 0.21, 0.1], [0.08, 0.17, 0.36]];
+/** What a look says of its shadows (`Shine::shadows`): `much` of the usual, in which `tone` on the ground, and how much more than usual they take
+ * of each colour of a face. */
+export function shadows(dress) {
+  const [strength, warmth] = dress?.shadows ?? [100, 0];
+  const [much, end, far] = [strength / 100, warmth < 0 ? COOL : WARM, Math.abs(warmth) / 100];
+  const tone = GROUND.map((c, i) => c + (end[i] - c) * far);
+  return { much, tone, takes: tone.map((c, i) => (much * (1 - c)) / (1 - GROUND[i])) };
+}
 /** Texels each way of the square. */
 const WIDE = 1024;
 /** Spots of the whole ball round the model, of which the upper half is the sky: as many hard shades run into a soft one. With 64 in the sky the
@@ -80,12 +88,13 @@ const LAYS = `#version 300 es
 precision highp float;
 uniform sampler2D shade;
 uniform float most;
+uniform vec3 tone;
 in vec2 at;
 out vec4 colour;
 void main() {
   vec2 out2 = abs(at * 2.0 - 1.0);
   float a = most * texture(shade, at).r * (1.0 - smoothstep(0.7, 1.0, max(out2.x, out2.y)));
-  colour = vec4(${GROUND} * a, a);
+  colour = vec4(tone * a, a);
 }`;
 
 /** What each spot of the sky counts, in whole 255ths that are 255 together: the higher it stands, the more it lights the ground. */
@@ -105,7 +114,7 @@ export class Ground {
     this.brush = brush;
     const { gl } = brush;
     this.thrown = brush.made(brush.batch.head() + THROWN, COUNTS, ['looks', 'calls', 'call', 'lean']);
-    this.lays = brush.made(LIES, LAYS, ['square', 'clip', 'shade', 'most']);
+    this.lays = brush.made(LIES, LAYS, ['square', 'clip', 'shade', 'most', 'tone']);
     this.eases = brush.made(WINDOW, EASES, ['shade', 'of', 'way', 'single']);
     this.deep = gl.createRenderbuffer();
     gl.bindRenderbuffer(gl.RENDERBUFFER, this.deep);
@@ -257,8 +266,8 @@ export class Ground {
     return clip;
   }
 
-  /** Lays it on the ground that `clip` shows, added to what lies there: `most` is how dark it is where nothing of the sky is seen. */
-  lay({ texture, square }, clip, most) {
+  /** Lays it on the ground that `clip` shows, added to what lies there: `most` is how dark it is where nothing of the sky is seen, in this `tone`. */
+  lay({ texture, square }, clip, most, tone) {
     const { gl, batch } = this.brush;
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
@@ -266,7 +275,8 @@ export class Ground {
     gl.uniform4fv(this.lays.square, square);
     gl.uniformMatrix4fv(this.lays.clip, false, clip);
     gl.uniform1i(this.lays.shade, 0);
-    gl.uniform1f(this.lays.most, most);
+    gl.uniform1f(this.lays.most, Math.min(1, most));
+    gl.uniform3fv(this.lays.tone, tone);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.bindVertexArray(batch.none);

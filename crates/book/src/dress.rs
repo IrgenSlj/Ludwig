@@ -206,7 +206,7 @@ pub fn labels(book: &Book) -> Vec<(String, String)> {
     all
 }
 
-/// `{"style": "element", "by": "material", "light": "sun", "sun": [200, 45], "figures": true}`; `by` is a fact, or else the name of a
+/// `{"style": "element", "by": "material", "light": "sun", "sun": [200, 45], "shadows": [150, 20], "figures": true}`; `by` is a fact, or else the name of a
 /// property.
 impl ToJson for Dress {
     fn write(&self, out: &mut Out) {
@@ -217,6 +217,7 @@ impl ToJson for Dress {
         let (light, usual) = (&self.light, Shine::default());
         o.field_if(light.kind != usual.kind, "light", &light.kind);
         o.field_if(light.kind == Kind::Sun || light.sun != usual.sun, "sun", &light.sun);
+        o.field_if(light.shadows != usual.shadows, "shadows", &light.shadows);
         o.field_if(self.figures, "figures", &self.figures);
     }
 }

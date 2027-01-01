@@ -19,6 +19,8 @@ const LOOKS = [
 /** The light of those that cast a shade, by `shine::Kind`; and the sun's two numbers, degrees. */
 const LIGHTS = [['soft', 'Soft', 'Light from everywhere, a shade on the ground'], ['drawing', 'Drawing', 'From the upper left, as shadows are drawn'], ['sun', 'Sun', 'From where you put the sun']];
 const SUN = [['Round', 0, 360, 'Where the sun stands, round the model'], ['Height', 1, 90, 'How high it stands: low, and shadows are long']];
+/** And of the shadows in any light, percent. */
+const SHADOWS = [['Shadows', 0, 200, 'How strong shadows are: 100 is the usual'], ['Warmth', -100, 100, 'The colour of shadows: below 0 blue, above it brown']];
 const SHADES = ['paper', 'white', 'element'];
 /** Lenses in mm, from a whole room to a far detail; and formats, how wide to how high. */
 const LENSES = [18, 24, 28, 35, 50, 85];
@@ -196,26 +198,30 @@ export class ViewKeys {
     return row('Colours', this.windows.solids.labels.map(({ id, name }) => key(name, () => this.wear({ ...rest, style, by: id }), { 'aria-pressed': String(by === id), title: `Coloured by ${name}` })));
   }
 
-  /** Where the light comes from, and for the sun a slider for each way it moves: the view follows while it is drawn. */
+  /** A slider for each of the two numbers of `name` in a look, with the number beside it to type: the view follows while one is drawn. */
+  pair(name, rows, now, lit, unit, says) {
+    return rows.map(([label, min, max, title], i) => {
+      const to = (e) => lit({ [name]: now.with(i, Math.min(max, Math.max(min, Number(e.target.value)))) });
+      const own = { min, max, step: 1, value: String(Math.round(now[i])), title, onchange: (e) => this.wear(to(e)) };
+      const typed = h('input', { type: 'number', ...own, 'aria-label': `${says(label)}, ${unit}` });
+      const oninput = (e) => ((typed.value = e.target.value), this.windows.solids.wears(this.at, to(e)));
+      return row(label, [h('input', { type: 'range', ...own, 'aria-label': says(label), oninput }), typed, h('span', { class: 'unit' }, unit)]);
+    });
+  }
+
+  /** Where the light comes from, for the sun which way it stands, and how its shadows are. */
   lights() {
-    const { style = 'paper', light = 'soft', sun = [200, 45], ...rest } = this.dress;
+    const { style = 'paper', light = 'soft', sun = [200, 45], shadows = [100, 0], ...rest } = this.dress;
     if (!SHADES.includes(style)) return [];
-    const lit = (more) => ({ style, light, sun, ...rest, ...more });
+    const lit = (more) => ({ style, light, sun, shadows, ...rest, ...more });
     const keys = LIGHTS.map(([id, name, title]) => key(name, () => this.wear(lit({ light: id })), { 'aria-pressed': String(id === light), title }));
     // How far the picture is that grows finer in a light, and how long it took.
     const fine = h('output', { class: 'finer' });
     const { settle } = this.windows.solids;
     settle.tells = (says) => (fine.textContent = says);
     settle.tells(settle.says);
-    if (light !== 'sun') return [row('Light', [joined(keys)]), fine];
-    const sliders = SUN.map(([name, min, max, title], i) => {
-      const to = (e) => lit({ sun: sun.with(i, Number(e.target.value)) });
-      const shown = h('output', {}, `${sun[i]}°`);
-      const oninput = (e) => ((shown.textContent = `${e.target.value}°`), this.windows.solids.wears(this.at, to(e)));
-      const input = h('input', { type: 'range', min, max, step: 1, value: String(Math.round(sun[i])), 'aria-label': `The sun: ${name.toLowerCase()}`, title, oninput, onchange: (e) => this.wear(to(e)) });
-      return row(name, [input, shown]);
-    });
-    return [row('Light', [joined(keys)]), ...sliders, fine];
+    const sky = light === 'sun' ? this.pair('sun', SUN, sun, lit, '°', (name) => `The sun: ${name.toLowerCase()}`) : [];
+    return [row('Light', [joined(keys)]), ...sky, ...this.pair('shadows', SHADOWS, shadows, lit, '%', (name) => (name === 'Shadows' ? 'How strong shadows are' : 'How warm shadows are')), fine];
   }
 
   places() {

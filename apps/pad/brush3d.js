@@ -2,7 +2,7 @@
 // canvas that all of them share. The module says what each place of a part looks like (`Host::looks`).
 
 import { Batch, CHOSEN, FALLEN, FOOT, LOOK, OWN, TINTED, TONE, UP } from './batch3d.js';
-import { GROUND, Ground } from './ground3d.js';
+import { Ground, shadows } from './ground3d.js';
 import { Pace } from './pace3d.js';
 import { CORNERS, PX, SHUT, STANDS, Skies } from './sky3d.js';
 import { standing } from './zerocross.js';
@@ -25,6 +25,8 @@ const [PICKED, WIDE, TINT] = [[0.12, 0.36, 0.86, 1], 2.5, 0.22];
 const CLOSED = 0.25;
 /** The same of the ground in soft light, where nothing else says how a solid stands on it. */
 const SOFT = 0.45;
+/** How much darker what lies in shadow is. */
+const SHADED = 0.3;
 /** Spots of the sky in one picture: what is seen from each fills a quarter of one map. */
 export const SPOTS = 4;
 // A face is lit by how far it looks at us; where there is a light, `lights` has it in shadow too, and in the shade of
@@ -33,6 +35,8 @@ export const SPOTS = 4;
 const faces = (lights, sky, whole) => `
 ${lights ? 'uniform mat4 falls;\nout vec3 inlight;\nout float sunny;\nout vec3 mirrors;\nflat out vec2 shine;' : ''}
 ${sky ? `uniform mat4 skies[${SPOTS}];\nout vec3 insky[${SPOTS}];\nout vec4 open;` : whole ? CORNERS : ''}
+uniform vec3 tone;
+uniform float much;
 layout(location=0) in vec3 at;
 layout(location=1) in vec3 normal;
 out float facing;
@@ -41,21 +45,21 @@ flat out vec4 dark;
 void main() {
   int colour = int(texelFetch(calls, spot(CALL), 0).y);
   vec4 more = texel(9);
-  vec3 tone = vec3(texel(8).w, more.xy);
-  float much = more.z;
-  vec3 two[2] = vec3[](tone, tone * ${AWAY});
+  vec3 own = vec3(texel(8).w, more.xy);
+  float cover = more.z;
+  vec3 two[2] = vec3[](own, own * ${AWAY});
   if (colour == ${CHOSEN}) {
     two = vec3[](${HELD});
-    much = max(much, 0.6);
+    cover = max(cover, 0.6);
   } else if (colour == ${TINTED}) {
     for (int i = 0; i < 2; i++) two[i] = mix(two[i], vec3(${PICKED.slice(0, 3)}), ${TINT});
-    much = max(much, 0.3);
+    cover = max(cover, 0.3);
   } else if (colour == ${FALLEN}) {
-    two = vec3[](${GROUND}, ${GROUND});
-    much = 0.3;
+    two = vec3[](tone, tone);
+    cover = much;
   }
-  lit = vec4(two[0] * much, much);
-  dark = vec4(two[1] * much, much);
+  lit = vec4(two[0] * cover, cover);
+  dark = vec4(two[1] * cover, cover);
   facing = dot(normal, texel(4).xyz);
   if (colour < ${FALLEN}) {
     gl_Position = seen(at);
@@ -110,6 +114,7 @@ const CLOSES = `float shut = 0.0;
 const SUNLIT = (sky, whole) => `#version 300 es
 precision mediump float;
 uniform highp sampler2DShadow shadows;
+uniform vec3 takes;
 ${sky ? 'uniform highp sampler2DShadow heights;\nin highp vec3 insky[4];\nin vec4 open;' : whole ? PX : ''}
 in float facing;
 in highp vec3 inlight;
@@ -131,21 +136,25 @@ void main() {
     vec2 much = mix(low, high, vec2(far));
     reached += much.x * much.y * texture(shadows, vec3(mix(first, last, vec2(far)) / ${SEES}.0, inlight.z));
   }
-  reached *= smoothstep(0.0, 0.15, sunny) * mix(0.6, 1.0, clamp(sunny, 0.0, 1.0));
+  reached *= smoothstep(0.0, 0.15, sunny);
+  // A face that the light reaches aslant is darker, whatever a look says of its shadows.
+  float aslant = mix(0.6, 1.0, clamp(sunny, 0.0, 1.0));
+  vec3 left = 1.0 - ${SHADED} * (1.0 - aslant + takes * aslant * (1.0 - reached));
+  reached *= aslant;
   colour = mix(dark, lit, mix(0.6, 1.0, clamp(facing, 0.0, 1.0)));
-  colour.rgb *= mix(0.7, 1.0, reached);
+  colour.rgb *= left;
   if (shine.x + shine.y > 0.0) {
     // Of what is matt nothing is mirrored. A metal mirrors all in its own colour; another thing a little of the white light, and more where it is seen aslant.
     float wide = mix(0.7, 0.08, shine.x), slant = 1.0 - clamp(mirrors.z, 0.0, 1.0);
     float around = mix(0.72, 1.1, smoothstep(-wide, wide, mirrors.y)); // the ground is as light as paper
     float spark = pow(clamp(mirrors.x, 0.0, 1.0), exp2(1.0 + 7.0 * shine.x)) * shine.x * reached;
     float much = shine.x * mix(0.05, 1.0, slant * slant * slant * slant * slant);
-    vec3 metal = lit.rgb * (around * mix(0.8, 1.0, reached) + spark) + 0.3 * spark * lit.a;
+    vec3 metal = lit.rgb * (around * mix(vec3(1.0), left, 0.667) + spark) + 0.3 * spark * lit.a;
     vec3 other = mix(colour.rgb, vec3(around * lit.a), 0.6 * much) + 0.5 * spark * lit.a;
     colour.rgb = min(mix(other, mix(colour.rgb, metal, 0.35 + 0.65 * shine.x), shine.y), vec3(lit.a));
   }
   ${sky ? CLOSES : whole ? SHUT(NEAR, ASIDE) : 'float shut = 0.0;'}
-  colour.rgb *= 1.0 - ${CLOSED} * shut;
+  colour.rgb *= 1.0 - ${CLOSED} * takes * shut;
 }`;
 // An edge as thin as there is: its ends are read from the list of them all.
 const EDGES = `
@@ -281,7 +290,7 @@ export class Brush {
     this.sees = {};
     this.casts = null;
     const lists = ['looks', 'calls', 'call'];
-    this.at = made(this.batch.head() + faces(false), FRAGMENT, lists);
+    this.at = made(this.batch.head() + faces(false), FRAGMENT, [...lists, 'tone', 'much']);
     this.plainly = this.sunlit = this.fine = null; // made with the first light, and with the first picture that grows finer
     this.thin = made(this.batch.head() + EDGES, FLAT, [...lists, 'ends', 'ink']);
     this.strip = made(this.batch.head() + STRIP, FLAT, [...lists, 'ends', 'size', 'px', 'ink']);
@@ -345,7 +354,7 @@ export class Brush {
     const { gl, batch } = this;
     const lists = ['looks', 'calls', 'call', 'falls', 'shadows', 'skies', 'heights'];
     const kind = sky ? 'fine' : skies ? 'sunlit' : 'plainly';
-    const lit = (this[kind] ??= this.made(batch.head() + faces(true, sky, skies), SUNLIT(sky, skies), [...lists, 'home', 'ways']));
+    const lit = (this[kind] ??= this.made(batch.head() + faces(true, sky, skies), SUNLIT(sky, skies), [...lists, 'home', 'ways', 'takes']));
     const see = (map, unit, name, falls, wide) => {
       const across = falls.length > 1 ? 2 : 1;
       const { texture } = (this.sees[map] ??= this.deep(across * wide, across * wide, gl.DEPTH_COMPONENT24));
@@ -474,13 +483,23 @@ export class Brush {
     batch.stand(placed);
     gl.disable(gl.DEPTH_TEST);
     const casts = batch.runs('indices', (p) => p.look[TONE + 4], (_, all) => [[0, all, FALLEN]]); // through the others light goes
+    const { much, tone, takes } = shadows(dress);
     const lit = light ? this.shadows(falls, casts, into?.sky, skies, clip) : at;
+    if (light) {
+      gl.useProgram(lit.program);
+      gl.uniform3fv(lit.takes, takes);
+    }
     gl.enable(gl.SCISSOR_TEST);
     gl.scissor(...lies);
     gl.viewport(...lies);
     // Laid on nothing, one shadow over another is as dark as one.
-    if (light && ground) batch.paint(at, casts, gl.TRIANGLES);
-    if (shade) this.ground.lay(shade, clip, light ? CLOSED : SOFT);
+    if (light && ground) {
+      gl.useProgram(at.program);
+      gl.uniform3fv(at.tone, tone);
+      gl.uniform1f(at.much, SHADED * much);
+      batch.paint(at, casts, gl.TRIANGLES);
+    }
+    if (shade) this.ground.lay(shade, clip, much * (light ? CLOSED : SOFT), tone);
     // The ground before a section is cut away as all else there: what would lie before the picture is all that is kept of it here, and wiped out.
     if (open && ground) this.level(this.plot, 6, deeper(clip, -1e-4, -1 - 1e-4), [0, 0, 0, 0]);
     gl.enable(gl.DEPTH_TEST);

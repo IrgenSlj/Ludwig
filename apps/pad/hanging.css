@@ -47,7 +47,8 @@
 #views .keys{display:flex;flex-wrap:wrap;align-items:center;gap:1px;min-width:0}
 #views .keys:has([type=range]){flex:1;flex-wrap:nowrap;gap:8px;padding:0 8px}
 #views [type=range]{flex:1;min-width:0;height:var(--button);margin:0;accent-color:var(--pad-graphite)}
-#views output{width:2.6em;text-align:right;font-variant-numeric:tabular-nums}
+#views [type=number]{box-sizing:border-box;width:3.4em;padding:3px 5px;text-align:right;font-variant-numeric:tabular-nums;appearance:textfield}
+#views .unit{width:1em}
 #views .finer{display:block;width:auto;text-align:left;color:var(--win-quiet);font-size:12px}
 #views .finer:empty{display:none}
 #views .over:is([role=group]){display:block}

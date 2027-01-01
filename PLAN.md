@@ -71,7 +71,6 @@ Each line is one to five rounds.
 | | Steps, in this order | Why | Hours |
 |---|---|---|---|
 | 1 | 2.7, 2.19, 7.6, 7.1, 7.4, 7.2, 7.5, 7.3 | **All that is left of Sketch** (V496): a sketch that holds what belongs to it, its opacity; papers and tape first, as every medium lies on them; then chalk, pastel and charcoal, ink and watercolour, spray, oil, tufted brushes | 28 |
-| 2 | 2.54 | The sliders of the shadows: a round alone, between two of the sketch | 2 |
 | 3 | 2.47 | It makes every later round quicker. While it is open, the first lane puts new checks in files of their own | 4 |
 | 4 | 6.12, 6.17 | A hull that is refused; beams that cross | 3 |
 | 5 | 6.11, 6.7, 6.9, 6.8 | The hard part of the kernel (V373); 6.11 is half built | 12 |
@@ -107,7 +106,6 @@ Code: `plane/src/snap.rs`, `sketchbook` (tool, instrument, pad), `apps/pad`. Che
 | 2.7 | A sketch holds what belongs to it: layers, files, pictures, links; a sketch is copied with them (V284, ON11) | A sketch is hidden, locked, copied and deleted with all that is in it |
 | 2.19 | The opacity of a sketch and of what is under it, linked or apart, in Edit: the drawing under a sketch shows in full unless one says otherwise (V274, ON5) | One slider moves both when linked, one alone when not; undo brings both back |
 | 2.8 | One sees what the agent does: its proposal in 3D too; what it reads lights up; its last steps are a list; it points at things; after a step everyone hears the same short record. With it the command Ask (N3.7g, N3.7h, OC17) | A person asks, sees and answers in one place; no module keeps a list of changes of its own |
-| 2.54 | Two sliders beside the light of a view, strength, and warm or cool (V492), kept with the view. They start light and neutral, as now: the owner's choice (V490). It changes the saved file | The view follows a slider while it is held; by hand, typed and by call; an older file looks as before |
 | 2.47 | One way to test the page, first step (V453). A table of every command by view and by way of asking; then about ten page checks become scripts in one format. Most run without a browser, on the session itself; two or three also in the page, for what only a page shows. The note is `one-test-system` in the research folder. A part that takes three times its last time counts as red. An old check goes when its new one was seen red on a fault put in on purpose. It ends there if the new ones catch less, or if more than two of the ten need code of their own | The time of the ten before and after, shown to the owner. Only after their word: the other page checks, running only what a change can affect, and their test cards played by the machine first |
 
 ## 3. Agents

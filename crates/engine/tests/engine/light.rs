@@ -13,7 +13,7 @@ use ludwig_geometry::DVec3;
 const SIZE: [f64; 2] = [800.0, 600.0];
 
 fn sun(turn: f64, height: f64) -> Shine {
-    Shine { kind: Kind::Sun, sun: [turn, height] }
+    Shine { kind: Kind::Sun, sun: [turn, height], ..Shine::default() }
 }
 
 /// The frames, one of them upright as a post, and a view from one of the places.

@@ -133,8 +133,28 @@ fn a_dress_is_kept_in_few_words() {
     }
 }
 
+/// How strong the shadows are and how warm is kept beside any light; an older file has neither, and looks as it did (2.54).
+#[test]
+fn shadows_are_as_strong_and_as_warm_as_a_look_says() {
+    let usual: Dress = json::from_str(r#"{"style":"paper","light":"sun","sun":[90,30]}"#).unwrap();
+    assert_eq!(usual.light.shadows, [100.0, 0.0]);
+    for (shadows, text) in [
+        ([0.0, 0.0], r#"{"style":"paper","shadows":[0.0,0.0]}"#),
+        ([200.0, -100.0], r#"{"style":"paper","shadows":[200.0,-100.0]}"#),
+        ([100.0, 35.0], r#"{"style":"paper","shadows":[100.0,35.0]}"#),
+    ] {
+        let dress = Dress { light: Shine { shadows, ..Shine::default() }, ..Dress::default() };
+        assert_eq!(json::to_string(&dress), text);
+        assert_eq!(json::from_str::<Dress>(text).unwrap(), dress);
+    }
+    for wrong in ["[-1,0]", "[201,0]", "[100,101]", "[100,-101]", "[100]"] {
+        let text = format!(r#"{{"style":"paper","shadows":{wrong}}}"#);
+        assert!(json::from_str::<Dress>(&text).is_err(), "{wrong}");
+    }
+}
+
 fn lit(kind: Kind, sun: [f64; 2]) -> Dress {
-    Dress { light: Shine { kind, sun }, ..Dress::default() }
+    Dress { light: Shine { kind, sun, ..Shine::default() }, ..Dress::default() }
 }
 
 /// What casts no shade shows no light, and keeps its own for when it is dressed otherwise.
