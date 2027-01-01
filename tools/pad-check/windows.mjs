@@ -280,13 +280,14 @@ try {
     const { refused } = await on(tab, views, { show });
     check(refused?.code === 'no_view' && refused.message.includes('Perspective'), `windows: and so is ${JSON.stringify(show)}, with the names there are: ${refused?.message}`);
   }
-  // Once the person's hand is on the drawing the window stays, until they go along again.
+  // While the person is in the middle of a line the window stays, and the views come when it ends.
+  await on(tab, send, { do: 'pick', tool: 'line' });
   await tab.click(900, 500);
   const waits = await on(tab, views, { show: ['Perspective'] });
   check(waits.note && waits.show?.join() === [Plan, Frame].join(), `windows: the views wait for the person: ${JSON.stringify(waits)}`);
   check((await on(tab, () => window.pad.pad.chrome().ai.views)) === true, 'windows: and the pad says so');
-  await on(tab, send, { do: 'ai', follow: true });
-  await until(tab, parts, (p) => p === 'Perspective 0,0,1200,800', 'windows: they come as the person goes along');
+  for (let i = 0; i < 2; i++) await on(tab, send, { do: 'cancel' });
+  await until(tab, parts, (p) => p === 'Perspective 0,0,1200,800', 'windows: they come when it has ended');
   // 3D put beside an empty page: a drawing of the model comes there, so that an outline becomes a solid at once (V390).
   await on(tab, () => window.pad.windows.shape('one'));
   await hands(tab, 'design');
