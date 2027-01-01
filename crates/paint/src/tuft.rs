@@ -42,22 +42,24 @@ const SHAPED: f32 = 0.4;
 /// How much of what stands too high a pass takes down.
 const COMBS: f32 = 0.3;
 /// How much the hills of the paper show through, in thousandths of a mm a step of its height.
-const SHOWS: f32 = 0.25;
+pub(crate) const SHOWS: f32 = 0.25;
 /// The most that stands on a cell, and the pigment in each thousandth of a mm of it, in the surface's steps.
 const MOST: f32 = 3_000.0;
-const PIGMENT: f32 = 380.0;
-const FULL: f32 = 50_000.0;
+pub(crate) const PIGMENT: f32 = 380.0;
+pub(crate) const FULL: f32 = 50_000.0;
+/// How much of the light of two paints adds up, where the rest is what neither swallows.
+pub(crate) const SCATTERS: f32 = 0.35;
 /// No colour is darker: by nothing one cannot divide.
-const DARK: f32 = 40.0;
+pub(crate) const DARK: f32 = 40.0;
 
 /// What a tuft has done so far on its way.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Tuft {
     /// Where the hand goes, and where the strands point, which follow it: a step long; none before it goes.
     pub(crate) goes: [f32; 2],
-    points: [f32; 2],
+    pub(crate) points: [f32; 2],
     /// Its way so far, in cells.
-    gone: f32,
+    pub(crate) gone: f32,
 }
 
 /// A strand where it is: how full, how high it lays the paint, of 1, and how far it touches before and behind the brush's middle, in cells.
@@ -74,13 +76,26 @@ struct Under {
     hue: [Vec<f32>; 3],
 }
 
-/// The colour of two paints stirred together, this `share` of it the second's: yellow and blue are green, as what each swallows stays swallowed.
+/// The light of two paints stirred together, this `share` of it the second's. What each swallows stays swallowed, so yellow and blue are green; and some
+/// of what each throws back comes through, so white makes a dark paint lighter.
 #[inline(always)]
-fn stirred(a: f32, b: f32, share: f32) -> f32 {
-    a * b / (a * share + b * (1.0 - share))
+pub(crate) fn stirred(a: f32, b: f32, share: f32) -> f32 {
+    let swallowed = a * b / (a * share + b * (1.0 - share));
+    swallowed + SCATTERS * (a + (b - a) * share - swallowed)
 }
 
 impl Tuft {
+    /// It goes on so far, and turns the way the hand goes.
+    pub(crate) fn follows(&mut self, far: f32) {
+        if self.goes == [0.0; 2] {
+            return;
+        }
+        let [x, y] = [0, 1].map(|k| self.points[k] * 0.7 + self.goes[k] * 0.3);
+        let long = (x * x + y * y).sqrt();
+        self.points = if long > 0.1 { [x / long, y / long] } else { self.goes };
+        self.gone += far;
+    }
+
     /// The strands across the brush, by halves of a cell from its left side.
     fn strands(&self, radius: f32, worth: f32, press: f32) -> Vec<Strand> {
         let wide = (STRAND / (CELL_MM as f32 * worth)).max(1.0);
@@ -116,12 +131,7 @@ impl Surface {
     pub(crate) fn brushes(&mut self, line: &mut Line, [cx, cy, press]: [f32; 3], tooth: Tooth) {
         let b = body(line.stick.kind);
         let (radius, tuft) = (line.radius, &mut line.tuft);
-        if tuft.goes != [0.0; 2] {
-            let [x, y] = [0, 1].map(|k| tuft.points[k] * 0.7 + tuft.goes[k] * 0.3);
-            let long = (x * x + y * y).sqrt();
-            tuft.points = if long > 0.1 { [x / long, y / long] } else { tuft.goes };
-            tuft.gone += line.gap;
-        }
+        tuft.follows(line.gap);
         let ([px, py], strands) = (tuft.points, line.tuft.strands(radius, line.stick.worth, press));
         let end = End::at(line, cx, cy);
         let near = line.near(&end);

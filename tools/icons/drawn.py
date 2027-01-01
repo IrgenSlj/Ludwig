@@ -155,6 +155,14 @@ DRAWN = {
         f'<path d="M6.6 7.6C4 9 6.8 11.4 4.4 13C2 14.8 6 16.6 3.4 19"{ACT}/>',
         OCHRE,
     ),
+    # A cranked blade with its handle, and the flat of paint it spreads.
+    "knife": (
+        '<path d="M2 17.4 12.6 16.2 13.6 19.6 3 20.8Z" fill="wash"/>'
+        '<path d="M12.6 16.2 13.6 19.6 3 20.8 2 17.4"/>'
+        '<path d="M3.6 15.4C5.4 11.6 9.4 9.8 12.4 11.4C13.6 12 13.8 13.4 12.8 14.2ZM12.6 11.6 15 9.2M14 8.2 16 10.2 22.2 4 20.2 2Z"/>'
+        f'<path d="M4.6 19H10.6"{ACT}/>',
+        OCHRE,
+    ),
     # A strip of paper tape, torn at both ends, and the lines it kept off.
     "tape": (
         '<path d="M2 15.2 4 13.4 3.2 11.6 5.4 10 4.8 8.2 21.4 3.6 20.4 5.8 22 7.2 20.6 9 21.6 10.6 4.4 17.2Z" fill="wash"/>'
@@ -560,7 +568,7 @@ SHARED = {
 }
 
 # Ids drawn at both weights (the tool keys); the rest only at the small weight.
-TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brush", "marker", "chalk", "pastel", "charcoal", "ink_wash", "coffee", "watercolour", "spray", "oil", "acrylic", "tape", "stencil"]
+TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brush", "marker", "chalk", "pastel", "charcoal", "ink_wash", "coffee", "watercolour", "spray", "oil", "acrylic", "knife", "tape", "stencil"]
 TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "window_hatch", "text", "sticky"]
 TOOLS += ["dimension", "leader", "level_mark", "polyline", "move", "copy", "rotate", "mirror", "scale", "align", "array"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]

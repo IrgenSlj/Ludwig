@@ -198,4 +198,5 @@ pub const CAME: &[&str] = &[
     "stencil",
     "oil",
     "acrylic",
+    "knife",
 ];

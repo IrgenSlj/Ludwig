@@ -19,7 +19,7 @@ pub struct Media {
 pub enum Lays {
     /// A line of ink.
     Ink,
-    /// The paint of a stick, on the paper's grain, of a can, or of a tuft of hair.
+    /// The paint of a stick, on the paper's grain, of a can, a tuft of hair or a blade.
     Stick(Kind),
     /// Water with paint in it.
     Wash,
@@ -91,7 +91,7 @@ const STICK: Spec = Spec { lo: 1.0, span: 0.0, tapers: false, ..STEADY };
 const WASH: Spec = Spec { width: 36.0, lo: 0.5, span: 1.0, tapers: false, ..STEADY };
 
 /// In the order of [`Medium::ALL`].
-const TABLE: [Media; 14] = [
+const TABLE: [Media; 15] = [
     Media { medium: Medium::Pencil, spec: PENCIL, ink: Colour(0x4f_5358), lays: Lays::Ink },
     Media {
         medium: Medium::Pen,
@@ -155,6 +155,12 @@ const TABLE: [Media; 14] = [
         spec: Spec { width: 26.0, ..STICK },
         ink: Colour(0xe0_9a2a),
         lays: Lays::Stick(Kind::Acrylic),
+    },
+    Media {
+        medium: Medium::Knife,
+        spec: Spec { width: 44.0, ..STICK },
+        ink: Colour(0xf2_ede0),
+        lays: Lays::Stick(Kind::Knife),
     },
 ];
 

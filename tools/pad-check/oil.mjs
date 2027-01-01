@@ -1,4 +1,5 @@
-// Oil and acrylic (7.5, A13): blue oil drawn through yellow oil is green there, acrylic covers, and an undo leaves the yellow as it was.
+// Oil, acrylic and the palette knife (7.5, A13): blue oil drawn through yellow oil is green there, acrylic covers, an undo leaves the yellow as it was; the
+// palette mixes thick paint in slots of its own, where white lightens; the knife spreads what it has and moves what lies there.
 
 import { check } from './common.mjs';
 import { drawn, on, ready, served, until } from './page.mjs';
@@ -58,6 +59,37 @@ try {
     await on(tab, send, { do: 'redo' });
     await drawn(tab);
   }
+  const pen = () => window.pad.chrome.state.style.pen.colour;
+  const press = (name) => document.querySelector(`#palette [aria-label="${name}"]`).click();
+  const place = (n) => {
+    const r = document.querySelectorAll('#palette .slot')[n].getBoundingClientRect();
+    return [r.left + r.width / 2, r.top + r.height / 2];
+  };
+  const bare = (n) => document.querySelectorAll('#palette .slot')[n].getContext('2d').getImageData(0, 0, 64, 64).data.every((v) => v === 0);
+  const stirs = async (name, was) => {
+    await on(tab, press, name);
+    const [x, y] = await on(tab, place, 0);
+    await tab.drag([x - 8, y], [x + 8, y + 4], [x, y - 8], [x - 8, y + 2], [x + 6, y]);
+    return until(tab, pen, (c) => c && !was.includes(c), `oil: the brush lifts with what it stirred with ${name}`);
+  };
+  const light = (c) => [1, 3, 5].reduce((sum, i) => sum + parseInt(c.slice(i, i + 2), 16), 0);
+  await on(tab, send, { do: 'pick', tool: 'oil' });
+  const blue = await stirs('Ultramarine', []); // one paint alone stays what it is
+  const pale = await stirs('White', ['#ffffff', blue]);
+  check(light(pale) > light(blue) + 60, `oil: white lightens in a slot: ${blue} and then ${pale}`);
+  await on(tab, send, { do: 'pick', tool: 'watercolour' });
+  await until(tab, bare, (v) => v, 'oil: watercolour has slots of its own', 0);
+  await on(tab, send, { do: 'pick', tool: 'knife' });
+  await until(tab, bare, (v) => !v, 'oil: what was mixed for oil is there for the knife', 0);
+  await on(tab, send, { do: 'style', colour: '#ffffff' });
+  await settled(tab);
+  const green = await on(tab, about, [460, 242, 8]);
+  await tab.drag([400, 242], [460, 242], [520, 242]);
+  await drawn(tab);
+  await settled(tab);
+  await shot(tab, 'knife');
+  const spread = await on(tab, about, [460, 242, 8]);
+  check(spread < green - 0.3, `oil: the knife lays white over it: ${green.toFixed(2)}, ${spread.toFixed(2)}`);
   check(seen.oil > 0.5 && seen.acrylic < 0.1, `oil: blue through yellow is green, and acrylic covers: ${seen.oil.toFixed(2)}, ${seen.acrylic.toFixed(2)}`);
 } finally {
   await close();

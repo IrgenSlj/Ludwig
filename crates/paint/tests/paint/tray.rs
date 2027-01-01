@@ -16,6 +16,25 @@ fn dab(slot: &mut Slot, colour: [u8; 3]) -> [u8; 3] {
     slot.lift().unwrap()
 }
 
+/// Oil and acrylic: no water in it, so white lightens, and two dabs stay where they are.
+#[test]
+fn thick_paints_mix_to_green_and_white_makes_them_lighter() {
+    for colour in [LEMON, BLUE, WATER, [0x20, 0x18, 0x10]] {
+        let got = dab(&mut Slot::thick(), colour);
+        assert!(near(got, colour), "{colour:?} came back as {got:?}");
+    }
+    let mut slot = Slot::thick();
+    dab(&mut slot, LEMON);
+    let green = dab(&mut slot, BLUE);
+    assert!(green[1] > green[0] + 30 && green[1] > green[2] + 20, "{green:?}");
+    let pale = dab(&mut slot, WATER);
+    assert!(pale.iter().zip(green).all(|(a, b)| *a > b + 8), "{green:?} with white is {pale:?}");
+    assert!(!slot.go(1), "it does not run");
+    slot.empty();
+    assert!(slot.lift().is_none() && !slot.go(1));
+    assert!(near(dab(&mut slot, WATER), WATER), "an emptied slot is still one of thick paint");
+}
+
 fn near(a: [u8; 3], b: [u8; 3]) -> bool {
     a.iter().zip(b).all(|(a, b)| a.abs_diff(b) <= 2)
 }

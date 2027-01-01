@@ -105,6 +105,8 @@ as a hand holds a pen so when it writes. Such a stroke keeps a sixth number with
 **Oil and acrylic** (7.5) are laid by a tuft of strands across the brush's way (`crates/paint/src/tuft.rs`). What a strand still has is worked out from its number and the way gone, so nothing is kept
 on the brush; a nearly dry one reaches only the paper's peaks. A cell has a thickness here, in thousandths of a mm, and the light falls on it. Oil mixes in the cells of the paper, each taking some of
 the colour of the one behind it; acrylic covers. In the book such a stroke is as one of chalk: points, pressure and the medium's name.
+**The palette knife** (`crates/paint/src/knife.rs`) is a blade across its way. It fills each cell up to its level, and what stands higher goes at once to a cell before the blade or beside it, where the blade
+finds it again. So the sheet alone holds the paint, none is lost by scraping, and the ridge that a knife leaves comes by itself. Eight more slots of the palette are for thick paint.
 
 **Paper tape** is a strip with torn ends, a hatch of its own kind in its place in the order (`tape` in the file: `lies` or `off`). Lines, strokes and hatches drawn
 after it on its layer keep off it from the start: ink is clipped there, paint leaves those cells alone. A tap with the tape tool, the eraser or Delete takes it off,

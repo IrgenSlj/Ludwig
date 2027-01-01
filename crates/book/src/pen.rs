@@ -41,10 +41,12 @@ pub enum Medium {
     Oil,
     /// Acrylic: thinner, and dry when the next stroke comes.
     Acrylic,
+    /// Oil from the blade of a palette knife, which also moves what lies there.
+    Knife,
 }
 
 impl Medium {
-    pub const ALL: [Medium; 14] = [
+    pub const ALL: [Medium; 15] = [
         Medium::Pencil,
         Medium::Pen,
         Medium::TechnicalPen,
@@ -59,6 +61,7 @@ impl Medium {
         Medium::Spray,
         Medium::Oil,
         Medium::Acrylic,
+        Medium::Knife,
     ];
 }
 
@@ -76,7 +79,8 @@ names!(Medium {
     Watercolour: "watercolour",
     Spray: "spray",
     Oil: "oil",
-    Acrylic: "acrylic"
+    Acrylic: "acrylic",
+    Knife: "knife"
 });
 
 /// The colour pencil's own ink, red, while it was a medium of its own.

@@ -1,11 +1,12 @@
-//! The slots of a palette, in which paints are mixed with water (7.4, A12).
+//! The slots of a palette, in which paints are mixed: with water (7.4, A12), or thick ones with each other (7.5).
 //!
 //! A brush comes down in a slot and leaves a brushful there; as it is moved it pushes what lies under it along, and stirs it; when it lifts
-//! it has the colour that is under it. What lies in a slot runs together slowly by itself. The brush has one colour, and takes
+//! it has the colour that is under it. What lies in a slot runs together slowly by itself, where it is wet; thick paint stays where it is put. The brush has one colour, and takes
 //! one only from a slot, never from the sheet.
 //!
 //! No document holds any of this: a stroke is told its colour alone.
 
+use crate::tuft::{DARK, SCATTERS};
 use crate::wash::{DEEP, paint, through};
 
 /// Cells along a slot's side; what lies in it stays within the circle.
@@ -24,12 +25,16 @@ const STIRRED: f32 = 0.06;
 /// Steps after which a slot lies still when nobody touches it.
 const STILL: u32 = 240;
 
-/// The water of a cell in brushfuls, and its paint: how much red, green and blue it takes.
-type Cell = [f32; 4];
+/// How much lies in a cell, in brushfuls. Then its paint: how much red, green and blue it takes from the light; of thick paint, how much of each it
+/// swallows, and last how much it throws back. All of it adds up, so stirring is a sum.
+type Cell = [f32; 7];
+/// The light of white, as a tile counts it.
+const WHITE: f32 = 65_025.0;
 
 /// One slot, and the brush if it is in it.
 #[derive(Clone)]
 pub struct Slot {
+    thick: bool,
     cells: Vec<Cell>,
     brush: Option<[f32; 2]>,
     left: u32,
@@ -37,14 +42,24 @@ pub struct Slot {
 
 impl Default for Slot {
     fn default() -> Self {
-        Self { cells: vec![[0.0; 4]; SIDE * SIDE], brush: None, left: 0 }
+        Self { thick: false, cells: vec![[0.0; 7]; SIDE * SIDE], brush: None, left: 0 }
     }
 }
 
 impl Slot {
-    /// The brush comes down and leaves a brushful of its colour; of white, clear water.
+    /// One for oil and acrylic: white makes a colour lighter there, and nothing runs.
+    pub fn thick() -> Self {
+        Self { thick: true, ..Self::default() }
+    }
+
+    /// All that lies in it is wiped out.
+    pub fn empty(&mut self) {
+        *self = Self { thick: self.thick, ..Self::default() };
+    }
+
+    /// The brush comes down and leaves a brushful of its colour; of white, clear water, or white paint in a slot of thick ones.
     pub fn press(&mut self, at: [f32; 2], colour: [u8; 3]) {
-        let paint = paint(colour).map(|v| v as f32);
+        let paint = if self.thick { paste(colour) } else { thin(colour) };
         for (i, share) in under(at) {
             let cell = &mut self.cells[i];
             cell[0] += share;
@@ -53,7 +68,12 @@ impl Slot {
             cell.iter_mut().for_each(|v| *v *= over);
         }
         self.brush = Some(at);
-        self.left = STILL;
+        self.left = self.runs();
+    }
+
+    /// For how many steps what was touched runs.
+    fn runs(&self) -> u32 {
+        if self.thick { 0 } else { STILL }
     }
 
     /// The brush goes on to a place, a cell at a time.
@@ -66,14 +86,14 @@ impl Slot {
             self.push(at, way.map(|v| v / steps as f32));
         }
         self.brush = Some(to);
-        self.left = STILL;
+        self.left = self.runs();
     }
 
     /// The brush lifts, with the colour that lies under it; none where it is dry.
     pub fn lift(&mut self) -> Option<[u8; 3]> {
         let at = self.brush.take()?;
         let mean = self.mean(at);
-        (mean[0] > 0.01).then(|| colour(&mean))
+        (mean[0] > 0.01).then(|| self.colour(&mean))
     }
 
     /// What lies there runs on for some steps. Whether it still does.
@@ -88,7 +108,7 @@ impl Slot {
     /// Its picture: red, green, blue and how much it covers, a byte each, the top row first.
     pub fn picture(&self) -> Vec<u8> {
         let shown = |cell: &Cell| {
-            let [red, green, blue] = colour(cell);
+            let [red, green, blue] = self.colour(cell);
             [red, green, blue, ((cell[0] / HOLDS).min(1.0) * 255.0) as u8]
         };
         self.cells.iter().flat_map(shown).collect()
@@ -99,8 +119,20 @@ impl Slot {
         [0, 1, 2, 3].map(|k| self.cells.iter().map(|c| c[k]).sum())
     }
 
+    /// What a brushful of this leaves on white paper.
+    fn colour(&self, cell: &Cell) -> [u8; 3] {
+        let all = cell[0].max(1e-6);
+        let light = |k: usize| {
+            let swallowed = WHITE * all / cell[1 + k].max(1e-6);
+            let light = swallowed + SCATTERS * (cell[4 + k] * WHITE / all - swallowed);
+            (light / WHITE).clamp(0.0, 1.0).sqrt()
+        };
+        let share = |k: usize| if self.thick { light(k) } else { through(cell[1 + k] / all / DEEP) };
+        [0, 1, 2].map(|k| (share(k) * 255.0 + 0.5) as u8)
+    }
+
     fn mean(&self, at: [f32; 2]) -> Cell {
-        let (mut sum, mut shares) = ([0.0; 4], 0.0);
+        let (mut sum, mut shares) = ([0.0; 7], 0.0);
         for (i, share) in under(at) {
             sum.iter_mut().zip(self.cells[i]).for_each(|(sum, v)| *sum += v * share);
             shares += share;
@@ -111,7 +143,7 @@ impl Slot {
     /// Each cell under the brush gives a share to where the brush takes it, and a little of itself to all the others.
     fn push(&mut self, at: [f32; 2], way: [f32; 2]) {
         let mean = self.mean(at);
-        let mut comes = vec![[0.0; 4]; self.cells.len()];
+        let mut comes = vec![[0.0; 7]; self.cells.len()];
         for (i, share) in under(at) {
             let (x, y) = ((i % SIDE) as f32 + way[0], (i / SIDE) as f32 + way[1]);
             let (left, low) = (x.floor(), y.floor());
@@ -152,7 +184,7 @@ impl Slot {
             if a[0].min(b[0]) <= 0.0 && a[0].max(b[0]) < HOLDS {
                 continue;
             }
-            for k in 0..4 {
+            for k in 0..7 {
                 let goes = (a[k] - b[k]) * RUNS;
                 self.cells[i][k] -= goes;
                 self.cells[j][k] += goes;
@@ -186,7 +218,15 @@ fn under(at: [f32; 2]) -> impl Iterator<Item = (usize, f32)> {
     })
 }
 
-/// What a brushful of this leaves on white paper.
-fn colour(cell: &Cell) -> [u8; 3] {
-    [1, 2, 3].map(|k| (through(cell[k] / cell[0].max(1e-6) / DEEP) * 255.0 + 0.5) as u8)
+/// The paint of a brushful that is mostly water.
+fn thin(colour: [u8; 3]) -> [f32; 6] {
+    let [red, green, blue] = paint(colour).map(|v| v as f32);
+    [red, green, blue, 0.0, 0.0, 0.0]
+}
+
+/// The paint of one that is all paint. Two of them mix as they do on the sheet (`crate::tuft::stirred`).
+fn paste(colour: [u8; 3]) -> [f32; 6] {
+    let light = colour.map(|c| (f32::from(c) * f32::from(c)).max(DARK) / WHITE);
+    let [red, green, blue] = light;
+    [1.0 / red, 1.0 / green, 1.0 / blue, red, green, blue]
 }

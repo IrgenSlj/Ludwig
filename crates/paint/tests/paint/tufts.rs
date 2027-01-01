@@ -104,7 +104,7 @@ fn a_furrow_is_light_where_it_faces_the_light_and_dark_where_it_does_not() {
 
 #[test]
 fn a_stroke_that_grows_is_the_same_paint_as_one_laid_at_once() {
-    for kind in [Kind::Oil, Kind::Acrylic] {
+    for kind in [Kind::Oil, Kind::Acrylic, Kind::Knife] {
         let mark = |way: Vec<Touch>| Mark { stick: brush(kind, SKY), ways: vec![way], spares: Vec::new() };
         let under = Mark { stick: brush(kind, LEMON), ..mark(way([25.0, 5.0], [25.0, 35.0])) };
         let all = way([10.0, 20.0], [40.0, 24.0]);

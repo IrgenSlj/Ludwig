@@ -10,12 +10,14 @@
 
 use ludwig_paint::ask::Runs;
 use ludwig_paint::tray::Slot;
+use std::array::from_fn;
 use std::cell::RefCell;
 
 thread_local! {
     static IO: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static RUNS: RefCell<Runs> = RefCell::default();
-    static SLOTS: RefCell<[Slot; 8]> = RefCell::default();
+    /// Eight for paint with water, then eight for thick paint.
+    static SLOTS: RefCell<[Slot; 16]> = RefCell::new(from_fn(|n| if n < 8 { Slot::default() } else { Slot::thick() }));
 }
 
 /// What a question that is none is answered with.
@@ -131,7 +133,7 @@ pub extern "C" fn tray_go(n: u32, steps: u32) -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn tray_empty(n: u32) -> u32 {
     slot(n, |slot| {
-        *slot = Slot::default();
+        slot.empty();
         0
     })
 }

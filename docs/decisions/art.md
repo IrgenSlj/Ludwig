@@ -98,4 +98,7 @@ Light, print, type, laser and paint: the tools of the Art mode and what they are
 - **Oil and acrylic (2027-01-01).** The brush carries no paint back: what it has left is a formula, and colours mix in the paper's cells. So a stroke says all there is to know of it, as with every other pen.
   Two paints stirred together take the mean of what each swallows (the harmonic mean of their light), which needs no logarithm: lemon and blue are green. Oil mixes, acrylic is dry when the next stroke comes.
   Rejected: a brush that gets dirty from the sheet (its state would be a picture of its own, and the next stroke would hang on it); hairs with springs (slow, and no better to look at in a sketch).
-  Known limits: a stroke laid on thick paint does not stand on top of it, and white does not lighten a dark colour as strongly as real white does.
+  Known limits: a stroke laid on thick paint does not stand on top of it, and acrylic comes off under a knife as if it were wet.
+- **The palette knife, and mixing with white (2027-01-01).** The knife keeps nothing: what it scrapes lies on the sheet in every moment, before it or beside it. Rejected: a blade that carries paint (the same
+  trouble as a brush that gets dirty). Of two thick paints stirred together 35 in 100 of the light is the plain mean and the rest the harmonic one, on the sheet and in the slots alike: so yellow and blue are
+  still green, and white lightens a dark colour. In a slot both means are sums, so stirring loses nothing. The share was set by eye.

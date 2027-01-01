@@ -31,6 +31,7 @@ pub static WATERCOLOUR: C = hand("watercolour", "Watercolour", F::Media);
 pub static SPRAY: C = hand("spray", "Spray can", F::Media);
 pub static OIL: C = hand("oil", "Oil paint", F::Media);
 pub static ACRYLIC: C = hand("acrylic", "Acrylic", F::Media);
+pub static KNIFE: C = hand("knife", "Palette knife", F::Media);
 pub static ERASER: C = C::new("eraser", "Eraser", F::Change, T::Change, L::Tool)
     .keys(&[Key::canvas("e")])
     .needs(Needs::WRITE)
@@ -111,6 +112,7 @@ pub static ROWS: &[&C] = &[
     &SPRAY,
     &OIL,
     &ACRYLIC,
+    &KNIFE,
     &ERASER,
     &COMPASS,
     &RULE,

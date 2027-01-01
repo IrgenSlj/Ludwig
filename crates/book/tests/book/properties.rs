@@ -213,7 +213,7 @@ fn outline_is_deterministic() {
     assert_eq!(h, OUTLINE_BITS, "outline bits changed: {h:#x}");
 }
 
-const OUTLINE_BITS: u64 = 0xbf01_ba01_dcbd_a7ca;
+const OUTLINE_BITS: u64 = 0x7d26_4c07_4e4a_674a;
 
 #[derive(Clone, Debug)]
 enum Op {
