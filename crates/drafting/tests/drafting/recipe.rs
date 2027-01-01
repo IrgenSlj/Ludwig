@@ -8,18 +8,18 @@ use ludwig_book::part::{By, With};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::pad::Steps;
 
-fn rig() -> Rig {
+pub fn rig() -> Rig {
     let mut r = framed();
     r.cmd(r#"{"do":"select","sheet":"frame"}"#);
     r
 }
 
-fn propose(r: &mut Rig, call: &str) -> Result<(), String> {
+pub fn propose(r: &mut Rig, call: &str) -> Result<(), String> {
     let steps: Steps = json::from_str(call).unwrap();
     r.pad.propose_steps(&steps).map(drop).map_err(|e| e.to_string())
 }
 
-fn send(r: &mut Rig, call: &str) -> Result<(), String> {
+pub fn send(r: &mut Rig, call: &str) -> Result<(), String> {
     propose(r, call)?;
     let (base, id) = r.pad.proposal().map(|p| (p.base, p.id.clone())).unwrap();
     r.pad.commit_proposal(base, &id).map(drop).map_err(|e| e.to_string())
@@ -43,7 +43,7 @@ fn keep(r: &mut Rig, name: &str, steps: &str, varies: &str) -> Result<(), String
 }
 
 /// Where each live solid stands and how it is made, by its name.
-fn solids(r: &Rig) -> Vec<(String, [f64; 3], String)> {
+pub fn solids(r: &Rig) -> Vec<(String, [f64; 3], String)> {
     let live = r.pad.book().parts.iter().filter(|p| !p.meta.deleted);
     let mut all: Vec<_> = live
         .flat_map(|part| {
@@ -58,7 +58,7 @@ fn solids(r: &Rig) -> Vec<(String, [f64; 3], String)> {
 }
 
 /// How high each live path of the drawing in hand lies, and its corners.
-fn lines(r: &Rig) -> Vec<(Option<f64>, Vec<[f64; 2]>)> {
+pub fn lines(r: &Rig) -> Vec<(Option<f64>, Vec<[f64; 2]>)> {
     let corners = |i: &Item| match &i.body {
         Body::Path(p) => Some((i.high, p.path.spans().map(|s| [s.to().x, s.to().y]).collect())),
         _ => None,

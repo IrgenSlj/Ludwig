@@ -183,3 +183,33 @@ fn a_path_takes_an_arc_by_a_middle_point() {
     }
     assert_eq!(r.pad.book().to_json(), before);
 }
+
+/// A solid is the model's, whichever drawing it was drawn on: its lines go with it. And what lies on a view that every project has is
+/// the model's too. Other lines of another drawing stay out of reach.
+#[test]
+fn a_solid_of_another_drawing_is_moved_and_deleted_with_its_lines() {
+    use crate::recipe::send;
+    let mut r = rig();
+    let sign = r#"{"id":"view","args":{"standing":"front"},"then":[{"id":"rectangle","args":{"corners":[[0,0],[400,400]]},"sheet":"step:0"},{"id":"extrude","args":{"outline":"step:1","depth":900,"name":"Sign"},"sheet":"step:0"}]}"#;
+    let disc = r#"{"id":"work_plane","args":{"name":"Slope","frame":{"kind":"plane","origin":[0,0,500],"u":[1,0,0],"v":[0,0.8,0.6]}},"then":[{"id":"circle","args":{"center":[700,700],"radius":300},"sheet":"step:0"},{"id":"extrude","args":{"outline":"step:1","depth":50,"name":"Disc"},"sheet":"step:0"},{"id":"line","args":{"refs":[[0,0],[500,0]]},"sheet":"step:0"}]}"#;
+    for call in [sign, disc] {
+        send(&mut r, call).unwrap();
+    }
+    r.cmd(r#"{"do":"select","sheet":"frame"}"#);
+    let [sign, disc] = ["Sign", "Disc"].map(|name| {
+        let part = r.pad.book().parts.iter().find(|p| p.def.name == name).unwrap();
+        part.meta.id.clone()
+    });
+    for id in [&sign, &disc] {
+        let moved = format!(r#"{{"id":"move","args":{{"parts":["{id}"],"base":[0,0],"target":[100,0],"rise":50}}}}"#);
+        send(&mut r, &moved).unwrap();
+        let turned = format!(r#"{{"id":"rotate","args":{{"parts":["{id}"],"base":[0,0],"degrees":30}}}}"#);
+        send(&mut r, &turned).unwrap();
+    }
+    send(&mut r, r#"{"id":"line","args":{"refs":[[0,-900],[900,-900]]},"then":[{"id":"line","args":{"refs":[[0,0],[0,900]]},"sheet":"front"}]}"#)
+        .unwrap();
+    send(&mut r, &format!(r#"{{"id":"delete_solid","args":{{"parts":["{sign}","{disc}"]}}}}"#)).unwrap();
+    assert!(r.pad.book().parts.iter().filter(|p| [&sign, &disc].contains(&&p.meta.id)).all(|p| p.meta.deleted));
+    let slope = r.pad.book().sheets.iter().find(|s| s.head.name == "Slope").unwrap();
+    assert_eq!(slope.own().count(), 1, "the line that no solid is made of stays");
+}

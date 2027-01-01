@@ -584,11 +584,16 @@ impl Pad {
         self.weigh(steps)?;
         let within = |p: &Proposal| {
             let new = p.figures().map(|(id, _)| id.clone());
-            // What solids are made from and no drawing shows is the model's, as the solids are.
-            let kept = self.book.sheets.iter().filter(|s| is_outlines(s)).map(|s| s.id());
+            // What solids are made from and no drawing shows is the model's, as the solids are; so is what lies on a view that every
+            // project has.
+            let models = |s: &&Sheet| is_outlines(s) || s.head.stands.is_some();
+            let kept = self.book.sheets.iter().filter(models).map(|s| s.id());
             let more: Vec<_> = new.chain(kept).collect();
             let there = |e| drafts_on(e, &sheet) || more.iter().any(|id| drafts_on(e, id));
-            p.edits.iter().all(|e| there(e) || of_a_grid(e, &p.edits) || back_to_a_grid(e, &p.edits, &self.book))
+            let solids = |e| of_a_solid(e, &p.edits, &self.book);
+            p.edits
+                .iter()
+                .all(|e| there(e) || solids(e) || of_a_grid(e, &p.edits) || back_to_a_grid(e, &p.edits, &self.book))
         };
         if self.proposal.as_ref().is_some_and(within) {
             return Ok(self.proposal.as_ref().expect("the call just answered"));
@@ -690,6 +695,20 @@ impl Pad {
         self.committed.push((p.id, self.revision));
         Ok(())
     }
+}
+
+/// Whether an edit takes a line along with the solid that is drawn on it, which these edits change or delete.
+fn of_a_solid(edit: &Edit, edits: &[Edit], book: &Book) -> bool {
+    let (sheet, id) = match edit {
+        Edit::Place { sheet, id, .. } | Edit::Reshape { sheet, id, .. } => (sheet, id),
+        Edit::Lift { sheet, id, .. } | Edit::Delete { sheet, id } => (sheet, id),
+        _ => return false,
+    };
+    let mut solids = edits.iter().filter_map(|e| match e {
+        Edit::SetPart { id, .. } | Edit::DeletePart { id } => book.part(id),
+        _ => None,
+    });
+    solids.any(|part| part.def.of == *sheet && part.def.drawn().any(|line| line == id))
 }
 
 /// Whether an edit lays a mark that a grid leaves on another sheet as it ends (G9): a new one, in the group of that grid's id.

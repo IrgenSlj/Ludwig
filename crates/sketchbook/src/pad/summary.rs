@@ -86,9 +86,11 @@ impl Proposal {
     /// The drawings it makes, by name. A sheet that only holds what solids are made from is none, so nothing is said of it.
     fn drawings(&self) -> impl Iterator<Item = String> {
         let hidden = |of: &SheetId| {
-            self.edits
-                .iter()
-                .any(|e| matches!(e, Edit::AddSheet { id, anchor, .. } if id == of && holds_outlines(anchor)))
+            self.edits.iter().any(|e| match e {
+                Edit::AddSheet { id, anchor, .. } => id == of && holds_outlines(anchor),
+                Edit::KeepOutlines { sheet } => sheet == of,
+                _ => false,
+            })
         };
         self.figures().filter(move |(id, _)| !hidden(id)).map(|(id, name)| match self.items_on(id) {
             0 => format!("makes the drawing {name}"),

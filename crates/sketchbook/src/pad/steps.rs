@@ -11,6 +11,7 @@ use ludwig_book::card::joined;
 use ludwig_book::edit::{self, Edit, History, Stamp};
 use ludwig_book::json::{Error, Fields, FromJson, Key, Value};
 use ludwig_book::model::{Anchor, Book, ItemId, Meta, PartId, Sheet, SheetId};
+use ludwig_book::views::VIEWS;
 use ludwig_book::{placed, views};
 
 /// What begins the name of a thing that an earlier row of the call makes.
@@ -130,11 +131,11 @@ pub(super) fn filled(args: &Value, made: &[Vec<String>]) -> Result<Value, String
     })
 }
 
-/// Whether two books hold the same marks and solids.
+/// Whether two books hold the same marks and solids. What a view shows of the lines of other drawings is none of its marks.
 fn alike(a: &Book, b: &Book) -> bool {
     let marks = |b: &Book| -> Vec<_> {
-        let items = b.sheets.iter().flat_map(|s| &s.items);
-        items.map(|i| (i.meta.id.clone(), i.meta.deleted, i.body.clone(), i.place)).collect()
+        let items = b.sheets.iter().flat_map(Sheet::own);
+        items.map(|i| (i.meta.id.clone(), i.body.clone(), i.place)).collect()
     };
     marks(a) == marks(b) && a.parts.iter().map(|p| &p.def).eq(b.parts.iter().map(|p| &p.def))
 }
@@ -233,7 +234,7 @@ impl Pad {
                 Some(on) => match named(on, &things).map_err(fault)? {
                     Some(made) => SheetId(made),
                     None if on == active.0 => active.clone(),
-                    None => return Err(fault("`sheet` names a figure of an earlier step, as step:0".into())),
+                    None => self.default_view(on, &mut all).map_err(fault)?,
                 },
             };
             if self.book.sheet(&sheet).is_none() {
@@ -251,7 +252,11 @@ impl Pad {
                 Err(PadError::Call(why)) => return Err(fault(why)),
                 Err(e) => return Err(fault(e.to_string())),
             };
-            ran.deletes &= !only_takes(&ran.edits, &things);
+            if ran.deletes && only_takes(&ran.edits, &things) {
+                // What goes again was never there for the person: no question, and no word of it.
+                ran.deletes = false;
+                ran.notes.clear();
+            }
             things.push(ran.made.pop().unwrap_or_else(|| made(&ran.edits, &self.book)));
             take_dry(&mut self.book, &ran).map_err(|e| fault(e.to_string()))?;
             all.add(ran);
@@ -270,6 +275,19 @@ impl Pad {
         }
         all.made = things;
         Ok(all)
+    }
+
+    /// The drawing of a view that every project has, by what a program calls it. One that nobody has looked at yet is opened.
+    fn default_view(&mut self, name: &str, all: &mut Ran) -> Result<SheetId, String> {
+        let drawn = VIEWS.iter().find(|view| view.id == name && view.stands().is_some());
+        let view = drawn.ok_or("`sheet` names a figure of an earlier step, as step:0, or a view, as front")?;
+        if view.of(&self.book).is_none() {
+            let args = Value::Obj(vec![("standing".into(), Value::Str(name.to_owned()))]);
+            let opened = self.run_step(None, None, "view", &args).map_err(|e| e.to_string())?;
+            take_dry(&mut self.book, &opened).map_err(|e| e.to_string())?;
+            all.add(opened);
+        }
+        view.of(&self.book).map(Sheet::id).ok_or_else(|| format!("{} can't be drawn on", view.name))
     }
 
     /// Takes all that rows made, and left, to where `over` says. The drawings of their own go first: then a solid that is drawn on one

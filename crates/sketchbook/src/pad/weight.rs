@@ -19,7 +19,7 @@ pub(super) fn only_takes(edits: &[Edit], made: &[Vec<String>]) -> bool {
         Edit::Delete { sheet, id, .. } => new(&id.0) || new(&sheet.0),
         // One of its places may go.
         Edit::DeletePart { id, .. } | Edit::SetPart { id, .. } => new(&id.0),
-        Edit::DeleteSheet { sheet, .. } => new(&sheet.0),
+        Edit::DeleteSheet { sheet } | Edit::KeepOutlines { sheet } => new(&sheet.0),
         edit => !takes_out(edit),
     })
 }
