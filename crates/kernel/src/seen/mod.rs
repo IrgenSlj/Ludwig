@@ -1,7 +1,7 @@
 //! Bodies as they are seen from one side: the lines of an elevation, in closed form on the plane of the view.
 //!
 //! An edge shows where its faces meet at an angle, a round face where it turns away. Each such line is split where it
-//! meets another, and one point in the middle of each piece decides for all of it: it is hidden when the solids cover it
+//! meets another, and one point near the middle of each piece decides for all of it: it is hidden when the solids cover it
 //! on both its sides. Nothing is asked at a border, where the answer would hang on rounding. Of lines that lie on each
 //! other the nearest is kept. What lies before the plane is cut away, and the cut hides what is behind it.
 //!
@@ -77,6 +77,9 @@ impl std::error::Error for Unseen {}
 const NEAR: f64 = 10.0 * RESOLUTION;
 /// How far to each side of a line one looks whether it is covered, mm; two cuts nearer than twice this are one.
 const BESIDE: f64 = 1e-4;
+/// Where on a piece one asks whether it is covered, from 0 to 1. Not in its middle: over that a symmetric solid has the seam of
+/// two round faces, which is no line and splits nothing, and by rounding neither of the two may cover a point right under it.
+const ASKED: f64 = 0.4643;
 /// A face whose normal is this near to square to the way of looking is seen edge on.
 const EDGE_ON: f64 = 1e-9;
 /// Two faces whose normals differ by less than this angle join smoothly, radians: under 0.002 degrees. Two of the arcs that stand
@@ -178,8 +181,8 @@ fn drawn(placed: &[(&Body, &Placed)], all: &[&Strand], boxes: &[Box3], wanted: &
         let s = all[wanted[n]];
         let mut from = 0.0;
         for to in cuts {
-            let (at, depth) = (s.at(0.5 * (from + to)), s.depth(0.5 * (from + to)));
-            pieces.push(Piece { of: n, from, to, at, depth });
+            let asked = from + (to - from) * ASKED;
+            pieces.push(Piece { of: n, from, to, asked, at: s.at(asked), depth: s.depth(asked) });
             from = to;
         }
     }
@@ -444,7 +447,8 @@ struct Piece {
     of: usize,
     from: f64,
     to: f64,
-    /// Its middle, and how near the eye that is.
+    /// The place that decides for all of it, where that is in the view, and how near the eye.
+    asked: f64,
     at: Point2,
     depth: f64,
 }
@@ -836,7 +840,7 @@ fn covered(placed: &[(&Body, &Placed)], all: &[&Strand], wanted: &[usize], piece
         .map(|p| Box3 { min: Point3::new(p.at.x, p.at.y, p.depth), max: Point3::new(p.at.x, p.at.y, top.max(p.depth)) })
         .collect();
     let sides = |p: &Piece| {
-        let w = all[wanted[p.of]].aside(0.5 * (p.from + p.to)) * BESIDE;
+        let w = all[wanted[p.of]].aside(p.asked) * BESIDE;
         [p.at + w, p.at - w]
     };
     let whole = |p: &Placed| p.boxes.iter().copied().reduce(Box3::union);

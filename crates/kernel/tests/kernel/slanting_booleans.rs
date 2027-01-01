@@ -4,7 +4,7 @@ use crate::rig::{Round, circle, moved, prism, rect, round_prism, straight};
 use crate::round::slot;
 use crate::round_cuts::closed_but;
 use crate::seen_round::sees;
-use ludwig_kernel::{Body, Ease, Fineness, Join, Refusal, Unclear, join};
+use ludwig_kernel::{Body, Ease, Fineness, Join, Refusal, Unclear, join, seen};
 use ludwig_math::curve::Plane;
 use ludwig_math::transform::{Frame, Transform};
 use ludwig_math::vec::{Dir3, Point3, Vec3};
@@ -312,4 +312,26 @@ proptest! {
         let told = || format!("{first:?} {steps:?} way {way:?} from {from}");
         sees(&now, &by, &own, &there, Fineness { bow: 2e-3, turn: 0.1 }, &|_| false, &told)?;
     }
+}
+
+/// A slot through a bar, a third of a millimetre under its round top: its corner is not seen from above.
+#[test]
+fn an_edge_close_under_a_round_face_is_hidden() {
+    let bar = Tool {
+        kind: 2,
+        size: [1.3927065999137596, 1.0, 2.0],
+        lean: [90.0, 45.0],
+        at: [-0.5744017997379428, 1.0, -3.796545666805406],
+    };
+    let block =
+        Tool { kind: 0, size: [1.0, 2.0, 1.0], lean: [90.0, 45.0], at: [-1.9539582913243905, 0.0, -3.743873968643321] };
+    let (now, taken) = built(&bar, &[(block, Join::Cut)], &Transform::IDENTITY).unwrap();
+    assert_eq!(taken.len(), 1);
+    let z = Dir3::new(Vec3::new(0.0, 0.0, 1.0)).unwrap();
+    let own = Frame::new(Point3::new(0.1, 0.2, 30.3), z, None);
+    // The corner of the slot lies square to the bar: its middle is right under the seam of the bar's two round halves.
+    let lines = seen(&[(&now, Transform::IDENTITY)], &own).unwrap();
+    let corner = lines.iter().find(|l| l.faces == [6, 7]).expect("the corner of the slot");
+    assert!(corner.hidden, "{corner:?}");
+    sees(&now, &Transform::IDENTITY, &own, &own, Fineness { bow: 2e-3, turn: 0.1 }, &|_| false, &String::new).unwrap();
 }
