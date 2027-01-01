@@ -32,27 +32,21 @@ use ludwig_ops::table::ludwig;
 use ludwig_plane::nest::{Lies, Outline, outermost};
 use ludwig_plane::path::Path as Laid;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field};
 use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Edge, GUIDE, InSpace, Outcome, Tool};
 use std::borrow::Cow;
 use std::mem::discriminant;
 
+const DEPTH: Field = (
+    "depth",
+    r#"{"type":"number","exclusiveMinimum":0,"description":"How far the solid goes from the figure's plane, in model mm."}"#,
+);
+
 pub(crate) const COMMAND: Command = Command::new(
     "Makes a solid of a closed path, by a height.",
     Entry::tool(&ludwig::EXTRUDE, tool, Call::new(call, r#"{"outline":"room","depth":90}"#)),
-    &[
-        fields::OUTLINE,
-        (
-            "depth",
-            r#"{"type":"number","exclusiveMinimum":0,"description":"How far the solid goes from the figure's plane, in model mm."}"#,
-        ),
-        fields::HOLES,
-        fields::NAME,
-        fields::ORIGINS,
-        fields::PART,
-        fields::LAYER,
-    ],
+    &[fields::OUTLINE, DEPTH, fields::HOLES, fields::NAME, fields::ORIGINS, fields::PART, fields::LAYER],
 );
 
 const NOT_A_FIGURE: &str = "a part is made from a figure, a sheet drawn in model mm, and this sheet is none: name a figure's, or make one first with `new_figure`";
