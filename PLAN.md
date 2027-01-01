@@ -70,7 +70,7 @@ Each line is one to five rounds.
 
 | | Steps, in this order | Why | Hours |
 |---|---|---|---|
-| 1 | 7.3, 7.6, 7.4 | **All that is left of Sketch** (V496): tufted brushes, which are begun; papers that measure true in a print; how long a page of washes takes to open on the tablet | 5 |
+| 1 | 7.6, 7.4 | **All that is left of Sketch** (V496): papers that measure true in a print; how long a page of washes takes to open on the tablet | 5 |
 | 3 | 2.47 | It makes every later round quicker. While it is open, the first lane puts new checks in files of their own | 4 |
 | 4 | 6.12, 6.17 | A hull that is refused; beams that cross | 3 |
 | 5 | 6.11, 6.7, 6.9, 6.8 | The hard part of the kernel (V373); 6.11 is half built | 12 |
@@ -85,7 +85,7 @@ What the plan leaves open. No step waits: what stands in the second column is bu
 | How do Paper, White, Technical, Concept and Rendered look? | Two pictures of each, when its step comes | 4.13 to 4.15 |
 | When is your house of 4 x 4 finished, to come with Ludwig? | The old steel house stays until you say so | 5.7 |
 | May this computer show a drawing to your phone, over your own network? | Off until you switch it on | 4.10 |
-| How do the papers, and each new medium, look? | Two pictures of each, and a card to try it by hand | 7.3, 7.6 |
+| How do the papers, and each new medium, look? | Two pictures of each, and a card to try it by hand | 7.6 |
 | Which of the later steps come after these? | None is begun | Later |
 
 ## 2. Hand aids and windows
@@ -179,7 +179,6 @@ Code: `paint`, `sketchbook` (media), `apps/pad/paint.js`. Exact tools stay in `d
 
 | Step | Work | Done when |
 |---|---|---|
-| 7.3 | Brushes with a tuft of bristles; first a check that no patent covers it (A10) | The note names what was left out for a patent (the claims on picking up paint are read one by one first); a stroke of a tuft is the same bits twice, and runs out of paint |
 | 7.4 | How long a page of washes takes to open on the tablet; the washes themselves are in (A11, A12) | A number from the tablet, and a page of them opens as it was left |
 | 7.6 | The look of each paper, chosen from two pictures; then a test that a sheet measures true in a print. The papers, their grain and a sketch on any of them are in (S6) | The owner has chosen; a sheet measures true in a print |
 

@@ -30,6 +30,10 @@ pub enum Kind {
     Acrylic,
     /// Oil from the blade of a palette knife, which also scrapes ([`crate::knife`]).
     Knife,
+    /// Ink from soft hair, which spreads under the hand ([`crate::hair`]).
+    Hair,
+    /// Ink from a flat row of stiff bristles.
+    Bristle,
 }
 
 /// What a kind does, in the surface's own steps.
@@ -56,13 +60,13 @@ impl Kind {
 
     /// The kind with this number, which is its `as u32`.
     pub fn of(number: u32) -> Option<Kind> {
-        use Kind::{Acrylic, Chalk, Charcoal, Knife, Oil, Pastel, Rubber, Spray};
-        [Chalk, Pastel, Charcoal, Rubber, Spray, Oil, Acrylic, Knife].get(number as usize).copied()
+        use Kind::{Acrylic, Bristle, Chalk, Charcoal, Hair, Knife, Oil, Pastel, Rubber, Spray};
+        [Chalk, Pastel, Charcoal, Rubber, Spray, Oil, Acrylic, Knife, Hair, Bristle].get(number as usize).copied()
     }
 
-    /// Whether it has a thickness, and no end of its own that grinds on the paper.
-    fn thick(self) -> bool {
-        matches!(self, Kind::Oil | Kind::Acrylic | Kind::Knife)
+    /// Whether it has an end of its own that grinds on the paper.
+    fn grinds(self) -> bool {
+        Kind::ALL.contains(&self)
     }
 
     const fn nature(self) -> Nature {
@@ -76,9 +80,7 @@ impl Kind {
             Kind::Charcoal => {
                 Nature { soft: 210.0, leaves: 1.5, full: 22_000.0, mixes: 0.9, grit: 190, rubs: 90, dust: 3 }
             }
-            Kind::Rubber | Kind::Spray | Kind::Oil | Kind::Acrylic | Kind::Knife => {
-                Nature { soft: 0.0, leaves: 0.0, full: 1.0, mixes: 1.0, grit: 0, rubs: 0, dust: 0 }
-            }
+            _ => Nature { soft: 0.0, leaves: 0.0, full: 1.0, mixes: 1.0, grit: 0, rubs: 0, dust: 0 },
         }
     }
 }
@@ -186,17 +188,18 @@ impl Surface {
     /// The stick is set on the paper, of which it cannot reach what lies under `spares`.
     pub fn set(&mut self, stick: &Stick, spares: &Rc<[Spare]>, at: &Touch, tooth: Tooth) -> Line {
         let can = stick.kind == Kind::Spray;
-        let even = can || stick.kind == Kind::Rubber || stick.kind.thick();
         let widest = match stick.kind {
             Kind::Rubber => WIDEST_RUBBER,
             Kind::Spray => WIDEST_CLOUD,
             _ => WIDEST,
         };
+        let tuft = matches!(stick.kind, Kind::Hair | Kind::Bristle);
         let radius = (stick.width.clamp(CELL_MM, widest) / CELL_MM / 2.0) as f32;
         // Close enough together that the end's own edge does not show, and no closer than a cell.
         let gap = (radius / if stick.kind == Kind::Knife { 12.0 } else { 6.0 }).max(1.0);
+        let radius = if tuft { radius * crate::hair::widest(stick.kind) } else { radius };
         let last = in_cells(at);
-        let grit = if even { Rc::default() } else { grit(stick.kind, reach(radius)) };
+        let grit = if stick.kind.grinds() { grit(stick.kind, reach(radius)) } else { Rc::default() };
         let mut line = Line {
             stick: *stick,
             spares: Rc::clone(spares),
@@ -251,6 +254,7 @@ impl Surface {
         match line.stick.kind {
             Kind::Oil | Kind::Acrylic => return self.brushes(line, [cx, cy, press], tooth),
             Kind::Knife => return self.scrapes(line, [cx, cy, press], tooth),
+            Kind::Hair | Kind::Bristle => return self.inks(line, [cx, cy, press], tooth),
             _ => {}
         }
         let end = End::at(line, cx, cy);
@@ -405,11 +409,16 @@ pub(crate) struct Row {
 
 impl End {
     pub(crate) fn at(line: &Line, cx: f32, cy: f32) -> End {
+        End { grit: Rc::clone(&line.grit), ..End::round(line.radius, cx, cy) }
+    }
+
+    /// One without a grit of its own.
+    pub(crate) fn round(radius: f32, cx: f32, cy: f32) -> End {
         let (mx, my) = (cx.floor() as i32, cy.floor() as i32);
-        let (radius, far) = (line.radius, reach(line.radius));
+        let far = reach(radius);
         let (xs, ys) = ([mx - far, mx + far], [my - far, my + far]);
         let round = 1.0 / (radius * radius);
-        End { grit: Rc::clone(&line.grit), middle: [cx, cy], radius, round, xs, ys, wide: 2 * far + 1 }
+        End { grit: Rc::default(), middle: [cx, cy], radius, round, xs, ys, wide: 2 * far + 1 }
     }
 
     /// Writes how high the paper stands over the end at the cells of a row: what lies on the paper fills its hollows, and the end stands back

@@ -43,10 +43,14 @@ pub enum Medium {
     Acrylic,
     /// Oil from the blade of a palette knife, which also moves what lies there.
     Knife,
+    /// Ink from a brush of soft hair, which spreads under the hand.
+    Hair,
+    /// Ink from a flat brush of stiff bristles.
+    Bristle,
 }
 
 impl Medium {
-    pub const ALL: [Medium; 15] = [
+    pub const ALL: [Medium; 17] = [
         Medium::Pencil,
         Medium::Pen,
         Medium::TechnicalPen,
@@ -62,6 +66,8 @@ impl Medium {
         Medium::Oil,
         Medium::Acrylic,
         Medium::Knife,
+        Medium::Hair,
+        Medium::Bristle,
     ];
 }
 
@@ -80,7 +86,9 @@ names!(Medium {
     Spray: "spray",
     Oil: "oil",
     Acrylic: "acrylic",
-    Knife: "knife"
+    Knife: "knife",
+    Hair: "hair",
+    Bristle: "bristle"
 });
 
 /// The colour pencil's own ink, red, while it was a medium of its own.

@@ -169,6 +169,8 @@ static MEDIA: Group = Group {
         &p::OIL,
         &p::ACRYLIC,
         &p::KNIFE,
+        &p::HAIR,
+        &p::BRISTLE,
     ],
 };
 

@@ -82,7 +82,7 @@ const TOWER: [Point2; 2] = [Point2::new(2300.0, 700.0), Point2::new(3200.0, -200
 /// What draws something new, or only shows or moves the page: it has no use for what is selected, and nothing to say of it.
 const DRAWS: &str = "line construction_line circle arc ellipse spiral smooth_curve rectangle polygon polyline cut_paper scissors \
     screen_print laser neon leds typewriter dimension leader level_mark text place_view part_list place_block section \
-    elevation floor_plan grid bar types stair panel box cylinder cone sphere ring helix free pan pencil pen ink brush marker chalk pastel charcoal ink_wash coffee watercolour spray oil acrylic knife tape stencil eraser circle_eraser window_eraser compass sticky edit_paper \
+    elevation floor_plan grid bar types stair panel box cylinder cone sphere ring helix free pan pencil pen ink brush marker chalk pastel charcoal ink_wash coffee watercolour spray oil acrylic knife hair bristle tape stencil eraser circle_eraser window_eraser compass sticky edit_paper \
     work_plane move_drawing";
 
 #[test]

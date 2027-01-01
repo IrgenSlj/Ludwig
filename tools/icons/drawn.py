@@ -155,6 +155,20 @@ DRAWN = {
         f'<path d="M6.6 7.6C4 9 6.8 11.4 4.4 13C2 14.8 6 16.6 3.4 19"{ACT}/>',
         OCHRE,
     ),
+    # A round tuft that comes to a point, and the swelling line it leaves.
+    "hair": (
+        '<path d="M5.4 14.4C6 11.4 7.8 9.4 10 8.8L12.4 11.2C11.8 13.4 9.2 14.8 5.4 14.4Z" fill="wash"/>'
+        '<path d="M5.4 14.4C6 11.4 7.8 9.4 10 8.8L12.4 11.2C11.8 13.4 9.2 14.8 5.4 14.4ZM10 8.8 12 6.8 14.4 9.2 12.4 11.2M13.2 8 20.6 1.6"/>'
+        f'<path d="M3 19.4C7 16.8 10 22 14 19.4C16 18 18.4 18.2 21 19.4"{ACT}/>',
+        INK,
+    ),
+    # A flat row of bristles, and the streaks of a brush that is nearly dry.
+    "bristle": (
+        '<path d="M8 9.6H16V14.6H8Z" fill="wash"/>'
+        '<path d="M8 9.6V14.6M10 9.6V15M12 9.6V14.6M14 9.6V15M16 9.6V14.6M7.4 6.4H16.6V9.6H7.4ZM10.6 6.4 11.2 1.6H12.8L13.4 6.4"/>'
+        f'<path d="M4 17.4H18M6 19.2H21M4 21H13"{ACT}/>',
+        INK,
+    ),
     # A cranked blade with its handle, and the flat of paint it spreads.
     "knife": (
         '<path d="M2 17.4 12.6 16.2 13.6 19.6 3 20.8Z" fill="wash"/>'
@@ -568,7 +582,7 @@ SHARED = {
 }
 
 # Ids drawn at both weights (the tool keys); the rest only at the small weight.
-TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brush", "marker", "chalk", "pastel", "charcoal", "ink_wash", "coffee", "watercolour", "spray", "oil", "acrylic", "knife", "tape", "stencil"]
+TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brush", "marker", "chalk", "pastel", "charcoal", "ink_wash", "coffee", "watercolour", "spray", "oil", "acrylic", "knife", "hair", "bristle", "tape", "stencil"]
 TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "window_hatch", "text", "sticky"]
 TOOLS += ["dimension", "leader", "level_mark", "polyline", "move", "copy", "rotate", "mirror", "scale", "align", "array"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]

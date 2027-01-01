@@ -130,6 +130,8 @@ fn a_page_has_the_cells_that_the_screen_shows() {
         (pen(Medium::Spray), line(24.0, TRUE)),
         (pen(Medium::Oil), line(26.0, TRUE)),
         (pen(Medium::Knife), line(28.0, TRUE)),
+        (pen(Medium::Hair), line(30.0, TRUE)),
+        (pen(Medium::Bristle), line(32.0, TRUE)),
     ]);
     let sheet = book.sheet(&SheetId("s".into())).unwrap();
     let dry = |item| match &Derived::on(&book, None, item).parts[..] {
@@ -143,7 +145,7 @@ fn a_page_has_the_cells_that_the_screen_shows() {
     run.show(0, &sheet.live().map(dry).collect::<Vec<_>>());
     let page = page(&book);
     let [picture] = pictures(&page)[..] else {
-        panic!("two sticks, a can, a brush and a knife on each other are one picture")
+        panic!("sticks, a can, brushes and a knife on each other are one picture")
     };
     assert_eq!((page.marks.len(), page.left_out.len()), (1, 0));
     assert_eq!(picture.size.x, picture.wide as f64 * 0.125);

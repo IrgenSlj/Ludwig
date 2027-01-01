@@ -9,7 +9,7 @@ use ludwig_sketchbook::gesture::Phase;
 use ludwig_sketchbook::{Point2, Vec2};
 
 /// They draw or sweep as the hand goes and wait for no place: a click is a dot, and what is drawn fast is thinner.
-const FREE: [&str; 17] = [
+const FREE: [&str; 19] = [
     "free",
     "pencil",
     "pen",
@@ -26,6 +26,8 @@ const FREE: [&str; 17] = [
     "oil",
     "acrylic",
     "knife",
+    "hair",
+    "bristle",
     "circle_hatch",
 ];
 /// A double click on one place ends what these draw; the second click 12 px aside is a point of it.

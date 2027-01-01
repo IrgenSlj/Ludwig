@@ -89,6 +89,8 @@ pub struct Tracer {
     wet: bool,
     /// Each touch counts, also where the one before was: a can goes on spraying.
     stays: bool,
+    /// Without a pen's own pressure the hand comes down and lifts by degrees.
+    points: bool,
     size: f64,
     scale: f64,
     device: bool,
@@ -108,6 +110,7 @@ impl Tracer {
             spec: media::of(medium).spec,
             wet: media::of(medium).lays == Lays::Wash,
             stays: media::of(medium).stays(),
+            points: media::of(medium).points(),
             size: size.factor(),
             scale,
             device: pressure == Pressure::Device,
@@ -180,7 +183,11 @@ impl Tracer {
             self.speed += ((1.2 - v * 0.2).within(0.5, 1.15) - self.speed) * pull(dt, SPEED_MS);
         }
         let at = self.position(s, dt);
-        let mut w = self.spec.width * self.size * self.spec.factor(self.pressure);
+        let mut press = self.pressure;
+        if self.points && !self.device {
+            press *= taper(s.t_ms - self.nodes.first().map_or(s.t_ms, |n| n.t), TAPER_IN_MS, TAPER_IN_FROM);
+        }
+        let mut w = self.spec.width * self.size * self.spec.factor(press);
         if self.spec.speed_thins {
             w *= self.speed;
         }
@@ -192,7 +199,7 @@ impl Tracer {
         }
         let r = (w / 2.0).max(MIN_RADIUS_PX) * self.scale;
         let lean = if self.stays && self.device { askew(&s) } else { Vec2::ZERO };
-        self.nodes.push(Node { at, r, press: self.pressure, t: s.t_ms, lean });
+        self.nodes.push(Node { at, r, press, t: s.t_ms, lean });
         self.last = Some(s);
     }
 
@@ -226,6 +233,14 @@ impl Tracer {
             && let (Some(tip), Some(end)) = (self.tip, out.last_mut())
         {
             end.at = tip.at;
+        }
+        if !self.device && self.points {
+            let end = out.last().map_or(0.0, |n| n.t);
+            for node in out.iter_mut().rev().take_while(|n| end - n.t < TAPER_OUT_MS) {
+                // As wide as the hair spreads under that hand.
+                let press = node.press * taper(end - node.t, TAPER_OUT_MS, TAPER_OUT_FROM);
+                (node.r, node.press) = (node.r * self.spec.factor(press) / self.spec.factor(node.press), press);
+            }
         }
         if !self.device && self.spec.tapers {
             let end = out.last().map_or(0.0, |n| n.t);
@@ -614,6 +629,25 @@ mod tests {
         assert_eq!(nodes.last().unwrap().at, s.samples.last().unwrap().at);
         let mid = nodes[nodes.len() / 2].r;
         assert!(nodes[0].r < mid / 2.0 && nodes.last().unwrap().r < mid / 2.0);
+    }
+
+    /// Its width says how hard it was pressed, so the paint is as wide as the stroke says.
+    #[test]
+    fn soft_hair_comes_down_and_lifts_by_degrees_without_pressure() {
+        let spec = media::of(Medium::Hair).spec;
+        let ends = |pressure| {
+            let nodes = trace(Medium::Hair, Size::MEDIUM, &line(30, pressure));
+            for n in &nodes {
+                assert!((2.0 * n.r - spec.width * spec.factor(n.press)).abs() < 1e-9, "{n:?}");
+            }
+            [0, nodes.len() / 2, nodes.len() - 1].map(|i| nodes[i].press)
+        };
+        let [first, middle, last] = ends(Pressure::Simulated);
+        assert!(first * 3.0 < middle && last * 3.0 < middle, "{first} {middle} {last}");
+        // A pen says it itself.
+        let given = line(30, Pressure::Device).samples;
+        let [first, _, last] = ends(Pressure::Device);
+        assert_eq!([first, last], [given[0].pressure, given[29].pressure]);
     }
 
     #[test]

@@ -9,6 +9,7 @@
 pub mod ask;
 mod cloud;
 pub mod grain;
+mod hair;
 mod knife;
 pub mod light;
 pub mod run;

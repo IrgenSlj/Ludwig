@@ -3,6 +3,7 @@
 mod asks;
 mod cloud;
 mod grains;
+mod hairs;
 mod knife;
 mod lights;
 mod rubber;

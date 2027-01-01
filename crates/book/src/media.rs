@@ -69,6 +69,11 @@ impl Media {
         self.lays == Lays::Stick(Kind::Spray)
     }
 
+    /// Whether the hand that lifts it draws it to a point: a tuft of soft hair.
+    pub fn points(&self) -> bool {
+        self.lays == Lays::Stick(Kind::Hair)
+    }
+
     /// Whether a stick leaves it, whose paint a rubber takes away.
     pub fn is_stick(&self) -> bool {
         matches!(self.lays, Lays::Stick(_))
@@ -91,7 +96,7 @@ const STICK: Spec = Spec { lo: 1.0, span: 0.0, tapers: false, ..STEADY };
 const WASH: Spec = Spec { width: 36.0, lo: 0.5, span: 1.0, tapers: false, ..STEADY };
 
 /// In the order of [`Medium::ALL`].
-const TABLE: [Media; 15] = [
+const TABLE: [Media; 17] = [
     Media { medium: Medium::Pencil, spec: PENCIL, ink: Colour(0x4f_5358), lays: Lays::Ink },
     Media {
         medium: Medium::Pen,
@@ -161,6 +166,19 @@ const TABLE: [Media; 15] = [
         spec: Spec { width: 44.0, ..STICK },
         ink: Colour(0xf2_ede0),
         lays: Lays::Stick(Kind::Knife),
+    },
+    // The harder the hand, the wider: as `ludwig_paint::hair` has it.
+    Media {
+        medium: Medium::Hair,
+        spec: Spec { width: 12.0, lo: 0.1, span: 1.8, ..STICK },
+        ink: Colour(0x1c_1d22),
+        lays: Lays::Stick(Kind::Hair),
+    },
+    Media {
+        medium: Medium::Bristle,
+        spec: Spec { width: 26.0, ..STICK },
+        ink: Colour(0x1c_1d22),
+        lays: Lays::Stick(Kind::Bristle),
     },
 ];
 

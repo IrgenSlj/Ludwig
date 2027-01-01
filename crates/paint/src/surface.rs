@@ -23,6 +23,8 @@ pub struct Tile {
     pub(crate) hue: [Box<[u16]>; 3],
     /// How thick oil or acrylic lies there, in thousandths of a mm; none where no brush of it came.
     pub(crate) thick: Option<Box<[u16]>>,
+    /// How much pigment there was when ink came last, which binds it: what is bound lies flat, and only dust over it stands on the paper's hills.
+    pub(crate) bound: Option<Box<[u16]>>,
 }
 
 impl Tile {
@@ -35,6 +37,7 @@ impl Tile {
             much: vec![0; SIDE * SIDE].into(),
             hue: [(); 3].map(|()| vec![0; SIDE * SIDE].into()),
             thick: None,
+            bound: None,
         }
     }
 
@@ -146,7 +149,11 @@ impl Surface {
             let [along, up] = [height(x + 1, y) - height(x - 1, y), height(x, y + 1) - height(x, y - 1)];
             let slope = along as f32 * self.light.grain[0] + up as f32 * self.light.grain[1];
             let cover = much / (much + COVERS);
-            let light = 1.0 + (slope * RELIEF).clamp(-0.3, 0.3) * cover;
+            let dust = tile.bound.as_ref().map_or(cover, |b| {
+                let over = (much - f32::from(b[i])).max(0.0);
+                over / (over + COVERS)
+            });
+            let light = 1.0 + (slope * RELIEF).clamp(-0.3, 0.3) * dust;
             let (light, glint) = if tile.body(i) == 0.0 { (light, 0.0) } else { self.shines(tile, at, [x, y]) };
             let byte = |v: f32| v.clamp(0.0, 255.0) as u8;
             out.extend([0, 1, 2].map(|c| byte(f32::from(tile.hue[c][i]).sqrt() * light + glint + 0.5)));
