@@ -90,6 +90,7 @@ pub mod tool;
 mod touch;
 pub mod transform;
 mod work_plane;
+mod written;
 
 pub use arguments::ARGUMENTS;
 use ludwig_sketchbook::tool::catalogue::{Control, Entry, Field};

@@ -3,13 +3,13 @@
 
 use crate::Command;
 use crate::fields;
-use ludwig_book::about::{Props, Role, Said};
+use ludwig_book::about::{About, Props, Role, Said};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, FromJson, Named, Value};
 use ludwig_book::layer::LayerId;
 use ludwig_book::level::LevelId;
 use ludwig_book::matter::MadeOf;
-use ludwig_book::model::{Definition, Part, PlaceId};
+use ludwig_book::model::{Book, Definition, Part, PlaceId};
 use ludwig_book::pen::Colour;
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::tool::Cx;
@@ -20,6 +20,7 @@ use crate::family::given;
 use crate::layers;
 use crate::levels::named;
 use crate::materials;
+use crate::written::{self, record, text, written_as};
 
 pub(crate) const COMMAND: Command = Command::new(
     "Says what a solid is: name, role, material and more.",
@@ -227,4 +228,27 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     }
     cx.notes.extend(said);
     Ok(edits)
+}
+
+/// What a record says of a solid or of one of its places, as the fields of this call that say it again. Its name is said where it is made.
+pub(crate) fn said(book: &Book, of: &About) -> written::Fields {
+    let material = of.material.as_ref().and_then(|made| match made {
+        MadeOf::Kind(kind) => Some(text(kind.name())),
+        MadeOf::Own(id) => Some(text(&book.live_materials().find(|m| m.id() == *id)?.def.name)),
+    });
+    let layer = of.layer.as_ref().and_then(|id| Some(text(&book.layer(id)?.def.name)));
+    let level = of.level.as_ref().and_then(|id| Some(text(&book.level(id)?.def.name)));
+    let props = of.props.0.iter().map(|(name, to)| record(vec![("name", text(name)), ("to", written_as(to))]));
+    let props: Vec<Value> = props.collect();
+    let said = [
+        ("layer", layer),
+        ("number", of.number.as_deref().map(text)),
+        ("role", of.role.map(|role| text(role.name()))),
+        ("material", material),
+        ("colour", of.colour.as_ref().map(written_as)),
+        ("on_level", level),
+        ("loose", of.loose.map(Value::Bool)),
+        ("about", (!props.is_empty()).then_some(Value::Arr(props))),
+    ];
+    said.into_iter().filter_map(|(key, v)| Some((key, v?))).collect()
 }

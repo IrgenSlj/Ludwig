@@ -6,7 +6,8 @@ use crate::family::Changes;
 use crate::refs::{Ref, TOL, curves};
 use crate::sizes::Carry;
 use crate::transform::rotation;
-use crate::{Command, extrude, fields};
+use crate::written;
+use crate::{Command, extrude, fields, solids};
 use ludwig_book::card::joined;
 use ludwig_book::edit::Edit;
 use ludwig_book::family::{Values, mm};
@@ -50,6 +51,8 @@ pub(crate) const KEEP_COMMAND: Command = Command::new(
             "varies",
             r#"{"type":"array","items":{"type":"object","properties":{"name":{"type":"string","minLength":1},"drawn":{"type":"number","description":"What it is in the steps; left out, the first number that goes along whole."},"least":{"type":"number"},"most":{"type":"number"},"goes":{"type":"array","minItems":1,"items":{"type":"object","properties":{"step":{"type":"integer","minimum":0},"at":{"type":"string","description":"Where in its args the number is, as depth or corners.1.0."},"by":{"type":"number","description":"How far it goes for each 1 of the value; 1 when left out."}},"required":["step","at"],"additionalProperties":false}}},"required":["name","goes"],"additionalProperties":false},"description":"The values that may change, and the numbers of the steps that go along. Each is tried at its least and its most."}"#,
         ),
+        fields::ITEMS,
+        fields::PARTS,
         fields::BASE,
         fields::REMOVE,
     ],
@@ -127,9 +130,11 @@ impl FromJson for Varies {
 fn keep(args: &Value, cx: &mut Cx) -> Result<Rows, String> {
     let read = |f: Fields| {
         let shape = (f.opt::<String>("text")?, f.opt::<Vec<Value>>("steps")?, f.opt::<Vec<Varies>>("varies")?);
-        Ok::<_, Error>((f.req::<String>("name")?, shape, f.opt::<Ref>("base")?, f.or("remove", false)?))
+        let picked = (f.or("items", Vec::<String>::new())?, f.or("parts", Vec::<String>::new())?);
+        Ok::<_, Error>((f.req::<String>("name")?, shape, picked, f.opt::<Ref>("base")?, f.or("remove", false)?))
     };
-    let (name, (text, steps, varies), base, remove) = Fields::of(args).and_then(read).map_err(|e| e.to_string())?;
+    let (name, (text, steps, varies), (items, parts), base, remove) =
+        Fields::of(args).and_then(read).map_err(|e| e.to_string())?;
     if remove {
         let id = named(cx.book, name.trim())?.id();
         return Ok(Rows::Try { each: Vec::new(), edits: vec![Edit::DeleteRecipe { id }] });
@@ -150,6 +155,9 @@ fn keep(args: &Value, cx: &mut Cx) -> Result<Rows, String> {
     }
     if let Some(steps) = steps {
         def.steps = steps;
+    } else if !(items.is_empty() && parts.is_empty()) {
+        let parts = if parts.is_empty() { Vec::new() } else { solids::named(cx, &parts)? };
+        def.steps = written::written(cx, &items, &parts)?.steps;
     }
     if let Some(varies) = varies {
         def.varies = varies.into_iter().map(|Varies(input)| input).collect();
