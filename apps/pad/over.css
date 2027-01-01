@@ -7,8 +7,8 @@
 /* A finger's screen may be narrow: the words wrap, and the keys are large enough to tap. */
 @media (pointer:coarse),(max-width:640px){#hint{flex-wrap:wrap;white-space:normal;max-width:calc(100vw - var(--key) - 48px);border-radius:16px}
   #hint button{padding:7px 12px!important}}
-body:not(.presenting) :is(#tool-mode,#taps button){pointer-events:auto}
-:is(#tool-mode,#taps button){border:1px solid var(--pad-rule);border-radius:999px;background:var(--pad-paper);color:var(--pad-ink);font:inherit;padding:2px 7px;cursor:pointer}
+body:not(.presenting) :is(#tool-mode,#taps button,.of-picked button){pointer-events:auto}
+:is(#tool-mode,#taps button,.of-picked button){border:1px solid var(--pad-rule);border-radius:999px;background:var(--pad-paper);color:var(--pad-ink);font:inherit;padding:2px 7px;cursor:pointer}
 /* A pointer that passes goes through to the drawing (makesway.js); one that rests lights what it would press. */
 #hint.through{opacity:.4}
 #hint.through *{pointer-events:none!important}
@@ -19,10 +19,10 @@ body:not(.presenting) :is(#tool-mode,#taps button){pointer-events:auto}
 #hint .number[hidden]{display:none}
 #hint .number input{pointer-events:auto;font:inherit;width:5em;padding:2px 6px;border:1px solid var(--pad-rule);border-radius:6px;color:var(--pad-ink);background:var(--pad-paper);user-select:text}
 #hint .number input:invalid{border-color:var(--pad-latch)}
-#copy-fields{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
-#copy-fields[hidden]{display:none}
-#copy-fields :is(input,select){pointer-events:auto;font:inherit;padding:2px 6px;border:1px solid var(--pad-rule);border-radius:6px;color:var(--pad-ink);background:var(--pad-paper);user-select:text}
-#copy-fields input{width:5em;margin-left:5px}
+.of-picked{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.of-picked[hidden]{display:none}
+.of-picked :is(input,select){pointer-events:auto;font:inherit;padding:2px 6px;border:1px solid var(--pad-rule);border-radius:6px;color:var(--pad-ink);background:var(--pad-paper);user-select:text}
+.of-picked input{width:5em;margin-left:5px}
 .family{border-collapse:collapse;font-size:12px;color:var(--pad-muted)}
 .family td{padding:1px 6px 1px 0}
 .family input{width:5.5em;font:inherit;color:var(--pad-ink);padding:3px 6px;border:1px solid var(--pad-rule);border-radius:6px;background:#fff}
@@ -34,9 +34,9 @@ body:not(.presenting) :is(#tool-mode,#taps button){pointer-events:auto}
     overflow:auto hidden;overscroll-behavior:contain;scrollbar-width:none;touch-action:pan-x}
   body:not(.presenting) #hint:not(.through){pointer-events:auto}
   #hint.more{mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent)}
-  #hint>*,#copy-fields>*{flex:none}
+  #hint>*,.of-picked>*{flex:none}
   #hint>:first-child{order:1}
-  #copy-fields{flex-wrap:nowrap}
+  .of-picked{flex-wrap:nowrap}
   body:has(#confirm.on) #hint{bottom:calc(max(var(--window-edge),var(--lift,0px)) + var(--key) + var(--key-gap))}
   body:has(#hint.on) #bar{visibility:hidden}}
 #hint.latched::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--pad-latch)}

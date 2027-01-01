@@ -69,7 +69,11 @@ The index is [DECISIONS.md](../DECISIONS.md).
   rest. A solid and the lines it is drawn by are one: what stays keeps both. 2,000 places take 20 ms, 1,000 boxes 0.8 s.
 - **Known limits:** where the number of places changes and a person moved one, the places stay as they are and are told. A layer or a material that
   a recipe sets is not changed with its values.
-- **Not yet:** a value is named by hand (3.3), and changed by hand for what was made (3.16 c).
+- **A run goes along with its things** (3.16 c): nothing is written down when a thing is moved. Where more than half of what a run made went by one same
+  motion (a shift, a turn about the normal of its drawing, a rise) from where the recipe puts it, the run is there now, and the new value is made
+  there. Otherwise the run stays and what was moved is told. By hand: with all that is picked of one run, its values stand beside the tool, and
+  *As the recipe* takes back what was changed.
+- **Not yet:** a value is named by hand (3.3).
 
 ## What is drawn is kept as a recipe by writing it as rows (3.3, V463, V489, 2027-01-01)
 

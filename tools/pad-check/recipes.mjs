@@ -2,7 +2,7 @@
 // and a row takes it in hand to be placed.
 
 import { check } from './common.mjs';
-import { on, ready, served, until } from './page.mjs';
+import { hands, on, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const at = (x, y) => {
@@ -78,6 +78,40 @@ try {
   await until(tab, rows, (all) => all === 'Oak post in hand', 'another is removed');
   check(!(await on(tab, () => document.querySelector('#recipe-settings').classList.contains('on'))), 'and its window closes');
   check((await on(tab, solids)) === before + 1, 'what it was made of stays');
+
+  // What it made has its values beside the tool, in 3D as on the drawing (3.16).
+  const posts = () => JSON.parse(window.pad.pad.book()).parts.filter((p) => !p.meta.deleted).map((p) => p.def?.depth ?? p.depth);
+  const fields = () => {
+    const el = document.querySelector('#run-fields');
+    return el.checkVisibility({ visibilityProperty: true }) ? [...el.querySelectorAll('b,span,button')].map((e) => e.textContent).join() : '';
+  };
+  const made = await on(tab, () => JSON.parse(window.pad.pad.book()).uses[0].def.made);
+  const pick = (ids) => on(tab, (ids) => {
+    window.pad.send({ do: 'cancel' });
+    const parts = JSON.parse(window.pad.pad.book()).parts.map((p) => p.meta.id);
+    window.pad.send({ do: 'part', part: null });
+    window.pad.send({ do: 'part', part: parts.find((id) => ids.includes(id)) ?? null });
+  }, ids);
+  await on(tab, () => window.pad.send({ do: 'pick', tool: 'select' }));
+  check((await on(tab, fields)) === '', 'with nothing picked there is no field');
+  await pick(made);
+  await until(tab, fields, (t) => t === 'Oak post,height,As the recipe', 'what a recipe made shows its values when it is picked');
+  await shot(tab, 'fields');
+  await hands(tab, '3d');
+  await until(tab, () => Boolean(window.pad.solids.x && window.pad.solids.eye), Boolean, '3D stands');
+  await until(tab, fields, (t) => t === 'Oak post,height,As the recipe', 'they stay in 3D');
+  await new Promise((r) => setTimeout(r, process.env.SHOT ? 900 : 0));
+  await shot(tab, 'fields-3d');
+  await type(tab, '#run-fields input', '3100');
+  await until(tab, posts, (all) => all.includes(3100), 'another value makes it anew');
+  await on(tab, (part) => window.pad.send({ do: 'row', id: 'extrude', sheet: window.pad.pad.chrome().sheet, args: { part, depth: 1000 } }), await on(tab, () => window.pad.pad.chrome().made_by.picked[0]));
+  await type(tab, '#run-fields input', '3300');
+  await until(tab, () => document.querySelector('#toast').textContent, (t) => t.includes('stays as it is'), 'what was changed by hand stays, and that is said');
+  check((await on(tab, posts)).includes(1000), 'it is as it was made');
+  await press(tab, '#run-fields button');
+  await until(tab, posts, (all) => all.includes(3300) && !all.includes(1000), 'the key beside it takes it back');
+  await pick([]);
+  await until(tab, fields, (t) => t === '', 'they go with what was picked');
 } finally {
   await close();
 }

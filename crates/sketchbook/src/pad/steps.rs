@@ -258,7 +258,9 @@ impl Pad {
                 }
                 let second = ran(self, &now, &over)?;
                 let (edits, notes) = settle.edits(&self.book, [&first, &second]).map_err(PadError::Call)?;
-                Ok(Ran { deletes: self.takes_away(&edits), edits, notes, ..Ran::default() })
+                let told = "What you changed of it stays as it is. “As the recipe” takes that back.";
+                let told = (!notes.is_empty()).then_some(told);
+                Ok(Ran { deletes: self.takes_away(&edits), edits, notes, told, ..Ran::default() })
             }
         }
     }

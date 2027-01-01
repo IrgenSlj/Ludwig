@@ -8,6 +8,7 @@ use super::dropper::Of;
 use super::fitting::FitsView;
 use super::gather::Solid;
 use super::line::LineView;
+use super::made_by::MadeBy;
 use super::materials::MaterialsView;
 use super::mode::{ModeView, Offer, OwnView};
 use super::paper::{cut_of, size_name};
@@ -323,6 +324,7 @@ pub struct Chrome {
     pub prints: Option<PrintsView>,
     /// The copies picked, where their block has named values.
     pub copies: Option<CopiesView>,
+    pub made_by: Option<MadeBy>,
     /// The kept pictures the book names, by hash: the page saves their bytes with the book.
     pub pictures: Vec<String>,
     /// Screen zoom: px per sheet unit.
@@ -616,6 +618,7 @@ impl ToJson for Chrome {
             .field_if(!self.recipes.is_empty(), "recipes", &self.recipes)
             .field_if(self.prints.is_some(), "prints", &self.prints)
             .field_if(self.copies.is_some(), "copies", &self.copies)
+            .field_if(self.made_by.is_some(), "made_by", &self.made_by)
             .field("pictures", &self.pictures)
             .field("px_per_unit", &self.px_per_unit)
             .field("zoom", &self.zoom)
@@ -875,6 +878,7 @@ impl Pad {
             recipes: self.book.live_recipes().map(RecipeView::of).collect(),
             prints: self.prints_view(),
             copies: self.copies_view(),
+            made_by: self.made_by(),
             pictures: self.book.media().into_iter().map(str::to_owned).collect(),
             px_per_unit: self.view.px_per_unit,
             zoom: self.zoom(),

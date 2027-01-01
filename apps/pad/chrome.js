@@ -16,6 +16,7 @@ import { Materials } from './materials.js';
 import { Sift } from './sift.js';
 import { esc, h, railEdge, tapped } from './dom.js';
 import { CopyFields } from './family.js';
+import { RunFields } from './madeby.js';
 import { keyIcon } from './icons.js';
 import { key, Column } from './keys.js';
 import { Tools } from './tools.js';
@@ -87,6 +88,7 @@ export class Chrome {
     makesWay(this.el.hint);
     this.confirm = new Confirm();
     this.copyFields = new CopyFields($('#copy-fields'), send);
+    this.runFields = new RunFields($('#run-fields'), send);
     // The numbers the tool takes, each by its name; several go together, in the tool's order.
     this.numbers = [$('#corner-length'), $('#second-number')];
     for (const field of this.numbers) this.listen(field);
@@ -284,7 +286,8 @@ export class Chrome {
   hint(s, say) {
     const { settings } = s.talk;
     const box = this.el.hint;
-    const copies = this.copyFields.render(s);
+    const run = this.runFields.render(s);
+    const fields = this.copyFields.render(s) || run;
     const here = !(this.line.frame.open && !s.latched);
     const way = here && settings.find((t) => t.ways || 'is' in t);
     this.toolMode.hidden = !way;
@@ -329,13 +332,13 @@ export class Chrome {
     });
     this.numbersOf = s.tool;
     this.own = here && s.talk.own; // a number alone is the tool's next step
-    box.classList.toggle('numeric-tool', numbers.length > 0 || copies);
+    box.classList.toggle('numeric-tool', numbers.length > 0 || fields);
     // Where no home is kept, Home in the zoom key's menu asks for a window: the menu makes way.
     if (s.zooming && !this.zooming && this.column.shows(this.zoom)) this.column.close();
     this.zooming = s.zooming;
     // Seen in 3D too, but only beside its key: a command of the drawing waits there.
-    box.classList.toggle('solids', Boolean(s.zooming || (s.talk.wants && this.tools.active())));
-    const on = copies || here && (say !== '' || taps.length > 0);
+    box.classList.toggle('solids', Boolean(s.zooming || run || (s.talk.wants && this.tools.active())));
+    const on = fields || here && (say !== '' || taps.length > 0);
     box.classList.toggle('on', on);
     box.classList.toggle('latched', s.latched);
     if (!on) return;

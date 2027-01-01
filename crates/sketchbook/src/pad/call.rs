@@ -248,6 +248,8 @@ impl Proposal {
 pub(super) struct Ran {
     pub edits: Vec<Edit>,
     pub notes: Vec<String>,
+    /// The same in short, for a person who did it in a window of the page.
+    pub told: Option<&'static str>,
     /// The layers its new marks go on, by name.
     pub layers: Vec<String>,
     pub deletes: bool,
@@ -303,7 +305,12 @@ impl Pad {
                 self.stand_on(sheet, &seen);
                 let ran = self.run_step(None, None, id, args);
                 self.stand_on(seen.sheet.clone(), &seen);
-                return self.commit_or_refuse(ran?.edits);
+                let Ran { edits, told, .. } = ran?;
+                self.commit_or_refuse(edits)?;
+                if let Some(told) = told {
+                    self.report(told.to_owned());
+                }
+                return Ok(());
             }
             _ => return Err(PadError::Proposal(ProposalRefusal::Reads)),
         };

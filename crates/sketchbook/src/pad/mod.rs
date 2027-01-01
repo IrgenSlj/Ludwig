@@ -70,6 +70,7 @@ mod line;
 mod lined;
 mod lock;
 mod look;
+mod made_by;
 mod materials;
 mod mode;
 mod near;
