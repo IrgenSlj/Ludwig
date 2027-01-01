@@ -7,7 +7,7 @@ use ludwig_book::json;
 use ludwig_drafting::ENTRIES;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::gesture::{Mods, Phase};
-use ludwig_sketchbook::pad::{Prefs, Stand, Tab};
+use ludwig_sketchbook::pad::{Command, Prefs, Stand, Tab};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 
 fn rig() -> Rig {
@@ -84,7 +84,25 @@ fn a_model_on_this_computer_proposes_in_its_own_tab() {
     assert_eq!(window(&r), (true, Some(Tab::Mcp), false), "another tab does");
 }
 
-/// The person sees what the program works on: the window goes to its sheet, until their own hand is on the drawing.
+/// What a program draws leaves the window as the person has it, also where their hand was on nothing yet: not another sheet, not 3D (V463).
+#[test]
+fn the_window_stays_while_a_program_draws() {
+    let mut r = rig();
+    let first = r.pad.active_sheet().0.clone();
+    r.cmd(r#"{"do":"new_figure","name":"Plan"}"#);
+    let plan = r.pad.active_sheet().0.clone();
+    let book = json::to_string(r.pad.book());
+    r = rig();
+    r.pad.command(Command::Load { book }).unwrap();
+    let on = r.pad.active_sheet().0.clone();
+    let other = if on == first { plan } else { first };
+    works_on(&mut r, &other);
+    assert_eq!(seen(&r), (on.clone(), Some(other.clone())), "it says where the program is");
+    propose(&mut r);
+    assert_eq!((seen(&r).0, r.pad.chrome().in_space), (on, false));
+}
+
+/// One key has the window go where the program works, so that the person sees it draw, until their own hand is on the drawing.
 #[test]
 fn the_window_goes_where_the_program_works_until_the_hand_takes_over() {
     let mut r = rig();
@@ -131,9 +149,9 @@ fn the_window_goes_where_the_program_works_until_the_hand_takes_over() {
     assert_eq!(seen(&r), at(&plan, None));
 }
 
-/// The program sets what the window shows: the sheet and the view in hand go along, and the person's hand keeps them where they are.
+/// The program sets what the window shows, and waits for no hand but one that is in the middle of something, which would be lost.
 #[test]
-fn the_program_sets_the_views_until_the_hand_takes_over() {
+fn the_program_sets_the_views_but_in_the_middle_of_a_line() {
     let mut r = rig();
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
     let first = r.pad.active_sheet().0.clone();
@@ -146,11 +164,20 @@ fn the_program_sets_the_views_until_the_hand_takes_over() {
         let c = r.pad.chrome();
         (r.pad.active_sheet().0.clone(), c.in_space, c.ai.views)
     };
-    // The hand made the figure: the window stays, and says that other views wait.
+    // A line is begun: the window stays, and says that other views wait, until it is done.
+    r.cmd(r#"{"do":"pick","tool":"line"}"#);
+    r.tap(Point2::new(100.0, 100.0));
     assert_eq!(look(&mut r, &first, "true"), r#"{"waiting":true}"#);
     assert_eq!(stands(&r), (plan.clone(), false, true));
-    r.cmd(r#"{"do":"ai","follow":true}"#);
+    r.tap(Point2::new(200.0, 100.0));
+    r.cmd(r#"{"do":"cancel"}"#);
     assert_eq!(stands(&r), (plan.clone(), false, false), "the page asks again");
+    // Or until the person asks to see them.
+    r.cmd(r#"{"do":"pick","tool":"line"}"#);
+    r.tap(Point2::new(100.0, 200.0));
+    assert!(stands(&r).2);
+    r.cmd(r#"{"do":"ai","follow":true}"#);
+    assert!(!stands(&r).2);
     assert_eq!(look(&mut r, &first, "true"), r#"{"set":true}"#);
     assert_eq!(stands(&r), (first.clone(), true, false));
     assert_eq!(look(&mut r, &plan, "false"), r#"{"set":true}"#, "setting them was no hand");

@@ -32,8 +32,9 @@ The same tests run on both.
 - **Beside a person** `inspect` tells their "this": what is `selected`, the `solid` picked in 3D, the command their hand `holds` (`person.rs`), and
   `person_on`, the sheet open there. What they write to the agent in the AI window comes as `person_says` with the answer to its next call, whichever that is, once and
   in order ([why](decisions/agent.md#what-the-person-types-in-the-window-reaches-the-connected-agent-39-v457-v474-2027-01-01)). `holds_for_this_project` gives up to 20 lines that the person wrote for every agent.
-- **Another sheet:** `inspect` with a `sheet` works there from then on. Beside a person the window goes along, until their own hand is on the drawing.
-- **Views** change nothing in the drawing. While the person's hand is on it they wait, and a touch or Escape stops a move. `about` names a solid, a name
+- **Another sheet:** `inspect` with a `sheet` works there from then on. Beside a person the window stays as they have it and says where the agent is; a press on that
+  goes along, until their own hand is on the drawing ([why](decisions/agent.md#an-agent-that-draws-leaves-the-persons-views-as-they-are-314-v463-2027-01-01)).
+- **Views** change nothing in the drawing. They wait only while the person is in the middle of a command, and a touch or Escape stops a move. `about` names a solid, a name
   or a layer, `within` a box; what nothing in sight is called is refused (`no_part`).
 - **A refusal is a result that a model reads**, never a protocol error, and it names the way on. Its code is stable: `wrong_session` (the drawing was opened
   anew), `stale`, `sheet_changed`, `superseded`, `nothing_proposed`, `check_failed`, `out_of_scope`, `record_too_large`, or the command's own. From a page also

@@ -53,7 +53,7 @@ Each line is one to five rounds.
 
 | | Steps, in this order | What one can do after it | Hours |
 |---|---|---|---|
-| 1 | 2.46, 3.14, 3.12, 3.18, 3.19 | The agent leaves your views alone and needs fewer calls | 4 |
+| 1 | 3.12, 3.18, 3.19 | The agent needs fewer calls for a change | 3 |
 | 2 | 3.15, 5.9, 2.25 | Change the size, number and place of what stands, without a new start; turn and mirror lines and solids of all views at once | 5 |
 | 3 | 2.48, 2.36, 2.35, 2.52, 2.53, 2.50 | One model in nine fixed views, live. The nine come after the lines, because a new project then opens on Top, where most tests begin | 8 |
 | 4 | 3.3, 3.20, 3.16 | One number, such as the width of a column, and all that hangs on it follows | 9 |
@@ -73,9 +73,9 @@ Each line is one to five rounds.
 
 | | Steps, in this order | Why | Hours |
 |---|---|---|---|
-| 1 | 2.30, 6.13 | The shade is built, its check is left; then the call that hangs | 2 |
+| 1 | 2.30 | The shade is built, its check is left | 1 |
 | 2 | 2.7, 2.19, 7.6, 7.1, 7.4, 7.2, 7.5, 7.3 | **All that is left of Sketch** (V496): a sketch that holds what belongs to it, its opacity; papers and tape first, as every medium lies on them; then chalk, pastel and charcoal, ink and watercolour, spray, oil, tufted brushes | 28 |
-| 3 | 2.54 | The sliders of the shadows: a round alone, between two of the sketch, after 3.14, as both change the views | 2 |
+| 3 | 2.54 | The sliders of the shadows: a round alone, between two of the sketch | 2 |
 | 4 | 2.47 | It makes every later round quicker. While it is open, the first lane puts new checks in files of their own | 4 |
 | 5 | 6.12, 6.17 | A hull that is refused; beams that cross | 3 |
 | 6 | 6.11, 6.7, 6.9, 6.8 | The hard part of the kernel (V373); 6.11 is half built | 12 |
@@ -121,7 +121,6 @@ Code: `plane/src/snap.rs`, `sketchbook` (tool, instrument, pad), `apps/pad`. Che
 | 2.30 | Shadows that hold (V426), what is left: the still picture refines the same terms as the moving one, so nothing jumps, and a solid dragged far out keeps its shade on the ground. The note is `shadows` in the research folder | Turning, then resting, changes the mean by less than 1 of 255; a frame stays within 8 ms here. The time on a tablet and a phone is read by the owner, in `lab/TESTS.md` |
 | 2.54 | Two sliders beside the light of a view, strength, and warm or cool (V492), kept with the view. They start light and neutral, as now: the owner's choice (V490). It changes the saved file | The view follows a slider while it is held; by hand, typed and by call; an older file looks as before |
 | 2.47 | One way to test the page, first step (V453). A table of every command by view and by way of asking; then about ten page checks become scripts in one format. Most run without a browser, on the session itself; two or three also in the page, for what only a page shows. The note is `one-test-system` in the research folder. A part that takes three times its last time counts as red. An old check goes when its new one was seen red on a fault put in on purpose. It ends there if the new ones catch less, or if more than two of the ten need code of their own | The time of the ten before and after, shown to the owner. Only after their word: the other page checks, running only what a change can affect, and their test cards played by the machine first |
-| 2.46 | Of several typed words, one that is refused stops the rest, as one that is not understood does: today `0,0,900 3000,0,300 3000,3000` draws on to the last place. The answer to a word says whether it was taken, not only what the line shows | `typed_sizes.rs`: each kind of refusal in the middle of several words leaves what follows undone, and the line keeps it to be mended |
 
 ## 3. Agents
 
@@ -129,7 +128,6 @@ Code: `agent`, `mcp`, `llm`, `cli/src/draft`. Check: those crates and `fixtures/
 
 | Step | Work | Done when |
 |---|---|---|
-| 3.14 | What an agent draws leaves the person's views as they are: no window split, no change of mode, and a view it asks for waits for no hand. In the AI window a step is one short line, its ids and sizes folded (V463) | Twenty steps by call, a drawing and a kept view among them: no view in sight changes, and each step is one line that a press opens |
 | 3.12 | **What one Undo brings back is not asked** (V489). On "Never ask" an agent deletes without a question what one Undo brings back, an empty layer among it. What Undo does not bring back is asked, and a call that will wait says so, in the window too | On "Never ask": solids, lines and an empty layer go without a question and are back after one Undo; a layer with things on it is asked, and the call's answer said so before |
 | 3.18 | **One call less** (V463). `extrude` and `revolve` take a layer, made when it is not there; `work_plane` answers with the drawing it made, which is then in hand; `delete_solid` takes a list of places; `fillet` finds its two sides from two near points; a closed path takes an arc by a middle point | The calls of the night of 1 January that failed or came twice are one transcript, red before: each lands with one call |
 | 3.19 | **The words an agent reads** (V463). `inspect` takes `solids`, as its text says; a note is said once; `fillet` lists the new ids of the sides; undoing a Subtract is called `apart`. An answer names the view in sight that hides the change, such as a colour in White, and what stood against a thing that was taken away. After a silence of the page it says whether the step landed | One transcript for each, red before; what is read before the first drawing stays under 20,000 bytes |
@@ -182,7 +180,6 @@ Code: `kernel`, `geometry`, `math`, `plane`. Check: native and wasm, and the com
 
 | Step | Work | Done when |
 |---|---|---|
-| 6.13 | No call hangs. Two nights were red on GitHub, before round T: a `shell` of a part 5,900 mm thick with nothing open (`ODD_SEED` 311, share 1), and a `scale` by 2,100 (292, share 1), neither answered in 15 s. On 7aa1b1b3 both seeds pass here; a newer table may draw other calls from 311, so that part is tried by itself | The cause is known and has a test that was red; or, where it is not found, every call of a solid has a limit of time that answers by name, and both calls stand as tests of it |
 | 6.12 | The offset of a region never refuses for a hair: where the distance lies within about 1e-6 mm of one at which the outline changes its shape, or is itself below the resolution, it says `OffCircle` or `Degenerate` (`shapes::a_region_reaches_as_far_as_it_is_asked`, once on wasm in the check of round T; none in 2.4 million random cases after it) | A test that seeks those distances by halving, and looks at them and close beside them, has a region or a plain `Collapsed` at each |
 | 6.11 | One new kind of edge, a fitted curve that tells how far off it is: unequal pipes, a cone cut along its side or steeper, a ramp between two paths that widens on a turn (B4, B5, OC15h c) | A tapered column in a wall; no gap wider than the bound it tells |
 | 6.7 | Reading STEP: fitted curves and surfaces, after 6.11 (flat, cylinder, cone, ball and ring faces are read already, ours and others') | A part with a fitted edge comes back with the volume its file tells |

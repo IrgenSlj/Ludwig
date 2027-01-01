@@ -196,8 +196,11 @@ body:is([data-ground=blueprint],[data-ground=blackboard]) .panel .pin[aria-press
 #agent .waits{color:var(--win-quiet)}
 /* A step, and at its end the key that asks whether all goes back to before it. */
 #agent .step{display:flex;align-items:flex-start;gap:4px}
-#agent .step p{flex:1;min-width:0}
+#agent .step>*{flex:1;min-width:0}
 #agent .step:has(.back:not([hidden])) p{padding-right:0}
+#agent .step summary{min-height:0;line-height:inherit;font-size:inherit;color:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#agent .step details[open]>summary{white-space:normal}
+#agent .step details p{margin:2px 0 0 14px;color:var(--win-quiet)}
 #agent .step .back{flex:none;height:26px;margin-top:-4px;padding:0 6px}
 #agent .proposal{--win-ink:var(--pad-ink);padding:8px 10px 8px 15px;border-radius:var(--radius-window);color:var(--pad-ink);background:color-mix(in srgb,var(--pill) 92%,transparent);box-shadow:inset 0 0 0 1px var(--pad-ink),inset 4px 0 0 var(--ochre-pencil)}
 #agent .proposal b{display:block}
@@ -246,7 +249,8 @@ body:not([data-ground=blueprint],[data-ground=blackboard]) :is(#agent .talks-key
   #agent .rule button{min-width:44px;min-height:44px}
   #agent .goes span{font-size:14px}
   #agent .forgets{opacity:1;min-width:44px}
-  #agent .step .back{height:44px;min-width:44px;margin:-13px 0}
+  #agent .step .back{height:44px;min-width:44px;margin:0}
+  #agent .step:not(:has(summary)) .back{margin:-13px 0}
 }
 @media (hover:none){#agent .forgets{opacity:1}}
 /* Its foot: the field on a line, blue while one types, or the short question of the folded window. */

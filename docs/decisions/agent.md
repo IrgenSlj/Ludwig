@@ -2,6 +2,18 @@
 
 How an agent reaches Ludwig, what it may do and where it runs. The index is [DECISIONS.md](../DECISIONS.md).
 
+## An agent that draws leaves the person's views as they are (3.14, V463, 2027-01-01)
+
+- **Decision:** whatever an agent draws, the window stays as the person has it: the same drawing, the same views, 2D or 3D in hand as before. Under
+  the view's name it says where the agent is; a press on that goes along until the person's hand is on the drawing. Views that an agent asks for
+  by name (`views`) come at once, and wait only while the person is in the middle of a command, which they would end. In the AI window a step is
+  one line, what it was; a press opens how many, how large and which checks.
+- **Why:** in a sitting of some hundred steps the window went to another sheet or split while the owner was only looking, and the steps filled the talk.
+  That is what the decision of V166 named as its reversal. Views by name stay: they are set to show something, not by the way.
+- **Rejected:** following after a quiet while (the window moves when nobody asked); views that wait for a press (the agent can't show anything).
+- **Where:** `pad/agent.rs` (`Along`), `talkview.js` (`lineOf`); page check `steps`.
+- **Would reverse:** people who miss what an agent draws because it is on another sheet: then the step's own line goes there.
+
 ## What the person types in the window reaches the connected agent (3.9, V457, V474, 2027-01-01)
 
 The owner typed in the AI window while another program drew, and the field was shut: "Ask in the program itself". Now the field writes to that program.
@@ -228,7 +240,7 @@ The owner typed in the AI window while another program drew, and the field was s
 - **What it does not change:** a yes. A sheet the window followed the agent to is not one the person opened, so a change there
   still waits for them.
 - **Where:** the pad (`pad/agent.rs`, `Along`); the program says its sheet with every `read` (`on`).
-- **Would reverse:** people who are moved while only looking: then the window follows on request, or after a quiet while.
+- **Reversed in part (3.14, V463):** people were moved while only looking, so the window follows on request: [above](#an-agent-that-draws-leaves-the-persons-views-as-they-are-314-v463-2027-01-01).
 
 ## Several rows are one step in one call, all or none (G4, 2026-12-24)
 

@@ -14,6 +14,7 @@ use ludwig_book::keyed::Keyed;
 use ludwig_book::model::SheetId;
 use ludwig_book::paint::Rgba;
 use ludwig_book::view::Viewport;
+use ludwig_ops::REST;
 
 /// What a proposal is drawn in: pencil is a proposal, ink is the model. The page's `--ochre-pencil` (`tokens.css`) is the same.
 const OCHRE: Rgba = Rgba(0xb886_2bff);
@@ -143,7 +144,7 @@ pub struct AiView {
     pub away: Option<SheetId>,
     /// The window went along to the program's sheet, and the person's hand has not been on the drawing since.
     pub along: bool,
-    /// The program asked for other views of the window while it stays: they come once the person goes along.
+    /// The program asked for other views while the person is in the middle of a command: they come when it ends.
     pub views: bool,
     /// The program that reads what the person writes, once one has asked something.
     pub program: Option<Reader>,
@@ -164,19 +165,19 @@ impl ToJson for AiView {
     }
 }
 
-/// The two of them at one drawing: the window goes to the sheet the program works on, so that the person sees what it does,
-/// until their own hand is on the drawing. From then on it stays where they are, and one key takes them along again.
+/// The two of them at one drawing: the window stays as the person has it, and says where the program works. One key takes them along,
+/// so that they see what it does, until their own hand is on the drawing again (V463).
 #[derive(Clone, Debug, Default)]
 pub(super) struct Along {
     /// The sheet the program works on, once it has chosen one.
     on: Option<SheetId>,
-    /// The person's hand was on the drawing last.
-    stays: bool,
+    /// The person asked to go along, and their hand has not been on the drawing since.
+    goes: bool,
     /// The sheet the person had open when the window went along: still the only one they opened themselves.
     from: Option<SheetId>,
     /// What was in sight before it went along last, for the part of the window that takes it over ([`Pad::work_in`]).
     pub(super) before: Option<(SheetId, Viewport)>,
-    /// The program asked for other views while the window stayed.
+    /// The program asked for other views in the middle of something the person draws.
     views: bool,
 }
 
@@ -187,7 +188,8 @@ impl Pad {
         let waits = self.waiting().is_some_and(|s| ask != Ask::Never || s.deletes || s.yours);
         let along = self.along.from.is_some();
         let (program, talk) = self.exchanged();
-        AiView { open: self.ai.open, tab: self.ai.tab, ask, waits, away, along, views: self.along.views, program, talk }
+        let views = self.along.views && self.amid();
+        AiView { open: self.ai.open, tab: self.ai.tab, ask, waits, away, along, views, program, talk }
     }
 
     fn asks_for(&self) -> Ask {
@@ -208,7 +210,7 @@ impl Pad {
             self.along.on = on;
             self.changed.chrome = true;
         }
-        if !self.along.stays {
+        if self.along.goes {
             self.go_along();
         }
     }
@@ -228,10 +230,11 @@ impl Pad {
     }
 
     /// The program has the window show other views, which the page lays out: this is whether 3D is in hand there and the sheet that
-    /// is worked on, and what is absent stays. False while the person's hand is on the drawing: the window stays, and says that they wait.
+    /// is worked on, and what is absent stays. False in the middle of something the person draws, which would be lost: the window says
+    /// that the views wait, and the page asks again when it is done.
     pub(super) fn show_views(&mut self, space: Option<bool>, sheet: Option<&str>) -> Result<bool, PadError> {
         let on = sheet.map(|on| self.live_sheet(on).map(|s| s.id())).transpose()?;
-        let set = !self.along.stays;
+        let set = !self.amid();
         if let Some(space) = space.filter(|_| set) {
             self.in_space = space;
         }
@@ -247,9 +250,14 @@ impl Pad {
         Ok(set)
     }
 
+    /// Whether the person is in the middle of something that they draw, and did not ask to go along all the same.
+    fn amid(&self) -> bool {
+        !self.along.goes && self.life.current() != REST && self.tool.busy()
+    }
+
     /// The person's hand is on the drawing: the sheet that is open is theirs, and the window stays.
     pub(super) fn hand_on(&mut self) {
-        self.along = Along { on: self.along.on.take(), views: self.along.views, stays: true, ..Along::default() };
+        self.along = Along { on: self.along.on.take(), views: self.along.views, ..Along::default() };
     }
 
     /// The sheet the person opened themselves last.
@@ -268,7 +276,7 @@ impl Pad {
         follow: Option<bool>,
     ) -> Result<(), PadError> {
         if let Some(follow) = follow {
-            (self.along.stays, self.along.views) = (!follow, self.along.views && !follow);
+            self.along.goes = follow;
         }
         if follow == Some(true) {
             self.go_along();

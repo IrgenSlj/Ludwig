@@ -60,7 +60,7 @@ export class Windows {
     this.s = null; // the pad's last chrome
     this.now = null; // the set-up in sight, once the book is there
     this.last = null; // the last one of several parts
-    this.wanted = null; // the one a program asked for while the person does not go along: `{ setup, by }`, the AI window's tab it came by
+    this.wanted = null; // the one a program asked for while the person is in the middle of a command: `{ setup, by }`, the AI window's tab it came by
     this.deep = null; // the 3D view last in sight, and the drawing last worked on, for the switch
     this.drawn = null;
     this.panes = []; // the other drawings: `{ canvas, painter, part }`, by the pad's number for each
@@ -142,7 +142,7 @@ export class Windows {
     if (!this.now) return;
     this.tidy();
     if (this.wanted && this.wanted.by !== s.ai.tab) this.wanted = null; // whoever asked is gone
-    if (this.wanted && !s.ai.views) return this.take(); // the person goes along again
+    if (this.wanted && !s.ai.views) return this.take(); // the command has ended, or the person asked for them
     const { worked, solid } = this;
     if (this.now.over && !this.sketching && this.uncovers()) return;
     if (solid === Boolean(worked)) {
@@ -389,7 +389,7 @@ export class Windows {
       if (said.refused) return said;
     }
     const alone = this.parts.length < this.now.parts.length && 'the window is narrow and shows one view at a time';
-    const note = said.waiting ? 'the person is drawing, so the window stays: your views come when they go along with you' : alone || tos.flatMap((to) => walkNote(this.solids, to?.kept) ?? []).join('; ') || undefined;
+    const note = said.waiting ? 'the person is in the middle of a command, so the window stays: your views come when it ends' : alone || tos.flatMap((to) => walkNote(this.solids, to?.kept) ?? []).join('; ') || undefined;
     return { shape: this.now.shape, show: this.now.parts.map((p) => p.sheet ?? this.name(p)), note };
   }
 
@@ -404,7 +404,7 @@ export class Windows {
     return this.sitter.picture(name, size, within, about);
   }
 
-  /** Has the window show what a program asked for, once the pad says that the person goes along: it is not their hand that does it. */
+  /** Has the window show what a program asked for, once the pad says that nothing of the person's is lost by it: it is not their hand that does it. */
   take() {
     const { setup, move } = this.wanted;
     const { parts } = setup;

@@ -12,7 +12,7 @@
 //! | `{"ask":"views","shape":SHAPE or null,"show":[SHEET or a view's name] or null}` | the page's own, which knows what lies where (`windows.js`): `{"shape","show"}` as in sight, and a `"note"` |
 //! | `{"ask":"settings","id":ID or null,"to":TEXT or null,"reset":true or left out}` | `{"settings":[ROW]}`, all of them or the one named, as it stands once it was set ([`Row`](super::cockpit::Row)) |
 //! | `{"ask":"talk","say":TEXT or null,"waits":true or left out}` | `{"waiting"}`: true where the program waits for the person's word and has none yet |
-//! | `{"ask":"look","space":whether 3D is in hand, or null,"sheet":SHEET or null}` | what the page asks before it lays those views out: `{"set":true}`, or `{"waiting":true}` until the person goes along |
+//! | `{"ask":"look","space":whether 3D is in hand, or null,"sheet":SHEET or null}` | what the page asks before it lays those views out: `{"set":true}`, or `{"waiting":true}` while the person is in the middle of a command |
 //!
 //! Another program names itself with each question, `"program":{"name","heard":HEARD or null}`. What the person wrote to it since comes with the answer, whatever was
 //! asked: `"words":{"heard":HEARD,"said":[TEXT]}`, which it sends back as what it has heard ([`Exchange`](super::exchange)).
@@ -21,8 +21,8 @@
 //! picked last in 3D, all of them where they are several, and the command in their hand, each left out where there is none.
 //!
 //! `AT` is where the book was read: `"session"`, `"revision"`, `"sheet"`, which is the program's to choose. A question that cannot be met is answered
-//! `{"refused":{"code","message"}}`. `on` is the sheet the program works on, if it chose one: the window goes there with it until the
-//! person's hand is on the drawing ([`Along`](super::agent::Along)), and `AT` says which sheet is open. The person may answer a proposal in the page before the program asks to commit it:
+//! `{"refused":{"code","message"}}`. `on` is the sheet the program works on, if it chose one: the window says so, and goes there where the
+//! person asked to go along ([`Along`](super::agent::Along)); `AT` says which sheet is open. The person may answer a proposal in the page before the program asks to commit it:
 //! a yes is then found as done, and a no is refused as `declined` with their words. A lost answer to a commit is
 //! asked for again as a receipt, so nothing is made twice.
 

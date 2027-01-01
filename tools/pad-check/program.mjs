@@ -85,7 +85,7 @@ try {
   };
   const id = async (name) => (await call('inspect', { what: 'sheets' })).record.rows.find((s) => s.name === name)?.id;
 
-  // A DXF file goes in as a figure, and the window goes to a figure as the agent opens it.
+  // A DXF file goes in as a figure. The window stays where it is as the agent opens one, until the person asks to go along (V463).
   const file = readFileSync(join(root, 'crates/book/tests/golden/figure.dxf'), 'utf8');
   await agreed(first.sheet, 'import_dxf', { dxf: file, name: 'Survey', unit: 'mm' }, 'a DXF file');
   await agreed(first.sheet, 'new_figure', { name: 'Plan' }, 'a new figure');
@@ -93,7 +93,9 @@ try {
   check(survey && plan, `program: both are in the drawing: ${survey}, ${plan}`);
   check((await on(tab, window_)).on === seen.on, 'program: the window is where it was');
   await inspect({ sheet: survey });
-  await until(tab, window_, (w) => w.on === 'Survey' && !w.at, 'program: the window goes to the sheet the agent opens');
+  await until(tab, window_, (w) => w.on === seen.on && w.at === 'The agent is on Survey', 'program: it stays, and says which sheet the agent opened');
+  await press('#agent-at');
+  await until(tab, window_, (w) => w.on === 'Survey' && !w.at, 'program: one press goes along');
   await inspect({ sheet: plan });
   await until(tab, window_, (w) => w.on === 'Plan' && !w.at, 'program: and to the next');
 
@@ -106,8 +108,8 @@ try {
   await inspect({ sheet: plan });
   await until(tab, window_, (w) => w.on === 'Plan', 'program: and along again from then on');
 
-  // The agent has the window show four views, and works in the one that shows its sheet; while the person's hand is on the
-  // drawing its views wait, and one press brings them.
+  // The agent has the window show four views, and works in the one that shows its sheet. They wait for no hand, but while the person
+  // is in the middle of a line, and come when it ends.
   const views = () => window.pad.windows.parts.map((p) => window.pad.windows.name(p)).join();
   const four = await call('views', { shape: 'four', show: [plan, 'Perspective', survey, 'Top'] });
   check(four.shape === 'four' && !four.note, `program: the agent sets the views: ${JSON.stringify(four)}`);
@@ -116,11 +118,14 @@ try {
   await until(tab, window_, (w) => w.on === 'Survey' && !w.at, 'program: it works in the part that shows its sheet');
   check((await on(tab, views)) === 'Plan,Perspective,Survey,Top', 'program: and no two parts swap places');
   await tab.mouse('mouseWheel', 300, 600, { deltaX: 0, deltaY: 60 });
+  await on(tab, () => window.pad.send({ do: 'pick', tool: 'line' }));
+  await tab.click(300, 600);
   const waits = await call('views', { show: ['Top'] });
-  check(waits.note && waits.shape === 'four', `program: its views wait for the person: ${JSON.stringify(waits)}`);
+  check(waits.note && waits.shape === 'four', `program: its views wait for the end of the line: ${JSON.stringify(waits)}`);
   await until(tab, window_, (w) => w.at === 'The agent chose other views', 'program: and the window says so');
-  await press('#agent-at');
-  await until(tab, views, (v) => v === 'Top', 'program: one press brings them');
+  await on(tab, () => window.pad.send({ do: 'cancel' }));
+  await on(tab, () => window.pad.send({ do: 'cancel' }));
+  await until(tab, views, (v) => v === 'Top', 'program: and come when it has ended');
   const answer3d = await message('tools/call', { name: 'views', arguments: { picture: 'Top', size: [400, 300] } });
   const image = answer3d.content.find((c) => c.type === 'image');
   check(image?.mimeType === 'image/png' && atob(image.data).startsWith('\x89PNG') && !JSON.stringify(answer3d.structuredContent).includes('picture'), `program: the agent gets a picture of a view as a picture: ${JSON.stringify(answer3d).slice(0, 200)}`);

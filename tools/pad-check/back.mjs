@@ -19,7 +19,7 @@ const hand = (y) => {
 const now = () => {
   const all = (q) => [...document.querySelectorAll(`#agent ${q}`)].filter((e) => e.checkVisibility()).map((e) => e.textContent);
   const items = JSON.parse(window.pad.pad.book()).sheets.flatMap((s) => s.items ?? []).filter((i) => !i.meta.deleted).length;
-  return { items, asks: all('.asks')[0] ?? '', keys: all('.proposal button'), backs: all('.back').length, steps: all('.log .step p'), off: document.querySelector('#agent textarea').disabled };
+  return { items, asks: all('.asks')[0] ?? '', keys: all('.proposal button'), backs: all('.back').length, steps: all('.log .step summary'), off: document.querySelector('#agent textarea').disabled };
 };
 const press = (q, at = 0) => [...document.querySelectorAll(`#agent ${q}`)].at(at).click();
 

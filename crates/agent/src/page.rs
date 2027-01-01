@@ -197,7 +197,7 @@ impl<P: Page> Document for PageDocument<P> {
         self.copy.active_sheet().0.clone()
     }
 
-    /// The next question tells the page, whose window goes along until the person's hand is on the drawing.
+    /// The next question tells the page, whose window says so, and goes along where the person asked it to.
     fn open(&mut self, sheet: &str) -> Result<(), Refusal> {
         self.read()?;
         inspect::sheet(self.copy.book(), sheet).ok_or_else(|| no_sheet(sheet))?;

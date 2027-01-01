@@ -15,9 +15,21 @@ const ENDED = {
   gone: () => 'The drawing changed first.',
 };
 
-/** One line of a talk. */
+/** What the pad says of a step in one line, as `[what, what of it]`. */
+export function parted(summary) {
+  const at = summary.indexOf(': ');
+  if (at < 0) return [summary, ''];
+  const rest = summary.slice(at + 2);
+  return [summary.slice(0, at), rest.charAt(0).toUpperCase() + rest.slice(1)];
+}
+
+/** One line of a talk. Of a step that is what it was; a press has the rest: how many, how large, which checks. */
 function lineOf(line) {
-  if (line.who === 'step') return h('div', { class: 'step' }, `<p><b>${esc(ENDED[line.stand]?.(line) ?? '')}</b> ${esc(line.text)}</p>`);
+  if (line.who === 'step') {
+    const [what, more] = parted(line.text);
+    const said = `<b>${esc(ENDED[line.stand]?.(line) ?? '')}</b> ${esc(what)}`;
+    return h('div', { class: 'step' }, more ? `<details><summary>${said}</summary><p>${esc(more)}</p></details>` : `<p>${said}</p>`);
+  }
   return h('p', { class: line.who === 'person' ? 'typed' : 'said' }, `${esc(line.text)}${line.unread ? '<small>Not read yet</small>' : ''}`);
 }
 

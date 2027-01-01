@@ -12,7 +12,7 @@ import { key } from './keys.js';
 import { oneOf } from './popup.js';
 import { Rules } from './rules.js';
 import { Talks } from './talks.js';
-import { TalkView } from './talkview.js';
+import { TalkView, parted } from './talkview.js';
 
 const TITLE = 'AI: none, a model on this computer, or a program that is connected (Ctrl 8)';
 /** What may answer, as the window calls it. */
@@ -45,14 +45,6 @@ const APART = ['lost', 'taken', 'refused'];
 
 /** A step's words, without what says nothing to a person. */
 const plain = (summary) => summary.replace(/; no checks\.$/, '.');
-
-/** The same as `[what, what of it]`: the pad says both in one line. */
-function parted(summary) {
-  const at = summary.indexOf(': ');
-  if (at < 0) return [summary, ''];
-  const rest = summary.slice(at + 2);
-  return [summary.slice(0, at), rest.charAt(0).toUpperCase() + rest.slice(1)];
-}
 
 /** Whether its last line is in sight, but for a few px. */
 const talkEnds = (el) => el.scrollHeight - el.scrollTop - el.clientHeight < 8;
