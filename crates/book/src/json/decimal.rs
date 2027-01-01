@@ -15,6 +15,12 @@ pub(crate) fn parse(text: &str) -> Option<f64> {
         Some(t) => (true, t),
         None => (false, text),
     };
+    if let Some((w, e)) = short(text)
+        && e.abs() <= 22
+    {
+        let x = few(w, e);
+        return Some(if negative { -x } else { x });
+    }
     let (mantissa, exp) = text.split_once(['e', 'E']).unwrap_or((text, ""));
     let (whole, frac) = mantissa.split_once('.').unwrap_or((mantissa, ""));
     let digits = || whole.bytes().chain(frac.bytes()).map(|b| u32::from(b - b'0'));
@@ -26,16 +32,39 @@ pub(crate) fn parse(text: &str) -> Option<f64> {
         0.0
     } else {
         let n = total - lead - trail;
-        let e = power(exp) - frac.len() as i64 + trail as i64;
+        let e = power(exp.as_bytes()) - frac.len() as i64 + trail as i64;
         nearest(|| digits().skip(lead).take(n), n, e)?
     };
     Some(if negative { -x } else { x })
 }
 
+/// The digits as one whole number and the power of ten it is scaled by, found in one pass, for a number of at most 19 digits
+/// after its first zeros: nearly all there are in a file.
+fn short(text: &str) -> Option<(u64, i64)> {
+    let bytes = text.as_bytes();
+    let (mut w, mut n, mut after, mut point) = (0_u64, 0, 0, 0);
+    for (i, b) in bytes.iter().enumerate() {
+        match b {
+            b'.' => point = 1,
+            b'e' | b'E' => return Some((w, power(bytes.get(i + 1..)?) - after)),
+            _ => {
+                n += i32::from(w > 0);
+                // Eighteen after the first one.
+                if n > 18 {
+                    return None;
+                }
+                w = w * 10 + u64::from(b - b'0');
+                after += point;
+            }
+        }
+    }
+    Some((w, -after))
+}
+
 /// An exponent's value, held within ±2^32 (far past any finite float).
-fn power(exp: &str) -> i64 {
+fn power(exp: &[u8]) -> i64 {
     // Bytes, not text: slicing text can fail on a character boundary, and its message links string escaping.
-    let (negative, digits) = match exp.as_bytes() {
+    let (negative, digits) = match exp {
         [b'-', rest @ ..] => (true, rest),
         [b'+', rest @ ..] => (false, rest),
         all => (false, all),
@@ -56,13 +85,7 @@ fn nearest<I: Iterator<Item = u32>>(digits: impl Fn() -> I, n: usize, e: i64) ->
         return None;
     }
     if n <= 19 && e.abs() <= 22 {
-        let w = digits().fold(0, |w: u64, d| w * 10 + u64::from(d));
-        // 10^k is a float up to 10^22, and so is w up to 2^53: then one operation rounds once and is exact. A larger
-        // w is rounded first, which leaves the result within an ulp or so, to be corrected.
-        let p = (0..e.abs()).fold(1.0, |p, _| p * 10.0);
-        let x = w as f64;
-        let z = if e < 0 { x / p } else { x * p };
-        return if w <= 1 << 53 { Some(z) } else { correct(z, &|a, b| small(w, e, a, b)) };
+        return Some(few(digits().fold(0, |w: u64, d| w * 10 + u64::from(d)), e));
     }
     let w = digits().fold(Big::default(), |mut w, d| {
         w.mul_add(10, d);
@@ -77,6 +100,16 @@ fn nearest<I: Iterator<Item = u32>>(digits: impl Fn() -> I, n: usize, e: i64) ->
     }
     let ((t, kt), (b, kb)) = (top.lead(), bottom.lead());
     correct(times_pow2(t / b, e + kt - kb).min(f64::MAX), &|a, b| against(&w, e, a, b))
+}
+
+/// The float nearest `w × 10^e`, for `e` within ±22.
+fn few(w: u64, e: i64) -> f64 {
+    // 10^k is a float up to 10^22, and so is w up to 2^53: then one operation rounds once and is exact. A larger
+    // w is rounded first, which leaves the result within an ulp or so, to be corrected.
+    let p = (0..e.abs()).fold(1.0, |p, _| p * 10.0);
+    let x = w as f64;
+    let z = if e < 0 { x / p } else { x * p };
+    if w <= 1 << 53 { z } else { correct(z, &|a, b| small(w, e, a, b)).unwrap_or(z) }
 }
 
 /// The float nearest the number from an estimate `z`: steps to a neighbour while the number lies past the midpoint
@@ -138,7 +171,7 @@ fn midpoint(a: f64, b: f64) -> (u64, i64) {
 /// `w · 5^e` and `k · 5^-e` stay below 2^116, and a shift past 128 bits decides the comparison by itself.
 fn small(w: u64, e: i64, a: f64, b: f64) -> Ordering {
     let (k, q) = midpoint(a, b);
-    let p = 5_u128.pow(e.unsigned_abs() as u32);
+    let p = u128::from(5_u64.pow(e.unsigned_abs() as u32));
     let (l, r) = if e >= 0 { (u128::from(w) * p, u128::from(k)) } else { (u128::from(w), u128::from(k) * p) };
     // l · 2^e against r · 2^q.
     let s = e - q;

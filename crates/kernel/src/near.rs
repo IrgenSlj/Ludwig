@@ -8,7 +8,7 @@ use ludwig_math::intersect::{Hits2, PlaneCircle, circle_circle_2d, line_circle_2
 use ludwig_math::interval::Box3;
 use ludwig_math::num::{atan2, bracketed_root, cos, sin};
 use ludwig_math::oval::{Form, OvalArc};
-use ludwig_math::sorted::sort_by;
+use ludwig_math::sorted::{ranked, sort_by};
 use ludwig_math::tol::{RESOLUTION, Tol};
 use ludwig_math::vec::{Dir3, Point2, Point3, Vec2, Vec3};
 use std::f64::consts::PI;
@@ -23,11 +23,7 @@ pub(crate) fn close(first: &[Box3], second: &[Box3]) -> Vec<(usize, usize)> {
 
 /// The same pairs one by one, in no order that means anything. Found by going along x, in both lists at once.
 pub(crate) fn each_close(first: &[Box3], second: &[Box3], mut met: impl FnMut(usize, usize)) {
-    let order = |list: &[Box3]| {
-        let mut all: Vec<usize> = (0..list.len()).collect();
-        sort_by(&mut all, |a, b| list[*a].min.x.total_cmp(&list[*b].min.x));
-        all
-    };
+    let order = |list: &[Box3]| ranked(list.iter().map(|b| b.min.x));
     let (one, two) = (order(first), order(second));
     let (mut i, mut j) = (0, 0);
     while i < one.len() && j < two.len() {

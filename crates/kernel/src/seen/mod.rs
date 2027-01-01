@@ -28,7 +28,7 @@ use ludwig_math::intersect::{Hits2, LineLine2, circle_circle_2d, line_circle_2d,
 use ludwig_math::interval::Box3;
 use ludwig_math::num::{atan2, cos, normalize_angle, sin};
 use ludwig_math::oval::Other;
-use ludwig_math::sorted::sort_by;
+use ludwig_math::sorted::{ranked, sort_by};
 use ludwig_math::tol::{RESOLUTION, Tol};
 use ludwig_math::transform::{Frame, Transform};
 use ludwig_math::vec::{Dir2, Dir3, Point2, Point3, Vec2, Vec3};
@@ -135,12 +135,17 @@ fn shaded(all: &[&Strand]) -> Vec<bool> {
         let ([a, b], [near, far]) = (s.ends.map(|p| (p.x, p.y)), deep(s)?);
         Some(if a <= b { ([a, b], [near, far]) } else { ([b, a], [far, near]) })
     };
-    let mut order: Vec<_> = (0..all.len()).filter_map(|i| laid(all[i]).map(|(ends, depth)| (i, ends, depth))).collect();
+    let laid: Vec<_> = (0..all.len()).filter_map(|i| laid(all[i]).map(|(ends, depth)| (i, ends, depth))).collect();
+    // Those of one line have one sum, and few others have it too: a long list is ranked by that, and only what is left sorted.
+    let sum = |[a, b]: [(f64, f64); 2]| a.0 + 3.0 * a.1 + 5.0 * b.0 + 7.0 * b.1 + 0.0;
+    let mut order: Vec<_> = ranked(laid.iter().map(|l| sum(l.1))).into_iter().map(|i| laid[i]).collect();
     let on = |[a, b]: [(f64, f64); 2]| [a.0, a.1, b.0, b.1];
     let along = |a: [f64; 4], b: [f64; 4]| {
         a.iter().zip(&b).map(|(a, b)| a.partial_cmp(b).expect("a finite point")).find(|o| o.is_ne())
     };
-    sort_by(&mut order, |a, b| along(on(a.1), on(b.1)).unwrap_or(a.0.cmp(&b.0)));
+    for alike in order.chunk_by_mut(|a, b| sum(a.1) == sum(b.1)) {
+        sort_by(alike, |a, b| along(on(a.1), on(b.1)).unwrap_or(a.0.cmp(&b.0)));
+    }
     let mut shaded = vec![false; all.len()];
     for same in order.chunk_by(|a, b| a.1 == b.1).filter(|same| same.len() > 1) {
         // The nearest that the plane of the view leaves whole, and of those as near a cut or the earliest.
