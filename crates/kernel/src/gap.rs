@@ -231,13 +231,14 @@ fn tree(body: &Body) -> Option<(Tree, f64)> {
     Some((tree, if flat { RESOLUTION } else { fine.bow + most }))
 }
 
-/// The nearest two points of two bodies that do not overlap. `None` when a body cannot be drawn, or has a face that
-/// rises as it turns: the nearest point of such a face is not worked out yet.
+/// The nearest two points of two bodies, or where they meet one point of both, the first that is found. `None` when a body
+/// cannot be drawn, or has a face that rises as it turns: the nearest point of such a face is not worked out yet.
 pub fn gap(first: &Body, second: &Body) -> Option<Gap> {
     if first.rising().or(second.rising()).is_some() {
         return None;
     }
     let ((a, near), (b, far)) = (tree(first)?, tree(second)?);
+    let sides = [Parts::new(first), Parts::new(second)];
     let slack = 2.0 * (near + far);
     // The nearest tiles so far of each pair of faces.
     let mut found: Vec<([usize; 2], [Point3; 2])> = vec![];
@@ -268,7 +269,16 @@ pub fn gap(first: &Body, second: &Body) -> Option<Gap> {
                 }
                 let (pair, at) = ([s.face, t.face], tiles(&s.at, &t.at));
                 least = least.min(wide(&at));
-                match found.iter_mut().find(|f| f.0 == pair) {
+                let was = found.iter_mut().find(|f| f.0 == pair);
+                // Nothing is nearer than faces that meet, and solids that cross have thousands of tiles that do. Two faces are
+                // tried once: where their tiles meet, they themselves may still pass each other.
+                if wide(&at) <= RESOLUTION && was.as_ref().is_none_or(|f| wide(&f.1) > RESOLUTION) {
+                    let met = settled(&sides, pair, at);
+                    if met.distance <= RESOLUTION {
+                        return Some(met);
+                    }
+                }
+                match was {
                     Some(f) if wide(&at) < wide(&f.1) => f.1 = at,
                     Some(_) => {}
                     None => found.push((pair, at)),
@@ -276,7 +286,6 @@ pub fn gap(first: &Body, second: &Body) -> Option<Gap> {
             }
         }
     }
-    let sides = [Parts::new(first), Parts::new(second)];
     found.retain(|f| wide(&f.1) <= least + slack);
     let gaps = found.into_iter().map(|(faces, at)| settled(&sides, faces, at));
     gaps.min_by(|a, b| a.distance.total_cmp(&b.distance))

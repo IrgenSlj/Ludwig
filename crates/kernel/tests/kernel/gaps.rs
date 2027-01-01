@@ -91,6 +91,21 @@ fn two_bodies_stand_apart_touch_or_clash() {
     assert!(matches!(found, Some(Stand::Unjudged(_))), "{found:?}");
 }
 
+/// Two large round solids that go through each other at a slant share a shape the kernel does not make, so they are told by
+/// their distance: one common point says it, where every two triangles by the whole course in common took 5 s.
+#[test]
+fn solids_that_cross_are_told_by_the_first_common_point() {
+    let post = Body::new(round_prism(&circle(0.0, 0.0, 3000.0), &[], 0.0, 9000.0)).unwrap();
+    let beam = Body::new(round_prism(&circle(0.0, 0.0, 2000.0), &[], -6000.0, 12_000.0)).unwrap();
+    let slant = Transform::rotation(Point3::ORIGIN, Dir3::new(Vec3::new(1.0, 2.0, 0.0)).unwrap(), 37.0);
+    let beam = beam.placed(&slant.then(&Transform::translation(Vec3::new(900.0, 400.0, 4500.0)))).unwrap();
+    let start = std::time::Instant::now();
+    let found = stand(&post, &beam);
+    let took = start.elapsed();
+    assert!(matches!(found, Some(Stand::Unjudged(_))), "{found:?}");
+    assert!(took.as_millis() < 1000, "{took:?}");
+}
+
 /// The nearest two of many points of both.
 fn strewn(a: &Body, b: &Body) -> f64 {
     let all = |b: &Body| {
