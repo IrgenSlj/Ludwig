@@ -70,6 +70,47 @@ struct Way {
     to: Vec3,
 }
 
+/// A box that lies as its tiles do: its middle, and the ways from there to three of its sides, the longest first. A long face that
+/// leans is drawn in slivers as long as itself: an upright box around one holds half the room beside it, and this one the sliver alone.
+struct Crate {
+    middle: Point3,
+    half: [Vec3; 3],
+}
+
+/// Only runs of up to so many tiles have one: it takes several looks at each tile, and a longer run is seldom slender or flat.
+const CRATED: usize = 256;
+
+impl Crate {
+    /// Along the line from the point farthest from any one to the one farthest from that, and as flat as the run is beside it.
+    fn around(tiles: &[Tile]) -> Option<Crate> {
+        let all = || tiles.iter().flat_map(|t| t.at);
+        let farthest = |from: &dyn Fn(Point3) -> Vec3| {
+            all().map(from).max_by(|a, b| a.length_squared().total_cmp(&b.length_squared())).expect("a body has faces")
+        };
+        let one = tiles[0].at[0];
+        let end = one + farthest(&|p| p - one);
+        let long = Dir3::new(farthest(&|p| p - end))?.vec();
+        let wide = Dir3::new(farthest(&|p| (p - end) - long * (p - end).dot(long)))?.vec();
+        let axes = [long, wide, long.cross(wide)];
+        let sides = axes.map(|axis| {
+            let along = all().map(|p| (p - end).dot(axis));
+            let [low, high] =
+                along.fold([f64::INFINITY, f64::NEG_INFINITY], |[low, high], at| [low.min(at), high.max(at)]);
+            [axis * low.midpoint(high), axis * ((high - low) / 2.0)]
+        });
+        Some(Crate { middle: sides.iter().fold(end, |p, [to, _]| p + *to), half: sides.map(|[_, half]| half) })
+    }
+
+    /// How far apart two are at the least: along the way between their middle lines, where they come nearest to each other.
+    fn apart(&self, on: &Crate) -> f64 {
+        let core = |c: &Crate| [c.middle - c.half[0], c.middle + c.half[0]];
+        let [p, q] = segments(core(self), core(on));
+        let Some(way) = Dir3::new(q - p).map(Dir3::vec) else { return 0.0 };
+        let reach = self.half.iter().chain(&on.half).map(|h| h.dot(way).abs()).sum::<f64>();
+        (on.middle - self.middle).dot(way) - reach
+    }
+}
+
 /// A triangle, the face it stands for, and what it takes up.
 struct Tile {
     at: [Point3; 3],
@@ -86,8 +127,17 @@ struct Tree {
 /// What a run of tiles takes up, and where its halves are once it has them.
 struct Node {
     room: Room,
+    lies: Option<Crate>,
     run: Range<usize>,
     halves: Option<[usize; 2]>,
+}
+
+impl Node {
+    /// How far apart the tiles of two are at the least, `on` being of the body that the way goes to.
+    fn apart(&self, on: &Node) -> f64 {
+        let room = self.room.apart(&on.room);
+        self.lies.as_ref().zip(on.lies.as_ref()).map_or(room, |(a, b)| room.max(a.apart(b)))
+    }
 }
 
 /// So many tiles are looked at one by one.
@@ -101,26 +151,28 @@ impl Tree {
     }
 
     fn node(&mut self, run: Range<usize>) -> usize {
-        let room = self.tiles[run.clone()].iter().map(|t| t.room).reduce(Room::union).expect("a body has faces");
-        self.nodes.push(Node { room, run, halves: None });
+        let tiles = &self.tiles[run.clone()];
+        let room = tiles.iter().map(|t| t.room).reduce(Room::union).expect("a body has faces");
+        let lies = (tiles.len() <= CRATED).then(|| Crate::around(tiles)).flatten();
+        self.nodes.push(Node { room, lies, run, halves: None });
         self.nodes.len() - 1
     }
 
-    /// The two halves of a node with more than a few tiles, along its longest side.
+    /// The two halves of a node with more than a few tiles, along the side on which their middles lie farthest apart.
     fn halves(&mut self, of: usize) -> [usize; 2] {
-        let Node { room, ref run, halves } = self.nodes[of];
+        let Node { ref run, halves, .. } = self.nodes[of];
         if let Some(halves) = halves {
             return halves;
         }
-        let (run, size) = (run.clone(), room.boxed.size());
+        let run = run.clone();
+        let place = |t: &Tile| t.room.boxed.min.lerp(t.room.boxed.max, 0.5);
+        let size = Box3::around(self.tiles[run.clone()].iter().map(place)).expect("more than a few").size();
         let along = |p: Point3| match size {
             _ if size.x >= size.y && size.x >= size.z => p.x,
             _ if size.y >= size.z => p.y,
             _ => p.z,
         };
-        // Twice the middle of its box.
-        let place = |t: &Tile| along(t.room.boxed.min) + along(t.room.boxed.max);
-        sort_by_number(&mut self.tiles[run.clone()], place);
+        sort_by_number(&mut self.tiles[run.clone()], |t| along(place(t)));
         let middle = run.start + run.len() / 2;
         let halves = [self.node(run.start..middle), self.node(middle..run.end)];
         self.nodes[of].halves = Some(halves);
@@ -290,7 +342,7 @@ pub fn gap(first: &Body, second: &Body) -> Option<Gap> {
     // The nearest tiles so far of each pair of faces.
     let mut found = vec![(guess.faces, guess.at)];
     let mut least = guess.distance;
-    let mut open = vec![(0, 0, a.nodes[0].room.apart(&b.nodes[0].room))];
+    let mut open = vec![(0, 0, a.nodes[0].apart(&b.nodes[0]))];
     while let Some((i, j, apart)) = open.pop() {
         if apart > least + slack {
             continue;
@@ -305,7 +357,7 @@ pub fn gap(first: &Body, second: &Body) -> Option<Gap> {
             } else {
                 vec![]
             };
-        next.iter_mut().for_each(|(i, j, d)| *d = a.nodes[*i].room.apart(&b.nodes[*j].room));
+        next.iter_mut().for_each(|(i, j, d)| *d = a.nodes[*i].apart(&b.nodes[*j]));
         // The nearer one is looked at first.
         sort_by(&mut next, |p, q| q.2.total_cmp(&p.2));
         if !next.is_empty() {

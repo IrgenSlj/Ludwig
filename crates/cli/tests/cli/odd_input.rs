@@ -26,8 +26,10 @@ use std::time::{Duration, Instant};
 /// passed on a fast one (X24).
 const LIMIT: Duration = Duration::from_secs(15);
 /// Seeds that once found a fault, with the share and how many of its calls it takes to come to it: the views of a stair (X24), and a
-/// stretch of a path in thousands of pieces, then an inward offset of a polygon of 65,535 sides, then a union.
-const FOUND: [(u64, u64, usize); 4] = [(259, 4, 13_200), (259, 2, 56_100), (292, 1, 51_960), (338, 2, 16_400)];
+/// stretch of a path in thousands of pieces, then an inward offset of a polygon of 65,535 sides, then a union, then how far a column
+/// stands from the leaning wall of a ring around it.
+const FOUND: [(u64, u64, usize); 5] =
+    [(259, 4, 13_200), (259, 2, 56_100), (292, 1, 51_960), (338, 2, 16_400), (357, 3, 2_400)];
 /// The damaged books of a share are opened in so many tests side by side, each making the whole ones again: that takes a second or two,
 /// opening one with heavy solids as long, 150 times over. One share took 36 of the 40 s of all native tests.
 const PARTS: usize = 4;
