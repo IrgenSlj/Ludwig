@@ -265,6 +265,33 @@ fn a_cone_narrow_at_its_tip_and_wide_above_is_drawn() {
     assert_eq!(agrees(&wedge, &steps, &Transform::IDENTITY, |_| false).unwrap(), 2);
 }
 
+/// A cone hollowed from below by another with its tip inside it or under it, in a wedge: what is left of its face.
+#[test]
+fn a_cone_hollowed_by_another_in_a_wedge_is_drawn() {
+    let cone = |z, r| Shape::Cone { z, r };
+    let wedge = Shape::Side { degrees: 148.93475750896835 };
+    let steps = [
+        (cone((4.05, 6.797786773284179), (1.05, 2.904210175247445)), Join::Union),
+        (cone((3.573062911980993, 7.884004049669454), (0.0, 4.05)), Join::Cut),
+    ];
+    assert_eq!(agrees(&wedge, &steps, &Transform::IDENTITY, |_| false).unwrap(), 2);
+}
+
+/// The same with a narrow wedge joined to a cone on its tip, and one on its base taken away.
+#[test]
+fn a_cone_on_its_tip_cut_by_one_on_its_base_is_drawn() {
+    let cone = |z, r| Shape::Cone { z, r };
+    let steps = [
+        (Shape::Side { degrees: 2.0 }, Join::Union),
+        (cone((3.05, 5.939992381474889), (4.7164749131477395, 0.0)), Join::Cut),
+    ];
+    assert_eq!(
+        agrees(&cone((2.05, 5.712988848287499), (0.0, 3.808827779763366)), &steps, &Transform::IDENTITY, |_| false)
+            .unwrap(),
+        2
+    );
+}
+
 /// The mark a ball left in a flat side, and a pin whose axis lies in that side: the mark goes over the axis from one side of the
 /// pin to the other.
 #[test]

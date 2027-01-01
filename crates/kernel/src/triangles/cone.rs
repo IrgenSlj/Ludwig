@@ -9,6 +9,7 @@ use crate::draft::Turned;
 use crate::turned::{RADIAN, half, spoke};
 use ludwig_math::num::cos;
 use ludwig_math::sorted::sort_by;
+use ludwig_math::tol::RESOLUTION;
 use ludwig_math::vec::{Dir3, Point2, Point3};
 use std::f64::consts::TAU;
 
@@ -112,13 +113,17 @@ pub(super) fn trimmed(body: &Body, f: &Face, t: &Turned, fine: &Fineness) -> Opt
 /// The triangles between the spots, their sides as near to the cone as may be.
 fn near(t: &Turned, rings: &[Vec<Point2>], all: &[Spot], normals: &[Dir3]) -> Option<Vec<[usize; 3]>> {
     // Three points of one ellipse lie in its plane, not on the cone. And a side to the tip goes straight up from its other end, wherever
-    // round the tip it is drawn: a triangle that it takes out of the face folds back.
+    // round the tip it is drawn: a triangle that it takes out of the face folds back. One with all its corners on such a side is flat and
+    // looks nowhere, which is less bad: changing for it may be the way to a good one.
     let bad = |[a, b, c]: [usize; 3]| {
         let on = |w: &Option<usize>| w.is_some() && all[b].waves.contains(w) && all[c].waves.contains(w);
+        let sides = [all[b].at - all[a].at, all[c].at - all[b].at, all[a].at - all[c].at].map(|s| s.length());
         let looks = (all[b].at - all[a].at).cross(all[c].at - all[a].at);
-        all[a].waves.iter().any(on) || [a, b, c].iter().any(|i| looks.dot(normals[*i].vec()) < -1e-9 * looks.length())
+        let flat = looks.length() <= RESOLUTION * sides.iter().copied().fold(0.0, f64::max);
+        let folds = || [a, b, c].iter().any(|i| looks.dot(normals[*i].vec()) < 0.0);
+        if all[a].waves.iter().any(on) || !flat && folds() { 2 } else { usize::from(flat && !sides.contains(&0.0)) }
     };
-    let mut net = Net::new(Rings::joined(rings)?.narrow(bad)?);
+    let mut net = Net::new(Rings::joined(rings)?.narrow(|t| bad(t) > 0)?);
     let wide: Vec<(f64, f64)> = all.iter().map(|p| (half(&t.axis, p.at).0.x.max(0.0), p.on.x / RADIAN)).collect();
     // How far a straight line between two places round the axis lies from the cone, at most.
     let off = |a: usize, b: usize| {
@@ -129,7 +134,7 @@ fn near(t: &Turned, rings: &[Vec<Point2>], all: &[Spot], normals: &[Dir3]) -> Op
     // The narrowest corner first is not always the nearest to the cone: close to its tip a side may go far round, at its foot not.
     let turns = |[a, b, c]: [usize; 3]| left(all[a].on, all[b].on, all[c].on);
     net.change(net.sides(), |[a, b, c, d]| {
-        let count = |x: [usize; 3], y: [usize; 3]| usize::from(bad(x)) + usize::from(bad(y));
+        let count = |x: [usize; 3], y: [usize; 3]| bad(x) + bad(y);
         let (now, then) = (count([a, b, c], [a, d, b]), count([a, d, c], [d, b, c]));
         turns([a, d, c]) && turns([d, b, c]) && (then < now || then == now && off(c, d) < off(a, b))
     });
