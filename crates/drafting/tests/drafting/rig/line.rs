@@ -2,6 +2,7 @@
 
 use super::Rig;
 use super::framed::{commit, framed, sid};
+use crate::recipe;
 use ludwig_book::about::{About, Role};
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
@@ -82,7 +83,12 @@ pub fn talk(r: &Rig) -> Talk {
 
 pub fn start(r: &mut Rig, tool: &str) {
     r.cmd(r#"{"do":"cancel"}"#);
-    if tool == "make_block" || ["move", "copy", "rotate", "mirror", "scale", "align", "array"].contains(&tool) {
+    if tool == "recipe" && r.pad.book().live_recipes().next().is_none() {
+        recipe::keep(r, "Bay", recipe::BAY, recipe::VARIES).unwrap();
+    }
+    if ["make_block", "keep_recipe"].contains(&tool)
+        || ["move", "copy", "rotate", "mirror", "scale", "align", "array"].contains(&tool)
+    {
         r.cmd(r#"{"do":"pick","tool":"select"}"#);
         r.cmd(r#"{"do":"run","id":"zoom_fit"}"#);
         r.pick(Point2::new(150.0, 0.0));

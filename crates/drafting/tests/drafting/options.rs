@@ -60,6 +60,8 @@ const PICKED: &[(&str, &[&str])] = &[
     ("part_list", &["at"]),
     ("make_block", &["items", "base"]),
     ("place_block", &["at"]),
+    ("recipe", &["at"]),
+    ("keep_recipe", &["items", "parts", "base"]),
     ("take_apart", &["item", "grid"]),
     ("restore", &["items"]),
     ("named_value", &["across", "moves"]),
@@ -121,6 +123,8 @@ const ELSEWHERE: &[(&str, &[&str], &str)] = &[
     ("elevation", &["name"], "it is a sheet, renamed in the list of sheets"),
     ("floor_plan", &["name"], "it is a sheet, renamed in the list of sheets"),
     ("make_block", &["name"], "it is a sheet, renamed in the list of sheets"),
+    ("keep_recipe", &["name", "text", "varies", "remove"], "the list of recipes"),
+    ("keep_recipe", &["steps"], "they are written from what is picked"),
     ("place_view", &["titled"], "the list of layers, while the view is selected"),
     ("part_list", &["remove"], "the settings of its sheet"),
     ("extrude", &["name"], "the fields beside a part that is picked"),
@@ -292,7 +296,7 @@ fn each_word_means_one_thing_and_its_letters_find_it() {
         for _ in 0..ways(&talk(&r)) {
             let talk = talk(&r);
             for (i, s) in talk.settings.iter().enumerate() {
-                assert_eq!(talk.find(s.name), Some((i, None)), "{} {}", e.id, s.name);
+                assert_eq!(talk.find(&s.name), Some((i, None)), "{} {}", e.id, s.name);
                 assert_eq!(talk.find(&talk.short((i, None))), Some((i, None)), "{} {}", e.id, s.name);
                 let names: Vec<String> = match &s.value {
                     Val::Way(_, ways) => ways.iter().map(|w| w.to_string()).collect(),
@@ -323,7 +327,7 @@ fn tab_and_a_typed_word_end_in_the_same_place() {
             tab.cmd(r#"{"do":"cycle"}"#);
             let to = talk(&tab);
             let name = to.settings.iter().find_map(|s| match &s.value {
-                Val::Is(_) | Val::Now(_) => Some(s.name.to_owned()),
+                Val::Is(_) | Val::Now(_) => Some(s.name.to_string()),
                 Val::Way(on, ways) => Some(ways[*on].to_owned()),
                 Val::Of(on, names) => Some(names[*on].clone()),
                 Val::Number(_) | Val::Does => None,
@@ -340,7 +344,11 @@ fn tab_and_a_typed_word_end_in_the_same_place() {
 /// A number the setting is not at yet, and one it cannot be.
 fn numbers(s: &Setting) -> Option<(f64, Option<f64>)> {
     let Val::Number(n) = &s.value else { return None };
-    let other = if n.unit == Unit::Count { n.least.map_or(5.0, |l| 5_f64.max(l + 2.0)) } else { 37.5 };
+    let other = if n.unit == Unit::Count {
+        n.least.map_or(5.0, |l| 5_f64.max(l + 2.0))
+    } else {
+        n.least.map_or(0.0, |l| l.max(0.0)) + 37.5
+    };
     Some((other, n.least.map(|l| l - 1.0)))
 }
 
@@ -367,12 +375,12 @@ fn a_number_is_set_by_its_field_by_its_name_and_by_its_letters() {
                     assert!(answer(&r).contains("from"), "{}", answer(&r));
                 }
                 // The name alone asks; an empty answer keeps what there is, a number sets it.
-                typed(&mut r, s.name);
-                assert_eq!(r.pad.chrome().line.asks, Some(s.name), "{}", e.id);
+                typed(&mut r, &s.name);
+                assert_eq!(r.pad.chrome().line.asks, Some(s.name.clone()), "{}", e.id);
                 typed(&mut r, "");
                 assert_eq!((r.pad.chrome().line.asks, now(&r)), (None, Some(other)), "{}", e.id);
-                typed(&mut r, s.name);
-                let third = if other > 8.0 && other.fract() == 0.0 { other + 2.0 } else { 8.0 };
+                typed(&mut r, &s.name);
+                let third = if other > 8.0 && (other.fract() == 0.0 || other > 100.0) { other + 2.0 } else { 8.0 };
                 typed(&mut r, &third.to_string());
                 assert_eq!((r.pad.chrome().line.asks, now(&r)), (None, Some(third)), "{}", e.id);
             }
@@ -382,14 +390,14 @@ fn a_number_is_set_by_its_field_by_its_name_and_by_its_letters() {
 }
 
 /// What is kept of a tool's settings: not what the pointer says, nor one of the book's own things.
-fn kept(talk: &Talk) -> Vec<(&'static str, String)> {
+fn kept(talk: &Talk) -> Vec<(String, String)> {
     let of = |s: &Setting| match &s.value {
         Val::Is(on) => Some(on.to_string()),
         Val::Way(on, ways) => Some(ways[*on].to_owned()),
         Val::Number(n) if !n.pointer && !n.in_book => Some(format!("{:?}", n.now)),
         _ => None,
     };
-    talk.settings.iter().filter_map(|s| Some((s.name, of(s)?))).collect()
+    talk.settings.iter().filter_map(|s| Some((s.name.to_string(), of(s)?))).collect()
 }
 
 #[test]
@@ -507,7 +515,7 @@ fn what_is_asked_is_let_go_by_escape_and_by_another_command() {
     let mut r = ludwig_with(Mode::Design, "fillet");
     let asks = |r: &Rig| r.pad.chrome().line.asks;
     typed(&mut r, "radius");
-    assert_eq!(asks(&r), Some("Radius"));
+    assert_eq!(asks(&r).as_deref(), Some("Radius"));
     r.cmd(r#"{"do":"cancel"}"#);
     assert_eq!((asks(&r), r.pad.chrome().tool), (None, "fillet"), "the first Esc leaves the tool in hand");
     typed(&mut r, "radius");
@@ -543,7 +551,7 @@ fn a_name_of_several_words_is_typed_with_its_spaces() {
                 Val::Way(_, ways) => ways.iter().map(|w| w.to_string()).collect(),
                 Val::Of(_, names) => names.clone(),
                 Val::Does => vec![],
-                _ => vec![s.name.to_owned()],
+                _ => vec![s.name.to_string()],
             };
             let all = talk(&r).settings.iter().flat_map(names).filter(|n| n.contains(' ')).collect::<Vec<_>>();
             for name in all {

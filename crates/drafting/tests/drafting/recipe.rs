@@ -26,18 +26,18 @@ pub fn send(r: &mut Rig, call: &str) -> Result<(), String> {
 }
 
 /// A plate on two posts: the posts stand as far apart as it is wide, and it lies on them.
-const BAY: &str = r#"[
+pub const BAY: &str = r#"[
     {"row":"rectangle","args":{"corners":[[0,0],[100,100]]}},
     {"row":"extrude","args":{"outline":"step:0","depth":2500,"name":"Post"}},
     {"row":"copy","args":{"parts":["step:1"],"base":[0,0],"target":[2900,0]}},
     {"row":"box","args":{"corners":[[0,0],[3000,100]],"height":200,"name":"Beam"}},
     {"row":"move","args":{"parts":["step:3.1"],"rise":2500}}]"#;
 
-const VARIES: &str = r#"[
+pub const VARIES: &str = r#"[
     {"name":"span","least":1000,"most":6000,"drawn":3000,"goes":[{"step":2,"at":"target.0"},{"step":3,"at":"corners.1.0"}]},
     {"name":"height","least":2000,"goes":[{"step":1,"at":"depth"},{"step":4,"at":"rise"}]}]"#;
 
-fn keep(r: &mut Rig, name: &str, steps: &str, varies: &str) -> Result<(), String> {
+pub fn keep(r: &mut Rig, name: &str, steps: &str, varies: &str) -> Result<(), String> {
     let call = format!(r#"{{"id":"keep_recipe","args":{{"name":"{name}","steps":{steps},"varies":{varies}}}}}"#);
     send(r, &call)
 }

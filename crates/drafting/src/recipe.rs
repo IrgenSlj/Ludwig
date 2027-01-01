@@ -1,6 +1,8 @@
 //! Recipes by call (3.3, V463): `recipe` runs one that is kept, at a place and with values of its own, and `keep_recipe` keeps steps
 //! as one. The session runs the steps ([`Rows`]): here is only which they are, and what they are tried at before they are kept.
 
+mod hand;
+
 use crate::call::TURN;
 use crate::family::Changes;
 use crate::refs::{Ref, TOL, curves};
@@ -24,8 +26,9 @@ use ludwig_sketchbook::tool::catalogue::{Call, Entry, Over, Rows};
 
 pub(crate) const COMMAND: Command = Command::new(
     "Runs a kept recipe at a place.",
-    Entry::program(
+    Entry::tool(
         &ludwig::RECIPE,
+        hand::run_tool,
         Call::rows(run, r#"{"name":"Bay","at":[8000,0],"values":[{"name":"height","to":2800}]}"#),
     ),
     &[fields::NAME, fields::AT, fields::DEGREES, fields::RISE, fields::VALUES],
@@ -33,8 +36,9 @@ pub(crate) const COMMAND: Command = Command::new(
 
 pub(crate) const KEEP_COMMAND: Command = Command::new(
     "Keeps steps as a recipe, with values that may change.",
-    Entry::program(
+    Entry::tool(
         &ludwig::KEEP_RECIPE,
+        hand::keep_tool,
         Call::rows(
             keep,
             r#"{"name":"Post","text":"A square post.","steps":[{"row":"rectangle","args":{"corners":[[0,0],[300,300]]}},{"row":"extrude","args":{"outline":"step:0","depth":3000}}],"varies":[{"name":"height","least":2000,"goes":[{"step":1,"at":"depth"}]}]}"#,
@@ -70,8 +74,11 @@ fn named<'a>(book: &'a Book, name: &str) -> Result<&'a Recipe, String> {
 
 /// A row that takes what the steps made.
 fn row(id: &str, args: Vec<(&str, Value)>) -> Value {
-    let fields = args.into_iter().map(|(key, v)| (key.into(), v)).collect();
-    Value::Obj(vec![("row".into(), Value::Str(id.into())), ("args".into(), Value::Obj(fields))])
+    row_args(vec![("row", Value::Str(id.into())), ("args", row_args(args))])
+}
+
+fn row_args(args: Vec<(&str, Value)>) -> Value {
+    Value::Obj(args.into_iter().map(|(key, v)| (key.into(), v)).collect())
 }
 
 fn point(p: Point2) -> Value {

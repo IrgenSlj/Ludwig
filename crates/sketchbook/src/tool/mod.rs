@@ -538,6 +538,8 @@ impl Draft {
 pub struct Outcome {
     /// Committed by the pad as one undo step.
     pub edits: Vec<Edit>,
+    /// The command of the tool in hand as a program would call it, with these arguments: what that makes is committed the same way.
+    pub runs: Option<Value>,
     /// They finish what the tool made last, as the words of a leader do: one undo takes back both.
     pub ends: bool,
     /// The new draft; `None` leaves the shown draft as it is.

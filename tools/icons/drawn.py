@@ -497,6 +497,9 @@ DRAWN = {
     "named_value": ('<path d="M3 4v16M21 4v16"/>' f'<path d="M6 12h12M9 9l-3 3 3 3M15 9l3 3-3 3"{ACT}/>', BLUE),
     "take_apart": ('<path d="M3 9V3h6M15 21h6v-6"/>' f'<path d="M14 10l6-6M20 9V4h-5M10 14l-6 6M4 15v5h5"{ACT}/>', BLUE),
     "restore": ('<path d="M3 9V3h6M15 21h6v-6"/>' f'<path d="M20 4l-6 6M14 5v5h5M4 20l6-6M10 19v-5H5"{ACT}/>', BLUE),
+    # A recipe: a bay of the same steps, built once more where the cross is; kept, the bay in a folder's frame.
+    "recipe": ('<path d="M3 20V9h7v11M3 13h7"/>' f'<path d="M14 20V9h7v11M14 13h7M17.5 2v5M15 4.5h5"{ACT}/>', BLUE),
+    "keep_recipe": ('<path d="M7 18v-7h10v7M7 14h10"/>' f'<path d="M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4"{ACT}/>', BLUE),
     "issue": ('<path d="M4 3h16v18H4z"/><path d="M4 16h16M13 16v5"/>' f'<path d="M7 12l4-5 3 3 3-3"{ACT}/>', INK),
 }
 

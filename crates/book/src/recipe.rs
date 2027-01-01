@@ -147,12 +147,15 @@ impl Input {
         Ok(())
     }
 
+    /// Whether it can be `n`.
+    pub fn takes(&self, n: f64) -> bool {
+        outside(&self.name, n, self.least, self.most, "any").is_none()
+    }
+
     /// Whether it says what it can be and which numbers go along, each there in the steps.
     fn check(&self, steps: &mut [Value]) -> Result<(), String> {
         let name = &self.name;
-        if outside(name, self.drawn, self.least, self.most, "any").is_some()
-            || [self.least, self.most].iter().flatten().any(|end| !end.is_finite())
-        {
+        if !self.takes(self.drawn) || [self.least, self.most].iter().flatten().any(|end| !end.is_finite()) {
             return Err(format!("the range of {name} holds the {} it is drawn at", mm(self.drawn)));
         }
         if self.goes.is_empty() {

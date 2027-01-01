@@ -117,7 +117,8 @@ const STOP: &str = " · ";
 pub struct Setting {
     /// The fields of the command's call it stands for: a way of drawing stands for several.
     pub fields: &'static [&'static str],
-    pub name: &'static str,
+    /// The command's own word, or the project's: a value of a recipe has the name that it was kept by.
+    pub name: Cow<'static, str>,
     pub value: Val,
 }
 
@@ -296,8 +297,8 @@ impl Talk {
         self
     }
 
-    fn with(mut self, fields: &'static [&'static str], name: &'static str, value: Val) -> Self {
-        self.settings.push(Setting { fields, name, value });
+    fn with(mut self, fields: &'static [&'static str], name: impl Into<Cow<'static, str>>, value: Val) -> Self {
+        self.settings.push(Setting { fields, name: name.into(), value });
         self
     }
 
@@ -323,7 +324,7 @@ impl Talk {
         self.with(fields, name, Val::Of(on, names))
     }
 
-    pub fn number(self, fields: &'static [&'static str], name: &'static str, number: Number) -> Self {
+    pub fn number(self, fields: &'static [&'static str], name: impl Into<Cow<'static, str>>, number: Number) -> Self {
         self.with(fields, name, Val::Number(number))
     }
 
@@ -340,7 +341,7 @@ impl Talk {
                 _ => Vec::new(),
             };
             let ways = ways.into_iter().enumerate().map(move |(j, way)| ((i, Some(j)), way));
-            std::iter::once(((i, None), s.name)).chain(ways)
+            std::iter::once(((i, None), &*s.name)).chain(ways)
         })
     }
 
@@ -412,7 +413,7 @@ impl ToJson for Shown<'_> {
         let Self(talk, i) = *self;
         let s = &talk.settings[i];
         let mut o = out.obj();
-        o.field("name", &s.name).field("short", &talk.short((i, None)));
+        o.field("name", &&*s.name).field("short", &talk.short((i, None)));
         match &s.value {
             Val::Is(on) | Val::Now(on) => {
                 o.field("is", on);

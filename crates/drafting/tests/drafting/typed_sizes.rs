@@ -131,7 +131,7 @@ fn every_number_is_answered() {
             let went_on = half || chain || kept(&r) != book || talk(&r).wants != wants;
             assert!(went_on || !answered.is_empty(), "{} after {before:?} says nothing to 120", e.id);
             let set = talk(&r).settings.iter().any(|s| match &s.value {
-                Val::Number(_) => answered.starts_with(s.name),
+                Val::Number(_) => answered.starts_with(&*s.name),
                 _ => false,
             });
             assert!(answered.is_empty() || set || answered.starts_with(name), "{} after {before:?}: {answered}", e.id);

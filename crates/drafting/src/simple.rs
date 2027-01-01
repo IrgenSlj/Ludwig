@@ -729,7 +729,7 @@ impl Steps for Simple {
             let usual = self.shape.usual(*at);
             let now = self.sizes[*at].or(usual);
             let number = if *field == ["turns"] { Number::times(now) } else { Number::length(now) };
-            talk.number(field, name, if usual.is_some() { number } else { number.or_pointer() })
+            talk.number(field, *name, if usual.is_some() { number } else { number.or_pointer() })
         });
         if self.shape != Shape::Helix {
             return talk;

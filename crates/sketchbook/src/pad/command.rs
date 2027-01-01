@@ -45,6 +45,11 @@ pub enum Command {
     Pick {
         tool: String,
     },
+    /// The same, and it then has the one of the project's own things in hand that is called this: a recipe, a block.
+    PickOf {
+        tool: String,
+        of: String,
+    },
     /// Take a mode the program offers (`ludwig_ops::modes`): `"sketch"`, `"design"`.
     Mode {
         mode: String,
@@ -543,7 +548,7 @@ impl Pad {
     pub(super) fn exec(&mut self, cmd: Command) -> Result<(), PadError> {
         match cmd {
             Command::Run { id, key } => self.run_id(&id, key.as_deref().unwrap_or_default())?,
-            Command::Pick { tool } => self.pick(&tool)?,
+            picks @ (Command::Pick { .. } | Command::PickOf { .. }) => self.exec_pick(picks)?,
             Command::Mode { mode } => self.set_mode(&mode)?,
             Command::InView { space } => {
                 self.changed.chrome |= self.in_space != space;
@@ -641,6 +646,14 @@ impl Pad {
             | Command::TouchPrint { .. }) => self.exec_drawing(drawing)?,
         }
         Ok(())
+    }
+
+    fn exec_pick(&mut self, cmd: Command) -> Result<(), PadError> {
+        match cmd {
+            Command::Pick { tool } => self.pick(&tool),
+            Command::PickOf { tool, of } => self.pick_of(&tool, &of),
+            _ => unreachable!("`exec` carries out every other command"),
+        }
     }
 
     /// Opens a sheet there is.

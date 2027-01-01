@@ -3,7 +3,7 @@
 //! as last chosen, for the next time the command starts and from one visit to the next.
 
 use super::line::Told;
-use super::{Cx, Pad};
+use super::{Cx, Pad, PadError};
 use crate::taps::Pointer;
 use crate::tool::talk::{Number, Setting, Talk, UNSHIFT, Unit, Val, Where};
 use crate::tool::{Act, Aim, Outcome};
@@ -108,7 +108,7 @@ impl Pad {
             let Some(to) = To::of(&value) else { continue };
             match self.settings.iter_mut().find(|k| k.tool == tool && k.name == name) {
                 Some(kept) => kept.to = to,
-                None => self.settings.push(Kept { tool: tool.to_owned(), name: name.to_owned(), to }),
+                None => self.settings.push(Kept { tool: tool.to_owned(), name: name.into_owned(), to }),
             }
         }
         self.changed.chrome = true;
@@ -117,7 +117,7 @@ impl Pad {
     /// Sets a tool just put in hand as it was last set: first its way, as the numbers to set are the way's own.
     pub(super) fn recall(&mut self) {
         for Setting { name, value, .. } in self.talk().settings {
-            match (&value, self.last_set(name)) {
+            match (&value, self.last_set(&name)) {
                 (Val::Is(on), Some(To::Is(to))) => self.turn(usize::from(*on), usize::from(to), 2),
                 (Val::Way(on, ways), Some(To::Way(to))) => {
                     if let Some(way) = ways.iter().position(|w| *w == to) {
@@ -155,6 +155,21 @@ impl Pad {
         }
     }
 
+    /// Puts a tool in hand with the one of the project's own things that has this name.
+    pub(super) fn pick_of(&mut self, tool: &str, of: &str) -> Result<(), PadError> {
+        if self.entry.id != tool {
+            self.pick(tool)?;
+        }
+        for Setting { value, .. } in self.talk().settings {
+            if let Val::Of(on, names) = value
+                && let Some(to) = names.iter().position(|name| name == of)
+            {
+                self.turn(on, to, names.len());
+            }
+        }
+        Ok(())
+    }
+
     /// Types a number for a setting. A tool that has several takes them all, in their order.
     fn type_number(&mut self, at: usize, n: f64) {
         let numbers = self.talk().settings.into_iter().enumerate().filter_map(|(i, s)| match s.value {
@@ -179,7 +194,10 @@ impl Pad {
                 return Some(self.lone(n));
             }
             let fits = |v: &Val| matches!(v, Val::Number(n) if scale.is_none() || n.unit == Unit::Scale);
-            let i = talk.settings.iter().position(|s| asked.is_none_or(|name| s.name == name) && fits(&s.value))?;
+            let i = talk
+                .settings
+                .iter()
+                .position(|s| asked.as_ref().is_none_or(|name| s.name == *name) && fits(&s.value))?;
             let told = self.set_number(&talk, i, n);
             if told.is_err() {
                 self.line.asks = asked; // it is asked for still
@@ -195,7 +213,7 @@ impl Pad {
         self.line.asks = None;
         match (value, way) {
             (Val::Number(_), _) if rest.is_empty() => {
-                self.line.asks = Some(name);
+                self.line.asks = Some(name.clone());
                 return Some(Ok(String::new()));
             }
             (Val::Number(_), _) => return worked_out(&rest).map(|n| self.set_number(&talk, i, n)),
@@ -221,7 +239,7 @@ impl Pad {
             self.type_number(i, n);
             let now = self.talk().settings.get(i).map(|s| s.value.clone());
             if matches!(now, Some(Val::Number(now)) if now.now == Some(n)) {
-                self.line.counted = Some(name);
+                self.line.counted = Some(name.clone());
                 self.keep_settings();
                 return Ok(self.set_to(i));
             }
@@ -247,10 +265,10 @@ impl Pad {
             Val::Is(on) | Val::Now(on) => format!("{name}: {}", if *on { "yes" } else { "no" }),
             Val::Way(on, ways) => ways.get(*on).map_or(String::new(), |w| (*w).to_owned()),
             Val::Of(on, names) => names.get(*on).cloned().unwrap_or_default(),
-            Val::Number(Number { now: None, .. }) => (*name).to_owned(),
+            Val::Number(Number { now: None, .. }) => name.to_string(),
             Val::Number(Number { now: Some(n), unit: Unit::Scale, .. }) => format!("{name} 1:{}", digits(*n)),
             Val::Number(Number { now: Some(n), .. }) => format!("{name} {}", digits(*n)),
-            Val::Does => (*name).to_owned(),
+            Val::Does => name.to_string(),
         }
     }
 }

@@ -307,14 +307,11 @@ pub static COPY_TYPE: C = C::new("copy_type", "Copy type", F::Change, T::Change,
     .needs(Needs::WRITE)
     .words("family variant size parameter width");
 /// Runs steps that were kept at a place, as one step; its values may be others than they were drawn with (3.3, V463).
-pub static RECIPE: C = C::new("recipe", "Recipe", F::Building, T::Make, L::Instant)
-    .alias("RC")
-    .needs(Needs::WRITE)
+pub static RECIPE: C = op("recipe", "Recipe", F::Building, T::Make, "RC")
     .words("repeat steps again bay macro script component parametric");
 /// Keeps steps as a recipe of the project.
-pub static KEEP_RECIPE: C = C::new("keep_recipe", "Keep recipe", F::Building, T::Make, L::Instant)
-    .alias("KR")
-    .needs(Needs::WRITE)
+pub static KEEP_RECIPE: C = op("keep_recipe", "Keep recipe", F::Building, T::Make, "KR")
+    .needs(Needs::SELECTION)
     .words("save record steps macro script parametric");
 pub static MIRROR: C = on_selection("mirror", "Mirror", "MI").keys(&[Key::canvas("y")]).words("flip reflect symmetry");
 pub static ARRAY: C = on_selection("array", "Array", "AR")

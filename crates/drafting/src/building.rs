@@ -288,7 +288,7 @@ impl Steps for Building {
         let mut talk = Talk::new(wants).step(step).way(&["element"], "Type", self.way, &WAYS);
         let values = self.values(at.book);
         for (i, label) in labels.iter().enumerate() {
-            talk = talk.number(&["sizes_mm"], label, Number::size(values.get(i).copied().flatten()).from_book());
+            talk = talk.number(&["sizes_mm"], *label, Number::size(values.get(i).copied().flatten()).from_book());
         }
         talk
     }

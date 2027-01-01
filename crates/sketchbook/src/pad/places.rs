@@ -462,7 +462,7 @@ impl Pad {
     fn after(&self, talk: &Talk, first: usize) -> usize {
         let count =
             |i: usize| matches!(&talk.settings.get(i)?.value, Val::Number(n) if n.unit == Unit::Count).then_some(i);
-        let was = self.line.counted.and_then(|name| talk.settings.iter().position(|s| s.name == name));
+        let was = self.line.counted.as_ref().and_then(|name| talk.settings.iter().position(|s| s.name == *name));
         was.and_then(|i| count(i).and_then(|i| count(i + 1))).unwrap_or(first)
     }
 
@@ -479,7 +479,7 @@ impl Pad {
             (Step::First(name), _) => {
                 let count = |s: &Setting| matches!(&s.value, Val::Number(n) if n.unit == Unit::Count);
                 let first = talk.settings.iter().position(count);
-                let open = first.filter(|i| self.line.counted != Some(talk.settings[*i].name));
+                let open = first.filter(|i| self.line.counted.as_ref() != Some(&talk.settings[*i].name));
                 open.map_or(Means::First(name), Means::Set)
             }
             (step, base) => set(false).unwrap_or_else(|| match (step, base) {
@@ -507,7 +507,7 @@ impl Pad {
             talk.settings.iter().position(of).map(|i| self.set_to(i))
         };
         // Asked for by its name, it says what an empty Enter keeps.
-        if let Some(kept) = self.line.asks.and_then(now) {
+        if let Some(kept) = self.line.asks.as_deref().and_then(now) {
             return format!("{kept}: Enter keeps it");
         }
         if self.line.asks.is_some() || talk.wants.is_empty() {
@@ -516,7 +516,7 @@ impl Pad {
         match self.means(talk) {
             Means::Own(name) | Means::Bare(name) | Means::First(name) => format!("{name}, or a coordinate"),
             Means::Set(i) => {
-                let name = talk.settings[i].name;
+                let name = &*talk.settings[i].name;
                 format!("{}, or a coordinate", now(name).unwrap_or_else(|| name.into()))
             }
             Means::Corner => "Its first side, or @4000,3000".into(),

@@ -6,6 +6,7 @@
 use super::call::{InSight, ProposalRefusal, Ran, Request};
 use super::weight::only_takes;
 use super::{Look, Pad, PadError};
+use crate::tool::Outcome;
 use crate::tool::catalogue::{Over, Rows};
 use ludwig_book::card::joined;
 use ludwig_book::edit::{self, Edit, History, Stamp};
@@ -154,6 +155,21 @@ impl Pad {
         let Request { id, args, layer, .. } = first.clone();
         let first = Step { id, args, layer, look: steps.look, sheet: None };
         self.run_list(&[&[first][..], &steps.then].concat(), &[])
+    }
+
+    /// The outcome of a tool that gives the arguments of its row in place of edits: what a program's call of it makes.
+    pub(super) fn ran(&mut self, mut out: Outcome) -> Outcome {
+        let Some(args) = out.runs.take() else { return out };
+        match self.run_step(None, None, self.entry.cmd.id, &args) {
+            Ok(ran) => {
+                let said: Vec<String> = out.said.into_iter().chain(ran.notes).collect();
+                out.said = (!said.is_empty()).then(|| joined(&said, " · "));
+                out.edits = ran.edits;
+            }
+            // The tool keeps what it holds, to be put right.
+            Err(why) => (out.refusal, out.said, out.done) = (Some(why.to_string().into()), None, false),
+        }
+        out
     }
 
     /// Runs the rows that a row stands for: a recipe's, or each list that one is tried with.

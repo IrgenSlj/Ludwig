@@ -6,7 +6,6 @@ use super::assist::is_assist;
 use super::by_layer::is_by_layer;
 use super::{Pad, PadError};
 use crate::tool::Act;
-use crate::tool::catalogue::Run;
 use crate::tool::talk::{half, plain};
 use ludwig_book::card::joined;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
@@ -14,6 +13,7 @@ use ludwig_book::measure::number;
 use ludwig_ops::modes::{DELETES, Mode};
 use ludwig_ops::table::{self, ludwig as l, pad as p, shared as s};
 use ludwig_ops::{CommandSpec, Family, REST, Seen};
+use std::borrow::Cow;
 use std::iter;
 
 /// How many of its latest lines the client is told each time; it keeps the long list itself.
@@ -104,7 +104,7 @@ pub struct LineView {
     /// The command in hand, by name; none at rest.
     pub command: Option<&'static str>,
     /// The number it asks for, by name.
-    pub asks: Option<&'static str>,
+    pub asks: Option<Cow<'static, str>>,
     /// What can be typed now, for the empty line to say.
     pub takes: String,
     /// What Tab puts after a number typed now, for the second one: the angle of a length, or the other side of a box.
@@ -139,7 +139,7 @@ impl ToJson for LineView {
         if let Some(sign) = self.tab {
             o.field("tab", &sign.to_string());
         }
-        o.field_if(self.asks.is_some(), "asks", &self.asks);
+        o.field_if(self.asks.is_some(), "asks", &self.asks.as_deref());
         o.field_if(!self.wrong.is_empty(), "wrong", &self.wrong);
         if let Some((seq, id)) = &self.ask {
             o.field("ask", id).field("asked", seq);
@@ -152,9 +152,9 @@ impl ToJson for LineView {
 pub(super) struct Line {
     pub kept: LineKept,
     /// The number of the tool in hand it asks for, by name.
-    pub asks: Option<&'static str>,
+    pub asks: Option<Cow<'static, str>>,
     /// The number of the tool in hand that was typed last, alone: the next one typed alone is the one after it.
-    pub counted: Option<&'static str>,
+    pub counted: Option<Cow<'static, str>>,
     /// The letters typed so far.
     pub(super) typing: String,
     /// What was typed last and not understood.
@@ -348,7 +348,7 @@ impl Pad {
             open: self.line_shown(),
             lends: self.line_lends(),
             command: (self.life.current() != REST).then(|| self.current().name),
-            asks: if turning { Some(l::ORBIT.name) } else { self.line.asks },
+            asks: if turning { Some(l::ORBIT.name.into()) } else { self.line.asks.clone() },
             takes: if turning { DEGREES.into() } else { self.takes(&talk) },
             tab: self.goes_on(&talk),
             offers: self.offers(),
@@ -709,11 +709,8 @@ impl Pad {
     }
 
     /// What a hand has for a row that only a program calls: its commands for the same thing, as Layer has seven, else the
-    /// window where it is set. What runs other rows, as a recipe does, has no window of its own yet (3.3).
+    /// window where it is set.
     fn by_hand(&self, called: Named) -> String {
-        if matches!(self.batch(called.id), Ok((_, Run::Rows(_)))) {
-            return format!("{}: the agent runs it, so ask for it in the AI window.", called.name);
-        }
         let of = |n: &&Named| n.id != called.id && n.id.split('_').any(|w| w.trim_end_matches('s') == called.id);
         let mut ways: Vec<String> = Vec::new();
         for way in self.typeable(self.mode).iter().filter(of).map(Named::both) {

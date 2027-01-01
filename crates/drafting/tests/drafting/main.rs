@@ -96,6 +96,7 @@ mod properties;
 mod random_hand;
 mod reach;
 mod recipe;
+mod recipe_hand;
 mod reference;
 mod refs;
 mod region;

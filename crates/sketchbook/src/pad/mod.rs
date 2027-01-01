@@ -782,7 +782,7 @@ impl Pad {
             return self.refuse("no line is being drawn to close".into());
         }
         if let Some(count) = self.talk().settings.iter().find(|s| s.name == "Copies") {
-            self.line.asks = Some(count.name);
+            self.line.asks = Some(count.name.clone());
             self.changed.chrome = true;
             return;
         }
@@ -808,6 +808,7 @@ impl Pad {
     fn apply(&mut self, mut out: Outcome) {
         self.scene.frame(&self.book, &self.sheet, self.tool.framing());
         out.edits.extend(self.as_high(&out.edits));
+        let out = self.ran(out);
         let kept = !out.edits.is_empty();
         let before = self.revision;
         let ends = out.ends && self.run_made.is_last(before);

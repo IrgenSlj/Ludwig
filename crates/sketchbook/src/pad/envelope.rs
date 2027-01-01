@@ -186,7 +186,10 @@ impl FromJson for Command {
         let f = Fields::of(v)?;
         Ok(match f.req("do")? {
             Verb::Run => Command::Run { id: f.req("id")?, key: f.opt("key")? },
-            Verb::Pick => Command::Pick { tool: f.req("tool")? },
+            Verb::Pick => match f.opt("of")? {
+                Some(of) => Command::PickOf { tool: f.req("tool")?, of },
+                None => Command::Pick { tool: f.req("tool")? },
+            },
             Verb::Mode => Command::Mode { mode: f.req("mode")? },
             Verb::InView => Command::InView { space: f.req("space")? },
             Verb::OwnModes => Command::OwnModes { modes: f.opt("modes")?, offer: f.opt("offer")? },

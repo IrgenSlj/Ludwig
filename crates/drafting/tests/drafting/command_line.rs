@@ -314,7 +314,7 @@ fn every_word_of_every_row_runs_its_command_or_offers_it() {
             let mut r = one_program(mode);
             typed(&mut r, word);
             // Orbit says nothing yet: it asks how far.
-            let said = answer(&r) + r.pad.chrome().line.asks.unwrap_or_default();
+            let said = answer(&r) + &r.pad.chrome().line.asks.unwrap_or_default();
             let rows = table::all().filter(|c| c.words.split(' ').any(|w| w == *word) || begins(c, word));
             let named: Vec<&str> = rows.map(|c| c.name).filter(|name| said.contains(name)).collect();
             // A variant too has a name of its own: Window hatch.

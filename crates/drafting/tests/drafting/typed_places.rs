@@ -542,8 +542,6 @@ fn a_name_that_only_a_program_calls_says_where_a_hand_finds_it() {
     assert_eq!(said(&mut r, "level"), "Level: Level mark (LM).");
     assert_eq!(said(&mut r, "title block"), "Title block is set in Edit, at its row under Drawings in Layers.");
     assert_eq!(said(&mut r, "describe"), "Describe is set in Properties, with something selected.");
-    assert_eq!(said(&mut r, "recipe"), "Recipe: the agent runs it, so ask for it in the AI window.");
-    assert_eq!(said(&mut r, "keep recipe"), "Keep recipe: the agent runs it, so ask for it in the AI window.");
 }
 
 /// V385: with Text open where it was placed, what is typed is its words, as they were typed.
