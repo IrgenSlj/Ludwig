@@ -22,7 +22,7 @@ mod version;
 pub use ludwig_sketchbook::tool::catalogue::Arguments;
 pub use version::{came, version};
 
-pub use schema::{COMMIT, DRAW, INSPECT, MEASURE, PROPOSE, ROWS, SETTINGS, Tool, VIEWS};
+pub use schema::{COMMIT, DRAW, INSPECT, MEASURE, PROPOSE, ROWS, SETTINGS, TALK, Tool, VIEWS};
 
 use crate::check;
 use crate::port::{Document, Query, Refusal, Scope, Views};
@@ -31,14 +31,18 @@ use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
-static TOOLS: [Tool; 7] = [ROWS, INSPECT, MEASURE, PROPOSE, COMMIT, VIEWS, SETTINGS];
+static TOOLS: [Tool; 8] = [ROWS, INSPECT, MEASURE, PROPOSE, COMMIT, VIEWS, SETTINGS, TALK];
 /// The same with a step in one call.
-static IN_ONE: [Tool; 6] = [ROWS, INSPECT, MEASURE, DRAW, VIEWS, SETTINGS];
+static IN_ONE: [Tool; 7] = [ROWS, INSPECT, MEASURE, DRAW, VIEWS, SETTINGS, TALK];
 /// The shapes of the window with how many views each has, as `apps/pad/setup.js` lays them out.
 const SHAPES: [(&str, usize); 5] = [("one", 1), ("beside", 2), ("above", 2), ("three", 3), ("four", 4)];
 
 /// What a look says that is the same as the one before.
 const AGAIN: &str = "You looked at this before and nothing has changed: use what you read, or look at something else.";
+
+/// What an agent is told that waited for the person's words in vain.
+const STILL: &str = "Nothing yet. Call talk with wait again, without say, to go on waiting. If you stop, what they write comes \
+                     with the answer to your next call.";
 
 /// How many of the rows found are said whole; of the others only what they do.
 const WHOLE: usize = 2;
@@ -135,7 +139,7 @@ impl Table {
         Self { one: true, ..self }
     }
 
-    /// The person has the drawing open in a window, so `views` is served too.
+    /// The person has the drawing open in a window, so `views`, `settings` and `talk` are served too.
     pub fn beside_window(self) -> Self {
         Self { window: true, ..self }
     }
@@ -148,7 +152,7 @@ impl Table {
     /// The tools served, in the order a model meets them.
     pub fn tools(&self) -> &'static [Tool] {
         match (self.commit, self.window) {
-            (true, window) if self.one => &IN_ONE[..if window { 6 } else { 4 }],
+            (true, window) if self.one => &IN_ONE[..if window { 7 } else { 4 }],
             (false, _) => &TOOLS[..4],
             (true, false) => &TOOLS[..5],
             (true, true) => &TOOLS,
@@ -204,16 +208,23 @@ impl Table {
         let tool = self.tools().iter().find(|t| t.name == name).ok_or(CallError::UnknownTool)?;
         let none = Value::Object(Map::new());
         let args = if args.is_null() { &none } else { args };
-        Ok(match tool.name {
+        let mut answer = match tool.name {
             "rows" => self.rows(doc, args)?,
             "inspect" => self.inspect(doc, args)?,
             "measure" => self.measure(doc, args)?,
             "propose" => self.propose(doc, args)?,
             "views" => views(doc, args)?,
             "settings" => settings(doc, args)?,
+            "talk" => talk(doc, args)?,
             "draw" => self.draw(doc, args)?,
             _ => self.commit(doc, args)?,
-        })
+        };
+        // Whatever the call was: the person may write at any time.
+        let words = doc.person_says();
+        if !words.is_empty() {
+            answer["person_says"] = words.into();
+        }
+        Ok(answer)
     }
 
     /// Commits `proposal`, the latest, which the person said yes to. The document still refuses it when stale.
@@ -587,11 +598,17 @@ const LONGEST: u64 = 2048;
 fn settings(doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
     let a = Args::of(args, &["id", "to", "reset"])?;
     let (id, to) = (a.text("id")?, a.text("to")?);
-    let reset = args.get("reset").is_some_and(|v| *v == true);
+    let reset = a.flag("reset")?;
     if (to.is_some() || reset) && id.is_none() {
         return Err(bad("`id`: which setting, from the list you get without arguments"));
     }
     doc.settings(id, to, reset)
+}
+
+fn talk(doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
+    let a = Args::of(args, &["say", "wait"])?;
+    let wait = a.flag("wait")?;
+    Ok(if doc.talk(a.text("say")?, wait)? { json!({"again": STILL}) } else { json!({}) })
 }
 
 fn views(doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
@@ -692,6 +709,10 @@ impl<'a> Args<'a> {
 
     fn uint(&self, key: &str) -> Result<Option<u64>, Refusal> {
         self.0.get(key).map(|v| v.as_u64().ok_or_else(|| bad(format!("`{key}`: a whole number from 0")))).transpose()
+    }
+
+    fn flag(&self, key: &str) -> Result<bool, Refusal> {
+        self.0.get(key).map_or(Ok(false), |v| v.as_bool().ok_or_else(|| bad(format!("`{key}`: true or false"))))
     }
 
     /// How the new marks of a row look, as [`LOOK`] says it; `at` is where the row stands in the call.

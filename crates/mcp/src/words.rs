@@ -4,8 +4,14 @@ use super::Approval;
 
 /// `one`: a step is one call ([`super::Server::in_one`]).
 pub fn instructions(approval: Approval, window: bool, one: bool) -> String {
-    if one && approval != Approval::Propose { in_one(approval, window) } else { in_two(approval, window).into() }
+    let how =
+        if one && approval != Approval::Propose { in_one(approval, window) } else { in_two(approval, window).into() };
+    if window && approval != Approval::Propose { how + TALK } else { how }
 }
+
+/// How the person and the agent write to each other in the window.
+const TALK: &str = " What the person writes to you in that window comes as person_says with the answer to your next call: do it, \
+                    and answer them there with talk. End each piece of work with talk, say and wait, and go on with what they write.";
 
 fn in_one(approval: Approval, window: bool) -> String {
     let on = if window { "the sheet the person has open, beside their hand" } else { "the book's active sheet" };

@@ -161,6 +161,20 @@ pub trait Document {
         Err(no_window())
     }
 
+    /// The program that makes the next call, as it calls itself: the window shows it to the person, and its words are for it.
+    fn called_by(&mut self, _program: &str) {}
+
+    /// What the person wrote to the program in their window since it was told last.
+    fn person_says(&mut self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// Says something to the person in their window, and waits for what they write or not. True when it waited and nothing
+    /// came; what came is in [`Document::person_says`].
+    fn talk(&mut self, _say: Option<&str>, _wait: bool) -> Result<bool, Refusal> {
+        Err(no_window())
+    }
+
     /// Returns an already-published receipt when the host retains one for this proposal.
     fn receipt(&mut self, _id: &str) -> Result<Option<u64>, Refusal> {
         Ok(None)

@@ -53,12 +53,12 @@ fn line() -> Value {
 }
 
 #[test]
-fn the_table_is_five_tools_with_object_schemas_and_two_more_beside_a_window() {
+fn the_table_is_five_tools_with_object_schemas_and_three_more_beside_a_window() {
     let names = |t: &Table| t.tools().iter().map(|t| t.name).collect::<Vec<_>>();
     assert_eq!(names(&table()), ["rows", "inspect", "measure", "propose", "commit"]);
     assert_eq!(names(&table().read_only()), ["rows", "inspect", "measure", "propose"]);
     let beside = table().beside_window();
-    assert_eq!(names(&beside), ["rows", "inspect", "measure", "propose", "commit", "views", "settings"]);
+    assert_eq!(names(&beside), ["rows", "inspect", "measure", "propose", "commit", "views", "settings", "talk"]);
     for tool in beside.tools() {
         let Tool { name, input, output, .. } = *tool;
         assert!(name.bytes().all(|b| b.is_ascii_lowercase()), "{name}");

@@ -69,6 +69,8 @@ pub struct Server {
     /// A step is one call, `draw`.
     one: bool,
     version: Option<&'static str>,
+    /// What the client of that version calls itself.
+    client: String,
     /// The client shows the person a form (`elicitation`, form mode).
     forms: bool,
     asking: Option<Asking>,
@@ -106,8 +108,9 @@ impl Server {
             Approval::Ask => table.asking(),
             Approval::Propose => table.read_only(),
         };
-        let (version, forms, asking, issued) = (None, false, None, None);
-        let server = Self { table, approval, window: false, one: false, version, forms, asking, issued, asked: 0 };
+        let (version, client, forms, asking, issued) = (None, String::new(), false, None, None);
+        let server =
+            Self { table, approval, window: false, one: false, version, client, forms, asking, issued, asked: 0 };
         if approval == Approval::Window { server.beside_window() } else { server }
     }
 
@@ -210,6 +213,7 @@ impl Server {
             .ok_or_else(|| Fault::new(id, INVALID_PARAMS, "`protocolVersion` must be a string"))?;
         let version = VERSIONS[1..].iter().copied().find(|v| *v == asked).unwrap_or(VERSIONS[1]);
         self.version = Some(version);
+        self.client = called(params.get("clientInfo"));
         self.forms = ask::forms(version, params.get("capabilities"));
         let mut server = json!({"name": "ludwig", "version": own_version()});
         if modern(version) {
@@ -235,10 +239,13 @@ impl Server {
         match method {
             "server/discover" => Ok(stateless::discover(&instructions(self.approval, self.window, self.one))),
             "tools/list" => Ok(stateless::kept(self.list(stateless::VERSION))),
-            "tools/call" => match self.call(doc, id, params, stateless::VERSION)? {
-                Called::Answer(answer) => Ok(stateless::complete(answer)),
-                Called::Approve(pending) => self.ask_back(doc, id, params, client, pending),
-            },
+            "tools/call" => {
+                doc.called_by(&client.name);
+                match self.call(doc, id, params, stateless::VERSION)? {
+                    Called::Answer(answer) => Ok(stateless::complete(answer)),
+                    Called::Approve(pending) => self.ask_back(doc, id, params, client, pending),
+                }
+            }
             _ => Err(Fault::new(id, METHOD_NOT_FOUND, format!("method not found: {method}"))),
         }
     }
@@ -251,6 +258,7 @@ impl Server {
         params: &Map<String, Value>,
         version: &'static str,
     ) -> Result<Reply, Fault> {
+        doc.called_by(&self.client);
         Ok(match self.call(doc, id, params, version)? {
             Called::Answer(answer) => Reply::Answer(answer),
             Called::Approve(pending) if !self.forms && pending.deletes => Reply::Answer(refused(&ask::refuse(
@@ -346,6 +354,12 @@ impl Server {
     fn list(&self, version: &str) -> Value {
         json!({"tools": self.table.tools().iter().map(|t| listed(t, self.table.input(t), version)).collect::<Vec<_>>()})
     }
+}
+
+/// What a client calls itself: its title, else its name.
+fn called(client: Option<&Value>) -> String {
+    let text = |key| client?.get(key)?.as_str().filter(|s| !s.trim().is_empty());
+    text("title").or_else(|| text("name")).unwrap_or_default().to_owned()
 }
 
 /// The program's version with the number of commands that have come: a new command changes it by itself (V312).

@@ -127,3 +127,17 @@ pub const SETTINGS: Tool = Tool {
     read_only: false,
     idempotent: true,
 };
+
+pub const TALK: Tool = Tool {
+    name: "talk",
+    title: "Talk with the person",
+    description: "Say something to the person in Ludwig's window, in a sentence or two, and with wait hear what they write next. \
+                  What they write while you work comes as person_says with the answer to your next call, whichever it is: it is \
+                  the person who asks. The drawing does not change.",
+    input: r#"{"type":"object","properties":{"say":{"type":"string","maxLength":4000},"wait":{"type":"boolean","description":"Up to 40 seconds."}},"additionalProperties":false}"#,
+    output: Some(
+        r#"{"type":"object","properties":{"person_says":{"type":"array","items":{"type":"string"}},"again":{"type":"string"}}}"#,
+    ),
+    read_only: true,
+    idempotent: false,
+};

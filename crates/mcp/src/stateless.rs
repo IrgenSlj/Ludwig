@@ -13,6 +13,7 @@ use serde_json::{Map, Value, json};
 pub const VERSION: &str = VERSIONS[0];
 
 pub const META_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
+const META_CLIENT: &str = "io.modelcontextprotocol/clientInfo";
 const META_CAPABILITIES: &str = "io.modelcontextprotocol/clientCapabilities";
 
 /// How long a list keeps, in milliseconds: the tools never change while the server runs.
@@ -21,8 +22,9 @@ const KEEP_MS: u64 = 3_600_000;
 /// The key of the one input asked for.
 const INPUT: &str = "commit";
 
-/// A stateless request's client: whether it shows the person a form.
+/// A stateless request's client: what it calls itself, and whether it shows the person a form.
 pub struct Client {
+    pub name: String,
     pub forms: bool,
 }
 
@@ -45,7 +47,8 @@ pub fn client(id: &Value, params: &Map<String, Value>) -> Result<Option<Client>,
     let capabilities = meta.and_then(|m| m.get(META_CAPABILITIES)).filter(|c| c.is_object());
     let capabilities = capabilities
         .ok_or_else(|| Fault::new(id, INVALID_PARAMS, format!("`_meta` must carry `{META_CAPABILITIES}`")))?;
-    Ok(Some(Client { forms: ask::forms(VERSION, Some(capabilities)) }))
+    let name = crate::called(meta.and_then(|m| m.get(META_CLIENT)));
+    Ok(Some(Client { name, forms: ask::forms(VERSION, Some(capabilities)) }))
 }
 
 /// What the server is: its versions, its one capability and how to use it.

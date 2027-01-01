@@ -386,6 +386,37 @@ fn an_agent_waits_for_the_yes_in_the_window() {
     });
 }
 
+/// What the person types in the window reaches the agent that waits for it, and one that works with its next answer; each
+/// sentence once.
+#[test]
+fn an_agent_hears_what_is_written_in_the_window() {
+    let program = Program::open("talk", &new_book());
+    let window = program.window("a", 11);
+    let agent = program.begin();
+    std::thread::scope(|s| {
+        s.spawn(|| program.answer(&window));
+        let writes = |words: &str| window.act(Act::Tell { words: words.into() });
+        program.call(&agent, "inspect", json!({"what": "sheets"})).unwrap();
+        assert!(window.with(|pad| pad.chrome().ai.program).is_some(), "the window knows that one is connected");
+        writes("make the patio round");
+        writes("and deeper");
+        let at = program.call(&agent, "inspect", json!({"what": "items"})).unwrap();
+        assert_eq!(at["person_says"], json!(["make the patio round", "and deeper"]));
+        let say = json!({"say": "Round and deeper.", "wait": true});
+        let waiting = s.spawn(|| program.call(&agent, "talk", say));
+        while !window.with(|pad| pad.chrome().ai.program.is_some_and(|p| p.waits)) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        writes("good");
+        assert_eq!(waiting.join().unwrap(), Ok(json!({"person_says": ["good"]})));
+        let talk = window.with(|pad| pad.chrome().ai.talk);
+        let lines: Vec<_> = talk.iter().map(|w| (w.text.as_str(), w.read)).collect();
+        let all = [("make the patio round", true), ("and deeper", true), ("Round and deeper.", false), ("good", true)];
+        assert_eq!(lines, all);
+        program.page("GET", "/page/book?page=end", "");
+    });
+}
+
 /// An issue, a picture and the browser's tab are called after the file, which only the program knows (2.11).
 #[test]
 fn the_page_is_told_what_its_file_is_called() {

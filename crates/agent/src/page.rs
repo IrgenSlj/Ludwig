@@ -66,6 +66,12 @@ pub struct PageDocument<P> {
     person: bool,
     /// The sheet the agent opened to work on (V157); else it is where the person is.
     on: Option<String>,
+    /// The program the agent is, which the person can write to. The model in the page is none: they talk to it there.
+    program: Option<String>,
+    /// How far it has heard them, as the page said it last.
+    heard: Value,
+    /// What they wrote that no answer has carried yet.
+    words: Vec<String>,
 }
 
 struct Known {
@@ -87,6 +93,9 @@ impl<P: Page> PageDocument<P> {
             rules: Rules::default(),
             person: false,
             on: None,
+            program: None,
+            heard: Value::Null,
+            words: Vec::new(),
         }
     }
 
@@ -107,8 +116,17 @@ impl<P: Page> PageDocument<P> {
     }
 
     fn ask(&mut self, question: &Value) -> Result<Value, Refusal> {
+        let mut question = question.clone();
+        if let Some(name) = &self.program {
+            question["program"] = json!({"name": name, "heard": self.heard});
+        }
         let answer = self.page.ask(&question.to_string())?;
-        let answer: Value = serde_json::from_str(&answer).map_err(|e| garbled(&e.to_string()))?;
+        let mut answer: Value = serde_json::from_str(&answer).map_err(|e| garbled(&e.to_string()))?;
+        if let Some(mut words) = answer.as_object_mut().and_then(|a| a.remove("words")) {
+            self.heard = words["heard"].take();
+            self.words
+                .extend(words["said"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned));
+        }
         let Some(refused) = answer.get("refused") else { return Ok(answer) };
         let code = CODES.into_iter().find(|&c| refused["code"] == c).unwrap_or("refused");
         Err(refuse(code, refused["message"].as_str().unwrap_or("the page refused")))
@@ -262,6 +280,33 @@ impl<P: Page> Document for PageDocument<P> {
     fn settings(&mut self, id: Option<&str>, to: Option<&str>, reset: bool) -> Result<Value, Refusal> {
         let said = self.ask(&json!({"ask": "settings", "id": id, "to": to, "reset": reset}))?;
         if said["settings"].is_array() { Ok(said) } else { Err(garbled("settings")) }
+    }
+
+    fn called_by(&mut self, program: &str) {
+        if self.program.as_deref() != Some(program) {
+            self.program = Some(program.to_owned());
+        }
+    }
+
+    fn person_says(&mut self) -> Vec<String> {
+        if !self.words.is_empty() {
+            // The person sees at once that it was read. Failing that, the next question says so.
+            let _ = self.ask(&json!({"ask": "talk"}));
+        }
+        std::mem::take(&mut self.words)
+    }
+
+    fn talk(&mut self, say: Option<&str>, wait: bool) -> Result<bool, Refusal> {
+        let mut waits = wait && self.words.is_empty();
+        let mut now = self.ask(&json!({"ask": "talk", "say": say, "waits": waits}))?;
+        let mut asked = 1;
+        while now["waiting"] == true {
+            // The last question says that it waits no more.
+            waits = self.page.rest(asked);
+            asked += 1;
+            now = self.ask(&json!({"ask": "talk", "waits": waits}))?;
+        }
+        Ok(wait && self.words.is_empty())
     }
 
     /// The page remembers what it committed, so an answer lost on the way is found again here.

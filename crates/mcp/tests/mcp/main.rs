@@ -2,4 +2,5 @@
 
 mod http;
 mod stdio;
+mod talk;
 mod transcripts;

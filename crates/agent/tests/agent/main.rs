@@ -10,4 +10,5 @@ mod person;
 mod refusals;
 mod rules;
 mod run;
+mod talk;
 mod tools;
