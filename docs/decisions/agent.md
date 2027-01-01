@@ -2,6 +2,22 @@
 
 How an agent reaches Ludwig, what it may do and where it runs. The index is [DECISIONS.md](../DECISIONS.md).
 
+## What the person types in the window reaches the connected agent (3.9, V457, V474, 2027-01-01)
+
+The owner typed in the AI window while another program drew, and the field was shut: "Ask in the program itself". Now the field writes to that program.
+
+- **With its next answer.** A program over MCP is asked nothing by us: it calls, and we answer. So the session keeps what was typed, and every answer carries what
+  the program has not heard yet, as `person_says`. An agent at work hears the person within one call.
+- **Or while it waits.** `talk` says something to the person and waits up to 40 s for their next words, as `commit` waits for a yes: a client gives a call up after a minute.
+  Each host is told to end its work so. An agent that has ended its turn hears nothing until its own person wakes it, and no server can change that.
+- **Once and in order.** The answer names how far the program has heard with it (`heard`), and the program's next question says so. Until then the words are given again, so
+  one lost on the way is not lost to the agent. Read means that it said so: until then the window has *Not read yet* under them.
+- **The window says who reads**, by the name the program gives: *reads what you write here with its next step*, or *waits for your word*. With none the field says that none is
+  connected. A program counts as connected from its first call to this page; we don't guess when one has gone, and *Not read yet* tells.
+- **Kept in the session, not in the page**, beside the proposals (`pad/exchange.rs`), for what is read and what not is a rule. The talk in the file has the lines. After the page
+  is loaded anew an unread line stays marked as such, and is not sent again.
+- **The model in the page** has its own way to be talked to, and is never given these words.
+
 ## The version of the commands is worked out from their table (3.2, V312, 2026-12-31)
 
 - **Decision:** the list of `rows` ends with a `version`: how many commands have come, and a print of all that a program reads of them. `rows` with

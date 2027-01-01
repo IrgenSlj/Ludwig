@@ -53,7 +53,7 @@ Each line is one to five rounds.
 
 | | Steps, in this order | What one can do after it | Hours |
 |---|---|---|---|
-| 1 | 3.9, 2.46, 3.14, 3.12, 3.18, 3.19 | Write to the agent in Ludwig's own window; it leaves your views alone and needs fewer calls | 6 |
+| 1 | 2.46, 3.14, 3.12, 3.18, 3.19 | The agent leaves your views alone and needs fewer calls | 4 |
 | 2 | 3.15, 5.9, 2.25 | Change the size, number and place of what stands, without a new start; turn and mirror lines and solids of all views at once | 5 |
 | 3 | 2.48, 2.36, 2.35, 2.52, 2.53, 2.50 | One model in nine fixed views, live. The nine come after the lines, because a new project then opens on Top, where most tests begin | 8 |
 | 4 | 3.3, 3.20, 3.16 | One number, such as the width of a column, and all that hangs on it follows | 9 |
@@ -129,7 +129,6 @@ Code: `agent`, `mcp`, `llm`, `cli/src/draft`. Check: those crates and `fixtures/
 
 | Step | Work | Done when |
 |---|---|---|
-| 3.9 | What is typed in the AI window reaches the connected agent (V457, V474): with its next answer, or while it waits for a word; the window says who will read it | A sentence typed in the page is read by a program over MCP, once and in order, and its answer stands under it; with none connected the field says so |
 | 3.14 | What an agent draws leaves the person's views as they are: no window split, no change of mode, and a view it asks for waits for no hand. In the AI window a step is one short line, its ids and sizes folded (V463) | Twenty steps by call, a drawing and a kept view among them: no view in sight changes, and each step is one line that a press opens |
 | 3.12 | **What one Undo brings back is not asked** (V489). On "Never ask" an agent deletes without a question what one Undo brings back, an empty layer among it. What Undo does not bring back is asked, and a call that will wait says so, in the window too | On "Never ask": solids, lines and an empty layer go without a question and are back after one Undo; a layer with things on it is asked, and the call's answer said so before |
 | 3.18 | **One call less** (V463). `extrude` and `revolve` take a layer, made when it is not there; `work_plane` answers with the drawing it made, which is then in hand; `delete_solid` takes a list of places; `fillet` finds its two sides from two near points; a closed path takes an arc by a middle point | The calls of the night of 1 January that failed or came twice are one transcript, red before: each lands with one call |
@@ -200,11 +199,11 @@ Code: `paint`, `sketchbook` (media), `apps/pad/paint.js`. Exact tools stay in `d
 
 | Step | Work | Done when |
 |---|---|---|
-| 7.1 | Chalk, pastel, charcoal: as strokes in the book, on the page, on a print. The surface and the sticks are the crate `paint` (A8) | A stroke of each, by hand and from the file, is the same bits twice; on the page and in a print; a stroke keeps the frame within 8 ms |
-| 7.2 | Spray can and stencils: distance, tilt, speed, drips (A9) | A spray with distance, tilt and speed is the same bits twice; a stencil leaves a clean edge; on the page and in a print |
-| 7.3 | Brushes with a tuft of bristles; first a check that no patent covers it (A10) | A note says that no patent covers it, or what was left out for it; a stroke of a tuft is the same bits twice |
-| 7.4 | Ink wash and coffee, then watercolour with its palette: water in paper, pigments that mix (A11, A12) | The same, and a wash dries to the same picture twice; a page of them opens as it was left |
-| 7.5 | Oil, acrylic, palette knife: thickness with light on it (A13) | The light on it turns with the sun of the page; the same bits twice |
+| 7.1 | Chalk, pastel, charcoal: as strokes in the book, on the page, on a print. The surface and the sticks are the crate `paint` (A8) | A stroke of each, by hand and from the file, is the same bits twice, natively and in wasm; on the page and in a print at true size; without pressure the speed stands in for it; the eraser lifts and leaves a stain, one undo takes the whole stroke; a stroke keeps the frame within 8 ms |
+| 7.2 | Spray can and stencils: distance, tilt, speed, drips (A9) | A spray with distance, tilt and speed is the same bits twice, and time standing still counts; a stencil leaves a clean edge; on the page and in a print |
+| 7.3 | Brushes with a tuft of bristles; first a check that no patent covers it (A10) | The note names what was left out for a patent (the claims on picking up paint are read one by one first); a stroke of a tuft is the same bits twice, and runs out of paint |
+| 7.4 | Ink wash and coffee, then watercolour with its palette: water in paper, pigments that mix (A11, A12) | First measured: how long a page of washes takes to open on the tablet. A wash runs together, dries with a dark rim (more paint at the edge than in the middle), no paint is lost, and it dries to the same picture twice; a page of them opens as it was left |
+| 7.5 | Oil, acrylic, palette knife: thickness with light on it (A13) | The light on it turns with the sun of the page; the same bits twice; the same patent note as 7.3 |
 | 7.6 | Papers at true size with their edges, paper tape, grain that takes the medium (S6) | A sheet measures true in a print; each dry medium shows the grain of its paper; tape lifts and leaves a clean edge |
 
 ## 8. The project and its file

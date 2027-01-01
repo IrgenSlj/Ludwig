@@ -91,7 +91,7 @@ export class Talks {
     this.tabs.push(talk);
   }
 
-  /** One more line of a talk: `{ who, text }`, and for a step how it `stand`s. */
+  /** One more line of a talk: `{ who, text }`, for a step how it `stand`s, and `unread` while the program it is for has not read it. */
   add(talk, line) {
     const one = { ...line, at: this.now() };
     talk.lines.push(one);
@@ -102,6 +102,12 @@ export class Talks {
     this.tabbed(talk);
     this.save();
     return one;
+  }
+
+  /** The program it was written to has read this line. */
+  heard(line) {
+    delete line.unread;
+    this.save();
   }
 
   rename(talk, name) {

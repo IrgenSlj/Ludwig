@@ -192,6 +192,7 @@ body:is([data-ground=blueprint],[data-ground=blackboard]) .panel .pin[aria-press
 #agent .log:not(:empty,.off){display:flex;flex-direction:column;gap:8px}
 #agent :is(.log p:not(.typed),.waits){padding-right:18px}
 #agent .log .typed{align-self:flex-end;margin-left:36px;padding:5px 10px;border-radius:var(--radius-window);color:var(--pad-ink);background:color-mix(in srgb,var(--pill) 92%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pad-ink) 30%,transparent)}
+#agent .typed small{display:block;font-size:11px;text-align:right;opacity:.7}
 #agent .waits{color:var(--win-quiet)}
 /* A step, and at its end the key that asks whether all goes back to before it. */
 #agent .step{display:flex;align-items:flex-start;gap:4px}

@@ -18,14 +18,15 @@ const ENDED = {
 /** One line of a talk. */
 function lineOf(line) {
   if (line.who === 'step') return h('div', { class: 'step' }, `<p><b>${esc(ENDED[line.stand]?.(line) ?? '')}</b> ${esc(line.text)}</p>`);
-  return h('p', { class: line.who === 'person' ? 'typed' : 'said' }, esc(line.text));
+  return h('p', { class: line.who === 'person' ? 'typed' : 'said' }, `${esc(line.text)}${line.unread ? '<small>Not read yet</small>' : ''}`);
 }
 
 export class TalkView {
   /** `changed()` hears that another talk is open, or that the list came or went; `back(proposal)` asks to go back to before a step. */
   constructor(talks, changed, back) {
     // `made` has the proposal behind each step of this visit: the file does not keep it, for undo ends with the visit.
-    Object.assign(this, { talks, changed, back, listing: false, asks: null, made: new WeakMap(), can: [] });
+    // `sent` has the lines that the program has not read yet, by their number.
+    Object.assign(this, { talks, changed, back, listing: false, asks: null, made: new WeakMap(), sent: new Map(), can: [] });
     this.tabs = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Talks', onkeydown: (e) => this.arrow(e) });
     this.earlier = h('details', { hidden: '', ontoggle: () => this.unfolds() });
     this.sum = h('summary');
@@ -57,6 +58,7 @@ export class TalkView {
   /** A line as it shows; a step of the program has its way back, where there is one. */
   line(line) {
     const el = lineOf(line);
+    if (line.unread) el.dataset.sent = [...this.sent].find(([, l]) => l === line)?.[0] ?? '';
     const proposal = this.made.get(line);
     if (!proposal) return el;
     const key = h('button', { type: 'button', class: 'back', title: 'Back to before this', 'aria-label': `Back to before this: ${line.text}`, onclick: () => this.back(proposal) }, icon('undo', 16));
@@ -72,10 +74,21 @@ export class TalkView {
     for (const log of [this.old, this.log]) for (const key of log.querySelectorAll('.back')) key.hidden = !can.includes(key.dataset.step);
   }
 
-  /** One line came to `talk`: the oldest that stands open goes to those before, so that a reader hears the new one alone. */
-  add(talk, line, proposal) {
+  /** The program has read the line of this number: that it had not goes from it. */
+  reads(n) {
+    const line = this.sent.get(n);
+    if (!line) return;
+    this.sent.delete(n);
+    this.talks.heard(line);
+    for (const log of [this.old, this.log]) log.querySelector(`[data-sent="${n}"] small`)?.remove();
+  }
+
+  /** One line came to `talk`, of the step or the number `from`: the oldest that stands open goes to those before, so that a reader hears
+   * the new one alone. */
+  add(talk, line, from) {
     const one = this.talks.add(talk, line);
-    if (proposal) this.made.set(one, proposal);
+    if (one.who === 'step' && from) this.made.set(one, from);
+    if (one.unread) this.sent.set(from, one);
     this.head();
     if (talk !== this.talks.on) return;
     this.log.append(this.line(one));

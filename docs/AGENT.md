@@ -22,6 +22,7 @@ The same tests run on both.
 | `draw` | `propose` and `commit` in one, with the same rules. It answers with what was made, changed (`was`, and now) and removed, and with the revision and sheet for the next call |
 | `views` | Beside a window only: what its one to four views show, soft moves, `orbit`, and a clean `picture` of a view of 3D or of a sheet |
 | `settings` | Beside a window only: the person's settings from the one table ([why](decisions/settings.md)), read, set or put back; never what is the person's alone |
+| `talk` | Beside a window only: says something to the person there, and with `wait` hears for up to 40 s what they write next |
 
 - **One call is one step and one undo.** `then` adds rows to it, all or none, each with its own `layer`, `look` and `sheet`; `step:0.1` names the second
   thing that the first row made. A row with nothing to change is passed over, and `notes` say so. The same call sent again never draws twice.
@@ -29,7 +30,8 @@ The same tests run on both.
   cuts or joins appears in the proposal and the `draw` answer. The note names both parts by id and, for short names,
   by name. A long list gives the remaining count. The warning returns only after they touch and separate again.
 - **Beside a person** `inspect` tells their "this": what is `selected`, the `solid` picked in 3D, the command their hand `holds` (`person.rs`), and
-  `person_on`, the sheet open there. `holds_for_this_project` gives up to 20 lines that the person wrote for every agent.
+  `person_on`, the sheet open there. What they write to the agent in the AI window comes as `person_says` with the answer to its next call, whichever that is, once and
+  in order ([why](decisions/agent.md#what-the-person-types-in-the-window-reaches-the-connected-agent-39-v457-v474-2027-01-01)). `holds_for_this_project` gives up to 20 lines that the person wrote for every agent.
 - **Another sheet:** `inspect` with a `sheet` works there from then on. Beside a person the window goes along, until their own hand is on the drawing.
 - **Views** change nothing in the drawing. While the person's hand is on it they wait, and a touch or Escape stops a move. `about` names a solid, a name
   or a layer, `within` a box; what nothing in sight is called is refused (`no_part`).

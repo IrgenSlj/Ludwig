@@ -34,7 +34,7 @@ const UNREAD = 'This Ludwig cannot read the talks in this file. They stay in it;
 /** How the program that opened this page stands. */
 const LINK = {
   none: 'No program is connected. One on this computer connects when it opens the drawing: ludwig draft open.',
-  open: 'Connected: a program can read this drawing and propose changes to it.',
+  open: 'No program is connected yet. One on this computer may read this drawing and propose changes to it.',
   lost: 'The program does not answer. It is asked again.',
   taken: 'Not connected: this drawing is open in another window.',
   refused: 'Not connected: the program no longer knows this window.',
@@ -63,6 +63,7 @@ export class Agent {
     Object.assign(this, { send, link: null, tab: null, open: null, changing: false, choosing: false, kept: true });
     this.shown = '';
     this.ended = new Set(); // the proposals whose end is in a talk
+    this.last = 0; // the last line between the person and the program that is in one
     this.talks = new Talks({ keep: keeps.talks });
     this.rules = new Rules(keeps.rules);
     this.key = key(false, { id: 'ai-key', 'aria-controls': el.id, onclick: () => this.toggle() }, keyIcon('ai'));
@@ -205,8 +206,9 @@ export class Agent {
     this.away.title = `${at ? `Go to ${at.name}` : 'See them'}, and go along with the agent until you draw or move the view`;
     const steps = tab === 'none' ? [] : (s.agent ?? []);
     this.steps(steps);
+    this.writes(ai.talk ?? []);
     if (!ai.open) return;
-    const now = JSON.stringify([tab, this.link, steps, s.sheet, ai.ask, ai.waits]);
+    const now = JSON.stringify([tab, this.link, steps, s.sheet, ai.ask, ai.waits, ai.program]);
     if (now === this.shown) return;
     this.shown = now;
     const row = oneOf('', ASK.map(([value, text, title]) => ({ value, text, title, pressed: value === ai.ask })), (value) => this.send({ do: 'ai', ask: value }));
@@ -238,8 +240,32 @@ export class Agent {
       this.who.replaceChildren(row, ...(tab === 'local' && chat ? [chat.picker] : []));
     }
     if (tab === 'none') this.note.innerHTML = NONE;
-    else this.note.textContent = [tab === 'mcp' ? LINK[this.link] ?? LINK.none : chat ? chat.note : ALONE, !this.kept && UNREAD].filter(Boolean).join(' ');
+    else this.note.textContent = [tab === 'mcp' ? this.reader() : chat ? chat.note : ALONE, !this.kept && UNREAD].filter(Boolean).join(' ');
     this.note.hidden = !this.note.textContent;
+  }
+
+  /** The program that reads what is written here, if one is connected. */
+  get program() {
+    const program = this.state?.ai.program;
+    return this.tab === 'mcp' && this.link === 'open' && program ? { ...program, name: program.name || 'The program' } : null;
+  }
+
+  /** Who reads what is written here, and when. */
+  reader() {
+    const { program } = this;
+    if (!program) return LINK[this.link] ?? (this.chat ? LINK.open : LINK.none); // a program that opened the page is there from the start
+    return program.waits ? `${program.name} waits for your word.` : `${program.name} reads what you write here with its next step.`;
+  }
+
+  /** What the person and the program wrote to each other stands in the open talk; what it has not read yet says so. */
+  writes(lines) {
+    for (const { n, who, text, read } of lines) {
+      if (n > this.last) {
+        this.last = n;
+        this.view.add(this.talks.on, who === 'person' ? { who, text, ...(!read && { unread: true }) } : { who: 'answer', text }, n);
+        this.follows(who === 'person');
+      } else if (read) this.view.reads(n);
+    }
   }
 
   /** Each step that ended is a line of the talk it came from; of the person's own ways back only those that were gone. */
@@ -291,15 +317,16 @@ export class Agent {
   /** The foot as it stands with what is typed. */
   typed() {
     const { waits, tab, chat, field } = this;
-    const talks = tab === 'local' && chat?.models?.length > 0;
+    const talks = this.program || (tab === 'local' && chat?.models?.length > 0);
     const text = field.value.trim();
     // To go back or not is a yes or a no: there is nobody to tell more.
     const back = waits && this.open?.yours;
     field.disabled = back || (!waits && !talks);
     field.placeholder = this.changing ? 'What should change?'
       : back ? 'Go back, or leave it?'
+      : this.program && !waits ? `Write to ${this.program.name}`
       : waits || talks ? 'Ask or tell'
-      : tab === 'none' ? 'Choose a model first' : tab === 'mcp' ? 'Ask in the program itself' : 'No model yet';
+      : tab === 'none' ? 'Choose a model first' : tab === 'mcp' ? 'No program is connected' : 'No model yet';
     for (const yes of this.frame.el.querySelectorAll('.yes')) yes.disabled = this.changing;
     this.box.querySelector('.change')?.setAttribute('aria-expanded', String(this.changing));
     const does = this.stops ? 'Stop' : 'Send';
@@ -316,13 +343,18 @@ export class Agent {
     this.frame.hold(typing && (waits || (Boolean(text) && this.frame.open)));
   }
 
-  /** What is typed goes to whoever proposes, as a no with words, or to the model. */
+  /** What is typed goes to whoever proposes, as a no with words, to the program or to the model. */
   say() {
     const text = this.field.value.trim();
     if (!text) return;
     if (this.waits) {
       this.field.value = '';
       this.send({ do: 'answer', proposal: this.open.proposal, yes: false, words: text });
+    } else if (this.program) {
+      this.field.value = '';
+      this.choose(false);
+      if (this.view.listing) this.view.lists(false);
+      this.send({ do: 'tell', words: text });
     } else if (this.tab === 'local' && this.chat?.ready) {
       this.field.value = '';
       this.choose(false);

@@ -132,7 +132,7 @@ try {
   await patient(2);
   got = await on(other, look);
   if (!got.shown) await press(other);
-  got = await until(other, look, (g) => g.shown && g.tab === 'MCP' && /^Connected/.test(g.says), 'and says that it is connected');
+  got = await until(other, look, (g) => g.shown && g.tab === 'MCP' && /^No program is connected yet/.test(g.says), 'and says that none has asked yet');
   await shoot(other, 'program');
   const dropped = new Promise((r) => waiting[0].on('close', () => r(true)));
   await choose(other, 'No AI');
