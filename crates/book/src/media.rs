@@ -19,7 +19,7 @@ pub struct Media {
 pub enum Lays {
     /// A line of ink.
     Ink,
-    /// The paint of a stick, on the paper's grain.
+    /// The paint of a stick, on the paper's grain, or of a can.
     Stick(Kind),
     /// Water with paint in it.
     Wash,
@@ -64,6 +64,11 @@ impl Media {
         self.spec.width * self.spec.factor(0.5)
     }
 
+    /// Whether it leaves more the longer it stays where it is.
+    pub fn stays(&self) -> bool {
+        self.lays == Lays::Stick(Kind::Spray)
+    }
+
     /// Whether a stick leaves it, whose paint a rubber takes away.
     pub fn is_stick(&self) -> bool {
         matches!(self.lays, Lays::Stick(_))
@@ -86,7 +91,7 @@ const STICK: Spec = Spec { lo: 1.0, span: 0.0, tapers: false, ..STEADY };
 const WASH: Spec = Spec { width: 36.0, lo: 0.5, span: 1.0, tapers: false, ..STEADY };
 
 /// In the order of [`Medium::ALL`].
-const TABLE: [Media; 11] = [
+const TABLE: [Media; 12] = [
     Media { medium: Medium::Pencil, spec: PENCIL, ink: Colour(0x4f_5358), lays: Lays::Ink },
     Media {
         medium: Medium::Pen,
@@ -133,6 +138,12 @@ const TABLE: [Media; 11] = [
     Media { medium: Medium::InkWash, spec: WASH, ink: Colour(0x76_767c), lays: Lays::Wash },
     Media { medium: Medium::Coffee, spec: WASH, ink: Colour(0xb0_8458), lays: Lays::Wash },
     Media { medium: Medium::Watercolour, spec: WASH, ink: Colour(0x1c_86b8), lays: Lays::Wash },
+    Media {
+        medium: Medium::Spray,
+        spec: Spec { width: 64.0, ..STICK },
+        ink: Colour(0xc8_3a2c),
+        lays: Lays::Stick(Kind::Spray),
+    },
 ];
 
 #[cfg(test)]

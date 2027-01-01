@@ -69,6 +69,7 @@ use ludwig_book::model::SheetId;
 use ludwig_book::paint::{Geom, Part, Rgba};
 use ludwig_book::section::Built;
 use ludwig_book::within::Within;
+use ludwig_paint::stick::Kind;
 use ludwig_plane::curve::Curve;
 
 pub const TAG_UPSERT: u32 = 1;
@@ -137,11 +138,20 @@ impl<'a> Writer<'a> {
         self.out.extend_from_slice(b);
         self.out.resize(self.out.len() + (4 - b.len() % 4) % 4, 0);
     }
+    fn way<const N: usize>(&mut self, way: impl ExactSizeIterator<Item = [f32; N]>) {
+        self.len(way.len());
+        way.flatten().for_each(|v| self.u32(v.to_bits()));
+    }
+
     fn dry(&mut self, dry: &Dry, colour: Rgba) {
         self.f64(dry.cell);
         self.u32(u32::from(dry.cut));
         self.u32(dry.on);
-        let each = if let Tool::Wet(_) = dry.tool { 4 } else { 3 };
+        let each = match dry.tool {
+            Tool::Stick(Kind::Spray) => 6,
+            Tool::Stick(_) => 3,
+            Tool::Wet(_) => 4,
+        };
         let words = 5 + dry.ways.iter().map(|way| 1 + each * way.len()).sum::<usize>();
         let words = words + 1 + dry.spares.iter().map(|ring| 1 + 2 * ring.len()).sum::<usize>();
         self.len(4 * words);
@@ -150,19 +160,17 @@ impl<'a> Writer<'a> {
             Tool::Stick(kind) => {
                 [kind as u32, wide, dry.worth.to_bits(), colour].into_iter().for_each(|v| self.u32(v));
                 self.len(dry.ways.len());
-                for way in dry.touches() {
-                    self.len(way.len());
-                    way.flatten().for_each(|v| self.u32(v.to_bits()));
+                if kind == Kind::Spray {
+                    dry.puffs().for_each(|way| self.way(way));
+                } else {
+                    dry.touches().for_each(|way| self.way(way));
                 }
             }
             Tool::Wet(began) => {
                 [wide, colour].into_iter().for_each(|v| self.u32(v));
                 self.f64(began);
                 self.len(dry.ways.len());
-                for way in dry.dabs() {
-                    self.len(way.len());
-                    way.flatten().for_each(|v| self.u32(v.to_bits()));
-                }
+                dry.dabs().for_each(|way| self.way(way));
             }
         }
         self.len(dry.spares.len());

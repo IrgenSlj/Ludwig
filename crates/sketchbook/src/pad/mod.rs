@@ -555,6 +555,7 @@ impl Pad {
         self.scene.thin(&self.book, &self.sheet, self.shows_thin());
         let mut fx = std::mem::take(&mut self.changed);
         fx.scene = self.scene.dirty();
+        self.recognizer.goes_on = self.tool.goes_on();
         fx.tick = self.recognizer.pending() || self.ask_waits();
         fx
     }

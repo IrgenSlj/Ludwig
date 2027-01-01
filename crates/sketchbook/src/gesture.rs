@@ -22,6 +22,10 @@ use ludwig_book::within::Within;
 /// How long a timer tick waits past a series' gap before settling it, ms: a bound on how late a press may reach the
 /// pad after the time it carries (a busy page, a frame being drawn).
 pub const SETTLE_GRACE_MS: f64 = 120.0;
+/// So much later than it happened a move of the hand may come, at the frame it belongs to, ms.
+const LATE_MS: f64 = 30.0;
+/// How often a hand that rests is asked for again, ms.
+const RESTS_MS: f64 = 25.0;
 
 /// Where a press lands among the keys at rest, as the page lays them out (B20).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -273,6 +277,8 @@ pub struct Recognizer {
     latch: Latch,
     /// Whether a double tap latches the pen (the active tool's choice).
     pub latching: bool,
+    /// Whether a contact that rests goes on moving, in time (the active tool's choice).
+    pub goes_on: bool,
     /// What makes a second press a double tap (the active tool's choice).
     pub pairs: Pairs,
     /// The longest gap from a release to the next press of a tap series, ms.
@@ -318,9 +324,9 @@ impl Recognizer {
         self.pan.is_some_and(|d| d.scroll.is_some())
     }
 
-    /// Whether a tap series is open, or a secondary press not yet held: the caller keeps sending ticks until it settles.
+    /// Whether a tap series is open, a secondary press not yet held, or a mark goes on with time: the caller keeps sending ticks until it settles.
     pub fn pending(&self) -> bool {
-        self.taps.pending() || self.aside.is_some_and(|a| !a.held)
+        self.taps.pending() || self.aside.is_some_and(|a| !a.held) || self.goes_on && self.contact.is_some()
     }
 
     pub fn set_lift(&mut self, lift: LiftOn) {
@@ -335,6 +341,10 @@ impl Recognizer {
         if let Some(a) = self.aside.as_mut().filter(|a| !a.held && t_ms - SETTLE_GRACE_MS - a.t_ms >= HOLD_MS) {
             a.held = true;
             out.push(Gesture::Values { at: a.at, fingers: false });
+        }
+        if let Some(c) = self.contact.as_mut().filter(|c| self.goes_on && t_ms - LATE_MS - c.last.t_ms >= RESTS_MS) {
+            c.last.t_ms = t_ms - LATE_MS;
+            out.push(Gesture::Move { p: c.last });
         }
     }
 

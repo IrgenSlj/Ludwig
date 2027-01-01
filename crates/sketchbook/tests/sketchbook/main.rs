@@ -22,6 +22,7 @@ mod rig;
 mod route;
 mod rubbing;
 mod shortcuts;
+mod spray;
 mod stabilization;
 mod sticks;
 mod taping;

@@ -1,6 +1,6 @@
 [package]
 name = "ludwig-paint-web"
-description = "The paint module of Ludwig's page: what chalk, pastel and charcoal leave on a sheet, worked out as the hand draws."
+description = "The paint module of Ludwig's page: what sticks, washes and a spray can leave on a sheet, worked out as the hand draws."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

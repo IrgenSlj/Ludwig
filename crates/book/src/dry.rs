@@ -105,16 +105,38 @@ pub(crate) fn marks(all: &[Kept], pen: Pen) -> Option<Vec<Part>> {
             Piece::Run(run) => run,
             Piece::Dot(at) => vec![Node { at, r: width / 2.0, press: outline::EVEN, t: 0.0 }],
         };
-        let ways = pieces.map(way).filter(|w| !w.is_empty()).collect();
+        let mut ways: Vec<_> = pieces.map(way).filter(|w| !w.is_empty()).collect();
+        if media.stays() {
+            ways.iter_mut().for_each(|way| paced(way, scale));
+        }
         Part {
             geom: Geom::Dry(Dry { tool, cell, width, worth, ways, spares: Vec::new(), cut: false, on: 0 }),
             colour: layer.ink(drawn::colour(pen)),
         }
     };
-    // Water runs over what a dash leaves out.
-    let solid = pen.rubs || media.lays == Lays::Wash;
+    // Water runs over what a dash leaves out, and a cloud is wider than that.
+    let solid = pen.rubs || media.lays == Lays::Wash || media.stays();
     let dash = if solid { Dash::Solid } else { pen.dash };
     Some(dash.layers().iter().map(part).collect())
+}
+
+/// How fast a can goes along a line without a hand, in px of the screen a ms, and how long it stays over a dot, ms.
+const PACE: f64 = 0.7;
+const STAYS: f64 = 250.0;
+
+/// Gives a line without a hand, which has no time of its own, that of an even one.
+fn paced(way: &mut Vec<Node>, scale: f64) {
+    if way.iter().any(|n| n.t != way[0].t) {
+        return;
+    }
+    let mut t = 0.0;
+    for i in 1..way.len() {
+        t += way[i - 1].at.distance(way[i].at) / (scale * PACE);
+        way[i].t = t;
+    }
+    if let [only] = way[..] {
+        way.push(Node { t: STAYS, ..only });
+    }
 }
 
 /// The layer of an item as [`Dry::on`] has it: 0 for none.
@@ -176,6 +198,11 @@ impl Dry {
         (self.width / self.cell) as f32
     }
 
+    /// The ways of a can: as [`Dry::touches`], and when, in ms after the first, and how it leans.
+    pub fn puffs(&self) -> impl Iterator<Item = impl ExactSizeIterator<Item = [f32; 6]> + '_> + '_ {
+        self.dabs().map(|way| way.map(|[x, y, press, t]| [x, y, press, t, 0.0, 0.0]))
+    }
+
     /// The ways of a wet brush: as [`Dry::touches`], and when, in ms after it came down.
     pub fn dabs(&self) -> impl Iterator<Item = impl ExactSizeIterator<Item = [f32; 4]> + '_> + '_ {
         let dab = |([x, y, press], n): ([f32; 3], &Node)| [x, y, press, n.t as f32];
@@ -185,7 +212,11 @@ impl Dry {
     /// The mark of a stick as paint takes it.
     pub fn mark(&self, kind: Kind, colour: Rgba) -> Mark {
         let stick = ludwig_paint::ask::stick(kind, self.cells_wide(), self.worth, rgb(colour));
-        let ways = self.touches().map(|way| way.map(ludwig_paint::ask::touch).collect()).collect();
+        let ways = if kind == Kind::Spray {
+            self.puffs().map(|way| way.map(ludwig_paint::ask::puff).collect()).collect()
+        } else {
+            self.touches().map(|way| way.map(ludwig_paint::ask::touch).collect()).collect()
+        };
         Mark { stick, ways, spares: self.kept_off().map(|ring| Spare::new(ring.collect())).collect() }
     }
 

@@ -19,7 +19,7 @@ fn stick(kind: Kind) -> Stick {
 }
 
 fn way(press: f64) -> Vec<Touch> {
-    (0..=20).map(|i| Touch { x: 5.0 + f64::from(i), y: 6.0, press }).collect()
+    (0..=20).map(|i| Touch { x: 5.0 + f64::from(i), y: 6.0, press, ..Touch::default() }).collect()
 }
 
 /// So much on a cell is seen.
@@ -89,7 +89,7 @@ fn a_stroke_in_parts_is_the_stroke() {
 #[test]
 fn a_tile_is_made_only_where_the_stick_was_and_left_of_zero_too() {
     let mut s = Surface::default();
-    let at = |x: f64| Touch { x, y: 4.0, press: 0.8 };
+    let at = |x: f64| Touch { x, y: 4.0, press: 0.8, ..Touch::default() };
     s.draw(&stick(Kind::Chalk), &[at(-4.0)], &tooth);
     assert_eq!(s.places().collect::<Vec<_>>(), [(-1, 0)]);
     assert!((-40..-24).any(|x| s.much(x, 32) > 0), "at its place, 32 cells left of zero");

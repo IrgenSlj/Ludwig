@@ -8,7 +8,7 @@ const BLUE: [i32; 3] = [96_000, 40_000, 12_000];
 const RED: [i32; 3] = [12_000, 60_000, 96_000];
 
 fn touch(x: f64, y: f64) -> Touch {
-    Touch { x, y, press: 0.5 }
+    Touch { x, y, press: 0.5, ..Touch::default() }
 }
 
 /// A stroke from one place to another, all at once.

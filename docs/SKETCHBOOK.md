@@ -49,7 +49,7 @@ The page is ES modules without a build step. The first lines of each file say wh
 | Part | Files |
 |---|---|
 | Wiring | `app.js`, `wasm.js`, `input.js`, `scroll.js`, `scene.js` |
-| Painting | `paint.js`, `ground.js`, `parts.js`, `dry.js` (chalk and washes), `palette.js`, `desk.js`; 3D: `brush3d.js`, `batch3d.js`, `ground3d.js`, `sky3d.js`, `pace3d.js`, `marks3d.js`, `picture3d.js`, `settle3d.js` |
+| Painting | `paint.js`, `ground.js`, `parts.js`, `dry.js` (chalk, washes and spray), `palette.js`, `desk.js`; 3D: `brush3d.js`, `batch3d.js`, `ground3d.js`, `sky3d.js`, `pace3d.js`, `marks3d.js`, `picture3d.js`, `settle3d.js` |
 | Keys | `chrome.js`, `keys.js`, `tools.js`, `values.js`, `atpointer.js`, `modes.js`, `rest.js`, `fits.js`, `makesway.js` (the hint lets a passing pointer through); `icons.js` is written by `tools/icons/pad.py` |
 | Windows at the corners | `panelframe.js`, `frames.js`, `tiles.js`, and in them `line.js`, `agent.js`, `sift.js`, `properties.js` |
 | Lists and pop-ups | `lists.js` with `sheetlist.js` and `layerlist.js`, `popup.js` (the one template), `sheet.js`, `gridwindow.js` |
@@ -96,6 +96,10 @@ that is older than the one below it, as a copy is, is laid when all is dry. The 
 
 **Watercolour** (7.4) is a wash in a colour of its own, which the palette mixes (`palette.js`, `crates/paint/src/tray.rs`). A stroke keeps that one colour, so the book knows nothing of
 the palette; the browser keeps what was mixed last in each slot. Paint is counted as the red, green and blue that it takes from the light: two paints add up, in a slot and on the sheet alike.
+
+**Spray can** (7.2) is a stick without a stick: each point of its stroke has its time, and how much paint lies in a cell is how long the cloud stood over it, by a formula in closed form, not by drops
+that fly (`crates/paint/src/cloud.rs`). So a slow hand and a still one give more: while the can is pressed the recognizer moves a resting contact on in time (`goes_on`). The width is that of the cloud; a
+wider one is held farther off and thins out. A cell that is full takes no more, and what is left runs down the sheet. A line without a hand gets an even pace. Each press is a mark of its own.
 
 **Paper tape** is a strip with torn ends, a hatch of its own kind in its place in the order (`tape` in the file: `lies` or `off`). Lines, strokes and hatches drawn
 after it on its layer keep off it from the start: ink is clipped there, paint leaves those cells alone. A tap with the tape tool, the eraser or Delete takes it off,

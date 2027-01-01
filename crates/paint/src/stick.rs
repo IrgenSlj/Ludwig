@@ -5,6 +5,7 @@
 //! cell is. So a light hand marks only the peaks of the paper, a second pass and a firm hand fill the hollows, and nothing
 //! has to say so. A rubber takes pigment away again. Model: contact of two height fields after the published work on wax crayons; the rule is our own.
 
+use crate::cloud::Can;
 use crate::spare::Spare;
 use crate::surface::{CELL_MM, FINE, SIDE, Surface, Tooth, over, top};
 use std::ops::Range;
@@ -20,6 +21,8 @@ pub enum Kind {
     Charcoal,
     /// It leaves nothing and takes away what others left, but for a trace.
     Rubber,
+    /// A can of spray paint, which touches nothing ([`crate::cloud`]).
+    Spray,
 }
 
 /// What a kind does, in the surface's own steps.
@@ -41,12 +44,12 @@ struct Nature {
 }
 
 impl Kind {
-    /// Those that leave paint.
+    /// The sticks that leave paint.
     pub const ALL: [Kind; 3] = [Kind::Chalk, Kind::Pastel, Kind::Charcoal];
 
     /// The kind with this number, which is its `as u32`.
     pub fn of(number: u32) -> Option<Kind> {
-        [Kind::Chalk, Kind::Pastel, Kind::Charcoal, Kind::Rubber].get(number as usize).copied()
+        [Kind::Chalk, Kind::Pastel, Kind::Charcoal, Kind::Rubber, Kind::Spray].get(number as usize).copied()
     }
 
     const fn nature(self) -> Nature {
@@ -60,17 +63,22 @@ impl Kind {
             Kind::Charcoal => {
                 Nature { soft: 210.0, leaves: 1.5, full: 22_000.0, mixes: 0.9, grit: 190, rubs: 90, dust: 3 }
             }
-            Kind::Rubber => Nature { soft: 0.0, leaves: 0.0, full: 1.0, mixes: 1.0, grit: 0, rubs: 0, dust: 0 },
+            Kind::Rubber | Kind::Spray => {
+                Nature { soft: 0.0, leaves: 0.0, full: 1.0, mixes: 1.0, grit: 0, rubs: 0, dust: 0 }
+            }
         }
     }
 }
 
 /// Where the stick is on the sheet, in mm, and how hard it is pressed, 0 to 1.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Touch {
     pub x: f64,
     pub y: f64,
     pub press: f64,
+    /// When, in ms after the first, and how far it leans along x and y, as the tangent of its angle: both of a can alone.
+    pub t: f64,
+    pub lean: [f64; 2],
 }
 
 /// A stick: its kind, how wide its end is, in mm, and its colour, red, green and blue. `worth` is how many cells of a stroke at true size one of
@@ -87,10 +95,12 @@ pub struct Stick {
 pub const WIDEST: f64 = 40.0;
 /// A rubber also goes over strokes that were drawn from much nearer, which are finer.
 const WIDEST_RUBBER: f64 = 5_000.0;
+const WIDEST_CLOUD: f64 = 120.0;
 /// Over this no height goes: the paper's 256 steps and the thickest pigment, in quarters.
 const HIGHEST: usize = 256 * FINE as usize + 256;
 
-fn noise(x: i32, y: i32) -> u32 {
+#[inline(always)]
+pub(crate) fn noise(x: i32, y: i32) -> u32 {
     let mut v = (x as u32).wrapping_mul(0x9E37_79B1) ^ (y as u32).wrapping_mul(0x85EB_CA77);
     v = (v ^ (v >> 15)).wrapping_mul(0x2C1B_3C6D);
     v = (v ^ (v >> 12)).wrapping_mul(0x297A_2D39);
@@ -100,18 +110,19 @@ fn noise(x: i32, y: i32) -> u32 {
 /// A stick on the paper, between two of its touches.
 #[derive(Clone, Debug)]
 pub struct Line {
-    stick: Stick,
+    pub(crate) stick: Stick,
     /// Nothing reaches the paper inside these.
-    spares: Rc<[Spare]>,
+    pub(crate) spares: Rc<[Spare]>,
     grit: Rc<[i32]>,
     /// In cells: how far the end reaches, and how far apart it is set down.
-    radius: f32,
-    gap: f32,
+    pub(crate) radius: f32,
+    pub(crate) gap: f32,
     last: [f32; 3],
     /// The way still to go until it is set down again.
     left: f32,
     /// Of the powder it gave last, the share that the full peaks did not take: it goes on into the hollows.
     spare: f32,
+    pub(crate) can: Can,
 }
 
 fn in_cells(t: &Touch) -> [f32; 3] {
@@ -130,6 +141,10 @@ impl Line {
     pub(crate) fn keeps_off(&mut self, spares: &[Spare], way: &[Touch]) -> bool {
         if *self.spares == *spares {
             return true;
+        }
+        // Its runs go anywhere.
+        if self.stick.kind == Kind::Spray {
+            return false;
         }
         let far = reach(self.radius) as f32 + 1.0;
         let end = |start: f32, of: fn(f32, f32) -> f32| {
@@ -156,21 +171,41 @@ impl Surface {
 
     /// The stick is set on the paper, of which it cannot reach what lies under `spares`.
     pub fn set(&mut self, stick: &Stick, spares: &Rc<[Spare]>, at: &Touch, tooth: Tooth) -> Line {
-        let rubber = stick.kind == Kind::Rubber;
-        let widest = if rubber { WIDEST_RUBBER } else { WIDEST };
+        let (rubber, can) = (stick.kind == Kind::Rubber, stick.kind == Kind::Spray);
+        let widest = match stick.kind {
+            Kind::Rubber => WIDEST_RUBBER,
+            Kind::Spray => WIDEST_CLOUD,
+            _ => WIDEST,
+        };
         let radius = (stick.width.clamp(CELL_MM, widest) / CELL_MM / 2.0) as f32;
         // Close enough together that the end's own edge does not show, and no closer than a cell.
         let gap = (radius / 6.0).max(1.0);
         let last = in_cells(at);
-        let grit = if rubber { Rc::default() } else { grit(stick.kind, reach(radius)) };
-        let mut line =
-            Line { stick: *stick, spares: Rc::clone(spares), grit, radius, gap, last, left: gap, spare: 0.0 };
-        self.settle(&mut line, last, tooth);
+        let grit = if rubber || can { Rc::default() } else { grit(stick.kind, reach(radius)) };
+        let mut line = Line {
+            stick: *stick,
+            spares: Rc::clone(spares),
+            grit,
+            radius,
+            gap,
+            last,
+            left: gap,
+            spare: 0.0,
+            can: Can::default(),
+        };
+        if can {
+            self.opens(&mut line, at, tooth);
+        } else {
+            self.settle(&mut line, last, tooth);
+        }
         line
     }
 
     /// The stick goes on, straight, to its next touch.
     pub fn go(&mut self, line: &mut Line, to: &Touch, tooth: Tooth) {
+        if line.stick.kind == Kind::Spray {
+            return self.blows(line, to, tooth);
+        }
         let (a, b) = (line.last, in_cells(to));
         let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
         let long = (dx * dx + dy * dy).sqrt();

@@ -12,7 +12,8 @@ const BLUE: [u8; 3] = [94, 168, 226];
 
 /// A stroke along x from 10 to 50 mm at this height, a dab in every second step.
 fn wash(at: u64, y: f64, colour: [u8; 3]) -> Wash {
-    let dab = |i: u32| Dab { touch: Touch { x: 10.0 + 2.0 * f64::from(i), y, press: 0.5 }, after: 2 * i };
+    let dab =
+        |i: u32| Dab { touch: Touch { x: 10.0 + 2.0 * f64::from(i), y, press: 0.5, ..Touch::default() }, after: 2 * i };
     Wash {
         brush: Brush { width: 12.0, paint: paint(colour) },
         at,

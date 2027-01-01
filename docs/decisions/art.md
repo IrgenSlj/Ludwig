@@ -90,3 +90,6 @@ Light, print, type, laser and paint: the tools of the Art mode and what they are
   through. Paint that covers needs what it scatters too; that comes with oil (A13). The brush has one colour, and takes one up from a slot, never from the sheet: a stroke then says all
   there is to know of it, and a page needs no palette to be drawn again. Rejected: pigments by name in the book (a second number for each, and nothing that shows would differ); a brush that carries many
   colours at once. Known limit: a colour that settles in grains, as some blues do, does not do so here.
+- **Spray can (2027-01-01).** The cloud is a formula for each cell of the paper, with the speckle from a hash of the cell, so that a stroke is the same bits however often the page asks. The width says
+  how far off the can is: one number that a hand already knows how to set. Rejected: drops thrown one by one (slower, and their number would hang on the frame rate); a spray that builds up in the page alone
+  (a print and another computer would differ). Known limit: runs go down the sheet, whichever way a turned view shows it.

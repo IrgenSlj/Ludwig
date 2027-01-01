@@ -170,6 +170,7 @@ charcoal 0: efb9b 5c701 7d884 cf0a8 9aca6 9bada 8329a
 ink_wash 0: 7c0f0 1c126 098df c10d5 5a52a 9bada 8329a
 coffee 0: d1b29 1b89d bea6d 325b8 c01ed 9bada 8329a
 watercolour 0: 2e083 6acf6 5f121 9da6e 1cbf2 9bada 8329a
+spray 0: 4bd11 fd771 7c25b 2f2f6 40da6 9bada 8329a
 tape 0: 8329a 8329a 8329a 74ddc 5eac8 6b6fd 8329a
 circle_hatch 0: cc9a8 ce130 ec271 df84e bad2a 46269 5c1cb
 window_hatch 0: 5c1cb 5c1cb 5c1cb 5c1cb 5c1cb 5be90 a095a

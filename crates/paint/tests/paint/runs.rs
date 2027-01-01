@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 fn mark(kind: Kind, colour: [u8; 3], from: [f64; 2], step: [f64; 2], touches: usize) -> Mark {
     let at = |i: usize| {
         let i = i as f64;
-        Touch { x: from[0] + step[0] * i, y: from[1] + step[1] * i, press: 0.3 + 0.02 * i }
+        Touch { x: from[0] + step[0] * i, y: from[1] + step[1] * i, press: 0.3 + 0.02 * i, ..Touch::default() }
     };
     Mark {
         stick: Stick { kind, width: 3.0, colour, worth: 1.0 },

@@ -5,7 +5,7 @@ use ludwig_paint::run::{Mark, Run};
 use ludwig_paint::stick::{Kind, Stick, Touch};
 
 fn mark(kind: Kind, y: f64, press: f64) -> Mark {
-    let way = (0..=20).map(|i| Touch { x: 5.0 + f64::from(i), y, press }).collect();
+    let way = (0..=20).map(|i| Touch { x: 5.0 + f64::from(i), y, press, ..Touch::default() }).collect();
     Mark { stick: Stick { kind, width: 4.0, colour: [200, 40, 30], worth: 1.0 }, ways: vec![way], spares: Vec::new() }
 }
 
@@ -60,7 +60,11 @@ fn one_step_back_brings_the_paint_back_and_new_paint_goes_over_the_trace() {
 fn a_wide_one_reaches_all_of_it_and_the_bits_are_the_same_everywhere() {
     let drawn = mark(Kind::Charcoal, 6.0, 0.6);
     let wide = Stick { kind: Kind::Rubber, width: 900.0, colour: [0; 3], worth: 100.0 };
-    let dab = Mark { stick: wide, ways: vec![vec![Touch { x: 15.0, y: 6.0, press: 1.0 }]], spares: Vec::new() };
+    let dab = Mark {
+        stick: wide,
+        ways: vec![vec![Touch { x: 15.0, y: 6.0, press: 1.0, ..Touch::default() }]],
+        spares: Vec::new(),
+    };
     assert!(pigment(&run(&[drawn.clone(), dab])) * 4 < pigment(&run(std::slice::from_ref(&drawn))));
     let run = run(&[drawn, mark(Kind::Rubber, 7.0, 0.5)]);
     let bits = run

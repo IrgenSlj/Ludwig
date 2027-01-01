@@ -2,7 +2,7 @@
 //! first.
 //!
 //! A question is `run, grain, keep, n`, then `n` marks: `kind, width: f32, worth: f32, colour, ways`, then for each way its count and as many touches of
-//! `x: f32, y: f32, press: f32`, then the count of its spares and for each its count and as many corners `x: f32, y: f32`. Kinds are as [`Kind::of`] has them, grains places in [`Grain::ALL`], the colour is `0xRRGGBB`, and widths and places
+//! `x: f32, y: f32, press: f32`, of a can also `t: f32` and its lean along x and y, then the count of its spares and for each its count and as many corners `x: f32, y: f32`. Kinds are as [`Kind::of`] has them, grains places in [`Grain::ALL`], the colour is `0xRRGGBB`, and widths and places
 //! are in cells. The first `keep` marks of the run stay, the new ones follow. The answer is `i: i32, j: i32, there` for each tile that changed;
 //! one that is not there any more shows nothing.
 //!
@@ -26,7 +26,12 @@ pub fn stick(kind: Kind, wide: f32, worth: f32, colour: [u8; 3]) -> Stick {
 
 /// A touch at a place in cells.
 pub fn touch([x, y, press]: [f32; 3]) -> Touch {
-    Touch { x: f64::from(x) * CELL_MM, y: f64::from(y) * CELL_MM, press: f64::from(press) }
+    Touch { x: f64::from(x) * CELL_MM, y: f64::from(y) * CELL_MM, press: f64::from(press), ..Touch::default() }
+}
+
+/// A touch of a can, with its time in ms and how it leans.
+pub fn puff([x, y, press, t, along, up]: [f32; 6]) -> Touch {
+    Touch { t: f64::from(t), lean: [along, up].map(f64::from), ..touch([x, y, press]) }
 }
 
 /// So many steps behind the clock are near enough to be shown: half a second.
@@ -148,7 +153,7 @@ impl Reader<'_> {
         let kind = Kind::of(self.word()?)?;
         let (wide, worth) = (self.number()?, self.number()?);
         let [_, red, green, blue] = self.word()?.to_be_bytes();
-        let ways = (0..self.word()?).map(|_| self.way()).collect::<Option<_>>()?;
+        let ways = (0..self.word()?).map(|_| self.way(kind)).collect::<Option<_>>()?;
         let spares = (0..self.word()?).map(|_| self.row::<2>().map(Spare::new)).collect::<Option<_>>()?;
         Some(Mark { stick: stick(kind, wide, worth, [red, green, blue]), ways, spares })
     }
@@ -175,7 +180,10 @@ impl Reader<'_> {
         (0..self.word()?).map(|_| some(self)).collect()
     }
 
-    fn way(&mut self) -> Option<Vec<Touch>> {
+    fn way(&mut self, kind: Kind) -> Option<Vec<Touch>> {
+        if kind == Kind::Spray {
+            return self.row::<6>().map(|all| all.into_iter().map(puff).collect());
+        }
         self.row::<3>().map(|all| all.into_iter().map(touch).collect())
     }
 }

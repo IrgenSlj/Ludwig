@@ -123,6 +123,14 @@ DRAWN = {
         f'<path d="M3.6 19.6C5.6 17.6 15.4 17.6 17.4 19.6 15.4 22.2 5.6 22.2 3.6 19.6Z"{ACT}/>',
         OCHRE,
     ),
+    # A can with its nozzle, and the cloud it blows to the left.
+    "spray": (
+        '<path d="M10.6 21V11.4C10.6 9.6 12 8.6 13.4 8.6H17.8C19.2 8.6 20.6 9.6 20.6 11.4V21Z"/>'
+        '<path d="M10.6 13H20.6V17.4H10.6Z" fill="wash"/>'
+        '<path d="M13.8 8.6V5.6H17.4V8.6"/>'
+        f'<path d="M10.8 6.4H10.4M8 4.2H7.6M8 8.6H7.6M5 2.8H4.6M4.8 6.4H4.4M5 10H4.6M2 4.6H1.6M2 8.2H1.6"{ACT}/>',
+        OCHRE,
+    ),
     # A palette with its thumb hole, three paints on it, and the brush that lies across.
     "watercolour": (
         '<path d="M2 13.4C1.6 8.4 6 5 11 5.2C16.4 5.4 20 8.8 19.8 13C19.6 16 16.8 15.4 15 15.8C12.8 16.4 14.6 19.2 11.6 19.8C6.8 20.6 2.4 18 2 13.4Z"/>'
@@ -529,7 +537,7 @@ SHARED = {
 }
 
 # Ids drawn at both weights (the tool keys); the rest only at the small weight.
-TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brush", "marker", "chalk", "pastel", "charcoal", "ink_wash", "coffee", "watercolour", "tape"]
+TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brush", "marker", "chalk", "pastel", "charcoal", "ink_wash", "coffee", "watercolour", "spray", "tape"]
 TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "window_hatch", "text", "sticky"]
 TOOLS += ["dimension", "leader", "level_mark", "polyline", "move", "copy", "rotate", "mirror", "scale", "align", "array"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]

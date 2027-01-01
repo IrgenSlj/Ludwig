@@ -57,8 +57,8 @@ function asked(act) {
 /** Does something with the module for the palette; null while it is not there. */
 export const withPaint = (act) => paint && asked(act);
 
-/** The number of the rubber among the kinds of sticks (crates/paint/src/stick.rs). */
-const RUBBER = 3;
+/** The numbers of the rubber and of the spray can among the kinds of sticks (crates/paint/src/stick.rs). */
+const RUBBER = 3, CAN = 4;
 /** Whether a mark takes paint away. */
 export const rubs = (mark) => mark[0] === RUBBER;
 
@@ -72,7 +72,7 @@ export function inCells(part, cell) {
   if (!known.has(cell)) {
     const mark = part.mark.slice(), words = new DataView(mark.buffer);
     const times = (at, by) => words.setFloat32(at, words.getFloat32(at, true) * by, true);
-    const finer = part.cell / cell, each = part.wet ? 16 : 12;
+    const finer = part.cell / cell, each = part.wet ? 16 : mark[0] === CAN ? 24 : 12;
     if (part.wet) times(0, finer);
     else times(4, finer), times(8, 1 / finer);
     let at = 20;

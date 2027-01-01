@@ -672,6 +672,11 @@ pub trait Tool {
         true
     }
 
+    /// Whether its mark goes on while the hand rests: the contact then moves with time alone.
+    fn goes_on(&self) -> bool {
+        false
+    }
+
     /// When a second quick press is a double tap to it, and no place of its own.
     fn pairs(&self) -> Pairs {
         Pairs::Near

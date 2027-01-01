@@ -35,10 +35,12 @@ pub enum Medium {
     Coffee,
     /// Watercolour, on the same brush: of a colour that the palette mixed.
     Watercolour,
+    /// A can of spray paint: the longer it stays the more it leaves, and its size is how far away it is held.
+    Spray,
 }
 
 impl Medium {
-    pub const ALL: [Medium; 11] = [
+    pub const ALL: [Medium; 12] = [
         Medium::Pencil,
         Medium::Pen,
         Medium::TechnicalPen,
@@ -50,6 +52,7 @@ impl Medium {
         Medium::InkWash,
         Medium::Coffee,
         Medium::Watercolour,
+        Medium::Spray,
     ];
 }
 
@@ -64,7 +67,8 @@ names!(Medium {
     Charcoal: "charcoal",
     InkWash: "ink_wash",
     Coffee: "coffee",
-    Watercolour: "watercolour"
+    Watercolour: "watercolour",
+    Spray: "spray"
 });
 
 /// The colour pencil's own ink, red, while it was a medium of its own.

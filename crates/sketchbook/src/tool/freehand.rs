@@ -130,6 +130,11 @@ impl Live {
         }
     }
 
+    /// Whether it leaves more the longer it stays.
+    fn stays(&self) -> bool {
+        !self.style.pen.rubs && media::of(self.style.pen.medium).stays()
+    }
+
     /// The points come where they belong: nothing is smoothed.
     pub(super) fn held(mut self) -> Self {
         self.tracer = self.tracer.on_edge(true);
@@ -137,10 +142,13 @@ impl Live {
     }
 
     pub(super) fn push(&mut self, p: &Point) {
-        let s = Sample { at: p.at, pressure: p.pressure, tilt_deg: p.tilt_deg, t_ms: (p.t_ms - self.t0).max(0.0) };
-        // Of a wet brush it counts how long it stayed.
-        let stays = self.samples.last().is_some_and(|l| l.at == s.at);
-        if stays && self.stabilization.is_none() && self.began.is_none() {
+        // A move may come later than a tick that was ahead of it.
+        let last = self.samples.last().map_or(0.0, |l| l.t_ms);
+        let t_ms = (p.t_ms - self.t0).max(if self.stays() { last } else { 0.0 });
+        let s = Sample { at: p.at, pressure: p.pressure, tilt_deg: p.tilt_deg, t_ms };
+        // Of a wet brush and of a can it counts how long it stayed.
+        let counts = self.stabilization.is_some() || self.began.is_some() || self.stays();
+        if !counts && self.samples.last().is_some_and(|l| l.at == s.at) {
             return;
         }
         self.samples.push(s);
@@ -161,6 +169,10 @@ impl Live {
         let mut nodes = self.tracer.live();
         if let Some((guide, ink)) = self.aligned {
             align_edges(&mut nodes, guide, &self.turns, Some(ink));
+        }
+        if self.stays() && nodes.len() < 2 {
+            // No time has gone by: a can has given nothing yet.
+            return Outcome::draft(Draft::default());
         }
         let pen = self.style.pen;
         let all = |kept: &[[f64; 2]]| stretches(&nodes, &edgewise(kept, &self.turns, nodes.len()));
@@ -229,6 +241,8 @@ pub struct Freehand {
     live: Option<Live>,
     /// A tap waiting for its series to settle before it becomes a dot.
     dot: Option<Live>,
+    /// A can is in hand: each press is a puff of its own, and none latches it.
+    can: bool,
 }
 
 impl Freehand {
@@ -239,6 +253,7 @@ impl Freehand {
 
 impl Tool for Freehand {
     fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
+        self.can = media::of(cx.style.pen.medium).stays();
         match *ev {
             Event::Begin { p, count, .. } => {
                 // A second press in a series voids the pending dot; a press outside it keeps the dot.
@@ -261,7 +276,7 @@ impl Tool for Freehand {
             Event::End { p, tap } => {
                 let Some(mut live) = self.live.take() else { return Outcome::default() };
                 live.along(&p, cx.guide);
-                if tap.is_some() {
+                if tap.is_some() && !self.can {
                     let draft = live.draft(cx);
                     self.dot = Some(live);
                     return draft;
@@ -290,6 +305,14 @@ impl Tool for Freehand {
 
     fn busy(&self) -> bool {
         self.live.is_some() || self.dot.is_some()
+    }
+
+    fn latching(&self) -> bool {
+        !self.can
+    }
+
+    fn goes_on(&self) -> bool {
+        self.can && self.live.is_some()
     }
 
     fn guided(&self) -> bool {

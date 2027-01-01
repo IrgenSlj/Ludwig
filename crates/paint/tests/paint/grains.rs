@@ -9,7 +9,7 @@ const ALL: [Grain; 4] = [Grain::SMOOTH, Grain::FINE, Grain::ROUGH, Grain::CARD];
 /// The cells in the middle of a stroke, and whether each is marked.
 fn stroke(kind: Kind, grain: Grain, press: f64) -> Vec<(u8, bool)> {
     let mut s = Surface::default();
-    let way: Vec<_> = (0..=20).map(|i| Touch { x: 5.0 + f64::from(i), y: 6.0, press }).collect();
+    let way: Vec<_> = (0..=20).map(|i| Touch { x: 5.0 + f64::from(i), y: 6.0, press, ..Touch::default() }).collect();
     s.draw(&Stick { kind, width: 4.0, colour: [200, 40, 30], worth: 1.0 }, &way, &|x, y| grain.height(x, y));
     (40..56)
         .flat_map(|y| (60..180).map(move |x| (x, y)))

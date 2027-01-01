@@ -501,7 +501,7 @@ const fn lay(cmd: &'static CommandSpec, k: instrument::Kind) -> Entry {
 }
 
 /// Every entry, a command's variants after its own entry.
-pub static ENTRIES: [Entry; 42] = [
+pub static ENTRIES: [Entry; 43] = [
     tool(&p::FREE, Kind::Freehand),
     tool(&s::LINE, Kind::Polyline),
     tool(&s::PAN, Kind::Hand),
@@ -543,6 +543,7 @@ pub static ENTRIES: [Entry; 42] = [
     medium(&p::INK_WASH, Medium::InkWash),
     medium(&p::COFFEE, Medium::Coffee),
     medium(&p::WATERCOLOUR, Medium::Watercolour),
+    medium(&p::SPRAY, Medium::Spray),
     tool(&p::TAPE, Kind::Tape),
 ];
 

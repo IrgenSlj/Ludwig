@@ -165,6 +165,7 @@ static MEDIA: Group = Group {
         &p::INK_WASH,
         &p::COFFEE,
         &p::WATERCOLOUR,
+        &p::SPRAY,
     ],
 };
 

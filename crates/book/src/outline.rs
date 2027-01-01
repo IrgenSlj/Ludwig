@@ -69,6 +69,8 @@ pub struct Tracer {
     spec: Spec,
     /// Water has gone on from what a wet brush left: its last touch is one more, and the one before stays.
     wet: bool,
+    /// Each touch counts, also where the one before was: a can goes on spraying.
+    stays: bool,
     size: f64,
     scale: f64,
     device: bool,
@@ -87,6 +89,7 @@ impl Tracer {
         Self {
             spec: media::of(medium).spec,
             wet: media::of(medium).lays == Lays::Wash,
+            stays: media::of(medium).stays(),
             size: size.factor(),
             scale,
             device: pressure == Pressure::Device,
@@ -143,7 +146,8 @@ impl Tracer {
             Some(l) => (l.at.distance(s.at) / self.scale, (s.t_ms - l.t_ms).max(0.0)),
             None => (0.0, 0.0),
         };
-        if !self.held && self.stabilization.is_none() && self.last.is_some() && step < MIN_STEP_PX {
+        let counts = self.held || self.stays || self.stabilization.is_some();
+        if !counts && self.last.is_some() && step < MIN_STEP_PX {
             return;
         }
         let v = step / dt.max(1.0); // screen px per ms

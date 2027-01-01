@@ -10,7 +10,7 @@ const STRIP: [[f32; 2]; 4] = [[90.0, 10.0], [120.0, 10.0], [140.0, 90.0], [110.0
 const KINDS: [Kind; 4] = [Kind::Chalk, Kind::Pastel, Kind::Charcoal, Kind::Rubber];
 
 fn mark(kind: Kind, colour: [u8; 3], touches: i32, spares: &[[[f32; 2]; 4]]) -> Mark {
-    let way = (0..=touches).map(|i| Touch { x: 5.0 + f64::from(i), y: 6.0, press: 0.7 }).collect();
+    let way = (0..=touches).map(|i| Touch { x: 5.0 + f64::from(i), y: 6.0, press: 0.7, ..Touch::default() }).collect();
     let stick = Stick { kind, width: 4.0, colour, worth: 1.0 };
     Mark { stick, ways: vec![way], spares: spares.iter().map(|s| Spare::new(s.to_vec())).collect() }
 }

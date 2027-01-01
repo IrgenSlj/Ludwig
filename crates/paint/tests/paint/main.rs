@@ -1,6 +1,7 @@
 //! The paint surface and its sticks.
 
 mod asks;
+mod cloud;
 mod grains;
 mod rubber;
 mod runs;
