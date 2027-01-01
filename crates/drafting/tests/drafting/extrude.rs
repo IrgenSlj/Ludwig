@@ -311,6 +311,31 @@ fn a_hole_where_another_part_stands_is_called_by_its_name() {
     assert_eq!(notice(&r), "Part 2 is made, with a hole where Column stands: it shows in 3D");
 }
 
+/// A floor drawn round a stair had a hole where its first step stands and none for the others: the outline of a solid in many places is
+/// drawn once (5.9). So it makes none, and the answer says why; what a call names is a hole still.
+#[test]
+fn a_solid_in_many_places_makes_no_hole_by_itself() {
+    let mut r = rig();
+    call(&mut r, r#"{"outline":"opening","depth":300,"name":"Column"}"#).unwrap();
+    let column = r.pad.book().parts[0].meta.id.clone();
+    let row = format!(r#"{{"part":"{column}","columns":3,"rows":1,"spacing":[200,0]}}"#);
+    let row = r.pad.call("array", &json::parse(&row).unwrap(), vec![]).unwrap();
+    let (base, id) = (row.base, row.id.clone());
+    r.pad.commit_proposal(base, &id).unwrap();
+    let ask = r.pad.call("extrude", &json::parse(r#"{"outline":"outline","depth":90}"#).unwrap(), vec![]).unwrap();
+    let said = ask.summary("extrude", "frame");
+    let why = "no hole where Column stands, for it has 3 places and one outline";
+    assert!(said.contains(why), "{said}");
+    assert!(!said.contains("with 1 hole"), "{said}");
+    r.cmd(r#"{"do":"program","program":"ludwig"}"#);
+    r.in_2d();
+    by_hand(&mut r, "90", p(1200.0, 700.0));
+    assert_eq!(notice(&r), format!("Part 2 is made, with {why}: it shows in 3D"));
+    assert!(r.pad.book().parts[1].def.holes.is_empty());
+    call(&mut r, r#"{"outline":"outline","depth":120,"holes":["opening"],"name":"Lid"}"#).unwrap();
+    assert_eq!(r.pad.book().parts[2].def.holes, [iid("opening")]);
+}
+
 /// A closed line that touches the outline cuts no hole, and the answer says which one, not only that the part is made.
 #[test]
 fn a_closed_line_that_touches_the_outline_is_told() {

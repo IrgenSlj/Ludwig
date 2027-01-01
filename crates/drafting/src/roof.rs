@@ -7,7 +7,7 @@ use crate::fields;
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, numbers, shown, unused};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::Value;
-use ludwig_book::model::{Body, How, ItemId, Sheet};
+use ludwig_book::model::{Body, Book, How, ItemId, Sheet};
 use ludwig_book::paint::{Geom, Part as Drawn};
 use ludwig_book::refs::CurveRef;
 use ludwig_book::roof::{GABLE, Raised, Roof, Side};
@@ -123,8 +123,8 @@ impl Roofing {
     }
 
     /// The paths each outline's roof stands over: it and its holes.
-    fn paths(&self, sheet: &Sheet) -> Vec<Vec<ItemId>> {
-        let of = |id: &ItemId| Some([vec![id.clone()], extrude::holes_in(sheet, id)?].concat());
+    fn paths(&self, book: &Book, sheet: &Sheet) -> Vec<Vec<ItemId>> {
+        let of = |id: &ItemId| Some([vec![id.clone()], extrude::holes_in(book, sheet, id)?].concat());
         self.of.iter().filter_map(of).collect()
     }
 
@@ -144,7 +144,7 @@ impl Roofing {
         let Ok((sheet, frame)) = figure(cx) else { return Outcome::clear() };
         let (mut paths, mut pairs, mut edges) = (Vec::new(), Vec::new(), Vec::new());
         let mut why = None;
-        for of in self.paths(sheet) {
+        for of in self.paths(cx.book, sheet) {
             let (rings, up) = match over(sheet, &self.roof, &of) {
                 Ok(all) => all,
                 Err(e) => {
@@ -188,7 +188,7 @@ impl Steps for Roofing {
             });
         }
         let Ok((sheet, _)) = figure(cx) else { return Outcome::refusal(NO_FIGURE) };
-        let side = curve.ok().filter(|key| self.paths(sheet).iter().flatten().any(|id| *id == key.item));
+        let side = curve.ok().filter(|key| self.paths(cx.book, sheet).iter().flatten().any(|id| *id == key.item));
         match side {
             Some(side) if take => self.turn(side),
             None if take => return self.make(cx),

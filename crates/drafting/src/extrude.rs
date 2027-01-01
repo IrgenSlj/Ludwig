@@ -100,6 +100,31 @@ pub(crate) fn holes(figure: &Sheet, outline: &str, around: &Laid) -> Vec<ItemId>
     (0..inside.len()).filter(clear).map(|i| ItemId(inside[i].0.meta.id.clone())).collect()
 }
 
+/// The closed paths in an outline that a solid of it has as holes, and the solids whose outlines are none of them: what stands in many
+/// places would be cut out where it stands first and nowhere else. `remade` is the solid that gets this outline itself.
+fn parted<'a>(
+    book: &'a Book,
+    figure: &Sheet,
+    outline: &ItemId,
+    around: &Laid,
+    remade: Option<&Part>,
+) -> (Vec<ItemId>, Vec<&'a Part>) {
+    let many = |p: &&Part| p.def.places.len() > 1 && remade.is_none_or(|own| own.meta.id != p.meta.id);
+    let (mut hollows, mut left) = (Vec::new(), Vec::new());
+    for id in holes(figure, &outline.0, around) {
+        match standing(book, &figure.id(), &id).into_iter().find(many) {
+            Some(part) => left.push(part),
+            None => hollows.push(id),
+        }
+    }
+    (hollows, left)
+}
+
+/// The same paths, of a new solid.
+pub(crate) fn hollows(book: &Book, figure: &Sheet, outline: &ItemId, around: &Laid) -> Vec<ItemId> {
+    parted(book, figure, outline, around, None).0
+}
+
 /// The closed paths in the outline that touch it: they look like holes, and are none.
 fn touching(figure: &Sheet, outline: &str, around: &Laid) -> Vec<String> {
     let of = |path: &Laid| Outline::of(path.curves(), TOL);
@@ -185,20 +210,36 @@ pub(crate) fn raised(
 
 /// `a hole where Column stands`: a hole is called by the part that stands on the same path. None for holes without a name.
 fn pierced(cx: &Cx, def: &Definition) -> Option<String> {
-    let stands = |hole: &ItemId| {
-        let on = |p: &&Part| !p.meta.deleted && p.def.of == def.of && p.def.outline == *hole;
-        cx.book.parts.iter().find(on).map(|p| p.def.name.as_str())
-    };
-    match def.holes.iter().filter_map(stands).collect::<Vec<_>>()[..] {
+    let stands = |hole: &ItemId| Some(standing(cx.book, &def.of, hole).first()?.def.name.as_str());
+    let (one, at) = stood_on(&def.holes.iter().filter_map(stands).collect::<Vec<_>>())?;
+    Some(if one { format!("a hole {at}") } else { format!("holes {at}") })
+}
+
+/// `no hole where Column stands, for it has 3 places and one outline`: what [`parted`] left out.
+fn spared(left: &[&Part]) -> Option<String> {
+    let (_, at) = stood_on(&left.iter().map(|p| p.def.name.as_str()).collect::<Vec<_>>())?;
+    Some(match left {
+        [one] => format!("no hole {at}, for it has {} places and one outline", one.def.places.len()),
+        _ => format!("no holes {at}, for each has many places and one outline"),
+    })
+}
+
+/// `where Column stands`, and whether it is one.
+fn stood_on(names: &[&str]) -> Option<(bool, String)> {
+    match names {
         [] => None,
-        [one] => Some(format!("a hole where {one} stands")),
-        [ref more @ .., last] => Some(format!("holes where {} and {last} stand", more.join(", "))),
+        [one] => Some((true, format!("where {one} stands"))),
+        [more @ .., last] => Some((false, format!("where {} and {last} stand", more.join(", ")))),
     }
 }
 
 /// The part made by hand, and the words for it: it shows in 3D and not on the drawing in hand.
 pub(crate) fn made(cx: &mut Cx, def: Definition) -> Outcome {
-    let with = pierced(cx, &def).map(|holes| format!(", with {holes}")).unwrap_or_default();
+    let left = || {
+        let figure = cx.book.sheet(&def.of).filter(|_| holed(&def.how))?;
+        spared(&parted(cx.book, figure, &def.outline, &closed(figure.item(&def.outline)?)?, None).1)
+    };
+    let with: String = pierced(cx, &def).into_iter().chain(left()).map(|holes| format!(", with {holes}")).collect();
     let said = format!("{} is made{with}: {IN_3D}", def.name);
     Outcome::commit(edit(cx, def)).saying(said)
 }
@@ -245,8 +286,8 @@ pub(crate) fn made_so<'a>(cx: &Cx<'a>, outline: &ItemId, how: &How) -> Option<&'
 }
 
 /// The closed paths in this one that would be its holes.
-pub(crate) fn holes_in(sheet: &Sheet, outline: &ItemId) -> Option<Vec<ItemId>> {
-    Some(holes(sheet, &outline.0, &closed(sheet.item(outline)?)?))
+pub(crate) fn holes_in(book: &Book, sheet: &Sheet, outline: &ItemId) -> Option<Vec<ItemId>> {
+    Some(hollows(book, sheet, outline, &closed(sheet.item(outline)?)?))
 }
 
 /// Which command changes a solid made so.
@@ -282,14 +323,14 @@ pub(crate) fn made_of(
             let holes = match (holed(&how), holed(&part.def.how)) {
                 (false, _) => Vec::new(),
                 (true, true) => part.def.holes.clone(),
-                (true, false) => holes(sheet, &outline.0, &around),
+                (true, false) => hollows(cx.book, sheet, outline, &around),
             };
             loft::fits(sheet, &around, &holes, &how)?;
             roof::fits(sheet, outline, &holes, &mut how)?;
             changed.push(Edit::SetPart { id: part.id(), def: Definition { how, holes, ..part.def.clone() } });
             continue;
         }
-        let holes = if holed(&how) { holes(sheet, &outline.0, &around) } else { Vec::new() };
+        let holes = if holed(&how) { hollows(cx.book, sheet, outline, &around) } else { Vec::new() };
         loft::fits(sheet, &around, &holes, &how)?;
         roof::fits(sheet, outline, &holes, &mut how)?;
         let mut def = part(cx, (sheet, frame), outline.clone(), holes, how);
@@ -413,7 +454,9 @@ pub(crate) fn called(
                 let ids = touching.join(", ");
                 cx.notes.push(format!("no hole is made of {ids}: a closed line that touches the outline is none"));
             }
-            holes(sheet, &outline.0, &around)
+            let (hollows, left) = parted(cx.book, sheet, &outline, &around, was);
+            cx.notes.extend(spared(&left));
+            hollows
         }
     };
     loft::fits(sheet, &around, &holes, &how)?;
@@ -499,7 +542,7 @@ struct Extrude {
 pub(crate) fn rings(outline: &ItemId, cx: &Cx) -> Result<Vec<Drawn>, &'static str> {
     let (sheet, _) = figure(cx)?;
     let around = sheet.item(outline).and_then(closed).ok_or(NOT_CLOSED)?;
-    let holes = holes(sheet, &outline.0, &around);
+    let holes = hollows(cx.book, sheet, outline, &around);
     Ok(holes.iter().filter_map(|id| closed(sheet.item(id)?)).chain([around]).map(|path| drawn(cx, path)).collect())
 }
 
@@ -574,7 +617,9 @@ impl Extrude {
             let around = ring(outline)?;
             let (holes, poses) = match changes(cx.book, cx.sheet, outline, &how) {
                 Some(part) => (part.def.holes.clone(), part.def.places.iter().map(|at| at.pose).collect()),
-                None => (holes(sheet, &outline.0, &around), vec![Pose::from(&under((sheet, frame), outline, &how))]),
+                None => {
+                    (hollows(cx.book, sheet, outline, &around), vec![Pose::from(&under((sheet, frame), outline, &how))])
+                }
             };
             let rings: Vec<Laid> = holes.iter().filter_map(ring).chain([around]).collect();
             let axes = poses.into_iter().filter_map(Pose::axes);

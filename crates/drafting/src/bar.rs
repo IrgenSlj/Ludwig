@@ -5,7 +5,7 @@
 
 use crate::Command;
 use crate::extrude::{
-    IN_3D, NO_FIGURE, NOT_CLOSED, closed, edit, figure, first_outline, holes, on_figure, part, stood,
+    IN_3D, NO_FIGURE, NOT_CLOSED, closed, edit, figure, first_outline, hollows, on_figure, part, stood,
 };
 use crate::fields;
 use crate::refs::TOL;
@@ -15,7 +15,7 @@ use crate::tool::add;
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{Error, Fields, Value};
-use ludwig_book::model::{How, ItemId, Sheet};
+use ludwig_book::model::{Book, How, ItemId, Sheet};
 use ludwig_book::paint::{Geom, Part as Drawn};
 use ludwig_book::pipe::{Leg, Pipe};
 use ludwig_book::{Point3, Vec2, Vec3};
@@ -125,12 +125,12 @@ impl Profile {
     }
 
     /// A closed path of the figure, by the holes named or else those that lie in it.
-    fn drawn(sheet: &Sheet, outline: ItemId, named: Option<Vec<ItemId>>) -> Option<Self> {
+    fn drawn(book: &Book, sheet: &Sheet, outline: ItemId, named: Option<Vec<ItemId>>) -> Option<Self> {
         let around = sheet.item(&outline).and_then(closed)?;
         let boxes = around.curves().iter().map(|c| c.bbox());
         let whole = Box2::around(boxes.flat_map(|b| [b.min, b.max]))?;
         let half = (whole.max - whole.min) * 0.5;
-        let holes = named.unwrap_or_else(|| holes(sheet, &outline.0, &around));
+        let holes = named.unwrap_or_else(|| hollows(book, sheet, &outline, &around));
         Some(Self { outline, holes, middle: whole.min + half, half: half.x.min(half.y), draws: Vec::new() })
     }
 }
@@ -301,7 +301,8 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         (None, Some(_)) if named.is_some() => return Err("`holes` go with `outline`; a tube has `wall`".into()),
         (Some(id), None) => {
             let named = named.map(|ids| ids.into_iter().map(ItemId).collect());
-            Profile::drawn(sheet, ItemId(id.clone()), named).ok_or_else(|| format!("{id} is no closed path here"))?
+            Profile::drawn(cx.book, sheet, ItemId(id.clone()), named)
+                .ok_or_else(|| format!("{id} is no closed path here"))?
         }
         (None, Some(section)) => {
             let first = lines.first().and_then(|line| line.first()).ok_or(TWO)?;
@@ -404,7 +405,9 @@ impl Bar {
         let (sheet, frame) = figure(cx)?;
         let row = self.row(next, cx)?;
         let profile = match &self.of {
-            Some(outline) if self.way == OUTLINE => Profile::drawn(sheet, outline.clone(), None).ok_or(NOT_CLOSED)?,
+            Some(outline) if self.way == OUTLINE => {
+                Profile::drawn(cx.book, sheet, outline.clone(), None).ok_or(NOT_CLOSED)?
+            }
             _ => Profile::made(cx, frame, row[0], self.section()?)?,
         };
         let (edits, name) = bars(cx, (sheet, frame), profile, (&[row], self.bend), None, None)?;

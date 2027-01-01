@@ -3,7 +3,7 @@
 //! follows the drawing. It may rise along the line on the way: a round ramp, a rail, a spring.
 
 use crate::Command;
-use crate::extrude::{self, NO_FIGURE, NONE_CLOSED, NOT_CLOSED, closed, figure, holes, on_figure};
+use crate::extrude::{self, NO_FIGURE, NONE_CLOSED, NOT_CLOSED, closed, figure, hollows, on_figure};
 use crate::fields;
 use crate::refs::{TOL, segment};
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, numbers, shown, unused};
@@ -187,7 +187,7 @@ impl Revolve {
         let under = hover.filter(|_| self.of.is_empty()).and_then(|at| outline_at(cx, sheet, at));
         for id in self.of.iter().chain(&under) {
             if let Some(outline) = sheet.item(id).and_then(closed) {
-                paths.extend(holes(sheet, &id.0, &outline).iter().filter_map(|id| closed(sheet.item(id)?)));
+                paths.extend(hollows(cx.book, sheet, id, &outline).iter().filter_map(|id| closed(sheet.item(id)?)));
                 paths.push(outline);
             }
         }
