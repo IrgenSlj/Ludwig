@@ -69,7 +69,7 @@ try {
   // Whether it shows its points: the window says it of this line, the menu of the view of all that is picked there (V442).
   const points = () => window.pad.pad.chrome().points;
   await on(tab, pressed, 'Points', 'Never');
-  await until(tab, points, (p) => p.picked === 'never' && p.here, 'props: this line shows none, its view still does');
+  await until(tab, points, (p) => p.picked === 'never' && p.drawing, 'props: this line shows none, its view still does');
   await on(tab, pressed, 'Points', 'As the view');
   await until(tab, points, (p) => p.picked === 'view', 'props: and is as its view again');
   await on(tab, () => document.querySelector('.view-key').click());

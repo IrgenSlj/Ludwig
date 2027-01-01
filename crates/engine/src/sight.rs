@@ -6,6 +6,7 @@
 use crate::courses::chain;
 use crate::solids::{Placed, Shape, Stood};
 use crate::view::{Parts, View};
+use ludwig_book::model::PlaceId;
 use ludwig_geometry::DVec3;
 use ludwig_geometry::kernel::{CurveKind, EdgeInfo};
 use ludwig_math::curve::Arc3;
@@ -230,6 +231,19 @@ fn pieces(edge: &EdgeInfo, part: bool, place: impl Fn([f64; 3]) -> DVec3) -> Vec
         return (0..=n).map(|i| back(arc.at(arc.sweep * f64::from(i) / f64::from(n))).to_array()).collect();
     }
     vec![place(edge.start).to_array(), place(edge.end).to_array()]
+}
+
+/// The corners of a solid at one of its places, each once: where its outline turns.
+pub fn corners(placed: &Placed, place: PlaceId) -> Vec<[f64; 3]> {
+    let Some(stands) = placed.at(place) else { return Vec::new() };
+    let shape = &placed.shape;
+    let ends = shape.edges.iter().enumerate().flat_map(|(i, e)| [(i, e.start), (i, e.end)]);
+    let mut all: Vec<_> = ends.filter(|(i, end)| turns(shape, *i, *end)).map(|(_, end)| end).collect();
+    let order =
+        |a: &[f64; 3], b: &[f64; 3]| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])).then(a[2].total_cmp(&b[2]));
+    ludwig_math::sorted::sort_by(&mut all, order);
+    all.dedup_by(|a, b| DVec3::from_array(*a).distance(DVec3::from_array(*b)) < SAME);
+    all.into_iter().map(|p| stands.transform_point(DVec3::from_array(p)).to_array()).collect()
 }
 
 /// Whether the outline turns at this end of an edge. Where the halves of one circle meet there is no corner to see, nor where

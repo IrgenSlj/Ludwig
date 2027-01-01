@@ -307,6 +307,7 @@ export class Solids {
     if (lost) this.say(`No solid: ${lost.why}`);
     this.rows = parts;
     this.found = null;
+    if (this.sight.points) this.sight.show(); // they lie elsewhere now
     const names = views.join('\n') !== this.names.join('\n');
     this.names = views;
     const gone = new Set(this.meshes.keys());
@@ -809,6 +810,13 @@ export class Solids {
       this.tell();
     }, QUIET);
     return '';
+  }
+
+  /** The corners of the one solid that is picked. */
+  corners() {
+    const [one, more] = this.lit;
+    const i = this.rows.findIndex((r) => r.id === one?.part);
+    return more || i < 0 ? [] : this.json(this.x.solid_corners(i, one.place ?? 0)) ?? [];
   }
 
   /** What the picked part clashes with, and what stands nearest to it. */

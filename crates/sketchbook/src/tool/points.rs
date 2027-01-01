@@ -214,6 +214,11 @@ impl Marks {
         all.into_iter().zip(free).filter(|(_, free)| *free).map(|((p, _), _)| p).collect()
     }
 
+    /// All of them, wherever they lie.
+    fn all(self) -> Vec<Point2> {
+        self.ends.into_iter().chain(self.rest).collect()
+    }
+
     /// The squares that show them, moved by `by`.
     pub fn parts(self, units_per_px: f64, by: Vec2) -> Option<Part> {
         let half = WIDE / 2.0 * units_per_px;
@@ -223,6 +228,13 @@ impl Marks {
         let rings: Vec<_> = self.clear(units_per_px).into_iter().map(square).collect();
         (!rings.is_empty()).then_some(Part { geom: Geom::Rings(rings), colour: SELECT })
     }
+}
+
+/// The points of a line, for a view that says itself which stand clear.
+pub(crate) fn points_of(item: &Item) -> Vec<Point2> {
+    let mut marks = Marks::default();
+    marks.take(item);
+    marks.all()
 }
 
 /// What an arc turns about.

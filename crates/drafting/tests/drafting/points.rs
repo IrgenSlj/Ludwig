@@ -193,3 +193,22 @@ fn asking_it_of_nothing_is_refused_and_says_why() {
     let why = r.pad.command(asked).map(|_| ()).expect_err("nothing is picked").to_string();
     assert!(why.contains("Pick one thing first"), "{why}");
 }
+
+/// 3D waits until it is asked, by the same three words; a line is told with its points, a solid by its corners (`engine::sight`).
+#[test]
+fn a_line_shows_its_points_in_3d_once_they_are_asked_for_there() {
+    let mut r = with_line();
+    let points = |r: &Rig| r.pad.space().expect("the line is lit in 3D").points.len();
+    assert_eq!(points(&r), 0);
+    r.cmd(r#"{"do":"points","here":true,"space":true}"#);
+    assert_eq!(points(&r), 3);
+    assert_eq!(shown(&mut r), LINE, "and its drawing as before");
+    r.cmd(r#"{"do":"points","here":false,"space":true}"#);
+    assert_eq!(points(&r), 0);
+    r.cmd(r#"{"do":"points","picked":"always"}"#);
+    assert_eq!(points(&r), 3, "of this line, in every view");
+    r.cmd(r#"{"do":"points","picked":"view"}"#);
+    r.in_3d();
+    r.cmd(r#"{"do":"run","id":"points"}"#);
+    assert_eq!((points(&r), r.pad.chrome().assist.now.points), (3, PointsOn::All), "the key in 3D asks for it");
+}

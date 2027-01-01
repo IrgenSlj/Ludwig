@@ -11,6 +11,8 @@ const WAS = [5, 4];
 const AXIS = [16, 4, 2, 4];
 /** What lies so far outside the view is still drawn, so that no mark ends at its edge, px. */
 const SPARE = 20;
+/** How wide a point of what is picked is, and how near two would touch, px. */
+const [WIDE, APART] = [6, 9];
 /** A locked axis runs so far each way, mm. */
 const FAR = 1e7;
 /** A mark comes in so long and goes in so long, ms. */
@@ -23,13 +25,14 @@ export class Marks {
   constructor(next) {
     this.next = next;
     this.space = null; // what the tool shows, as `tool/space.rs` writes it
+    this.points = []; // those of the one thing that is picked
     this.caught = null; // `{ caught, at, edge }`, as `solid_sight` tells it
     this.leaves = null; // the one before, on its way out
     this.since = 0;
   }
 
   get any() {
-    return Boolean(this.space || this.caught || this.leaves);
+    return Boolean(this.space || this.points.length || this.caught || this.leaves);
   }
 
   /** What is under the pointer now, or nothing. */
@@ -90,6 +93,11 @@ export class Marks {
     g.textAlign = 'center';
     if (space?.was.length) inked(() => chained(space.was).forEach(run), look.line, 1.25, 1, WAS);
     if (space?.edges.length) inked(() => chained(space.edges).forEach(run), look.line, 1.75, 1);
+    for (const at of clear(this.points.map(point).filter(Boolean))) {
+      inked(() => square(g, at, WIDE / 2), look.line, 1);
+      g.fillStyle = look.line;
+      g.fill();
+    }
     for (const pick of space?.picks ?? []) {
       const at = point(pick);
       if (at) inked(() => square(g, at), look.line, 1.75, 1.5);
@@ -169,7 +177,19 @@ export class Marks {
 }
 
 /** The mark of a corner. */
-const square = (g, [x, y]) => g.rect(x - 4.5, y - 4.5, 9, 9);
+const square = (g, [x, y], half = 4.5) => g.rect(x - half, y - half, 2 * half, 2 * half);
+
+/** The places on the screen that stand clear: of two that would touch, as of a drawing (`tool/points.rs`), neither shows; those that
+ * fall together are one. */
+function clear(all) {
+  all.sort(([a, b], [c, d]) => a - c || b - d);
+  const one = all.filter((at, i) => !i || Math.hypot(at[0] - all[i - 1][0], at[1] - all[i - 1][1]) > 0.5);
+  const touch = new Set();
+  one.forEach(([x, y], i) => {
+    for (let k = i + 1; k < one.length && one[k][0] - x < APART; k++) if (Math.abs(one[k][1] - y) < APART) touch.add(i).add(k);
+  });
+  return one.filter((_, i) => !touch.has(i));
+}
 
 /** Pieces that follow each other as one line each, so that its dashes run on round a curve. */
 function chained(edges) {

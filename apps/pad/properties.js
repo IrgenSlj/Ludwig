@@ -127,7 +127,7 @@ export class Properties {
     }
     // In two halves, which stand beside each other where the window is wide.
     const points = this.points();
-    const rows = [...all.rows.map((r) => [this.row(r), r.lengths && this.lengths(r, all.rows)].filter(Boolean)), points ? [points] : [], add ? [add] : []];
+    const rows = [...all.rows.map((r) => [this.row(r), r.lengths && this.lengths(r, all.rows)].filter(Boolean)), add ? [add] : [], points ? [points] : []];
     const halves = [rows.slice(0, Math.ceil(rows.length / 2)), rows.slice(Math.ceil(rows.length / 2))].map((some) => {
       const half = h('div', { class: 'half' });
       half.append(...some.flat());

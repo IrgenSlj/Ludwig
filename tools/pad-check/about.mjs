@@ -70,7 +70,7 @@ try {
   if (process.env.SHOT) (await import('node:fs')).writeFileSync(process.env.SHOT, Buffer.from(await tab.shot(), 'base64'));
   const labels = () => [...document.querySelectorAll('#properties label.field span')].map((s) => s.textContent).join();
   await on(tab, type, 'U', '');
-  await until(tab, labels, (t) => t.endsWith('Fire rating,Add'), 'about: with its field');
+  await until(tab, labels, (t) => t.endsWith('Fire rating,Add,Points'), 'about: with its field');
   await until(tab, panel, (t) => t === 'North wall|Wall|EI 30', 'about: an emptied one is taken away');
   await on(tab, send, { do: 'undo' });
   await until(tab, panel, (t) => t === 'North wall|Wall|EI 30|0.18 W/m²K', 'about: one undo brings it back');

@@ -16,6 +16,7 @@ export class Sight {
     this.confirms = () => {}; // told what there is to confirm, `{ words, does }`, or null
     this.over = 0; // the frame in which the pointer's place is asked for
     this.seeks = undefined; // `line` or `side` while the tool looks for what is drawn, which a solid may hide
+    this.points = false; // the solids picked, as text, where 3D shows the points of the one thing that is
     this.out = 0; // the kinds of places that Assist leaves out, as the pad's chrome has them
   }
 
@@ -83,11 +84,20 @@ export class Sight {
     return seen;
   }
 
+  /** Whether 3D shows the points of the one thing that is picked. */
+  pointed(on) {
+    const now = on && JSON.stringify(this.solids.lit);
+    if (now === this.points) return;
+    this.points = now;
+    this.show();
+  }
+
   /** What the tool shows in the model may have changed. */
   show(caught = this.solids.aims ? this.marks.caught : null) {
     const { marks } = this;
     const any = marks.any;
     marks.space = this.space();
+    marks.points = marks.space?.points ?? (this.points ? this.solids.corners() : []);
     marks.catches(caught);
     if (any || marks.any) this.solids.again();
     if (!this.solids.aims || !marks.space?.run) this.rests = null;

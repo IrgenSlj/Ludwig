@@ -7,7 +7,7 @@ use super::gather::{By, Solid};
 use super::sight::Sighted;
 use crate::taps::Pointer;
 use crate::tool::talk::Talk;
-use crate::tool::{Act, Draft, GUIDE, InSpace, Seeks, Things};
+use crate::tool::{Act, Draft, GUIDE, InSpace, Seeks, Things, points_of};
 use crate::{Point3, Vec3};
 use ludwig_book::cache::Derived;
 use ludwig_book::figures::{self, Drawn, Eye, Met, Pyramid};
@@ -368,12 +368,17 @@ impl Pad {
             return Some((**space).clone());
         }
         let here = self.tool.selection().into_iter().map(|id| (self.sheet.clone(), id));
-        let mut edges = Vec::new();
+        let (mut edges, mut points) = (Vec::new(), Vec::new());
+        let shows = self.points_in_space();
         for (sheet, id) in here.chain(self.tool.away().unwrap_or_default()) {
             let Some(on) = self.book.sheet(&sheet) else { continue };
             let item = on.item(&id).filter(|i| !i.meta.deleted);
-            edges.extend(item.into_iter().flat_map(|item| figures::edges(&self.book, on, item)));
+            let Some(item) = item else { continue };
+            edges.extend(figures::edges(&self.book, on, item));
+            if let Some(plane) = section::plane_of(on, item).filter(|_| shows) {
+                points.extend(points_of(item).into_iter().filter_map(|p| plane.to_world(p)));
+            }
         }
-        (!edges.is_empty()).then(|| InSpace { edges, ..InSpace::default() })
+        (!edges.is_empty()).then(|| InSpace { edges, points, ..InSpace::default() })
     }
 }

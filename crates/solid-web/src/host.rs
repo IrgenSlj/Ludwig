@@ -703,6 +703,12 @@ impl Host {
         json::to_string(&Aimed { sight: self.view().sight([x, y]), caught })
     }
 
+    /// The corners of the part at `i` at one of its places, as a JSON list; empty when it has no solid.
+    pub fn corners(&self, i: usize, place: PlaceId) -> String {
+        let made = self.solids.parts().get(i).and_then(|(_, made)| made.as_ref().ok());
+        json::to_string(&made.map(|placed| ludwig_engine::sight::corners(placed, place)).unwrap_or_default())
+    }
+
     /// What the part at `i` stands beside at one of its places, as a JSON list; empty when it has no solid.
     pub fn beside(&mut self, i: usize, place: PlaceId) -> String {
         let part = self.solids.parts().get(i).map(|(id, _)| id.clone());

@@ -18,6 +18,8 @@ pub struct InSpace {
     pub copies: bool,
     /// Points already chosen by the hand.
     pub picks: Vec<Point3>,
+    /// The points of the line that is picked, where 3D shows them.
+    pub points: Vec<Point3>,
     /// The edges of the others where they would be.
     pub edges: Vec<Edge>,
     /// The edges of what goes where it stands.
@@ -52,6 +54,7 @@ impl ToJson for InSpace {
         if !self.picks.is_empty() {
             o.field("picks", &self.picks);
         }
+        o.field_if(!self.points.is_empty(), "points", &self.points);
         if let Some([from, to]) = self.run {
             o.field("run", &[from, to].map(point));
             o.field_if(self.measured, "far", &(to - from).length());

@@ -6,7 +6,7 @@ use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::model::{Definition, How};
 use ludwig_book::section::Side;
-use ludwig_engine::sight::{Catch, Caught};
+use ludwig_engine::sight::{Catch, Caught, corners};
 use ludwig_engine::view::{From, View};
 use ludwig_geometry::DVec3;
 use ludwig_geometry::kernel::CurveKind;
@@ -299,4 +299,19 @@ fn an_axis_uses_the_two_exact_ends_of_a_visible_straight_edge() {
     assert_eq!([a.x.min(b.x), a.x.max(b.x)], [0.0, 200.0]);
     let rim = v.screen(DVec3::new(1150.0, 100.0, 3000.0));
     assert!(v.straight_edge(r.solids.parts(), rim, REACH).is_none());
+}
+
+/// A square post turns at eight places, a round one nowhere: where its halves meet is no corner.
+#[test]
+fn a_solid_has_each_of_its_corners_once() {
+    let r = posts();
+    let count = |name: &str| {
+        let (_, made) = r.solids.parts().iter().find(|(id, _)| *id == pid(name)).expect("a post");
+        let made = made.as_ref().expect("a solid");
+        corners(made, made.places[0].id)
+    };
+    let square = count("square");
+    assert_eq!(square.len(), 8, "{square:?}");
+    assert!(square.contains(&[0.0, 0.0, 0.0]) && square.contains(&[200.0, 200.0, 3000.0]));
+    assert_eq!(count("round"), Vec::<[f64; 3]>::new());
 }

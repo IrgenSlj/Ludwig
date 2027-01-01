@@ -272,6 +272,13 @@ pub extern "C" fn solid_sight(x: f64, y: f64, px: f64, out: u32) -> u32 {
     put(HOST.with(|h| h.borrow().sight_but(x, y, px, out)))
 }
 
+/// The corners of the part at `i` of the report at one of its places ([`Host::corners`]); their length.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn solid_corners(i: u32, place: u32) -> u32 {
+    put(HOST.with(|h| h.borrow().corners(i as usize, PlaceId(place))))
+}
+
 /// What the part at `i` of the report clashes with at one of its places, and the nearest of the others ([`Host::beside`]);
 /// its length.
 #[allow(unsafe_code)]

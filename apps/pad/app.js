@@ -351,6 +351,8 @@ async function main() {
       solids.pans = s.current === 'pan';
       solids.sight.out = s.assist.out ?? 0;
       solids.lets(s.solids ?? [], Boolean(s.windows), s.looked, s.covered);
+      const { picked, space } = s.points;
+      solids.sight.pointed(picked === 'always' || (picked === 'view' && space));
       windows?.render(s); // before the keys are placed: 3D shows fewer
       if (windows?.turned) {
         // A sketch lies over the model now: it is painted in this frame, and not the drawing from before.

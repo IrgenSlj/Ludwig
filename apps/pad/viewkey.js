@@ -298,12 +298,12 @@ export class ViewKeys {
       ...(cuts ? [key('In 3D', this.away((at) => windows.show(at, { place: PERSPECTIVE, cut: at.sheet })), { title: 'The solids cut open there, in perspective' })] : [])]);
   }
 
-  /** What a drawing shows of the one thing that is picked; a menu of it takes it in hand. */
+  /** What a view shows of the one thing that is picked; the menu of a drawing takes it in hand. */
   picked() {
     const { at, windows } = this;
-    if (!flat(at)) return null;
-    const { here } = windows.s.points;
-    return row('Picked', [key('Points', () => windows.send({ do: 'points', here: !here }), { 'aria-pressed': String(here), title: 'Its ends, corners, middles and centre (F9 in all views)' })]);
+    if (!flat(at) && !inSpace(at)) return null;
+    const here = windows.s.points[flat(at) ? 'drawing' : 'space'];
+    return row('Picked', [key('Points', () => windows.send({ do: 'points', here: !here, space: !flat(at) }), { 'aria-pressed': String(here), title: 'Its ends, corners, middles and centre (F9 in all views)' })]);
   }
 
   figures(cls) {
