@@ -199,8 +199,11 @@ export class Chrome {
     this.modes.render([...s.modes, ...(s.own_modes ?? [])]);
     this.modeSets.render();
     // The windows and the switch are dark on a dark sheet, light over 3D.
-    const paper = s.sheets.find((sh) => sh.id === s.sheet)?.paper;
-    document.body.style.setProperty('--sheet', s.stocks.find((st) => st.id === paper)?.tone ?? '');
+    const sheet = s.sheets.find((sh) => sh.id === s.sheet);
+    const paper = sheet?.paper, stock = s.stocks.find((st) => st.id === paper);
+    document.body.style.setProperty('--sheet', stock?.tone ?? '');
+    // Dark paper that ends: keys at the window's edge may lie beside it.
+    document.body.classList.toggle('dark-ends', Boolean(!s.in_space && stock?.dark && sheet.format !== 'endless'));
     document.body.dataset.ground = s.in_space ? '' : paper ?? '';
     this.values.render(s);
     this.besides();

@@ -658,7 +658,7 @@ pub struct SheetHead {
     pub anchor: Anchor,
     /// The stock the sheet is cut from; `None` is its kind's default.
     pub paper: Option<Stock>,
-    /// A trace sheet's opacity, 0 (clear) to [`MAX_VEIL`]. Ignored for paper.
+    /// A trace sheet's opacity, 0 (clear) to [`MAX_VEIL`], or to 1 on an opaque stock. Ignored for paper.
     pub veil: f64,
     pub edge: Edge,
     /// Where the sheet lies; `None` covers the whole view.
@@ -697,9 +697,14 @@ impl SheetHead {
         self.paper.unwrap_or_else(|| Stock::default_for(self.kind == SheetKind::Trace))
     }
 
-    /// Whether the sheet hides what lies below where it lies: shown, paper, and at full opacity.
+    /// Whether the sheet hides what lies below where it lies: shown, and a paper at full opacity, or a sketch on an opaque paper that
+    /// lets nothing through.
     pub fn covers(&self) -> bool {
-        !self.meta.deleted && !self.hidden && self.kind == SheetKind::Paper && self.opacity >= 1.0
+        let whole = match self.kind {
+            SheetKind::Paper => self.opacity >= 1.0,
+            _ => self.veil >= 1.0 && self.below <= 0.0,
+        };
+        !self.meta.deleted && !self.hidden && whole
     }
 
     /// Whether it is a page of a set, as Ludwig makes them: paper of a size that starts at 0, 0. All of them start there, so

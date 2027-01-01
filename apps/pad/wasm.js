@@ -381,6 +381,11 @@ export class Pad {
     return { bits, ...JSON.parse(dec.decode(this.bytes(len).subarray(4))) };
   }
 
+  /** The heights of a paper's relief, a byte a cell, as many across as up. */
+  relief(code) {
+    return this.bytes(this.x.pad_relief(code)).slice();
+  }
+
   /** Scene records since the last call, as a DataView valid until the next call. */
   scene() {
     const len = this.x.pad_scene();

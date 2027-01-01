@@ -21,4 +21,5 @@ ludwig-book = { path = "../book" }
 ludwig-material = { path = "../material" }
 ludwig-math = { path = "../math" }
 ludwig-ops = { path = "../ops" }
+ludwig-paint = { path = "../paint" }
 ludwig-plane = { path = "../plane" }

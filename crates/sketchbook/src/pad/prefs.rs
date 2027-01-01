@@ -71,7 +71,7 @@ pub struct Prefs {
 }
 
 /// How far the paper of a new sketch hides what is under it.
-const SKETCH_VEIL: f64 = 0.5;
+pub(super) const SKETCH_VEIL: f64 = 0.5;
 
 /// How a new sheet of one kind is cut: its stock, its size (`None`: endless) and edge, and its veil.
 #[derive(Clone, Debug, PartialEq)]

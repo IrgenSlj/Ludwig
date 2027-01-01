@@ -19,6 +19,7 @@ pub mod aid;
 pub mod gesture;
 pub mod instrument;
 pub mod pad;
+pub mod relief;
 pub mod scene;
 mod table;
 pub mod taps;

@@ -44,11 +44,50 @@ fn a_look_cuts_the_next_sheet_of_its_kind_the_same_way() {
     r.cmd(r#"{"do":"new_sheet","kind":"trace","name":"Trace 1"}"#);
     let t = active(&r);
     assert_eq!((t.paper, t.format), (Stock::Tracing, "endless"), "trace keeps its own blank");
-    assert!(refused(&mut r, &format!(r#"{{"do":"look","sheet":"{}","paper":"blueprint"}}"#, t.id)));
+    assert!(refused(&mut r, r#"{"do":"look","sheet":"sheet-1","paper":"detail"}"#), "a drawing hides what is under it");
     assert!(refused(&mut r, &format!(r#"{{"do":"look","sheet":"{}","format":"B7"}}"#, t.id)));
     r.cmd(&format!(r#"{{"do":"look","sheet":"{}","paper":"detail","veil":0.6}}"#, t.id));
     r.cmd(r#"{"do":"new_sheet","kind":"trace","name":"Trace 2"}"#);
     assert_eq!((active(&r).paper, active(&r).veil), (Stock::Detail, 0.6));
+}
+
+/// A sketch lies on any paper (7.6). An opaque one is there in full until it is thinned, and hides the drawing under it only when that is
+/// asked; the next sketch is on tracing paper again, and a drawing made of the sketch keeps its paper.
+#[test]
+fn a_sketch_lies_on_any_paper() {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"new_sheet","kind":"trace","name":"Trace 1"}"#);
+    let id = active(&r).id;
+    let look = |r: &mut Rig, rest: &str| r.cmd(&format!(r#"{{"do":"look","sheet":"{id}",{rest}}}"#));
+    let now = |r: &Rig| {
+        r.pad.book().sheet(r.pad.active_sheet()).map(|s| (s.head.stock(), s.head.veil, s.head.covers())).unwrap()
+    };
+    let (_, half, _) = now(&r);
+    for (name, stock) in [
+        ("watercolour", Stock::Watercolour),
+        ("brown", Stock::Brown),
+        ("grey", Stock::Grey),
+        ("smooth", Stock::Smooth),
+        ("blueprint", Stock::Blueprint),
+    ] {
+        look(&mut r, &format!(r#""paper":"{name}""#));
+        assert_eq!(now(&r), (stock, 1.0, false), "the drawing under it still shows");
+    }
+    r.cmd(&format!(r#"{{"do":"sheet_state","sheet":"{id}","below":0}}"#));
+    assert!(now(&r).2, "until one says that it does not");
+    look(&mut r, r#""veil":0.7"#);
+    look(&mut r, r#""paper":"brown""#);
+    assert_eq!(now(&r), (Stock::Brown, 0.7, false), "another opaque one is as thin");
+    look(&mut r, r#""paper":"detail""#);
+    assert_eq!(now(&r), (Stock::Detail, half, false));
+    look(&mut r, r#""paper":"brown""#);
+    r.cmd(r#"{"do":"new_sheet","kind":"trace","name":"Trace 2"}"#);
+    assert_eq!(now(&r), (Stock::Detail, half, false), "the tracing paper last used");
+    r.cmd(&format!(r#"{{"do":"select","sheet":"{id}"}}"#));
+    look(&mut r, r#""kind":"paper""#);
+    assert_eq!(now(&r).0, Stock::Brown);
+    look(&mut r, r#""kind":"trace""#);
+    assert!(now(&r).0.look().trace && now(&r).1 <= 0.9);
 }
 
 #[test]

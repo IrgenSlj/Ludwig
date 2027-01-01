@@ -2,7 +2,7 @@
 //!
 //! A sheet is a layer, and its stock is what that layer looks like: the tone of the paper, how much tooth shows,
 //! how much light it catches, and whether it is dark (ink on it is light). Opaque stocks are for paper sheets,
-//! translucent ones for trace sheets; how much a trace sheet veils what is under it is the sheet's own setting.
+//! a sketch takes any, translucent ones only a sketch; how much a sketch veils what is under it is the sheet's own setting.
 //! Sizes are ISO A sheets and pieces torn from a roll, in paper mm. Data only; [`crate::ground`] derives what a
 //! painter draws from it.
 
@@ -28,6 +28,14 @@ pub enum Stock {
     Satin,
     /// Gloss: hardly any tooth, a bright sheen.
     Gloss,
+    /// Smooth sketch paper, a warm white that a pen runs over.
+    Smooth,
+    /// Watercolour paper: heavy, with hills that water runs between.
+    Watercolour,
+    /// Brown card.
+    Brown,
+    /// Grey card.
+    Grey,
     /// Blueprint: deep blue, drawn on in white.
     Blueprint,
     /// Blackboard: slate, drawn on in chalk.
@@ -42,6 +50,10 @@ names!(Stock {
     Matte: "matte",
     Satin: "satin",
     Gloss: "gloss",
+    Smooth: "smooth",
+    Watercolour: "watercolour",
+    Brown: "brown",
+    Grey: "grey",
     Blueprint: "blueprint",
     Blackboard: "blackboard",
     Tracing: "tracing",
@@ -68,19 +80,39 @@ const fn look(name: &'static str, trace: bool, tone: u32, grain: f64, sheen: f64
 }
 
 impl Stock {
-    pub const ALL: [Stock; 7] =
-        [Stock::Matte, Stock::Satin, Stock::Gloss, Stock::Blueprint, Stock::Blackboard, Stock::Tracing, Stock::Detail];
+    pub const ALL: [Stock; 11] = [
+        Stock::Matte,
+        Stock::Satin,
+        Stock::Gloss,
+        Stock::Smooth,
+        Stock::Watercolour,
+        Stock::Brown,
+        Stock::Grey,
+        Stock::Blueprint,
+        Stock::Blackboard,
+        Stock::Tracing,
+        Stock::Detail,
+    ];
 
     pub fn look(self) -> Look {
         match self {
             Stock::Matte => look("Matte", false, 0xfb_fcfe, 0.55, 0.0, false),
             Stock::Satin => look("Satin", false, 0xfa_fbfd, 0.3, 0.35, false),
             Stock::Gloss => look("Gloss", false, 0xfd_fdfe, 0.12, 0.7, false),
+            Stock::Smooth => look("Smooth sketch", false, 0xfc_faf4, 0.15, 0.1, false),
+            Stock::Watercolour => look("Watercolour", false, 0xfa_f8f1, 0.3, 0.0, false),
+            Stock::Brown => look("Brown card", false, 0xc3_a078, 0.9, 0.0, false),
+            Stock::Grey => look("Grey card", false, 0xa9_aaa8, 0.8, 0.0, false),
             Stock::Blueprint => look("Blueprint", false, 0x1f_4a86, 0.45, 0.0, true),
             Stock::Blackboard => look("Blackboard", false, 0x2a_3330, 0.8, 0.0, true),
             Stock::Tracing => look("Tracing", true, 0xf2_f5f8, 0.35, 0.1, false),
             Stock::Detail => look("Yellow trace", true, 0xf6_ecc2, 0.35, 0.0, false),
         }
+    }
+
+    /// The most that a sketch on it veils what lies below: an opaque paper may hide all of it.
+    pub fn most_veil(self) -> f64 {
+        if self.look().trace { crate::model::MAX_VEIL } else { 1.0 }
     }
 
     /// The stock a new sheet of this kind is cut from when nothing else was used.

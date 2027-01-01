@@ -70,6 +70,8 @@ body.opening :is(.view-key,#agent-at,#hint,#bar),body:has(#column.on) #hint{opac
 @keyframes latched{50%{box-shadow:inset 0 2px 4px rgba(30,32,38,.24),inset 0 0 0 calc(var(--key-rim) + 1.5px) color-mix(in oklab,var(--pad-latch) 45%,var(--pad-ink))}}
 /* On a dark sheet the sign of a key at rest is light. A key with a face, under the pointer or in hand, keeps its own. */
 :is([data-ground=blueprint],[data-ground=blackboard]) .key:is(#rail *,#foot *,#bar,#line-key,#ai-key,#choose-key,#scenes-key,#materials-key,#props-key,#assist-key):not(.mark,:hover,:focus-visible,:active,.hot,[aria-pressed=true]) :is(svg,.read:not(.dab+*)),:is([data-ground=blueprint],[data-ground=blackboard]) :is(#modes .more,#origin){filter:invert(1) hue-rotate(180deg) brightness(1.35)}
+/* Dark paper that ends under the keys: a rim of ink keeps a light key clear beside it. */
+.dark-ends :is(#scale-bar,.key:is(#rail *,#foot *,#column *,#line-key,#ai-key,#choose-key,#scenes-key,#materials-key,#props-key,#assist-key):not(.mark,[aria-pressed=true])){filter:drop-shadow(0 0 1px var(--pad-ink)) drop-shadow(0 0 1px var(--pad-ink))}
 .key .name{position:absolute;left:calc(100% + 9px);top:50%;transform:translateY(-50%);padding:2px 9px;white-space:nowrap;font-size:12px;background:var(--pill-ground);border:1px solid var(--pill-line);border-radius:999px;opacity:0;pointer-events:none;transition:opacity .1s}
 .key .name kbd{margin-left:7px;font:10px system-ui,sans-serif;color:var(--pad-graphite)}
 kbd u{text-underline-offset:2px}

@@ -266,6 +266,7 @@ pub fn encode(delta: &Delta, out: &mut Vec<u8>) {
             w.f32(g.sheen);
             w.f32(l.opacity);
             w.f32(l.below);
+            w.u32(l.relief);
             w.f64(l.shift.x);
             w.f64(l.shift.y);
             let o = g.shape.first().copied().unwrap_or_default();
@@ -569,6 +570,11 @@ impl Bridge {
         let now = self.pad.grid_now().map(|(now, _)| now);
         let ends = book.shown(sheet).flat_map(|s| ludwig_book::grid::shown::ends_with(book, s, now)).collect();
         self.put_ends(ends)
+    }
+
+    /// Writes the relief of a paper ([`crate::relief::tile`]) and returns its length, 0 for a number without one.
+    pub fn relief(&mut self, code: u32) -> u32 {
+        self.put(&crate::relief::tile(code).unwrap_or_default())
     }
 
     /// The same as they lie on the ground, for a view in 3D ([`ludwig_book::grid::shown::on_ground`]).

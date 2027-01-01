@@ -306,6 +306,9 @@ DECISIONS "An exact pen is as wide as its paper says"). Density follows the area
   sheen, shadow, outline, tape strips) is derived in `ground.rs` and sent in the scene's layers record; the client only rasterises it.
   Torn ends are seeded by the sheet id, so they do not change between visits. Tones come from screen tone set A (neutral-cool), with no
   brand colour on any surface.
+- **Since 7.6 (2027-01-01):** smooth sketch paper, watercolour paper, brown card and grey card are stocks too. A sketch takes any stock, a
+  drawing only opaque ones. Each stock has a grain, one field of heights (`paint::grain`, by `sketchbook::relief`): the page lights its hills
+  where they are high enough to be seen, and a dry medium will lie on the same hills.
 - **Why:** the owner: tracing papers are the layers, with texture, colour and transparency as attributes. A stored ground would be a
   second source of truth and wrong on another screen.
 - **Rejected:** separate layer and paper concepts; paper bitmaps (size, and tooth that scales with zoom).

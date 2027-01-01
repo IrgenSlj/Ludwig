@@ -11,7 +11,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("ops", &[]),
     // The document: it knows no command, session or tool, so an engine can read it without the pad.
     ("book", &["ludwig-material", "ludwig-math", "ludwig-plane"]),
-    ("sketchbook", &["ludwig-book", "ludwig-material", "ludwig-math", "ludwig-ops", "ludwig-plane"]),
+    ("sketchbook", &["ludwig-book", "ludwig-material", "ludwig-math", "ludwig-ops", "ludwig-paint", "ludwig-plane"]),
     // The page's module: export attributes over the sketchbook with the drafting tools.
     ("sketchbook-web", &["ludwig-drafting", "ludwig-sketchbook"]),
     // The page's analysis module: region work for the drafting module, export attributes only.

@@ -52,6 +52,8 @@ pub struct Layer {
     pub covers: bool,
     /// The sheet's paper and edge.
     pub ground: Ground,
+    /// The relief of its paper, by number ([`crate::relief::code`]).
+    pub relief: u32,
     /// Opacity of paper and tape, and of a sketch's marks as one. Beside that each paint part carries its mark's own.
     pub opacity: f64,
     /// How strong what lies below it shows where it lies: 1 but for a sketch.
@@ -381,6 +383,7 @@ impl Scene {
             thin: self.thin && sheet.head.kind == SheetKind::Paper && ludwig_book::placed::is_figure(sheet),
             covers: sheet.head.covers(),
             ground,
+            relief: crate::relief::code(sheet.head.stock()),
             opacity: sheet.head.opacity.within(MIN_OPACITY, 1.0),
             below: if sheet.head.kind == SheetKind::Trace { sheet.head.below.within(0.0, 1.0) } else { 1.0 },
             shift: framed.map_or(Vec2::ZERO, |f| f.shift),

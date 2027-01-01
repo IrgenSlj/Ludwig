@@ -4,7 +4,7 @@
 
 use super::Pad;
 use super::command::PadError;
-use super::prefs::Blank;
+use super::prefs::{Blank, SKETCH_VEIL};
 use super::prints::BLACK;
 use crate::Point2;
 use crate::tool::{Cx, Ids};
@@ -88,10 +88,23 @@ fn restyle_edit(head: &SheetHead, fallback_centre: Point2, r: Restyle) -> Result
             _ => head.rect,
         },
     };
+    let paper = r.paper.or(head.paper);
+    // An opaque paper lies on a sketch as it is, until one thins it; tracing paper lets half of what is under it through again.
+    let opaque = |p: Stock| !p.look().trace;
+    let veil = match paper {
+        Some(p) if head.kind == SheetKind::Trace && opaque(p) != opaque(head.stock()) => {
+            if opaque(p) {
+                1.0
+            } else {
+                SKETCH_VEIL
+            }
+        }
+        _ => head.veil,
+    };
     Ok(Edit::StyleSheet {
         sheet: SheetId(head.meta.id.clone()),
-        paper: r.paper.or(head.paper),
-        veil: r.veil.unwrap_or(head.veil),
+        paper,
+        veil: r.veil.unwrap_or_else(|| veil.min(paper.unwrap_or_else(|| head.stock()).most_veil())),
         edge: r.edge.unwrap_or(head.edge),
         rect,
     })
@@ -189,7 +202,10 @@ impl Pad {
                 return Ok(());
             }
             if kind != head.kind {
-                (head.kind, head.paper) = (kind, Some(self.blank(kind).stock));
+                // Opaque paper stays what it is when a sketch on it becomes a drawing.
+                let stays = kind != SheetKind::Trace && !head.stock().look().trace;
+                let stock = if stays { head.stock() } else { self.blank(kind).stock };
+                (head.kind, head.paper) = (kind, Some(stock));
                 edits.push(Edit::TurnSheet { sheet: SheetId(head.meta.id.clone()), kind });
             }
         }
@@ -208,7 +224,11 @@ impl Pad {
             let was = self.blank(head.kind);
             (was.format.clone(), was.landscape)
         };
-        let blank = Blank { stock: after.stock(), format, landscape, edge: after.edge, veil: after.veil };
+        // The next sketch is tracing paper again: one laid by drawing over the model must not hide it.
+        let was = self.blank(head.kind);
+        let traced = head.kind != SheetKind::Trace || after.stock().look().trace;
+        let (stock, veil) = if traced { (after.stock(), after.veil) } else { (was.stock, was.veil) };
+        let blank = Blank { stock, format, landscape, edge: after.edge, veil };
         self.keep_blank(head.kind, blank);
         Ok(())
     }

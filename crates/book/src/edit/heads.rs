@@ -10,9 +10,7 @@ use crate::frame::Frame;
 use crate::hung::{self, Hung};
 use crate::layer::Layer;
 use crate::list::List;
-use crate::model::{
-    Anchor, Body, DEFAULT_VEIL, Edge, MAX_VEIL, MIN_OPACITY, Rect, Sheet, SheetHead, SheetId, SheetKind,
-};
+use crate::model::{Anchor, Body, DEFAULT_VEIL, Edge, MIN_OPACITY, Rect, Sheet, SheetHead, SheetId, SheetKind};
 use crate::order::OrderKey;
 use crate::paper::Stock;
 use crate::placed;
@@ -171,15 +169,16 @@ impl Writer<'_> {
         edge: Edge,
         rect: Option<Rect>,
     ) -> Changed {
-        if !(0.0..=MAX_VEIL).contains(&veil) {
-            return Err(EditError::Invalid("veil must lie within 0..=0.9"));
-        }
         if rect.is_some_and(|r| !(r.min.is_finite() && r.max.is_finite() && r.min.x < r.max.x && r.min.y < r.max.y)) {
             return Err(EditError::Invalid("a sheet's rectangle must be finite and not empty"));
         }
         let head = self.live_head(sheet)?;
-        if paper.is_some_and(|p| p.look().trace != (head.kind == SheetKind::Trace)) {
-            return Err(EditError::Invalid("paper sheets take opaque stock, trace sheets trace stock"));
+        if head.kind != SheetKind::Trace && paper.is_some_and(|p| p.look().trace) {
+            return Err(EditError::Invalid("only a sketch lies on tracing paper"));
+        }
+        let most = paper.unwrap_or_else(|| head.stock()).most_veil();
+        if !(0.0..=most).contains(&veil) {
+            return Err(EditError::Invalid("veil must lie within 0 and 0.9, or 1 on an opaque paper"));
         }
         Ok(self.head(head, |h| (h.paper, h.veil, h.edge, h.rect) = (paper, veil, edge, rect)))
     }

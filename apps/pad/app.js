@@ -17,6 +17,7 @@ import * as shown from './shown.js';
 import { Player } from './play.js';
 import { stopped } from './stopped.js';
 import { AtPointer } from './atpointer.js';
+import { reliefFrom } from './ground.js';
 
 const DRAFTING_WASM = new URL('./drafting.wasm', import.meta.url);
 const ANALYSIS_WASM = new URL('./analysis.wasm', import.meta.url);
@@ -75,6 +76,7 @@ async function main() {
   const pad = new Pad(exports, seed, Date.now());
   pad.command({ do: 'program', program: 'ludwig' });
   const canvas = document.getElementById('pad');
+  reliefFrom((code) => pad.relief(code));
   const painter = new Painter(canvas);
   const atPointer = new AtPointer(pad);
   const video = document.getElementById('screen-view');

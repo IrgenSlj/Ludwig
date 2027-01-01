@@ -242,6 +242,13 @@ pub extern "C" fn pad_ground_ends() -> u32 {
     with(|b| b.ground_ends())
 }
 
+/// Writes the heights of a paper's relief (`Bridge::relief`).
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pad_relief(code: u32) -> u32 {
+    with(|b| b.relief(code))
+}
+
 /// How much lies on each layer (`Bridge::on_layers`), as JSON in the buffer.
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]

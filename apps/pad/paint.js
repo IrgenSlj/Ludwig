@@ -20,6 +20,9 @@ export function cutOut(canvas, box, k) {
   return cut;
 }
 
+/** The marks of a drawing seen through dark paper: a light wash that leaves them some of their colour. */
+const UNDER_DARK = 'rgba(226,234,246,.8)';
+
 export class Painter {
   constructor(canvas) {
     this.canvas = canvas;
@@ -240,6 +243,7 @@ export class Painter {
     // using the same projected outline as the paper pass, then add each sheet's own marks.
     og.setTransform(1, 0, 0, 1, 0, 0);
     og.clearRect(0, 0, canvas.width, canvas.height);
+    let pale = false; // whether the marks so far are light, as on dark paper
     for (const { layer, view, box, outline } of passes) {
       if (layer.covers && outline) {
         og.save();
@@ -250,6 +254,8 @@ export class Painter {
         og.restore();
       }
       this.fades(og, layer, view, true);
+      this.turns(og, layer, view, pale);
+      pale = layer.dark;
       this.ink(og, layer, view, box, px, outline);
     }
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -282,6 +288,17 @@ export class Painter {
     g.globalAlpha = 1 - layer.below;
     if (marks) g.globalCompositeOperation = 'destination-out';
     g.fillStyle = `#${(layer.tone >>> 8).toString(16).padStart(6, '0')}`;
+    fill();
+    g.restore();
+  }
+
+  /** Where a sketch on dark paper lies over dark marks, those show light, as its own do. */
+  turns(g, layer, m, pale) {
+    if (!layer.trace || !layer.dark || pale) return;
+    g.save();
+    const fill = this.grounds.outline(g, layer, m, this.dpr, this.canvas.width, this.canvas.height);
+    g.globalCompositeOperation = 'source-atop';
+    g.fillStyle = UNDER_DARK;
     fill();
     g.restore();
   }

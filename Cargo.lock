@@ -429,6 +429,7 @@ dependencies = [
  "ludwig-material",
  "ludwig-math",
  "ludwig-ops",
+ "ludwig-paint",
  "ludwig-plane",
 ]
 

@@ -79,7 +79,8 @@ export class SheetSettings {
     const look = (restyle) => this.send({ do: 'look', sheet: sh.id, ...restyle });
     const trace = sh.kind === 'trace';
     const stocks = s.stocks
-      .filter((x) => x.trace === trace)
+      .filter((x) => trace || !x.trace)
+      .sort((a, b) => b.trace - a.trace)
       .map((st) => ({ value: st.id, title: st.name, pressed: st.id === sh.paper, cls: 'stock', style: `--c:${st.tone}` }));
     const sized = sh.format !== 'endless';
     const sizes = [['endless', 'Endless'], ...s.formats.map((f) => [f, f])];
@@ -102,7 +103,7 @@ export class SheetSettings {
       oneOf('Edge', edges, (edge) => look({ edge })),
       ...(trace ? this.strengths(sh) : []),
       trace
-        ? slider('Paper', { min: 0, max: 0.9, step: 0.05, value: sh.veil }, (veil) => look({ veil }))
+        ? slider('Paper', { min: 0, max: s.stocks.find((x) => x.id === sh.paper)?.trace === false ? 1 : 0.9, step: 0.05, value: sh.veil }, (veil) => look({ veil }))
         : slider('Opacity', { min: 0, max: 1, step: 0.05, value: sh.opacity }, (opacity) => this.send({ do: 'sheet_state', sheet: sh.id, opacity })),
       sh.page ? this.scale(sh) : sh.figure ? note('Drawn in model mm') : sh.scale ? note(`Over the model at 1:${round(sh.scale)}`) : null,
       ...(sh.page && s.prints ? this.prints(sh) : []),
