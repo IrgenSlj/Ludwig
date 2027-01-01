@@ -58,6 +58,9 @@ const [REST, LONGEST] = [400, 3000];
  * (`behind` ms ago). A window out of sight (`hidden`) does not wait: its timers come late, or not at all while more changes come. */
 export const saveIn = (behind, hidden) => (hidden ? 0 : Math.max(0, Math.min(REST, LONGEST - behind)));
 
+/** Whether a save that a timer should have made is late: one of a window behind others may not run at all, and the page is not told. */
+export const late = (behind) => behind > LONGEST;
+
 export class BookAutosave {
   /**
    * `store` keeps the versions. `former` is the one slot an earlier build kept the book in: read when the store has

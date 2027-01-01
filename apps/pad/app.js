@@ -5,7 +5,7 @@ import { attach } from './input.js';
 import { Painter, cutOut } from './paint.js';
 import { Palette } from './palette.js';
 import { Chrome } from './chrome.js';
-import { BookAutosave, BookStore, saveIn } from './autosave.js';
+import { BookAutosave, BookStore, late, saveIn } from './autosave.js';
 import { FileBook } from './filebook.js';
 import { ScreenLayer, DISPLAY } from './screen.js';
 import { picture } from './picture3d.js';
@@ -526,7 +526,8 @@ async function main() {
       const said = JSON.parse(text);
       return said.refused ? text : JSON.stringify({ ...said, ...(await windows.picture(asked.picture, asked.size, asked.within, asked.about)) });
     };
-    link = new Beside({ token: program, page, answer: tried, save: store, say });
+    const beat = () => behind !== null && late(performance.now() - behind) && store();
+    link = new Beside({ token: program, page, answer: tried, save: store, say, beat });
     // The person ran the program that opened this page, so its tab is on until they choose another.
     if (!pad.chrome().ai.tab) send({ do: 'ai', tab: 'mcp' });
     const call = (path, body) => fetch(path, {

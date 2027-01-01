@@ -15,10 +15,11 @@ export class Beside {
   /**
    * `page` names this window, which has loaded the drawing. `answer` gives a question to the pad and returns its
    * words. `save` writes the drawing, before another window is given it. `say` hears how the link stands when that changes: `open`, `lost` (tried again), `taken` (another window
-   * has the drawing) or `refused`; after the last two it is over. The person may stop it, which `say` hears as null.
+   * has the drawing) or `refused`; after the last two it is over. The person may stop it, which `say` hears as null. `beat` is called
+   * each time the program has replied, every 25 s at the latest: a window behind others hears replies when its timers stand still.
    */
-  constructor({ token, page, answer, save, say, ask = (...a) => fetch(...a), wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
-    Object.assign(this, { token, page, answer, save, say, ask, wait });
+  constructor({ token, page, answer, save, say, beat = () => {}, ask = (...a) => fetch(...a), wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+    Object.assign(this, { token, page, answer, save, say, beat, ask, wait });
     this.state = null;
   }
 
@@ -55,6 +56,7 @@ export class Beside {
         this.stands('open');
         if (next?.save) await this.save();
         said = next?.id ? { id: next.id, answer: await this.answer(next.question) } : {};
+        this.beat();
       } catch {
         if (signal.aborted) return;
         // What the pad said is kept and sent again: the program knows its question by the id.

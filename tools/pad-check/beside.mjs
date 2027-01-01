@@ -33,11 +33,13 @@ check(token({ hostname: '127.0.0.1', hash: '#sheet-2' }) === null, 'another addr
 /** Runs the page's side against these replies in turn; returns what it sent, said and waited. */
 async function run(replies) {
   const [sent, states, waits] = [[], [], []];
+  let beats = 0;
   await new Beside({
     token: key,
     page: 'p1',
     answer: (q) => `said ${q}`,
     say: (s) => states.push(s),
+    beat: () => (beats += 1),
     wait: async (ms) => waits.push(ms),
     ask: async (path, { method, headers, body }) => {
       sent.push({ path, method, token: headers['X-Ludwig-Session'], ...JSON.parse(body) });
@@ -46,9 +48,9 @@ async function run(replies) {
       return { status, ok: status < 300, json: async () => reply };
     },
   }).run();
-  return { sent, states, waits };
+  return { sent, states, waits, beats };
 }
-const { sent, states, waits } = await run([
+const { sent, states, waits, beats } = await run([
   [204], [200, { id: 7, question: 'a' }], [0], [500], [0], [0], [200, { id: 8, question: 'b' }], [204], [0], [409],
 ]);
 const carried = sent.map((s) => s.answer ?? '-').join(',');
@@ -56,6 +58,7 @@ check(carried === '-,-,said a,said a,said a,said a,said a,said b,-,-', `an answe
 check(sent.every((s) => s.path === '/page/next' && s.method === 'POST' && s.token === key), 'each request has the token');
 check(sent.every((s) => s.page === 'p1') && sent[2].id === 7, 'the page and the question are named');
 check(states.join() === 'open,lost,open,lost,taken', `the person hears each change once: ${states}`);
+check(beats === 4, `each reply is a beat, for what a sleeping timer left undone: ${beats}`);
 check(waits.join() === '250,1000,4000,4000,250', `it waits longer each time, and short again after an answer: ${waits}`);
 check((await run([[403]])).states.join() === 'refused', 'a token no longer known ends it');
 {

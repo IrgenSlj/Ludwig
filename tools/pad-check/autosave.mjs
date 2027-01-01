@@ -1,7 +1,7 @@
 // What the page saves in the browser, and when: the real Wasm book reader against a stand-in for the browser's database.
 // The database itself is checked in a browser (`store.mjs`).
 
-import { BookAutosave, saveIn } from '../../apps/pad/autosave.js';
+import { BookAutosave, late, saveIn } from '../../apps/pad/autosave.js';
 import { FX } from '../../apps/pad/wasm.js';
 import { check } from './common.mjs';
 import { analysis, drafting } from './drafting-pad.mjs';
@@ -17,6 +17,7 @@ import { analysis, drafting } from './drafting-pad.mjs';
   }
   check(saves >= 15, `an unbroken minute of changes is saved all along: ${saves} times`);
   check(saveIn(0, false) === 400 && saveIn(0, true) === 0, 'a rest of 400 ms, and out of sight none');
+  check(late(3100) && !late(2900), 'a timer that did not run is seen to be late');
 }
 
 const savePad = await drafting(8, analysis);
