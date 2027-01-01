@@ -154,7 +154,7 @@ try {
     const p = document.querySelector('#agent');
     return {
       models: [...p.querySelectorAll('option')].map((o) => o.value).join(), model: p.querySelector('select')?.value, key: p.querySelector('.say').title,
-      works: !p.querySelector('.waits').hidden, said: [...p.querySelectorAll('.log p')].map((l) => `${l.className || l.parentElement.className}: ${l.textContent}`), caret: document.activeElement?.tagName, yes: !!p.querySelector('.proposal .yes'),
+      works: !p.querySelector('.waits').hidden, said: [...p.querySelectorAll('.log > *')].map((l) => `${l.className}: ${(l.querySelector('summary') ?? l).textContent}`), caret: document.activeElement?.tagName, yes: !!p.querySelector('.proposal .yes'),
     };
   };
   await choose(other, 'Local model');
@@ -203,7 +203,7 @@ try {
   const shows = () => {
     const p = document.querySelector('#agent');
     const all = (q) => [...p.querySelectorAll(q)].filter((el) => el.checkVisibility()).map((el) => el.textContent);
-    return { tabs: all('.tab'), on: all('.tab[aria-selected=true]').join(), said: all('.log p').length, rows: all('.goes'), marked: all('mark').join(), asks: all('.asks-first').length, name: all('.name').join() };
+    return { tabs: all('.tab'), on: all('.tab[aria-selected=true]').join(), said: all('.log > *').length, rows: all('.goes'), marked: all('mark').join(), asks: all('.asks-first').length, name: all('.name').join() };
   };
   const click = (q) => on(other, (q) => document.querySelector(q).click(), q);
   await click('#agent .plus');

@@ -24,7 +24,7 @@ const LEAST = 360;
 const ASK = [
   ['each', 'Ask each time', 'Every step waits for your yes.'],
   ['matters', 'Ask when it matters', 'A step is drawn at once. One waits for your yes if it deletes, makes a drawing, changes one you did not open, or touches more than one storey or 20 things.'],
-  ['never', 'Never ask', 'Every step is drawn at once, and Undo takes it back. Only a deletion still waits for your yes.'],
+  ['never', 'Never ask', 'Every step is drawn at once, a deletion too, and one Undo takes it back.'],
 ];
 
 /** What the window says for itself. */
@@ -135,7 +135,6 @@ export class Agent {
     };
     this.chosen(this.tab ?? 'none');
     this.shown = '';
-    this.along();
     if (this.state) this.render(this.state);
   }
 

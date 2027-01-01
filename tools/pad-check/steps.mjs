@@ -33,6 +33,8 @@ try {
   const plan = Object.fromEntries(await on(tab, sheets))['Ground floor'];
   for (const set of ['alone', 'beside 3D']) {
     if (set === 'beside 3D') await on(tab, () => window.pad.windows.asked({ show: [window.pad.pad.chrome().sheet, 'Perspective'] }));
+    // What the person did themselves reaches the windows with the next frame.
+    await drawn(tab);
     const before = await on(tab, sight);
     const n = (await on(tab, lines)).length;
     const does = async (id, args, sheet) => {
