@@ -1,18 +1,26 @@
 //! Recipes by hand: each pick says to the row where, and with which values, as a program does, so both make the same.
 
 use super::{point, row_args};
-use crate::solids;
 use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
+use crate::{extrude, solids};
+use ludwig_book::cache::Derived;
+use ludwig_book::drawn::Part as Ink;
+use ludwig_book::figures;
+use ludwig_book::frame::Frame;
 use ludwig_book::json::{self, Value};
-use ludwig_book::model::{Book, ItemId, PartId};
+use ludwig_book::model::{Book, ItemId, PartId, Sheet};
 use ludwig_book::places::PlaceId;
 use ludwig_book::recipe::{Recipe, RecipeId};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Outcome, Status, Tool};
+use ludwig_sketchbook::tool::{Act, Cx, InSpace, Outcome, Status, Tool};
+use ludwig_sketchbook::{Point2, Point3, Vec2};
 
 const NOTHING: &str = "pick the lines and the solids that the recipe is to make";
 const NONE: &str = "No recipe yet: ask the agent for one, or pick what you drew, then Keep recipe";
-const WHERE: &str = "Pick where the base of it goes · the numbers are its values, then how far it is turned";
+const WHERE: &str = "Pick where its base goes";
+/// How many steps of a recipe are run to show what it would make: 100 boxes take the page 20 ms, 45 in a project of 400 solids
+/// (2027-01-01). Of a longer one only the place shows.
+const SEEN: usize = 100;
 
 /// Tab takes the next recipe, and numbers give its values.
 #[derive(Default)]
@@ -25,6 +33,29 @@ struct Runner {
     values: Vec<Option<f64>>,
     turn: f64,
     rise: f64,
+    ghost: Ghost,
+}
+
+/// What follows the pointer: the recipe as it would stand at its own base, run once for as long as nothing of it changes.
+#[derive(Default)]
+struct Ghost {
+    /// The arguments it was run with, and the version of the recipe.
+    of: Option<(Value, [u32; 2])>,
+    parts: Vec<Ink>,
+    edges: Vec<[Point3; 2]>,
+    /// From the base to where the pointer is, and how high that lies.
+    by: Vec2,
+    high: f64,
+}
+
+impl Ghost {
+    fn shown(&self, mark: Option<Ink>, cx: &Cx) -> Outcome {
+        let out = shown(mark, self.parts.iter().map(|part| part.moved(self.by)));
+        let Some((_, Frame::Plane { u, v, .. })) = extrude::figure(cx).ok() else { return out };
+        let by = u * self.by.x + v * self.by.y + u.cross(v) * self.high;
+        let edges = self.edges.iter().map(|edge| edge.map(|p| p + by)).collect();
+        out.in_space(InSpace { edges, ..InSpace::default() })
+    }
 }
 
 pub(crate) fn run_tool() -> Box<dyn Tool> {
@@ -55,6 +86,20 @@ impl Runner {
         recipe.def.varies.iter().enumerate().map(move |(i, input)| (&*input.name, set(i).unwrap_or(input.drawn)))
     }
 
+    /// What the row is told, to make the recipe there as it is set.
+    fn args(&self, recipe: &Recipe, at: Point2, high: f64) -> Value {
+        let changed = recipe.def.varies.iter().zip(self.now(recipe)).filter(|(input, (_, now))| *now != input.drawn);
+        let values = changed
+            .map(|(_, (name, to))| row_args(vec![("name", Value::Str(name.to_owned())), ("to", Value::Float(to))]));
+        row_args(vec![
+            ("name", Value::Str(recipe.def.name.clone())),
+            ("at", point(at)),
+            ("degrees", Value::Float(self.turn)),
+            ("rise", Value::Float(self.rise + high)),
+            ("values", Value::Arr(values.collect())),
+        ])
+    }
+
     /// Takes numbers as they are typed: one for each value, then the turn and the rise. One that a value cannot be leaves it as it was.
     fn set(&mut self, numbers: &[Option<f64>], recipe: &Recipe) {
         self.hold(recipe);
@@ -77,26 +122,36 @@ impl Steps for Runner {
         Takes::Place(None)
     }
 
-    fn step(&mut self, Found { at, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
+    fn step(&mut self, Found { at, mark, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
         let Some((which, recipe)) = self.recipe(cx.book) else {
             return if take { Outcome::refusal(NONE) } else { Outcome::clear() };
         };
         self.hold(recipe);
         self.choice = [which, cx.book.live_recipes().count()];
-        if !take {
-            return Outcome::clear();
+        let high = cx.high.unwrap_or(0.0);
+        if take {
+            return Outcome { runs: Some(self.args(recipe, at, high)), ..Outcome::clear() };
         }
-        let changed = recipe.def.varies.iter().zip(self.now(recipe)).filter(|(input, (_, now))| *now != input.drawn);
-        let values = changed
-            .map(|(_, (name, to))| row_args(vec![("name", Value::Str(name.to_owned())), ("to", Value::Float(to))]));
-        let args = vec![
-            ("name", Value::Str(recipe.def.name.clone())),
-            ("at", point(at)),
-            ("degrees", Value::Float(self.turn)),
-            ("rise", Value::Float(self.rise)),
-            ("values", Value::Arr(values.collect())),
-        ];
-        Outcome { runs: Some(row_args(args)), ..Outcome::clear() }
+        let of = Some((self.args(recipe, recipe.def.base, 0.0), [recipe.meta.version, recipe.meta.nonce]));
+        let anew = self.ghost.of != of;
+        if anew {
+            self.ghost = Ghost { of, ..Ghost::default() };
+        }
+        (self.ghost.by, self.ghost.high) = (at - recipe.def.base, high);
+        let out = self.ghost.shown(mark, cx);
+        let small = || recipe.def.in_all(cx.book).is_ok_and(|steps| steps <= SEEN);
+        let tries = self.ghost.of.as_ref().filter(|_| anew && small()).map(|(args, _)| args.clone());
+        Outcome { tries, ..out }
+    }
+
+    fn tried(&mut self, cx: &mut Cx) -> Outcome {
+        let parts = cx.active().into_iter().flat_map(Sheet::own);
+        self.ghost.parts = parts.flat_map(|item| Derived::on(cx.book, cx.print(), item).parts).collect();
+        let solids = cx.book.parts.iter().filter(|part| !part.meta.deleted);
+        self.ghost.edges = solids.flat_map(|part| solids::edges(cx, (part, None), None)).collect();
+        let lines = figures::drawn(cx.book, false);
+        self.ghost.edges.extend(lines.into_iter().flat_map(|line| line.edges));
+        self.ghost.shown(None, cx)
     }
 
     fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {

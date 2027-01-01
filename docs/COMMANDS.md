@@ -237,8 +237,10 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
 - **Grid** (`GR`, V228): 1 2 3 across, A B C up, laid by its steps (`3x6000 4500`). A building may have several, each with name, corner, turn and look. A click on a line or its name takes that line, the next one all of the grid; it goes by a drag, a number or an arrow key, and what is centred on it goes along where it has a role in the
   building (`alone` and `loose` say no, `binds` says who). Its window lists every line with its distance and a lock; a step that changes pushes the lines behind it, up to the first locked one. Explode makes plain lines of it, Restore a grid again of those lines as they lie now. It guesses one from three plain lines or more that lie square to each other, with the short texts at their ends as names, and says what it guessed (V402).
 - **Blocks:** a block is a drawing, and each copy shows it. Lines that solids are made of stay where they are, for the solids would go with them. With named values it is a family whose copies differ by numbers.
-- **Recipes** (`RC` runs one, `KR` keeps one; by call so far): steps under a name, and values that say which of their numbers go along. A run makes the same wherever it
+- **Recipes** (`RC` runs one, `KR` keeps one): steps under a name, and values that say which of their numbers go along. A run makes the same wherever it
   goes, at a place, turned and raised, as one step for Undo. The project's other lines and solids lend it nothing. What is there is kept too, written as steps, and a value is shown by changing the thing. Its own drawings go along; a line on a view that every project has stays there, and the answer says so.
+  By hand, `KR` keeps what is picked with the base you click, and `RC` places the one in hand where you click: its values, its turn and its rise stand in the strip, Tab takes the next one, and what it makes
+  follows the pointer (of one with more than 100 steps, only the place shows). The list of drawings has the recipes: there one is renamed, its values get their least and most, and it is placed or removed.
 
 **On a sheet**
 - Place view shows a figure or the model at 1:N. Dimension and Move edge reach through a view to the figure's own lines. A list of parts counts a role, or all.

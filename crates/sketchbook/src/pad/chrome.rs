@@ -32,6 +32,7 @@ use ludwig_book::paint::{self, PALETTE, Part, Rgba};
 use ludwig_book::paper::{FORMATS, Stock};
 use ludwig_book::pen::{Colour, Size};
 use ludwig_book::placed::{Seen, eye_under, is_block, is_figure, is_outlines, listed, seen_as};
+use ludwig_book::recipe::{Input, Recipe, RecipeDef};
 use ludwig_book::scale::{Bar, STOPS};
 use ludwig_book::section::{self, Side};
 use ludwig_book::title::{self, Title};
@@ -316,6 +317,8 @@ pub struct Chrome {
     pub in_sketch: Option<LayersView>,
     /// The project's own line types, in the order they were kept.
     pub line_types: Vec<LineTypeView>,
+    /// The project's recipes, in the order they were kept.
+    pub recipes: Vec<RecipeView>,
     /// How its pages print; none in Sketch.
     pub prints: Option<PrintsView>,
     /// The copies picked, where their block has named values.
@@ -380,6 +383,44 @@ pub struct LineTypeView {
 impl LineTypeView {
     fn of(line_type: &LineType) -> Self {
         Self { name: line_type.def.name.clone(), dash: line_type.def.dash.said() }
+    }
+}
+
+/// A recipe of the project: its sentence, and what each of its values is drawn at, with its least and its most.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RecipeView {
+    pub name: String,
+    pub text: String,
+    pub values: Vec<ValueView>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ValueView {
+    pub name: String,
+    pub drawn: f64,
+    pub least: Option<f64>,
+    pub most: Option<f64>,
+}
+
+impl RecipeView {
+    fn of(recipe: &Recipe) -> Self {
+        let value = |i: &Input| ValueView { name: i.name.clone(), drawn: i.drawn, least: i.least, most: i.most };
+        let RecipeDef { name, text, varies, .. } = &recipe.def;
+        Self { name: name.clone(), text: text.clone(), values: varies.iter().map(value).collect() }
+    }
+}
+
+impl ToJson for RecipeView {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("name", &self.name).field("text", &self.text).field("values", &self.values);
+    }
+}
+
+impl ToJson for ValueView {
+    fn write(&self, out: &mut Out) {
+        let mut o = out.obj();
+        o.field("name", &self.name).field("drawn", &self.drawn);
+        o.field("least", &self.least).field("most", &self.most);
     }
 }
 
@@ -572,6 +613,7 @@ impl ToJson for Chrome {
             .field_if(self.layers.is_some(), "layers", &self.layers)
             .field_if(self.in_sketch.is_some(), "in_sketch", &self.in_sketch)
             .field_if(!self.line_types.is_empty(), "line_types", &self.line_types)
+            .field_if(!self.recipes.is_empty(), "recipes", &self.recipes)
             .field_if(self.prints.is_some(), "prints", &self.prints)
             .field_if(self.copies.is_some(), "copies", &self.copies)
             .field("pictures", &self.pictures)
@@ -830,6 +872,7 @@ impl Pad {
             layers,
             in_sketch,
             line_types: self.book.live_line_types().map(LineTypeView::of).collect(),
+            recipes: self.book.live_recipes().map(RecipeView::of).collect(),
             prints: self.prints_view(),
             copies: self.copies_view(),
             pictures: self.book.media().into_iter().map(str::to_owned).collect(),

@@ -123,7 +123,7 @@ const ELSEWHERE: &[(&str, &[&str], &str)] = &[
     ("elevation", &["name"], "it is a sheet, renamed in the list of sheets"),
     ("floor_plan", &["name"], "it is a sheet, renamed in the list of sheets"),
     ("make_block", &["name"], "it is a sheet, renamed in the list of sheets"),
-    ("keep_recipe", &["name", "text", "varies", "remove"], "the list of recipes"),
+    ("keep_recipe", &["name", "text", "varies", "rename", "remove"], "the list of recipes"),
     ("keep_recipe", &["steps"], "they are written from what is picked"),
     ("place_view", &["titled"], "the list of layers, while the view is selected"),
     ("part_list", &["remove"], "the settings of its sheet"),

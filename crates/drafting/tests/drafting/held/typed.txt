@@ -87,7 +87,7 @@ place_block 0: 9c6da bea8a 209a1 3dec3 42b53 926cf e10c6 686d9 92dd1 92dd1 5b2bd
 take_apart 0: e2ce7 e2ce7 69d8d 69599 69599 69599 3d39d 63546 15d13 15d13 ec025
 named_value 0: 48320 48320 42df2 d55c8 d55c8 d55c8 4c04f 11716 c49eb c49eb d6aaa
 named_value 1: 40e88 40e88 3dcdb 22c04 22c04 22c04 c6f57 14e48 4fcdf 4fcdf d6aaa
-recipe 0: bc707 e950f 08c19 9892f 5b46b 5b46b cac99 50602 22695 22695 f359c
+recipe 0: 3ae35 ddecc 754a3 25259 e3b00 2ca42 42129 6126f f043f f043f 7499f
 keep_recipe 0: 6b01c 066e9 6f8da c093c 9eba0 9eba0 9eba0 9eba0 be9a3 be9a3 11760
 section 0: e73e7 cbc05 98ecf 41cef e3d46 e3d46 e3d46 e3d46 be9a3 be9a3 74b9a
 elevation 0: e73e7 cbc05 98ecf 86236 7c4a2 7c4a2 7c4a2 7c4a2 be9a3 be9a3 ee31a

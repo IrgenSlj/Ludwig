@@ -53,11 +53,12 @@ pub(crate) const KEEP_COMMAND: Command = Command::new(
         ),
         (
             "varies",
-            r#"{"type":"array","items":{"type":"object","properties":{"name":{"type":"string","minLength":1},"drawn":{"type":"number","description":"What it is in the steps; left out, the first number that goes along whole."},"least":{"type":"number"},"most":{"type":"number"},"shown":{"type":"number","description":"In place of goes, once the recipe is kept: what it is now, as you changed the items and parts you name. The numbers that changed go along."},"goes":{"type":"array","minItems":1,"items":{"type":"object","properties":{"step":{"type":"integer","minimum":0},"at":{"type":"string","description":"Where in its args the number is, as depth or corners.1.0."},"by":{"type":"number","description":"How far it goes for each 1 of the value; 1 when left out."}},"required":["step","at"],"additionalProperties":false}}},"required":["name"],"additionalProperties":false},"description":"The values that may change, and the numbers of the steps that go along. Each is tried at its least and its most."}"#,
+            r#"{"type":"array","items":{"type":"object","properties":{"name":{"type":"string","minLength":1},"drawn":{"type":"number","description":"What it is in the steps; left out, the first number that goes along whole."},"least":{"type":"number"},"most":{"type":"number"},"shown":{"type":"number","description":"In place of goes, once the recipe is kept: what it is now, as you changed the items and parts you name. The numbers that changed go along."},"goes":{"type":"array","minItems":1,"description":"The numbers that go along; left out, as they are kept.","items":{"type":"object","properties":{"step":{"type":"integer","minimum":0},"at":{"type":"string","description":"Where in its args the number is, as depth or corners.1.0."},"by":{"type":"number","description":"How far it goes for each 1 of the value; 1 when left out."}},"required":["step","at"],"additionalProperties":false}}},"required":["name"],"additionalProperties":false},"description":"The values that may change, and the numbers of the steps that go along. Each is tried at its least and its most."}"#,
         ),
         fields::ITEMS,
         fields::PARTS,
         fields::BASE,
+        fields::RENAME,
         fields::REMOVE,
     ],
 );
@@ -124,6 +125,7 @@ fn run(args: &Value, cx: &mut Cx) -> Result<Rows, String> {
 /// A value as a call says it: what it is drawn at may be left out where a number goes along whole. In place of what goes along, what
 /// it is `shown` at, where the things that are picked were changed to that.
 struct Varies {
+    /// It goes to nothing where the call does not say to what.
     input: Input,
     shown: Option<f64>,
 }
@@ -132,7 +134,7 @@ impl FromJson for Varies {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
         let (name, drawn, shown) = (f.req("name")?, f.or("drawn", f64::NAN)?, f.opt("shown")?);
-        let goes = if shown.is_some() { Vec::new() } else { f.req("goes")? };
+        let goes = f.or("goes", Vec::new())?;
         Ok(Self { input: Input { name, drawn, least: f.opt("least")?, most: f.opt("most")?, goes }, shown })
     }
 }
@@ -154,29 +156,33 @@ fn shown(def: &mut RecipeDef, mut varies: Vec<Varies>, now: &Written) -> Result<
 }
 
 /// `{"name": "Post", "text": "…", "steps": [{"row", "args", …}], "varies": [{"name": "height", "least": 2000, "goes": [{"step": 1,
-/// "at": "depth"}]}], "base": [0, 0]}`; `{"name": "Post", "remove": true}` alone takes it away.
+/// "at": "depth"}]}], "base": [0, 0]}`; `{"name": "Post", "remove": true}` alone takes it away, and
+/// `"rename"` gives it another name.
 fn keep(args: &Value, cx: &mut Cx) -> Result<Rows, String> {
     let read = |f: Fields| {
         let shape = (f.opt::<String>("text")?, f.opt::<Vec<Value>>("steps")?, f.opt::<Vec<Varies>>("varies")?);
         let picked = (f.or("items", Vec::<String>::new())?, f.or("parts", Vec::<String>::new())?);
-        Ok::<_, Error>((f.req::<String>("name")?, shape, picked, f.opt::<Ref>("base")?, f.or("remove", false)?))
+        let name = (f.req::<String>("name")?, f.opt::<String>("rename")?);
+        Ok::<_, Error>((name, shape, picked, f.opt::<Ref>("base")?, f.or("remove", false)?))
     };
-    let (name, (text, steps, mut varies), (items, parts), base, remove) =
+    let ((name, rename), (text, steps, mut varies), (items, parts), base, remove) =
         Fields::of(args).and_then(read).map_err(|e| e.to_string())?;
     if remove {
         let id = named(cx.book, name.trim())?.id();
         return Ok(Rows::Try { each: Vec::new(), edits: vec![Edit::DeleteRecipe { id }], proof: None });
     }
-    let old = cx.book.recipe_named(name.trim(), None);
-    let was = old.map(|r| r.def.clone());
-    let mut def = was.unwrap_or_else(|| RecipeDef {
+    let old = match rename {
+        Some(_) => Some(named(cx.book, name.trim())?),
+        None => cx.book.recipe_named(name.trim(), None),
+    };
+    let mut def = old.map(|r| r.def.clone()).unwrap_or_else(|| RecipeDef {
         name: String::new(),
         text: String::new(),
         varies: Vec::new(),
         base: Point2::ORIGIN,
         steps: Vec::new(),
     });
-    def.name = name.trim().to_owned();
+    def.name = rename.as_deref().unwrap_or(&name).trim().to_owned();
     def.text = text.unwrap_or(def.text);
     if let Some(at) = base {
         def.base = curves(cx).resolve(&at, TOL).ok_or("`base` does not resolve")?;
@@ -198,7 +204,15 @@ fn keep(args: &Value, cx: &mut Cx) -> Result<Rows, String> {
         if varies.iter().any(|v| v.shown.is_some()) {
             return Err("name the `items` and the `parts` that were changed to show it".into());
         }
-        def.varies = varies.into_iter().map(|v| v.input).collect();
+        let mut inputs: Vec<Input> = varies.into_iter().map(|v| v.input).collect();
+        for input in inputs.iter_mut().filter(|input| input.goes.is_empty()) {
+            let Some(was) = def.varies.iter().find(|was| was.name == input.name) else { continue };
+            input.goes.clone_from(&was.goes);
+            if input.drawn.is_nan() && old.is_some_and(|old| old.def.steps == def.steps) {
+                input.drawn = was.drawn;
+            }
+        }
+        def.varies = inputs;
         for input in &mut def.varies {
             input.find_drawn(&mut def.steps)?;
         }
@@ -207,7 +221,10 @@ fn keep(args: &Value, cx: &mut Cx) -> Result<Rows, String> {
     def.check(cx.book, id.as_ref()).map_err(|e| e.to_string())?;
     // What was shown comes first, for it is held against the things as they are now.
     let mut each: Vec<_> = as_shown.into_iter().collect();
-    each.extend(tries(&def)?);
+    // What runs as it did was tried when it was kept.
+    if old.is_none_or(|old| (&old.def.steps, &old.def.varies) != (&def.steps, &def.varies)) {
+        each.extend(tries(&def)?);
+    }
     let edit = match id {
         Some(id) => Edit::SetRecipe { id, def },
         None => Edit::AddRecipe { id: cx.ids.recipe(cx.book), def },

@@ -6,10 +6,27 @@ import { choose, actions, note } from './popup.js';
 
 /** A length as typed: a number, null for an empty field, or undefined for what is no number. */
 const typed = (text) => (text === '' ? null : Number.isFinite(Number(text)) ? Number(text) : undefined);
-const shown = (n) => (n == null ? '' : String(Math.round(n * 1000) / 1000));
+export const shown = (n) => (n == null ? '' : String(Math.round(n * 1000) / 1000));
+
+/** Calls `set` with the length that a text is; false where it is no number. */
+export function number(text, set) {
+  const n = typed(text);
+  return n === undefined ? false : set(n);
+}
+
+/** A row of a table: its head, then its cells. */
+export function tableRow(head, cells) {
+  const tr = h('tr', {});
+  for (const c of [head, ...cells]) {
+    const td = h('td', {});
+    td.append(c);
+    tr.append(td);
+  }
+  return tr;
+}
 
 /** A field that calls `set` with its text when it is left with another one. Enter leaves it, Escape puts back what it was. */
-function cell(label, value, hint, set) {
+export function cell(label, value, hint, set) {
   let was = value;
   const input = h('input', {
     type: 'text', value, placeholder: hint, 'aria-label': label, title: label, autocomplete: 'off', maxlength: '64',
@@ -37,32 +54,19 @@ export function familyRows(sh, send) {
   if (!values.length) {
     return [note('No named values yet: with one, such as a width, a copy can have another size than the block.'), actions([{ text: 'Name a value', title: 'Then pick the edge that stays and the one that goes', run: measure }])];
   }
-  const number = (text, set) => {
-    const n = typed(text);
-    return n === undefined ? false : set(n);
-  };
-  const row = (head, cells) => {
-    const tr = h('tr', {});
-    for (const c of [head, ...cells]) {
-      const td = h('td', {});
-      td.append(c);
-      tr.append(td);
-    }
-    return tr;
-  };
   const gone = (label, run) => h('button', { title: label, 'aria-label': label, onclick: run }, '×');
   const table = h('table', { class: 'family', 'aria-label': 'Named values and types' });
-  table.append(row('', [...values.map((v) => cell(`Name of the value ${v.name}`, v.name, '', (rename) => !!rename && call('named_value', { name: v.name, rename }))), '']));
-  table.append(row('As drawn', [...values.map((v) => (v.drawn == null ? 'gone' : shown(v.drawn))), '']));
+  table.append(tableRow('', [...values.map((v) => cell(`Name of the value ${v.name}`, v.name, '', (rename) => !!rename && call('named_value', { name: v.name, rename }))), '']));
+  table.append(tableRow('As drawn', [...values.map((v) => (v.drawn == null ? 'gone' : shown(v.drawn))), '']));
   for (const [end, text] of [['least', 'Least'], ['most', 'Most']]) {
-    table.append(row(text, [...values.map((v) => cell(`${text} ${v.name}`, shown(v[end]), 'any', (t) => number(t, (n) => call('named_value', { name: v.name, [end]: n })))), '']));
+    table.append(tableRow(text, [...values.map((v) => cell(`${text} ${v.name}`, shown(v[end]), 'any', (t) => number(t, (n) => call('named_value', { name: v.name, [end]: n })))), '']));
   }
   for (const t of types) {
     const name = cell(`Name of the type ${t.name}`, t.name, '', (rename) => !!rename && call('block_type', { type: t.name, rename }));
     const cells = values.map((v) => cell(`${v.name} of ${t.name}`, shown(t.values[v.name]), shown(v.drawn), (text) => number(text, (n) => call('block_type', { type: t.name, values: [{ name: v.name, to: n }] }))));
-    table.append(row(name, [...cells, gone(`Remove the type ${t.name}`, () => call('block_type', { type: t.name, remove: true }))]));
+    table.append(tableRow(name, [...cells, gone(`Remove the type ${t.name}`, () => call('block_type', { type: t.name, remove: true }))]));
   }
-  table.append(row('', [...values.map((v) => gone(`Remove the value ${v.name}`, () => call('named_value', { name: v.name, remove: true }))), '']));
+  table.append(tableRow('', [...values.map((v) => gone(`Remove the value ${v.name}`, () => call('named_value', { name: v.name, remove: true }))), '']));
   let n = types.length + 1;
   while (types.some((t) => t.name === `Type ${n}`)) n++;
   const drawn = values.filter((v) => v.drawn != null).map((v) => ({ name: v.name, to: Number(shown(v.drawn)) }));
@@ -98,10 +102,7 @@ export class CopyFields {
     const fields = values.map((v) => {
       const of = type?.values[v.name] ?? v.drawn;
       const box = h('label', {}, `<span>${esc(v.name)}</span>`);
-      box.append(cell(v.name, shown(copies.values[v.name]), shown(of), (text) => {
-        const n = typed(text);
-        return n === undefined ? false : call({ values: [{ name: v.name, to: n }] });
-      }));
+      box.append(cell(v.name, shown(copies.values[v.name]), shown(of), (text) => number(text, (n) => call({ values: [{ name: v.name, to: n }] }))));
       return box;
     });
     const kinds = [['', 'As drawn'], ...types.map((t) => [t.name, t.name])];

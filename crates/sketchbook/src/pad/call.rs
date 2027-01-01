@@ -294,7 +294,17 @@ impl Pad {
     /// program's call are one. Nothing to change is no step.
     pub(super) fn run_row(&mut self, id: &str, sheet: &str, args: &Value) -> Result<(), PadError> {
         let sheet = self.live_sheet(sheet)?.id();
-        let (entry, Run::Make(run)) = self.batch(id)? else { return Err(PadError::Proposal(ProposalRefusal::Reads)) };
+        let (entry, run) = match self.batch(id)? {
+            (entry, Run::Make(run)) => (entry, run),
+            (_, Run::Rows(_)) => {
+                let seen = self.standing_on();
+                self.stand_on(sheet, &seen);
+                let ran = self.run_step(None, None, id, args);
+                self.stand_on(seen.sheet.clone(), &seen);
+                return self.commit_or_refuse(ran?.edits);
+            }
+            _ => return Err(PadError::Proposal(ProposalRefusal::Reads)),
+        };
         let all = args.as_array().unwrap_or(std::slice::from_ref(args));
         // Of several, each reads the book as the ones before left it, a copy, and all of them are one step.
         let kept = (all.len() > 1).then(|| (self.book.clone(), std::mem::take(&mut self.cache)));

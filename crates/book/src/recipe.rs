@@ -232,7 +232,12 @@ impl RecipeDef {
     /// Whether it can be run: no recipe is missing, none runs itself, and there are not too many. Asked before each run too, for a file
     /// may come from anywhere.
     pub fn can_run(&self, book: &Book) -> Result<(), String> {
-        self.reach(book, None, &mut Vec::new(), &mut Vec::new()).map(|_| ())
+        self.in_all(book).map(|_| ())
+    }
+
+    /// How many steps it runs, with those of the recipes in it.
+    pub fn in_all(&self, book: &Book) -> Result<usize, String> {
+        self.reach(book, None, &mut Vec::new(), &mut Vec::new()).map(|[_, steps]| steps)
     }
 
     /// How deep the recipes lie in one another from here on, and how many steps they are in all, its own counted. `within` are those

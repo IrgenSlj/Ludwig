@@ -56,7 +56,10 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **No new language.** No formulas and no loops: a step that repeats is an array, and a number that depends on two values goes along with both.
 - **Rejected:** a script (a file from a stranger would then be a program); a history of the whole project that is rolled back (it breaks when an early step
   changes); names for the numbers inside the steps (the steps would no longer be a call that runs).
-- **Not yet:** the hand keeps and runs one from a window (3.3, next part); what a run made does not follow when the recipe changes (3.16).
+- **By hand the same row runs** (3.3 c): a click fills in the arguments and the row does the rest, so both make the same. What follows the pointer
+  is one run of the row in a copy of the project, moved along until something of it changes. Measured in the page (2027-01-01): 100 steps
+  take 20 ms, and 45 in a project of 400 solids; 320 steps take 125 and 325, so above 100 only the place shows.
+- **Not yet:** a value is named by hand (3.3); what a run made does not follow when the recipe changes (3.16).
 
 ## What is drawn is kept as a recipe by writing it as rows (3.3, V463, V489, 2027-01-01)
 

@@ -6,8 +6,9 @@
 use super::call::{InSight, ProposalRefusal, Ran, Request};
 use super::weight::only_takes;
 use super::{Look, Pad, PadError};
-use crate::tool::Outcome;
 use crate::tool::catalogue::{Over, Rows};
+use crate::tool::{self, Outcome};
+use ludwig_book::cache::Cache;
 use ludwig_book::card::joined;
 use ludwig_book::edit::{self, Edit, History, Stamp};
 use ludwig_book::json::{Error, Fields, FromJson, Key, Value};
@@ -159,6 +160,9 @@ impl Pad {
 
     /// The outcome of a tool that gives the arguments of its row in place of edits: what a program's call of it makes.
     pub(super) fn ran(&mut self, mut out: Outcome) -> Outcome {
+        if let Some(args) = out.tries.take() {
+            return self.as_tried(&args).unwrap_or(out);
+        }
         let Some(args) = out.runs.take() else { return out };
         match self.run_step(None, None, self.entry.cmd.id, &args) {
             Ok(ran) => {
@@ -170,6 +174,18 @@ impl Pad {
             Err(why) => (out.refusal, out.said, out.done) = (Some(why.to_string().into()), None, false),
         }
         out
+    }
+
+    /// What the tool shows of what its command would make. Of one that cannot be run it shows nothing: placed, it says why.
+    fn as_tried(&mut self, args: &Value) -> Option<Outcome> {
+        let book = self.apart(|pad| {
+            let ran = pad.run_step(None, None, pad.entry.cmd.id, args).ok()?;
+            let mut book = pad.book.clone();
+            take_dry(&mut book, &ran).ok()?;
+            Some(book)
+        })?;
+        let mut cache = Cache::default();
+        Some(self.tool.tried(&mut tool::Cx { book: &book, cache: &mut cache, ..cx!(self, self.entry) }))
     }
 
     /// Runs the rows that a row stands for: a recipe's, or each list that one is tried with.
@@ -295,7 +311,8 @@ impl Pad {
             self.take_over(&mut all, over, active)?;
         }
         if !over.is_empty() {
-            all.notes.extend(self.left_behind(&all.stays, active));
+            // What its steps do to each other is no news to who places it, only what it leaves where it was drawn.
+            all.notes = self.left_behind(&all.stays, active);
         }
         all.made = things;
         Ok(all)

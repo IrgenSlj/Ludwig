@@ -104,6 +104,11 @@ pub(crate) trait Steps {
     /// The step with what was found: `take` when it is picked, else it is only pointed at and the outcome shows it.
     fn step(&mut self, found: Found, take: bool, cx: &mut Cx) -> Outcome;
 
+    /// What the step asked to see ([`Tool::tried`]).
+    fn tried(&mut self, _cx: &mut Cx) -> Outcome {
+        Outcome::default()
+    }
+
     /// Tab, or a number or word that the step or a setting reads.
     fn heard(&mut self, _act: &Act, _cx: &mut Cx) -> Heard {
         Heard::Not
@@ -342,6 +347,10 @@ impl Tool for Hand {
             Event::Cancel => self.again(cx),
             _ => Outcome::default(),
         }
+    }
+
+    fn tried(&mut self, cx: &mut Cx) -> Outcome {
+        self.steps.tried(cx)
     }
 
     fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {

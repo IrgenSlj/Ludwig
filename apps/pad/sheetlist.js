@@ -1,11 +1,12 @@
 // The project's drawings and its sketches, two of the lists of the window (lists.js), the top of the stack first. A drawing shows
-// the model or is a page with such drawings on it; blocks stand under them. A sketch is a trace laid over any of them, and has its
+// the model or is a page with such drawings on it; blocks and recipes (recipes.js) stand under them. A sketch is a trace laid over any of them, and has its
 // settings in its row, as in a sketchbook: how opaque it is, its eye, its lock and its place in the stack. A row picks the sheet
 // to draw on (once more it is renamed), and EDIT opens its settings (sheet.js). Every change is a pad command, undone like a stroke.
 
 import { h, esc, rename } from './dom.js';
 import { icon } from './icons.js';
 import { Popup, actions } from './popup.js';
+import { Recipes } from './recipes.js';
 import { SheetSettings } from './sheet.js';
 import { titled } from './setup.js';
 
@@ -24,6 +25,7 @@ export class SheetList {
   constructor(lists, send, screen, hung) {
     Object.assign(this, { lists, frame: lists.frame, el: lists.el, send, state: null, shown: '' });
     this.settings = new SheetSettings(send, () => this.close(), hung);
+    this.recipes = new Recipes(send, () => this.fill(true));
     this.more = new Popup('new-drawing', 'New drawing');
     this.share(screen);
   }
@@ -45,6 +47,7 @@ export class SheetList {
   render(s) {
     this.state = s;
     this.settings.render(s);
+    this.recipes.render(s);
     this.more.fill();
   }
 
@@ -56,17 +59,18 @@ export class SheetList {
   fill(anew = false) {
     const s = this.state;
     const sketches = this.lists.now === 'sketches';
-    const now = JSON.stringify([s.sheets, s.sheet, sketches, this.solid]);
+    const now = JSON.stringify([s.sheets, s.sheet, sketches, this.solid, Recipes.told(s)]);
     if (now === this.shown && !anew) return;
     // A name being typed keeps the rows as they are until it is done.
     if (!anew && this.el.contains(document.activeElement) && document.activeElement.matches('input[type=text]')) return;
     this.shown = now;
     const of = (is) => s.sheets.filter(is);
-    const list = (name, held) => {
+    const listed = (name, all) => {
       const el = h('div', { class: 'list', role: 'list', 'aria-label': name });
-      el.append(...held.map((sh, i) => [this.row(held, i, sketches), ...(sh.behind ? [this.behind(sh)] : [])]).reverse().flat());
+      el.append(...all);
       return el;
     };
+    const list = (name, held) => listed(name, held.map((sh, i) => [this.row(held, i, sketches), ...(sh.behind ? [this.behind(sh)] : [])]).reverse().flat());
     const head = (text) => h('div', { class: 'section', 'aria-hidden': 'true' }, text);
     const { rows, last, sub } = this.frame;
     const { scrollTop } = rows;
@@ -77,8 +81,9 @@ export class SheetList {
     } else {
       const [drawings, blocks, pages] = [of((sh) => !sketch(sh) && !sh.page && !sh.block), of((sh) => sh.block), of((sh) => sh.page && !sketch(sh))];
       sub.textContent = `${drawings.length + pages.length}`;
-      const parts = [['Drawings', drawings], ['Blocks', blocks], ['Sheets', pages]].filter(([, held]) => held.length);
-      rows.replaceChildren(...parts.flatMap(([name, held]) => [...(parts.length > 1 ? [head(name)] : []), list(name, held)]));
+      const parts = [['Drawings', drawings], ['Blocks', blocks], ['Recipes', this.recipes.all], ['Sheets', pages]].filter(([, held]) => held.length);
+      const shown = ([name, held]) => (name === 'Recipes' ? listed(name, this.recipes.rows(this.el)) : list(name, held));
+      rows.replaceChildren(...parts.flatMap((part) => [...(parts.length > 1 ? [head(part[0])] : []), shown(part)]));
     }
     rows.scrollTop = scrollTop;
     last.replaceChildren(...this.foot(sketches));
@@ -190,7 +195,7 @@ export class SheetList {
   }
 
   close() {
-    const open = this.more.close();
-    return this.settings.close() || open;
+    const open = [this.more, this.recipes, this.settings].map((win) => win.close());
+    return open.some(Boolean);
   }
 }
