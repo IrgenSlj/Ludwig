@@ -201,7 +201,8 @@ try {
     const r = document.getElementById('fits').getBoundingClientRect();
     return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && r.height <= innerHeight / 2;
   };
-  await wait(300);
+  // The screen is a phone's a moment before the view in it is: 300 ms were too short on a slow machine (2027-01-01).
+  await until(tab, () => window.pad.solids.eye.el.getBoundingClientRect().width, (w) => w === 390, 'fits: the view is as wide as the phone');
   await two(await until(tab, solid, Boolean, 'fits: the solid is on the phone'));
   await until(tab, reads, (t) => t?.startsWith('1 chosen'), 'fits: two fingers on a solid');
   check(await on(tab, small), 'fits: small on a phone in 3D');
