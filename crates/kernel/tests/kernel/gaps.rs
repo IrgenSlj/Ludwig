@@ -1,6 +1,6 @@
 //! How far apart two bodies are, against closed forms and against points strewn over both.
 
-use crate::rig::{Round, circle, moved, prism, rect, round_prism, star, straight};
+use crate::rig::{Round, arc, circle, moved, prism, rect, round_prism, star, straight};
 use crate::round_booleans::place;
 use crate::turns::{about_y, half, outline};
 use ludwig_kernel::{Body, Fineness, Gap, Stand, gap, stand};
@@ -104,6 +104,44 @@ fn solids_that_cross_are_told_by_the_first_common_point() {
     let took = start.elapsed();
     assert!(matches!(found, Some(Stand::Unjudged(_))), "{found:?}");
     assert!(took.as_millis() < 1000, "{took:?}");
+}
+
+/// A ball of five metres has hundreds of thousands of triangles, and the search looks at a few hundred of them: to sort them all, at
+/// each level of the tree, took longer than all else together.
+#[test]
+fn only_the_triangles_on_the_way_are_sorted() {
+    let (here, there) = (ball(2500.0, Vec3::ZERO), ball(2500.0, Vec3::new(3000.0, 3250.0, 2750.0)));
+    let start = std::time::Instant::now();
+    let fine = here.eased(Fineness { bow: 0.05, turn: 0.5 });
+    assert!(here.draw(fine).unwrap().faces.iter().map(|f| f.triangles.len()).sum::<usize>() > 100_000);
+    there.draw(fine).unwrap();
+    let drawn = start.elapsed();
+    close(gap(&here, &there).unwrap().distance, 3000f64.hypot(3250.0).hypot(2750.0) - 5000.0);
+    let took = start.elapsed() - drawn;
+
+    assert!(took < 10 * drawn, "{took:?}, and {drawn:?} to draw them");
+}
+
+/// A drum in a far wider one, both on the ground: the boxes of the wide one's wall hold the small one whole, and a search that went
+/// down the first branch compared up to half a million triangles of the walls before it came to the ground they share, by how
+/// the wide one was turned.
+#[test]
+fn a_solid_in_another_on_one_ground_is_found_at_once() {
+    let side = 500.0 * 0.5f64.sqrt();
+    let corners = [(side, side), (-side, side), (-side, -side), (side, -side)];
+    let small: Round = corners.map(|at| (at, arc(0.0, 0.0, true))).to_vec();
+    let small = Body::new(round_prism(&small, &[], 0.0, 90.0)).unwrap();
+    let wide = about_y(&[straight(&rect(0.0, 0.0, 4700.0, 2100.0))], None).unwrap().body;
+    let upright = Transform::rotation(Point3::ORIGIN, Dir3::new(Vec3::new(1.0, 0.0, 0.0)).unwrap(), 90.0);
+    let start = std::time::Instant::now();
+    for turned in 0..24 {
+        let place = Transform::rotation(Point3::ORIGIN, Dir3::Z, 15.0 * f64::from(turned));
+        let place = upright.then(&place).then(&Transform::translation(Vec3::new(300.0, 250.0, 0.0)));
+        let wide = wide.placed(&place).unwrap();
+        close(gap(&small, &wide).unwrap().distance, 0.0);
+    }
+    let took = start.elapsed();
+    assert!(took.as_millis() < 700, "{took:?}");
 }
 
 /// The nearest two of many points of both.

@@ -45,10 +45,17 @@ struct Tile {
     room: Box3,
 }
 
-/// Tiles by halves: the box of a run of them, and where its second half starts when it has any.
+/// Tiles by halves, each run halved when the search comes to it: of hundreds of thousands it looks at a few hundred.
 struct Tree {
     tiles: Vec<Tile>,
-    nodes: Vec<(Box3, Range<usize>, Option<[usize; 2]>)>,
+    nodes: Vec<Node>,
+}
+
+/// The box of a run of tiles, and where its halves are once it has them.
+struct Node {
+    room: Box3,
+    run: Range<usize>,
+    halves: Option<[usize; 2]>,
 }
 
 /// So many tiles are looked at one by one.
@@ -62,28 +69,30 @@ impl Tree {
     }
 
     fn node(&mut self, run: Range<usize>) -> usize {
-        let tiles = &mut self.tiles[run.clone()];
-        let room = tiles.iter().map(|t| t.room).reduce(Box3::union).expect("a body has faces");
-        let place = self.nodes.len();
-        self.nodes.push((room, run.clone(), None));
-        if run.len() > FEW {
-            let size = room.size();
-            let along = |t: &Tile| {
-                let p = t.room.min.lerp(t.room.max, 0.5);
-                if size.x >= size.y && size.x >= size.z {
-                    p.x
-                } else if size.y >= size.z {
-                    p.y
-                } else {
-                    p.z
-                }
-            };
-            sort_by(tiles, |a, b| along(a).total_cmp(&along(b)));
-            let middle = run.start + run.len() / 2;
-            let halves = [self.node(run.start..middle), self.node(middle..run.end)];
-            self.nodes[place].2 = Some(halves);
+        let room = self.tiles[run.clone()].iter().map(|t| t.room).reduce(Box3::union).expect("a body has faces");
+        self.nodes.push(Node { room, run, halves: None });
+        self.nodes.len() - 1
+    }
+
+    /// The two halves of a node with more than a few tiles, along its longest side.
+    fn halves(&mut self, of: usize) -> [usize; 2] {
+        let Node { room, ref run, halves } = self.nodes[of];
+        if let Some(halves) = halves {
+            return halves;
         }
-        place
+        let (run, size) = (run.clone(), room.size());
+        let along = |p: Point3| match size {
+            _ if size.x >= size.y && size.x >= size.z => p.x,
+            _ if size.y >= size.z => p.y,
+            _ => p.z,
+        };
+        // Twice the middle of its box.
+        let place = |t: &Tile| along(t.room.min) + along(t.room.max);
+        sort_by(&mut self.tiles[run.clone()], |a, b| place(a).total_cmp(&place(b)));
+        let middle = run.start + run.len() / 2;
+        let halves = [self.node(run.start..middle), self.node(middle..run.end)];
+        self.nodes[of].halves = Some(halves);
+        halves
     }
 }
 
@@ -226,7 +235,7 @@ fn tree(body: &Body) -> Option<(Tree, f64)> {
     }
     let tree = Tree::new(all);
     // A very large arc is drawn in so many parts and no more.
-    let most = 4e-7 * tree.nodes[0].0.size().length();
+    let most = 4e-7 * tree.nodes[0].room.size().length();
     let flat = body.arcs.is_empty();
     Some((tree, if flat { RESOLUTION } else { fine.bow + most }))
 }
@@ -237,33 +246,40 @@ pub fn gap(first: &Body, second: &Body) -> Option<Gap> {
     if first.rising().or(second.rising()).is_some() {
         return None;
     }
-    let ((a, near), (b, far)) = (tree(first)?, tree(second)?);
+    let ((mut a, near), (mut b, far)) = (tree(first)?, tree(second)?);
     let sides = [Parts::new(first), Parts::new(second)];
     let slack = 2.0 * (near + far);
+    let guess = guessed(&sides);
+    if guess.distance <= RESOLUTION {
+        return Some(guess);
+    }
     // The nearest tiles so far of each pair of faces.
-    let mut found: Vec<([usize; 2], [Point3; 2])> = vec![];
-    let mut least = f64::INFINITY;
-    let mut open = vec![(0, 0, between(&a.nodes[0].0, &b.nodes[0].0))];
+    let mut found = vec![(guess.faces, guess.at)];
+    let mut least = guess.distance;
+    let mut open = vec![(0, 0, between(&a.nodes[0].room, &b.nodes[0].room))];
     while let Some((i, j, apart)) = open.pop() {
         if apart > least + slack {
             continue;
         }
-        let ((room, run, halves), (other, along, others)) = (&a.nodes[i], &b.nodes[j]);
-        let mut next: Vec<(usize, usize, f64)> = match (halves, others) {
-            (Some(h), Some(_)) if room.size().length() >= other.size().length() => h.map(|i| (i, j, 0.0)).to_vec(),
-            (_, Some(h)) => h.map(|j| (i, j, 0.0)).to_vec(),
-            (Some(h), None) => h.map(|i| (i, j, 0.0)).to_vec(),
-            (None, None) => vec![],
-        };
-        next.iter_mut().for_each(|(i, j, d)| *d = between(&a.nodes[*i].0, &b.nodes[*j].0));
+        let (one, other) = (&a.nodes[i], &b.nodes[j]);
+        let (many, others) = (one.run.len() > FEW, other.run.len() > FEW);
+        let mut next: Vec<(usize, usize, f64)> =
+            if many && (!others || one.room.size().length() >= other.room.size().length()) {
+                a.halves(i).map(|i| (i, j, 0.0)).to_vec()
+            } else if others {
+                b.halves(j).map(|j| (i, j, 0.0)).to_vec()
+            } else {
+                vec![]
+            };
+        next.iter_mut().for_each(|(i, j, d)| *d = between(&a.nodes[*i].room, &b.nodes[*j].room));
         // The nearer one is looked at first.
         sort_by(&mut next, |p, q| q.2.total_cmp(&p.2));
         if !next.is_empty() {
             open.extend(next);
             continue;
         }
-        for s in &a.tiles[run.clone()] {
-            for t in &b.tiles[along.clone()] {
+        for s in &a.tiles[a.nodes[i].run.clone()] {
+            for t in &b.tiles[b.nodes[j].run.clone()] {
                 if between(&s.room, &t.room) > least + slack {
                     continue;
                 }
@@ -290,6 +306,28 @@ pub fn gap(first: &Body, second: &Body) -> Option<Gap> {
     let gaps = found.into_iter().map(|(faces, at)| settled(&sides, faces, at));
     gaps.min_by(|a, b| a.distance.total_cmp(&b.distance))
 }
+
+/// A first guess, from the middle between two bodies, or of what their boxes share: a point of each goes to the nearest one of the
+/// other, a few times. Two that cross or touch have mostly met by then. For others it is a distance that nothing farther needs to
+/// be looked at for: among boxes that overlap, the search would go down any of them first.
+fn guessed(sides: &[Parts; 2]) -> Gap {
+    let nearest = |side: usize, p: Point3| {
+        let all = (0..sides[side].body.faces.len()).map(|f| (f, sides[side].nearest(f, p)));
+        all.min_by(|a, b| a.1.distance(p).total_cmp(&b.1.distance(p))).expect("a body has faces")
+    };
+    let [a, b] = [0, 1].map(|side| sides[side].body.bounds());
+    let low = Point3::new(a.min.x.max(b.min.x), a.min.y.max(b.min.y), a.min.z.max(b.min.z));
+    let high = Point3::new(a.max.x.min(b.max.x), a.max.y.min(b.max.y), a.max.z.min(b.max.z));
+    let mut two = [(0, low.lerp(high, 0.5)); 2];
+    for _ in 0..GUESSES {
+        two[0] = nearest(0, two[1].1);
+        two[1] = nearest(1, two[0].1);
+    }
+    settled(sides, two.map(|t| t.0), two.map(|t| t.1))
+}
+
+/// So often the points of a first guess may come to another pair of faces.
+const GUESSES: usize = 4;
 
 /// From two points near two faces, the points of the faces that are nearest to each other there.
 fn settled(sides: &[Parts; 2], faces: [usize; 2], [_, q]: [Point3; 2]) -> Gap {
