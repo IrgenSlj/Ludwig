@@ -249,6 +249,10 @@ pub static LINE_WEIGHTS: C = C::new("line_weights", "Line weights", F::Change, T
 /// Length and angle beside the pointer while one draws, or the two sides of a box, and what is typed.
 pub static AT_POINTER: C = C::new("at_pointer", "Values at pointer", F::Change, T::Look, L::Instant)
     .words("dynamic input length angle cursor size live readout");
+/// Shows the points of the one thing that is picked, or no longer: in all drawings, or in 3D and sketches too where one is in hand.
+pub static POINTS: C = C::new("points", "Points", F::Change, T::Look, L::Instant)
+    .keys(&[Key::anywhere("F9")])
+    .words("grips handles control ends corners middles centres picked selection squares");
 /// The three in one window beside its key: what helps the hand to be exact.
 pub static ASSIST: C = C::new("assist", "Assist", F::Change, T::Look, L::Instant)
     .keys(&[Key::primary("4")])
@@ -512,6 +516,7 @@ pub static ROWS: &[&C] = &[
     &OSNAP,
     &LINE_WEIGHTS,
     &AT_POINTER,
+    &POINTS,
     &ASSIST,
     &PLACE_VIEW,
     &LAY_OUT,

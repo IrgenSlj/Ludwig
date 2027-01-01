@@ -7,6 +7,7 @@ use super::command::{Command, Tint};
 use super::display::Stored;
 use super::fitting::Clicked;
 use super::gather::By;
+use super::points::PointsTo;
 use super::sight::Sighted;
 use super::{Relayer, Restyle};
 use ludwig_book::grid::GridId;
@@ -55,6 +56,7 @@ enum Verb {
     TapGap,
     InstrumentEdge,
     Assist,
+    Points,
     Stabilization,
     InstrumentSize,
     Display,
@@ -139,6 +141,7 @@ names!(Verb {
     TapGap: "tap_gap",
     InstrumentEdge: "instrument_edge",
     Assist: "assist",
+    Points: "points",
     Stabilization: "stabilization",
     InstrumentSize: "instrument_size",
     Display: "display",
@@ -232,6 +235,7 @@ impl FromJson for Command {
             Verb::TapGap => Command::TapGap { ms: f.req("ms")? },
             Verb::InstrumentEdge => Command::InstrumentEdge { alignment: f.req("alignment")? },
             Verb::Assist => Command::Assist(Reassist::read(v)?),
+            Verb::Points => Command::Points(PointsTo::read(v)?),
             Verb::Stabilization => Command::Stabilization { percent: f.opt("percent")? },
             Verb::InstrumentSize => Command::InstrumentSize { kind: f.req("kind")?, percent: f.req("percent")? },
             Verb::Display => Command::Display { display: f.req::<Stored<_>>("display")?.0 },

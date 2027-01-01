@@ -9,6 +9,7 @@ use super::chosen::PROPERTIES;
 use super::gather::PREVIOUS;
 use super::group::{back, front};
 use super::lock::LOCK;
+use super::points::POINTS;
 use super::sheets::is_plan;
 use super::zooming::WAYS;
 use super::{Pad, PadError};
@@ -89,6 +90,7 @@ fn instants() -> impl Iterator<Item = &'static Instant> {
         .chain(PROPERTIES)
         .chain(CHOOSE)
         .chain(ASSIST)
+        .chain(POINTS)
 }
 
 /// What a program's row does by hand with nothing said beside it.

@@ -19,6 +19,7 @@ mod hatcher;
 mod look;
 mod matcher;
 pub(crate) mod picked;
+mod points;
 mod polyline;
 mod region;
 pub(crate) mod select;
@@ -42,6 +43,8 @@ pub use freehand::Freehand;
 pub use hand::Hand;
 pub use hatcher::Hatcher;
 pub use matcher::Matcher;
+pub(crate) use points::is_sketch;
+pub use points::{Points, PointsOn};
 pub use polyline::Polyline;
 pub use region::{Region, sliver};
 pub use select::Select;
@@ -405,6 +408,8 @@ pub struct Cx<'a> {
     pub held: Option<Hold>,
     /// What helps the hand to be exact, Shift reckoned with.
     pub assist: Assist,
+    /// Where what is picked shows its points.
+    pub points: &'a Points,
     /// What a call has to say beside its edits, for whoever approves them.
     pub notes: Vec<String>,
     pub aim: Aim,
@@ -422,6 +427,13 @@ impl Cx<'_> {
 
     pub fn active(&self) -> Option<&Sheet> {
         self.book.sheet(self.sheet)
+    }
+
+    /// How many sheet units a px is, where these show their points on the sheet in hand.
+    pub(crate) fn points_of(&self, picked: &Things) -> Option<f64> {
+        let sketch = points::is_sketch(self.active()?.head.kind, self.layered);
+        let shown = self.points.show(self.sheet, picked, (Some(self.sheet), self.assist.points, sketch));
+        shown.then_some(self.units_per_px)
     }
 
     /// The sketch in hand, which has layers of its own (2.7); `None` where a layer's name means one of the project.

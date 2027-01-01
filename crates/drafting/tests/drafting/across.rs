@@ -33,6 +33,7 @@ fn named(r: &Rig, name: &str) -> String {
 /// A plan with two lines, and the views of it from the front, from the back and from the left. The front is in hand.
 fn rig() -> Rig {
     let mut r = Rig::new(Catalogue::with(&ENTRIES));
+    r.cmd(r#"{"do":"points","all":"off"}"#); // `points.rs` has those of what is picked
     let anchor = Anchor::View { view: "plan".into(), frame: Frame::plan(Point3::default()) };
     commit(&mut r, vec![Edit::AddSheet { id: sid("plan"), name: "Plan".into(), kind: SheetKind::Paper, anchor }]);
     r.in_2d();

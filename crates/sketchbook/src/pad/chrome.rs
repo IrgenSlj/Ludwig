@@ -12,6 +12,7 @@ use super::made_by::MadeBy;
 use super::materials::MaterialsView;
 use super::mode::{ModeView, Offer, OwnView};
 use super::paper::{cut_of, size_name};
+use super::points::PointsView;
 use super::sketch::{Behind, Under};
 use super::zooming::WAYS;
 use super::{LayersView, Pad, Prefs, PrintsView};
@@ -369,6 +370,8 @@ pub struct Chrome {
     pub materials: Option<MaterialsView>,
     /// What helps the hand to be exact, and its window.
     pub assist: AssistView,
+    /// Whether the view in hand, and the one thing that is picked, show points.
+    pub points: PointsView,
     /// The solids that light up as the pointer is on what names them, in 3D.
     pub looked: Vec<Solid>,
     /// The keys that fit what is chosen, while they are out.
@@ -644,6 +647,7 @@ impl ToJson for Chrome {
             .field_if(self.scenes.is_some(), "scenes", &self.scenes)
             .field_if(self.materials.is_some(), "materials", &self.materials)
             .field("assist", &self.assist)
+            .field("points", &self.points)
             .field_if(!self.looked.is_empty(), "looked", &self.looked)
             .field_if(self.fits.is_some(), "fits", &self.fits)
             .field_if(self.ask.is_some(), "ask", &self.ask);
@@ -905,6 +909,7 @@ impl Pad {
             scenes: self.scenes_view(),
             materials: self.materials_view(),
             assist: self.assist_view(),
+            points: self.points_view(),
             looked: self.looked(),
             fits: self.fits_view(),
             ask: self.ask_view(),

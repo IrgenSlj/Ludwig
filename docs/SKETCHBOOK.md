@@ -154,6 +154,11 @@ Ctrl 4 opens Assist. The choices stay with the person across books and modes.
   A place or a height is taken as the finger lifts; where something goes waits for the key that says how far.
   A tap where a key rests wakes that key and draws nothing. A tool taken while a page or a sketch is open turns to the first flat, free drawing,
   or begins one (V385). 3D put beside an empty page does the same at once; a page with something on it stays (V390).
+- F9 switches points (V442). The one thing that is picked shows small blue squares at its ends, corners, middles and centre; a smooth curve
+  shows the points it was drawn by, a solid the corners that the view sees. They keep one size at any zoom, never print, and where two
+  would touch none shows. Drawings show them at first; a sketch and 3D wait until they are asked. The nearest word wins: of the thing
+  (Properties), of the view (its menu), of all (Assist). The last is kept with the person, the other two while the project is open.
+  Typed: `points off`, `points all`, `points here off`, `points always`, `points as view`.
 - Values at pointer is on at first: one small line beside a mouse or a pen says length and angle, or the two sides of a box, and what is typed in
   their place. A finger has none, and 3D has its marks.
 - Line weights is off at first: a drawing of the model shows every line one pixel wide at any zoom, whatever it prints. On, it shows how

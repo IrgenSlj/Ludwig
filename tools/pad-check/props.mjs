@@ -64,8 +64,24 @@ try {
   const [key, ai] = [await on(tab, box, 'props-key'), await on(tab, box, 'ai-key')];
   check(key.bottom < ai.top && Math.abs(key.left - ai.left) < 1, `props: its key stands over the AI window's: ${JSON.stringify([key, ai])}`);
   await tab.click((key.left + key.right) / 2, (key.top + key.bottom) / 2);
-  await until(tab, rows, (t) => /^1 line \| Layer: No layer \| Colour: [^|…]+ \| Line: Solid \| Thickness: 0\.\d+ \| Length: 3000$/.test(t), 'props: one line, told');
+  await until(tab, rows, (t) => /^1 line \| Layer: No layer \| Colour: [^|…]+ \| Line: Solid \| Thickness: 0\.\d+ \| Length: 3000 \| Points: As the view$/.test(t), 'props: one line, told');
   await shot(tab, 'SHOT');
+  // Whether it shows its points: the window says it of this line, the menu of the view of all that is picked there (V442).
+  const points = () => window.pad.pad.chrome().points;
+  await on(tab, pressed, 'Points', 'Never');
+  await until(tab, points, (p) => p.picked === 'never' && p.here, 'props: this line shows none, its view still does');
+  await on(tab, pressed, 'Points', 'As the view');
+  await until(tab, points, (p) => p.picked === 'view', 'props: and is as its view again');
+  await on(tab, () => document.querySelector('.view-key').click());
+  const inMenu = () => document.querySelector('#views [aria-label=Picked] button')?.ariaPressed;
+  await until(tab, inMenu, (is) => is === 'true', 'props: the menu of the view says that it shows points');
+  await shot(tab, 'SHOT_MENU');
+  for (const is of ['false', 'true']) {
+    await on(tab, () => document.querySelector('#views [aria-label=Picked] button').click());
+    await until(tab, inMenu, (now) => now === is, `props: a press there turns it to ${is}`);
+  }
+  await tab.key('Escape');
+  await until(tab, rows, (t) => t?.startsWith('1 line'), 'props: the line stays picked');
 
   // The thickness is typed, or taken from the list that typing shortens.
   const enter = () => document.querySelector('#properties input[aria-label=Thickness]').focus();

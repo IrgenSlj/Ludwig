@@ -2,6 +2,7 @@
 //! and an instrument where it is asked to, to a round angle, and snap draws a place to an exact point near it. All three are
 //! the person's settings, not the drawing's, and hold the hand alone: a place typed or called is where it was given.
 
+use super::PointsOn;
 use crate::{Point2, Vec2};
 use ludwig_book::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value};
 use ludwig_plane::guide::Guide;
@@ -78,6 +79,8 @@ pub struct Assist {
     pub weights: bool,
     /// Whether length and angle stand beside the pointer (V400).
     pub values: bool,
+    /// Where what is picked shows its points (V442).
+    pub points: PointsOn,
 }
 
 impl Default for Assist {
@@ -93,6 +96,7 @@ impl Default for Assist {
             kinds,
             weights: false,
             values: true,
+            points: PointsOn::default(),
         }
     }
 }
@@ -137,7 +141,7 @@ impl Assist {
         o.field("ortho", &self.ortho).field("polar", &self.polar).field("step", &self.step);
         o.field("lines", &self.lines).field("instruments", &self.instruments);
         o.field("osnap", &self.osnap).field("off", &off).field("weights", &self.weights);
-        o.field("values", &self.values);
+        o.field("values", &self.values).field("points", &self.points);
     }
 }
 
@@ -156,6 +160,7 @@ impl FromJson for Assist {
             osnap: f.or("osnap", d.osnap)?,
             weights: f.or("weights", d.weights)?,
             values: f.or("values", d.values)?,
+            points: f.or("points", d.points)?,
             kinds: off.fold(d.kinds, |kinds, s| kinds.without(s.kind)),
         })
     }

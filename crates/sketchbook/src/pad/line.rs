@@ -557,7 +557,10 @@ impl Pad {
         let here = self.typeable(self.mode);
         let means = |word: &str| {
             let there = |(mode, _)| whole(&plain(word), &self.typeable(mode)).is_some();
-            whole(&plain(word), &here).is_some() || self.elsewhere(word).is_some_and(there) || Self::is_assist(word)
+            whole(&plain(word), &here).is_some()
+                || self.elsewhere(word).is_some_and(there)
+                || Self::is_assist(word)
+                || Self::points_to(word).is_some()
         };
         let named = cuts.iter().rev().find(|(word, _)| means(word));
         let alone = || {
@@ -635,7 +638,9 @@ impl Pad {
         if let Some(answer) = self.answered(text).or_else(|| self.placed(text)) {
             return Ok(self.line.answer(text, answer));
         }
-        if let Some(answer) = self.setting_typed(text).or_else(|| self.assist_typed(text)) {
+        if let Some(answer) =
+            self.setting_typed(text).or_else(|| self.assist_typed(text)).or_else(|| self.points_typed(text))
+        {
             return Ok(self.line.answer(text, answer));
         }
         let word = plain(text);

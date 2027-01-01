@@ -66,6 +66,7 @@ export class Assist {
       h('hr'),
       head('line_weights', 'Line weights', 'Line weights: a drawing shows how thick its lines print', a.weights),
       head('at_pointer', 'Values at pointer', 'Values at pointer: length and angle while one draws, and what is typed', a.values),
+      head('points', 'Points', 'Points: the ends, corners and centres of the one thing that is picked (F9)', a.points !== 'off'),
     );
     if (held) this.frame.rows.querySelector(`button[title="${CSS.escape(held)}"]`)?.focus();
   }

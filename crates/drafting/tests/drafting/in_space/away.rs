@@ -27,6 +27,7 @@ const WAS: [[i64; 3]; 3] = [[0, 0, 1000], [0, 2000, 0], [0, 3000, 0]];
 /// One line on each of two drawings, the one of the frame in hand, in 3D.
 fn two() -> Rig {
     let mut r = with_a_line();
+    r.cmd(r#"{"do":"points","all":"off"}"#); // `points.rs` has those of what is picked
     r.cmd(r#"{"do":"in_view","space":false}"#);
     open(&mut r, "sill");
     call(&mut r, "line", r#"{"refs":[[0,3000],[4000,3000]]}"#);

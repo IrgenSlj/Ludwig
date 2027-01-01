@@ -121,6 +121,13 @@ pub static SETTINGS: &[Setting] = &[
         "assist.values",
     ),
     row(
+        ("points", "Points", DRAWING),
+        "grips handles corners ends",
+        "Where the one thing that is picked shows its points",
+        Choice(&[("flat", "drawings"), ("all", "every view"), ("off", "nowhere")]),
+        "assist.points",
+    ),
+    row(
         ("keys_rest", "Keys rest", LOOK),
         "hide fade",
         "How long after the last input all keys go",

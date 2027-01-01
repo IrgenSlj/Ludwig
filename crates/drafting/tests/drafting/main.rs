@@ -92,6 +92,7 @@ mod place_view;
 mod plan;
 mod pointed;
 mod pointer;
+mod points;
 mod press;
 mod print_look;
 mod properties;

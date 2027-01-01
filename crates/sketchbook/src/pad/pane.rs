@@ -25,6 +25,8 @@ pub struct Pane {
     seen: Option<u64>,
     /// What it shows as picked: the solids, and the lines where it is another view of the sheet in hand (V437).
     lit: Things,
+    /// How many sheet units a px was as the points of that were drawn; none where they do not show.
+    points: Option<f64>,
     /// How it stood before each zoom that all views made together.
     before: Vec<Viewport>,
 }
@@ -40,6 +42,7 @@ impl Default for Pane {
             cache: Cache::default(),
             seen: None,
             lit: Things::default(),
+            points: None,
             before: Vec::new(),
         }
     }
@@ -113,10 +116,12 @@ impl Pane {
             }
         }
         let lit = pad.held_things().seen_on(&pad.book, &pad.sheet, &self.sheet);
-        if lit != self.lit || fresh && !lit.is_empty() {
-            let parts = picked::parts(&pad.book, &self.sheet, &lit, Vec2::ZERO, &mut self.cache);
+        // The points are as large at any zoom.
+        let points = (!lit.is_empty() && pad.points_on(&self.sheet)).then(|| 1.0 / self.view.px_per_unit);
+        if lit != self.lit || fresh && !lit.is_empty() || points != self.points {
+            let parts = picked::parts(&pad.book, &self.sheet, &lit, Vec2::ZERO, points, &mut self.cache);
             self.scene.draft(&self.sheet, &Draft { parts, ..Draft::default() }, &[]);
-            self.lit = lit;
+            (self.lit, self.points) = (lit, points);
         }
         self.scene.thin(&pad.book, &self.sheet, pad.shows_thin());
         self.scene.take()

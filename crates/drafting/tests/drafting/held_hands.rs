@@ -151,6 +151,7 @@ fn sheet() -> &'static str {
 /// Ludwig in a mode, open on that sheet, with the tool taken in hand.
 fn full(mode: Mode, tool: &str) -> Rig {
     let mut r = Rig::new(Catalogue::with(&ENTRIES));
+    r.cmd(r#"{"do":"points","all":"off"}"#); // `points.rs` has those of what is picked
     r.pad.command(Command::Load { book: sheet().into() }).unwrap();
     r.cmd(r#"{"do":"select","sheet":"sill"}"#);
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);

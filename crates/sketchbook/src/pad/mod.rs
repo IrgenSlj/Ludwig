@@ -27,6 +27,7 @@ macro_rules! cx {
             high: $pad.places.high(),
             held: $pad.places.hold(),
             assist: $pad.places.helped($pad.assist.now).shifted($pad.mods.shift),
+            points: &$pad.points,
             ids: &mut $pad.ids,
             guide: ludwig_book::model::Guide::Hand,
             edge_ink: None,
@@ -80,6 +81,7 @@ mod paper;
 mod places;
 mod plan;
 mod play;
+mod points;
 mod prefs;
 mod prints;
 mod record;
@@ -121,6 +123,7 @@ pub(crate) use paper::setup_call;
 pub use paper::{CUSTOM, ENDLESS, Restyle, new_page, new_sketch};
 pub use plan::{Does, Plan, PlanStep};
 pub use play::{Play, Played};
+pub use points::{OfPicked, PointsTo, PointsView};
 pub use prefs::{Blank, Prefs};
 pub use prints::{PrintsView, Touched};
 pub use record::InShort;
@@ -299,6 +302,8 @@ pub struct Pad {
     lit_material: Option<String>,
     /// What helps the hand to be exact, and its window.
     assist: assist::Assisting,
+    /// Where what is picked shows its points, as far as it was said of a view or a thing.
+    points: crate::tool::Points,
     /// The keys that fit what is chosen, while they are out.
     fitting: Option<fitting::Fitting>,
     /// What Layer alone did, for the same key to bring it back.
@@ -413,6 +418,7 @@ impl Pad {
             materials: false,
             lit_material: None,
             assist: Default::default(),
+            points: Default::default(),
             fitting: None,
             alone: None,
             lift: LiftOn::default(),
@@ -548,7 +554,8 @@ impl Pad {
         self.sync_desk();
         self.show_proposal();
         let busy = self.tool.busy();
-        if (!busy || self.changed.book) && self.tune.is_none() {
+        let turned = (self.changed.view || self.changed.chrome) && self.points_turned();
+        if (!busy || self.changed.book || turned) && self.tune.is_none() {
             let mut cx = cx!(self, self.entry);
             let shown = if busy { self.tool.follow(&mut cx) } else { self.tool.refresh(&mut cx) };
             if let Some(d) = shown {

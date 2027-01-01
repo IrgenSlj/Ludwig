@@ -202,4 +202,5 @@ pub const CAME: &[&str] = &[
     "hair",
     "bristle",
     "cycle_back",
+    "points",
 ];

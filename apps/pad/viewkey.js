@@ -125,7 +125,7 @@ export class ViewKeys {
     const seen = inSpace(at);
     return {
       sub: windows.name(at),
-      rows: [this.split(), ...(seen ? [this.looks(), this.colours(), ...this.lights(), this.places(), ...this.camera()] : []), ...this.drawn(), this.shows()],
+      rows: [this.split(), ...(seen ? [this.looks(), this.colours(), ...this.lights(), this.places(), ...this.camera()] : []), ...this.drawn(), this.shows(), this.picked()],
       foot: this.foot(seen),
     };
   }
@@ -296,6 +296,14 @@ export class ViewKeys {
       ...one('Beyond the cut', shows.beyond, 'beyond', 'What lies behind the cut, in fine lines'),
       ...one('Hidden lines', shows.hidden, 'hidden_lines', 'What lies hidden behind other parts, dashed'),
       ...(cuts ? [key('In 3D', this.away((at) => windows.show(at, { place: PERSPECTIVE, cut: at.sheet })), { title: 'The solids cut open there, in perspective' })] : [])]);
+  }
+
+  /** What a drawing shows of the one thing that is picked; a menu of it takes it in hand. */
+  picked() {
+    const { at, windows } = this;
+    if (!flat(at)) return null;
+    const { here } = windows.s.points;
+    return row('Picked', [key('Points', () => windows.send({ do: 'points', here: !here }), { 'aria-pressed': String(here), title: 'Its ends, corners, middles and centre (F9 in all views)' })]);
   }
 
   figures(cls) {

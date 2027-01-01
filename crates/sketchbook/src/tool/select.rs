@@ -358,7 +358,8 @@ impl Select {
             draft.hidden = lit.iter().filter(|id| sheet.item(id).is_some_and(|i| !i.meta.deleted)).cloned().collect();
         }
         let Things { away, solids, .. } = if moving { Things::default() } else { self.picked.clone() };
-        draft.parts = picked::parts(cx.book, cx.sheet, &Things { items: lit, away, solids }, d, cx.cache);
+        let points = (!self.gathers && self.grid.is_none()).then(|| cx.points_of(&self.picked)).flatten();
+        draft.parts = picked::parts(cx.book, cx.sheet, &Things { items: lit, away, solids }, d, points, cx.cache);
         if let Some(of) = &self.grid {
             // On a light casing, which carries it on a dark sheet.
             let segs = shown::lines(cx.book, sheet, &of.grid, &of.lines);

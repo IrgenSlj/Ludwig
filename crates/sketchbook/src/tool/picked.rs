@@ -2,6 +2,7 @@
 //! there to colour, a picture or a solid that the drawing does not show, has a dashed box.
 
 use super::Things;
+use super::points::Marks;
 use crate::Vec2;
 use ludwig_book::cache::{Cache, Derived};
 use ludwig_book::hit::Bounds;
@@ -12,8 +13,16 @@ use ludwig_book::section;
 /// Over a hatch or a fill the colour lets through what lies on it.
 const THIN: Rgba = Rgba(SELECT.0 & !0xff | 0x80);
 
-/// The parts that show these as picked on `sheet`, moved by `by`.
-pub(crate) fn parts(book: &Book, sheet: &SheetId, picked: &Things, by: Vec2, cache: &mut Cache) -> Vec<Part> {
+/// The parts that show these as picked on `sheet`, moved by `by`; their points too where it is given how many sheet units a px is
+/// ([`super::points`]).
+pub(crate) fn parts(
+    book: &Book,
+    sheet: &SheetId,
+    picked: &Things,
+    by: Vec2,
+    points: Option<f64>,
+    cache: &mut Cache,
+) -> Vec<Part> {
     let Some(on) = book.sheet(sheet).filter(|_| !picked.is_empty()) else { return Vec::new() };
     let outlines = picked.outlines(book, sheet);
     let taken = |item: &Item| picked.items.iter().chain(&outlines).any(|id| id.0 == item.meta.id);
@@ -23,9 +32,16 @@ pub(crate) fn parts(book: &Book, sheet: &SheetId, picked: &Things, by: Vec2, cac
     };
     let mark = |on| Part { geom: Geom::Lit(on), colour: SELECT };
     let mut all = vec![mark(true)];
+    let mut marks = Marks::default();
     let drawn = on.live().filter(|item| !item.stood);
     for item in drawn.filter(|item| taken(item) || picked.stands(on, item) || of_solid(item)) {
         lit(item, cache.get(book, sheet, item), by, &mut all);
+        match points {
+            None => {}
+            Some(_) if picked.solids.is_empty() => marks.take(item),
+            Some(_) if !section::hidden(on, item) => marks.take_solid(item),
+            Some(_) => {}
+        }
     }
     // None of them has a line here.
     if all.len() == 1 {
@@ -35,12 +51,13 @@ pub(crate) fn parts(book: &Book, sheet: &SheetId, picked: &Things, by: Vec2, cac
     }
     let rest = picked.undrawn(book, sheet).boxes(book, sheet);
     all.extend(rest.into_iter().map(|b| boxed(b, by)));
+    all.extend(points.and_then(|units_per_px| marks.parts(units_per_px, by)));
     all
 }
 
 /// All that these are on `sheet`, for a view that shows them.
 pub(crate) fn bounds(book: &Book, sheet: &SheetId, picked: &Things, cache: &mut Cache) -> Option<Bounds> {
-    let all = parts(book, sheet, picked, Vec2::ZERO, cache);
+    let all = parts(book, sheet, picked, Vec2::ZERO, None, cache);
     Bounds::of(all.iter().filter(|p| !matches!(p.geom, Geom::Endless { .. })).flat_map(Part::points))
 }
 

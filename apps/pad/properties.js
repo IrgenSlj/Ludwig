@@ -12,6 +12,8 @@ import { actions, field, holds, keys, note, reason, typed } from './popup.js';
 const TITLE = 'Properties of what is chosen (PR, Ctrl 1)';
 const SEVERAL = 'Several';
 const OWN = 'Instrument’s own';
+/** What can be said of the points of one thing. */
+const POINTS = [['view', 'As the view'], ['always', 'Always'], ['never', 'Never']];
 /** What a row says where no colour is given: a line has its instrument's, a solid its part's or the view's. */
 const plain = (r) => (r.run !== 'describe' ? OWN : r.usual ? 'As its part' : 'As the view');
 
@@ -84,7 +86,7 @@ export class Properties {
     if (!all) return void this.frame.show(false);
     this.sheet = all.on ?? this.state.sheet;
     const { likens, selected } = this.state.status;
-    const now = JSON.stringify([all, likens, selected]);
+    const now = JSON.stringify([all, likens, selected, this.state.points]);
     if (now === this.shown) return;
     // What is typed is not taken away under the person's hand, unless they chose something else.
     const who = JSON.stringify([all.title, all.rows.map((r) => r.to)]);
@@ -124,7 +126,8 @@ export class Properties {
       return void this.frame.rows.replaceChildren(note('Pick the thing to copy from.'), note(`${look} to ${to === 1 ? 'it' : `all ${to}`}.`));
     }
     // In two halves, which stand beside each other where the window is wide.
-    const rows = [...all.rows.map((r) => [this.row(r), r.lengths && this.lengths(r, all.rows)].filter(Boolean)), add ? [add] : []];
+    const points = this.points();
+    const rows = [...all.rows.map((r) => [this.row(r), r.lengths && this.lengths(r, all.rows)].filter(Boolean)), points ? [points] : [], add ? [add] : []];
     const halves = [rows.slice(0, Math.ceil(rows.length / 2)), rows.slice(Math.ceil(rows.length / 2))].map((some) => {
       const half = h('div', { class: 'half' });
       half.append(...some.flat());
@@ -132,6 +135,17 @@ export class Properties {
     });
     this.frame.rows.replaceChildren(...[kinds, of, ...halves, all.stays && note(all.stays)].filter(Boolean));
     if (this.next >= 0) this.stops()[this.next]?.focus();
+  }
+
+  /** Whether the one thing that is picked shows its points: nothing of the book, so no row of its. */
+  points() {
+    const { picked } = this.state.points;
+    if (!picked) return null;
+    const called = (value) => POINTS.find(([v]) => v === value)[1];
+    return listed('Points', { value: called(picked), hint: '', texts: POINTS.map(([, text]) => text), names: true }, (text) => {
+      const one = POINTS.find(([, t]) => t.toLowerCase() === text.toLowerCase());
+      if (one) this.send({ do: 'points', picked: one[0] });
+    });
   }
 
   /** What a row says, as a person reads it. */

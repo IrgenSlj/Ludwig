@@ -209,6 +209,7 @@ fn lit(other: &mut Pane, r: &Rig) -> Option<Vec<Part>> {
 #[test]
 fn a_line_picked_in_one_view_is_lit_in_the_other_of_its_drawing() {
     let mut r = rig();
+    r.cmd(r#"{"do":"points","all":"off"}"#); // `points.rs` has those of what is picked
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
     r.in_2d();
     r.cmd(r#"{"do":"row","id":"line","sheet":"sill","args":{"refs":[[2000,2000],[3000,2000]]}}"#);

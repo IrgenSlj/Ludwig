@@ -11,6 +11,7 @@ use super::gather::{By, Solid};
 use super::lined::{Framed, Seen};
 use super::mode::{ModeState, OwnMode};
 use super::plan::Does;
+use super::points::PointsTo;
 use super::sight::Sighted;
 use super::zoom::Fitted;
 use super::{Effects, Pad, Prefs, ProposalRefusal, Relayer, Restyle};
@@ -191,6 +192,8 @@ pub enum Command {
     },
     /// What helps the hand to be exact.
     Assist(Reassist),
+    /// Where what is picked shows its points.
+    Points(PointsTo),
     Stabilization {
         percent: Option<u32>,
     },
@@ -603,6 +606,7 @@ impl Pad {
             Command::Home => self.go_home(),
             setting @ (Command::Shift { .. }
             | Command::Assist(_)
+            | Command::Points(_)
             | Command::OwnKey { .. }
             | Command::Once { .. }
             | Command::Lift { .. }
@@ -790,6 +794,7 @@ impl Pad {
         match cmd {
             Command::Shift { on } => self.shift = on,
             Command::Assist(by) => self.set_assist(by)?,
+            Command::Points(to) => self.set_points(to)?,
             Command::OwnKey { id, on } => self.own_key(id.as_deref(), on)?,
             Command::Once { kind } => self.snap_once(kind.as_deref())?,
             Command::Lift { on } => {

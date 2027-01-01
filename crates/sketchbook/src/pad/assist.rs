@@ -104,7 +104,7 @@ fn degrees(step: &str) -> Option<u32> {
 
 /// Whether the row is one of the three, which work the same with a drawing in sight and without one.
 pub(super) fn is_assist(row: &CommandSpec) -> bool {
-    [&l::ORTHO, &l::POLAR, &l::OSNAP, &l::LINE_WEIGHTS, &l::AT_POINTER, &l::ASSIST].contains(&row)
+    [&l::ORTHO, &l::POLAR, &l::OSNAP, &l::LINE_WEIGHTS, &l::AT_POINTER, &l::POINTS, &l::ASSIST].contains(&row)
 }
 
 impl Pad {
@@ -157,6 +157,7 @@ impl Pad {
             },
             weights: now.weights,
             values: now.values,
+            points: now.points,
         };
         self.assisted();
         Ok(())
@@ -195,6 +196,7 @@ impl Pad {
             row if *row == l::OSNAP => now.osnap,
             row if *row == l::LINE_WEIGHTS => now.weights,
             row if *row == l::AT_POINTER => now.values,
+            row if *row == l::POINTS => return Some(self.points_said().into()),
             _ => return None,
         };
         Some(format!("{} {}", row.name, if on { "on" } else { "off" }))

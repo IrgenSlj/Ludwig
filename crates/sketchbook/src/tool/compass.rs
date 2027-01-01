@@ -296,6 +296,7 @@ mod tests {
             high: None,
             held: None,
             assist: Default::default(),
+            points: &Default::default(),
             notes: Vec::new(),
             layered: false,
             layer: None,

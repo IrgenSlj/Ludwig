@@ -445,6 +445,7 @@ pub static SOLID: Profile = Profile {
         &l::OSNAP,
         &l::LINE_WEIGHTS,
         &l::AT_POINTER,
+        &l::POINTS,
         &l::ASSIST,
     ]),
 };

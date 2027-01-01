@@ -312,6 +312,11 @@ pub fn is_cut(sheet: &Sheet, item: &Item) -> bool {
     [CUT, SEEN, HIDDEN, FILL].iter().any(|kind| item.meta.id.starts_with(kind)) && follows(sheet)
 }
 
+/// Whether it is a line that is hidden there.
+pub fn hidden(sheet: &Sheet, item: &Item) -> bool {
+    item.meta.id.starts_with(HIDDEN) && follows(sheet)
+}
+
 /// Whether it is a line of what an engine saw behind the plane of a view.
 fn is_behind(sheet: &Sheet, item: &Item) -> bool {
     [SEEN, HIDDEN].iter().any(|kind| item.meta.id.starts_with(kind)) && follows(sheet)
