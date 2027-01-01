@@ -18,6 +18,11 @@ const parts = () => [...document.querySelectorAll('#hint :is(button, input, sele
   const r = e.getBoundingClientRect();
   return [r.left + r.width / 2, r.top + r.height / 2];
 });
+/** A click by a hand that does not rest: it comes with the move. Sent after a frame it was a rest, where one took over a third of a second. */
+const passing = (tab, at) => {
+  const left = { button: 'left', clickCount: 1 };
+  return Promise.all([tab.mouse('mouseMoved', ...at), tab.mouse('mousePressed', ...at, { ...left, buttons: 1 }), tab.mouse('mouseReleased', ...at, left)]);
+};
 const focused = () => document.activeElement.closest('#hint') !== null;
 
 try {
@@ -38,7 +43,7 @@ try {
       check(at.length > 0, `makes way: ${tool} in ${mode} has a way or a number beside it`);
       for (const [i, place] of at.entries()) {
         const [words, held] = [await on(tab, says), await on(tab, holds)];
-        await tab.click(...place);
+        await passing(tab, place);
         await drawn(tab);
         const now = [await on(tab, says), await on(tab, holds), await on(tab, focused)];
         check(now[0] !== words && !now[2], `makes way: ${tool} in ${mode} takes a place under part ${i + 1} of the hint: ${words} > ${now}`);

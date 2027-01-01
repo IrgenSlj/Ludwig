@@ -3,7 +3,7 @@
 
 import { readFile } from 'node:fs/promises';
 import { check } from './common.mjs';
-import { files, on, ready, served, until, wait } from './page.mjs';
+import { drawn, files, on, ready, served, until } from './page.mjs';
 
 // The line about the scale is one that phones pass over: here the page comes without its limits.
 const { url, browser, close } = await served(async (name, q, a) => {
@@ -76,8 +76,12 @@ try {
   await on(tab, () => window.pad.chrome.file.close());
   await tab.enlarged(1.6);
   await until(tab, scale, (s) => s === 1.6, 'phone: the page is enlarged');
-  await wait(100);
-  await tab.pinch(120, 300, 0.4);
+  await until(tab, () => getComputedStyle(document.getElementById('pad')).touchAction, (t) => t === 'auto', 'phone: and its fingers are the browser\'s');
+  // The browser learns that with a frame that it paints, late where there is no graphics card: a person then pinches once more.
+  for (let i = 0; i < 5 && (await on(tab, scale)) > 1; i++) {
+    await drawn(tab);
+    await tab.pinch(120, 300, 0.4);
+  }
   await until(tab, scale, (s) => s === 1, 'phone: two fingers on the drawing make the page small again');
   await until(tab, () => getComputedStyle(document.getElementById('pad')).touchAction, (t) => t === 'none', 'phone: and the drawing has them again');
 } finally {
