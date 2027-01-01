@@ -49,7 +49,7 @@ pub(crate) const COMMAND: Command = Command::new(
         ),
         (
             "standing",
-            r#"{"enum":["front","back","left","right","section_front","section_back","section_left","section_right"],"description":"Alone: opens that elevation, or section through the middle, which every project has."}"#,
+            r#"{"enum":["top","front","back","left","right","section_front","section_right"],"description":"Alone: opens that view, or section through the middle, which every project has."}"#,
         ),
         fields::NAME,
         ("nth", r#"{"type":"integer","minimum":1,"description":"Its place in the order of the kept views, from 1."}"#),

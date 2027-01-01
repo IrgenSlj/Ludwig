@@ -204,6 +204,7 @@ fn drawing(jobs: [Vec<(ItemId, Body, Place)>; 3]) -> Book {
             on: Some(Layered { layer: LayerId(name.into()), own: Own::default() }),
             tied: None,
             high: None,
+            stood: false,
             place,
             body,
         }));

@@ -6,12 +6,14 @@ use crate::views::{add, sid, st};
 use ludwig_book::edit::{Edit, EditError, History, commit, redo, undo};
 use ludwig_book::frame::Frame;
 use ludwig_book::gone;
-use ludwig_book::model::{Body, Book, Edge, Note, SheetKind};
+use ludwig_book::model::{Body, Book, Edge, ItemId, Note, Path, SheetKind};
 use ludwig_book::placed::Seen;
-use ludwig_book::section::{Shows, Side};
+use ludwig_book::section::{self, Shows, Side};
 use ludwig_book::view::Home;
 use ludwig_book::views::{VIEWS, View};
 use ludwig_book::{Point3, Vec2};
+use ludwig_math::tol::Tol;
+use ludwig_plane::path::{self, Span};
 
 /// A project with the drawing of each view that has one, called as the view is, and one drawing of the person's own on the plane of the front.
 fn project() -> (Book, History) {
@@ -28,7 +30,7 @@ fn project() -> (Book, History) {
 /// What makes the drawing of a view, its id that of the view; nothing for one without a drawing.
 fn stand(view: &View) -> Vec<Edit> {
     let Some((side, seen)) = view.stands() else { return Vec::new() };
-    let frame = side.plane(seen, [Point3::ORIGIN; 2]);
+    let frame = side.first(seen);
     let made = Edit::AddView { id: sid(view.id), name: view.name.into(), frame, shows: Shows::new(seen) };
     vec![made, Edit::StandView { sheet: sid(view.id), side }]
 }
@@ -121,4 +123,32 @@ fn an_old_file_keeps_its_own_drawings() {
     assert!(book.sheet(&sid("own")).unwrap().head.stands.is_none());
     let rename = Edit::RenameSheet { sheet: sid("own"), name: "Front".into() };
     commit(&mut book, &mut h, vec![rename, Edit::DeleteSheet { sheet: sid("own") }], st(3)).unwrap();
+}
+
+/// Sections from the back and the left show the other side of the cut of two that stay. An older file's are there as they were, where they
+/// were, and the person's own.
+#[test]
+fn a_section_from_the_back_of_an_old_file_is_a_drawing_of_ones_own() {
+    let (mut book, mut h) = (Book::new("Old"), History::default());
+    let frame = Side::Back.plane(Seen::Section, [Point3::ORIGIN, Point3::new(4000.0, 3000.0, 2500.0)]);
+    let made = Edit::AddView { id: sid("back"), name: "Section, back".into(), frame, shows: Shows::new(Seen::Section) };
+    let drawn = path::Path::new(p(0.0, 0.0), &[Span::Line { to: p(-100.0, 0.0) }], Tol::RESOLUTION).unwrap();
+    let line = Body::Path(Path::new(drawn, 1.0));
+    let edits = vec![made, Edit::StandView { sheet: sid("back"), side: Side::Back }, add("back", "line", line)];
+    commit(&mut book, &mut h, edits, st(1)).unwrap();
+    let plane = |book: &Book| {
+        let sheet = book.sheet(&sid("back")).unwrap();
+        section::plane_of(sheet, sheet.item(&ItemId("line".into())).unwrap())
+    };
+    let (was, head) = (plane(&book), book.sheet(&sid("back")).unwrap().head.clone());
+
+    let mut old = Book::from_json(&book.to_json()).unwrap();
+    let now = &old.sheet(&sid("back")).unwrap().head;
+    assert_eq!((now.stands, now.shows, &now.name, &now.anchor), (None, head.shows, &head.name, &head.anchor));
+    assert_eq!(plane(&old), was, "a line on it lies where it did");
+    for edit in changes("back") {
+        let said = format!("{edit:?}");
+        commit(&mut old.clone(), &mut History::default(), vec![edit], st(3)).expect(&said);
+    }
+    commit(&mut old, &mut h, vec![Edit::DeleteSheet { sheet: sid("back") }], st(3)).unwrap();
 }

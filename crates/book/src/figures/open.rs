@@ -8,9 +8,9 @@ use crate::outline;
 use crate::section;
 
 /// What the section shows of its cut, little endian: how many corners its triangles have, a `u32`, x, y, z of each in `f32`, then its lines
-/// and hatches as [`super::packed`] has them. `None` where that sheet is no section.
+/// and hatches as [`super::packed`] has them. `None` where that sheet cuts nothing.
 pub fn section(book: &Book, id: &SheetId) -> Option<Vec<u8>> {
-    let sheet = book.sheet(id).filter(|s| !s.head.meta.deleted && section::follows(s))?;
+    let sheet = book.sheet(id).filter(|s| !s.head.meta.deleted && section::cuts(&s.head).is_some())?;
     let Anchor::View { frame, .. } = &sheet.head.anchor else { return None };
     // One loop in another of the same solid is a hole in it.
     let mut solids: Vec<(&str, Vec<Vec<Point2>>)> = Vec::new();

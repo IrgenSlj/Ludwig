@@ -5,6 +5,7 @@ use ludwig_book::Vec2;
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::model::{Definition, How};
+use ludwig_book::section::Side;
 use ludwig_engine::sight::{Catch, Caught};
 use ludwig_engine::view::{From, View};
 use ludwig_geometry::DVec3;
@@ -57,11 +58,11 @@ pub fn posts() -> Rig {
 fn a_corner_near_the_pointer_is_caught_to_the_last_digit() {
     let r = Rig::new();
     let corner = DVec3::new(2550.0, 0.0, 90.0);
-    for at in [From::Axonometric, From::Perspective, From::Top] {
+    for at in [From::Axonometric, From::Perspective, From::Side(Side::Top)] {
         let caught = beside(&r, &from(&r, at), corner, [3.0, -2.0]);
         assert_eq!(caught, Some(Caught { what: Catch::Corner, at: corner }), "{at:?}");
     }
-    let far = beside(&r, &from(&r, From::Top), DVec3::new(1275.0, 725.0, 90.0), [0.0, 0.0]);
+    let far = beside(&r, &from(&r, From::Side(Side::Top)), DVec3::new(1275.0, 725.0, 90.0), [0.0, 0.0]);
     assert_eq!(far, None, "between two frames there is nothing in reach");
 }
 
@@ -132,7 +133,7 @@ fn from_straight_above_the_head_of_a_post_is_meant_and_not_its_foot() {
     let r = posts();
     for (x, y) in [(0.0, 0.0), (200.0, 0.0), (200.0, 200.0), (0.0, 200.0)] {
         let head = DVec3::new(x, y, 3000.0);
-        assert_eq!(beside(&r, &from(&r, From::Top), head, [0.0, 0.0]).map(|c| c.at), Some(head));
+        assert_eq!(beside(&r, &from(&r, From::Side(Side::Top)), head, [0.0, 0.0]).map(|c| c.at), Some(head));
     }
 }
 
@@ -207,7 +208,7 @@ fn the_rim_of_an_oval_is_one_curve_to_a_hand() {
     r.edit(vec![Edit::Reshape { sheet: sid("plan"), id: iid("round"), path }]);
     let head: Vec<_> = r.shape("round").edges.iter().filter(|e| e.start[2] == 3000.0).cloned().collect();
     assert!(head.len() > 40, "{}", head.len());
-    let view = from(&r, From::Top);
+    let view = from(&r, From::Side(Side::Top));
     let mut corners = std::collections::BTreeSet::new();
     for end in head.iter().map(|e| DVec3::from_array(e.start)) {
         let (caught, edge) = view.caught_along(r.solids.parts(), view.screen(end), 0.4).unwrap();
@@ -275,7 +276,7 @@ fn every_point_of_a_line_of_sight_shows_where_it_was_asked() {
 #[test]
 fn an_axis_uses_the_two_exact_ends_of_a_visible_straight_edge() {
     let r = posts();
-    let v = from(&r, From::Top);
+    let v = from(&r, From::Side(Side::Top));
     let at = |x| v.screen(DVec3::new(x, 0.0, 3000.0));
     let [a, b] = v.straight_edge(r.solids.parts(), at(80.0), REACH).unwrap();
     assert_eq!([a.y, a.z, b.y, b.z], [0.0, 3000.0, 0.0, 3000.0]);

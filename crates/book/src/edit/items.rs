@@ -76,8 +76,23 @@ impl Writer<'_> {
         let meta = fresh(&id.0, top(s)?, self.stamp);
         let high = section::unsaid(s);
         let place = Place::IDENTITY;
-        let item =
-            Item { meta, medium, size, dash, colour, opacity, outline, light, burn, on, tied: None, high, place, body };
+        let item = Item {
+            meta,
+            medium,
+            size,
+            dash,
+            colour,
+            opacity,
+            outline,
+            light,
+            burn,
+            on,
+            tied: None,
+            high,
+            stood: false,
+            place,
+            body,
+        };
         Ok(made(State::Item(sheet.clone(), item)))
     }
 

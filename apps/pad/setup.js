@@ -129,8 +129,9 @@ export function named(name, { sheets, views }, kept) {
 
 /**
  * A set-up of this shape from the one in sight: its parts stay, and more come from the set-up before it, then from what the
- * project has: the drawing worked on, Perspective, the other views of the building, and the plain places. `sheet` is the
- * drawing worked on, `seen` the ids of the building's views. The part drawn in stays in sight, and so does the live one.
+ * project has: the drawing worked on, Perspective, the other views of the building, and the plain places; the one from above
+ * is last, as a new project draws on Top. `sheet` is the drawing worked on, `seen` the ids of the building's views. The part
+ * drawn in stays in sight, and so does the live one.
  */
 export function shaped(shape, now, last, sheet, seen) {
   const { count, x, y } = SHAPES[shape];
@@ -141,7 +142,7 @@ export function shaped(shape, now, last, sheet, seen) {
     const to = held?.live && parts[count - 1] === drawnIn ? count - 2 : count - 1;
     if (from >= count) [parts[to], parts[from]] = [parts[from], parts[to]];
   }
-  const more = [...(last?.parts ?? []), { sheet }, { place: PERSPECTIVE }, ...seen.map((id) => ({ sheet: id })), { place: 0 }, { place: 1 }, { place: 2 }];
+  const more = [...(last?.parts ?? []), { sheet }, { place: PERSPECTIVE }, ...seen.map((id) => ({ sheet: id })), { place: 1 }, { place: 2 }, { place: 0 }];
   for (const part of more) if (parts.length < count && !parts.some((p) => same(p, part))) parts.push(part);
   parts.length = count;
   const drawn = parts.indexOf(drawnIn);

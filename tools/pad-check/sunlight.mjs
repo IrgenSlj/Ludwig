@@ -98,7 +98,7 @@ try {
     [...document.querySelectorAll('#views [aria-label=Drawing] button')].find((b) => b.textContent.startsWith('Sections')).click();
     return [...document.querySelectorAll('#views .names [aria-pressed]')].map((b) => b.textContent + (b.ariaPressed === 'true' ? '*' : '')).join();
   });
-  check(chosen === 'Section, front,Section, back,Section, left,Section, right', `sunlight: no section is chosen that was not opened: ${chosen}`);
+  check(chosen === 'Section, front,Section, right', `sunlight: no section is chosen that was not opened: ${chosen}`);
   if (process.env.SHOTS) {
     const { writeFileSync } = await import('node:fs');
     for (const light of ['Drawing', 'Sun']) {

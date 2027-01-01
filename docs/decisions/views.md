@@ -23,24 +23,31 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Evidence:** `heights.rs`, `depths.rs`, `in_space/drawn.rs` (drafting), `standing.rs` (engine), `walks.rs` (book).
 - **Would reverse:** the owner wants lines of two heights not to trim each other as seen from above.
 
-## Every project has ten views, and they are fixed (2.14, 2.35, V395, V434, 2027-01-01)
+## Every project has nine views, and they are fixed (2.14, 2.35, 2.52, V395, V434, 2027-01-01)
 
-- **Decision.** Perspective, axonometric, four elevations and four sections are in the menu of a view from the start. The first two are places of 3D.
-  The sheet of each other one is made when it is first opened, so an unused one costs nothing.
-- **Where they stand.** By the box round all visible solids: an elevation 1 m before it, a section through its middle (two cuts, lengthwise and
-  across, each seen from both sides). The coordinates are the model's own; only the depth moves.
+- **Decision.** Perspective, axonometric, Top, four elevations and two sections are in the menu of a view from the start. The first two are places of
+  3D. The sheet of each other one is made when it is first opened, so an unused one costs nothing.
+- **Where they stand.** By the box round all visible solids: an elevation 1 m before it, a section through its middle, one lengthwise and one across.
+  The coordinates are the model's own; only the depth moves.
+- **Top** looks from over the highest solid, and its drawing lies on the ground for good: a box, a stair or a floor plan that is begun there
+  stands on 0, as on any plan. It cuts nothing; a floor plan does.
+- **A new project opens on Top** and has no drawing of its own. Top stays above the other views in the list, as a project opens on the topmost.
+- **A solid is there by its own lines**, and the outline that it was made from is neither drawn nor picked, as in 3D (`Item::stood`, told after each
+  change, never saved). Where a solid has no lines, as one that cannot be made, its outline stays in sight. On a drawing of one's own it always does.
 - **They fit the window** when they are opened, and after a change of the solids for as long as no hand has moved the view.
 - **Drawn on, one still goes with the solids** (2.43). Tracing paper over it, or a line of a file from before there were heights, keeps it
   where it is until that is gone.
 - **Fixed.** None is renamed, put on another plane, made a sketch or deleted. One question says so, `views::free`, asked where the book is changed;
   hand, typed words and calls read the same sentence, and the page offers none of it. Move drawing says it as it is picked. How one looks is the
   person's own: hidden, its paper, what it shows beyond the cut, how it opens, its place in the list, and all that is drawn on it.
-- **Older files** stay as they were: a view that was renamed keeps that name, and one that was moved is a drawing of the person's own.
+- **Older files** stay as they were: a view that was renamed keeps that name, and one that was moved is a drawing of the person's own. So is a section
+  from the back or the left: two of the four showed the other side of the same cuts. It keeps its picture and follows the solids.
 - **The file** has one new field on a sheet, `stands`: the side it is seen from. A project without it reads as before.
 - **Evidence:** `crates/engine/tests/engine/standing.rs`, `a_view_that_every_project_has_is_made_once_and_stays_whole` (drafting),
-  `fixed.rs` (book, drafting), `tools/pad-check/standing.mjs`.
-- **Rejected:** a mark in the table for those that are fixed, as all that are made from it are; eight sheets in every new file (they would be computed and listed to agents unseen), and views without a sheet (nothing could be
-  drawn on them).
+  `fixed.rs` (book, drafting), `top.rs` (drafting), `tools/pad-check/standing.mjs`.
+- **Rejected:** a mark in the table for those that are fixed, as all that are made from it are; seven sheets in every new file (they would be computed
+  and listed to agents unseen), and views without a sheet (nothing could be drawn on them). For the outlines: a sheet of their own, as the dimensions
+  on them and the ids that an agent knows would be lost.
 - **Would reverse:** the owner wants four different cuts.
 
 ## A line stands in the views every project has, and is itself there (2.36, V413, V436, V437, 2027-01-01)
@@ -296,7 +303,7 @@ The index is [DECISIONS.md](../DECISIONS.md).
   engine have them.
 - **It follows the drawing.** A host with an engine gives its session a follower. The engine cuts again in the same step and revision as the
   change, so one undo takes both back. The page's 3D module comes for this when a
-  book has a section, with 3D closed or open; while it is on its way the old cut stays, and it is brought up when the module is there.
+  book has a solid and a view of it, as Top is, with 3D closed or open; while it is on its way the old cut stays, and it is brought up when the module is there.
   A surviving line keeps look, layer, group and span names,
   so what is measured on it goes on.
 - **Not by hand.** No edit moves, reshapes or deletes a cut line, and no edit makes one: only the host hands in what the engine cut.

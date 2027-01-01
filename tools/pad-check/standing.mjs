@@ -1,5 +1,5 @@
-// The views that every project has, in a real browser (V395): four elevations and four sections stand in the list of an empty
-// project; one is made when it is opened, shows the solids whole, goes with them when a layer is hidden, and is not renamed, turned or
+// The views that every project has, in a real browser (V395): Top, where a new project begins, four elevations and two sections
+// stand in the list of an empty project; one is made when it is opened, shows the solids whole, goes with them when a layer is hidden, and is not renamed, turned or
 // deleted (2.35). With the places of 3D they are in the menu of every project, new or from before.
 
 import { writeFileSync } from 'node:fs';
@@ -45,9 +45,50 @@ try {
   await tab.size(1200, 900);
   await tab.open(url());
   await ready(tab);
+  // A new project begins on Top. A box that is drawn there is its own lines seen from above, also when it is raised: all that there is to
+  // pick is the solid, and the outline that it was made from stands aside.
+  const begun = () => `${window.pad.pad.chrome().sheets.map((s) => s.name)}; ${performance.getEntriesByType('resource').some((e) => e.name.includes('solid.wasm'))}`;
+  check((await on(tab, begun)) === 'Top; false', `standing: a new project is Top alone, and needs no solids yet: ${await on(tab, begun)}`);
+  await on(tab, call, 'box', { corners: [[0, 0], [4000, 3000]], height: 2500 });
+  const drawn = () => {
+    const { items } = JSON.parse(window.pad.pad.book()).sheets[0];
+    window.pad.send({ do: 'run', id: 'select_all' });
+    const { solids, status } = window.pad.pad.chrome();
+    return `${items.filter((i) => i.meta.id.startsWith('seen/') && !i.meta.deleted).length} lines, ${solids?.rows?.length} solid, ${status.selected} picked beside it`;
+  };
+  await until(tab, drawn, (t) => t === '4 lines, 1 solid, 0 picked beside it', 'standing: a box on Top is its own four lines');
+  await on(tab, () => {
+    const { pad } = window.pad;
+    pad.commit(pad.call({ id: 'move', args: { parts: [JSON.parse(pad.book()).parts[0].meta.id], rise: 900 } }));
+  });
+  await until(tab, drawn, (t) => t === '4 lines, 1 solid, 0 picked beside it', 'standing: and so it is raised by 900');
+  // A hand on its edge takes it along, as in the elevations, and the outline goes with it: it is the same solid on every drawing.
+  const edge = () => {
+    const [a, b, c, d, e, f] = window.pad.pad.view();
+    const at = (x, y) => [a * x + c * y + e, b * x + d * y + f];
+    return [at(4000, 1500), at(5000, 1500)];
+  };
+  // The least x of what is drawn of it there, and of its outline, to the mm.
+  const where = () => {
+    const live = JSON.parse(window.pad.pad.book()).sheets[0].items.filter((i) => !i.meta.deleted);
+    const least = (all) => Math.round(Math.min(...all.flatMap(({ place, body: { start, spans } }) => [start, ...spans.map((s) => s.to)].map(([x]) => x + (place?.t?.[0] ?? 0)))));
+    const seen = live.filter((i) => i.meta.id.startsWith('seen/'));
+    return [least(seen), least(live.filter((i) => !seen.includes(i)))].join();
+  };
+  check((await on(tab, where)) === '0,0', `standing: it stands on its outline: ${await on(tab, where)}`);
+  await tab.key('Escape');
+  await tab.drag(...(await on(tab, edge)));
+  const gone = await until(tab, where, (t) => /^(-?\d+),\1$/.test(t) && t !== '0,0', 'standing: dragged on Top, it goes along with its outline');
+  check(Math.abs(parseInt(gone, 10) - 1000) < 60, `standing: as far as the hand went: ${gone}`);
+  await shot(tab, 'top');
+  // All of it is taken back: what follows begins with an empty project.
+  await on(tab, () => {
+    for (let n = 0; n < 20 && JSON.parse(window.pad.pad.book()).parts.some((p) => !p.meta.deleted); n++) window.pad.send({ do: 'undo' });
+  });
+
   await on(tab, send, { do: 'new_figure', name: 'Ground' });
   await menu(tab);
-  await until(tab, () => [...document.querySelectorAll('#views.on [aria-label=Drawing] button')].map((b) => b.textContent).join(), (t) => t.includes('Sections 4') && t.includes('Elevations 4'), 'standing: a new project has them all');
+  await until(tab, () => [...document.querySelectorAll('#views.on [aria-label=Drawing] button')].map((b) => b.textContent).join(), (t) => t.includes('Plans 2') && t.includes('Sections 2') && t.includes('Elevations 4'), 'standing: a new project has them all');
   await on(tab, press, 'Elevations');
   await until(tab, listed, (t) => /Front.*Back.*Left.*Right/.test(t), 'standing: by their names');
   await new Promise((r) => setTimeout(r, process.env.SHOT ? 600 : 0));
@@ -95,19 +136,20 @@ try {
   await until(tab, offered, (t) => t.startsWith('Ground · press to rename; ') && /Make sketch.*Remove/.test(t), 'standing: as it does for a drawing of one\'s own');
 
   // Each that is always there is in the menu of a view, in a new project and in one from before, which keeps its own drawings.
-  const always = ['Top', 'Front', 'Back', 'Left', 'Right', 'Section, front', 'Section, right', 'Axonometric', 'Perspective'];
+  const always = ['Top', 'Top', 'Front', 'Back', 'Left', 'Right', 'Section, front', 'Section, right', 'Axonometric', 'Perspective'];
   const all = async (tab, which) => {
     const names = [];
-    for (const kind of ['Elevations', 'Sections']) {
+    for (const [kind, first] of [['Plans', 'Top'], ['Elevations', 'Front'], ['Sections', 'Section, front']]) {
       await menu(tab);
       await on(tab, press, kind);
-      names.push(...(await until(tab, () => [...document.querySelectorAll('#views.on .names button')].map((b) => b.title), (n) => n.includes(kind === 'Sections' ? 'Section, front' : 'Front'), `standing: the ${kind} of ${which}`)));
+      names.push(...(await until(tab, () => [...document.querySelectorAll('#views.on .names button')].map((b) => b.title), (n) => n.includes(first), `standing: the ${kind} of ${which}`)));
     }
     await menu(tab);
     await on(tab, press, '3D');
     await menu(tab);
     names.push(...(await until(tab, () => [...document.querySelectorAll('#views.on [aria-label=From] button')].map((b) => b.textContent.trim()), (n) => n.length > 0, `standing: the places of 3D of ${which}`)));
-    check(always.every((name) => names.includes(name)), `standing: all are in the menu of ${which}: ${names}`);
+    // Top is there twice: to draw on, and as a place to look at 3D from.
+    check(always.every((name, i) => names.filter((n) => n === name).length >= (i < 2 ? 2 : 1)), `standing: all are in the menu of ${which}: ${names}`);
     return names;
   };
   await all(tab, 'a new project');

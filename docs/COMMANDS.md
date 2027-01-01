@@ -227,8 +227,9 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
 - Section, Elevation and Floor plan draw the solids along a line, from a line, and cut level at a height. They follow every change.
   A line there is its solid for every command that takes solids: Move, or a drag, carries it along the plane of the drawing, so up and down in a section, Subtract takes it out of another, Delete deletes it. It shows on the way. The look of the line is the drawing's own. By hand a floor plan can be asked for from a page, a section or an elevation: it is cut over the plan the parts are drawn on, and it opens.
 - `In 3D`, in the list of a section's or a floor plan's view, shows the solids cut open by its plane, in perspective, with the drawing's own faces and hatches on the cut. A place of 3D shows them whole again.
-- Every project has four elevations and four sections beside 3D's perspective and axonometric. They stand in the menu of a view, show what is
-  visible, whole, and are hidden but never deleted. A call to `view` opens one by `standing`: `front`, or `section_front`. One that is drawn on still goes with the solids, unless tracing paper lies over it or it holds a line from before lines had a height.
+- Every project has Top, four elevations and two sections beside 3D's perspective and axonometric. They stand in the menu of a view, show what is
+  visible, whole, and are hidden but never deleted. A new project opens on Top. There, and on the others, a solid is its own lines and not the
+  outline it was made from. A call to `view` opens one by `standing`: `top`, `front` or `section_front`. One that is drawn on still goes with the solids, unless tracing paper lies over it or it holds a line from before lines had a height.
 
 **What a part is**
 - Describe gives a name, number, role, material, layer, level and properties, to all places of a part or to one. By hand it is the panel beside a picked part.

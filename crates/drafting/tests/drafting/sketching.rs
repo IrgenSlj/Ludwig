@@ -46,12 +46,12 @@ fn stroke(r: &mut Rig, from: (f64, f64), to: (f64, f64)) {
 #[test]
 fn the_first_mark_lays_a_sketch_and_the_next_goes_on_with_it() {
     let mut r = ludwig();
-    assert_eq!(stack(&r), "Plan 0*");
+    assert_eq!(stack(&r), "Top 0*");
     let view = *r.pad.viewport();
     stroke(&mut r, (0.4, 0.4), (0.6, 0.5));
-    assert_eq!(stack(&r), "Plan 0, Sketch 1 1*");
+    assert_eq!(stack(&r), "Top 0, Sketch 1 1*");
     stroke(&mut r, (0.4, 0.6), (0.6, 0.6));
-    assert_eq!(stack(&r), "Plan 0, Sketch 1 2*");
+    assert_eq!(stack(&r), "Top 0, Sketch 1 2*");
     assert_eq!(*r.pad.viewport(), view, "nothing moves");
 
     // It is half see-through and the screen but for a margin, as wide all round, about its middle.
@@ -75,7 +75,7 @@ fn a_locked_drawing_is_sketched_over_too_and_a_shape_as_a_pencil_line() {
     let (a, b) = (at(&r, 0.5, 0.5), at(&r, 0.6, 0.5));
     r.pick(a);
     r.pick(b);
-    assert_eq!(stack(&r), "Plan 0, Sketch 1 1*");
+    assert_eq!(stack(&r), "Top 0, Sketch 1 1*");
 }
 
 #[test]
@@ -95,13 +95,13 @@ fn back_on_the_drawing_the_topmost_sketch_there_is_taken_up() {
     r.cmd(r#"{"do":"new_sheet","kind":"trace"}"#);
     r.cmd(&format!(r#"{{"do":"select","sheet":"{plan}"}}"#));
     stroke(&mut r, (0.4, 0.4), (0.6, 0.5));
-    assert_eq!(stack(&r), "Plan 0, Sketch 1 1, Sketch 2 1*");
+    assert_eq!(stack(&r), "Top 0, Sketch 1 1, Sketch 2 1*");
     // One that is locked or out of sight is left alone.
     let top = r.pad.active_sheet().0.clone();
     r.cmd(&format!(r#"{{"do":"sheet_state","sheet":"{top}","locked":true}}"#));
     r.cmd(&format!(r#"{{"do":"select","sheet":"{plan}"}}"#));
     stroke(&mut r, (0.4, 0.4), (0.6, 0.5));
-    assert_eq!(stack(&r), "Plan 0, Sketch 1 2*, Sketch 2 1");
+    assert_eq!(stack(&r), "Top 0, Sketch 1 2*, Sketch 2 1");
 }
 
 #[test]
@@ -112,7 +112,7 @@ fn two_dimensions_draw_on_the_drawing_again_and_undo_goes_back_to_it() {
     let with = stack(&r);
     r.cmd(r#"{"do":"mode","mode":"design"}"#);
     let on = |r: &Rig| r.pad.book().sheet(r.pad.active_sheet()).unwrap().head.name.clone();
-    assert_eq!(on(&r), "Drawing 2", "{with}");
+    assert_eq!(on(&r), "Drawing 1", "{with}");
     r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
     stroke(&mut r, (0.4, 0.5), (0.6, 0.6));
     assert_eq!(on(&r), "Sketch 1");
@@ -120,9 +120,9 @@ fn two_dimensions_draw_on_the_drawing_again_and_undo_goes_back_to_it() {
     r.cmd(r#"{"do":"undo"}"#);
     assert_eq!(on(&r), "Sketch 1");
     r.cmd(r#"{"do":"undo"}"#);
-    assert_eq!(stack(&r), "Plan 0, Drawing 2 0*");
+    assert_eq!(stack(&r), "Top 0, Drawing 1 0*");
     r.cmd(r#"{"do":"undo"}"#);
-    assert_eq!(stack(&r), "Plan 0*");
+    assert_eq!(stack(&r), "Top 0*");
 }
 
 #[test]
@@ -136,9 +136,9 @@ fn a_sketch_nothing_came_onto_goes_when_it_is_left() {
         let a = at(&r, 0.5, 0.5);
         r.pick(a);
         r.cmd(r#"{"do":"cancel"}"#);
-        assert_eq!(stack(&r), "Plan 0, Sketch 1 0*", "{leave}");
+        assert_eq!(stack(&r), "Top 0, Sketch 1 0*", "{leave}");
         r.cmd(leave);
-        assert_eq!(stack(&r), "Plan 0*", "{leave}");
+        assert_eq!(stack(&r), "Top 0*", "{leave}");
         assert!(!r.pad.chrome().can_redo && !r.pad.chrome().can_undo, "it is no step either");
     }
 }
@@ -159,11 +159,11 @@ fn a_shape_of_the_drawing_is_hatched_on_the_sketch() {
         r.tap(p);
         r.t += 700.0;
         r.pad.tick(r.t);
-        assert_eq!(stack(&r), "Plan 1, Sketch 1 1*", "{tool}");
+        assert_eq!(stack(&r), "Top 1, Sketch 1 1*", "{tool}");
         let Body::Hatch(h) = &live(&r)[1].live().next().unwrap().body else { panic!("{tool} lays a hatch") };
         assert_eq!(h.boundary.len(), 4);
         r.cmd(r#"{"do":"undo"}"#);
-        assert_eq!(stack(&r), "Plan 1*", "{tool}");
+        assert_eq!(stack(&r), "Top 1*", "{tool}");
     }
 }
 
@@ -181,7 +181,7 @@ fn a_view_of_the_model_is_sketched_over() {
     for (frame, half) in [(CAMERA, 1.0), (SLANTED, 2500.0)] {
         let mut r = ludwig();
         over(&mut r, frame, half, "");
-        assert_eq!(stack(&r), "Plan 0, Sketch 1 0*");
+        assert_eq!(stack(&r), "Top 0, Sketch 1 0*");
         let view = *r.pad.viewport();
         let near = |a: Point2, b: Point2| (a - b).length() < 1e-6;
         assert!(near(view.to_screen(Point2::ORIGIN), Point2::new(400.0, 300.0)), "the middle in the middle");
@@ -196,7 +196,7 @@ fn a_view_of_the_model_is_sketched_over() {
 
         stroke(&mut r, (0.4, 0.4), (0.6, 0.5));
         over(&mut r, SLANTED, 700.0, "");
-        let two = if frame == SLANTED { "Plan 0, Sketch 1 1*" } else { "Plan 0, Sketch 1 1, Sketch 2 0*" };
+        let two = if frame == SLANTED { "Top 0, Sketch 1 1*" } else { "Top 0, Sketch 1 1, Sketch 2 0*" };
         assert_eq!(stack(&r), two, "one from the same place is gone on with, however much of it is seen");
         over(&mut r, frame, half, r#","anew":true"#);
         assert!(stack(&r).ends_with("0*") && stack(&r).contains("Sketch 1 1,"), "{}", stack(&r));
@@ -206,7 +206,7 @@ fn a_view_of_the_model_is_sketched_over() {
         let mut again = ludwig();
         again.cmd(&format!(r#"{{"do":"load","book":{kept}}}"#));
         again.cmd(r#"{"do":"mode","mode":"sketch"}"#);
-        assert!(stack(&again).starts_with("Plan 0*"), "a drawing is in hand: {}", stack(&again));
+        assert!(stack(&again).starts_with("Top 0*"), "a drawing is in hand: {}", stack(&again));
         let sketch = live(&again)[1].id().0;
         again.cmd(&format!(r#"{{"do":"select","sheet":"{sketch}"}}"#));
         let same = |a: &Viewport, b: &Viewport| {
@@ -227,15 +227,15 @@ fn leaving_a_sketch_over_the_model_takes_the_drawing_from_before() {
     r.cmd(&format!(r#"{{"do":"select","sheet":"{plan}"}}"#));
     over(&mut r, CAMERA, 1.0, "");
     r.cmd(r#"{"do":"mode","mode":"design"}"#);
-    assert_eq!(stack(&r), "Plan 0*, Front 0", "an empty one goes");
+    assert_eq!(stack(&r), "Top 0*, Front 0", "an empty one goes");
     r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
     over(&mut r, CAMERA, 1.0, "");
     stroke(&mut r, (0.4, 0.4), (0.6, 0.5));
     r.cmd(r#"{"do":"undo"}"#);
-    assert_eq!(stack(&r), "Plan 0, Front 0, Sketch 1 0*", "one mark back, and the model still in sight");
+    assert_eq!(stack(&r), "Top 0, Front 0, Sketch 1 0*", "one mark back, and the model still in sight");
     r.cmd(r#"{"do":"redo"}"#);
     r.cmd(r#"{"do":"mode","mode":"design"}"#);
-    assert_eq!(stack(&r), "Plan 0*, Front 0, Sketch 1 1");
+    assert_eq!(stack(&r), "Top 0*, Front 0, Sketch 1 1");
     // Picked in the list, it is sketched on: no tool of 2D finds a drawing there.
     let sketch = live(&r)[2].id().0;
     r.cmd(&format!(r#"{{"do":"select","sheet":"{sketch}"}}"#));
@@ -252,7 +252,7 @@ fn a_project_keeps_a_drawing_beside_its_sketches_over_the_model() {
     let delete = |sheet: &str| json::from_str(&format!(r#"{{"do":"delete_sheet","sheet":"{sheet}"}}"#)).unwrap();
     assert!(r.pad.command(delete(&plan)).is_err());
     r.pad.command(delete(&sketch)).unwrap();
-    assert_eq!(stack(&r), "Plan 0*");
+    assert_eq!(stack(&r), "Top 0*");
 }
 
 /// The picture kept on a sheet: how many there are, whether it lies under every mark, and the layers, each with whether it is locked.
@@ -326,7 +326,7 @@ fn each_sketch_has_a_background_of_its_own() {
         r.ev(Phase::Move, p);
     }
     r.ev(Phase::Up, line[4]);
-    assert_eq!(stack(&r), "Plan 0, Sketch 1 2, Sketch 2 1*");
+    assert_eq!(stack(&r), "Top 0, Sketch 1 2, Sketch 2 1*");
     let own = keep(&r, &second, 'b');
     r.pad.command(own).unwrap();
     assert_eq!(behind(&r, &first).2, "Behind/Sketch 1 true,Behind/Sketch 2 true");
@@ -339,9 +339,9 @@ fn each_sketch_has_a_background_of_its_own() {
     for _ in 0..3 {
         r.cmd(r#"{"do":"undo"}"#);
     }
-    assert_eq!(stack(&r), "Plan 0, Sketch 1 2, Sketch 2 0*");
+    assert_eq!(stack(&r), "Top 0, Sketch 1 2, Sketch 2 0*");
     r.cmd(r#"{"do":"undo"}"#);
-    assert_eq!((stack(&r).as_str(), told(&r).len()), ("Plan 0*, Sketch 1 1", 0));
+    assert_eq!((stack(&r).as_str(), told(&r).len()), ("Top 0*, Sketch 1 1", 0));
 }
 
 /// ON11: a sketch is a small project of its own: what is behind it is called as it is, and goes and comes back with it.
@@ -385,7 +385,7 @@ fn a_background_shows_with_its_sketch_in_hand_alone() {
     r.pad.command(picture).unwrap();
     assert_eq!(painted(&mut r), [2], "the picture and the line");
     r.cmd(r#"{"do":"mode","mode":"design"}"#);
-    assert_eq!((stack(&r).as_str(), painted(&mut r)), ("Plan 0*, Sketch 1 2", vec![1]));
+    assert_eq!((stack(&r).as_str(), painted(&mut r)), ("Top 0*, Sketch 1 2", vec![1]));
     r.cmd(&format!(r#"{{"do":"select","sheet":"{}"}}"#, on.0));
     assert_eq!(painted(&mut r), [2]);
 }
@@ -396,11 +396,11 @@ fn a_shared_screen_kept_without_a_sketch_in_hand_lies_among_the_sketches() {
     let mut r = ludwig();
     let hash = "c".repeat(64);
     r.cmd(&format!(r#"{{"do":"keep","hash":"{hash}","w":8,"h":8,"at":[0,0],"across":80,"name":"Screen 1"}}"#));
-    assert_eq!(stack(&r), "Screen 1 1, Plan 0*");
+    assert_eq!(stack(&r), "Screen 1 1, Top 0*");
     let c = r.pad.chrome();
     assert!(c.sheets[0].kind == SheetKind::Trace && c.sheets[0].behind.is_some());
     r.cmd(r#"{"do":"undo"}"#);
-    assert_eq!(stack(&r), "Plan 0*");
+    assert_eq!(stack(&r), "Top 0*");
 }
 
 fn near(p: Point2, x: f64, y: f64) -> bool {
@@ -419,7 +419,7 @@ fn a_place_that_is_none_lays_no_sketch() {
         let cmd = format!(r#"{{"do":"sketch_view","frame":{frame},"half":{half}}}"#);
         assert!(r.pad.command(json::from_str(&cmd).unwrap()).is_err(), "{cmd}");
     }
-    assert_eq!(stack(&r), "Plan 0*");
+    assert_eq!(stack(&r), "Top 0*");
 }
 
 #[test]
@@ -428,6 +428,6 @@ fn what_changes_a_mark_lays_none() {
     for tool in ["select", "eraser", "pan"] {
         r.cmd(&format!(r#"{{"do":"pick","tool":"{tool}"}}"#));
         stroke(&mut r, (0.4, 0.4), (0.6, 0.5));
-        assert_eq!(stack(&r), "Plan 0*", "{tool}");
+        assert_eq!(stack(&r), "Top 0*", "{tool}");
     }
 }

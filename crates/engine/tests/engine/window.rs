@@ -20,7 +20,7 @@ fn taken(r: &Rig, view: &View, [a, b]: [DVec3; 2]) -> Vec<String> {
 fn to_the_right_it_takes_what_lies_wholly_in_it_and_to_the_left_what_it_touches() {
     let r = posts();
     // The plan: the square post from 0 to 200, the round one from 850 to 1150.
-    let view = from(&r, From::Top);
+    let view = from(&r, From::Side(Side::Top));
     let at = |x: f64, y: f64| DVec3::new(x, y, 3000.0);
     let all = ["square", "round"];
     assert_eq!(taken(&r, &view, [at(-50.0, -100.0), at(1200.0, 300.0)]), all);
@@ -75,7 +75,7 @@ fn what_lies_on_a_hidden_layer_is_neither_taken_nor_measured_by() {
         Edit::AddLayer { id: layer.clone(), def: def.clone() },
         Edit::Lay { sheet: sid("plan"), id: iid("round"), layer: Some(layer.clone()), own: Own::default() },
     ]);
-    let view = from(&r, From::Top);
+    let view = from(&r, From::Side(Side::Top));
     let over = view.screen(DVec3::new(1000.0, 100.0, 3000.0));
     let whole = [DVec3::new(-900.0, -900.0, 3000.0), DVec3::new(1900.0, 900.0, 3000.0)];
     assert_eq!(view.pick(r.solids.parts(), over).unwrap().part.0, "round");
@@ -84,7 +84,7 @@ fn what_lies_on_a_hidden_layer_is_neither_taken_nor_measured_by() {
     assert!(view.pick(r.solids.parts(), over).is_none());
     assert!(view.caught(r.solids.parts(), over, 400.0).is_none_or(|c| c.at[0] < 500.0));
     assert_eq!(taken(&r, &view, whole), ["square"]);
-    assert!(from(&r, From::Top).px_per_mm() > view.px_per_mm(), "the view fits what is seen");
+    assert!(from(&r, From::Side(Side::Top)).px_per_mm() > view.px_per_mm(), "the view fits what is seen");
     r.edit(vec![Edit::SetLayer { id: layer.clone(), def: LayerDef { faded: true, ..def.clone() } }]);
     assert!(view.pick(r.solids.parts(), over).is_none(), "faded, a hand goes past it");
     assert_eq!(taken(&r, &view, whole), ["square"]);

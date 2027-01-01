@@ -99,6 +99,7 @@ impl Book {
             }
         }
         book.sort();
+        crate::views::let_go(&mut book);
         bring(&mut book);
         check_constructions(&mut book);
         crate::edit::recall(&mut book);

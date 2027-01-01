@@ -13,6 +13,7 @@ mod heads;
 mod index;
 mod items;
 mod named;
+mod outlines;
 mod own;
 mod recut;
 mod writer;

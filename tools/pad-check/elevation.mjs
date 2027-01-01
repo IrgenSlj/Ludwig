@@ -39,6 +39,7 @@ try {
   await tab.open(url());
   await ready(tab);
   await on(tab, send, { do: 'new_figure', name: 'Ground' });
+  check(!asked.includes('solid.wasm'), 'elevation: an empty project does not bring the 3D module');
   // A house of 4 by 3 m, 2.5 m high, and a wall before it, 1 m high.
   await on(tab, call, 'rectangle', { corners: [[1000, 2000], [5000, 5000]] });
   await on(tab, call, 'rectangle', { corners: [[0, 1000], [3000, 1200]] });
@@ -47,7 +48,6 @@ try {
   await on(tab, call, 'extrude', { outline: house, depth: 2500, name: 'House' });
   await on(tab, call, 'extrude', { outline: wall, depth: 1000, name: 'Wall' });
   await on(tab, send, { do: 'home' });
-  check(!asked.includes('solid.wasm'), 'elevation: parts alone do not bring the 3D module');
 
   // Along the wall's front, looked at from below on the plan.
   await on(tab, send, { do: 'pick', tool: 'elevation' });

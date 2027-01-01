@@ -11,7 +11,7 @@ use crate::card::joined;
 use crate::frame::{AXIS_TOL, Frame};
 use crate::hit::Shape;
 use crate::model::{Anchor, Body, Book, Item, ItemId, Path, Place, Sheet, SheetId, View};
-use crate::placed::{self, DEEPEST, Seen};
+use crate::placed::{self, DEEPEST};
 use crate::refused::EditError;
 use crate::section;
 use crate::{Point2, Vec2, Vec3};
@@ -100,7 +100,7 @@ impl<'a> Onto<'a> {
             Anchor::View { frame, .. } => section::off(sheet, frame),
             _ => return None,
         };
-        let shows = sheet.head.shows.filter(|shows| shows.seen != Seen::Elevation);
+        let shows = section::cuts(&sheet.head);
         Some(Self {
             sheet: &sheet.head.meta.id,
             zero: Axes::of(&section::zero(sheet)?)?,

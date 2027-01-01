@@ -193,7 +193,7 @@ fn a_new_book_opens_on_paper_in_the_pad_and_in_the_modelling_space_in_ludwig() {
         let c = r.pad.chrome();
         c.sheets.iter().map(|s| (s.name.clone(), s.figure, s.page)).collect::<Vec<_>>()
     };
-    let (paper, plan) = (vec![("Sheet 1".into(), false, true)], vec![("Plan".into(), true, false)]);
+    let (paper, plan) = (vec![("Sheet 1".into(), false, true)], vec![("Top".into(), true, false)]);
     let ludwig = r#"{"do":"program","program":"ludwig"}"#;
     let mut r = Rig::with(Catalogue::with(&HOST));
     assert_eq!(shown(&r), paper);

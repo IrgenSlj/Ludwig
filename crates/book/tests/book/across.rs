@@ -16,7 +16,7 @@ use ludwig_math::tol::Tol;
 use ludwig_plane::curve::Curve;
 use ludwig_plane::path::{self, Span};
 
-/// The eight, each by its side and what it shows; a section cuts at 0,0,0 here, as the book has no solids.
+/// The elevations, each by its side; two of them have a section too, which cuts at 0,0,0 here, as the book has no solids.
 const SIDES: [(&str, Side); 4] =
     [("front", Side::Front), ("back", Side::Back), ("left", Side::Left), ("right", Side::Right)];
 
@@ -25,7 +25,8 @@ fn new() -> (Book, History) {
     let plan = Anchor::View { view: "plan".into(), frame: Frame::plan(Point3::default()) };
     let mut edits = vec![Edit::AddSheet { id: sid("top"), name: "top".into(), kind: SheetKind::Paper, anchor: plan }];
     for (seen, kind) in [(Seen::Elevation, ""), (Seen::Section, "cut-")] {
-        for (name, side) in SIDES {
+        let cut = |side| seen == Seen::Elevation || matches!(side, Side::Front | Side::Right);
+        for (name, side) in SIDES.into_iter().filter(|(_, side)| cut(*side)) {
             let (id, frame) = (sid(&format!("{kind}{name}")), side.plane(seen, [Point3::default(); 2]));
             edits.push(Edit::AddView { id: id.clone(), name: id.0.clone(), frame, shows: Shows::new(seen) });
             edits.push(Edit::StandView { sheet: id, side });
@@ -74,7 +75,7 @@ fn holds(book: &Book) {
 }
 
 #[test]
-fn a_line_of_the_plan_stands_in_all_eight() {
+fn a_line_of_the_plan_stands_in_all_six() {
     let (mut book, mut h) = new();
     let edits = vec![line("top", "a", [1000.0, 200.0], [3000.0, 700.0]), lift("top", "a", 2500.0)];
     commit(&mut book, &mut h, edits, st(2)).unwrap();
@@ -86,9 +87,7 @@ fn a_line_of_the_plan_stands_in_all_eight() {
     assert_eq!(one(&book, "left", "top", "a"), (seen(-700.0, -200.0), None));
     // A section through 0,0,0 shows what lies beyond it.
     assert_eq!(one(&book, "cut-front", "top", "a").0, seen(1000.0, 3000.0));
-    assert!(stands(&book, "cut-back", "top", "a").is_empty(), "it lies before that cut");
-    assert!(stands(&book, "cut-right", "top", "a").is_empty());
-    assert_eq!(one(&book, "cut-left", "top", "a").0, seen(-700.0, -200.0));
+    assert!(stands(&book, "cut-right", "top", "a").is_empty(), "it lies before that cut");
     assert!(stands(&book, "top", "top", "a").is_empty(), "where it is drawn it stands once");
     holds(&book);
 }
@@ -123,7 +122,6 @@ fn an_arc_stays_itself_or_becomes_as_wide_a_line() {
         (place.apply(arc.center()), arc.radius(), place.apply(arc.at(0.5)), all[0].high)
     };
     assert_eq!(arc("back"), (p(-2000.0, 1000.0), 500.0, p(-2000.0, 1500.0), Some(-300.0)));
-    assert_eq!(arc("cut-back").3, Some(-300.0), "behind the cut, seen from the back");
     assert!(stands(&book, "cut-front", "front", "a").is_empty(), "300 before the cut");
     assert_eq!(one(&book, "right", "front", "a").0, [p(-300.0, 1000.0), p(-300.0, 1500.0)]);
     assert_eq!(one(&book, "left", "front", "a").0, [p(300.0, 1000.0), p(300.0, 1500.0)]);

@@ -13,10 +13,11 @@ use crate::card::joined;
 use crate::frame::Frame;
 use crate::json::Short;
 use crate::json::{self, Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
-use crate::model::{self, Anchor, Body, Book, Item, PartId, PlaceId, Sheet, SheetId};
+use crate::model::{self, Anchor, Body, Book, Item, PartId, PlaceId, Sheet, SheetHead, SheetId};
 use crate::placed::{self, Seen};
 use crate::refs::Curves;
 use crate::{Point2, Point3, Vec2, Vec3};
+use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::Curve;
 use ludwig_plane::path::Path;
@@ -56,7 +57,7 @@ impl Shows {
 /// How far outside the solids an elevation that every project has stands, mm.
 const BEFORE: f64 = 1000.0;
 
-/// The side of the model that a view which every project has is seen from (V395): four elevations, and four sections through the
+/// The side of the model that a view which every project has is seen from (V395): Top, four elevations, and sections through the
 /// middle. Such a view has no place of its own: it stands by the solids that are seen, whatever is drawn on it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Side {
@@ -64,28 +65,45 @@ pub enum Side {
     Back,
     Left,
     Right,
+    Top,
 }
 
-names!(Side { Front: "front", Back: "back", Left: "left", Right: "right" });
+names!(Side { Front: "front", Back: "back", Left: "left", Right: "right", Top: "top" });
 
 impl Side {
-    /// Its plane, by the box round the solids. What is drawn has the model's own numbers, so only its depth follows them.
+    /// The plane its drawing is made on, before there are solids to stand by.
+    pub fn first(self, seen: Seen) -> Frame {
+        if self == Side::Top { Frame::plan(Point3::ORIGIN) } else { self.plane(seen, [Point3::ORIGIN; 2]) }
+    }
+
+    /// The plane from which it sees the solids, by the box round them. What is drawn has the model's own numbers, so only its depth
+    /// follows them.
     pub fn plane(self, seen: Seen, [min, max]: [Point3; 2]) -> Frame {
-        let (u, [near, far]) = match self {
-            Side::Front => (Vec3::new(1.0, 0.0, 0.0), [min.y, max.y]),
-            Side::Back => (Vec3::new(-1.0, 0.0, 0.0), [max.y, min.y]),
-            Side::Left => (Vec3::new(0.0, -1.0, 0.0), [min.x, max.x]),
-            Side::Right => (Vec3::new(0.0, 1.0, 0.0), [max.x, min.x]),
+        let [x, y, up] = [Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 1.0, 0.0), Vec3::new(0.0, 0.0, 1.0)];
+        let (u, v) = match self {
+            Side::Front => (x, up),
+            Side::Back => (-x, up),
+            Side::Left => (-y, up),
+            Side::Right => (y, up),
+            Side::Top => (x, y),
         };
-        let deep = if seen == Seen::Section { (near + far) / 2.0 } else { near - BEFORE.copysign(far - near) };
-        let across = matches!(self, Side::Left | Side::Right);
-        let origin = if across { Point3::new(deep, 0.0, 0.0) } else { Point3::new(0.0, deep, 0.0) };
-        Frame::Plane { origin, u, v: Vec3::new(0.0, 0.0, 1.0) }
+        let eye = u.cross(v);
+        let (a, b) = (min.to_vec().dot(eye), max.to_vec().dot(eye));
+        let deep = if seen == Seen::Section { (a + b) / 2.0 } else { a.max(b) + BEFORE };
+        // No zero below zero.
+        let tidy = |v: Vec3| Vec3::new(v.x + 0.0, v.y + 0.0, v.z + 0.0);
+        Frame::Plane { origin: Point3::ORIGIN + tidy(eye * deep), u: tidy(u), v }
     }
 }
 
+/// What a view cuts, where it does: an elevation only looks on, and so does Top, which stands over all there is.
+pub fn cuts(head: &SheetHead) -> Option<Shows> {
+    head.shows.filter(|shows| shows.seen != Seen::Elevation && head.stands != Some(Side::Top))
+}
+
 /// The side `sheet` stands on while it goes with the solids: what is drawn on it has a height of its own, and no sheet lies over it. Else it
-/// stays where it is, as one that was drawn on before there were heights does.
+/// stays where it is, as one that was drawn on before there were heights does. Top lies on the ground for good and is looked at from over
+/// all there is, so nothing holds it.
 pub fn standing(book: &Book, sheet: &Sheet) -> Option<Side> {
     let Anchor::View { view, .. } = &sheet.head.anchor else { return None };
     let over = |s: &Sheet| {
@@ -97,7 +115,7 @@ pub fn standing(book: &Book, sheet: &Sheet) -> Option<Side> {
         sheet.live().all(|i| i.high.is_some() || is_cut(sheet, i) || across::is_line(sheet, i))
             && !book.sheets.iter().any(over)
     };
-    sheet.head.stands.filter(|_| bare())
+    sheet.head.stands.filter(|side| *side == Side::Top || bare())
 }
 
 /// One closed line of a cut, in the section's own x and y.
@@ -126,7 +144,7 @@ pub struct Line {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Cut {
     pub sheet: SheetId,
-    /// Where the view stands now, if it goes with the solids ([`standing`]).
+    /// Where the view stands now, if its drawing goes with the solids ([`standing`]); none for Top.
     pub frame: Option<Frame>,
     pub loops: Vec<Loop>,
     pub lines: Vec<Line>,
@@ -235,7 +253,7 @@ fn over(sheet: &Sheet, item: &Item) -> Option<f64> {
 }
 
 /// Makes of a view that every project has a drawing like any other, on the plane where it is: each thing on it lies where it did. For
-/// what an engine is sent, as the book itself keeps the view ([`crate::views::free`]).
+/// what an engine is sent, and for a view of an older file that is none of them any more ([`crate::views`]).
 pub fn settle(sheet: &mut Sheet) {
     let highs: Vec<_> = sheet.items.iter().map(|item| over(sheet, item)).collect();
     sheet.head.stands = None;
@@ -287,6 +305,19 @@ pub fn solid_of(sheet: &Sheet, item: &Item) -> Option<(PartId, PlaceId)> {
     let of = [CUT, SEEN, HIDDEN, FILL].iter().find_map(|kind| item.meta.id.strip_prefix(kind));
     let mut names = of.filter(|_| follows(sheet))?.split('/');
     Some((PartId(names.next()?.into()), PlaceId(names.next()?.parse().ok()?)))
+}
+
+/// The solids that a view has lines or hatches of, each once, in order.
+pub(crate) fn solids(sheet: &Sheet) -> Vec<&str> {
+    fn of(i: &Item) -> Option<&str> {
+        [CUT, SEEN, HIDDEN, FILL].iter().find_map(|kind| i.meta.id.strip_prefix(kind))?.split('/').next()
+    }
+    let mut all: Vec<&str> = sheet.live().filter(|_| follows(sheet)).filter_map(of).collect();
+    // The lines of one lie together.
+    all.dedup();
+    sort_by(&mut all, |a, b| a.cmp(b));
+    all.dedup();
+    all
 }
 
 /// What the ids of a loop begin with: its part and the part's place. Which loop it is there follows, so while the cut has the

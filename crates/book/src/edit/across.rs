@@ -1,7 +1,7 @@
 //! Brings up what stands in the views for the lines of other drawings ([`crate::across`]) after a change. It follows from the book alone,
 //! so no step of the history has it and no file: undone, read or joined with a peer's, a book has the same lines there.
 
-use super::{Change, State};
+use super::{Change, State, outlines};
 use crate::across::{self, Onto};
 use crate::model::{Body, Book, Item, Part, Sheet, SheetHead};
 use crate::placed;
@@ -87,13 +87,18 @@ fn lies(head: &SheetHead) -> Option<impl PartialEq + use<>> {
 /// What of a view says how the lines of others stand on it. An elevation that goes with the solids shows them as before.
 fn looks(head: &SheetHead) -> impl PartialEq + use<> {
     let sheet = bare(head);
-    let cuts =
-        head.shows.filter(|shows| shows.seen != placed::Seen::Elevation).map(|shows| (shows, head.anchor.clone()));
+    let cuts = section::cuts(head).map(|shows| (shows, head.anchor.clone()));
     (head.stands, head.meta.deleted, section::zero(&sheet), cuts)
 }
 
 /// Brings up what `done` changed; what became of each line that stands for another, one that is gone as deleted.
 pub(super) fn follow(book: &mut Book, done: &[Change]) -> Vec<Change> {
+    let out = lines(book, done);
+    outlines::tell(book);
+    out
+}
+
+fn lines(book: &mut Book, done: &[Change]) -> Vec<Change> {
     let stood = |c: &Change| matches!(&c.before, Some(State::Head(was)) if was.stands.is_some());
     if !book.sheets.iter().any(|s| s.head.stands.is_some()) && !done.iter().any(stood) {
         return Vec::new();
@@ -111,6 +116,7 @@ pub(super) fn follow(book: &mut Book, done: &[Change]) -> Vec<Change> {
 /// Brings up all there is, whatever a file or a peer says stands there.
 pub(crate) fn all(book: &mut Book) {
     bring(book, &[], &|_, _| true);
+    outlines::tell(book);
 }
 
 fn copies(book: &Book) -> Vec<(String, String)> {

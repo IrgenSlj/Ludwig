@@ -33,7 +33,7 @@ use ludwig_book::paper::{FORMATS, Stock};
 use ludwig_book::pen::{Colour, Size};
 use ludwig_book::placed::{Seen, eye_under, is_block, is_figure, is_outlines, listed, seen_as};
 use ludwig_book::scale::{Bar, STOPS};
-use ludwig_book::section::{Shows, Side};
+use ludwig_book::section::{self, Side};
 use ludwig_book::title::{self, Title};
 use ludwig_book::views::{VIEWS, View};
 use ludwig_book::{Point2, Vec2};
@@ -98,7 +98,7 @@ pub struct SheetView {
     /// What it is a view of the building as; none for a block or a trace.
     pub seen: Option<Seen>,
     /// What of the solids it shows, when an engine draws it from them.
-    pub shows: Option<Shows>,
+    pub shows: Option<Switches>,
     /// The side it is seen from, if it is one of the views that every project has.
     pub stands: Option<Side>,
     /// Whether that drawing is a block, made to be placed as copies.
@@ -176,7 +176,7 @@ impl SheetView {
                 _ => None,
             },
             seen: seen_as(sheet),
-            shows: h.shows,
+            shows: h.shows.map(|shows| Switches { beyond: section::cuts(h).map(|s| s.beyond), hidden: shows.hidden }),
             stands: h.stands,
             block: is_block(sheet),
             outlines: is_outlines(sheet),
@@ -450,7 +450,7 @@ impl ToJson for SheetView {
             .field_if(!self.lists.is_empty(), "lists", &self.lists)
             .field_if(!self.hung.is_empty(), "hung", &self.hung)
             .field_if(self.seen.is_some(), "seen", &self.seen)
-            .field_if(self.shows.is_some(), "shows", &self.shows.map(Switches))
+            .field_if(self.shows.is_some(), "shows", &self.shows)
             .field_if(self.stands.is_some(), "stands", &self.stands)
             .field_if(self.block, "block", &self.block)
             .field_if(self.outlines, "outlines", &self.outlines)
@@ -481,13 +481,18 @@ impl ToJson for Axis {
     }
 }
 
-/// What can be switched in a view: an elevation is what lies beyond its line, so there only its hidden lines.
-struct Switches(Shows);
+/// What can be switched in a view.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Switches {
+    /// Whether it shows what lies beyond its cut; none where it cuts nothing.
+    pub beyond: Option<bool>,
+    /// Whether it shows the lines hidden there.
+    pub hidden: bool,
+}
 
 impl ToJson for Switches {
     fn write(&self, out: &mut Out) {
-        let Shows { seen, beyond, hidden } = self.0;
-        out.obj().field_if(seen != Seen::Elevation, "beyond", &beyond).field("hidden", &hidden);
+        out.obj().field_if(self.beyond.is_some(), "beyond", &self.beyond).field("hidden", &self.hidden);
     }
 }
 

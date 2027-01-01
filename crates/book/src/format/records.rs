@@ -335,6 +335,7 @@ impl FromJson for Item {
             on: f.opt("layer")?.map(|id| Layered { layer: LayerId(id), own }),
             tied: f.opt("group")?.map(GroupId),
             high: f.opt("high")?,
+            stood: false,
             place: f.or("place", Place::IDENTITY)?,
             body: f.req("body")?,
         })

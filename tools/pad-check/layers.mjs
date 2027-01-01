@@ -196,7 +196,7 @@ try {
     return [a * 200 + e, d * 155 + f]; // on one of its two lines
   });
   await tab.click(x, y);
-  await until(tab, sub, (t) => t === 'in the view of Plan', 'layers: the title names the view');
+  await until(tab, sub, (t) => t === 'in the view of Top', 'layers: the title names the view');
   // A new view has its name and scale under it, until the key over the list takes them off.
   const titled = () => document.querySelector('#layers [title^="Its name and scale"]')?.getAttribute('aria-pressed');
   check((await on(tab, titled)) === 'true', 'a new view has its title');

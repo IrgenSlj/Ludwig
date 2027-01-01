@@ -1,6 +1,7 @@
 //! Where a view's light comes from, and the solids as the light sees them: what it does not see is in shadow.
 
 use super::{From, Parts, View, by_columns, extent, stand};
+use ludwig_book::section::Side;
 use ludwig_book::shine::{Kind, Shine};
 use ludwig_geometry::DVec3;
 use ludwig_math::angle::direction;
@@ -57,7 +58,7 @@ impl View {
 
     fn above([low, high]: [DVec3; 2], room: f64) -> Self {
         let mut view = Self::new(1.0, 1.0);
-        (view.turn, view.tilt) = From::Top.way();
+        (view.turn, view.tilt) = From::Side(Side::Top).way();
         let wide = (high.x - low.x).max(high.y - low.y) + room;
         (view.middle, view.px_per_mm) = ((low + high) / 2.0, 1.0 / wide);
         view

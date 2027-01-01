@@ -96,15 +96,15 @@ try {
   // It lies on a sketch that was laid over the drawing for it, and one undo takes back both.
   const stack = () => window.pad.pad.chrome().sheets.map((s) => `${s.name} ${s.kind}`).join(', ');
   const key = () => document.querySelector('.view-key').textContent;
-  const laid = 'Plan paper, Sketch 1 trace';
+  const laid = 'Top paper, Sketch 1 trace';
   check((await on(tab, stack)) === laid, `the first mark lays a sketch: ${await on(tab, stack)}`);
   await until(tab, key, (k) => k === 'Sketch 1', 'the sketch is in hand');
   await on(tab, () => window.pad.send({ do: 'undo' }));
-  await until(tab, stack, (s) => s === 'Plan paper', 'the sketch goes with its first mark');
+  await until(tab, stack, (s) => s === 'Top paper', 'the sketch goes with its first mark');
   await on(tab, () => window.pad.send({ do: 'redo' }));
   await until(tab, stack, (s) => s === laid, 'and comes back with it');
   await press(tab, '#modes > button', '2D');
-  await until(tab, key, (k) => k === 'Plan', 'in 2D the drawing is in hand');
+  await until(tab, key, (k) => k === 'Top', 'in 2D the drawing is in hand');
 
   await make(tab, '2D', 'Pencil', 'Detail');
   check((await on(tab, hues)).split(' ').includes('draw'), `the pencil's group is on the rail: ${await on(tab, hues)}`);

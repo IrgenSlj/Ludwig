@@ -46,8 +46,9 @@ impl Solids {
     /// Every live view of `book`, drawn from the solids as of the last [`Solids::follow`].
     pub fn cuts(&mut self, book: &Book) -> Vec<Cut> {
         let all = views(book).map(|(sheet, frame, shows)| {
-            let stood = section::standing(book, sheet).and_then(|side| self.stands(side, shows.seen));
-            let (sheet, frame) = (sheet.id(), stood.as_ref().unwrap_or(frame));
+            let side = section::standing(book, sheet);
+            let stood = side.and_then(|side| self.stands(side, shows.seen));
+            let (sheet, ground, frame) = (sheet.id(), frame, stood.as_ref().unwrap_or(frame));
             let none = |why: Refusal| (Vec::new(), Some(why.detail));
             let (loops, uncut) = self.cut(frame, shows.beyond).map_or_else(none, |loops| (loops, None));
             // What lies beyond may be refused where the cut is not: then the cut is there, and why the rest is not.
@@ -58,7 +59,14 @@ impl Solids {
                 _ => (Vec::new(), None),
             };
             lines.retain(|l| shows.hidden || !l.hidden);
-            Cut { sheet, frame: stood, loops, lines, why: uncut.or(unseen) }
+            if side == Some(Side::Top) {
+                // Its drawing lies on the ground, however high the eye is.
+                let high = |frame: &Frame| frame.to_world(Point2::ORIGIN).map_or(0.0, |p| p.z);
+                let eye = high(frame) - high(ground);
+                lines.iter_mut().filter_map(|l| l.depth.as_mut()).for_each(|depth| *depth += eye);
+            }
+            let moves = stood.filter(|_| side != Some(Side::Top));
+            Cut { sheet, frame: moves, loops, lines, why: uncut.or(unseen) }
         });
         let all = all.collect();
         self.elevations.retain(|id, _| book.sheet(id).is_some_and(|s| !s.head.meta.deleted));

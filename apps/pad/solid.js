@@ -231,7 +231,10 @@ export class Solids {
     }
     if (this.broke) return null; // `fresh` asks again
     const [book, points] = new TextDecoder().decode(question).split('\n'); // the places a call asks for stand on a second line
-    if (!JSON.parse(points ?? '[]').length && !JSON.parse(book).sheets.some(({ head }) => head.shows && !head.meta.deleted)) return null;
+    const { sheets, parts } = JSON.parse(book);
+    const live = ({ meta }) => !meta.deleted;
+    // Top stands in every new project, and has nothing to show before the first solid.
+    if (!JSON.parse(points ?? '[]').length && !(parts?.some(live) && sheets.some(({ head }) => head.shows && live(head)))) return null;
     this.load().then(this.came, (e) => this.say(`The sections are not cut: ${e.message}`));
     return null;
   };

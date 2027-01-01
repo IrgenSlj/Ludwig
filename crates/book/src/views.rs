@@ -1,18 +1,17 @@
 //! The views that nobody has to make, each said once for the session, the engine, the page and a program (V425): what it is
 //! called, which way it looks, and what its drawing shows. Nothing else in the code names one (`qualify`, `views.rs`).
 
+use crate::edit::Edit;
 use crate::json::{Out, ToJson};
-use crate::model::SheetHead;
+use crate::model::{Book, SheetHead, SheetId};
 use crate::placed::Seen;
 use crate::refused::EditError;
-use crate::section::Side;
+use crate::section::{self, Shows, Side};
 
 /// Which way a view looks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum From {
-    /// Straight down, as a plan is drawn: x to the right, y up.
-    Top,
-    /// Level, square to one side of the model.
+    /// Square to one side of the model, or straight down on it as a plan is drawn: x to the right, y up.
     Side(Side),
     /// From the front left and above, parallel: lengths along each axis compare.
     Axonometric,
@@ -26,7 +25,7 @@ impl From {
     /// Where the solids can be looked at from in 3D. A set-up of the window is kept with the number of one in here, so a new one
     /// goes to the end.
     pub const ALL: [Self; 6] = [
-        Self::Top,
+        Self::Side(Side::Top),
         Self::Side(Side::Front),
         Self::Side(Side::Right),
         Self::Axonometric,
@@ -37,7 +36,7 @@ impl From {
     /// Degrees the eye stands round the upright axis from +x, and above the ground.
     pub const fn way(self) -> (f64, f64) {
         match self {
-            Self::Top => (-90.0, 90.0),
+            Self::Side(Side::Top) => (-90.0, 90.0),
             Self::Side(Side::Front) => (-90.0, 0.0),
             Self::Side(Side::Back) => (90.0, 0.0),
             Self::Side(Side::Left) => (180.0, 0.0),
@@ -83,22 +82,30 @@ impl View {
         }
     }
 
+    /// What makes its drawing, with no solid in the project yet; nothing where it has none.
+    pub fn made(&self, id: SheetId, name: String) -> Vec<Edit> {
+        let Some((side, seen)) = self.stands() else { return Vec::new() };
+        let add = Edit::AddView { id: id.clone(), name, frame: side.first(seen), shows: Shows::new(seen) };
+        vec![add, Edit::StandView { sheet: id, side }]
+    }
+
     /// Its number among the places that 3D is looked at from; a section is none of them.
     fn place(&self) -> Option<usize> {
         From::ALL.iter().position(|from| *from == self.from && self.seen != Some(Seen::Section))
     }
 }
 
+/// Seen from above: the one a new project opens on.
+pub const TOP: &View = &VIEWS[0];
+
 /// All of them, in the order of every list.
 pub const VIEWS: &[View] = &[
-    View::new("top", "Top", From::Top),
+    View::drawn("top", "Top", Side::Top, Seen::Plan),
     View::drawn("front", "Front", Side::Front, Seen::Elevation),
     View::drawn("back", "Back", Side::Back, Seen::Elevation),
     View::drawn("left", "Left", Side::Left, Seen::Elevation),
     View::drawn("right", "Right", Side::Right, Seen::Elevation),
     View::drawn("section_front", "Section, front", Side::Front, Seen::Section),
-    View::drawn("section_back", "Section, back", Side::Back, Seen::Section),
-    View::drawn("section_left", "Section, left", Side::Left, Seen::Section),
     View::drawn("section_right", "Section, right", Side::Right, Seen::Section),
     View {
         says: "From the front left and above, with parallel lines",
@@ -110,6 +117,16 @@ pub const VIEWS: &[View] = &[
     },
     View::new("eye_level", "Eye level", From::EyeLevel),
 ];
+
+/// Makes a drawing like any other of each view that a file has of them and that is none any more, as the sections from the back and the left
+/// are, which show the other side of two that stay (2.52). It is there as it was, and the person's own.
+pub(crate) fn let_go(book: &mut Book) {
+    let one = |head: &SheetHead| {
+        let is = head.stands.zip(head.shows.map(|shows| shows.seen));
+        VIEWS.iter().any(|view| view.stands() == is)
+    };
+    book.sheets.iter_mut().filter(|s| s.head.stands.is_some() && !one(&s.head)).for_each(section::settle);
+}
 
 /// Refuses what would make another view of the drawing of one of them: its name, its plane, its kind and its end are not for the
 /// person to change, or a program (V434). What it looks like is.

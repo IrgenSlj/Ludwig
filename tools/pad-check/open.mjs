@@ -58,7 +58,7 @@ const fresh = async () => {
 try {
   const tab = await fresh();
   // A drawing with nothing on it is no loss.
-  const site = (await on(tab, book)).replace('"name":"Plan"', '"name":"Site"');
+  const site = (await on(tab, book)).replace('"name":"Top"', '"name":"Site"');
   await on(tab, picked, 'site.mies', site);
   await until(tab, book, (b) => b.includes('"Site"'), 'open: over an empty drawing a book opens at once');
   await on(tab, send, { do: 'new_figure', name: 'Yard' });

@@ -8,7 +8,7 @@ use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::gone;
 use ludwig_book::layer::{LayerDef, LayerId};
-use ludwig_book::model::{Anchor, Body, Definition, How, Path, Pen};
+use ludwig_book::model::{Anchor, Body, Book, Definition, How, Path, Pen};
 use ludwig_book::placed::Seen;
 use ludwig_book::section::{self, Shows, Side};
 
@@ -56,7 +56,8 @@ fn rig() -> Rig {
     ]);
     r.edit(vec![block("house", None), block("shed", Some(shed))]);
     for (seen, kind) in [(Seen::Elevation, "to"), (Seen::Section, "through")] {
-        for side in [Side::Front, Side::Back, Side::Left, Side::Right] {
+        let sides = [Side::Front, Side::Right, Side::Back, Side::Left];
+        for side in sides.into_iter().take(if seen == Seen::Section { 2 } else { 4 }) {
             r.edit(stand(&format!("{kind} {side:?}"), seen, side).into());
         }
     }
@@ -88,9 +89,9 @@ fn a_standing_view_goes_with_what_is_seen_of_the_solids() {
     assert_eq!(origin(&r, "to Back"), [0.0, 8000.0, 0.0]);
     assert_eq!(origin(&r, "to Left"), [-1000.0, 0.0, 0.0]);
     assert_eq!(origin(&r, "to Right"), [12000.0, 0.0, 0.0]);
-    // Two cuts through the middle, each from both sides.
-    assert_eq!([origin(&r, "through Front"), origin(&r, "through Back")], [[0.0, 3500.0, 0.0]; 2]);
-    assert_eq!([origin(&r, "through Left"), origin(&r, "through Right")], [[5500.0, 0.0, 0.0]; 2]);
+    // Two cuts through the middle.
+    assert_eq!(origin(&r, "through Front"), [0.0, 3500.0, 0.0]);
+    assert_eq!(origin(&r, "through Right"), [5500.0, 0.0, 0.0]);
     assert_eq!(made(&r, "through Front")[0], 0, "between the house and the shed");
     assert!(made(&r, "to Front")[1] > 0 && made(&r, "to Front")[0] == 0);
 
@@ -109,7 +110,7 @@ fn a_standing_view_that_was_drawn_on_before_there_were_heights_stays_where_it_is
     r.edit(vec![hide(true)]);
     r.recut();
     assert_eq!(origin(&r, "through Front"), [0.0, 3500.0, 0.0], "drawn on");
-    assert_eq!(origin(&r, "through Back"), [0.0, 1500.0, 0.0], "the others go on");
+    assert_eq!(origin(&r, "to Back"), [0.0, 4000.0, 0.0], "the others go on");
     assert_eq!(origin(&r, "through Right"), [2000.0, 0.0, 0.0], "drawn on or not");
 
     r.edit(vec![Edit::Delete { sheet: sid("through Front"), id: iid("note") }]);
@@ -158,6 +159,93 @@ fn what_the_page_sends_the_engine_says_that_a_view_stays() {
     assert_eq!(side(&r), None);
 }
 
+/// The boxes of a solid's own lines on a view, the least and the greatest x and y.
+fn box_of(r: &Rig, id: &str, of: &str) -> [f64; 4] {
+    let sheet = r.book.sheet(&sid(id)).unwrap();
+    let mut all = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+    for item in sheet.live().filter(|i| i.meta.id.starts_with(&format!("seen/{of}/"))) {
+        let Body::Path(path) = &item.body else { panic!("{item:?}") };
+        for at in std::iter::once(path.path.start()).chain(path.path.spans().map(|s| s.to())) {
+            all = [all[0].min(at.x), all[1].min(at.y), all[2].max(at.x), all[3].max(at.y)];
+        }
+    }
+    all
+}
+
+/// Top sees all solids from above, however high they are and whatever lies over it, and its drawing stays on the ground: so what is drawn
+/// there lies at 0, and a height is the model's own.
+#[test]
+fn top_looks_down_on_all_solids_and_its_drawing_stays_on_the_ground() {
+    let mut r = rig();
+    let frame = Side::Top.first(Seen::Plan);
+    assert_eq!(frame, Frame::plan(Point3::ORIGIN));
+    let top = Edit::AddView { id: sid("top"), name: "Top".into(), frame, shows: Shows::new(Seen::Plan) };
+    r.edit(vec![top, Edit::StandView { sheet: sid("top"), side: Side::Top }]);
+    assert!(r.recut());
+    assert_eq!(made(&r, "top"), [0, 8], "two boxes from above, nothing of them is cut");
+    assert_eq!(heights(&r, "top", "house"), (vec![2500.0], true), "its upper side");
+    assert_eq!(box_of(&r, "top", "house"), [0.0, 0.0, 4000.0, 3000.0]);
+
+    // Raised by 900, and one that hangs under the ground.
+    let mut def = r.book.part(&pid("house")).unwrap().def.clone();
+    def.places = vec![Frame::plan(Point3::new(0.0, 0.0, 900.0))].into();
+    let mut low = r.book.part(&pid("shed")).unwrap().def.clone();
+    low.places = vec![Frame::plan(Point3::new(0.0, 0.0, -9000.0))].into();
+    r.edit(vec![Edit::SetPart { id: pid("house"), def }, Edit::SetPart { id: pid("shed"), def: low }]);
+    assert!(r.recut());
+    assert_eq!(heights(&r, "top", "house"), (vec![3400.0], true));
+    assert_eq!(heights(&r, "top", "shed"), (vec![-6500.0], true));
+    assert_eq!(origin(&r, "top"), [0.0; 3]);
+
+    r.edit(vec![drawn("top", "note"), before("top", "note")]);
+    assert!(!r.recut(), "what is drawn there holds nothing up");
+    assert_eq!(made(&r, "top"), [0, 8]);
+    assert_eq!(r.book.of_parts().sheet(&sid("top")).unwrap().head.stands, Some(Side::Top));
+}
+
+/// On Top a solid is there by its own lines, and the outline it was made from is neither seen nor picked, as in 3D. Without those lines
+/// it is all there is of the solid, and stays in sight.
+#[test]
+fn on_top_a_solid_stands_for_its_outline() {
+    let mut r = rig();
+    let frame = Side::Top.first(Seen::Plan);
+    let top = Edit::AddView { id: sid("top"), name: "Top".into(), frame, shows: Shows::new(Seen::Plan) };
+    r.edit(vec![
+        top,
+        Edit::StandView { sheet: sid("top"), side: Side::Top },
+        drawn("top", "outline"),
+        drawn("top", "line"),
+    ]);
+    let Edit::AddPart { def, .. } = block("post", None) else { unreachable!() };
+    let def = Definition { of: sid("top"), outline: iid("outline"), ..def };
+    let stood = |r: &Rig, id: &str| {
+        let item = r.book.sheet(&sid("top")).unwrap().item(&iid(id)).unwrap();
+        assert!([r.book.hides(item), r.book.passes(item)] == [item.stood; 2]);
+        item.stood
+    };
+    r.edit(vec![Edit::AddPart { id: pid("post"), def: def.clone() }]);
+    assert!(!stood(&r, "outline"), "no engine has drawn it yet");
+    assert!(r.recut());
+    assert!(stood(&r, "outline") && !stood(&r, "line"));
+    assert!(r.book.to_json().contains("outline") && !r.book.to_json().contains("stood"));
+    assert_eq!(Book::from_json(&r.book.to_json()).unwrap(), r.book);
+
+    // Out of sight by its layer it is gone whole, and back again with it.
+    let on = |layer: Option<LayerId>| {
+        let about = About { layer, ..Default::default() };
+        Edit::SetPart { id: pid("post"), def: Definition { about, ..def.clone() } }
+    };
+    r.edit(vec![on(Some(LayerId("shed".into()))), hide(true)]);
+    r.recut();
+    assert!(stood(&r, "outline"));
+    r.edit(vec![on(None)]);
+    r.recut();
+    assert!(stood(&r, "outline"));
+    // The line is the person's again when the solid goes alone.
+    r.edit(vec![Edit::DeletePart { id: pid("post") }]);
+    assert!(!stood(&r, "outline"));
+}
+
 /// A section or an elevation that a person made is theirs: it stays where it was put, and can be moved and deleted.
 #[test]
 fn a_view_of_ones_own_stays_where_it_is_put() {
@@ -171,5 +259,7 @@ fn a_view_of_ones_own_stays_where_it_is_put() {
     r.recut();
     assert_eq!(origin(&r, "own"), [500.0, 0.0, 0.0]);
     assert!(gone::drawing(&r.book, &sid("own")).is_ok());
-    assert!(r.refused(Edit::PlaceSheet { sheet: sid("through Left"), frame: elsewhere }).contains("every project has"));
+    assert!(
+        r.refused(Edit::PlaceSheet { sheet: sid("through Right"), frame: elsewhere }).contains("every project has")
+    );
 }

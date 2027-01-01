@@ -7,7 +7,7 @@ use ludwig_book::{Point3, Vec3};
 use ludwig_math::angle::direction;
 
 /// A view that has a drawing looks at the solids the way the drawing's plane lies: its x goes to the right as the eye sees it, and its
-/// z is up. So a front in 3D and the front that is drawn on show the same side.
+/// z is up, or from above its y. So a front in 3D and the front that is drawn on show the same side.
 #[test]
 fn a_view_looks_square_at_the_plane_of_its_drawing() {
     let mut drawn = 0;
@@ -19,10 +19,15 @@ fn a_view_looks_square_at_the_plane_of_its_drawing() {
         let (turn, tilt) = view.from.way();
         // The eye stands that way; what it has on its right is a quarter turn on.
         let right = direction(turn).unwrap().perp().vec();
-        assert_eq!((u, v), (Vec3::new(right.x, right.y, 0.0), Vec3::new(0.0, 0.0, 1.0)), "{}", view.id);
-        assert!(tilt == 0.0 && !view.from.perspective(), "{}", view.id);
+        let (up, over) = if tilt == 90.0 {
+            (Vec3::new(0.0, 1.0, 0.0), view.id == "top")
+        } else {
+            (Vec3::new(0.0, 0.0, 1.0), tilt == 0.0)
+        };
+        assert_eq!((u, v), (Vec3::new(right.x, right.y, 0.0), up), "{}", view.id);
+        assert!(over && !view.from.perspective(), "{}", view.id);
     }
-    assert_eq!(drawn, 8, "four elevations and four sections");
+    assert_eq!(drawn, 7, "Top, four elevations and two sections");
 }
 
 /// A set-up of the window is kept in the browser with the number of its place, so a number never means another place.
@@ -37,6 +42,7 @@ fn the_places_of_3d_keep_their_numbers() {
 fn the_page_is_told_what_each_view_is() {
     let told = |id: &str| to_string(VIEWS.iter().find(|v| v.id == id).unwrap());
     assert_eq!(told("front"), r#"{"id":"front","name":"Front","seen":"elevation","stands":"front","place":1}"#);
+    assert_eq!(told("top"), r#"{"id":"top","name":"Top","seen":"plan","stands":"top","place":0}"#);
     assert_eq!(told("back"), r#"{"id":"back","name":"Back","seen":"elevation","stands":"back"}"#);
     assert_eq!(
         told("section_front"),

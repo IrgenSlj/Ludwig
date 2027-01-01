@@ -284,6 +284,7 @@ fn made(id: &str, (drawn, high): (Drawn, Option<f64>), scale: f64, look: &Look, 
         on: on.clone().map(|layer| Layered { layer, own: Own::default() }),
         tied: None,
         high,
+        stood: false,
         place: Place::IDENTITY,
         body: drawn.body(scale),
     }

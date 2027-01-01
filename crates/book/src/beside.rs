@@ -91,6 +91,7 @@ impl Made {
             on: None,
             tied: None,
             high: None,
+            stood: false,
             place: Place::IDENTITY,
             body,
         });

@@ -9,7 +9,7 @@ const book = () => {
   const { sheets } = JSON.parse(window.pad.pad.book());
   const live = (s) => (s?.items ?? []).filter((i) => !i.meta.deleted);
   const named = (n) => sheets.find((s) => s.head.name === n);
-  return { plan: live(named('Plan')).map((i) => i.body.kind), block: live(named('Block 1')).length };
+  return { plan: live(named('Top')).map((i) => i.body.kind), block: live(named('Block 1')).length };
 };
 const hint = () => document.querySelector('#hint span').textContent;
 /** A point of the sheet drawn on, on the screen. */
@@ -55,7 +55,7 @@ try {
   await on(tab, () => document.querySelector('#layers-key').click());
   const rows = (of) => [...document.querySelectorAll(`#layers [aria-label=${of}] .name`)].map((n) => n.textContent);
   check((await on(tab, rows, 'Blocks')).join() === 'Block 1', 'the block has a list of its own');
-  check((await on(tab, rows, 'Drawings')).join() === 'Plan', 'and is not among the figures');
+  check((await on(tab, rows, 'Drawings')).join() === 'Top', 'and is not among the figures');
   if (process.env.SHOT) (await import('node:fs')).writeFileSync(process.env.SHOT, Buffer.from(await tab.shot(), 'base64'));
 
   // The block is opened by its name and drawn in; every copy has it.

@@ -26,7 +26,7 @@ fn no_other_source_names_a_view() {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let table = std::fs::read_to_string(crates.join(TABLE)).unwrap();
     let all = named(&table);
-    assert!(all.len() == 24 && all.contains(&"section_front") && all.contains(&"Eye level"), "{all:?}");
+    assert!(all.len() == 20 && all.contains(&"section_front") && all.contains(&"Eye level"), "{all:?}");
     // `front` is an end of a solid too, and Back a key: those are words of others.
     let names: Vec<&str> =
         all.into_iter().filter(|n| *n != "Back" && (n.contains('_') || n.starts_with(char::is_uppercase))).collect();

@@ -16,6 +16,7 @@ use ludwig_book::paper::{Format, Stock};
 use ludwig_book::pen::Pen;
 use ludwig_book::placed::is_figure;
 use ludwig_book::prints::{Base, Print, PrintDef};
+use ludwig_book::views::TOP;
 use ludwig_ops::modes::LUDWIG;
 
 /// A change to a sheet's paper; absent fields stay as they are.
@@ -241,25 +242,29 @@ impl Pad {
     }
 
     /// The sheet a book without one gets, not a step to undo: paper on the pad, as one needs something to draw on, and
-    /// in Ludwig a figure on the plan, in the modelling space.
+    /// in Ludwig the view from above that every project has, in the modelling space.
     pub(super) fn first_sheet(&mut self) {
-        let (name, anchor) =
-            if std::ptr::eq(self.program, &LUDWIG) { ("Plan", plan()) } else { ("Sheet 1", Anchor::PAGE) };
         // A new id where a loaded book has a removed sheet of that name.
         let taken = !self.book.sheets.is_empty();
         self.sheet =
             if taken { SheetId(format!("sheet-{}", self.ids.item(None).0)) } else { SheetId("sheet-1".into()) };
-        let add = Edit::AddSheet { id: self.sheet.clone(), name: name.into(), kind: SheetKind::Paper, anchor };
+        let id = self.sheet.clone();
+        let add = if std::ptr::eq(self.program, &LUDWIG) {
+            TOP.made(id, TOP.name.into())
+        } else {
+            vec![Edit::AddSheet { id, name: "Sheet 1".into(), kind: SheetKind::Paper, anchor: Anchor::PAGE }]
+        };
         let stamp = self.stamp();
         // Not `expect`: its message would link the edit error's Debug, and with it string escaping, into the pad.
-        let made = edit::commit(&mut self.book, &mut self.history, vec![add], stamp);
+        let made = edit::commit(&mut self.book, &mut self.history, add, stamp);
         assert!(made.is_ok(), "a new book takes its first sheet");
         self.history = Default::default();
     }
 
     /// Adds a figure on top, on the plan, and makes it active.
     pub(super) fn new_figure(&mut self, name: String) -> Result<(), PadError> {
-        let name = self.or_next(name, "Drawing", |s| s.head.kind != SheetKind::Trace && is_figure(s));
+        let own = |s: &Sheet| s.head.kind != SheetKind::Trace && is_figure(s) && s.head.stands.is_none();
+        let name = self.or_next(name, "Drawing", own);
         self.put_down();
         self.add_sheet(SheetKind::Paper, name, plan(), None)
     }

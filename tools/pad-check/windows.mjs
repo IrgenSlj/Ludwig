@@ -60,6 +60,7 @@ try {
     addEventListener('unhandledrejection', (e) => window.faults.push(String(e.reason)));
   });
   await on(tab, send, { do: 'run', id: 'line_weights' }); // lines as thick as they print, so that their ink can be counted
+  await on(tab, send, { do: 'new_figure', name: 'Plan' });
   await on(tab, send, { do: 'new_figure', name: 'Frame' });
   await on(tab, rectangle, [[0, 0], [1200, 1450]]);
   await on(tab, () => {
@@ -96,6 +97,10 @@ try {
   await press(tab, '[data-shape=four]');
   const four = 'Frame 80,0,560,400 | Plan* 640,0,560,400 | Perspective 80,400,560,400 | Top 640,400,560,400';
   await until(tab, parts, (p) => p === four, 'windows: four');
+  // The fourth is the drawing Top, as every project has it. From here on 3D is there, seen from above: two 3D views to tell apart.
+  check((await on(tab, () => window.pad.windows.parts[3].sheet)) !== undefined, 'windows: the fourth is the drawing Top');
+  await on(tab, () => window.pad.windows.show(window.pad.windows.parts[3], { place: 0 }));
+  await until(tab, parts, (p) => p === four, 'windows: and 3D from above is called so too');
   await on(tab, drawing, 'Frame');
   await until(tab, parts, (p) => p === four.replace('Plan', 'Frame'), 'windows: one drawing in two parts, each from its own place');
   await on(tab, () => window.pad.windows.work(0));

@@ -4,6 +4,7 @@
 
 use super::Pad;
 use super::command::PadError;
+use super::zoom::shown_whole;
 use crate::Point2;
 use crate::tool::Act;
 use crate::tool::writer::NOT_LETTERED;
@@ -212,8 +213,7 @@ impl Pad {
         self.away.push((was, self.view));
         match self.away.iter().find(|(on, _)| on.is(&now)) {
             // The window may have another size by now.
-            // One that goes with the solids shows all of them each time.
-            Some((_, view)) if self.book.sheet(&self.sheet).is_none_or(|s| s.head.stands.is_none()) => {
+            Some((_, view)) if !self.book.sheet(&self.sheet).is_some_and(|s| shown_whole(&s.head)) => {
                 self.view = Viewport { at: self.view.at, ..*view }
             }
             _ => self.open_view(),

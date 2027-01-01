@@ -45,7 +45,7 @@ try {
     call('rectangle', { corners: [[900, -100], [1000, 0]] });
     call('rectangle', { corners: [[0, 0], [40, 900]] });
     call('arc', { start: [900, 0], center: [0, 0], end: [0, 900], ccw: true });
-    const items = JSON.parse(pad.book()).sheets.find((s) => s.head.name === 'Plan').items.map((i) => i.meta.id);
+    const items = JSON.parse(pad.book()).sheets.find((s) => s.head.name === 'Top').items.map((i) => i.meta.id);
     call('make_block', { items, base: [0, 0], name: 'Door' });
     send({ do: 'select', sheet: pad.chrome().sheets.find((s) => s.name === 'Door').id });
     send({ do: 'run', id: 'zoom_fit' });

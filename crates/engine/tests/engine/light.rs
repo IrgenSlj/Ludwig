@@ -39,7 +39,7 @@ fn on_screen([x, y, _, w]: [f64; 4]) -> [f64; 2] {
 /// A post of height h throws a shadow h / tan(height of the sun) long, away from it.
 #[test]
 fn a_posts_shadow_is_as_long_as_the_formula_says() {
-    for at in [From::Axonometric, From::Perspective, From::Top] {
+    for at in [From::Axonometric, From::Perspective, From::Side(Side::Top)] {
         let (r, view) = standing(at);
         let place = r.solids.parts()[0].1.as_ref().unwrap().places[1].at;
         for (height, tan) in [(20.0, 0.363_970_234_266), (45.0, 1.0), (70.0, 2.747_477_419_455)] {
@@ -66,7 +66,7 @@ fn a_posts_shadow_is_as_long_as_the_formula_says() {
 /// no light, whose shade is straight under the solid.
 #[test]
 fn a_foot_has_the_height_of_its_point_with_a_light_and_without() {
-    for at in [From::Axonometric, From::Perspective, From::Top] {
+    for at in [From::Axonometric, From::Perspective, From::Side(Side::Top)] {
         let (r, view) = standing(at);
         let light = view.light(&sun(200.0, 45.0));
         for light in [None, light] {
@@ -83,7 +83,7 @@ fn a_foot_has_the_height_of_its_point_with_a_light_and_without() {
 /// Points on one line towards the light are one point to it, the nearer one before the other: in a parallel view and in perspective.
 #[test]
 fn the_light_sees_what_lies_nearest_to_it() {
-    for at in [From::Axonometric, From::Perspective, From::EyeLevel, From::Top] {
+    for at in [From::Axonometric, From::Perspective, From::EyeLevel, From::Side(Side::Top)] {
         let (r, mut view) = standing(at);
         for close in [1.0, 6.0] {
             view.zoom([400.0, 300.0], close);
@@ -114,7 +114,7 @@ fn the_light_sees_what_lies_nearest_to_it() {
 #[test]
 fn a_drawings_light_comes_over_the_left_shoulder() {
     let drawing = Shine { kind: Kind::Drawing, ..Shine::default() };
-    for at in [From::Top, From::Side(Side::Front)] {
+    for at in [From::Side(Side::Top), From::Side(Side::Front)] {
         let (_, view) = standing(at);
         let light = view.light(&drawing).unwrap();
         let (from, to) = (view.screen(light * 100.0), view.screen(DVec3::ZERO));
@@ -154,7 +154,7 @@ fn way(deg: f64) -> (f64, f64) {
 /// The shade on the ground is made from straight above, in a square that holds it: twice as far out as the solids are high.
 #[test]
 fn the_ground_from_above_holds_the_solids_and_their_shade() {
-    let (r, _) = standing(From::Top);
+    let (r, _) = standing(From::Side(Side::Top));
     let parts = r.solids.parts();
     let view = View::over(parts).unwrap();
     let clip = view.model(parts);
@@ -182,7 +182,7 @@ fn the_ground_from_above_holds_the_solids_and_their_shade() {
 /// For the shade that solids give each other while the picture moves, each spot of the sky sees all of them, whatever the screen shows.
 #[test]
 fn each_spot_of_the_sky_sees_the_whole_model() {
-    let (r, _) = standing(From::Top);
+    let (r, _) = standing(From::Side(Side::Top));
     let parts = r.solids.parts();
     let solids = parts.iter().map(|(_, made)| made.as_ref().unwrap());
     let corners: Vec<DVec3> = solids.flat_map(|made| made.seen().flat_map(move |s| stands(made, s))).collect();

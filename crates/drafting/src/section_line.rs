@@ -9,16 +9,15 @@ use crate::fields;
 use crate::refs::curves;
 use crate::refs::{Ref, TOL};
 use crate::steps::{Found, Steps, Takes, hand, shown};
-use ludwig_book::Point3;
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{Fields, Value};
 use ludwig_book::layer::LayerDef;
-use ludwig_book::model::{Anchor, Sheet, SheetId};
+use ludwig_book::model::{Anchor, Book, Sheet, SheetId};
 use ludwig_book::paint::{Geom, Part};
 use ludwig_book::pen::Dash;
 use ludwig_book::placed::{self, Seen};
-use ludwig_book::section::{self, Shows};
+use ludwig_book::section::{self, Shows, Side};
 use ludwig_book::views::VIEWS;
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::Point2;
@@ -113,18 +112,22 @@ pub(crate) fn make(cx: &mut Cx, kind: &Kind, frame: Frame, name: Option<String>)
     let name = named(cx, kind.name, name)?;
     let id = SheetId(format!("sheet-{}", cx.ids.item(None).0));
     let add = Edit::AddView { id: id.clone(), name, frame, shows: kind.shows };
-    // Over the views made before it and under all else: a book opens on the topmost sheet.
-    let before = cx.book.sheets.iter().take_while(|s| section::follows(s)).last();
-    Ok(vec![add, Edit::MoveSheet { sheet: id, above: before.map(Sheet::id) }])
+    Ok(vec![add, over_views(cx.book, id)])
+}
+
+/// Lays a view over those made before it and under Top and all else: a book opens on the topmost sheet.
+fn over_views(book: &Book, sheet: SheetId) -> Edit {
+    let under = |s: &&Sheet| section::follows(s) && s.head.stands != Some(Side::Top);
+    let before = book.sheets.iter().take_while(under).last();
+    Edit::MoveSheet { sheet, above: before.map(Sheet::id) }
 }
 
 /// The sheet of a view that every project has. It is made when it is first asked for: one that nobody looks at costs nothing.
 pub(crate) fn standing(cx: &mut Cx, which: &str) -> Result<Vec<Edit>, String> {
     let view = VIEWS.iter().find(|v| v.id == which);
-    let Some((name, (side, seen))) = view.and_then(|v| Some((v.name, v.stands()?))) else {
-        return Err("`standing` is front, back, left or right, or one of them after section_".into());
+    let Some((view, (side, seen))) = view.and_then(|v| Some((v, v.stands()?))) else {
+        return Err("`standing` is top, front, back, left, right, section_front or section_right".into());
     };
-    let kind = if seen == Seen::Section { &SECTION } else { &ELEVATION };
     let has = |s: &&Sheet| {
         !s.head.meta.deleted && s.head.stands == Some(side) && s.head.shows.is_some_and(|h| h.seen == seen)
     };
@@ -132,11 +135,10 @@ pub(crate) fn standing(cx: &mut Cx, which: &str) -> Result<Vec<Edit>, String> {
         return Err(format!("it is there already: {}", there.head.name));
     }
     // A drawing of the person's own may have that name.
-    let name = named(cx, kind.name, Some(name.into())).unwrap_or_else(|_| [name, " (view)"].concat());
-    let mut edits = make(cx, kind, side.plane(seen, [Point3::ORIGIN; 2]), Some(name))?;
-    if let Some(Edit::AddView { id, .. }) = edits.first() {
-        edits.push(Edit::StandView { sheet: id.clone(), side });
-    }
+    let name = named(cx, view.name, Some(view.name.into())).unwrap_or_else(|_| [view.name, " (view)"].concat());
+    let id = SheetId(format!("sheet-{}", cx.ids.item(None).0));
+    let mut edits = view.made(id.clone(), name);
+    edits.push(over_views(cx.book, id));
     Ok(edits)
 }
 
@@ -158,8 +160,12 @@ pub(crate) fn switch(cx: &mut Cx, beyond: Option<bool>, hidden: Option<bool>) ->
     if (beyond, hidden) == (Some(false), Some(true)) {
         return Err("hidden lines lie beyond the cut: show that too".into());
     }
-    if now.seen == Seen::Elevation && beyond == Some(false) {
-        return Err("an elevation is what lies beyond its line: a section shows its cut alone".into());
+    if beyond == Some(false) && sheet.and_then(|s| section::cuts(&s.head)).is_none() {
+        let why = match now.seen {
+            Seen::Elevation => "an elevation is what lies beyond its line: a section shows its cut alone",
+            _ => "this view is what is seen from above: a floor plan shows its cut alone",
+        };
+        return Err(why.into());
     }
     let beyond = beyond.unwrap_or(now.beyond || hidden == Some(true));
     let hidden = beyond && hidden.unwrap_or(now.hidden);

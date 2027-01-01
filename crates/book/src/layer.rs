@@ -291,9 +291,9 @@ impl Book {
         Cow::Owned(item)
     }
 
-    /// Whether an item's layer hides it where it is drawn.
+    /// Whether an item is not there to see where it is drawn: its layer is off, or a solid stands for it.
     pub fn hides(&self, item: &Item) -> bool {
-        self.layer_of(item).is_some_and(|l| l.def.hidden)
+        item.stood || self.layer_of(item).is_some_and(|l| l.def.hidden)
     }
 
     /// Whether an item's layer has it drawn thin, as a guide.
@@ -301,9 +301,9 @@ impl Book {
         self.layer_of(item).is_some_and(|l| l.def.faded)
     }
 
-    /// Whether a hand goes past an item: its layer is hidden or faded.
+    /// Whether a hand goes past an item: it is not there to see, or its layer is faded.
     pub fn passes(&self, item: &Item) -> bool {
-        self.layer_of(item).is_some_and(|l| l.def.passed())
+        item.stood || self.layer_of(item).is_some_and(|l| l.def.passed())
     }
 
     /// What lies on a layer, on every sheet, but for an outline whose solid was laid on another one and needs it still.

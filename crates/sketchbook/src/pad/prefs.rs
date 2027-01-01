@@ -272,7 +272,9 @@ impl Pad {
     /// A book nothing has been done to: one sheet, empty, as the pad made it.
     pub(super) fn pristine(&self) -> bool {
         let [only] = self.book.sheets.as_slice() else { return false };
-        !self.history.can_undo() && only.head.meta.version == 1 && only.live().next().is_none()
+        // The view from above takes two edits to make, and a page one.
+        let made = 1 + u32::from(only.head.stands.is_some());
+        !self.history.can_undo() && only.head.meta.version == made && only.live().next().is_none()
     }
 
     /// The blank a sheet of `kind` is cut from.

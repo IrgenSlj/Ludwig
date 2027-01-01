@@ -272,7 +272,7 @@ fn from_the_top_the_front_and_the_side_the_model_lies_as_a_drawing_does() {
         [b[0] - a[0], a[1] - b[1]].map(|n| (n / (100.0 * view.px_per_mm()) * 1e9).round() / 1e9)
     };
     for (at, x, y, z) in [
-        (From::Top, [1.0, 0.0], [0.0, 1.0], [0.0, 0.0]),
+        (From::Side(Side::Top), [1.0, 0.0], [0.0, 1.0], [0.0, 0.0]),
         (From::Side(Side::Front), [1.0, 0.0], [0.0, 0.0], [0.0, 1.0]),
         (From::Side(Side::Right), [0.0, 0.0], [1.0, 0.0], [0.0, 1.0]),
     ] {
@@ -372,8 +372,8 @@ fn a_perspective_view_keeps_its_picture_when_the_screen_changes_and_ends_with_th
     view.resize(1000.0, 300.0);
     assert!(near(share(view.screen(p), [1000.0, 300.0]), before, 1e-12), "as much is seen from top to bottom");
     view.resize(SIZE[0], SIZE[1]);
-    view.stand(From::Top, r.solids.parts());
-    assert_eq!(view, from(&r, From::Top));
+    view.stand(From::Side(Side::Top), r.solids.parts());
+    assert_eq!(view, from(&r, From::Side(Side::Top)));
 }
 
 #[test]

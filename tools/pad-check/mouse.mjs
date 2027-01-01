@@ -154,7 +154,7 @@ try {
     window.pad.send({ do: 'ai', follow: true }); // else the window stays as the person has it
     window.pad.answer(JSON.stringify({ ask: 'views', shape: 'beside', show: ids.reverse() }));
   });
-  await until(tab, parts, (p) => p === 'Ground floor*,Plan', 'mouse: two drawings side by side');
+  await until(tab, parts, (p) => p === 'Ground floor*,Top', 'mouse: two drawings side by side');
   const other = () => {
     const at = window.pad.windows.panes.findIndex((p) => p.part);
     const { left, top } = window.pad.windows.panes[at].canvas.getBoundingClientRect();
@@ -167,11 +167,11 @@ try {
   const lies = await on(tab, other);
   await drag([900, 500], [980, 540]);
   await up([980, 540]);
-  await until(tab, parts, (p) => p === 'Ground floor,Plan*', 'mouse: the right button takes another drawing in hand');
+  await until(tab, parts, (p) => p === 'Ground floor,Top*', 'mouse: the right button takes another drawing in hand');
   await until(tab, view, (v) => Math.hypot(v[4] - lies[4] - 80, v[5] - lies[5]) < 0.01, 'mouse: and scrolls it at once');
   const first = await on(tab, other);
   await tab.pan([300, 500], [380, 540]);
-  await until(tab, parts, (p) => p === 'Ground floor*,Plan', 'mouse: the wheel pressed takes it in hand too');
+  await until(tab, parts, (p) => p === 'Ground floor*,Top', 'mouse: the wheel pressed takes it in hand too');
   await until(tab, view, (v) => Math.hypot(v[4] - first[4] - 80, v[5] - first[5] - 40) < 0.01, 'mouse: and moves it at once');
 
   // 3D: a notch is as large as over a drawing.

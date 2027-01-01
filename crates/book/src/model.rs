@@ -507,6 +507,9 @@ pub struct Item {
     /// How high over the zero of its drawing it lies, mm, towards who looks at it ([`crate::section::plane_of`]); none on the drawing's
     /// own plane.
     pub high: Option<f64>,
+    /// Whether a solid that was made from it stands for it, on a view that every project has: it is neither drawn nor picked there. Told by
+    /// the book after each change and never saved.
+    pub stood: bool,
     pub place: Place,
     pub body: Body,
 }

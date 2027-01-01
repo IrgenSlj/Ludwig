@@ -33,9 +33,9 @@ static FLOOR_PLAN: Kind = Kind {
     no_plane: "the height is a number of mm over the plan",
 };
 
-/// A plan that is drawn: a cut over a cut, or level over a section, is none that was meant.
+/// A plan that is drawn, or Top: a cut over a cut, or level over a section, is none that was meant.
 fn is_drawn(sheet: &Sheet) -> bool {
-    !section::follows(sheet) && seen_as(sheet) == Some(Seen::Plan)
+    section::cuts(&sheet.head).is_none() && seen_as(sheet) == Some(Seen::Plan)
 }
 
 /// The plane that high over the drawing in hand.

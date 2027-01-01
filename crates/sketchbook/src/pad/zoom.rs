@@ -13,10 +13,10 @@ use ludwig_book::beside;
 use ludwig_book::cache::Cache;
 use ludwig_book::edit::Edit;
 use ludwig_book::hit::Bounds;
-use ludwig_book::model::{Anchor, Book, SheetId};
+use ludwig_book::model::{Anchor, Book, SheetHead, SheetId};
 use ludwig_book::placed::{eye_under, is_figure, middle};
 use ludwig_book::scale::{self, Bar, STOPS, ZOOMS};
-use ludwig_book::section;
+use ludwig_book::section::{self, Side};
 use ludwig_book::view::{Home, Viewport};
 use ludwig_math::sorted::sort_by;
 
@@ -39,11 +39,17 @@ pub(super) fn drawn(book: &Book, id: &SheetId, cache: &mut Cache) -> Option<Boun
     Bounds::of(each.flat_map(|b| [b.min, b.max]))
 }
 
+/// Whether a sheet is shown whole each time, as a view from the side that goes with the solids is. Top lies still and is drawn on, so it
+/// keeps the zoom that a hand gave it.
+pub(super) fn shown_whole(head: &SheetHead) -> bool {
+    head.stands.is_some_and(|side| side != Side::Top)
+}
+
 /// What a sheet opens with where no home was set: all that is on it, a page with its paper; of drawings that lie far apart, the
 /// main one, and with none the building's grid.
 pub(super) fn opening(book: &Book, id: &SheetId, cache: &mut Cache) -> Option<Bounds> {
     let sheet = book.sheet(id)?;
-    if sheet.head.rect.is_some() || sheet.head.stands.is_some() {
+    if sheet.head.rect.is_some() || shown_whole(&sheet.head) {
         return extent(book, id, cache);
     }
     let drawn = sheet.live().filter_map(|item| cache.get(book, id, item).extent()).collect();
@@ -52,7 +58,7 @@ pub(super) fn opening(book: &Book, id: &SheetId, cache: &mut Cache) -> Option<Bo
 
 /// All there is of a view that goes with the solids; `None` for any other sheet.
 pub(super) fn standing(book: &Book, id: &SheetId, cache: &mut Cache) -> Option<Bounds> {
-    book.sheet(id).and_then(|s| section::standing(book, s))?;
+    book.sheet(id).filter(|s| shown_whole(&s.head) && section::standing(book, s).is_some())?;
     extent(book, id, cache)
 }
 

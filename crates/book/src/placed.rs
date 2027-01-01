@@ -374,7 +374,7 @@ fn into<'a>(book: &'a Book, at: &Inside<'_, 'a>, copy: bool, left: &mut usize, m
     for item in figure.live().filter(drawn) {
         let by = at.by.filter(|_| item.on.is_none()).unwrap_or(item);
         let out = std::iter::successors(Some(at), |i| i.up).any(|i| i.view.leaves_out(book, by));
-        if out || copy && book.hides(by) {
+        if out || item.stood || copy && book.hides(by) {
             continue;
         }
         if *left == 0 {
@@ -599,7 +599,7 @@ pub fn seen(book: &Book, print: Option<&Print>, item: &Item) -> u64 {
     let mark = print.map_or(0, |p| {
         p.meta.id.bytes().fold(fold(0, &p.meta), |m, b| (m ^ u64::from(b)).wrapping_mul(0x100_0000_01b3))
     });
-    let mark = layer(mark, item);
+    let mark = layer(mark, item) ^ u64::from(item.stood) << 32;
     let Body::View(view) = &item.body else { return mark };
     let mut mark = mark ^ 1;
     let head = |mark, view: &View| {

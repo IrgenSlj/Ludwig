@@ -422,18 +422,18 @@ fn a_view_that_every_project_has_is_made_once_and_stays_whole() {
     r.pad.follow_with(follower(|book: &Book, _: Option<&section::Asked>| {
         Some(section::Built { cuts: cut(book), ..Default::default() })
     }));
-    r.cmd(r#"{"do":"rename_sheet","sheet":"frame","name":"Section, left"}"#);
-    run(&mut r, "view", r#"{"standing":"section_left"}"#).unwrap();
+    r.cmd(r#"{"do":"rename_sheet","sheet":"frame","name":"Section, right"}"#);
+    run(&mut r, "view", r#"{"standing":"section_right"}"#).unwrap();
     run(&mut r, "view", r#"{"standing":"back"}"#).unwrap();
     let names = |r: &Rig| made(r).into_iter().map(|(name, _)| name).collect::<Vec<_>>();
     assert_eq!(names(&r).len(), 2);
     assert!(
-        names(&r).contains(&"Section, left (view)".into()) && names(&r).contains(&"Back".into()),
+        names(&r).contains(&"Section, right (view)".into()) && names(&r).contains(&"Back".into()),
         "{:?}",
         names(&r)
     );
     assert!(run(&mut r, "view", r#"{"standing":"back"}"#).unwrap_err().contains("there already: Back"));
-    assert!(run(&mut r, "view", r#"{"standing":"up"}"#).unwrap_err().contains("front, back, left or right"));
+    assert!(run(&mut r, "view", r#"{"standing":"up"}"#).unwrap_err().contains("top, front, back, left, right, "));
 
     let back = views(r.pad.book()).find(|(s, ..)| s.head.name == "Back").unwrap().0.id();
     let delete = json::from_str(&format!(r#"{{"do":"delete_sheet","sheet":"{}"}}"#, back.0)).unwrap();

@@ -12,7 +12,7 @@ The guards themselves stand in `tools/pad-check/common.mjs`.
 - **Measured** at gzip level 9 with the system zlib (`tools/gzip.mjs`): Node's own gave 1.6 KB more on CI than on a Mac for
   the same build. CI's build is still a little larger than a Mac's, by 0.05 % on 2027-01-01, so a check outside CI keeps a thousandth of each limit free.
 - **`drafting.wasm` comes first,** right after the first paint. The files module comes when a file is first read or written, the 3D module when 3D
-  is first opened. The pad's own module is gone since 2026-12-27 (ON10); its pen is timed on `drafting.wasm`.
+  is first opened, or with the first solid, as Top shows it. The pad's own module is gone since 2026-12-27 (ON10); its pen is timed on `drafting.wasm`.
 - **What the library costs, and what does without it** (found on the way, 2026-12-22 to 2026-12-26):
   - `{:.0}` and other decimals: 9 KB. Whole numbers, or the book's own number writer.
   - The library's reader of numbers: 14.8 KB. `json::from_str` is there already.
