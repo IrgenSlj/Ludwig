@@ -100,6 +100,20 @@ fn a_similarity_maps_as_its_numbers_and_every_motion_but_a_mirror_gives_them_bac
     assert_eq!(Motion::similar(1.0, 0.0, Vec2::new(f64::INFINITY, 0.0)), Err(Refusal::OutOfSpace));
 }
 
+#[test]
+fn a_flip_is_a_mirror_over_x_and_then_the_similarity() {
+    let (a, b, by) = (0.6, 0.8, Vec2::new(-7.5, 2.25));
+    let (m, same) = (Motion::flipped(2.0 * a, 2.0 * b, by).unwrap(), Motion::similar(2.0 * a, 2.0 * b, by).unwrap());
+    for q in [p(3.0, -4.0), p(0.0, 0.0), p(-1.5, 2.0)] {
+        assert_eq!(bits(m.point(q)), bits(same.point(p(q.x, -q.y))), "{q:?}");
+    }
+    assert_eq!((m.scale(), m.mirrors(), m.as_similar()), (2.0, true, None));
+    let over = Motion::mirrored(p(0.0, 3.0), p(1.0, 3.0), TOL).unwrap();
+    let flip = Motion::flipped(1.0, 0.0, Vec2::new(0.0, 6.0)).unwrap();
+    assert_eq!(bits(flip.point(p(0.1, 0.25))), bits(over.point(p(0.1, 0.25))), "a mirror over a level line");
+    assert_eq!(Motion::flipped(0.0, 0.0, by), Err(Refusal::Degenerate));
+}
+
 /// A room's outline with a door swing, closed on its start.
 fn room() -> Path {
     let start = p(0.1 + 0.2, -0.0);

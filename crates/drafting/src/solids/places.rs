@@ -4,7 +4,7 @@
 use crate::combine::live;
 use crate::extrude;
 use crate::refs::TOL;
-use crate::sizes::Carry;
+use crate::sizes::{By, Carry, Flat, Up};
 use crate::transform::carry;
 use ludwig_book::edit::Edit;
 use ludwig_book::extent;
@@ -105,6 +105,9 @@ pub(crate) fn level(at: &Frame, figure: &Frame) -> Option<Motion> {
 /// How far from 1 the cosine between two planes may be that are level with one another.
 const LEVEL: f64 = 1e-12;
 
+/// How far a line may lean out of the plane of its drawing and still lie on it, by the sine.
+const LEANS: f64 = 1e-10;
+
 /// `at` carried by a motion in `figure`'s plane, as high over that plane as it was.
 fn carried(at: &Frame, figure: &Frame, by: &Motion) -> Option<Frame> {
     let (Frame::Plane { origin, u, v }, Frame::Plane { origin: zero, u: x, v: y }) = (*at, *figure) else {
@@ -136,6 +139,38 @@ impl Carry {
             v: direction(self.motion.vector(Vec2::new(0.0, 1.0))),
         };
         at.carried(Pose::from(figure), Pose { frame, mirrored: true })
+    }
+
+    /// What the same is for the lines of another drawing, whose heights count from `zero`. `None` where it takes them out of their
+    /// plane.
+    pub(crate) fn on(&self, zero: &Frame, figure: &Frame) -> Option<By> {
+        let (from, x, y, z) = Pose::from(zero).axes()?;
+        let (to, u, v, up) = Pose::from(figure).axes()?;
+        let (motion, size, was) = (&self.motion, self.motion.scale(), from - to);
+        let flat = |w: Vec2| u * w.x + v * w.y;
+        let seen = |w: Vec3| Vec2::new(w.dot(x), w.dot(y));
+        if let Some((a, b, step)) = motion.as_similar()
+            && (a, b) == (1.0, 0.0)
+        {
+            let step = flat(step) + up * self.rise;
+            return Some(Self { motion: Motion::moved(seen(step)), rise: step.dot(z) }.into());
+        }
+        if (x, y) == (u, v) && (was.dot(u), was.dot(v)) == (0.0, 0.0) {
+            // Over or under the drawing in hand: what stands above a line stays above it, to the bit.
+            let by = self.rise + was.dot(up) * (size - 1.0);
+            return Some(By { flat: Flat::Motion(*motion), up: Up { stays: 0.0, times: size, by } });
+        }
+        let way = |w: Vec3| flat(motion.vector(Vec2::new(w.dot(u), w.dot(v)))) + up * (w.dot(up) * size);
+        let goes = motion.point(Point2::new(was.dot(u), was.dot(v))) - Point2::ORIGIN;
+        let step = flat(goes) + up * (was.dot(up) * size + self.rise) - was;
+        let (across, along, off) = (seen(way(x)), seen(way(y)), way(z));
+        if seen(off).length() > LEANS * size {
+            return None;
+        }
+        let turned = if across.cross(along) > 0.0 { Motion::similar } else { Motion::flipped };
+        let times = size.copysign(off.dot(z));
+        let flat = Flat::Motion(turned(across.x, across.y, seen(step)).ok()?);
+        Some(By { flat, up: Up { stays: 0.0, times, by: step.dot(z) } })
     }
 
     pub(crate) fn of(&self, at: &Frame, figure: &Frame) -> Option<Frame> {

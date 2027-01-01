@@ -1,9 +1,9 @@
 //! Two-point motions on the active selection.
 
 use crate::Command;
-use crate::away;
+use crate::away::{self, Go};
 use crate::grid::slide;
-use crate::refs::{Fault, TOL};
+use crate::refs::TOL;
 use crate::selection::{self, carry_row};
 use crate::sizes::{By, Carry, Sizes, Way};
 use crate::solids::change::Which;
@@ -131,19 +131,13 @@ pub(crate) const ALIGN_COMMAND: Command = Command::new(
     ],
 );
 
-/// What a pick or a number makes of the things in hand.
-enum Go {
-    Carried(Carry),
-    Scaled(Sizes),
-}
-
 const NOTHING: &str = "that changes nothing";
 
 struct Transform {
     op: Operation,
     /// The lines that go, and no line that one of the solids is drawn by.
     items: Vec<ItemId>,
-    /// Those on other drawings that go with them: Move and Copy take them as far in the model.
+    /// Those on other drawings that go with them.
     away: Vec<Away>,
     /// The solids that go with them. Of one that stands in several places, one that was picked goes alone.
     parts: Vec<(PartId, Option<PlaceId>)>,
@@ -226,9 +220,14 @@ impl Transform {
         cx.high.map_or(0.0, |high| high - self.low.unwrap_or_default())
     }
 
-    /// The same for what is scaled: a line has no height that a scale changes.
+    /// The same for what is scaled: lines on the drawing in hand alone are as long as that shows them.
     fn over(&self, cx: &Cx) -> f64 {
-        if self.parts.is_empty() { 0.0 } else { self.up(cx) }
+        if self.stands() { self.up(cx) } else { 0.0 }
+    }
+
+    /// Whether something in hand goes up from the drawing in hand.
+    fn stands(&self) -> bool {
+        !self.parts.is_empty() || !self.away.is_empty()
     }
 
     fn off(&self, base: Point2, (at, over): (Point2, f64)) -> Vec3 {
@@ -357,31 +356,50 @@ impl Transform {
         }
     }
 
-    fn keep(&mut self, by: &Go, cx: &mut Cx) -> Outcome {
-        let by = match by {
-            Go::Carried(by) => *by,
-            Go::Scaled(sizes) => return self.scale(sizes, cx),
-        };
-        let (count, copy) = (self.count.unwrap_or(1), self.copies());
-        let parts = solids::picked(&self.parts, cx.book);
-        let made = if parts.is_empty() {
-            Vec::new()
-        } else {
-            match solids::carry(cx, &parts, &solids::row(by, count), self.op, copy) {
-                Ok(made) => made,
-                Err(fault) => return Outcome::refusal(fault.short()),
-            }
-        };
-        // A line that goes along its drawing says no more than on that.
-        let far = self.afar(cx);
-        let said = self.told(&by, cx).filter(|_| by.rise != 0.0 || !self.parts.is_empty() || !far.is_empty());
-        let Ok(made) = self.beside(made, by.into(), copy, count, cx) else {
-            return Outcome::refusal("a line cannot stand there");
-        };
-        match away::carry(cx, &far, &by, copy, count) {
-            Ok(more) => Outcome { said, ..self.made(solids::beside(made, more)) },
+    fn keep(&mut self, go: &Go, cx: &mut Cx) -> Outcome {
+        let said = self.told(go, cx);
+        match self.edits(go, cx) {
+            Ok(edits) => Outcome { said, ..self.made(edits) },
             Err(why) => Outcome::refusal(why),
         }
+    }
+
+    /// The solids, then the lines of the drawing in hand, then those of the others: all of them go, or nothing does.
+    fn edits(&self, go: &Go, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+        let (count, copy) = (self.count.unwrap_or(1), self.copies());
+        let (parts, far) = (solids::picked(&self.parts, cx.book), self.afar(cx));
+        let made = match go {
+            _ if parts.is_empty() => Ok(Vec::new()),
+            Go::Carried(by) => solids::carry(cx, &parts, &solids::row(*by, count), self.op, copy),
+            Go::Scaled(sizes) => scale::scaled(cx, &parts, sizes, self.which()),
+        };
+        let mut made = made.map_err(|fault| fault.short())?;
+        if let Some(by) = go.lines().filter(|by| !self.items.is_empty() && !by.rests()) {
+            let lines = carry_row(cx, &self.items, by, copy, count).map_err(|fault| go.refused(&fault))?;
+            made = solids::beside(made, lines);
+        }
+        if far.is_empty() {
+            return Ok(made);
+        }
+        let figure = away::figure(cx)?;
+        Ok(solids::beside(made, away::carry(cx, &far, go, &figure, copy, count)?))
+    }
+
+    /// Turned about an axis in space. The lines go along where all of them stay in their planes, and else none does.
+    fn about(&mut self, axis: [Point3; 2], degrees: f64, cx: &mut Cx) -> Result<Outcome, String> {
+        let (figure, by) = solids::turn(axis, degrees).map_err(|fault| fault.short())?;
+        let (parts, go, copy) = (solids::picked(&self.parts, cx.book), Go::Carried(by), self.copies());
+        let edits = solids::around(cx, &parts, axis, degrees, copy).map_err(|fault| fault.short())?;
+        let mut lines = self.afar(cx);
+        if !self.items.is_empty() {
+            lines.push((cx.sheet.clone(), self.items.clone()));
+        }
+        if away::stay_on(cx, &lines, &go, &figure) {
+            let along = away::carry(cx, &lines, &go, &figure, copy, 1)?;
+            return Ok(self.made(solids::beside(edits, along)));
+        }
+        let stay = solids::lines_stay(lines.iter().map(|(_, ids)| ids.len()).sum());
+        Ok(Outcome { said: Some(stay.to_owned()), ..self.made(edits) })
     }
 
     /// The lines on other drawings, by drawing, without those that one of the solids is drawn by: they go as it does.
@@ -395,43 +413,17 @@ impl Transform {
         all
     }
 
-    /// What carries the solids, and the lines that go with them.
-    fn beside(&self, made: Vec<Edit>, by: By, copy: bool, count: u32, cx: &mut Cx) -> Result<Vec<Edit>, Fault> {
-        if self.items.is_empty() || by.rests() {
-            return Ok(made);
-        }
-        Ok(solids::beside(made, carry_row(cx, &self.items, by, copy, count)?))
-    }
-
-    fn scale(&mut self, sizes: &Sizes, cx: &mut Cx) -> Outcome {
-        const UNEVEN: &str = "text and symbols keep their shape: scale them all ways";
-        if !self.parts.is_empty() {
-            let made = match scale::scaled(cx, &solids::picked(&self.parts, cx.book), sizes, self.which()) {
-                Ok(made) => made,
-                Err(fault) => return Outcome::refusal(fault.short()),
-            };
-            let Some(by) = sizes.lines() else { return self.made(made) };
-            return match self.beside(made, by, self.copies(), 1, cx) {
-                Ok(edits) => self.made(edits),
-                Err(Fault::Uneven(_)) => Outcome::refusal(UNEVEN),
-                Err(_) => Outcome::refusal("a line cannot get that size"),
-            };
-        }
-        let Some(by) = sizes.lines() else { return Outcome::refusal(NOTHING) };
-        match carry_row(cx, &self.items, by, self.copies(), 1) {
-            Ok(edits) => self.made(edits),
-            Err(Fault::Uneven(_)) => Outcome::refusal(UNEVEN),
-            Err(_) => Outcome::clear(),
-        }
-    }
-
     /// How far things went, for who moves them in a 3D view, and along which axis where it is one.
-    fn told(&self, by: &Carry, cx: &Cx) -> Option<String> {
-        let did = match self.op {
-            Operation::Move => "Moved",
-            Operation::Copy => "Copied",
+    fn told(&self, go: &Go, cx: &Cx) -> Option<String> {
+        let (did, by) = match (self.op, go) {
+            (Operation::Move, Go::Carried(by)) => ("Moved", by),
+            (Operation::Copy, Go::Carried(by)) => ("Copied", by),
             _ => return None,
         };
+        // A line that goes along its drawing says no more than on that.
+        if by.rise == 0.0 && self.parts.is_empty() && self.afar(cx).is_empty() {
+            return None;
+        }
         let by = cx.high.and_then(|_| solids::gone(cx, by))?;
         let along = |n: f64| (n.abs() - by.length()).abs() < TOL.mm();
         let ways = [(by.x, " along X"), (by.y, " along Y"), (by.z, if by.z > 0.0 { " up" } else { " down" })];
@@ -448,36 +440,29 @@ impl Transform {
     }
 
     /// What it shows in the model: the solids where they go, or the edges of those that turn or change, and where they stand.
-    fn space(&self, by: Option<&Go>, cx: &Cx) -> InSpace {
+    fn space(&self, go: Option<&Go>, cx: &Cx) -> InSpace {
         let mut space = InSpace { copies: self.copies(), ..InSpace::default() };
-        let (Some(by), parts) = (by, solids::picked(&self.parts, cx.book)) else { return space };
-        let far = self.afar(cx);
+        let (Some(go), parts) = (go, solids::picked(&self.parts, cx.book)) else { return space };
+        let (row, far) = (self.row(Some(go)), self.afar(cx));
         if let Some(sheet) = cx.active().filter(|_| cx.high.is_some() || !parts.is_empty() || !far.is_empty()) {
-            space.edges = selection::edges(cx, sheet, &self.lines_gone(&self.by(Some(by)), cx));
+            space.edges = selection::edges(cx, sheet, &self.lines_gone(&along(&row), cx));
         }
-        let edges = |by| parts.iter().flat_map(|p| solids::edges(cx, *p, by)).collect();
-        let by = match by {
-            Go::Carried(by) => by,
-            Go::Scaled(sizes) => {
-                space.edges.extend(scale::edges(cx, &parts, sizes, self.which()));
-                space.was = if space.copies { Vec::new() } else { edges(None) };
-                return space;
+        space.edges.extend(away::edges(cx, &far, &row));
+        let edges = |by| parts.iter().flat_map(|p| solids::edges(cx, *p, by)).collect::<Vec<_>>();
+        match go {
+            Go::Scaled(sizes) => space.edges.extend(scale::edges(cx, &parts, sizes, self.which())),
+            Go::Carried(_) if matches!(self.op, Operation::Move | Operation::Copy) => {
+                let steps =
+                    row.iter().filter_map(|go| if let Go::Carried(by) = go { solids::gone(cx, by) } else { None });
+                for by in steps {
+                    let stand = parts.iter().flat_map(|p| solids::places(*p).map(|place| (p.0.id(), place.id)));
+                    space.went.extend(stand.map(|(part, place)| (part, place, [by.x, by.y, by.z])));
+                }
             }
-        };
-        if matches!(self.op, Operation::Move | Operation::Copy) {
-            let row = solids::row(*by, self.count.unwrap_or(1).min(SHOWN));
-            space.edges.extend(away::edges(cx, &far, &row));
-            for by in row {
-                let Some(by) = solids::gone(cx, &by) else { continue };
-                let stand = parts.iter().flat_map(|p| solids::places(*p).map(|place| (p.0.id(), place.id)));
-                space.went.extend(stand.map(|(part, place)| (part, place, [by.x, by.y, by.z])));
-            }
-        } else {
-            let turned: Vec<_> = edges(Some(by));
-            space.edges.extend(turned);
+            Go::Carried(by) => space.edges.extend(edges(Some(by))),
         }
-        let solids = parts.iter().map(|p| solids::places(*p).count()).sum::<usize>();
-        if !space.copies && solids <= DASHED {
+        let few = || parts.iter().map(|p| solids::places(*p).count()).sum::<usize>() <= DASHED;
+        if !space.copies && (matches!(go, Go::Scaled(_)) || few()) {
             space.was = edges(None);
         }
         space
@@ -487,20 +472,19 @@ impl Transform {
         self.op == Operation::Copy || (self.spins() || self.op == Operation::Mirror) && self.other && !self.one()
     }
 
-    /// What the lines go by, once for each copy in a row.
-    fn by(&self, go: Option<&Go>) -> Vec<By> {
+    /// The same, once for each copy in a row.
+    fn row(&self, go: Option<&Go>) -> Vec<Go> {
         match go {
             Some(Go::Carried(by)) => {
                 let count = self.count.unwrap_or(1).min(SHOWN);
-                solids::row(*by, count).into_iter().map(By::from).collect()
+                solids::row(*by, count).into_iter().map(Go::Carried).collect()
             }
-            Some(Go::Scaled(sizes)) => sizes.lines().into_iter().collect(),
-            None => Vec::new(),
+            _ => go.copied().into_iter().collect(),
         }
     }
 
     fn draft(&self, by: Option<&Go>, cx: &Cx) -> Draft {
-        let all = self.by(by);
+        let all = along(&self.row(by));
         let mut draft = self.lines_go(&all, cx);
         // Where each solid stands, and where it goes.
         for path in solids::picked(&self.parts, cx.book).into_iter().flat_map(|p| solids::outlines(cx, p)) {
@@ -533,6 +517,11 @@ impl Transform {
         }
         draft
     }
+}
+
+/// What the lines of the drawing in hand go by.
+fn along(row: &[Go]) -> Vec<By> {
+    row.iter().filter_map(Go::lines).collect()
 }
 
 fn reference_length(length: f64) -> Option<f64> {
@@ -608,13 +597,9 @@ impl Steps for Transform {
                 let Some(&[a, b]) = self.axis.as_deref() else {
                     return self.show_axis(Outcome::refusal("Pick the axis first"));
                 };
-                let edits = solids::around(cx, &solids::picked(&self.parts, cx.book), [a, b], *n, self.copies());
-                match edits {
-                    Ok(edits) => {
-                        let stay = (!self.items.is_empty()).then(|| solids::lines_stay(self.items.len()).to_owned());
-                        Heard::Done(Outcome { said: stay, ..self.made(edits) })
-                    }
-                    Err(f) => self.show_axis(Outcome::refusal(f.short())),
+                match self.about([a, b], *n, cx) {
+                    Ok(out) => Heard::Done(out),
+                    Err(why) => self.show_axis(Outcome::refusal(why)),
                 }
             }
             Act::Cycle if self.op == Operation::Align && !self.parts.is_empty() => Heard::Not,
@@ -623,7 +608,7 @@ impl Steps for Transform {
                 Heard::Again
             }
             Act::Cycle if self.op == Operation::Scale => {
-                self.way = self.way.next(!self.parts.is_empty());
+                self.way = self.way.next(self.stands());
                 self.from = self.from.filter(|_| self.reference().is_some());
                 Heard::Again
             }
@@ -748,7 +733,7 @@ impl Steps for Transform {
     }
 
     fn away(&self) -> Option<Vec<Away>> {
-        matches!(self.op, Operation::Move | Operation::Copy).then(|| self.away.clone())
+        Some(self.away.clone())
     }
 
     fn solids(&self) -> Option<Vec<(PartId, Option<PlaceId>)>> {
@@ -781,7 +766,7 @@ impl Steps for Transform {
             talk = if self.one() { talk.does(&["alone"], "Only this one") } else { talk.does(&["copy"], "Copy") };
         }
         if self.op == Operation::Scale {
-            return talk.way(&["factor"], "Sizes", self.way as usize, Way::said(!self.parts.is_empty()));
+            return talk.way(&["factor"], "Sizes", self.way as usize, Way::said(self.stands()));
         }
         if self.op == Operation::Copy {
             let count = self.count.unwrap_or(1);

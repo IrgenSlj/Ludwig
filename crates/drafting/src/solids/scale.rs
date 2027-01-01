@@ -6,7 +6,7 @@ use super::places::seen_from;
 use super::sized::{Figure, Seen, Space};
 use super::{Fault, Taken, places, with_tools};
 use crate::extrude;
-use crate::sizes::Sizes;
+use crate::sizes::{By, Sizes};
 use ludwig_book::edit::Edit;
 use ludwig_book::extent;
 use ludwig_book::frame::Frame;
@@ -32,6 +32,12 @@ pub(crate) fn scaled(cx: &mut Cx, taken: &[Taken], sizes: &Sizes, how: Which) ->
         cx.notes.push("a wall's thickness and a rim keep their size".into());
     }
     Ok(made.edits)
+}
+
+/// What the same is for the lines of another drawing, whose heights count from `zero`. `None` where it would lean them out of their
+/// plane.
+pub(crate) fn on(sizes: &Sizes, zero: &Frame, figure: &Frame) -> Option<By> {
+    Some(Space::of(sizes, figure)?.seen(Pose::from(zero))?.lines())
 }
 
 /// The point that solids are scaled from where none is said: their middle on the figure in hand, as high as their foot.

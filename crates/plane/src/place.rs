@@ -101,6 +101,11 @@ impl Motion {
         }
     }
 
+    /// The same after a mirror over the x axis: `(x, y) ↦ (a + ib)·(x − iy) + by`.
+    pub fn flipped(a: f64, b: f64, by: Vec2) -> Result<Motion, Refusal> {
+        Ok(Motion { rows: [[a, b], [b, -a]], ..Motion::similar(a, b, by)? })
+    }
+
     /// The motion as `similar`'s numbers `(a, b, by)`, or `None` for a mirror, which no such similarity makes.
     pub fn as_similar(&self) -> Option<(f64, f64, Vec2)> {
         if self.mirrors() {

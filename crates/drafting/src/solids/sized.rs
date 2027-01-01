@@ -152,6 +152,11 @@ const STEEP: &str = "its sides would lean too far";
 const PIPE: &str = "it runs along a way in space: it takes one size all ways";
 
 impl Seen {
+    /// The same for lines that are on no solid.
+    pub fn lines(&self) -> By {
+        By { up: Up { stays: self.high, times: self.tall, by: 0.0 }, ..about(self.flat, self.stays) }
+    }
+
     /// Whether another place sees the same sizes.
     pub fn as_much(&self, other: &Seen) -> bool {
         let ways = [Vec2::new(1.0, 0.0), Vec2::new(0.0, 1.0)];

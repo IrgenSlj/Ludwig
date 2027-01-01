@@ -20,7 +20,7 @@ const NEAR: [f64; 3] = [1000.0, 2000.0, 0.0];
 /// On the sill's drawing, which lies in the same plane.
 const FAR: [f64; 3] = [1000.0, 3000.0, 0.0];
 /// On the front, which looks along the ground: over the posts.
-const UP: [f64; 3] = [1500.0, 0.0, 1000.0];
+pub(super) const UP: [f64; 3] = [1500.0, 0.0, 1000.0];
 /// Where the three lines start.
 const WAS: [[i64; 3]; 3] = [[0, 0, 1000], [0, 2000, 0], [0, 3000, 0]];
 
@@ -36,7 +36,7 @@ fn two() -> Rig {
 }
 
 /// The same and one on the front, all three picked in 3D, and with them the post at the second place.
-fn three() -> Rig {
+pub(super) fn three() -> Rig {
     let mut r = two();
     r.cmd(r#"{"do":"in_view","space":false}"#);
     let frame =
@@ -52,7 +52,7 @@ fn three() -> Rig {
 }
 
 /// Picks all of them, one after another.
-fn pick_all(r: &mut Rig, more: bool) {
+pub(super) fn pick_all(r: &mut Rig, more: bool) {
     click(r, NEAR, None, false);
     click(r, FAR, None, more);
     click(r, UP, None, more);
@@ -61,7 +61,7 @@ fn pick_all(r: &mut Rig, more: bool) {
 }
 
 /// The south face of the post at the second place.
-const FACE: [[f64; 3]; 2] = [[4000.0, -40.0, 200.0], [0.0, -1.0, 0.0]];
+pub(super) const FACE: [[f64; 3]; 2] = [[4000.0, -40.0, 200.0], [0.0, -1.0, 0.0]];
 
 /// Where each line that is 4 m long starts in the model, whole mm.
 fn starts(r: &Rig) -> Vec<[i64; 3]> {
@@ -76,11 +76,11 @@ fn starts(r: &Rig) -> Vec<[i64; 3]> {
     all
 }
 
-fn undo(r: &mut Rig) {
+pub(super) fn undo(r: &mut Rig) {
     r.cmd(r#"{"do":"undo"}"#);
 }
 
-fn open(r: &mut Rig, sheet: &str) {
+pub(super) fn open(r: &mut Rig, sheet: &str) {
     r.cmd(&format!(r#"{{"do":"select","sheet":"{sheet}"}}"#));
 }
 

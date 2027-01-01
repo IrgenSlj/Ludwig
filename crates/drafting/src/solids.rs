@@ -228,23 +228,29 @@ pub(crate) fn carry(
     carry_on(cx, taken, all_by, op, copy, figure)
 }
 
-/// A turn in a plane normal to the directed axis. Positive angles follow the right hand.
-pub(crate) fn around(
-    cx: &mut Cx,
-    taken: &[Taken],
-    [a, b]: [ludwig_book::Point3; 2],
-    degrees: f64,
-    copy: bool,
-) -> Result<Vec<Edit>, Fault> {
+/// A plane square to a directed axis, and the turn in it about that. Positive angles follow the right hand.
+pub(crate) fn turn([a, b]: [ludwig_book::Point3; 2], degrees: f64) -> Result<(Frame, Carry), Fault> {
     use ludwig_math::{curve::Plane, tol::RESOLUTION, vec::Dir3};
     let axis = Dir3::new(b - a)
         .filter(|_| a.distance(b) >= RESOLUTION)
         .ok_or(Fault::Figure("Pick two distinct points of the axis"))?;
     let f = Plane::new(a, axis).frame;
-    let figure = ludwig_book::frame::Frame::Plane { origin: a, u: f.x().vec(), v: f.y().vec() };
+    let figure = Frame::Plane { origin: a, u: f.x().vec(), v: f.y().vec() };
     let motion = crate::transform::rotation(Point2::ORIGIN, degrees)
         .ok_or(Fault::Figure("Give an angle other than a full turn"))?;
-    carry_on(cx, taken, &[Carry { motion, rise: 0.0 }], Operation::Rotate, copy, figure)
+    Ok((figure, motion.into()))
+}
+
+/// The edits of that turn.
+pub(crate) fn around(
+    cx: &mut Cx,
+    taken: &[Taken],
+    axis: [ludwig_book::Point3; 2],
+    degrees: f64,
+    copy: bool,
+) -> Result<Vec<Edit>, Fault> {
+    let (figure, by) = turn(axis, degrees)?;
+    carry_on(cx, taken, &[by], Operation::Rotate, copy, figure)
 }
 
 fn carry_on(
