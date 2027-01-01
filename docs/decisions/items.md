@@ -36,7 +36,8 @@ The index is [DECISIONS.md](../DECISIONS.md).
   `leaf` would fold over", "width measures 850 and not 800". A type or a value that a copy uses is not taken away.
 - **Drawn again since.** A change in the block is never refused for a rule's sake: an item whose rule fails then shows as drawn.
 - **What goes along is worked out from the drawing** (`crates/drafting/src/family.rs`), from two picks: the edge that stays and the one that
-  goes. It is kept as plain rules, so a program can say each one otherwise (`moves`).
+  goes. What lies past the middle slides, what crosses it stretches, a small thing in the middle stays there, and a door's swing and leaf grow
+  about the hinge. It is kept as plain rules, so a program can say each one otherwise (`moves`).
 - **On paper** a view shows the block as drawn. **DXF:** each set of values that is used is a plain block, `door 800`, as other programs
   read no named values.
 - **Rejected:** a two-way solver (it breaks when a nested part changes, the common complaint about such systems); a family as a kind of

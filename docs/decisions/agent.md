@@ -209,7 +209,8 @@ How an agent reaches Ludwig, what it may do and where it runs. The index is [DEC
   objection, a drawing taken from under the hand.
 - **Its views too (V167):** beside a window an agent sets how many views there are and what each shows (`views`), whether its steps wait for a
   yes or are drawn at once. While the person's hand is on the drawing the views wait, and the label says so.
-- **What it does not change:** a yes. A sheet the window followed the agent to is not one the person opened.
+- **What it does not change:** a yes. A sheet the window followed the agent to is not one the person opened, so a change there
+  still waits for them.
 - **Where:** the pad (`pad/agent.rs`, `Along`); the program says its sheet with every `read` (`on`).
 - **Would reverse:** people who are moved while only looking: then the window follows on request, or after a quiet while.
 

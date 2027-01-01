@@ -150,7 +150,7 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - **Status:** accepted (owner, 2026-12-12). In `ops` (`shared::FULL_SCREEN`), the pad's `full` flag and `apps/pad/full.js`.
 - **Decision:** `full_screen` is a shared instant on F; zoom fit keeps Ctrl 0, not F. The pad keeps the flag, sends it in the
   chrome and does not keep it between sessions. Escape with nothing in progress leaves full screen before it takes an
-  instrument away or puts the tool down. The client hides every key and panel (since changed: see the entry above), asks the
+  instrument away or puts the tool down. The client asks the
   browser for its own full screen where it allows, and leaves when the browser leaves. A hold on the mark key goes
   full screen; the key stays in its place unseen, so the same hold there leaves it (the way back without a
   keyboard, told once a session).

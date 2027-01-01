@@ -158,6 +158,7 @@ What leaves Ludwig and what comes in: sheets, DXF, SVG and PDF, and the module t
 - **Would reverse:** an owner request for a typeface on drawings; a dimension style setting in the display record.
 - **Built (D1):** a label is a lettered note (`Note::lettered`); its box comes from the lettering, never from a client. Text in a drawing mode
   and the call `text` make labels; Sketch keeps the hand's font. A character the lettering lacks keeps a hand-typed label in the hand's font,
-  and the person is told, since losing text is worse; a call is refused.
+  and the person is told, since losing text is worse; a call is refused. A figure's label stays on the figure,
+  as text has one height and a figure shows at several scales.
 - **Five languages (D1c):** the lettering writes Greek, German, French, Italian and Spanish, in our own shapes; an accent is a mark in the 4d
   the standard keeps for it.
