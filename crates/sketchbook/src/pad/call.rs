@@ -619,7 +619,7 @@ impl Pad {
     }
 
     /// The row `id`'s entry and batch.
-    fn batch(&self, id: &str) -> Result<(&'static Entry, Run), PadError> {
+    pub(super) fn batch(&self, id: &str) -> Result<(&'static Entry, Run), PadError> {
         let entry = self.catalogue.find(id).ok_or_else(|| PadError::UnknownTool(id.to_owned()))?;
         Ok((entry, entry.call().ok_or(PadError::Proposal(ProposalRefusal::NotCallable))?.run))
     }

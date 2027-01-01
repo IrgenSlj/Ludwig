@@ -6,6 +6,7 @@ use super::assist::is_assist;
 use super::by_layer::is_by_layer;
 use super::{Pad, PadError};
 use crate::tool::Act;
+use crate::tool::catalogue::Run;
 use crate::tool::talk::{half, plain};
 use ludwig_book::card::joined;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
@@ -708,8 +709,11 @@ impl Pad {
     }
 
     /// What a hand has for a row that only a program calls: its commands for the same thing, as Layer has seven, else the
-    /// window where it is set.
+    /// window where it is set. What runs other rows, as a recipe does, has no window of its own yet (3.3).
     fn by_hand(&self, called: Named) -> String {
+        if matches!(self.batch(called.id), Ok((_, Run::Rows(_)))) {
+            return format!("{}: the agent runs it, so ask for it in the AI window.", called.name);
+        }
         let of = |n: &&Named| n.id != called.id && n.id.split('_').any(|w| w.trim_end_matches('s') == called.id);
         let mut ways: Vec<String> = Vec::new();
         for way in self.typeable(self.mode).iter().filter(of).map(Named::both) {
