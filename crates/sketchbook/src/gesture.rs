@@ -12,7 +12,8 @@
 //! - A second touch turns the contact into a pinch. A contact that never left the slop is cancelled; one that
 //!   moved ends and is kept, so a drawn line is never lost.
 //! - The middle button pans; a mouse's right button that is dragged scrolls, straight along one side of the screen at a
-//!   time (V318). While a pen is down, touches are ignored (the palm).
+//!   time (V318), and pressed with Shift it zooms about where it went down (V518). While a pen is down, touches are
+//!   ignored (the palm).
 
 use crate::taps::{Latch, LiftOn, Pairs, PenStep, Pointer, TAP_GAP_MS, TapRules, Taps};
 use crate::{Point2, Vec2};
@@ -147,6 +148,11 @@ impl ViewMove {
         }
     }
 
+    /// A hand that drags up or down to zoom, by so many px `down`, as fast as on the zoom key (`zoom.js`) and in 3D.
+    fn drawn(about: Point2, down: f64) -> Self {
+        Self::closer(about, down, 1.0 / 160.0)
+    }
+
     /// Closer for a scroll up, `by` for each px, and as much farther for one down.
     fn closer(about: Point2, scroll: f64, by: f64) -> Self {
         let k = 1.0 + scroll.abs() * by;
@@ -221,6 +227,27 @@ struct Aside {
     t_ms: f64,
     /// It was held long enough to count as such, and its release says nothing more.
     held: bool,
+    /// Shift was down with it: dragged it zooms.
+    zooms: bool,
+}
+
+impl Aside {
+    /// The drag it becomes, from where it went down.
+    fn drag(self) -> Drag {
+        let does = if self.zooms { Does::Zooms(self.at) } else { Does::Scrolls(Straight::default()) };
+        Drag { id: self.id, last: self.at, does }
+    }
+}
+
+/// What a button that drags does with the sheet.
+#[derive(Clone, Copy, Debug)]
+enum Does {
+    /// The middle one.
+    Pans,
+    /// The right one.
+    Scrolls(Straight),
+    /// The right one with Shift, about the point where it went down.
+    Zooms(Point2),
 }
 
 /// A drag of the sheet by a button.
@@ -228,8 +255,7 @@ struct Aside {
 struct Drag {
     id: u32,
     last: Point2,
-    /// The right button's.
-    scroll: Option<Straight>,
+    does: Does,
 }
 
 /// Which way a hand scrolls: along the side of the screen that the last stretch of its way lies along.
@@ -324,9 +350,9 @@ impl Recognizer {
     /// The wheel is rolled: whether the right button is down, whose release is no click then. It is held, and scrolls.
     pub(crate) fn rolled(&mut self) -> bool {
         if let Some(a) = self.aside.take() {
-            self.pan = Some(Drag { id: a.id, last: a.at, scroll: Some(Straight::default()) });
+            self.pan = Some(a.drag());
         }
-        self.pan.is_some_and(|d| d.scroll.is_some())
+        self.pan.is_some_and(|d| !matches!(d.does, Does::Pans))
     }
 
     /// Whether a tap series is open, a secondary press not yet held, or a mark goes on with time: the caller keeps sending ticks until it settles.
@@ -383,11 +409,11 @@ impl Recognizer {
             return;
         }
         if e.button == Button::Middle {
-            self.pan = Some(Drag { id: e.id, last: e.at, scroll: None });
+            self.pan = Some(Drag { id: e.id, last: e.at, does: Does::Pans });
             return;
         }
         if e.button == Button::Secondary {
-            self.aside = Some(Aside { id: e.id, at: e.at, t_ms: e.t_ms, held: false });
+            self.aside = Some(Aside { id: e.id, at: e.at, t_ms: e.t_ms, held: false, zooms: e.mods.shift });
             return;
         }
         if self.contact.is_some_and(|c| !c.latched) {
@@ -474,13 +500,16 @@ impl Recognizer {
         if e.pointer == Pointer::Mouse {
             let slop = TapRules::of(e.pointer).slop_px;
             if let Some(a) = self.aside.take_if(|a| a.id == e.id && a.at.distance(e.at) > slop) {
-                self.pan = Some(Drag { id: a.id, last: a.at, scroll: Some(Straight::default()) });
+                self.pan = Some(a.drag());
             }
         }
         if let Some(drag) = self.pan.as_mut().filter(|d| d.id == e.id) {
             let by = e.at - std::mem::replace(&mut drag.last, e.at);
-            let by = drag.scroll.as_mut().map_or(by, |s| s.along(by));
-            out.push(Gesture::View(ViewMove::Pan(by)));
+            out.push(Gesture::View(match &mut drag.does {
+                Does::Pans => ViewMove::Pan(by),
+                Does::Scrolls(way) => ViewMove::Pan(way.along(by)),
+                Does::Zooms(about) => ViewMove::drawn(*about, by.y),
+            }));
             return;
         }
         if self.swallowed == Some(e.id) || self.aside.is_some_and(|a| a.id == e.id) {

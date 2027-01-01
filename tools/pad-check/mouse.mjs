@@ -1,5 +1,5 @@
 // The mouse over a drawing and over 3D (V287, V288, V318): the wheel zooms at the pointer, and pressed it moves the view; the right button
-// held scrolls a drawing and turns 3D; the left one only picks. First how a wheel is told from a trackpad, by what each browser and system
+// held scrolls a drawing and turns 3D, and with Shift zooms both (V518); the left one only picks. First how a wheel is told from a trackpad, by what each browser and system
 // says of the two (`apps/pad/scroll.js`), then the page.
 
 import { scrolled } from '../../apps/pad/scroll.js';
@@ -148,6 +148,22 @@ try {
   await on(tab, send, { do: 'cancel' });
   await on(tab, send, { do: 'pick', tool: 'select' });
 
+  // With Shift the right button zooms about where it went down, and back.
+  const shift = async (from, to) => {
+    const by = { ...right, modifiers: 8 };
+    await tab.mouse('mouseMoved', ...from);
+    await tab.mouse('mousePressed', ...from, { ...by, buttons: 2 });
+    for (let i = 1; i <= 4; i++) await tab.mouse('mouseMoved', from[0] + ((to[0] - from[0]) * i) / 4, from[1] + ((to[1] - from[1]) * i) / 4, { button: 'right', buttons: 2, modifiers: 8 });
+    await tab.mouse('mouseReleased', ...to, by);
+  };
+  const flat = await on(tab, view);
+  await shift([400, 500], [420, 420]);
+  const near = await until(tab, view, (v) => v[0] / flat[0] > 1.5, 'mouse: with Shift the right button zooms the sheet');
+  const [sx, sy] = under(flat, near, [400, 500]);
+  check(Math.hypot(sx - 400, sy - 500) < 0.01, `mouse: about where it went down: ${sx}, ${sy}`);
+  await shift([400, 500], [390, 580]);
+  await until(tab, view, (v) => Math.hypot(...v.map((n, i) => n - flat[i])) < 0.01, 'mouse: and back');
+
   // Another drawing beside it: the wheel zooms the one under it, and the right button or the wheel pressed takes it in hand and goes on at once.
   await on(tab, () => {
     const ids = JSON.parse(window.pad.pad.book()).sheets.map((s) => s.head.meta.id);
@@ -228,6 +244,10 @@ try {
   // The right button turns the view, and the wheel moves it: what is picked stays. A right click that trembles is a click.
   await tab.turn([600, 700], [700, 660]);
   check((await kinds()) === '0', 'mouse: held, the right button turns the view');
+  await shift([600, 700], [640, 620]);
+  const zooms = await on(tab, moved);
+  check(zooms.length && zooms.every(([how, x, y]) => how === 2 && Math.hypot(x - zooms[0][1], y - zooms[0][2]) < 0.01), `mouse: with Shift it zooms about one place: ${zooms[0]}`);
+  check(Math.abs(zooms.reduce((k, z) => k * z[3], 1) - Math.exp(80 / 160)) < 0.01, 'mouse: closer, as much as on the zoom key');
   await tab.pan([600, 700], [700, 660]);
   check((await kinds()) === '1', 'mouse: and the wheel moves it');
   await on(tab, roll, [600, 300], { ...notch, buttons: 4 });

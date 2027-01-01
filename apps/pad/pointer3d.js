@@ -1,5 +1,6 @@
 // The pointer over the 3D views. A mouse has a button for each thing (V318): the left one picks or gives the tool in hand its place, and
-// dragged it draws the window that picks; the right one held turns the view; the wheel moves it while pressed, and rolled comes closer.
+// dragged it draws the window that picks; the right one held turns the view, and with Shift it
+// zooms about where it went down (V518); the wheel moves the view while pressed, and rolled comes closer.
 // One finger or a pen turns the view, two fingers move it, and a tap is a click; while a tool asks for a place one finger slides to it.
 // On a trackpad two fingers turn the view, with Shift they move it, and a pinch comes closer.
 // A click beside all that shows is the first corner of a window that picks, the next one closes it.
@@ -14,11 +15,11 @@ export const TAP = 4;
 /** Ms a press of the right button, or of two fingers, may last and still be a quick one. */
 export const QUICK = 350;
 
-/** What a press does once it is dragged: it `picks`, `turns` the view or `moves` it. */
+/** What a press does once it is dragged: it `picks`, `turns` the view, `moves` or `zooms` it. */
 const does = ({ pointerType, button, shiftKey }) => {
   if (pointerType !== 'mouse') return button || shiftKey ? 'moves' : 'turns';
   if (!button) return 'picks';
-  return button === 2 && !shiftKey ? 'turns' : 'moves';
+  return button !== 2 ? 'moves' : shiftKey ? 'zooms' : 'turns';
 };
 
 /** With Pan in hand the first button and a finger move the view. */
@@ -116,7 +117,12 @@ export function listen(solids, el) {
       }
       // A finger draws the window that a tap began, since it cannot hover.
       if (frame && e.pointerType === 'touch') frame.to(now);
-      else el.classList.add('held'), solids.drop(), solids.move(press.does === 'moves' ? MOVE.PAN : MOVE.ORBIT, dx, dy);
+      else {
+        el.classList.add('held');
+        solids.drop();
+        if (press.does === 'zooms') solids.move(MOVE.ZOOM, ...press.at, Math.exp(-dy / 160)); // as fast as the zoom key (`zoom.js`)
+        else solids.move(press.does === 'moves' ? MOVE.PAN : MOVE.ORBIT, dx, dy);
+      }
     }
     pointers.set(e.pointerId, now);
   });

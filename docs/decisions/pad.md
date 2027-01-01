@@ -149,7 +149,8 @@ A drag on a selection moves it, Alt copies, and Shift keeps the move level, plum
 - **Dragged with a mouse (V287):** past the slop of a tap it neither finishes nor opens anything. **One job for each button (V318, V319):** the
   left one picks, draws and takes places, and moves no view (a drag that turned the 3D view spoilt every second window that was to pick). The
   right one held turns 3D and scrolls a drawing, straight, the way the last 24 px of the hand went (`Straight`); the wheel pressed moves either
-  freely, and twice it shows all. Fingers and pens stay as they were. A trackpad turns 3D with two fingers and comes closer with a pinch.
+  freely, and twice it shows all. **With Shift the right one zooms (V518)**, up for closer, about where it went down and as fast as the zoom
+  key; before, it moved the 3D view, as the pressed wheel does, and scrolled a drawing as without Shift. Rejected: Ctrl for it (the owner's choice). Fingers and pens stay as they were. A trackpad turns 3D with two fingers and comes closer with a pinch.
 - **A menu after all, at the wheel (V393, V394):** the owner asked for commands at the pointer. A click of the wheel opens the window of the
   keys that fit, with twelve usual commands of the mode over them and the latest ones below. On glass one tap of two fingers brings it (a double
   tap would make the single one wait). It is low and wide, and has groups, blocks and layers whether or not something is chosen (V396).

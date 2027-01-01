@@ -1,5 +1,5 @@
 //! The mouse over a drawing (V287, V288, V318): its wheel zooms at the pointer, and with Shift or Alt it scrolls; pressed, it drags the
-//! sheet. The right button held scrolls it, straight up and down or sideways. A trackpad's scroll, a pen and fingers stay as they were.
+//! sheet. The right button held scrolls it, straight up and down or sideways, and with Shift it zooms (V518). A trackpad's scroll, a pen and fingers stay as they were.
 
 use crate::rig::Rig;
 use crate::rig::framed::framed;
@@ -159,6 +159,30 @@ fn a_drag_with_the_right_button_scrolls_the_sheet_and_does_no_more() {
         r.pick(next);
         r.cmd(r#"{"do":"finish"}"#);
         assert_eq!(r.drawn().len(), drawn + 1, "{mode}: the line that was begun goes on");
+    }
+}
+
+/// Up comes closer and down goes back, about the place where the button went down, however far the hand strays sideways (V518).
+#[test]
+fn with_shift_the_right_button_zooms_about_where_it_went_down() {
+    for mode in ["sketch", "design"] {
+        let mut r = ludwig(mode);
+        r.cmd(r#"{"do":"pick","tool":"line"}"#);
+        let was = view(&r);
+        r.mods = SHIFT;
+        dragged(&mut r, Vec2::new(30.0, -80.0), 0.0);
+        let near = view(&r);
+        let k = near.px_per_unit / was.px_per_unit;
+        assert!((1.55..1.7).contains(&k), "{mode}: as fast as on the zoom key, {k}");
+        assert!(went(&was, &near).length() < 1e-9, "{mode}: what was under the press stays there");
+        dragged(&mut r, Vec2::new(-20.0, 80.0), 600.0);
+        assert!(
+            (view(&r).px_per_unit / was.px_per_unit - 1.0).abs() < 1e-9,
+            "{mode}: and back, also by a hand that waits"
+        );
+        assert_eq!(r.pad.chrome().tool, "line", "{mode}: no click");
+        dragged(&mut r, Vec2::new(2.0, 1.0), 0.0);
+        assert_eq!(r.pad.chrome().tool, "select", "{mode}: a click is one with Shift too");
     }
 }
 

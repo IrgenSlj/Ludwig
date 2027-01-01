@@ -31,7 +31,7 @@ is a value. A key, a menu, a typed word and a tool call bind an id; none gives i
 
 ## The pointer
 
-- **A mouse:** the left button picks, draws and takes places, and moves no view. The right button, held, turns a view of 3D (with Shift it moves it) and scrolls a drawing. The wheel zooms to the pointer, pressed it moves the view, twice it shows all;
+- **A mouse:** the left button picks, draws and takes places, and moves no view. The right button, held, turns a view of 3D and scrolls a drawing; with Shift it zooms both, up for closer, about where it went down (V518). The wheel zooms to the pointer, pressed it moves the view, twice it shows all;
   with Shift it scrolls up and down, with Alt sideways (V287, V288, V318).
 - **The wheel clicked,** not dragged, opens the window of commands at the pointer, whatever is chosen or in hand, which both stay (V393): the usual commands of the mode as pictures, then groups and blocks, and the layer commands as words. Below them stand the last
   command, what would change something of what is chosen, and the latest ones (V394, V396).
