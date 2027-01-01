@@ -1,6 +1,6 @@
 //! Where a view's light comes from, and the solids as the light sees them: what it does not see is in shadow.
 
-use super::{From, Parts, View, by_columns, extent};
+use super::{From, Parts, View, by_columns, extent, stand};
 use ludwig_book::shine::{Kind, Shine};
 use ludwig_geometry::DVec3;
 use ludwig_math::angle::direction;
@@ -30,6 +30,12 @@ pub fn spot(k: u32, of: u32) -> DVec3 {
     DVec3::new(flat * turn.0, flat * turn.1, height)
 }
 
+/// Two ways across the light, and square to each other. Any will do; the first goes along the ground, as an upright edge then falls along the other.
+fn sides(light: DVec3) -> [DVec3; 2] {
+    let across = if light.x.hypot(light.y) < 1e-9 { DVec3::X } else { DVec3::new(-light.y, light.x, 0.0).normalize() };
+    [across, light.cross(across)]
+}
+
 /// How far aside the shade of a point falls on the ground for each mm of its height: against the way to the light, east and north.
 pub(super) fn leans(light: DVec3) -> [f64; 2] {
     [light.x / light.z, light.y / light.z]
@@ -40,11 +46,21 @@ impl View {
     /// That shade is made in it once, and is then the same from wherever one looks. `None` where nothing stands above the ground.
     pub fn over(parts: &Parts) -> Option<Self> {
         let [low, high] = extent(parts, |p| p).filter(|[_, high]| high.z > 0.0)?;
-        let wide = (high.x - low.x).max(high.y - low.y) + 2.0 * REACH * high.z;
+        Some(Self::above([low, high], 2.0 * REACH * high.z))
+    }
+
+    /// All of the solids from straight above, in a square 1 px wide: what they look like from each spot of the sky is seen from it, whatever
+    /// the screen shows of them.
+    pub fn whole(parts: &Parts) -> Self {
+        Self::above(extent(parts, |p| p).unwrap_or([DVec3::NEG_ONE, DVec3::ONE]), 1.0)
+    }
+
+    fn above([low, high]: [DVec3; 2], room: f64) -> Self {
         let mut view = Self::new(1.0, 1.0);
         (view.turn, view.tilt) = From::Top.way();
+        let wide = (high.x - low.x).max(high.y - low.y) + room;
         (view.middle, view.px_per_mm) = ((low + high) / 2.0, 1.0 / wide);
-        Some(view)
+        view
     }
 
     /// The way to the light, one long; `None` for soft light, which comes from everywhere.
@@ -67,6 +83,26 @@ impl View {
         light.z > LEAST && self.from_above()
     }
 
+    /// What each of so many spots of the sky sees of all solids, the upper half of twice as many on the ball ([`spot`]): the way there, and the matrix from
+    /// the model to it, by columns, as wide and as deep as they are from there. From straight opposite, across and deep are the other way round.
+    pub fn skies(parts: &Parts, many: u32) -> Vec<(DVec3, [f32; 16])> {
+        let corners: Vec<DVec3> = stand(parts).flatten().collect();
+        let seen = |k| {
+            let way = spot(k, 2 * many);
+            let [across, up] = sides(way);
+            let lit = |p: DVec3| DVec3::new(across.dot(p), up.dot(p), -way.dot(p));
+            let ends = corners
+                .iter()
+                .map(|p| lit(*p))
+                .fold(None, |ends, p| Some(ends.map_or([p; 2], |[a, b]: [DVec3; 2]| [a.min(p), b.max(p)])));
+            let [low, high] = ends.unwrap_or([DVec3::NEG_ONE, DVec3::ONE]);
+            let (mid, half) = ((low + high) / 2.0, ((high - low) / 2.0).max(DVec3::ONE) * ROOM);
+            let row = |way: DVec3, k: usize| [way.x / half[k], way.y / half[k], way.z / half[k], -mid[k] / half[k]];
+            (way, by_columns([row(across, 0), row(up, 1), row(-way, 2), [0.0, 0.0, 0.0, 1.0]]))
+        };
+        (0..many).map(seen).collect()
+    }
+
     /// How far aside a shadow falls on the ground for each mm that what throws it is lifted; none in soft light.
     pub fn aside(&self, light: Option<DVec3>) -> [f64; 2] {
         light.map_or([0.0; 2], leans)
@@ -78,10 +114,7 @@ impl View {
     /// the view turns and shifts.
     pub fn falls(&self, parts: &Parts, light: DVec3) -> [f32; 16] {
         let axes = self.axes();
-        // Any two ways across the light will do; one along the ground, as an upright edge then falls along the other.
-        let across =
-            if light.x.hypot(light.y) < 1e-9 { DVec3::X } else { DVec3::new(-light.y, light.x, 0.0).normalize() };
-        let up = light.cross(across);
+        let [across, up] = sides(light);
         let lit = |p: DVec3| DVec3::new(across.dot(p), up.dot(p), -light.dot(p));
         let [low, high] = extent(parts, lit).unwrap_or([DVec3::NEG_ONE, DVec3::ONE]);
         // Only what the screen shows need be fine: its eight corners as the light has them.

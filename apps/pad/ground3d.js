@@ -216,5 +216,8 @@ export class Ground {
   }
 }
 
-/** The solids that a view shows changed, so its square is made again. */
-export const stale = (v) => v.shade && (v.shade.over = null);
+/** The solids that a view shows changed, so its square is made again, and its map of the sky. */
+export function stale({ shade, skies }) {
+  if (shade) shade.over = null;
+  if (skies) skies.without = null;
+}

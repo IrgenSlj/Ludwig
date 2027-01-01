@@ -91,6 +91,13 @@ What a drawing of the building shows is in [views.md](views.md). The index is [D
   twenty over 10 on a busy computer (a square half as wide saves 0.5 ms: the cost is the 32 passes), nothing more while the view turns.
   Rejected: the footprint blurred on the screen, a rim as wide in px at any zoom that a sun's picture lacked until it stood still; 64 spots, whose
   single edges were seen; a place's lean worked out in the page for each spot, 108 ms after a change. A solid dragged far out of the square has no shade until it is let go.
+- **Nothing grows darker once the view rests (2.30 d, 2027-01-01).** In a light the picture that moves has the shade that the solids give each other too:
+  32 maps of what the sky sees, made once for a model (`View::skies`, `sky3d.js`) and read by each px of a face. They are 16 spots and the 16 straight
+  opposite, so a face sees one of each two and no step is lost. From moving to rest the sample house changes by 0.2 of 255 on the mean, 4.1 before. What is
+  dragged leaves the maps, so it leaves no shade where it stood; what it gives to others comes back when it is let go. 16 MB for each view with a light.
+  A frame of it, 1,400 by 900 px: 3.4 ms while the view turns (2.3 before), 6.7 while a solid is dragged (as before), 22 once after a change (18). At
+  2,800 by 1,800 px 7.3 (4.3), 10.2 (8.4) and 26 (20). Rejected: 16 spots, 1 ms less there, but single ones show as wedges on a slab's front; painting
+  the depth first, which saved nothing; 32 spots without opposites, 8.7 ms.
 - **In a light a material shines (V291, 4.11):** a gloss mirrors a little of the white around, and more where a face is seen aslant, with a bright streak
   toward the light; a metal mirrors all in its own colour. What stands around is made up: a light sky over ground as light as paper, no other
   solids. What is matt, and every view in soft light, is as it was, to the bit. A new material of the kind metal starts as one.

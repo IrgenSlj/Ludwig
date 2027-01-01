@@ -101,7 +101,7 @@ export class Solids {
     this.brush = new Brush(this.canvas);
     this.settle = new Settle(this);
     [this.portraits, this.sitters] = [new Map(), []]; // the small pictures of the views' menu, and those still to be painted
-    this.spare = {}; // the shade on the ground of the view that takes them
+    this.spare = { shade: {}, skies: {} }; // the shades of the view that takes them
     this.met = null; // the face that a click met last, for the words about it: what is picked is the session's alone ([`lit`])
     this.found = null; // what was measured beside the picked one: `{ of, words }`
     this.told = '[]'; // the colours of elements that are told
@@ -668,7 +668,7 @@ export class Solids {
     const { eye } = this;
     const dpr = this.canvas.width / this.canvas.clientWidth;
     const [w, h] = PORTRAIT;
-    const v = { n: SPARE, box: [0, 0, w / dpr, h / dpr], shade: this.spare };
+    const v = { n: SPARE, box: [0, 0, w / dpr, h / dpr], ...this.spare };
     for (const [canvas, known, place, dress] of sitters) {
       const scene = typeof place === 'string';
       if (scene && !this.names.includes(place)) continue;

@@ -564,6 +564,16 @@ impl Host {
         View::over(self.shown()).map_or_else(Vec::new, |view| self.painted(&view, &Shine::default()))
     }
 
+    /// The same for all of them, whatever the ground, then for each of so many spots of the sky the way there, three numbers, and the 16 from the model to
+    /// what is seen from it ([`View::skies`]): what the shade is made with that they give each other while the picture moves.
+    pub fn skies(&self, many: u32) -> Vec<u8> {
+        let mut all = self.painted(&View::whole(self.shown()), &Shine::default());
+        for (way, seen) in View::skies(self.shown(), many) {
+            all.extend(way.to_array().iter().map(|n| *n as f32).chain(seen).flat_map(f32::to_le_bytes));
+        }
+        all
+    }
+
     fn painted(&self, view: &View, shine: &Shine) -> Vec<u8> {
         let Sight { dress, tones, .. } = &self.views[self.at];
         let light = view.light(shine);

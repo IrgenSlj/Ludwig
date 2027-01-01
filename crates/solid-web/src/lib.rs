@@ -199,6 +199,13 @@ pub extern "C" fn solid_over() -> u32 {
     put(HOST.with(|h| h.borrow().over()))
 }
 
+/// All solids from straight above and what each of so many spots of the sky sees of them ([`Host::skies`]); its length.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn solid_skies(many: u32) -> u32 {
+    put(HOST.with(|h| h.borrow().skies(many)))
+}
+
 /// Where the view looks from, for a sheet to lie over it ([`Host::frame`]); its length.
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]

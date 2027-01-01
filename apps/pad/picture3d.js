@@ -26,7 +26,7 @@ export function picture(solids, { view, place, through, near, size: shown, dress
   const was = [canvas.width, canvas.height];
   const ratio = through ? h / shown[1] : view ? Math.min(w / view.box[2], h / view.box[3]) : Math.max(w, h) / LONG;
   const size = shown ?? [w / ratio, h / ratio];
-  const v = view ?? { n: SPARE, dress, shade: solids.spare };
+  const v = view ?? { n: SPARE, dress, ...solids.spare };
   // One on its way is taken as it stands at the end; it goes on from where it is.
   const trip = view && trips.on.get(view);
   try {

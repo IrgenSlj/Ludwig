@@ -178,6 +178,25 @@ fn the_ground_from_above_holds_the_solids_and_their_shade() {
     assert!(right[0] > 0.0 && right[1].abs() < 1e-9 && up[0].abs() < 1e-9 && (up[1] - right[0]).abs() < 1e-9);
 }
 
+/// For the shade that solids give each other while the picture moves, each spot of the sky sees all of them, whatever the screen shows.
+#[test]
+fn each_spot_of_the_sky_sees_the_whole_model() {
+    let (r, _) = standing(From::Top);
+    let parts = r.solids.parts();
+    let solids = parts.iter().map(|(_, made)| made.as_ref().unwrap());
+    let corners: Vec<DVec3> = solids.flat_map(|made| made.seen().flat_map(move |s| stands(made, s))).collect();
+    for (k, (way, sees)) in View::skies(parts, 16).into_iter().enumerate() {
+        assert!(way == spot(k as u32, 32) && way.z > 0.0);
+        let mut widest = [0.0_f64; 2];
+        for p in &corners {
+            let [x, y, z, w] = times(&sees, [p.x, p.y, p.z, 1.0]);
+            assert!(w == 1.0 && [x, y, z].iter().all(|n| n.abs() <= 1.0), "{k}: {x} {y} {z} {w}");
+            widest = [widest[0].max(x.abs()), widest[1].max(y.abs())];
+        }
+        assert!(widest.iter().all(|n| *n > 0.95), "{k}: and fills its map: {widest:?}");
+    }
+}
+
 /// Where the light has the model's zero and a way along it, in texels of its map, and how wide a texel is there.
 fn texels(rig: &Rig, view: &View, light: DVec3) -> ([f64; 2], [f64; 2]) {
     let (model, falls) = (view.model(rig.solids.parts()), view.falls(rig.solids.parts(), light));
