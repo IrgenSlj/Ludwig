@@ -8,7 +8,7 @@ use ludwig_math::transform::Transform;
 use ludwig_math::vec::{Dir3, Point3, Vec3};
 use proptest::prelude::*;
 use std::f64::consts::PI;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 fn slab(x: f64, y: f64, z: f64) -> Body {
     Body::new(prism(&rect(x, y, x + 10.0, y + 10.0), &[], z, 10.0)).unwrap()
@@ -92,24 +92,23 @@ fn two_bodies_stand_apart_touch_or_clash() {
     assert!(matches!(found, Some(Stand::Unjudged(_))), "{found:?}");
 }
 
-/// How long it takes to draw these finely: what a search may take is told by that, for a busy machine is slow at both.
-fn drawn(all: &[&Body]) -> Duration {
-    quickest(|| {
+/// How many times as long as it takes to draw these finely a search takes, for a busy machine is slow at both: the least of five turns,
+/// each of them a drawing and then the search. Timed one after the other, a search of 5 times its drawing came out at 14 beside a build.
+fn times_drawn(all: &[&Body], mut search: impl FnMut()) -> f64 {
+    let timed = |run: &mut dyn FnMut()| {
+        let start = Instant::now();
+        run();
+        start.elapsed().as_secs_f64()
+    };
+    let mut draw = || {
         for body in all {
             body.draw(body.eased(Fineness { bow: 0.05, turn: 0.5 })).unwrap();
         }
-    })
-}
-
-/// The least that it takes in three turns. What else the machine does makes a turn longer, never shorter, and a long one more than a
-/// short one: told by one turn each, a search of 5 times its drawing came out at 12 beside a build.
-fn quickest(mut run: impl FnMut()) -> Duration {
-    let turn = |_| {
-        let start = Instant::now();
-        run();
-        start.elapsed()
     };
-    (0..3).map(turn).min().unwrap()
+    (0..5)
+        .map(|_| (timed(&mut draw), timed(&mut search)))
+        .map(|(drawn, took)| took / drawn)
+        .fold(f64::INFINITY, f64::min)
 }
 
 /// Two large round solids that go through each other at a slant share a shape the kernel does not make, so they are told by
@@ -120,24 +119,23 @@ fn solids_that_cross_are_told_by_the_first_common_point() {
     let beam = Body::new(round_prism(&circle(0.0, 0.0, 2000.0), &[], -6000.0, 12_000.0)).unwrap();
     let slant = Transform::rotation(Point3::ORIGIN, Dir3::new(Vec3::new(1.0, 2.0, 0.0)).unwrap(), 37.0);
     let beam = beam.placed(&slant.then(&Transform::translation(Vec3::new(900.0, 400.0, 4500.0)))).unwrap();
-    let drawn = drawn(&[&post, &beam]);
-    let took = quickest(|| {
+    let took = times_drawn(&[&post, &beam], || {
         let found = stand(&post, &beam);
         assert!(matches!(found, Some(Stand::Unjudged(_))), "{found:?}");
     });
-    assert!(took < 100 * drawn, "{took:?}, and {drawn:?} to draw them");
+    assert!(took < 100.0, "{took:.1} times as long as to draw them");
 }
 
 /// A ball of five metres has hundreds of thousands of triangles, and the search looks at a few hundred of them: to sort them all, at
-/// each level of the tree, took longer than all else together.
+/// each level of the tree, took longer than all else together: 7 to 9 times the drawing, and as it is 2 to 3.
 #[test]
 fn only_the_triangles_on_the_way_are_sorted() {
     let (here, there) = (ball(2500.0, Vec3::ZERO), ball(2500.0, Vec3::new(3000.0, 3250.0, 2750.0)));
     let fine = here.eased(Fineness { bow: 0.05, turn: 0.5 });
     assert!(here.draw(fine).unwrap().faces.iter().map(|f| f.triangles.len()).sum::<usize>() > 100_000);
-    let drawn = drawn(&[&here, &there]);
-    let took = quickest(|| close(gap(&here, &there).unwrap().distance, 3000f64.hypot(3250.0).hypot(2750.0) - 5000.0));
-    assert!(took < 10 * drawn, "{took:?}, and {drawn:?} to draw them");
+    let apart = 3000f64.hypot(3250.0).hypot(2750.0) - 5000.0;
+    let took = times_drawn(&[&here, &there], || close(gap(&here, &there).unwrap().distance, apart));
+    assert!(took < 5.0, "{took:.1} times as long as to draw them");
 }
 
 /// A drum in a far wider one, both on the ground: the boxes of the wide one's wall hold the small one whole, and a search that went
@@ -157,13 +155,12 @@ fn a_solid_in_another_on_one_ground_is_found_at_once() {
         wide.placed(&place).unwrap()
     };
     let all: Vec<Body> = (0..24).map(turned).collect();
-    let drawn = drawn(&all.iter().collect::<Vec<_>>());
-    let took = quickest(|| {
+    let took = times_drawn(&all.iter().collect::<Vec<_>>(), || {
         for wide in &all {
             close(gap(&small, wide).unwrap().distance, 0.0);
         }
     });
-    assert!(took < 40 * drawn, "{took:?}, and {drawn:?} to draw them");
+    assert!(took < 40.0, "{took:.1} times as long as to draw them");
 }
 
 /// The nearest two of many points of both.

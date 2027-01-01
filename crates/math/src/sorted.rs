@@ -22,6 +22,13 @@ pub fn ranked(keys: impl Iterator<Item = f64>) -> Vec<usize> {
     merged(keys.enumerate().map(|(i, x)| (whole(x), i)).collect())
 }
 
+/// Sorts `v` by a number of each, as [`sort_by`] would by `f64::total_cmp`. The numbers are read once, in the order they lie in: a long
+/// list of large elements is not gone through crosswise for each comparison, which waits for the memory.
+pub fn sort_by_number<T>(v: &mut [T], number: impl Fn(&T) -> f64) {
+    let order = ranked(v.iter().map(number));
+    walk(order, &mut |a, b| v.swap(a, b));
+}
+
 fn merged(mut from: Vec<(i64, usize)>) -> Vec<usize> {
     let n = from.len();
     let mut to = from.clone();
@@ -113,6 +120,9 @@ mod tests {
             let mut want: Vec<usize> = (0..n).collect();
             sort_by(&mut want, |a, b| keys[*a].total_cmp(&keys[*b]));
             assert_eq!(ranked(keys.iter().copied()), want, "n = {n}");
+            let mut all: Vec<(f64, usize)> = keys.iter().copied().zip(0..).collect();
+            sort_by_number(&mut all, |a| a.0);
+            assert_eq!(all.iter().map(|a| a.1).collect::<Vec<_>>(), want, "n = {n}, moved");
             // And what is in order stays so.
             assert_eq!(ranked(want.iter().map(|i| keys[*i])), (0..n).collect::<Vec<_>>(), "n = {n}, in order");
         }
