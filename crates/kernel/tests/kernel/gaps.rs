@@ -165,7 +165,7 @@ fn a_solid_in_another_on_one_ground_is_found_at_once() {
 
 /// A column in a ring whose inner wall leans: the wall is thousands of triangles, each as long as the wall is high and as wide as a
 /// finger, and at a slant the upright boxes around them hold the column, near or not. The search measured nearly every two of them: 537
-/// times the drawing, and as it is 14. In a ring of 55 m it gave no answer in 15 s (2027-01-01).
+/// times the drawing, and as it is 3. In a ring of 55 m it gave no answer in 15 s (2027-01-01).
 #[test]
 fn slender_triangles_at_a_slant_are_ruled_out_together() {
     let profile = vec![(9000.0, -6000.0), (16_000.0, -6000.0), (16_000.0, 6000.0), (5000.0, 6000.0)];
@@ -177,6 +177,19 @@ fn slender_triangles_at_a_slant_are_ruled_out_together() {
     // From the rim of the column's upper end, square to the wall.
     let apart = ((9000.0 - 1700.0) * 12_000.0 - (6000.0 + 2900.0) * 4000.0) / 4000f64.hypot(12_000.0);
     let took = times_drawn(&[&ring, &column], || close(gap(&column, &ring).unwrap().distance, apart));
+    assert!(took < 30.0, "{took:.1} times as long as to draw them");
+}
+
+/// A column near the middle of a ring that is far wider: much of the ring is as far from it but for a few millimetres, which is less than
+/// its triangles may lie off it. So the search measured every two triangles there: 60 times the drawing, and as it is 13. Of two faces
+/// only the nearest two triangles count, and what is no nearer than those is passed over.
+#[test]
+fn what_is_as_far_as_the_nearest_is_passed_over() {
+    let ring = about_y(&[circle(2_550_000.0, 0.0, 255_000.0)], None).unwrap().body;
+    let column = Body::new(round_prism(&circle(5800.0, 0.0, 200.0), &[], -1000.0, 2700.0)).unwrap();
+    let level = Transform::rotation(Point3::ORIGIN, Dir3::new(Vec3::new(1.0, 0.0, 0.0)).unwrap(), 90.0);
+    let column = column.placed(&level).unwrap();
+    let took = times_drawn(&[&ring, &column], || close(gap(&column, &ring).unwrap().distance, 2_289_000.0));
     assert!(took < 30.0, "{took:.1} times as long as to draw them");
 }
 

@@ -128,6 +128,8 @@ struct Tree {
 struct Node {
     room: Room,
     lies: Option<Crate>,
+    /// The face that all of them stand for, if it is one.
+    face: Option<usize>,
     run: Range<usize>,
     halves: Option<[usize; 2]>,
 }
@@ -140,9 +142,6 @@ impl Node {
     }
 }
 
-/// So many tiles are looked at one by one.
-const FEW: usize = 4;
-
 impl Tree {
     fn new(tiles: Vec<Tile>) -> Tree {
         let mut tree = Tree { nodes: vec![], tiles };
@@ -154,11 +153,12 @@ impl Tree {
         let tiles = &self.tiles[run.clone()];
         let room = tiles.iter().map(|t| t.room).reduce(Room::union).expect("a body has faces");
         let lies = (tiles.len() <= CRATED).then(|| Crate::around(tiles)).flatten();
-        self.nodes.push(Node { room, lies, run, halves: None });
+        let face = Some(tiles[0].face).filter(|face| tiles.iter().all(|t| t.face == *face));
+        self.nodes.push(Node { room, lies, face, run, halves: None });
         self.nodes.len() - 1
     }
 
-    /// The two halves of a node with more than a few tiles, along the side on which their middles lie farthest apart.
+    /// The two halves of a node with more than one tile, along the side on which their middles lie farthest apart.
     fn halves(&mut self, of: usize) -> [usize; 2] {
         let Node { ref run, halves, .. } = self.nodes[of];
         if let Some(halves) = halves {
@@ -166,7 +166,7 @@ impl Tree {
         }
         let run = run.clone();
         let place = |t: &Tile| t.room.boxed.min.lerp(t.room.boxed.max, 0.5);
-        let size = Box3::around(self.tiles[run.clone()].iter().map(place)).expect("more than a few").size();
+        let size = Box3::around(self.tiles[run.clone()].iter().map(place)).expect("more than one").size();
         let along = |p: Point3| match size {
             _ if size.x >= size.y && size.x >= size.z => p.x,
             _ if size.y >= size.z => p.y,
@@ -342,13 +342,19 @@ pub fn gap(first: &Body, second: &Body) -> Option<Gap> {
     // The nearest tiles so far of each pair of faces.
     let mut found = vec![(guess.faces, guess.at)];
     let mut least = guess.distance;
+    // Tiles of two faces that are farther than this change nothing: of each two faces only the nearest two tiles count.
+    let most = |found: &[([usize; 2], [Point3; 2])], least: f64, one: &Node, other: &Node| {
+        let pair = one.face.zip(other.face).map(|(f, g)| [f, g]);
+        let known = found.iter().find(|f| Some(f.0) == pair);
+        known.map_or(least + slack, |f| wide(&f.1).min(least + slack))
+    };
     let mut open = vec![(0, 0, a.nodes[0].apart(&b.nodes[0]))];
     while let Some((i, j, apart)) = open.pop() {
-        if apart > least + slack {
+        let (one, other) = (&a.nodes[i], &b.nodes[j]);
+        if apart > most(&found, least, one, other) {
             continue;
         }
-        let (one, other) = (&a.nodes[i], &b.nodes[j]);
-        let (many, others) = (one.run.len() > FEW, other.run.len() > FEW);
+        let (many, others) = (one.run.len() > 1, other.run.len() > 1);
         let mut next: Vec<(usize, usize, f64)> =
             if many && (!others || one.room.boxed.size().length() >= other.room.boxed.size().length()) {
                 a.halves(i).map(|i| (i, j, 0.0)).to_vec()
@@ -364,28 +370,22 @@ pub fn gap(first: &Body, second: &Body) -> Option<Gap> {
             open.extend(next);
             continue;
         }
-        for s in &a.tiles[a.nodes[i].run.clone()] {
-            for t in &b.tiles[b.nodes[j].run.clone()] {
-                if s.room.apart(&t.room) > least + slack {
-                    continue;
-                }
-                let (pair, at) = ([s.face, t.face], tiles(&s.at, &t.at));
-                least = least.min(wide(&at));
-                let was = found.iter_mut().find(|f| f.0 == pair);
-                // Nothing is nearer than faces that meet, and solids that cross have thousands of tiles that do. Two faces are
-                // tried once: where their tiles meet, they themselves may still pass each other.
-                if wide(&at) <= RESOLUTION && was.as_ref().is_none_or(|f| wide(&f.1) > RESOLUTION) {
-                    let met = settled(&sides, pair, at);
-                    if met.distance <= RESOLUTION {
-                        return Some(met);
-                    }
-                }
-                match was {
-                    Some(f) if wide(&at) < wide(&f.1) => f.1 = at,
-                    Some(_) => {}
-                    None => found.push((pair, at)),
-                }
+        let (s, t) = (&a.tiles[a.nodes[i].run.start], &b.tiles[b.nodes[j].run.start]);
+        let (pair, at) = ([s.face, t.face], tiles(&s.at, &t.at));
+        least = least.min(wide(&at));
+        let was = found.iter_mut().find(|f| f.0 == pair);
+        // Nothing is nearer than faces that meet, and solids that cross have thousands of tiles that do. Two faces are
+        // tried once: where their tiles meet, they themselves may still pass each other.
+        if wide(&at) <= RESOLUTION && was.as_ref().is_none_or(|f| wide(&f.1) > RESOLUTION) {
+            let met = settled(&sides, pair, at);
+            if met.distance <= RESOLUTION {
+                return Some(met);
             }
+        }
+        match was {
+            Some(f) if wide(&at) < wide(&f.1) => f.1 = at,
+            Some(_) => {}
+            None => found.push((pair, at)),
         }
     }
     found.retain(|f| wide(&f.1) <= least + slack);
