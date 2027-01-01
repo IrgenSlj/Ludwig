@@ -1,6 +1,6 @@
 //! The document as the agent sees it. The native host carries the read scope and approves a specific proposal.
 
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 /// A row an agent can call.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -159,6 +159,11 @@ pub trait Document {
     /// The settings of the person whose window shows the drawing, all or the one named, which is set first to `to` or as at first.
     fn settings(&mut self, _id: Option<&str>, _to: Option<&str>, _reset: bool) -> Result<Value, Refusal> {
         Err(no_window())
+    }
+
+    /// What the last commit did beyond what the call `asked` for, by name; told once.
+    fn effects(&mut self, _asked: &str) -> Map<String, Value> {
+        Map::new()
     }
 
     /// The program that makes the next call, as it calls itself: the window shows it to the person, and its words are for it.

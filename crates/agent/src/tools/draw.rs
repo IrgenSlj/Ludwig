@@ -148,6 +148,9 @@ impl Table {
                 answer[key] = said;
             }
         }
+        for (name, parts) in doc.effects(&step.args.to_string()) {
+            answer[name] = parts;
+        }
         // A step that shows on no sheet, and one taken back, are told in the line for the person.
         if step.args["row"] == "undo" {
             let was = self.drawn.pop().map_or_else(String::new, |was| format!(" That was: {was}"));

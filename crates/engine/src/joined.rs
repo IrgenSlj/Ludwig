@@ -98,7 +98,7 @@ pub(crate) fn order<'a>(live: &[&'a Part], index: &Parts<'a>) -> Vec<(&'a Part, 
 
 /// The parts seen only in another one that is made with them. One made with itself is seen, to say so.
 pub(crate) fn used_up<'a>(live: &[&'a Part], order: &[(&Part, bool)]) -> HashSet<&'a str> {
-    let mut used: HashSet<&str> = live.iter().flat_map(|p| &p.def.with).map(|w| w.part.0.as_str()).collect();
+    let mut used: HashSet<&str> = live.iter().flat_map(|p| p.def.used()).map(|id| id.0.as_str()).collect();
     for (part, _) in order.iter().filter(|(_, round)| *round) {
         used.remove(part.meta.id.as_str());
     }

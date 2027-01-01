@@ -30,7 +30,7 @@ fn stood<'a>(book: &'a Book, sheet: &Sheet) -> Vec<&'a str> {
     }
     let seen = section::solids(sheet);
     let used = |part: &Part| {
-        let with = |p: &Part| !p.meta.deleted && p.def.with.iter().any(|w| w.part.0 == part.meta.id);
+        let with = |p: &Part| !p.meta.deleted && p.def.uses(&part.meta.id);
         book.parts.iter().any(with)
     };
     let there = |part: &Part| {

@@ -348,3 +348,36 @@ fn a_closed_line_that_touches_the_outline_is_told() {
     let made = r.pad.call("extrude", &json::parse(r#"{"outline":"slot","depth":90}"#).unwrap(), vec![]).unwrap();
     assert_eq!(made.notes, ["no hole is made of touching: a closed line that touches the outline is none"]);
 }
+
+/// `inspect` tells a place as the book keeps it, turned and mirrored too, and that is taken as it stands (3.21 d).
+#[test]
+fn a_place_that_inspect_gave_is_taken_as_it_is() {
+    let mut r = rig();
+    call(&mut r, r#"{"outline":"outline","depth":90,"name":"Beam"}"#).unwrap();
+    let told = r#"[[0,0,0],{"origin":[500,20,-40],"u":[0,1,0],"v":[0,0,1]},{"origin":[9,8,7],"u":[1,0,0],"v":[0,1,0],"mirrored":true}]"#;
+    call(&mut r, &format!(r#"{{"outline":"outline","depth":90,"name":"Turned","origins":{told}}}"#)).unwrap();
+    let turned = parts(&r)[1].places.clone();
+    let told = json::to_string(&turned);
+    assert!(told.contains(r#""u":[0"#) && told.contains(r#""mirrored":true"#), "{told}");
+
+    let id = r.pad.book().parts[0].meta.id.clone();
+    call(&mut r, &format!(r#"{{"part":"{id}","origins":{told}}}"#)).unwrap();
+    let stand = |i: usize| parts(&r)[i].places.iter().map(|p| p.pose).collect::<Vec<_>>();
+    assert_eq!(stand(0), stand(1));
+    assert!(
+        call(&mut r, &format!(r#"{{"part":"{id}","origins":{told}}}"#)).is_err(),
+        "the same once more is no change"
+    );
+}
+
+/// A path of this sheet for a solid that is drawn on another: the refusal names that drawing, and not the path alone.
+#[test]
+fn a_path_of_another_drawing_than_the_solids_own_is_refused_with_its_name() {
+    let mut r = rig();
+    call(&mut r, r#"{"outline":"outline","depth":90}"#).unwrap();
+    let id = r.pad.book().parts[0].meta.id.clone();
+    let own = r.pad.book().sheet(&sid("frame")).unwrap().head.name.clone();
+    r.pad.command(Command::NewFigure { name: "Yard".into() }).unwrap();
+    let why = call(&mut r, &format!(r#"{{"part":"{id}","outline":"elsewhere"}}"#)).unwrap_err();
+    assert!(why.contains(&format!("drawing, {own}")), "{why}");
+}

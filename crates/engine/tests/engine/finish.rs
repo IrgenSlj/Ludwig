@@ -149,7 +149,7 @@ fn what_cannot_be_done_is_said_and_a_door_goes_through_after_it() {
     let shell = Finish { shell: Some(Shell { thick: 10.0, open: vec![] }), ..Finish::default() };
     let mut cut = part("box", How::Depth(100.0), shell);
     let whole = volume(&mut r, cut.clone());
-    cut.with = vec![With { by: By::Cut, part: pid("door") }];
+    cut.with = vec![With { by: By::Cut, part: pid("door"), kept: false }];
     let left = volume(&mut r, cut);
     assert!(left < whole, "{left} of {whole}");
 }

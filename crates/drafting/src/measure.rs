@@ -119,7 +119,7 @@ fn lines(cx: &Cx, ids: &[ItemId]) -> Read {
 
 /// The solids that these lines are the outlines of, each at all its places. What shapes another is seen in that one alone.
 fn seen(cx: &Cx, items: &[ItemId]) -> Vec<(PartId, usize)> {
-    let shapes = |id: &PartId| combine::live(cx).any(|p| p.def.with.iter().any(|w| w.part == *id));
+    let shapes = |id: &PartId| combine::live(cx).any(|p| p.def.uses(&id.0));
     let made = of_outlines(cx, items).into_iter().filter(|id| !shapes(id));
     made.filter_map(|id| Some((id.clone(), places((cx.book.part(&id)?, None)).count()))).collect()
 }

@@ -40,7 +40,7 @@ pub(crate) fn torn<'a, T>(
 ) -> Vec<(&'a Part, &'a Part)> {
     let other = |goes: &[T], tool: &Part| {
         let there = |p: &Part| among(walls, p) || goes.iter().any(|g| part(g).meta.id == p.meta.id);
-        let shapes = |p: &&Part| !there(p) && p.def.with.iter().any(|w| w.part.0 == tool.meta.id);
+        let shapes = |p: &&Part| !there(p) && p.def.uses(&tool.meta.id);
         stair_of(cx, tool).filter(|stair| !there(stair)).or_else(|| live(cx).find(shapes))
     };
     let mut stays = Vec::new();

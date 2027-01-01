@@ -84,7 +84,7 @@ fn a_cut_shared_with_a_wall_that_stays_stays() {
     let mut r = windowed();
     let (hole, post) = (live(&r)[1].id(), live(&r)[2]);
     let (id, mut def) = (post.id(), post.def.clone());
-    def.with.push(With { by: By::Cut, part: hole });
+    def.with.push(With { by: By::Cut, part: hole, kept: false });
     framed::commit(&mut r, vec![Edit::SetPart { id, def }]);
     let was = all(&r);
     let said = call(&mut r, "move", r#"{"items":["outline"],"base":[0,0],"target":[300,0]}"#);

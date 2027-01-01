@@ -574,7 +574,7 @@ fn a_part_made_with_another_is_one_row_that_names_both() {
     let (mut host, mut book) = (Host::default(), book());
     let glass = Definition { name: "Glass".into(), outline: ItemId("opening".into()), ..frame(&[], vec![]) };
     let on_plan = |x| vec![Frame::plan(Point3::new(x, 0.0, 0.0))];
-    let with = vec![With { by: By::Cut, part: PartId("glass".into()) }];
+    let with = vec![With { by: By::Cut, part: PartId("glass".into()), kept: false }];
     let leaf = |with| Definition { with, ..frame(&[], on_plan(0.0)) };
     edit(
         &mut book,

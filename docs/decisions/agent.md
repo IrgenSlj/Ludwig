@@ -78,6 +78,9 @@ While the owner drew on a sketch, 5 of about 40 steps of their agent were refuse
   the book as the agent knew it and as it is now, compares the two, tries the step on its copy, and sends it anew, five times at most. So nothing old is ever put into a
   newer drawing, and the page is no byte larger.
 - **The answer says what the person drew meanwhile,** as `since`, as a look would.
+- **And all that the step did (3.21 b):** `out_of_sight`, `seen_again` and `went_along` name the solids it did that to without being asked for them, and `all_parts` names
+  every new one where the record tells only eight in full. The program's side works it out from the book before and after.
+- **One way to say a place (3.21 d):** what `inspect` tells of a place, its `origin`, `u` and `v`, is taken by `origins` as it stands.
 - **As before:** a step that waits for the person's yes goes when they draw, a measure is refused after any change, and so is a step on a file that no page has open.
 - **Would reverse:** a step that was right by its boxes and wrong by its sense, as a dimension that should have counted in a new line beside it.
 

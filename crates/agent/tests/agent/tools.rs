@@ -166,7 +166,7 @@ fn a_field_is_said_in_one_line_whatever_its_schema() {
         ("rectangle", "corners", "[point, point]: Opposite corners"),
         ("polyline", "refs", "[point, point, ...]: The points in order."),
         ("circle", "radius", "number above 0"),
-        ("extrude", "origins", "[[number, number, number], ...]: Where it stands"),
+        ("extrude", "origins", "[[number, number, number] or {origin: [number, number, number]"),
         ("offset", "side", "left | right | inside | outside: Seen from"),
         ("layer", "weight", "whole number, 1 to 211: How wide"),
         ("fillet", "picks", "[{curve: curve, near: [x, y]}, {curve: curve, near: [x, y]}]"),

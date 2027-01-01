@@ -293,7 +293,7 @@ fn a_turned_part_is_made_with_another() {
     r.edit(block("room", p(1900.0, -50.0), p(2100.0, 60.0)).into());
     let whole = r.book.part(&pid("knob")).unwrap().def.clone();
     for (by, with, want) in [(By::Join, "board", 200.0 * 30.0 * 100.0 + WHOLE), (By::Cut, "room", 0.5 * WHOLE)] {
-        let def = Definition { with: vec![With { by, part: pid(with) }], ..whole.clone() };
+        let def = Definition { with: vec![With { by, part: pid(with), kept: false }], ..whole.clone() };
         r.edit(vec![Edit::SetPart { id: pid("knob"), def }]);
         let got = shape(&r).measures.volume_mm3;
         assert!((got - want).abs() < 1e-6, "{by:?}: {got} for {want}");

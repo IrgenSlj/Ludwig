@@ -47,7 +47,7 @@ impl Going<'_> {
 
 /// The solids that `to` or `deep` changes, at one of their places at least. What a solid is made with does not go by itself.
 pub(crate) fn going<'a>(cx: &Cx<'a>, to: To, deep: Deep) -> Going<'a> {
-    let shapes: Vec<&str> = live(cx).flat_map(|p| p.def.with.iter().map(|w| &*w.part.0)).collect();
+    let shapes: Vec<&str> = live(cx).flat_map(|p| p.def.used().map(|id| &*id.0)).collect();
     let mut all = Going::default();
     // But for the opening of a stair, which goes as that does and not as the floor.
     let own = |p: &&Part| !shapes.contains(&&*p.meta.id) || stair_of(cx, p).is_some();

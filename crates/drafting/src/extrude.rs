@@ -14,7 +14,6 @@ use crate::roof;
 use crate::solids::{self, places::framed};
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, shown, unused};
 use crate::tool::add_in;
-use ludwig_book::Point3;
 use ludwig_book::about::{About, Role};
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
@@ -28,6 +27,7 @@ use ludwig_book::placed;
 use ludwig_book::places::{Places, Pose};
 use ludwig_book::refs::CurveRef;
 use ludwig_book::section;
+use ludwig_book::{Point3, Vec3};
 use ludwig_ops::table::ludwig;
 use ludwig_plane::nest::{Lies, Outline, outermost};
 use ludwig_plane::path::Path as Laid;
@@ -375,7 +375,8 @@ fn about(cx: &Cx, outline: &Item, how: &How) -> About {
 
 /// `{"outline": item id, "depth": mm}` on a figure: the part, its holes the closed paths in the outline, standing where
 /// the figure lies. `"holes": [item id, ...]` names them instead, `"name"` is its name, and `"origins": [[x, y, z], ...]`
-/// stands one occurrence for each point, the figure's origin there and its plane parallel; `"shifts": [[x, y], [x, y, out], ...]`
+/// stands one occurrence for each point, the figure's origin there and its plane parallel, or for each place as `inspect` tells it,
+/// `{"origin", "u", "v", "mirrored"}`, turned as that is; `"shifts": [[x, y], [x, y, out], ...]`
 /// says the same from where the outline is drawn, in the drawing's own directions. With `"part": id` that solid is
 /// changed: what is named is new, all else of it stays. Its `origins` are then all its places ([`Places::stood`]).
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
@@ -428,22 +429,38 @@ fn shifted(frame: Frame, by: &Value) -> Result<Pose, String> {
     Ok(Pose { frame, mirrored: f.or("mirrored", false).map_err(|e| e.to_string())? })
 }
 
+/// One of `origins`: a place as `inspect` tells it, or its origin alone, parallel to the drawing.
+fn told(frame: Frame, place: &Value) -> Result<Pose, String> {
+    let read = |e: ludwig_book::json::Error| e.to_string();
+    if place.as_array().is_some() {
+        return Ok(Pose::from(&moved(frame, Point3::read(place).map_err(read)?)));
+    }
+    let f = Fields::of(place).map_err(read)?;
+    // One that lies level is told by its origin alone.
+    let (u, v) =
+        (f.or("u", Vec3::new(1.0, 0.0, 0.0)).map_err(read)?, f.or("v", Vec3::new(0.0, 1.0, 0.0)).map_err(read)?);
+    let frame = Frame::Plane { origin: f.req("origin").map_err(read)?, u, v };
+    frame.check()?;
+    Ok(Pose { frame, mirrored: f.or("mirrored", false).map_err(read)? })
+}
+
 /// Where a call stands the solid: each figure's origin in the model, as it is said or as far from the one of `sheet`.
 fn places(fields: &Fields, sheet: &Sheet) -> Result<Option<Stands>, String> {
-    let origins = fields.opt::<Vec<Point3>>("origins").map_err(|e| e.to_string())?;
+    let origins = fields.opt::<Vec<Value>>("origins").map_err(|e| e.to_string())?;
     let all = match (origins, fields.opt::<Vec<Value>>("shifts").map_err(|e| e.to_string())?) {
         (Some(_), Some(_)) => return Err("`origins` and `shifts` both say where it stands: give one of them".into()),
-        (Some(origins), None) => Stands::At(origins),
-        (None, Some(shifts)) => {
+        (None, None) => return Ok(None),
+        (origins, shifts) => {
             let frame = section::zero(sheet).ok_or(NOT_A_FIGURE)?;
-            let poses = shifts.iter().map(|by| shifted(frame, by)).collect::<Result<Vec<_>, _>>()?;
+            let one = if origins.is_some() { told } else { shifted };
+            let said = origins.or(shifts).unwrap_or_default();
+            let poses = said.iter().map(|place| one(frame, place)).collect::<Result<Vec<_>, _>>()?;
             let at = |pose: &Pose| pose.axes().map(|(at, ..)| at);
             match poses.iter().map(at).collect() {
-                Some(all) if shifts.iter().all(|by| by.as_array().is_some()) => Stands::At(all),
+                Some(all) if said.iter().all(|place| place.as_array().is_some()) => Stands::At(all),
                 _ => Stands::As(poses),
             }
         }
-        (None, None) => return Ok(None),
     };
     if matches!(&all, Stands::At(all) if all.is_empty()) {
         return Err("a solid stands in one place at least; `delete_solid` takes it away".into());
@@ -477,8 +494,10 @@ pub(crate) fn called(
     let stands = places(&fields, sheet)?;
     let outline = fields.opt::<String>("outline").map_err(read)?.map(ItemId);
     let outline = outline.or_else(|| was.map(|part| part.def.outline.clone())).ok_or("name the `outline`")?;
-    let around =
-        sheet.item(&outline).and_then(closed).ok_or_else(|| format!("{} is no closed path here", outline.0))?;
+    let around = sheet.item(&outline).and_then(closed).ok_or_else(|| {
+        let on = if sheet.id() == *cx.sheet { "here" } else { "of the solid's own drawing, " };
+        format!("{} is no closed path {on}{}", outline.0, if on == "here" { "" } else { &sheet.head.name })
+    })?;
     let mut how = how(&fields, sheet, &around, was.map(|part| &part.def.how))?;
     let holes = match (named, was) {
         (Some(holes), _) => holes,

@@ -167,7 +167,7 @@ pub(crate) fn named<'a>(cx: &Cx<'a>, names: &[String]) -> Result<Vec<&'a Part>, 
     if all.is_empty() { Err("name a solid in `parts`".into()) } else { Ok(all) }
 }
 
-/// The solids with all they are made with, each after what it is made with.
+/// The solids with all that is used up in them, each after that.
 pub(crate) fn whole<'a>(cx: &Cx<'a>, parts: &[&'a Part]) -> Vec<&'a Part> {
     fn visit<'a>(cx: &Cx<'a>, part: &'a Part, seen: &mut Vec<&'a str>, all: &mut Vec<&'a Part>) {
         // Seen before it is done: two people's changes may have made a part with itself.
@@ -175,8 +175,8 @@ pub(crate) fn whole<'a>(cx: &Cx<'a>, parts: &[&'a Part]) -> Vec<&'a Part> {
             return;
         }
         seen.push(&part.meta.id);
-        for with in &part.def.with {
-            if let Some(tool) = live(cx).find(|p| p.meta.id == with.part.0) {
+        for used in part.def.used() {
+            if let Some(tool) = live(cx).find(|p| p.meta.id == used.0) {
                 visit(cx, tool, seen, all);
             }
         }
@@ -205,7 +205,7 @@ fn free(cx: &Cx, tools: &[&Part], all: &[&Part]) -> Result<(), Fault> {
     let among = |p: &Part| all.iter().any(|a| a.meta.id == p.meta.id);
     for tool in tools {
         let mut others = live(cx).filter(|p| !among(p));
-        if let Some(other) = others.find(|p| p.def.with.iter().any(|w| w.part.0 == tool.meta.id)) {
+        if let Some(other) = others.find(|p| p.def.uses(&tool.meta.id)) {
             return Err(Fault::Shared(tool.def.name.clone(), other.def.name.clone()));
         }
     }
@@ -386,7 +386,7 @@ pub(crate) fn tools_along(cx: &Cx, part: &Part, def: &Definition) -> Result<Vec<
 fn own(cx: &mut Cx, was: PartId, mut def: Definition, called: &str, ids: &mut Vec<(PartId, PartId)>) -> Edit {
     let id = cx.ids.part(cx.book);
     let new = |old: &PartId| ids.iter().find(|(was, _)| was == old).map_or(old, |(_, now)| now).clone();
-    def.with = def.with.iter().map(|w| With { by: w.by, part: new(&w.part) }).collect();
+    def.with = def.with.iter().map(|w| With { part: new(&w.part), ..*w }).collect();
     def.name.push_str(called);
     def.about = def.about.of_a_copy();
     def.places = def.places.of_a_copy();
@@ -400,10 +400,8 @@ fn come_along<'a>(cx: &Cx<'a>, items: &[ItemId]) -> (Vec<&'a Part>, Vec<&'a Part
     let (mut come, mut stay): (Vec<_>, Vec<_>) =
         of(cx.book, cx.sheet, items).into_iter().partition(|p| p.def.drawn().all(|line| items.contains(line)));
     let among = |all: &[&Part], id: &PartId| all.iter().any(|p| p.meta.id == id.0);
-    let lacks = |p: &Part, come: &[&Part]| {
-        let mut with = p.def.with.iter().map(|w| &w.part);
-        with.any(|id| !among(come, id) && live(cx).any(|p| p.meta.id == id.0))
-    };
+    let lacks =
+        |p: &Part, come: &[&Part]| p.def.used().any(|id| !among(come, id) && live(cx).any(|p| p.meta.id == id.0));
     while let Some(i) = come.iter().position(|p| lacks(p, &come)) {
         stay.push(come.remove(i));
     }

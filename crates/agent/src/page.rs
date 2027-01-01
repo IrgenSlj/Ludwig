@@ -13,7 +13,7 @@ use crate::since::Told;
 use ludwig_book::{inspect, json as own};
 use ludwig_sketchbook::pad::{Command, Pad, PadError, ProposalRefusal};
 use ludwig_sketchbook::tool::catalogue::FileText;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 /// The way to the open page.
 pub trait Page {
@@ -414,12 +414,17 @@ impl<P: Page> Document for PageDocument<P> {
         }
         let made = made["revision"].as_u64().ok_or_else(|| garbled("revision"))?;
         // Read it back at once, while it holds nothing but this commit. Failing that, the next read tells it all.
+        let before = self.copy.book().clone();
         if let Ok(now) = self.read()
             && now.revision == made
         {
-            self.told.knows(&now, self.copy.book());
+            self.told.committed(&now, before, self.copy.book());
         }
         Ok(made)
+    }
+
+    fn effects(&mut self, asked: &str) -> Map<String, Value> {
+        self.told.effects(asked)
     }
 }
 

@@ -118,7 +118,8 @@ move_drawing 3: 8b4a0 8b4a0 995cf 995cf 995cf 995cf c25a8 c25a8 a6aba a6aba fb43
 move_drawing 4: 9b927 9b927 5b794 5b2aa c4cfc c4cfc c4cfc c4cfc be9a3 be9a3 19398
 move_drawing 5: 50505 50505 5b794 5b2aa c4cfc c4cfc c4cfc c4cfc be9a3 be9a3 43efd
 union 0: 850da 850da fe666 fae15 fae15 fae15 23eff 07b41 e0bd4 e0bd4 0ce55
-subtract 0: 850da 850da 01981 c2a04 c2a04 c2a04 26108 988c5 fa1e0 fa1e0 ee75c
+subtract 0: 3ff9f 3ff9f 0f602 3a2c5 3a2c5 3a2c5 b5f77 f2ea4 78a53 78a53 ee75c
+subtract 1: be69f be69f 8805b 466ef 466ef 466ef 7b897 7be61 0ea3f 0ea3f ee75c
 intersect 0: 850da 850da 4ec45 6ec74 6ec74 6ec74 1836a ff699 3ef3c 3ef3c 71f40
 split 0: 850da 850da 685cd 71768 71768 71768 2f64a 4df26 60b34 60b34 e3cff
 shell 0: 6f810 6f810 5c094 f880b 56a84 56a84 d8578 75ab1 7738f 7738f d0d36

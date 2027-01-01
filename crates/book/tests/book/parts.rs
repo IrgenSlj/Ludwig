@@ -210,7 +210,7 @@ fn what_cannot_be_a_part_is_refused_by_reason_and_changes_nothing() {
 }
 
 fn made_with(parts: &[(By, &str)]) -> Definition {
-    Definition { with: parts.iter().map(|(by, id)| With { by: *by, part: pid(id) }).collect(), ..frame() }
+    Definition { with: parts.iter().map(|(by, id)| With { by: *by, part: pid(id), kept: false }).collect(), ..frame() }
 }
 
 #[test]

@@ -28,7 +28,7 @@ fn on_plan(name: &str, outline: &str, depth: f64, with: Vec<With>) -> Definition
 }
 
 fn with(by: By, part: &str) -> With {
-    With { by, part: pid(part) }
+    With { by, part: pid(part), kept: false }
 }
 
 /// A wall 4 m long, 200 thick and 2700 high, and a door 900 wide and 2100 high through it.
@@ -153,6 +153,20 @@ fn every_place_of_the_door_is_cut_and_every_place_of_the_wall_shows_it() {
         Edit::SetPart { id: pid("wall"), def: wall },
     ]);
     near(volume(&r), WALL - DOOR);
+}
+
+/// What is kept is cut out all the same, is seen beside what it cuts, and can be used up or kept later (3.21 c).
+#[test]
+fn a_cutter_that_is_kept_stays_in_sight() {
+    let mut r = wall();
+    make(&mut r, By::Cut);
+    let cut = volume(&r);
+    for (kept, want) in [(true, vec!["door", "wall"]), (false, vec!["wall"]), (true, vec!["door", "wall"])] {
+        let with = vec![With { kept, ..with(By::Cut, "door") }];
+        r.edit(vec![Edit::SetPart { id: pid("wall"), def: on_plan("Wall", "wall line", 2700.0, with) }]);
+        assert_eq!(seen(&r), want);
+        near(volume(&r), cut);
+    }
 }
 
 #[test]

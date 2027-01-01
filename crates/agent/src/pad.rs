@@ -121,10 +121,15 @@ impl Document for PadDocument<'_> {
         if expected_scope != scope || expected_id != id {
             return Err(Refusal::superseded(expected_id));
         }
+        let before = self.pad.book().clone();
         self.pad.commit_proposal(scope.revision, id).map_err(refusal)?;
         self.proposed = None;
-        self.told.knows(&self.scope(), self.pad.book());
+        self.told.committed(&self.scope(), before, self.pad.book());
         Ok(self.pad.revision())
+    }
+
+    fn effects(&mut self, asked: &str) -> Map<String, Value> {
+        self.told.effects(asked)
     }
 }
 

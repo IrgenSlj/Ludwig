@@ -4,6 +4,7 @@ mod arguments;
 mod beside;
 mod check;
 mod draw;
+mod effects;
 mod look;
 mod pace;
 mod pad;

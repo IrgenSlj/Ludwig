@@ -224,6 +224,8 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
   word ask which, and the keys Delete and Backspace do nothing. Delete solid, typed whole, takes solids alone; a call names one `place` of a solid, or several as `places`.
   The outline that a command drew for its solid, as Box does, goes with it; one that was there before stays, and so does one that another solid stands on.
   What a Subtract, a Union or an Intersect used up goes with the result.
+- **A cut can keep its cutter** (3.21 c): "Stays in sight" among the values of Subtract, by call `"stays": true`. The column stays a solid of its own in every view, the beam is cut to it, and each is moved,
+  copied and deleted by itself. Without it the cutter is used up and goes along with what it cuts. `"apart": true` without `with` undoes all cuts of a solid.
 - Section, Elevation and Floor plan draw the solids along a line, from a line, and cut level at a height. They follow every change.
   A line there is its solid for every command that takes solids: Move, or a drag, carries it along the plane of the drawing, so up and down in a section, Subtract takes it out of another, Delete deletes it. It shows on the way. The look of the line is the drawing's own. By hand a floor plan can be asked for from a page, a section or an elevation: it is cut over the plan the parts are drawn on, and it opens.
 - `In 3D`, in the list of a section's or a floor plan's view, shows the solids cut open by its plane, in perspective, with the drawing's own faces and hatches on the cut. A place of 3D shows them whole again.

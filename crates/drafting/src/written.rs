@@ -302,7 +302,10 @@ fn solid(all: &mut Written, sheet: &Sheet, part: &Part) -> Result<(), String> {
             By::Cut => "subtract",
             By::Common => "intersect",
         };
-        let args = vec![it.clone(), ("with", all.all([&*with.part.0].into_iter()))];
+        let mut args = vec![it.clone(), ("with", all.all([&*with.part.0].into_iter()))];
+        if with.kept {
+            args.push(("stays", Value::Bool(true)));
+        }
         all.row(row, args, Vec::new());
     }
     Ok(())

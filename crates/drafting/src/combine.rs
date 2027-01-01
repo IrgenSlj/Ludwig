@@ -18,6 +18,12 @@ use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Outcome, Status, Tool};
 
+/// What a cut alone is told.
+const STAYS: Field = (
+    "stays",
+    r#"{"type":"boolean","description":"They stay solids of their own, in sight, as a column does that a beam is cut to."}"#,
+);
+
 const WITH: Field = (
     "with",
     r#"{"type":"array","items":{"type":"string","minLength":1},"minItems":1,"description":"The ids of the parts it is joined with, cut by or compared with, where they stand. They are seen in it alone then, and it follows their drawings too."}"#,
@@ -32,7 +38,7 @@ pub(crate) const UNION_COMMAND: Command = Command::new(
 pub(crate) const SUBTRACT_COMMAND: Command = Command::new(
     "Takes solids out of a solid: a door, a window, a hole.",
     Entry::tool(&ludwig::SUBTRACT, subtract, Call::new(subtract_call, r#"{"part":"part","with":["other"]}"#)),
-    &[fields::PART, WITH, fields::APART],
+    &[fields::PART, WITH, STAYS, fields::APART],
 );
 
 pub(crate) const INTERSECT_COMMAND: Command = Command::new(
@@ -41,6 +47,7 @@ pub(crate) const INTERSECT_COMMAND: Command = Command::new(
     &[fields::PART, WITH, fields::APART],
 );
 
+const NAMES_ONE: &str = "`with` names at least one other part";
 pub(crate) const NO_PART: &str = "pick the outline of a part: Extrude makes one";
 const ITSELF: &str = "pick another part: this one is the part to change";
 
@@ -55,13 +62,14 @@ pub(crate) fn part<'a>(cx: &Cx<'a>, id: &str) -> Result<&'a Part, String> {
     })
 }
 
-/// `of` made with each of `others` as `by` says, in place of the way it was made with it before; or no more, without `by`.
-fn with(of: &Part, others: &[PartId], by: Option<By>) -> Vec<Edit> {
+/// `of` made with each of `others` as `by` says, in place of the way it was made with it before, and whether they are kept; or no
+/// more, without `by`.
+fn with(of: &Part, others: &[PartId], by: Option<(By, bool)>) -> Vec<Edit> {
     let mut def = of.def.clone();
     for id in others {
         match (by, def.with.iter_mut().find(|w| w.part == *id)) {
-            (Some(by), Some(old)) => old.by = by,
-            (Some(by), None) => def.with.push(With { by, part: id.clone() }),
+            (Some((by, kept)), Some(old)) => (old.by, old.kept) = (by, kept),
+            (Some((by, kept)), None) => def.with.push(With { by, part: id.clone(), kept }),
             (None, _) => def.with.retain(|w| w.part != *id),
         }
     }
@@ -78,20 +86,26 @@ fn said(by: Option<By>, of: &str, other: &str) -> String {
     }
 }
 
-/// `{"part": id, "with": [id, ...]}`; with `"apart": true` the part is made with those no more, whichever way it was.
+/// `{"part": id, "with": [id, ...]}`; with `"apart": true` the part is made with those no more, whichever way it was, or without
+/// `with` with none that this row made it with.
 fn call(args: &Value, cx: &mut Cx, by: By) -> Result<Vec<Edit>, String> {
     if !cx.layered {
         return Err("a sketch has no 3D".into());
     }
     let fields = Fields::of(args).map_err(|e| e.to_string())?;
     let of: String = fields.req("part").map_err(|e| e.to_string())?;
-    let others: Vec<String> = fields.req("with").map_err(|e| e.to_string())?;
+    let others: Option<Vec<String>> = fields.opt("with").map_err(|e| e.to_string())?;
     let apart = fields.or("apart", false).map_err(|e| e.to_string())?;
+    let kept = by == By::Cut && fields.or("stays", false).map_err(|e| e.to_string())?;
     let of = part(cx, &of)?;
+    let others = match others {
+        None if apart => of.def.with.iter().filter(|w| w.by == by).map(|w| w.part.0.clone()).collect(),
+        others => others.unwrap_or_default(),
+    };
     if others.is_empty() {
-        return Err("`with` names at least one other part".into());
+        return Err(if apart { format!("{} is not made with any", of.def.name) } else { NAMES_ONE.into() });
     }
-    let by = (!apart).then_some(by);
+    let by = (!apart).then_some((by, kept));
     let mut ids = Vec::new();
     for other in &others {
         // A part that is gone can still be taken off the list.
@@ -103,7 +117,7 @@ fn call(args: &Value, cx: &mut Cx, by: By) -> Result<Vec<Edit>, String> {
         if apart && !of.def.with.iter().any(|w| w.part.0 == *other) {
             return Err(format!("{} is not made with {name}", of.def.name));
         }
-        cx.notes.push(said(by, &of.def.name, &name));
+        cx.notes.push(said(by.map(|(by, _)| by), &of.def.name, &name));
         ids.push(PartId(other.clone()));
     }
     Ok(with(of, &ids, by))
@@ -122,15 +136,15 @@ pub(crate) fn intersect_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, Str
 }
 
 pub(crate) fn union() -> Box<dyn Tool> {
-    hand(Combine { by: By::Join, of: None, called: String::new() })
+    hand(Combine { by: By::Join, of: None, called: String::new(), kept: false })
 }
 
 pub(crate) fn subtract() -> Box<dyn Tool> {
-    hand(Combine { by: By::Cut, of: None, called: String::new() })
+    hand(Combine { by: By::Cut, of: None, called: String::new(), kept: false })
 }
 
 pub(crate) fn intersect() -> Box<dyn Tool> {
-    hand(Combine { by: By::Common, of: None, called: String::new() })
+    hand(Combine { by: By::Common, of: None, called: String::new(), kept: false })
 }
 
 /// The part to change is picked, then each other one, a step each: by its outline, or in 3D by any face. Escape ends it, as it does any operator.
@@ -139,6 +153,8 @@ struct Combine {
     of: Option<PartId>,
     /// Its name, for the words: of two on one line the person sees which one it is.
     called: String,
+    /// What a cut takes out stays a solid of its own.
+    kept: bool,
 }
 
 /// The part that a line of the sheet in hand shows, where that is a section, an elevation or a floor plan.
@@ -225,7 +241,7 @@ impl Combine {
             }
             ([one, others @ ..], By::Join) => {
                 self.of = Some(one.clone());
-                let edits = cx.book.part(one).map(|of| with(of, others, Some(By::Join))).unwrap_or_default();
+                let edits = cx.book.part(one).map(|of| with(of, others, Some((By::Join, false)))).unwrap_or_default();
                 Outcome { edits, ..self.show(cx, None) }
             }
             _ => Outcome::refusal("pick the part to change first, then each other one"),
@@ -242,8 +258,8 @@ impl Combine {
             return Outcome::refusal(ITSELF);
         }
         // The same again puts it back, as a second tap puts out a light.
-        let done = of.def.with.contains(&With { by: self.by, part: picked.id() });
-        let edits = with(of, &[picked.id()], (!done).then_some(self.by));
+        let done = of.def.with.contains(&With { by: self.by, part: picked.id(), kept: self.kept });
+        let edits = with(of, &[picked.id()], (!done).then_some((self.by, self.kept)));
         Outcome { edits, ..self.show(cx, None) }
     }
 }
@@ -274,6 +290,10 @@ impl Steps for Combine {
         let id = match act {
             Act::Part(id, _) => id,
             Act::Parts(parts) => return Heard::Done(self.hold(&whole(parts), cx)),
+            Act::Cycle if self.by == By::Cut => {
+                self.kept = !self.kept;
+                return Heard::Again;
+            }
             _ => return Heard::Not,
         };
         let picked = live(cx).find(|p| p.meta.id == id.0);
@@ -294,12 +314,13 @@ impl Steps for Combine {
 
     fn talk(&self, at: &Where) -> Talk {
         let of = &self.called;
-        Talk::new(match (&self.of, self.by) {
+        let talk = Talk::new(match (&self.of, self.by) {
             (None, _) if at.solids => "Pick the part to change".into(),
             (None, _) => "Pick the outline of the part to change".into(),
             (_, By::Join) => format!("Pick each part to join to {of}, again to part them · Esc ends"),
             (_, By::Cut) => format!("Pick each part to take out of {of}, again to put it back · Esc ends"),
             (_, By::Common) => format!("Pick the part whose piece in common with {of} stays · Esc ends"),
-        })
+        });
+        if self.by == By::Cut { talk.is(&["stays"], "Stays in sight", self.kept) } else { talk }
     }
 }

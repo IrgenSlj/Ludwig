@@ -41,18 +41,20 @@ names!(By { Join: "join", Cut: "cut", Common: "common" });
 pub struct With {
     pub by: By,
     pub part: PartId,
+    /// It is not used up: it stays a solid of its own, and goes its own ways, as a column does that a beam is cut to (3.21 c).
+    pub kept: bool,
 }
 
 impl ToJson for With {
     fn write(&self, out: &mut Out) {
-        out.obj().field("by", &self.by).field("part", &self.part.0);
+        out.obj().field("by", &self.by).field("part", &self.part.0).field_if(self.kept, "kept", &true);
     }
 }
 
 impl FromJson for With {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
-        Ok(Self { by: f.req("by")?, part: PartId(f.req("part")?) })
+        Ok(Self { by: f.req("by")?, part: PartId(f.req("part")?), kept: f.or("kept", false)? })
     }
 }
 
@@ -183,6 +185,16 @@ impl Part {
 }
 
 impl Definition {
+    /// The parts that are used up in it.
+    pub fn used(&self) -> impl Iterator<Item = &PartId> {
+        self.with.iter().filter(|w| !w.kept).map(|w| &w.part)
+    }
+
+    /// Whether the part `id` is used up in it.
+    pub fn uses(&self, id: &str) -> bool {
+        self.used().any(|part| part.0 == id)
+    }
+
     /// The outline, then the holes.
     pub fn paths(&self) -> impl Iterator<Item = &ItemId> {
         std::iter::once(&self.outline).chain(&self.holes)

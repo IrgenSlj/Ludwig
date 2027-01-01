@@ -354,7 +354,7 @@ fn made(
         edits.extend(made.into_iter().chain(high));
         for (floor, _) in &floors.cut {
             let mut def = floor.def.clone();
-            def.with.extend(tool.iter().map(|part| With { by: By::Cut, part: part.clone() }));
+            def.with.extend(tool.iter().map(|part| With { by: By::Cut, part: part.clone(), kept: false }));
             edits.push(Edit::SetPart { id: floor.id(), def });
             told.push(format!("{} gets its opening", floor.def.name));
         }

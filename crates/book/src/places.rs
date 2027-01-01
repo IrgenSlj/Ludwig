@@ -189,7 +189,7 @@ impl Places {
     }
 
     /// Whether the same places lie on the same planes, whatever is said of them.
-    pub(crate) fn lie_as(&self, was: &Self) -> bool {
+    pub fn lie_as(&self, was: &Self) -> bool {
         let same = |(a, b): (&PartPlace, &PartPlace)| (a.id, a.pose) == (b.id, b.pose);
         self.len() == was.len() && self.iter().zip(was.iter()).all(same)
     }

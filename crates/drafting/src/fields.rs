@@ -105,7 +105,7 @@ pub(crate) const NAME: Field = (
 );
 pub(crate) const ORIGINS: Field = (
     "origins",
-    r#"{"type":"array","items":{"type":"array","items":{"type":"number","minimum":-10000000,"maximum":10000000},"minItems":3,"maxItems":3},"description":"Where it stands: the figure's origin in the model, [x,y,z] in mm, once for each occurrence. Omit for one, on the figure's own plane. With `part`, all its places: fewer takes some away."}"#,
+    r#"{"type":"array","items":{"anyOf":[{"type":"array","items":{"type":"number","minimum":-10000000,"maximum":10000000},"minItems":3,"maxItems":3},{"type":"object","properties":{"origin":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"u":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"v":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3}},"required":["origin"]}]},"description":"Where it stands: the figure's origin in the model, [x,y,z] in mm, once for each occurrence; or a place as `inspect` tells it. Omit for one, on the figure's own plane. With `part`, all its places: fewer takes some away."}"#,
 );
 pub(crate) const SHIFTS: Field = (
     "shifts",

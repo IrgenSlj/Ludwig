@@ -164,7 +164,7 @@ fn a_recipe_cuts_its_own_solids() {
         send(&mut r, &format!(r#"{{"id":"recipe","args":{{"name":"Plate","at":[{x},0]}}}}"#)).unwrap();
     }
     let parts: Vec<_> = r.pad.book().parts.iter().map(|p| (&*p.def.name, p.id(), p.def.with.clone())).collect();
-    let cut = |n: usize| vec![With { by: By::Cut, part: parts[n].1.clone() }];
+    let cut = |n: usize| vec![With { by: By::Cut, part: parts[n].1.clone(), kept: false }];
     assert_eq!(parts.iter().map(|(name, ..)| *name).collect::<Vec<_>>(), ["Plate", "Core", "Plate", "Core"]);
     assert_eq!((&parts[0].2, &parts[2].2), (&cut(1), &cut(3)));
 }

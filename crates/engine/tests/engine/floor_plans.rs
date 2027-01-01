@@ -48,7 +48,7 @@ fn rig() -> Rig {
     r.edit(boxes.iter().map(|(name, [x, y, u, v], _)| add(name, rectangle(p(*x, *y), p(*u, *v)))).collect());
     r.edit(boxes.iter().map(|(name, _, levels)| part(name, *levels)).collect());
     let wall = r.book.part(&pid("wall")).unwrap().def.clone();
-    let cut = With { by: By::Cut, part: pid("door") };
+    let cut = With { by: By::Cut, part: pid("door"), kept: false };
     r.edit(vec![Edit::SetPart { id: pid("wall"), def: Definition { with: vec![cut], ..wall } }]);
     r.edit(vec![floor("ground", 1000.0)]);
     assert!(r.recut());

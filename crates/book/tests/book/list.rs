@@ -145,7 +145,7 @@ fn house() -> (Book, History) {
     let (mut book, mut h) = scene();
     let mut wall = part("wall", "wall", 2500.0);
     wall.1.about.role = Some(Role::Wall);
-    wall.1.with = vec![With { by: By::Cut, part: PartId("d1".into()) }];
+    wall.1.with = vec![With { by: By::Cut, part: PartId("d1".into()), kept: false }];
     let edits = vec![
         add("wall", turned(4000.0, 200.0, (1.0, 0.0))),
         add("leaf", turned(900.0, 62.5, (1.0, 0.0))),
@@ -180,7 +180,7 @@ fn a_part_joined_with_another_has_no_size_of_its_own() {
     for by in [By::Join, By::Common] {
         let (mut book, mut h) = house();
         let (_, mut def) = part("wall", "wall", 2500.0);
-        def.with = vec![With { by, part: PartId("d2".into()) }];
+        def.with = vec![With { by, part: PartId("d2".into()), kept: false }];
         change(&mut book, &mut h, vec![Edit::SetPart { id: PartId("wall".into()), def }]);
         assert_eq!(rows(&book, &None.into()).last().unwrap()[2], "–");
     }

@@ -69,13 +69,13 @@ pub fn along<'a>(book: &'a Book, gone: &[&'a Part]) -> Vec<&'a Part> {
     let mut at = 0;
     while let Some(of) = all.get(at).copied() {
         at += 1;
-        for used in &of.def.with {
+        for used in of.def.used() {
             let goes = |id: &str| all.iter().any(|p| p.meta.id == id);
-            let still = |p: &&Part| p.def.with.iter().any(|w| w.part == used.part) && !goes(&p.meta.id);
-            if goes(&used.part.0) || makers.iter().any(still) {
+            let still = |p: &&Part| p.def.uses(&used.0) && !goes(&p.meta.id);
+            if goes(&used.0) || makers.iter().any(still) {
                 continue;
             }
-            all.extend(book.part(&used.part).filter(|p| !p.meta.deleted));
+            all.extend(book.part(used).filter(|p| !p.meta.deleted));
         }
     }
     all

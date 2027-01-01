@@ -114,7 +114,7 @@ fn a_path_raised_over_the_rest_is_still_compared_with_itself() {
 fn a_part_made_with_a_reached_one_is_reached_too() {
     let book = scene();
     let right = book.part(&PartId("right".into())).unwrap().def.clone();
-    let def = Definition { with: vec![With { by: By::Cut, part: PartId("left".into()) }], ..right };
+    let def = Definition { with: vec![With { by: By::Cut, part: PartId("left".into()), kept: false }], ..right };
     let book = step(&book, vec![Edit::SetPart { id: PartId("right".into()), def }]);
     let both = vec!["left".to_owned(), "right".to_owned()];
     assert_eq!(reached(&book, vec![reshape("left", door(p(0.0, 0.0), 950.0))]), (vec![1], both));
