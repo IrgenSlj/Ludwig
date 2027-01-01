@@ -2,6 +2,7 @@
 //! is on the drawing in ochre, with what it would take away or change faded. The panel lists the last ones;
 //! a yes there commits the one that stands, and a no goes back to the program with the person's own words.
 
+use super::exchange::{Reader, Word};
 use super::steps::Steps;
 use super::{Pad, PadError, ProposalRefusal};
 use crate::scene::Suggested;
@@ -144,6 +145,10 @@ pub struct AiView {
     pub along: bool,
     /// The program asked for other views of the window while it stays: they come once the person goes along.
     pub views: bool,
+    /// The program that reads what the person writes, once one has asked something.
+    pub program: Option<Reader>,
+    /// The last lines between the two, the oldest first.
+    pub talk: Vec<Word>,
 }
 
 impl ToJson for AiView {
@@ -153,7 +158,9 @@ impl ToJson for AiView {
         o.field("open", &self.open).field("tab", &self.tab).field("ask", &self.ask).field("waits", &self.waits);
         o.field_if(away.is_some(), "away", &away)
             .field_if(self.along, "along", &true)
-            .field_if(self.views, "views", &true);
+            .field_if(self.views, "views", &true)
+            .field_if(self.program.is_some(), "program", &self.program)
+            .field_if(!self.talk.is_empty(), "talk", &self.talk);
     }
 }
 
@@ -179,7 +186,8 @@ impl Pad {
         let ask = self.asks_for();
         let waits = self.waiting().is_some_and(|s| ask != Ask::Never || s.deletes || s.yours);
         let along = self.along.from.is_some();
-        AiView { open: self.ai.open, tab: self.ai.tab, ask, waits, away, along, views: self.along.views }
+        let (program, talk) = self.exchanged();
+        AiView { open: self.ai.open, tab: self.ai.tab, ask, waits, away, along, views: self.along.views, program, talk }
     }
 
     fn asks_for(&self) -> Ask {
@@ -302,11 +310,17 @@ impl Pad {
             back: false,
         };
         self.list(said);
-        // It comes to the person once; shut by them, the window stays so and its key says that something waits.
-        self.ai.open |= !self.ai_shut && (self.asks_for() != Ask::Never || deletes);
+        if self.asks_for() != Ask::Never || deletes {
+            self.comes_to_person();
+        }
         if self.ai.tab != Some(Tab::Local) {
             self.ai.tab = Some(Tab::Mcp);
         }
+    }
+
+    /// What a program brings opens the window; shut by the person, it stays so and its key says that something waits.
+    pub(super) fn comes_to_person(&mut self) {
+        self.ai.open |= !self.ai_shut;
     }
 
     pub(super) fn list(&mut self, said: Said) {

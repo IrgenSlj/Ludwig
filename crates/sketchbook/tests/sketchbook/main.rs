@@ -6,6 +6,7 @@ mod call;
 mod corners;
 mod crossing;
 mod desk;
+mod exchange;
 mod figures;
 mod golden;
 mod hatching;

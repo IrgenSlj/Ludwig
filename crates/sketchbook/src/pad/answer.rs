@@ -11,7 +11,11 @@
 //! | `{"ask":"receipt","proposal":ID}` | `{"revision"}`, null when this session never committed it |
 //! | `{"ask":"views","shape":SHAPE or null,"show":[SHEET or a view's name] or null}` | the page's own, which knows what lies where (`windows.js`): `{"shape","show"}` as in sight, and a `"note"` |
 //! | `{"ask":"settings","id":ID or null,"to":TEXT or null,"reset":true or left out}` | `{"settings":[ROW]}`, all of them or the one named, as it stands once it was set ([`Row`](super::cockpit::Row)) |
+//! | `{"ask":"talk","say":TEXT or null,"waits":true or left out}` | `{"waiting"}`: true where the program waits for the person's word and has none yet |
 //! | `{"ask":"look","space":whether 3D is in hand, or null,"sheet":SHEET or null}` | what the page asks before it lays those views out: `{"set":true}`, or `{"waiting":true}` until the person goes along |
+//!
+//! Another program names itself with each question, `"program":{"name","heard":HEARD or null}`. What the person wrote to it since comes with the answer, whatever was
+//! asked: `"words":{"heard":HEARD,"said":[TEXT]}`, which it sends back as what it has heard ([`Exchange`](super::exchange)).
 //!
 //! A read tells the person's `"hand"` too: `{"items":[ID],"count","solid":{"part","place"},"solids":[the same],"holds":COMMAND}`, what they have selected, the solid
 //! picked last in 3D, all of them where they are several, and the command in their hand, each left out where there is none.
@@ -22,6 +26,7 @@
 //! a yes is then found as done, and a no is refused as `declined` with their words. A lost answer to a commit is
 //! asked for again as a receipt, so nothing is made twice.
 
+use super::exchange::Asker;
 use super::gather::Solid;
 use super::record::InShort;
 use super::{Effects, Pad, PadError, ProposalRefusal, Steps};
@@ -95,16 +100,12 @@ impl ToJson for Hand<'_> {
     }
 }
 
-fn answer(fields: &[(&str, &dyn ToJson)]) -> String {
-    json::to_string(&Answer(fields))
-}
-
 impl Pad {
     /// Answers one question, and says what to refresh: only a commit changes the book.
     pub fn answer(&mut self, question: &str) -> (String, Effects) {
         self.ask(question).unwrap_or_else(|e| {
             let refused = Answer(&[("code", &e.code()), ("message", &e.to_string())]);
-            (answer(&[("refused", &refused)]), Effects::default())
+            (json::to_string(&Answer(&[("refused", &refused)])), Effects::default())
         })
     }
 
@@ -115,7 +116,20 @@ impl Pad {
         let text = |key| f.req::<String>(key).map_err(bad);
         let at = || f.req::<At>("at").map_err(bad);
         let mut effects = Effects::default();
-        let said = match text("ask")?.as_str() {
+        let asker: Option<Asker> = f.opt("program").map_err(bad)?;
+        let words = asker.and_then(|asker| self.words_for(&asker));
+        let answer = |fields: &[(&str, &dyn ToJson)]| {
+            let mut fields = fields.to_vec();
+            if let Some(words) = &words {
+                fields.push(("words", words));
+            }
+            json::to_string(&Answer(&fields))
+        };
+        let asked = text("ask")?;
+        if asked != "talk" {
+            self.program_waits(false);
+        }
+        let said = match asked.as_str() {
             "read" => {
                 let known: Option<Known> = f.opt("known").map_err(bad)?;
                 self.hosted(f.or("person", false).map_err(bad)?);
@@ -171,6 +185,15 @@ impl Pad {
                 let set = self.show_views(f.opt("space").map_err(bad)?, sheet.as_deref())?;
                 effects = self.finish_call();
                 answer(&[(if set { "set" } else { "waiting" }, &true)])
+            }
+            "talk" => {
+                let waits = f.or("waits", false).map_err(bad)? && words.is_none();
+                if let Some(say) = f.opt::<String>("say").map_err(bad)? {
+                    self.program_says(&say);
+                }
+                self.program_waits(waits);
+                effects = self.finish_call();
+                answer(&[("waiting", &waits)])
             }
             "settings" => {
                 let part = |key| f.opt::<String>(key).map_err(bad);

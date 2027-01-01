@@ -56,6 +56,7 @@ mod desk;
 mod display;
 mod dropper;
 mod envelope;
+mod exchange;
 mod fitting;
 mod gather;
 mod group;
@@ -99,6 +100,7 @@ use checks::Tried;
 pub use checks::{Check, Verdict};
 pub use chrome::{Chrome, EntryView, KeyView, Notice, SheetView, StockView, WheelView};
 pub use command::{Command, PadError, Tint};
+pub use exchange::{Reader, Voice, Word};
 pub use fitting::FitsView;
 pub use gather::{By, Solid, Takes};
 pub(crate) use group::{back_call, delete_call, dissolve_call, front_call, named, tie_call};
@@ -358,6 +360,7 @@ pub struct Pad {
     only: Option<chosen::Only>,
     /// What a program beside the hand proposed last, and how the person answered.
     said: Vec<Said>,
+    exchange: exchange::Exchange,
     along: agent::Along,
     ai: AiKept,
     /// What the host of the program asks for, where the person has chosen no key.
@@ -472,6 +475,7 @@ impl Pad {
             marks: Vec::new(),
             only: None,
             said: Vec::new(),
+            exchange: exchange::Exchange::default(),
             along: agent::Along::default(),
             ai: AiKept::default(),
             host_asks: Ask::Each,

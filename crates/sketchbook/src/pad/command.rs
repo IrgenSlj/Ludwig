@@ -350,6 +350,10 @@ pub enum Command {
         ask: Option<Ask>,
         follow: Option<bool>,
     },
+    /// The person writes to the program that is connected.
+    Tell {
+        words: String,
+    },
     /// The person's yes or no to a program's proposal; `words` go back to it with a no.
     Answer {
         proposal: String,
@@ -394,6 +398,7 @@ impl Command {
                 | Self::Load { .. }
                 | Self::Line { .. }
                 | Self::Ai { .. }
+                | Self::Tell { .. }
                 | Self::Answer { .. }
                 | Self::TouchPrint { .. }
                 | Self::Kind { .. }
@@ -610,6 +615,7 @@ impl Pad {
             | Command::PickLayer { .. }
             | Command::Row { .. }
             | Command::Ai { .. }
+            | Command::Tell { .. }
             | Command::Answer { .. }
             | Command::TouchPrint { .. }) => self.exec_drawing(drawing)?,
         }
@@ -793,6 +799,7 @@ impl Pad {
             Command::PickLayer { layer } => self.pick_layer(layer)?,
             Command::Row { id, sheet, args } => self.run_row(&id, &sheet, &args)?,
             Command::Ai { open, tab, model, ask, follow } => self.set_ai(open, tab, model, ask, follow)?,
+            Command::Tell { words } => self.write_to_program(&words),
             Command::Answer { proposal, yes, words } => self.answer_proposal(&proposal, yes, &words)?,
             Command::TouchPrint { x, y } => self.touch_print(Point2::new(x, y)),
             _ => unreachable!("`exec` carries out every other command"),

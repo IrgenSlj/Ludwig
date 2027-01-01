@@ -1,0 +1,192 @@
+//! What the person and a program beside the hand write to each other in the AI window. Each answer to the program carries
+//! the person's words that it has not said it heard ([`Pad::answer`](super::Pad::answer)): so a word whose answer was
+//! lost on the way is given again, and none is given twice.
+
+use super::Pad;
+use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value, names};
+
+/// How many lines the window is told of. One that the program has not heard yet is kept beyond that.
+const LISTED: usize = 20;
+/// The longest line, in characters: what the window's field takes.
+const LONGEST: usize = 4000;
+/// The longest name of a program, in characters.
+const NAME: usize = 40;
+
+/// Whose line it is.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Voice {
+    Person,
+    Program,
+}
+
+names!(Voice { Person: "person", Program: "program" });
+
+/// One line between them.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Word {
+    /// Counts up over the visit.
+    pub n: u64,
+    pub voice: Voice,
+    pub text: String,
+    /// The program said that it has heard it.
+    pub read: bool,
+}
+
+impl ToJson for Word {
+    fn write(&self, out: &mut Out) {
+        out.obj()
+            .field("n", &self.n)
+            .field("who", &self.voice)
+            .field("text", &self.text)
+            .field_if(self.read, "read", &true);
+    }
+}
+
+/// The program that reads what the person writes.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Reader {
+    /// As it calls itself.
+    pub name: String,
+    /// It waits for a word now; else it hears one with the answer to its next question.
+    pub waits: bool,
+}
+
+impl ToJson for Reader {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("name", &self.name).field("waits", &self.waits);
+    }
+}
+
+/// How far a program has heard: the visit to the page and the last line of it. It is given this with the words, and says it
+/// with its next question.
+pub(super) struct Heard {
+    visit: String,
+    to: u64,
+}
+
+impl FromJson for Heard {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        Ok(Self { visit: f.req("visit")?, to: f.req("to")? })
+    }
+}
+
+impl ToJson for Heard {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("visit", &self.visit).field("to", &self.to);
+    }
+}
+
+/// What a program says of itself with a question.
+pub(super) struct Asker {
+    name: String,
+    heard: Option<Heard>,
+}
+
+impl FromJson for Asker {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        Ok(Self { name: f.req("name")?, heard: f.opt("heard")? })
+    }
+}
+
+/// The person's words that a program has not heard, and how far it has heard with them.
+pub(super) struct Words {
+    heard: Heard,
+    said: Vec<String>,
+}
+
+impl ToJson for Words {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("heard", &self.heard).field("said", &self.said);
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub(super) struct Exchange {
+    words: Vec<Word>,
+    last: u64,
+    program: Option<Reader>,
+}
+
+impl Exchange {
+    fn add(&mut self, voice: Voice, text: &str) -> bool {
+        let text: String = text.trim().chars().take(LONGEST).collect();
+        // A program that lost the answer to what it said says it again.
+        let twice = |w: &Word| voice == Voice::Program && w.voice == voice && w.text == text;
+        if text.is_empty() || self.words.last().is_some_and(twice) {
+            return false;
+        }
+        self.last += 1;
+        self.words.push(Word { n: self.last, voice, text, read: false });
+        self.trim();
+        true
+    }
+
+    /// The oldest lines go, but for those the program has still to hear.
+    fn trim(&mut self) {
+        let mut over = self.words.len().saturating_sub(LISTED);
+        self.words.retain(|w| {
+            let goes = over > 0 && (w.read || w.voice == Voice::Program);
+            over -= usize::from(goes);
+            !goes
+        });
+    }
+
+    /// The program has heard all up to the line `to`. False when that was known.
+    fn hears(&mut self, to: u64) -> bool {
+        let mut news = false;
+        for w in self.words.iter_mut().filter(|w| w.voice == Voice::Person && w.n <= to && !w.read) {
+            (w.read, news) = (true, true);
+        }
+        if news {
+            self.trim();
+        }
+        news
+    }
+}
+
+impl Pad {
+    /// The lines between the two, and who reads the person's.
+    pub(super) fn exchanged(&self) -> (Option<Reader>, Vec<Word>) {
+        (self.exchange.program.clone(), self.exchange.words.clone())
+    }
+
+    /// The person writes to the program.
+    pub(super) fn write_to_program(&mut self, words: &str) {
+        self.changed.chrome |= self.exchange.add(Voice::Person, words);
+    }
+
+    /// A program asks something: it is the one that reads, and here is what it has not heard, if there is any.
+    pub(super) fn words_for(&mut self, asker: &Asker) -> Option<Words> {
+        let visit = format!("{:x}-{:x}", self.session_seed, self.epoch_ms.to_bits());
+        let name: String = asker.name.trim().chars().filter(|c| !c.is_control()).take(NAME).collect();
+        if self.exchange.program.as_ref().is_none_or(|p| p.name != name) {
+            self.exchange.program = Some(Reader { name, waits: false });
+            self.changed.chrome = true;
+        }
+        if let Some(heard) = asker.heard.as_ref().filter(|h| h.visit == visit) {
+            self.changed.chrome |= self.exchange.hears(heard.to);
+        }
+        let left = self.exchange.words.iter().filter(|w| w.voice == Voice::Person && !w.read);
+        let said: Vec<String> = left.map(|w| w.text.clone()).collect();
+        let heard = Heard { visit, to: self.exchange.last };
+        (!said.is_empty()).then_some(Words { heard, said })
+    }
+
+    /// The program says something to the person.
+    pub(super) fn program_says(&mut self, text: &str) {
+        if self.exchange.add(Voice::Program, text) {
+            self.changed.chrome = true;
+            self.comes_to_person();
+        }
+    }
+
+    /// The program waits for a word of the person, or goes on with its work.
+    pub(super) fn program_waits(&mut self, waits: bool) {
+        if let Some(program) = self.exchange.program.as_mut().filter(|p| p.waits != waits) {
+            program.waits = waits;
+            self.changed.chrome = true;
+        }
+    }
+}

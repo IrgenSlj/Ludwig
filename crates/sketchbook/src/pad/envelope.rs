@@ -87,6 +87,7 @@ enum Verb {
     LayerAlone,
     Row,
     Ai,
+    Tell,
     Answer,
     TouchPrint,
     Kind,
@@ -166,6 +167,7 @@ names!(Verb {
     LayerAlone: "layer_alone",
     Row: "row",
     Ai: "ai",
+    Tell: "tell",
     Answer: "answer",
     TouchPrint: "touch_print",
     Kind: "kind",
@@ -278,6 +280,7 @@ impl FromJson for Command {
                 ask: f.opt("ask")?,
                 follow: f.opt("follow")?,
             },
+            Verb::Tell => Command::Tell { words: f.req("words")? },
             Verb::Answer => Command::Answer {
                 proposal: f.req("proposal")?,
                 yes: f.req("yes")?,
