@@ -66,6 +66,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - What is kept on an edge follows the stretch of it (F2, 2026-12-23)
 - Closed shapes are combined by one rule on one arrangement (F2, 2026-12-23)
 - An inward offset can follow neighbouring sides (2026-12-29)
+- An offset gives way by a hair rather than refuse (6.12, 2027-01-01)
 
 ## What is known of a part: [decisions/data.md](decisions/data.md)
 

@@ -192,6 +192,18 @@ They bound how much of that side can survive. If every side still runs forwards,
 If none has any length left at the working tolerance, the polygon disappears. When only some sides vanish, other neighbours
 may take their place, so the usual arrangement decides. A hole follows the same rule.
 
+## An offset gives way by a hair rather than refuse (6.12, 2027-01-01)
+
+Where an outline changes its shape, a few millionths of a millimetre on either side leave pieces no longer than the tolerance. Their
+direction says nothing, so the arrangement refuses them. Halving towards such distances on random stars, 1 in 9 tries beside them was refused.
+
+An offset that is refused for this alone now takes the nearest distance beside it that resolves, at most 32 tolerances away (0.00003 mm),
+farther from the line first. So the answer is an exact offset, checked like any other, and a path run backwards gives the same.
+At an almost straight corner the two moved ends close on the tip between them when it lies within the tolerance of both: that band grows with the
+distance, and giving way would not leave it. A distance within the tolerance moves nothing.
+
+Not taken: a looser tolerance for the arrangement. It would join points that are truly apart, and everything that fills or cuts rests on it.
+
 ## A picked part says what it stands beside (K5a, V136, 2026-12-23)
 
 - **Decision:** a part picked in 3D tells every part it clashes with, with the volume both take up, and the nearest of the others with

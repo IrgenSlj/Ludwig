@@ -8,7 +8,7 @@ use crate::bytes::{self, Reader};
 use crate::curve::{Circle, Curve};
 use crate::edge::outside;
 use crate::graph::arrange;
-use crate::offset::{Fault, Join, inset, page, raw, whole, winds};
+use crate::offset::{Fault, Join, inset, page, raw, resolved, whole, winds};
 use crate::path::Path;
 use ludwig_math::tol::Tol;
 use std::ops::Range;
@@ -29,10 +29,20 @@ pub enum How {
 /// The outlines of what is asked, counter-clockwise and with what they cover on their left, then its holes, clockwise; a
 /// full circle always runs its one way. The paths are closed, and may run either way.
 pub fn shape(paths: &[Path], how: How, tol: Tol) -> Result<Vec<Path>, Fault> {
+    for path in paths {
+        winds(path, tol)?;
+    }
+    match how {
+        How::Offset { out, join } if out.abs() <= tol.mm() => made(paths, How::Offset { out: 0.0, join }, tol),
+        How::Offset { out, join } => resolved(out, tol, |out| made(paths, How::Offset { out, join }, tol)),
+        _ => made(paths, how, tol),
+    }
+}
+
+fn made(paths: &[Path], how: How, tol: Tol) -> Result<Vec<Path>, Fault> {
     let mut curves: Vec<Curve> = Vec::new();
     let mut of: Vec<(Range<usize>, Option<Circle>)> = Vec::with_capacity(paths.len());
     for (i, path) in paths.iter().enumerate() {
-        winds(path, tol)?;
         let from = curves.len();
         let made = if let How::Offset { out, join } = how {
             // The region lies on the left of its outline run counter-clockwise, and of its islands run clockwise.

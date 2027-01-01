@@ -47,6 +47,8 @@ A spatial index comes when a snap over 10,000 curves takes more than 1 ms; it ta
   Each separate piece gives one result. If none remains, the offset has collapsed.
   When a convex polygon shrinks, the intersections of neighbouring sides can give the answer directly.
   The same rule applies to a hole as its region grows. An open path loses the pieces that lie nearer than the distance.
+  Where a distance lies so near a change of the outline's shape that the pieces left are no longer than the tolerance, the
+  nearest distance beside it that resolves gives the answer. A distance within the tolerance moves nothing.
 - **The arrangement** puts its input in one order first, so its answer doesn't depend on theirs. A point joins the first vertex within the tolerance, never by a chain; one within reach of two is refused by name.
   A face has its holes; a point in no face is answered with the two open ends nearest it.
 - **Regions.** Area, perimeter and centre in closed form, holes taken off. A hatch keeps its rings' arcs, and its dashes end on them.

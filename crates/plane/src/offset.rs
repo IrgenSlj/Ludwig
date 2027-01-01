@@ -183,20 +183,44 @@ pub fn raw(path: &Path, d: f64, join: Join, tol: Tol) -> Result<Path, Fault> {
 /// outside run the path's way, a pocket's the other. A free curve in the path is first drawn with arcs, as [`bent`] does. An open path has the parts of its raw offset that no other part
 /// of the path comes nearer to, in the order they start along it.
 pub fn path(path: &Path, d: f64, join: Join, tol: Tol) -> Result<Vec<Path>, Fault> {
-    let path = &if d == 0.0 { path.clone() } else { bent(path, tol)? };
-    if path.closed() { closed(path, d, join, tol) } else { open(path, d, join, tol) }
+    if d.abs() <= tol.mm() {
+        return if path.closed() { winds(path, tol).map(|_| vec![path.clone()]) } else { Ok(vec![path.clone()]) };
+    }
+    let path = &bent(path, tol)?;
+    if !path.closed() {
+        return resolved(d, tol, |d| open(path, d, join, tol));
+    }
+    if let Some(inner) = inset(path, d, tol) {
+        return inner.map(|ring| vec![ring]);
+    }
+    let way = winds(path, tol)?;
+    resolved(d, tol, |d| closed(path, way, d, join, tol))
+}
+
+/// How many times the tolerance a distance may give way in [`resolved`].
+const GIVES: [f64; 6] = [1.0, 2.0, 4.0, 8.0, 16.0, 32.0];
+
+/// What `made` makes of a distance, or of the nearest one that resolves. Within some millionths of a millimetre of a
+/// distance at which the outline changes its shape, pieces no longer than the tolerance are left, whose direction says
+/// nothing, and the arrangement refuses them. Close beside it, on either side, there are none.
+pub(crate) fn resolved<T>(d: f64, tol: Tol, mut made: impl FnMut(f64) -> Result<T, Fault>) -> Result<T, Fault> {
+    let hair =
+        |why: &Fault| matches!(why, Fault::Arranged(_) | Fault::Refused(Refusal::Degenerate | Refusal::OffCircle));
+    let first = made(d);
+    if !first.as_ref().is_err_and(hair) {
+        return first;
+    }
+    // Away from 0 first: the same for a path run backwards on its other side.
+    let near = GIVES.iter().flat_map(|by| [*by, -by]).map(|by| d + (by * tol.mm()).copysign(by * d));
+    near.filter(|near| near * d > 0.0).map(made).find(|made| !made.as_ref().is_err_and(hair)).unwrap_or(first)
 }
 
 /// The raw offset winds round a point as often as the path does, less once on the left for every strip and join that
 /// covers it. What is left inside the path, or what is added outside it, is where that is still positive (the winding
 /// rule of Chen and McMains 2005).
-fn closed(path: &Path, d: f64, join: Join, tol: Tol) -> Result<Vec<Path>, Fault> {
-    if let Some(inner) = inset(path, d, tol) {
-        return inner.map(|ring| vec![ring]);
-    }
-    let way = winds(path, tol)?;
+fn closed(path: &Path, way: i32, d: f64, join: Join, tol: Tol) -> Result<Vec<Path>, Fault> {
     let raw = raw(path, d, join, tol)?;
-    if d == 0.0 || raw.circle().is_some() {
+    if raw.circle().is_some() {
         return Ok(vec![raw]);
     }
     let g = arrange(raw.curves(), tol)?;
@@ -280,9 +304,6 @@ fn turning_the_same_way_twice_does_not_make_a_convex_polygon() {
 /// round everything nearer to it than `d`, a bevel's corner left out. What the raw offset has on that outline stays.
 fn open(path: &Path, d: f64, join: Join, tol: Tol) -> Result<Vec<Path>, Fault> {
     let raw = raw(path, d, join, tol)?;
-    if d == 0.0 {
-        return Ok(vec![raw]);
-    }
     let (spans, mine) = (path.curves(), raw.curves().len());
     let mut before = spans[spans.len() - 1];
     let mut chain = Chain::new(raw.end());
@@ -487,12 +508,17 @@ impl Chain {
         let gap = turn * d < 0.0 || (turn == 0.0 && along < 0.0);
         let tip = tip(at, n, m, d);
         let last = self.points.last_mut().expect("a chain has a start");
-        if !gap && last.distance(to) > tol.mm() {
+        let apart = last.distance(to);
+        // A gap whose ends both lie within the tolerance of the tip has no room for a join.
+        let closes = along > 0.0 && apart <= 2.0 * tol.mm();
+        if apart > tol.mm() && (!gap || closes) {
             if cut_by(c, *last, tip, d, tol) && cut_by(next, to, tip, d, tol) {
                 *last = tip;
                 return;
             }
-            self.to(Way::Line, at);
+            if !gap {
+                self.to(Way::Line, at);
+            }
         }
         match join {
             Join::Round if gap => self.to(Way::Arc { center: at, ccw: d < 0.0, long: false }, to),

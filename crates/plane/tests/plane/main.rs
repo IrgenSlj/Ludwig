@@ -13,6 +13,7 @@ mod edge;
 mod free;
 mod gap;
 mod graph;
+mod hair;
 mod hit;
 mod letter;
 mod nearest;
