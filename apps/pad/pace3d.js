@@ -1,6 +1,6 @@
 // How much of the sky's shade this machine can count within a frame. It is timed, not guessed from the name of its graphics: a machine without a
-// graphics card needs 100 times as long for a spot of the sky as one with it. What does not fit waits until the view stands and no hand
-// moves (settle3d.js), so a shade never stops a hand.
+// graphics card needs 100 times as long for a spot of the sky as one with it, and longer still to smooth what it counted. What does not fit waits
+// until the view stands and no hand moves (settle3d.js), so a shade never stops a hand.
 
 /** The time that the shade may take after a change, ms. */
 const ROOM = 64;
@@ -13,6 +13,7 @@ export class Pace {
   constructor(gl) {
     this.gl = gl;
     this.times = []; // ms for a spot
+    this.smooths = []; // ms for a smoothing
     this.whole = false; // all at once, whatever it takes: for a check that reads the finished shade
   }
 
@@ -31,6 +32,12 @@ export class Pace {
     this.times = [...this.times.slice(1 - KEPT), took];
   }
 
+  /** Times `ease`, which smooths what was counted. */
+  eases(ease) {
+    if (!this.smooths.length) ease(); // the graphics make ready
+    this.smooths = [...this.smooths.slice(1 - KEPT), this.takes(ease, 1)];
+  }
+
   /** How long each of so many spots takes, ms, without what the waiting alone takes. */
   takes(count, many) {
     this.ends();
@@ -42,8 +49,10 @@ export class Pace {
     return Math.max(0, performance.now() - began - (began - idle)) / many;
   }
 
-  /** How many spots fit into a frame. */
-  get fits() {
-    return this.whole || !this.times.length ? Infinity : Math.max(TRIED, Math.floor(ROOM / Math.min(...this.times)));
+  /** How many spots fit into a frame, where they are smoothed in it too if `smoothed`; 0 where the smoothing alone is too much. */
+  fits(smoothed) {
+    if (this.whole || !this.times.length) return Infinity;
+    const room = ROOM - (smoothed && this.smooths.length ? Math.min(...this.smooths) : 0);
+    return room > 0 ? Math.max(TRIED, Math.floor(room / Math.min(...this.times))) : 0;
   }
 }

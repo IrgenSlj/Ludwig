@@ -62,22 +62,29 @@ try {
   await until(tab, () => window.pad.solids.settle.says, (s) => s.startsWith('Fine'), 'ground: the picture has grown fine');
   const fine = await on(tab, dark, [8000, EASTS.map((x) => -x), 0]);
   check(fine.every((a, i) => Math.abs(a - moving[i]) <= 3), `ground: the picture that moves has the same: ${moving}, not ${fine}`);
-  // A machine as slow as one without a graphics card, 12 ms for each spot of the sky.
-  const slow = await on(tab, () => {
-    const { solids } = window.pad;
-    const { brush, eye } = solids;
-    solids.settle.drop();
-    brush.pace.whole = false;
-    brush.pace.times = Array(5).fill(12);
-    brush.pace.tries = (count) => count(8);
-    eye.shade.over = null;
-    solids.draw();
-    return [eye.shade.spots, brush.ground.sky.length, brush.ground.swift, eye.shade.laid];
-  });
-  check(slow[0] === 0 && slow[1] === 256 && !slow[2] && !slow[3], `ground: after a change a slow machine counts none of the sky: ${slow}`);
-  await until(tab, () => window.pad.solids.eye.shade.spots, (n) => n === 256, 'ground: it does when no hand moves');
-  const whole = await on(tab, dark, [8000, EASTS.map((x) => -x), 0]);
-  check(whole.every((a, i) => Math.abs(a - moving[i]) <= 1), `ground: and it is the same in the end: ${moving}, not ${whole}`);
+  // Two machines as slow as one without a graphics card: 12 ms for each spot of the sky, or few for a spot but 100 to smooth what was counted.
+  for (const [what, spot, smooth] of [['counts', 12, 0], ['smooths', 0.5, 100]]) {
+    const slow = await on(tab, ([spot, smooth]) => {
+      const { solids } = window.pad;
+      const { brush, eye } = solids;
+      const { ground, pace } = brush;
+      solids.settle.drop();
+      Object.assign(pace, { whole: false, times: Array(5).fill(spot), smooths: Array(5).fill(smooth), tries: (count) => count(8), eases: (ease) => ease() });
+      window.smoothed = 0;
+      ground.eased = (...of) => {
+        window.smoothed++;
+        Object.getPrototypeOf(ground).eased.apply(ground, of);
+      };
+      eye.shade.over = null;
+      solids.draw();
+      return [eye.shade.spots, ground.sky.length, ground.swift, eye.shade.laid, window.smoothed].join();
+    }, [spot, smooth]);
+    check(slow === '0,256,false,false,0', `ground: after a change a machine that ${what} slowly does none of it: ${slow}`);
+    await until(tab, () => window.pad.solids.eye.shade.spots, (n) => n === 256, 'ground: it does when no hand moves');
+    check((await on(tab, () => window.smoothed)) === 1, `ground: a machine that ${what} slowly smooths once, at the end`);
+    const whole = await on(tab, dark, [8000, EASTS.map((x) => -x), 0]);
+    check(whole.every((a, i) => Math.abs(a - moving[i]) <= 1), `ground: and it is the same in the end: ${moving}, not ${whole}`);
+  }
   check((await on(tab, () => window.pad.solids.gl.getError())) === 0, 'ground: the graphics have nothing to say');
   if (process.env.SHOTS) (await import('node:fs')).writeFileSync(`${process.env.SHOTS}/ground.png`, await tab.shot(), 'base64');
 } finally {

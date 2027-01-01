@@ -188,20 +188,20 @@ export class Ground {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const clip = this.counted(shade, solids, went, (count) => {
       if (!went.length && !whole) pace.tries(count);
-      count(Math.min(went.length ? FEW : this.sky.length, whole ? Infinity : pace.fits) - shade.spots);
+      count(Math.min(went.length ? FEW : this.sky.length, whole ? Infinity : pace.fits(true)) - shade.spots);
     });
     const [low, high] = [-1, 1].map((n) => [0, 1].map((k) => (n - clip[12 + k]) / clip[5 * k]));
     shade.square = [...low, ...high];
   }
 
-  /** Whether the machine counts not even a few spots in a frame. */
+  /** Whether the machine does not count and smooth even a few spots in a frame. */
   get slow() {
-    return !this.brush.pace.whole && this.brush.pace.fits < FEW;
+    return this.brush.pace.fits(true) < FEW;
   }
 
   /** Whether the machine counts the whole sky in one frame. */
   get swift() {
-    return !this.sky || this.brush.pace.fits >= this.sky.length;
+    return !this.sky || this.brush.pace.fits(true) >= this.sky.length;
   }
 
   /** Whether a shade lacks spots that a view at rest has. */
@@ -214,7 +214,7 @@ export class Ground {
   more({ shade }, solids) {
     this.brush.onto = null; // what was painted last may have gone into a frame that is no more
     if (this.of !== shade || !shade.spots) this.begin(shade, solids, [], false);
-    else this.counted(shade, solids, [], (count) => count(this.brush.pace.fits));
+    else this.counted(shade, solids, [], (count) => count(this.brush.pace.fits(!this.slow)));
     this.brush.gl.bindVertexArray(null); // or a mesh that comes now is written into it
     return shade.laid;
   }
@@ -248,7 +248,9 @@ export class Ground {
     gl.depthRange(0, 1);
     if (!this.slow || shade.spots === sky.length) {
       const all = sky.slice(0, shade.spots).reduce((sum, { count }) => sum + count, 0) / 255;
-      this.eased(shade.spots, Array(SUMS).fill(1 / all), shade);
+      const ease = () => this.eased(shade.spots, Array(SUMS).fill(1 / all), shade);
+      if (went.length || this.brush.pace.whole) ease();
+      else this.brush.pace.eases(ease);
       shade.laid = true;
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.brush.onto);
