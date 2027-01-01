@@ -40,6 +40,24 @@ The index is [DECISIONS.md](../DECISIONS.md).
   drawn on them).
 - **Would reverse:** the owner wants four different cuts.
 
+## A line stands in the views every project has, and is itself there (2.36, V413, V436, V437, 2027-01-01)
+
+- **Decision.** A line, an arc or a block drawn on one drawing stands as an item in each view that every project has, under the id
+  `line/<n>/<sheet>/<item>`, as the lines of solids do. What is picked there is the line itself: it is lit in every view, and moved, deleted,
+  styled, grouped, matched and measured as one thing.
+- **Made by the book** (`book::across`, brought up by `edit::across` after each change), without the engine, and only for what changed.
+- **Exact.** The planes of these views are parallel or square to each other. So a curve stays itself, turned or mirrored, or becomes one straight
+  line. What lies on a plane at another angle is not shown yet, and a line seen end on is not there. A section shows what lies on its cut or beyond.
+- **Saved once.** The file has the line where it was drawn; a reader makes the others. The module of the solids reads a book without them.
+- **Changed where it is drawn.** Trim, Fillet and a call that names one of these items are refused, and the refusal names the drawing.
+- **What makes a solid** is left to the solid, whose own lines stand there.
+- **Limit.** The book knows no solids, so a line behind one shows through it on a flat view, as if the solid were glass.
+- **Cost.** In the steel house, four views in sight, a part that is let go is in all four within 100 ms: 85 to 91 here, 107 before.
+- **Evidence:** `across.rs` (book, drafting), `tools/pad-check/every-view.mjs`, `tools/pad-check/keeps-up.mjs`.
+- **Rejected:** painting them beside the sheet, as no tool could pick, snap to or measure them; and saving them, as a file would have each
+  line nine times and two could disagree.
+- **Would reverse:** projects so large that bringing them up is felt.
+
 ## One table says what each view is (2.48, V425, 2027-01-01)
 
 - **Decision.** `ludwig_book::views` lists the views that nobody has to make, in the order of every menu: id, name, the way the eye looks, and what its

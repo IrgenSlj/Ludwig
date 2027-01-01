@@ -67,7 +67,7 @@ The page is `apps/pad`: ES modules without a build step or anyone else's code. T
 2. **Prepare.** The command runs on a copy. Preview and proposal come from the same result, with everything that would follow: other sheets, solids, dimensions.
 3. **Decide.** A gesture is a yes. An agent's step is one by the person's setting.
 4. **Commit.** One writer checks the base again and publishes one revision and one step of undo.
-5. **Follow.** Solids, sections, dimensions and views are made again; what can't follow says so.
+5. **Follow.** Solids, sections, dimensions and views are made again, and a line stands anew in the views that show it; what can't follow says so.
 
 What always holds:
 
@@ -93,6 +93,7 @@ two candidates is asked about, never guessed.
   that something is of can't be removed. A reader that predates the table refuses it by name.
 - An item has `high` where it says how high it lies: over the plane of its drawing, or over the one through 0,0,0 on a view that every project has.
   Without it, as in an older file, it lies on the drawing's own plane.
+- A line is in the file once, on the drawing where it was made. What stands for it in the other views (`line/…`) is never written; a reader makes it.
 - A solid's place keeps its plane and, only when reflected, `"mirrored":true`. Its local axes are then −u, v and u × v.
   The part, its profile and its cutters are shared by all its places. A reader that predates the field refuses it by name.
 - **`.mies`** is a zip of stored parts: `mimetype`, `manifest.json` (its version, the oldest version that may read it, and each part's name, type, size and SHA-256), `book.json`, then the others by name: `media/<SHA-256>` for a picture, and what a program adds. An unknown part

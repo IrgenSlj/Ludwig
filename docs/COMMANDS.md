@@ -59,6 +59,10 @@ A command works in the view in hand (V428): what its step asks for, a place, a l
 is on a drawing, and what it makes is the same. A line behind a solid is not taken, and the message says so, but in the look Lines nothing hides it. A line of another drawing
 brings that one in hand, unless the command holds something of the one before.
 
+A line stands in every view that a project has from the start, wherever it was drawn, and a click on it there takes the line itself (V436, V437):
+Move, Delete, Properties, Match and Group work from any of them. What changes its form, as Trim and Fillet, works on the drawing where it
+was made, and says which that is. A line behind a solid still shows on a flat view.
+
 What is picked stays picked as another drawing comes in hand, and shows in every view of it (V437). So a selection holds lines of several
 drawings at once: a click with Shift adds one of another drawing, and a window in 3D takes the lines of all of them. Move, Copy, Rotate,
 Mirror, Align, Scale and Delete take them all, with the solids among them, as one step. What is done is done in the model, once for all
