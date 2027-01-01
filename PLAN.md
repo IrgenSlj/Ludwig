@@ -64,7 +64,7 @@ Each line is one to five rounds.
 | 12 | 3.1, 3.5, 3.6, 3.13, 3.17 | Agents, once the commands are settled: small models, a diagnosis of a project | 10 |
 | 13 | 6.14, 6.15, 6.16 | Draw on a face, round one picked edge, open a part of another program; when the second lane has them ready | 5 |
 
-5.7, the owner's house in Ludwig, comes in between, on the day they say that the design is finished (V478).
+5.7, the owner's house in Ludwig, comes in between, on the day they say that the design is finished (V478, V526).
 
 **Second lane**
 
@@ -158,7 +158,7 @@ Code: `book` (page, pdf, dxf, format), `drafting`, `material`. Check: `book`, `d
 | 5.4 | Marks: the scale bar on a page, north, revision cloud, arrows bound to what they point at (S7, V285) | Each follows its thing and leaves in SVG, PDF and DXF |
 | 5.5 | Shade in elevations, a scene on a page, joints and courses in true size (V291) | An eave of 1 m throws 10 mm at 1:100; lines stay lines |
 | 5.10 | **Stamps** (V513): people, trees, plants, cars, furniture and signs, drawn by us as lines and faces, in true size, for every flat drawing and for Sketch. A stamp is a block (one drawing, placed many times), so what blocks do it does: turn, mirror, scale, DXF. (a) The command Stamp: pick one from small pictures, click to place, and it stands on the level or line under it; a run of trees differs a little in size and turn, and comes out the same each time. (b) Each has the views it needs, from above, from the front and from the side, and a simple and a fine drawing, chosen by the scale of the view. (c) It follows the look of the view: outline, white, solid black, or the pen in hand. Signs such as north keep their size on paper. (d) One's own: what is picked becomes a stamp, kept in the project. About thirty to begin with | One street at 1:200 and one room at 1:50, by hand and by call, in each flat look: nobody floats, nobody has another size than they should; the page's first load is no slower |
-| 5.7 | The houses that come with Ludwig: the owner's own designs. First their house of 4 x 4 (V478): a new file with it alone, its steps, its pictures, its tests and page checks in the old one's place, and nothing of the old one left in the repository. It moves tests of both lanes, so both stand still for it. A concrete one later (V175, V193, V373) | It opens from the list, and a build can leave it out; no old name, size list or picture is found by a search |
+| 5.7 | The houses that come with Ludwig: the owner's own designs. First their house of 4 x 4 (V478): a new file with it alone, its steps, its pictures, its tests and page checks in the old one's place, and nothing of the old one left in the repository. It is the full show of what Ludwig can do (V526): solids with real joints, plans, sections and elevations to scale, sheets, materials, kept views, sketches over it, recipes, and the steps it was drawn with, to play. Before it goes in, its file is read for anything private. It moves tests of both lanes, so both stand still for it. A concrete one later (V175, V193, V373) | It opens from the list, and a build can leave it out; each of those things is in it, by a test; no old name, size list or picture is found by a search |
 
 ## 6. The engine
 
