@@ -53,13 +53,13 @@ Each line is one to five rounds.
 
 | | Steps, in this order | What one can do after it | Hours |
 |---|---|---|---|
-| 4 | 3.16, and the rest of 3.3 once the owner has chosen | One number, such as the width of a column, and all that hangs on it follows | 6 |
+| 4 | 2.8, its first part: Together and Fast (V510); the rest of 3.3 once the owner has chosen | One follows an agent step by step at a pace one chooses, or lets it run | 4 |
 | 5 | 2.49, 2.51, 2.42, 2.41, 2.33 | See what one works on: names of the grid that stand clear, points on what is picked, hidden lines, hatches and texts in 3D | 6 |
 | 6 | 4.12, 4.13, 4.17, 4.14, 4.22, 4.20, 4.15, 4.23, 4.25, 4.24, 4.21 | One list of looks for every view, each chosen from two pictures (V452); then materials that are deep, made from words or a photo, aged by the weather and laid to measure; and your own pictures on them (V495, V498) | 25 |
 | 7 | 4.16, 5.10, 4.18 | A plot, a slope, water; people, trees and signs as stamps (V513); then the site at 1:1000, which uses them | 10 |
 | 8 | 8.2, 8.4 | Two options of one house side by side, and what differs in numbers | 5 |
 | 9 | 2.20, 2.10, 2.9 with 3.7, 2.12 | A layer hidden in one drawing, groups of layers, the window of settings, dark | 8 |
-| 10 | 2.8, 4.10, 4.19 | What the agent does is seen, and shown to others | 5 |
+| 10 | the rest of 2.8, 4.10, 4.19 | What the agent does is seen, and shown to others | 5 |
 | 11 | 5.1, 5.2, 5.3, 5.4, 5.5 | Pages: views with their own look, sets to plot, pictures to trace, marks, shade | 12 |
 | 12 | 3.1, 3.5, 3.6, 3.13, 3.17 | Agents, once the commands are settled: small models, a diagnosis of a project | 10 |
 | 13 | 6.14, 6.15, 6.16 | Draw on a face, round one picked edge, open a part of another program; when the second lane has them ready | 5 |
@@ -116,7 +116,6 @@ Code: `agent`, `mcp`, `llm`, `cli/src/draft`. Check: those crates and `fixtures/
 | Step | Work | Done when |
 |---|---|---|
 | 3.3 | **Recipes, first part: by hand and by example** (V463, V475, V489). By call and by hand they are kept, listed and run, and by call a value is shown by example. What is left: by hand, Ludwig offers the numbers in it, and those that shall change get a name and a range (V314, FH6), once the owner has chosen how from two pictures | A bay of the steel house, picked and kept, gives the same bits by hand and by call; a small model runs what a strong one saved |
-| 3.16 | **Recipes, second part: a value is changed**, and what the recipe made changes in place (V489): a wider column moves its beams, bands and tiles. Only what differs is made again. What was changed by hand stays, and is listed: keep mine, or take the new one. The riskiest step of this plan. Done: a run is remembered with all that came of it (a), a call gives it other values (b), and the same by hand, where the things are now (c). Left: the small house itself as a recipe. When a line of the grid moves, what is centred on it follows already (3.20, `crates/cli/tests/house/small.rs`), once `binds` is all or it has a role; a house made by calls has neither, and there nothing follows. What stays, and is for this step: what lies between two lines and would change its size (tiles, the hole of the patio), a beam that ends at the line, and what reaches to the outer one (floor, roof, band) | Columns from 300 to 400 mm in the small house: all that hangs on them follows, ids and what was drawn on them stay, two parts changed by hand are kept, one Undo brings all back; 2,000 places within two seconds; the small house as a recipe follows any width with nothing left over |
 | 3.7 | An installed Ludwig fits its user: recipes, key sets and defaults as data, never code, by hand or by an agent's proposal (V295). With 2.9 | One file takes it to another computer |
 | 3.1 | One table, two sizes. Small, for a local model: few tools, one thing a step, commands found by a word, sheet and revision remembered. Full, for a strong one: many rows a step, wide answers, pictures. The host chooses (V312) | Over five rounds of the bench's twelve jobs a local model does more than the 18 of 60 of 2026-12-27; a strong one needs fewer calls for the small house; tried with two programs at once |
 | 3.5 | Our own loop minds small models: a thought without end is cut short, the request's words choose the commands, time by the computer, quick or thorough by a key. Solids told in words, how they stand to each other: branch `relations` (OC11c, OC11g) | Over five rounds of the bench 4B, 9B and 12B models are each right more often than on 2026-12-24 |

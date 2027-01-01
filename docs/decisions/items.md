@@ -73,6 +73,7 @@ The index is [DECISIONS.md](../DECISIONS.md).
   motion (a shift, a turn about the normal of its drawing, a rise) from where the recipe puts it, the run is there now, and the new value is made
   there. Otherwise the run stays and what was moved is told. By hand: with all that is picked of one run, its values stand beside the tool, and
   *As the recipe* takes back what was changed.
+- **A line of the grid is no value of a run:** when one moves, what is centred on it goes along (3.20), and what lies between two lines keeps its size.
 - **Not yet:** a value is named by hand (3.3).
 
 ## What is drawn is kept as a recipe by writing it as rows (3.3, V463, V489, 2027-01-01)
