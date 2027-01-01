@@ -73,10 +73,13 @@ try {
   await tab.click(1010, 530);
   await until(tab, sides, (s) => s[1] > 2000 && s[0] < s[1] / 100, 'spray: a stencil leaves a clean edge', [956, 530, 30]);
   await shot(tab, 'stencil');
-  const all = await on(tab, cells);
+  // The line, where it was rubbed: the slower the computer, the longer a hand rests, and the more paint lies on all the sheet.
+  const rubbed = [420, 190, 20];
+  const [before] = await on(tab, sides, rubbed);
   await on(tab, send, { do: 'pick', tool: 'eraser' });
-  await tab.drag([770, 244], [830, 250], [770, 256], [830, 244]);
-  await until(tab, cells, (c) => c.sum < all.sum * 0.95, 'spray: the eraser rubs it off');
+  await tab.drag([390, 184], [450, 190], [390, 196], [450, 184]);
+  await tab.click(1100, 700); // away from the paint, as its block shows where the hand is
+  await until(tab, sides, ([now]) => now < before * 0.8, `spray: the eraser rubs it off, from ${before}`, rubbed);
 } finally {
   await close();
 }

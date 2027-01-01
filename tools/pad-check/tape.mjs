@@ -45,7 +45,8 @@ const save = async (name, bytes) => process.env.SHOT && (await import('node:fs')
 const UNDER = [[585, 292, 30, 16], [585, 392, 30, 16]];
 /** Paper with nothing on it. */
 const BARE = [585, 500, 30, 16];
-const BESIDE = [[440, 296, 100, 8], [660, 296, 100, 8], [440, 396, 100, 8]];
+/** Well away from where the strokes begin and end, at x 420 and 780: they are narrow there, and how far depends on how quick the hand is. */
+const BESIDE = [[480, 298, 70, 4], [650, 298, 70, 4], [480, 398, 70, 4]];
 
 try {
   const tab = await browser.tab();
