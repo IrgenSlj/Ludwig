@@ -18,9 +18,11 @@ import { Player } from './play.js';
 import { stopped } from './stopped.js';
 import { AtPointer } from './atpointer.js';
 import { reliefFrom } from './ground.js';
+import { loadPaint } from './dry.js';
 
 const DRAFTING_WASM = new URL('./drafting.wasm', import.meta.url);
 const ANALYSIS_WASM = new URL('./analysis.wasm', import.meta.url);
+const PAINT_WASM = new URL('./paint.wasm', import.meta.url);
 const FILES_WASM = new URL('./files.wasm', import.meta.url);
 /** The project that comes with the page, where the address names it: kept apart from the person's own drawing. */
 const SHOWN = token() ? null : shown.named();
@@ -80,10 +82,13 @@ async function main() {
   const painter = new Painter(canvas);
   const atPointer = new AtPointer(pad);
   const video = document.getElementById('screen-view');
-  painter.pictures = new Pictures(() => {
+  const repaint = () => {
     windows?.panes.forEach((p) => p.painter.again());
+    painter.again();
     fx(FX.VIEW);
-  });
+  };
+  painter.pictures = new Pictures(repaint);
+  painter.runs.more = () => queueMicrotask(repaint);
   /** Stores a picture's bytes, then has the pad keep it where it showed, if `cmd` still has a place for it. */
   const keepPicture = async (what, frame, cmd, packed = png) => {
     try {
@@ -227,7 +232,7 @@ async function main() {
   // What the first paint does not need comes after it: the region tools' module, and the one that
   // writes files, so that an export works where the network has gone since.
   const later = (load) => requestAnimationFrame(() => setTimeout(() => load().catch(console.error)));
-  const regions = () => later(() => analysis.load(ANALYSIS_WASM));
+  const regions = () => later(() => Promise.all([analysis.load(ANALYSIS_WASM), loadPaint(PAINT_WASM).then(repaint)]));
 
   /** Runs a command of the table by its id: here where the page has the files or 3D's own view, else in the pad. */
   const local = { save: () => chrome.file.save(), open: () => chrome.file.pick(), export: () => chrome.file.shows(), layers: () => chrome.lists.toggle() };

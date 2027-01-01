@@ -156,7 +156,10 @@ pub fn shown(frame: &Frame, parts: &[Part]) -> Vec<[Point3; 2]> {
 }
 
 fn noded(path: &Path, place: Place, width: f64) -> Vec<Node> {
-    outline::points(path).into_iter().map(|p| Node { at: place.apply(p), r: width / 2.0 }).collect()
+    outline::points(path)
+        .into_iter()
+        .map(|p| Node { at: place.apply(p), r: width / 2.0, press: outline::EVEN })
+        .collect()
 }
 
 fn along(nodes: &[Node], dash: Dash, put: &mut impl FnMut([Point2; 2])) {

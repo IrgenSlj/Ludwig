@@ -2,6 +2,7 @@
 //! here and a name in [`crate::pen`], never a branch in the code that traces or paints.
 
 use crate::pen::{Colour, Medium};
+use ludwig_paint::stick::Kind;
 
 /// What a medium is: how it answers the hand and the ink it draws in.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -10,6 +11,8 @@ pub struct Media {
     pub spec: Spec,
     /// The ink when the pen is given no colour.
     pub ink: Colour,
+    /// The stick it is, for what leaves paint on the paper's grain and not a line of ink.
+    pub stick: Option<Kind>,
 }
 
 /// How a medium turns input into width. Widths are screen pixels at size [`crate::pen::Size::MEDIUM`].
@@ -26,6 +29,8 @@ pub struct Spec {
     pub tilt_widens: bool,
     /// Fast strokes thin the line (brush).
     pub speed_thins: bool,
+    /// Without real pressure a stroke swells in and tapers out. A stick is as wide from its first touch to its last.
+    pub tapers: bool,
 }
 
 impl Spec {
@@ -50,32 +55,51 @@ impl Media {
     }
 }
 
-const PENCIL: Spec =
-    Spec { width: 3.0, smooth_ms: 5.6, lo: 0.3, span: 0.9, power: 1.0, tilt_widens: true, speed_thins: false };
+const PENCIL: Spec = Spec {
+    width: 3.0,
+    smooth_ms: 5.6,
+    lo: 0.3,
+    span: 0.9,
+    power: 1.0,
+    tilt_widens: true,
+    speed_thins: false,
+    tapers: true,
+};
 const STEADY: Spec = Spec { tilt_widens: false, ..PENCIL };
+const STICK: Spec = Spec { lo: 1.0, span: 0.0, tapers: false, ..STEADY };
 
 /// In the order of [`Medium::ALL`].
-const TABLE: [Media; 5] = [
-    Media { medium: Medium::Pencil, spec: PENCIL, ink: Colour(0x4f_5358) },
+const TABLE: [Media; 6] = [
+    Media { medium: Medium::Pencil, spec: PENCIL, ink: Colour(0x4f_5358), stick: None },
     Media {
         medium: Medium::Pen,
         spec: Spec { width: 1.6, smooth_ms: 13.6, lo: 0.6, span: 0.6, ..STEADY },
         ink: Colour(0x2b_4c8c),
+        stick: None,
     },
     Media {
         medium: Medium::TechnicalPen,
         spec: Spec { width: 1.5, smooth_ms: 16.7, lo: 0.85, span: 0.3, ..STEADY },
         ink: Colour(0x18_191d),
+        stick: None,
     },
     Media {
         medium: Medium::Brush,
         spec: Spec { width: 11.0, smooth_ms: 25.0, lo: 0.05, span: 1.15, power: 1.6, speed_thins: true, ..STEADY },
         ink: Colour(0x18_191d),
+        stick: None,
     },
     Media {
         medium: Medium::Marker,
         spec: Spec { width: 20.0, smooth_ms: 16.7, lo: 0.92, span: 0.08, ..STEADY },
         ink: Colour(0x66_696f),
+        stick: None,
+    },
+    Media {
+        medium: Medium::Chalk,
+        spec: Spec { width: 14.0, ..STICK },
+        ink: Colour(0x93_4a36),
+        stick: Some(Kind::Chalk),
     },
 ];
 

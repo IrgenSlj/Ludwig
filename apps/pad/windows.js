@@ -679,6 +679,7 @@ export class Windows {
     this.el.append(canvas);
     const painter = new Painter(canvas);
     painter.pictures = this.painter.pictures;
+    painter.runs.more = this.painter.runs.more;
     const pane = { canvas, painter, part: null };
     canvas.addEventListener('pointerdown', (e) => {
       e.preventDefault();

@@ -45,6 +45,7 @@ export class Sitter {
     if (!this.painter) {
       this.painter = new Painter(h('canvas'));
       this.painter.pictures = this.windows.painter.pictures;
+      this.painter.runs.slice = Infinity; // there is one frame
     }
     const { pad } = this.windows;
     const { painter } = this;

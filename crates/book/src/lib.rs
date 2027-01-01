@@ -39,6 +39,7 @@ pub mod dash;
 pub mod dimension;
 pub mod drawn;
 pub mod dress;
+pub mod dry;
 pub mod dxf;
 pub mod edit;
 pub mod extent;

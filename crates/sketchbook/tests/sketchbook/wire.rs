@@ -167,6 +167,7 @@ fn every_record_kind_round_trips() {
                 opacity: 1.0,
                 below: 1.0,
                 relief: 0,
+                tooth: 0,
                 shift: Vec2::ZERO,
                 ground: ground(0xfbfc_feff, Vec::new(), Vec::new()),
             },
@@ -179,6 +180,7 @@ fn every_record_kind_round_trips() {
                 opacity: 0.5,
                 below: 0.25,
                 relief: 5,
+                tooth: 2,
                 shift: Vec2::new(12.5, -3.0),
                 ground: ground(0xf2f5_f873, vec![far, far + Vec2::new(4.0, 0.0)], vec![tape]),
             },
@@ -218,10 +220,10 @@ fn every_record_kind_round_trips() {
     let (_, at, _) = recs[1];
     let mut r = Reader { b: &b, at };
     assert_eq!(r.u32(), 2);
-    // sheet, flags (1 trace, 2 dark, 4 shadow, 8 covers lower marks, 16 in hand, 32 thin lines), tone, grain, sheen, opacity, below, relief, shift, origin, outline, parts over
+    // sheet, flags (1 trace, 2 dark, 4 shadow, 8 covers lower marks, 16 in hand, 32 thin lines), tone, grain, sheen, opacity, below, relief, tooth, shift, origin, outline, parts over
     // the items.
     assert_eq!((r.u32(), r.u32(), r.u32(), r.f32(), r.f32(), r.f32()), (1, 44, 0xfbfc_feff, 0.5, 0.25, 1.0));
-    assert_eq!((r.f32(), r.u32()), (1.0, 0), "paper leaves what is below it as it is");
+    assert_eq!((r.f32(), r.u32(), r.u32()), (1.0, 0, 0), "paper leaves what is below it as it is");
     assert_eq!(Vec2::new(r.f64(), r.f64()), Vec2::ZERO);
     let o = Point2::new(r.f64(), r.f64());
     assert_eq!((o, r.u32(), r.parts(o).len()), (Point2::default(), 0, 0), "an endless sheet has no outline");
@@ -230,6 +232,7 @@ fn every_record_kind_round_trips() {
     r.f32();
     assert_eq!((r.f32(), r.f32()), (0.5, 0.25), "the sheet's opacity, and how strong what is below shows");
     assert_eq!(r.u32(), 5, "its paper's relief");
+    assert_eq!(r.u32(), 2, "what a stick finds on it");
     assert_eq!(Vec2::new(r.f64(), r.f64()), Vec2::new(12.5, -3.0), "the paper as a drag moves it");
     let o = Point2::new(r.f64(), r.f64());
     assert_eq!(o, far);

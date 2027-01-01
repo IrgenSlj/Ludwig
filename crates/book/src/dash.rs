@@ -210,7 +210,7 @@ fn length(nodes: &[Node]) -> f64 {
 }
 
 pub(crate) fn lerp(a: &Node, b: &Node, t: f64) -> Node {
-    Node { at: a.at.lerp(b.at, t), r: a.r + (b.r - a.r) * t }
+    Node { at: a.at.lerp(b.at, t), r: a.r + (b.r - a.r) * t, press: a.press + (b.press - a.press) * t }
 }
 
 /// Cuts a centreline into pieces. A solid dash, a single node or a pattern too fine to see gives the whole line
@@ -321,7 +321,7 @@ mod tests {
     use super::*;
 
     fn straight(len: f64, r: f64) -> Vec<Node> {
-        (0..=10).map(|i| Node { at: Point2::new(len * i as f64 / 10.0, 0.0), r }).collect()
+        (0..=10).map(|i| Node { at: Point2::new(len * i as f64 / 10.0, 0.0), r, press: 0.5 }).collect()
     }
 
     fn span(p: &Piece) -> (f64, f64) {
@@ -371,8 +371,9 @@ mod tests {
     /// Cut anywhere, a line of any width keeps its pattern: the dashes on both sides of a cut are one dash.
     #[test]
     fn the_pattern_goes_on_over_a_cut() {
-        let nodes: Vec<Node> =
-            (0..=40).map(|i| Node { at: Point2::new(2.5 * i as f64, 0.0), r: 0.2 + 0.02 * i as f64 }).collect();
+        let nodes: Vec<Node> = (0..=40)
+            .map(|i| Node { at: Point2::new(2.5 * i as f64, 0.0), r: 0.2 + 0.02 * i as f64, press: 0.5 })
+            .collect();
         for dash in [Dash::Dashed, Dash::Dotted, Dash::DashDot] {
             let whole: Vec<_> = split(&nodes, dash).iter().map(span).collect();
             for places in [vec![13.7], vec![0.4, 8.0, 8.1, 31.25], (1..80).map(|i| 0.5 * i as f64).collect()] {
@@ -415,9 +416,9 @@ mod tests {
     #[test]
     fn dots_are_three_widths_apart_and_follow_corners() {
         let nodes = vec![
-            Node { at: Point2::new(0.0, 0.0), r: 1.0 },
-            Node { at: Point2::new(9.0, 0.0), r: 1.0 },
-            Node { at: Point2::new(9.0, 9.0), r: 1.0 },
+            Node { at: Point2::new(0.0, 0.0), r: 1.0, press: 0.5 },
+            Node { at: Point2::new(9.0, 0.0), r: 1.0, press: 0.5 },
+            Node { at: Point2::new(9.0, 9.0), r: 1.0, press: 0.5 },
         ];
         let at: Vec<Point2> = split(&nodes, Dash::Dotted)
             .into_iter()
@@ -433,7 +434,7 @@ mod tests {
     fn too_fine_or_too_short_stays_whole() {
         let fine = straight(1e9, 1e-6);
         assert_eq!(split(&fine, Dash::Dashed).len(), 1);
-        let one = vec![Node { at: Point2::default(), r: 1.0 }];
+        let one = vec![Node { at: Point2::default(), r: 1.0, press: 0.5 }];
         assert_eq!(split(&one, Dash::Dotted), vec![Piece::Run(one.clone())]);
     }
 }

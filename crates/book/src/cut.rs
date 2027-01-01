@@ -235,7 +235,7 @@ pub fn cut(item: &Item, region: &dyn Convex, crumb: f64) -> Left {
                 &positions,
                 region,
                 |(_, node)| on(node.at),
-                |(a, x), (b, y), t| (mix_sample(a, b, t), Node { at: x.at.lerp(y.at, t), r: x.r }),
+                |(a, x), (b, y), t| (mix_sample(a, b, t), Node { at: x.at.lerp(y.at, t), ..*x }),
             )
             .map(|r| r.into_iter().map(|p| p.into_iter().map(|(s, _)| s).collect()).collect())
         } else {

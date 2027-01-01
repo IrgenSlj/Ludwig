@@ -8,6 +8,7 @@ use crate::collage;
 use crate::dash::{self, Measure, Piece};
 use crate::dimension;
 pub use crate::drawn::{Geom, Part, Rgba, colour};
+use crate::dry::{self, Dry};
 use crate::hatch::{self, Mark};
 use crate::hit::{Take, Window};
 use crate::light;
@@ -87,6 +88,9 @@ pub fn window(w: &Window, units_per_px: f64, colour: Rgba) -> Part {
 /// The ink of a centreline (already placed), broken by the pen's dash.
 pub fn line(nodes: &[Node], pen: Pen) -> Vec<Part> {
     let whole = Measure::of(nodes);
+    if let Some(dry) = dry::marks(&[Kept { nodes: nodes.to_vec(), before: 0.0, whole }], pen) {
+        return dry;
+    }
     let mut out: Vec<Part> = Vec::new();
     for layer in pen.dash.layers() {
         let colour = layer.ink(colour(pen));
@@ -106,6 +110,9 @@ pub fn line(nodes: &[Node], pen: Pen) -> Vec<Part> {
 
 /// The ink of a stroke's stretches on one sheet, broken by the pen's dash as the whole stroke is.
 pub fn stretches(all: &[Kept], pen: Pen) -> Vec<Part> {
+    if let Some(dry) = dry::marks(all, pen) {
+        return dry;
+    }
     let r = all.first().map_or(0.0, |s| s.whole.width / 2.0);
     let mut out = Vec::new();
     for layer in pen.dash.layers() {
@@ -129,7 +136,7 @@ pub fn stretches(all: &[Kept], pen: Pen) -> Vec<Part> {
 /// A stroke's stretches as they are shown on a paper whose edge cuts them.
 pub fn cut(mut parts: Vec<Part>) -> Vec<Part> {
     for p in &mut parts {
-        if let Geom::Stretches { cut, .. } = &mut p.geom {
+        if let Geom::Stretches { cut, .. } | Geom::Dry(Dry { cut, .. }) = &mut p.geom {
             *cut = true;
         }
     }
@@ -379,7 +386,7 @@ mod tests {
 
     #[test]
     fn a_dashed_line_is_several_inks() {
-        let nodes: Vec<Node> = (0..=20).map(|i| Node { at: Point2::new(i as f64, 0.0), r: 0.5 }).collect();
+        let nodes: Vec<Node> = (0..=20).map(|i| Node { at: Point2::new(i as f64, 0.0), r: 0.5, press: 0.5 }).collect();
         let solid = line(&nodes, Pen::default());
         assert_eq!(solid.len(), 1);
         let dashed = line(&nodes, Pen { dash: crate::pen::Dash::Dashed, ..Pen::default() });

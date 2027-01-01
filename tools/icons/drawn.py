@@ -88,6 +88,13 @@ DRAWN = {
         f'<path d="{band(6, 20, 3.1)}"/>',
         MUTED,
     ),
+    # A stick of chalk, worn at its end, and the dust of its line.
+    "chalk": (
+        f'<path d="{poly(at(2.5, -2.2), at(3.6, 0.4), at(2.9, 2.6), at(20, 2.6), at(20, -2.6), at(3.4, -2.6))}"/>'
+        f'<path d="{poly(at(7, -2.6), at(7, 2.6), close=False)}"/>'
+        f'<path d="M2 21.6H5.4M7.4 21.9H9.6M11.8 21.5H15.6M17.6 21.8H18.8"{ACT}/>',
+        CLAY,
+    ),
     # Hatch: a section hatch, 45-degree lines in a thin dashed boundary (H7).
     "hatch": (
         '<path d="M4 4H20V20H4Z" data-dash="2.2 1.5" data-w="0.6"/>'
@@ -478,7 +485,7 @@ SHARED = {
 }
 
 # Ids drawn at both weights (the tool keys); the rest only at the small weight.
-TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brush", "marker"]
+TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brush", "marker", "chalk"]
 TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "window_hatch", "text", "sticky"]
 TOOLS += ["dimension", "leader", "level_mark", "polyline", "move", "copy", "rotate", "mirror", "scale", "align", "array"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]

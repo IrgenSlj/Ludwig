@@ -9,7 +9,7 @@
 //! | Tag | Record | Payload |
 //! |---|---|---|
 //! | 6 | reset | none: forget everything shown |
-//! | 5 | layers | `n`, then per sheet bottom first `sheet, flags, tone, grain: f32, sheen: f32, opacity: f32, shift x: f64, shift y: f64, origin x: f64, origin y: f64, shape, over` |
+//! | 5 | layers | `n`, then per sheet bottom first `sheet, flags, tone, grain: f32, sheen: f32, opacity: f32, below: f32, relief, tooth, shift x: f64, shift y: f64, origin x: f64, origin y: f64, shape, over` |
 //! | 2 | remove | `handle` |
 //! | 1 | upsert | `handle, sheet, origin x: f64, origin y: f64, parts` |
 //! | 3 | order | `sheet, n, handles…` |
@@ -30,6 +30,8 @@
 //! stretches of one stroke (rings filled together by the non-zero rule, `width` 1 where only what lies on the
 //! sheet's paper is shown, else 0), 11 a clip (one closed run: the parts after it show only inside, until one whose
 //! run is empty).
+//! Kind 15 is what a stick left: after `width`, the side of a cell (f64), 1 where only what lies on the sheet's paper is shown else 0
+//! (u32), then `bytes` and the mark as the paint module reads it ([`ludwig_paint::ask`]), which the painter hands on as it is.
 //! Kind 12 is a line without end: after `width`, 1 both ways or 0 from its point on (u32), then its point's offset from the
 //! record origin and its direction as pairs of f64.
 //! Kind 8 is a stroked analytic path. Its payload after `width` is a start point, a closed flag, a count and
@@ -58,12 +60,13 @@ use crate::pad::{Command, Config, Effects, Pad, Pane, Play, Request, Takes};
 use crate::scene::Delta;
 use crate::taps::Pointer;
 use crate::{Dir2, Point2, Vec2};
+use ludwig_book::dry::Dry;
 use ludwig_book::edit;
 use ludwig_book::figures;
 use ludwig_book::hit::Bounds;
 use ludwig_book::json::{self, FromJson};
 use ludwig_book::model::SheetId;
-use ludwig_book::paint::{Geom, Part};
+use ludwig_book::paint::{Geom, Part, Rgba};
 use ludwig_book::section::Built;
 use ludwig_book::within::Within;
 use ludwig_plane::curve::Curve;
@@ -134,25 +137,26 @@ impl<'a> Writer<'a> {
         self.out.extend_from_slice(b);
         self.out.resize(self.out.len() + (4 - b.len() % 4) % 4, 0);
     }
+    fn dry(&mut self, dry: &Dry, colour: Rgba) {
+        self.f64(dry.cell);
+        self.u32(u32::from(dry.cut));
+        let words = 5 + dry.ways.iter().map(|way| 1 + 3 * way.len()).sum::<usize>();
+        self.len(4 * words);
+        self.u32(dry.kind as u32);
+        self.u32(dry.cells_wide().to_bits());
+        self.u32(dry.worth.to_bits());
+        self.u32(colour.0 >> 8);
+        self.len(dry.ways.len());
+        for way in dry.touches() {
+            self.len(way.len());
+            way.flatten().for_each(|v| self.u32(v.to_bits()));
+        }
+    }
+
     fn parts(&mut self, o: Point2, parts: &[Part]) {
         self.len(parts.len());
         for part in parts {
-            let (kind, width) = match &part.geom {
-                Geom::Ink(_) => (1, 0.0),
-                Geom::Stretches { cut, .. } => (10, f64::from(u8::from(*cut))),
-                Geom::Rings(_) => (2, 0.0),
-                Geom::Lines { width, .. } => (3, *width),
-                Geom::Dots { r, .. } => (4, *r),
-                Geom::Frame(_) => (5, 0.0),
-                Geom::Text { .. } => (6, 0.0),
-                Geom::Lens { power, .. } => (7, *power),
-                Geom::Path { width, .. } => (8, *width),
-                Geom::Image { .. } => (9, 0.0),
-                Geom::Clip(_) => (11, 0.0),
-                Geom::Endless { .. } => (12, 0.0),
-                Geom::Press(on) => (13, f64::from(u8::from(*on))),
-                Geom::Lit(on) => (14, f64::from(u8::from(*on))),
-            };
+            let (kind, width) = kind(&part.geom);
             self.u32(kind);
             self.u32(part.colour.0);
             self.f32(width);
@@ -162,6 +166,7 @@ impl<'a> Writer<'a> {
                     self.run(o, p.iter().copied());
                 }
                 Geom::Press(_) | Geom::Lit(_) => self.u32(0),
+                Geom::Dry(dry) => self.dry(dry, part.colour),
                 Geom::Lens { c, r, edge, .. } => {
                     self.u32(1);
                     self.run(o, [*c, *c + Vec2::new(*r, 0.0), *c + Vec2::new(*r - *edge, 0.0)].into_iter());
@@ -267,6 +272,7 @@ pub fn encode(delta: &Delta, out: &mut Vec<u8>) {
             w.f32(l.opacity);
             w.f32(l.below);
             w.u32(l.relief);
+            w.u32(l.tooth);
             w.f64(l.shift.x);
             w.f64(l.shift.y);
             let o = g.shape.first().copied().unwrap_or_default();
@@ -760,5 +766,26 @@ impl Bridge {
     /// Effects as bits, for a client that wants everything once (start, after a reload).
     pub fn all() -> u32 {
         Effects { scene: true, chrome: true, view: true, ..Effects::default() }.bits()
+    }
+}
+
+/// A shape's number, and the one size that goes with it.
+fn kind(geom: &Geom) -> (u32, f64) {
+    match geom {
+        Geom::Ink(_) => (1, 0.0),
+        Geom::Stretches { cut, .. } => (10, f64::from(u8::from(*cut))),
+        Geom::Rings(_) => (2, 0.0),
+        Geom::Lines { width, .. } => (3, *width),
+        Geom::Dots { r, .. } => (4, *r),
+        Geom::Frame(_) => (5, 0.0),
+        Geom::Text { .. } => (6, 0.0),
+        Geom::Lens { power, .. } => (7, *power),
+        Geom::Path { width, .. } => (8, *width),
+        Geom::Image { .. } => (9, 0.0),
+        Geom::Clip(_) => (11, 0.0),
+        Geom::Endless { .. } => (12, 0.0),
+        Geom::Press(on) => (13, f64::from(u8::from(*on))),
+        Geom::Lit(on) => (14, f64::from(u8::from(*on))),
+        Geom::Dry(dry) => (15, dry.width),
     }
 }

@@ -22,6 +22,7 @@ mod rig;
 mod route;
 mod shortcuts;
 mod stabilization;
+mod sticks;
 mod taps;
 mod title;
 mod tools;

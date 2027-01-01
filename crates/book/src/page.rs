@@ -136,6 +136,7 @@ fn ink(geom: &Geom, rect: &Rect) -> Result<Option<Ink>, Refused> {
         Geom::Lines { segs, width } => Ink::Segments { segs: segs.iter().map(|s| s.map(&f)).collect(), width: *width },
         Geom::Stretches { rings, .. } => Ink::Fill { rings: rings.iter().map(|r| all(r)).collect(), even_odd: false },
         Geom::Ink(ring) => Ink::Fill { rings: vec![all(ring)], even_odd: false },
+        Geom::Dry(dry) => Ink::Fill { rings: dry.rings().iter().map(|r| all(r)).collect(), even_odd: false },
         Geom::Rings(rings) => Ink::Fill { rings: rings.iter().map(|r| all(r)).collect(), even_odd: true },
         Geom::Dots { at, r } => Ink::Dots { at: all(at), r: *r },
         Geom::Clip(ring) => Ink::Clip(all(ring)),

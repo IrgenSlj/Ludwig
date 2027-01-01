@@ -11,6 +11,8 @@ export const ANALYSIS_GZIP = 80 * 1024;
 export const FILES_GZIP = 408 * 1024;
 /** The 3D module, which comes when 3D is first opened. */
 export const SOLID_GZIP = 586 * 1024;
+/** The paint module, which comes after the first paint. */
+export const PAINT_GZIP = 40 * 1024;
 export const fails = [];
 export const check = (ok, what) => ok || fails.push(what);
 // A part that stops says what had failed before: it is often why (2026-12-23).

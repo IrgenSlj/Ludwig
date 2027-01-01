@@ -10,6 +10,7 @@ mod construction;
 mod copies;
 mod dimension;
 mod dress;
+mod dry;
 mod dxf;
 mod dxf_areas;
 mod dxf_blocks;

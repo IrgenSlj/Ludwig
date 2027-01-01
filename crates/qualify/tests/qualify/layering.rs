@@ -10,12 +10,14 @@ const ALLOWED: &[(&str, &[&str])] = &[
     // The command table both programs host; it names no workspace crate.
     ("ops", &[]),
     // The document: it knows no command, session or tool, so an engine can read it without the pad.
-    ("book", &["ludwig-material", "ludwig-math", "ludwig-plane"]),
+    ("book", &["ludwig-material", "ludwig-math", "ludwig-paint", "ludwig-plane"]),
     ("sketchbook", &["ludwig-book", "ludwig-material", "ludwig-math", "ludwig-ops", "ludwig-paint", "ludwig-plane"]),
     // The page's module: export attributes over the sketchbook with the drafting tools.
     ("sketchbook-web", &["ludwig-drafting", "ludwig-sketchbook"]),
     // The page's analysis module: region work for the drafting module, export attributes only.
     ("analysis-web", &["ludwig-plane"]),
+    // The page's paint module: what sticks leave, export attributes only.
+    ("paint-web", &["ludwig-paint"]),
     // The page's files module: a sheet as SVG, PDF or DXF from the book's text, and a DXF file read.
     ("files-web", &["ludwig-book"]),
     // The page's 3D module: the book's parts as solids on Ludwig's own kernel, loaded when 3D is first opened.

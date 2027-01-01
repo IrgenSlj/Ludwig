@@ -5,7 +5,9 @@
 //! cell is. So a light hand marks only the peaks of the paper, a second pass and a firm hand fill the hollows, and nothing
 //! has to say so. Model: contact of two height fields after the published work on wax crayons; the rule is our own.
 
-use crate::surface::{CELL_MM, FINE, SIDE, Surface, Tooth, over};
+use crate::surface::{CELL_MM, FINE, SIDE, Surface, Tooth, over, top};
+use std::ops::Range;
+use std::rc::Rc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -61,12 +63,14 @@ pub struct Touch {
     pub press: f64,
 }
 
-/// A stick: its kind, how wide its end is, in mm, and its colour, red, green and blue.
+/// A stick: its kind, how wide its end is, in mm, and its colour, red, green and blue. `worth` is how many cells of a stroke at true size one of
+/// its cells stands for: a stroke drawn from nearer or farther has fewer cells across or more, and is as strong.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Stick {
     pub kind: Kind,
     pub width: f64,
     pub colour: [u8; 3],
+    pub worth: f32,
 }
 
 /// The widest end a stick has, mm.
@@ -82,9 +86,10 @@ fn noise(x: i32, y: i32) -> u32 {
 }
 
 /// A stick on the paper, between two of its touches.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Line {
     stick: Stick,
+    grit: Rc<[i32]>,
     /// In cells: how far the end reaches, and how far apart it is set down.
     radius: f32,
     gap: f32,
@@ -113,7 +118,8 @@ impl Surface {
         // Close enough together that the end's own edge does not show, and no closer than a cell.
         let gap = (radius / 6.0).max(1.0);
         let last = in_cells(at);
-        let mut line = Line { stick: *stick, radius, gap, last, left: gap, spare: 0.0 };
+        let grit = grit(stick.kind, reach(radius));
+        let mut line = Line { stick: *stick, grit, radius, gap, last, left: gap, spare: 0.0 };
         self.settle(&mut line, last, tooth);
         line
     }
@@ -133,78 +139,164 @@ impl Surface {
         (line.left, line.last) = (along - long, b);
     }
 
-    /// One place of the stick, for the way it goes until the next.
+    /// One place of the stick, for the way it goes until the next. Row by row and without a branch in a row, so that the compiler makes
+    /// vector instructions of it: a branch that hangs on the paper's grain is guessed wrong at every other cell.
+    #[cfg_attr(target_arch = "wasm32", target_feature(enable = "simd128"))]
     fn settle(&mut self, line: &mut Line, [cx, cy, press]: [f32; 3], tooth: Tooth) {
-        let Line { stick, radius, gap: way, .. } = *line;
-        let n = stick.kind.nature();
-        let (mx, my) = (cx.floor() as i32, cy.floor() as i32);
-        let far = radius.ceil() as i32 + 1;
-        let (xs, ys) = ([mx - far, mx + far], [my - far, my + far]);
-        let round = 1.0 / (radius * radius);
-        // The end's shape: worn round at its rim, and uneven, the same all along the stroke.
-        let end = |x: i32, y: i32| {
-            let (dx, dy) = (x as f32 + 0.5 - cx, y as f32 + 0.5 - cy);
-            let r = (dx * dx + dy * dy) * round;
-            let grit = ((noise((x - mx) >> 1, (y - my) >> 1) & 0xff) as i32 * n.grit) >> 8;
-            (r < 1.0).then(|| (r * r * RIM) as i32 + grit)
-        };
-        let side = SIDE as i32;
-        let cells = |(i, j): (i32, i32)| {
-            let of = |v: [i32; 2], o: i32| (v[0].max(o * side), v[1].min(o * side + side - 1));
-            let ((x0, x1), (y0, y1)) = (of(xs, i), of(ys, j));
-            (y0..=y1).flat_map(move |y| (x0..=x1).map(move |x| (x, y, ((y - j * side) * side + x - i * side) as usize)))
-        };
         if press <= 0.0 {
             return;
         }
-        let mut heights = vec![0u16; HIGHEST];
-        let mut all = 0;
-        for at in over(xs, ys) {
+        let end = End::at(line, cx, cy);
+        let mut high = vec![BESIDE; (end.wide * end.wide) as usize];
+        for at in over(end.xs, end.ys) {
             let tile = self.tile(at, tooth);
-            for (x, y, i) in cells(at) {
-                if let Some(end) = end(x, y) {
-                    heights[(tile.top(i) - end).max(0) as usize] += 1;
-                    all += 1;
-                }
+            for row in end.rows(at) {
+                end.stands(&row, &tile.paper[row.cells.clone()], &tile.much[row.cells.clone()], &mut high);
             }
         }
-        // Down until the heights over the level, added up, are the force.
-        let force = (press * n.soft * all as f32) as u32;
-        let (mut level, mut load, mut above) = (HIGHEST, 0u32, 0u32);
-        while level > 0 && load < force {
-            level -= 1;
-            above += u32::from(heights[level]);
-            load += above;
-        }
-        let level = level as i32;
+        let (stick, way) = (line.stick, line.gap * line.stick.worth);
+        let n = stick.kind.nature();
+        let level = sunk(&high, press * n.soft);
         let rubs = n.rubs + (line.spare * HOLLOWS) as i32;
-        let (mut given, mut refused) = (0.0f32, 0.0f32);
         let new = stick.colour.map(|c| i32::from(c) * i32::from(c));
-        for at in over(xs, ys) {
+        let (mut given, mut refused) = (0.0f32, 0.0f32);
+        for at in over(end.xs, end.ys) {
             let tile = self.tile(at, tooth);
-            for (x, y, i) in cells(at) {
-                let Some(end) = end(x, y) else { continue };
-                let deep = tile.top(i) - end - level;
-                let much = f32::from(tile.much[i]);
-                let free = 1.0 - much / n.full;
-                let deep = match deep {
-                    1.. => deep as f32,
-                    _ if deep > -rubs => (deep + rubs) as f32 * RUBBED,
-                    _ if deep > -CRUMBS && noise(x, y) & 0xff < n.dust => 12.0,
-                    _ => continue,
-                };
-                given += deep;
-                refused += deep * (1.0 - free);
-                let gains = (n.leaves * deep * way * free.max(COVERING)).min(n.full);
-                let share = gains / (gains + much * n.mixes.min(1.0));
-                for (old, new) in tile.hue[i].iter_mut().zip(new) {
-                    let was = i32::from(*old);
-                    *old = (was + ((new - was) as f32 * share) as i32) as u16;
+            for Row { y, x, cells, under } in end.rows(at) {
+                let (mut deep, mut share, mut lost) = ([0.0f32; SIDE], [0.0f32; SIDE], [0.0f32; SIDE]);
+                let high = &high[under];
+                let long = high.len();
+                let (deep, share, lost) = (&mut deep[..long], &mut share[..long], &mut lost[..long]);
+                for (k, (deep, high)) in deep.iter_mut().zip(high).enumerate() {
+                    let down = high - level;
+                    let falls = (down > -CRUMBS) & (noise(x + k as i32, y) & 0xff < n.dust);
+                    let under = if falls { 12.0 } else { 0.0 };
+                    let under = if down > -rubs { (down.max(-rubs) + rubs) as f32 * RUBBED } else { under };
+                    *deep = if down > 0 { down as f32 } else { under };
                 }
-                tile.much[i] = (much + gains).min(n.full.max(much)) as u16;
+                let much = tile.much[cells.clone()].iter_mut();
+                for (((share, lost), deep), much) in share.iter_mut().zip(&mut *lost).zip(&*deep).zip(much) {
+                    let was = f32::from(*much);
+                    let free = 1.0 - was / n.full;
+                    *lost = deep * (1.0 - free);
+                    let gains = (n.leaves * deep * way * free.max(COVERING)).min(n.full);
+                    *share = if *deep > 0.0 { gains / (gains + was * n.mixes) } else { 0.0 };
+                    *much = (was + gains).min(n.full.max(was)) as u16;
+                }
+                for (plane, new) in tile.hue.iter_mut().zip(new) {
+                    for (old, share) in plane[cells.clone()].iter_mut().zip(&*share) {
+                        let was = i32::from(*old);
+                        *old = (was + ((new - was) as f32 * share) as i32) as u16;
+                    }
+                }
+                for (deep, lost) in deep.iter().zip(&*lost) {
+                    given += deep;
+                    refused += lost;
+                }
             }
         }
         line.spare = refused / given.max(1.0);
+    }
+}
+
+/// How low the end comes, where the paper stands so `high` under it: down until the heights over its level, added up, are the force, which
+/// is so much `each` cell.
+fn sunk(high: &[i32], each: f32) -> i32 {
+    // Every place counts, those beside the end in a slot that is not read: so there is no branch.
+    let mut heights = [0u16; HIGHEST + 1];
+    for &h in high {
+        let slot = if h == BESIDE { 0 } else { h.clamp(0, HIGHEST as i32 - 1) + 1 };
+        heights[slot as usize] += 1;
+    }
+    let all = high.len() - usize::from(heights[0]);
+    let force = (each * all as f32) as u32;
+    let (mut level, mut load, mut above) = (HIGHEST, 0u32, 0u32);
+    while level > 0 && load < force {
+        above += u32::from(heights[level]);
+        level -= 1;
+        load += above;
+    }
+    level as i32
+}
+
+/// Where the paper does not lie under the end: lower than any height.
+const BESIDE: i32 = -(1 << 20);
+
+/// How far an end reaches from the cell its middle is in, a cell to spare.
+fn reach(radius: f32) -> i32 {
+    radius.ceil() as i32 + 1
+}
+
+/// How uneven a stick's end is at each cell of a square round its middle: the same all along a stroke.
+fn grit(kind: Kind, far: i32) -> Rc<[i32]> {
+    let much = kind.nature().grit;
+    let cell = |x: i32, y: i32| ((noise(x >> 1, y >> 1) & 0xff) as i32 * much) >> 8;
+    (-far..=far).flat_map(|y| (-far..=far).map(move |x| cell(x, y))).collect()
+}
+
+/// The stick's end where it stands on the paper, in cells.
+struct End {
+    grit: Rc<[i32]>,
+    middle: [f32; 2],
+    radius: f32,
+    /// One over the radius, squared.
+    round: f32,
+    /// The square round it, its edges included, and how many cells lie along one.
+    xs: [i32; 2],
+    ys: [i32; 2],
+    wide: i32,
+}
+
+/// A row of one tile's cells under the end.
+struct Row {
+    y: i32,
+    /// The first cell's.
+    x: i32,
+    /// Their places in the tile.
+    cells: Range<usize>,
+    /// Their places in the square round the end.
+    under: Range<usize>,
+}
+
+impl End {
+    fn at(line: &Line, cx: f32, cy: f32) -> End {
+        let (mx, my) = (cx.floor() as i32, cy.floor() as i32);
+        let (radius, far) = (line.radius, reach(line.radius));
+        let (xs, ys) = ([mx - far, mx + far], [my - far, my + far]);
+        let round = 1.0 / (radius * radius);
+        End { grit: Rc::clone(&line.grit), middle: [cx, cy], radius, round, xs, ys, wide: 2 * far + 1 }
+    }
+
+    /// Writes how high the paper stands over the end at the cells of a row: what lies on the paper fills its hollows, and the end stands back
+    /// where it is worn round, at its rim, and where it is uneven.
+    #[inline]
+    fn stands(&self, Row { y, x, under, .. }: &Row, paper: &[u8], much: &[u16], high: &mut [i32]) {
+        let up = *y as f32 + 0.5 - self.middle[1];
+        let (high, grit) = (&mut high[under.clone()], &self.grit[under.clone()]);
+        for (k, (((high, grit), paper), much)) in high.iter_mut().zip(grit).zip(paper).zip(much).enumerate() {
+            let over = (x + k as i32) as f32 + 0.5 - self.middle[0];
+            let r = (over * over + up * up) * self.round;
+            let back = (r * r * RIM) as i32 + grit;
+            *high = if r < 1.0 { top(*paper, *much) - back } else { BESIDE };
+        }
+    }
+
+    /// The rows of a tile under it.
+    fn rows(&self, (i, j): (i32, i32)) -> impl Iterator<Item = Row> + '_ {
+        let side = SIDE as i32;
+        let (left, low) = (i * side, j * side);
+        (self.ys[0].max(low)..=self.ys[1].min(low + side - 1)).map(move |y| {
+            // As wide as the round end is at this height, a cell to spare.
+            let up = y as f32 + 0.5 - self.middle[1];
+            let half = (self.radius * self.radius - up * up).max(0.0).sqrt() + 1.0;
+            let x = ((self.middle[0] - half).floor() as i32).max(self.xs[0]).max(left);
+            let to = ((self.middle[0] + half).ceil() as i32).min(self.xs[1]).min(left + side - 1);
+            let from = |first: i32| first as usize..(first + (to + 1 - x).max(0)) as usize;
+            let (cells, under) = ((y - low) * side + x - left, (y - self.ys[0]) * self.wide + x - self.xs[0]);
+            // A row that the round end does not come to has none.
+            let none = to < x;
+            Row { y, x, cells: if none { 0..0 } else { from(cells) }, under: if none { 0..0 } else { from(under) } }
+        })
     }
 }
 

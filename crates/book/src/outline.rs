@@ -49,12 +49,17 @@ fn taper(dt: f64, span: f64, from: f64) -> f64 {
     (from + (1.0 - from) * dt / span).min(1.0)
 }
 
-/// A centreline node: position and half-width, sheet units.
+/// A centreline node: position and half-width, sheet units, and how hard the hand pressed there, 0 to 1, which only a stick's paint
+/// shows by itself.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Node {
     pub at: Point2,
     pub r: f64,
+    pub press: f64,
 }
+
+/// How hard a line without a hand is pressed.
+pub const EVEN: f64 = 0.5;
 
 /// Builds a centreline as samples arrive.
 #[derive(Clone, Debug)]
@@ -158,11 +163,11 @@ impl Tracer {
         if self.spec.tilt_widens && self.device && s.tilt_deg > 25.0 {
             w *= 1.0 + ((s.tilt_deg - 25.0) / 45.0).min(1.0) * 1.6;
         }
-        if !self.device {
+        if !self.device && self.spec.tapers {
             w *= taper(s.t_ms - self.times.first().copied().unwrap_or(s.t_ms), TAPER_IN_MS, TAPER_IN_FROM);
         }
         let r = (w / 2.0).max(MIN_RADIUS_PX) * self.scale;
-        self.nodes.push(Node { at, r });
+        self.nodes.push(Node { at, r, press: self.pressure });
         self.times.push(s.t_ms);
         self.last = Some(s);
     }
@@ -172,9 +177,10 @@ impl Tracer {
         self.nodes.len().saturating_sub(2)
     }
 
-    /// The centreline so far. The assisted preview can trail behind the pointer.
+    /// The centreline so far. The assisted preview can trail behind the pointer, and so does a stick, by less than its own width: what it left
+    /// does not change, so its paint only goes on.
     pub fn live(&self) -> Vec<Node> {
-        self.with_tip(self.stabilization.is_none())
+        self.with_tip(self.stabilization.is_none() && self.spec.tapers)
     }
 
     fn with_tip(&self, reach: bool) -> Vec<Node> {
@@ -183,7 +189,7 @@ impl Tracer {
             && let (Some(tip), Some(end)) = (self.tip, self.nodes.last())
             && tip.at != end.at
         {
-            out.push(Node { at: tip.at, r: end.r });
+            out.push(Node { at: tip.at, ..*end });
         }
         out
     }
@@ -196,7 +202,7 @@ impl Tracer {
         {
             end.at = tip.at;
         }
-        if !self.device {
+        if !self.device && self.spec.tapers {
             // The raw tip, when it was added, is the newest.
             let tip = self.tip.map(|s| s.t_ms);
             let times = self.times.iter().copied().chain(tip.filter(|_| out.len() > self.nodes.len()));
@@ -305,7 +311,7 @@ pub fn align_edges(nodes: &mut [Node], guide: Guide, turns: &[GuideTurn], ink: O
                 one[0]
             });
             let at = mitre(corner.at, a.at, b.at);
-            nodes[i] = Node { at, r: a.r.min(b.r) };
+            nodes[i] = Node { at, r: a.r.min(b.r), ..*corner };
             // Inside a corner the ink of one edge ends at the mitre, or it would come out at the other edge.
             let past = |n: &Node, was: &Node| {
                 let on = corner.at - was.at;
@@ -399,7 +405,7 @@ pub fn line_radius(medium: Medium, size: Size, scale: f64) -> f64 {
 pub fn line_nodes(medium: Medium, size: Size, line: &Line) -> Vec<Node> {
     let r = line_radius(medium, size, line.scale);
     let close = line.closed.then(|| line.vertices.first()).flatten();
-    line.vertices.iter().chain(close).map(|&at| Node { at, r }).collect()
+    line.vertices.iter().chain(close).map(|&at| Node { at, r, press: EVEN }).collect()
 }
 
 /// Samples a path for the sketch hatch's polygon rings. Display and picking use the analytic spans.
@@ -439,7 +445,7 @@ pub fn outline(nodes: &[Node]) -> Vec<Point2> {
         return Vec::new();
     }
     if n == 1 {
-        let Node { at, r } = nodes[0];
+        let Node { at, r, .. } = nodes[0];
         let mut u = Vec2::new(0.0, r);
         return (0..16)
             .map(|_| {

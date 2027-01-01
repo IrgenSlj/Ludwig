@@ -4,10 +4,27 @@
 const TAG = {
   UPSERT: 1, REMOVE: 2, ORDER: 3, DRAFT: 4, LAYERS: 5, RESET: 6, INSTRUMENT: 7, DESK: 8, OVER: 9, ASIDE: 10,
 };
-export const KIND = { INK: 1, RINGS: 2, LINES: 3, DOTS: 4, FRAME: 5, TEXT: 6, LENS: 7, PATH: 8, IMAGE: 9, STRETCHES: 10, CLIP: 11, ENDLESS: 12, PRESS: 13, LIT: 14 };
+export const KIND = { INK: 1, RINGS: 2, LINES: 3, DOTS: 4, FRAME: 5, TEXT: 6, LENS: 7, PATH: 8, IMAGE: 9, STRETCHES: 10, CLIP: 11, ENDLESS: 12, PRESS: 13, LIT: 14, DRY: 15 };
 export const LOOK = { ACRYLIC: 1, METAL: 2, ENGRAVE: 3, MARK: 4, LENS: 5, LIQUID: 6 };
 
 const utf8 = new TextDecoder();
+
+/** Where a stick's mark goes, way by way, as offsets from the origin: `kind, width, worth, colour, ways`, then each way's touches
+ * (crates/paint/src/ask.rs). */
+function touched(mark, cell, ox, oy) {
+  const words = new DataView(mark.buffer), ways = [];
+  let at = 20;
+  for (let n = words.getUint32(16, true); n > 0; n--) {
+    const pts = new Float32Array(words.getUint32(at, true) * 2);
+    at += 4;
+    for (let k = 0; k < pts.length; k += 2, at += 12) {
+      pts[k] = words.getFloat32(at, true) * cell - ox;
+      pts[k + 1] = words.getFloat32(at + 4, true) * cell - oy;
+    }
+    ways.push(pts);
+  }
+  return ways;
+}
 
 class Reader {
   constructor(view, at) {
@@ -29,6 +46,12 @@ class Reader {
     this.at += 8;
     return x;
   }
+  /** So many bytes, a whole number of words. */
+  copy(n) {
+    const bytes = new Uint8Array(this.v.buffer, this.v.byteOffset + this.at, n).slice();
+    this.at += n;
+    return bytes;
+  }
   /** A UTF-8 string: its byte length, then the bytes padded to a whole word. */
   text() {
     const n = this.u32();
@@ -39,9 +62,10 @@ class Reader {
   /**
    * Parts with runs as Float32Arrays of x, y offsets from the record's origin, and their offset bounds. A text
    * part also has `text`; its first run frames it (line one's top left, one em along, one em down). An image part
-   * has `hash`, its bytes' name, and one run of its corners: top left, top right, bottom right, bottom left.
+   * has `hash`, its bytes' name, and one run of its corners: top left, top right, bottom right, bottom left. What a stick left has its
+   * `mark` for the paint module, in cells of side `cell` from the sheet's zero, which lies at -`ox`, -`oy` from the origin.
    */
-  parts() {
+  parts(ox = 0, oy = 0) {
     const n = this.u32();
     const out = [];
     const box = [Infinity, Infinity, -Infinity, -Infinity];
@@ -67,6 +91,18 @@ class Reader {
         const both = this.u32() !== 0, at = [this.f64(), this.f64()], along = [this.f64(), this.f64()];
         box[0] = box[1] = -Infinity, box[2] = box[3] = Infinity; // it may show in any view
         out.push({ kind, rgba, both, at, along });
+        continue;
+      }
+      if (kind === KIND.DRY) {
+        const cell = this.f64(), cut = this.u32() !== 0, mark = this.copy(this.u32());
+        const ways = touched(mark, cell, ox, oy);
+        for (const pts of ways) {
+          for (let k = 0; k < pts.length; k += 2) {
+            box[0] = Math.min(box[0], pts[k] - width / 2), box[2] = Math.max(box[2], pts[k] + width / 2);
+            box[1] = Math.min(box[1], pts[k + 1] - width / 2), box[3] = Math.max(box[3], pts[k + 1] + width / 2);
+          }
+        }
+        out.push({ kind, rgba, width, cell, cut, mark, ways });
         continue;
       }
       const runs = [];
@@ -109,7 +145,7 @@ class Reader {
  * `{sheet, trace, dark, shadow, covers, inHand, thin, tone, grain, sheen, ox, oy, shape, over}`: its paper (`tone` 0xRRGGBBAA, alpha
  * how opaque it lies), its outline as offsets from the origin (empty: it covers the view), and the parts laid
  * over its items (tape); `below` is how strong what lies under it shows there, `relief` the
- * number of its paper's hills (`Grounds.hills`), 0 for none.
+ * number of its paper's hills (`Grounds.hills`), 0 for none, and `tooth` that of what a stick finds on it.
  *
  * reset(), layers(list), remove(handle), upsert(handle, sheet, ox, oy, parts, box), order(sheet, handles),
  * draft(sheet, ox, oy, parts, hidden), aside(sheet, ox, oy, parts) for more of that draft on another sheet, and for
@@ -132,14 +168,14 @@ export function decode(view, on) {
         const list = [];
         for (let n = r.u32(); n > 0; n--) {
           const sheet = r.u32(), flags = r.u32(), tone = r.u32() >>> 0, grain = r.f32(), sheen = r.f32();
-          const opacity = r.f32(), below = r.f32(), relief = r.u32(), sx = r.f64(), sy = r.f64();
+          const opacity = r.f32(), below = r.f32(), relief = r.u32(), tooth = r.u32(), sx = r.f64(), sy = r.f64();
           const ox = r.f64(), oy = r.f64();
           const len = r.u32() * 2;
           const shape = new Float32Array(len);
           for (let k = 0; k < len; k++) shape[k] = r.f32();
-          const { parts: over } = r.parts();
+          const { parts: over } = r.parts(ox, oy);
           list.push({ sheet, trace: (flags & 1) !== 0, dark: (flags & 2) !== 0, shadow: (flags & 4) !== 0,
-            covers: (flags & 8) !== 0, inHand: (flags & 16) !== 0, thin: (flags & 32) !== 0, tone, grain, sheen, opacity, below, relief, shift: [sx, sy], ox, oy, shape, over });
+            covers: (flags & 8) !== 0, inHand: (flags & 16) !== 0, thin: (flags & 32) !== 0, tone, grain, sheen, opacity, below, relief, tooth, shift: [sx, sy], ox, oy, shape, over });
         }
         on.layers(list);
         break;
@@ -149,7 +185,7 @@ export function decode(view, on) {
         break;
       case TAG.UPSERT: {
         const handle = r.u32(), sheet = r.u32(), ox = r.f64(), oy = r.f64();
-        const { parts, box } = r.parts();
+        const { parts, box } = r.parts(ox, oy);
         on.upsert(handle, sheet, ox, oy, parts, box);
         break;
       }
@@ -162,7 +198,7 @@ export function decode(view, on) {
       }
       case TAG.DRAFT: {
         const sheet = r.u32(), ox = r.f64(), oy = r.f64();
-        const { parts } = r.parts();
+        const { parts } = r.parts(ox, oy);
         const hidden = new Set();
         for (let n = r.u32(); n > 0; n--) hidden.add(r.u32());
         on.draft(sheet, ox, oy, parts, hidden);
@@ -170,7 +206,7 @@ export function decode(view, on) {
       }
       case TAG.ASIDE: {
         const sheet = r.u32(), ox = r.f64(), oy = r.f64();
-        if (on.aside) on.aside(sheet, ox, oy, r.parts().parts);
+        if (on.aside) on.aside(sheet, ox, oy, r.parts(ox, oy).parts);
         break;
       }
       case TAG.INSTRUMENT:

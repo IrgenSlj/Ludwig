@@ -65,6 +65,11 @@ fn lit(item: &Item, derived: &Derived, by: Vec2, all: &mut Vec<Part>) {
             Geom::Image { corners, .. } => {
                 all.push(Part { geom: Geom::Frame(corners.map(|c| c + by).to_vec()), colour: SELECT });
             }
+            // Its outline, as paint in the colour of a selection would mix with what it marks.
+            Geom::Dry(dry) => {
+                let rings = dry.rings().into_iter().map(|r| r.into_iter().map(|p| p + by).collect()).collect();
+                all.push(Part { geom: Geom::Stretches { rings, cut: dry.cut }, colour });
+            }
             _ => all.push(Part { colour, ..part.moved(by) }),
         }
     }

@@ -1,6 +1,7 @@
 //! What a painter is handed: shapes with a colour, whatever they were made from.
 
 use crate::bounds::path_bounds;
+use crate::dry::Dry;
 use crate::media;
 use crate::pen::{Dash, Pen};
 use crate::place::Place;
@@ -22,6 +23,8 @@ pub enum Geom {
     /// The stretches of one stroke that crossed papers: closed outlines filled together with the non-zero rule, so
     /// its ink stays even where they cross. `cut`: the painter shows only what lies on the sheet's paper.
     Stretches { rings: Vec<Vec<Point2>>, cut: bool },
+    /// What a stick left. The painter lays its paint down, together with that of the sticks before it.
+    Dry(Dry),
     /// Closed rings, filled together with the even-odd rule.
     Rings(Vec<Vec<Point2>>),
     /// Separate segments stroked at a width in sheet units.
@@ -63,6 +66,7 @@ impl Part {
         match &self.geom {
             Geom::Ink(p) | Geom::Frame(p) | Geom::Clip(p) | Geom::Dots { at: p, .. } => Box::new(p.iter().copied()),
             Geom::Rings(rings) | Geom::Stretches { rings, .. } => Box::new(rings.iter().flatten().copied()),
+            Geom::Dry(dry) => Box::new(dry.corners()),
             Geom::Lines { segs, .. } => Box::new(segs.iter().flatten().copied()),
             Geom::Path { path, place, .. } => Box::new(
                 std::iter::once(place.apply(path.start()))
@@ -90,6 +94,7 @@ impl Part {
             Geom::Stretches { rings, cut } => {
                 Geom::Stretches { rings: rings.iter().map(|r| all(r)).collect(), cut: *cut }
             }
+            Geom::Dry(dry) => Geom::Dry(dry.moved(d)),
             Geom::Lines { segs, width } => {
                 Geom::Lines { segs: segs.iter().map(|s| s.map(|p| f(&p))).collect(), width: *width }
             }

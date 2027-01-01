@@ -6,6 +6,7 @@
 
 #![cfg_attr(not(test), warn(clippy::unwrap_used, clippy::too_many_lines))]
 
+pub mod ask;
 pub mod grain;
 pub mod run;
 pub mod stick;

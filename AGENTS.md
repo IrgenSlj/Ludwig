@@ -134,7 +134,7 @@ crate or edge updates both. A crate's public items are its contract; change them
 - **Kernel seam.** `ludwig_geometry::kernel::KernelAdapter` is the only interface to a 3D kernel; its handles,
   C++ types and arena indices never cross a crate boundary or reach a file. All C++ and `unsafe` live in
   `crates/geometry-occt`; the only other `unsafe` is the wasm exports of `sketchbook-web`, `analysis-web`,
-  `files-web` and `solid-web`, and `sketchbook-web`'s two imports from the page.
+  `files-web`, `solid-web` and `paint-web`, and `sketchbook-web`'s two imports from the page.
   Only the adapters, `cli`'s backend selection and `solid-web` name a kernel; tests may use ours.
 - **Exact authority.** Measure and issue from analytic 2D geometry or checked solid boundaries. Keep loose design
   input and label estimates. Display meshes and GPU buffers are derived and never persisted.

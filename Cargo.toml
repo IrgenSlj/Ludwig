@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/math", "crates/ops", "crates/book", "crates/sketchbook", "crates/sketchbook-web", "crates/analysis-web", "crates/files-web", "crates/solid-web", "crates/material", "crates/plane", "crates/paint", "crates/kernel", "crates/drafting", "crates/geometry", "crates/geometry-occt", "crates/engine", "crates/qualify", "crates/local", "crates/cli", "crates/mcp", "crates/llm", "crates/agent"]
+members = ["crates/math", "crates/ops", "crates/book", "crates/sketchbook", "crates/sketchbook-web", "crates/analysis-web", "crates/paint-web", "crates/files-web", "crates/solid-web", "crates/material", "crates/plane", "crates/paint", "crates/kernel", "crates/drafting", "crates/geometry", "crates/geometry-occt", "crates/engine", "crates/qualify", "crates/local", "crates/cli", "crates/mcp", "crates/llm", "crates/agent"]
 resolver = "3"
 
 [workspace.package]
@@ -37,5 +37,9 @@ inherits = "release"
 opt-level = "z"
 strip = true
 panic = "abort"
+
+# What a stick leaves is worked out cell by cell while the hand draws: 2.3 times as fast for 2 KB more (2027-01-01).
+[profile.wasm.package.ludwig-paint]
+opt-level = 3
 
 # Ludwig's engine on the test site: speed over size (opt-level z opens the sample three times slower).

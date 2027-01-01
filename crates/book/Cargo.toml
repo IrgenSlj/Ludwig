@@ -19,6 +19,7 @@ doctest = false
 [dependencies]
 ludwig-material = { path = "../material" }
 ludwig-math = { path = "../math" }
+ludwig-paint = { path = "../paint" }
 ludwig-plane = { path = "../plane" }
 # Shortest round-trip float formatting, for the JSON writer.
 zmij = "1.0.23"

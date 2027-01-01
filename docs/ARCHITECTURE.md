@@ -24,7 +24,7 @@ else follows the book and can be made again from it: solids, sections, elevation
 | `geometry-occt` | 2 | geometry | The comparison kernel behind the feature `occt`; tests only |
 | `local` | 2 | – | A host on this computer: the loopback server with its token, the file that one writer at a time replaces |
 | `llm` | 2 | – | A model's stream: request, events, assembled message. No transport |
-| `book` | 3 | material, math, plane | The document: model, codec, edits with history, merge, inspection, the issued page, DXF |
+| `book` | 3 | material, math, paint, plane | The document: model, codec, edits with history, merge, inspection, the issued page, DXF |
 | `qualify` | 3 | geometry; test: kernel | The fixtures' runner and report, and the tests about the repository itself |
 | `engine` | 4 | book, geometry, math, plane; test: kernel | The solids of a book's parts, their sections and views, the eye they are seen from. It saves nothing |
 | `sketchbook` | 4 | book, material, math, ops, paint, plane | [The session](SKETCHBOOK.md), the book's one writer: gestures, tools, instruments, the scene |
@@ -34,6 +34,7 @@ else follows the book and can be made again from it: solids, sections, elevation
 | `cli` | 6 | nearly all; test: math, plane | The program `ludwig`: saved books, hosts, comparison |
 | `sketchbook-web` | 6 | drafting, sketchbook | The page's main module |
 | `analysis-web` | 6 | plane; test: math | The page's region search, loaded after the first paint |
+| `paint-web` | 6 | paint | The page's chalk, pastel and charcoal, loaded after the first paint |
 | `files-web` | 6 | book | The page's files: SVG, PDF, DXF, a laser's jobs, all pages issued as one |
 | `solid-web` | 6 | book, engine, kernel; test: math, plane | The page's 3D, loaded when it is first opened |
 

@@ -9,6 +9,7 @@
 use crate::Vec2;
 use crate::json::names;
 use crate::pen::Colour;
+use ludwig_paint::grain::Grain;
 
 /// The heights drawings are lettered in, a capital's, in paper mm (V103).
 pub const LETTERING: [f64; 6] = [1.8, 2.5, 3.5, 5.0, 7.0, 10.0];
@@ -107,6 +108,16 @@ impl Stock {
             Stock::Blackboard => look("Blackboard", false, 0x2a_3330, 0.8, 0.0, true),
             Stock::Tracing => look("Tracing", true, 0xf2_f5f8, 0.35, 0.1, false),
             Stock::Detail => look("Yellow trace", true, 0xf6_ecc2, 0.35, 0.0, false),
+        }
+    }
+
+    /// How its surface stands: what a stick touches first, and the hills that the light shows.
+    pub fn relief(self) -> Grain {
+        match self {
+            Stock::Satin | Stock::Gloss | Stock::Smooth | Stock::Tracing | Stock::Detail => Grain::SMOOTH,
+            Stock::Matte | Stock::Blueprint | Stock::Blackboard => Grain::FINE,
+            Stock::Watercolour => Grain::ROUGH,
+            Stock::Brown | Stock::Grey => Grain::CARD,
         }
     }
 

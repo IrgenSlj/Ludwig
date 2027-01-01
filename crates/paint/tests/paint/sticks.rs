@@ -14,7 +14,7 @@ const RED: [u8; 3] = [200, 40, 30];
 const BLUE: [u8; 3] = [30, 60, 200];
 
 fn stick(kind: Kind) -> Stick {
-    Stick { kind, width: 4.0, colour: RED }
+    Stick { kind, width: 4.0, colour: RED, worth: 1.0 }
 }
 
 fn way(press: f64) -> Vec<Touch> {

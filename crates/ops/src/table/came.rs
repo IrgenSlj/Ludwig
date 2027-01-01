@@ -189,4 +189,5 @@ pub const CAME: &[&str] = &[
     "zoom_extents",
     "recipe",
     "keep_recipe",
+    "chalk",
 ];

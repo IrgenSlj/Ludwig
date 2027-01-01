@@ -40,8 +40,8 @@ painter ◀─ next frame ◀─ Effects ◀─ scene ◀───────�
 ## Across to the page
 
 `crates/sketchbook-web` exports one `Pad` to wasm. Commands and the keys' state cross as JSON, the scene as little-endian records (`wire.rs`): each item has an `f64` origin and `f32` offsets from it, so a
-drawing far from zero keeps its detail. Four modules: `drafting.wasm` (the session with all tools), and, loaded after the first paint or when first used, `analysis.wasm` (regions), `files.wasm`
-(SVG, PDF, DXF, `.mies`) and `solid.wasm` (3D). The session asks for the analysis through the page and refuses a region by name until it is there.
+drawing far from zero keeps its detail. Five modules: `drafting.wasm` (the session with all tools), and, loaded after the first paint or when first used, `analysis.wasm` (regions), `files.wasm`
+(SVG, PDF, DXF, `.mies`), `solid.wasm` (3D) and `paint.wasm` (what chalk leaves on the grain of a paper). The session asks for the analysis through the page and refuses a region by name until it is there.
 In 3D the meshes of all parts lie in one buffer, and a view paints many places with a few calls, as a building repeats few parts at many places (`batch3d.js`).
 
 The page is ES modules without a build step. The first lines of each file say what it is for; the main ones:
@@ -49,7 +49,7 @@ The page is ES modules without a build step. The first lines of each file say wh
 | Part | Files |
 |---|---|
 | Wiring | `app.js`, `wasm.js`, `input.js`, `scroll.js`, `scene.js` |
-| Painting | `paint.js`, `ground.js`, `parts.js`, `desk.js`; 3D: `brush3d.js`, `batch3d.js`, `ground3d.js`, `sky3d.js`, `pace3d.js`, `marks3d.js`, `picture3d.js`, `settle3d.js` |
+| Painting | `paint.js`, `ground.js`, `parts.js`, `dry.js` (chalk), `desk.js`; 3D: `brush3d.js`, `batch3d.js`, `ground3d.js`, `sky3d.js`, `pace3d.js`, `marks3d.js`, `picture3d.js`, `settle3d.js` |
 | Keys | `chrome.js`, `keys.js`, `tools.js`, `values.js`, `atpointer.js`, `modes.js`, `rest.js`, `fits.js`, `makesway.js` (the hint lets a passing pointer through); `icons.js` is written by `tools/icons/pad.py` |
 | Windows at the corners | `panelframe.js`, `frames.js`, `tiles.js`, and in them `line.js`, `agent.js`, `sift.js`, `properties.js` |
 | Lists and pop-ups | `lists.js` with `sheetlist.js` and `layerlist.js`, `popup.js` (the one template), `sheet.js`, `gridwindow.js` |
@@ -80,6 +80,10 @@ Ink goes to the sheet in hand, also under a trace. For each stretch of a line, i
 
 A line is cut at the painted outlines, torn edges included. All its pieces are one edit. Each sheet keeps the whole movement and the stretches that lie on it (`Stroke::kept`), so smoothing, pressure and taper are worked out
 once and are equal to the bit on both sides of a cut. The eraser shortens stretches and moves nothing. Exact lines and typed commands stay whole on their sheet.
+
+**Chalk** is a stroke like the others: what is stored is the way of the hand and how hard it pressed. Its paint follows from that, from the paper's grain and from the strokes before it, and is never
+stored (crate `paint`, decision A8). Strokes that follow each other on a sheet are one run, as a later one fills what an earlier one left bare; a pen line between them ends the run. The cells of its paint go with the zoom
+it was drawn at, in steps of two. The same bits come out natively and in wasm, so a print shows what the screen showed.
 
 Known limits: a stretch ends round under the edge that cuts it, so a wide marker at a slant leaves a small notch; the dot of a dotted line belongs to the paper its centre is on.
 

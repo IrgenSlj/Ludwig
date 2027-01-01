@@ -3,13 +3,13 @@
 
 import { readFileSync } from 'node:fs';
 import { gzipSize } from '../gzip.mjs';
-import { ANALYSIS_GZIP, DRAFTING_GZIP, FILES_GZIP, SOLID_GZIP, check } from './common.mjs';
+import { ANALYSIS_GZIP, DRAFTING_GZIP, FILES_GZIP, PAINT_GZIP, SOLID_GZIP, check } from './common.mjs';
 
 const bytes = (name) => readFileSync(new URL(`../../apps/pad/${name}.wasm`, import.meta.url));
 const [dBytes, aBytes] = [bytes('drafting'), bytes('analysis')];
 /** Bytes of each, gzipped. */
 export const sizes = {};
-for (const [name, limit] of Object.entries({ drafting: DRAFTING_GZIP, analysis: ANALYSIS_GZIP, files: FILES_GZIP, solid: SOLID_GZIP })) {
+for (const [name, limit] of Object.entries({ drafting: DRAFTING_GZIP, analysis: ANALYSIS_GZIP, files: FILES_GZIP, solid: SOLID_GZIP, paint: PAINT_GZIP })) {
   sizes[name] = gzipSize(bytes(name)).size;
   // GitHub's build of a module can be 0.05 % larger: a check elsewhere keeps a thousandth free, so it is red here first.
   const room = process.env.CI ? 0 : Math.ceil(limit / 1000);

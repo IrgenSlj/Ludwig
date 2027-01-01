@@ -18,8 +18,8 @@ pub struct Tile {
     pub(crate) paper: Box<[u8]>,
     /// How much pigment lies on a cell, in steps so fine that a light touch is one at least.
     pub(crate) much: Box<[u16]>,
-    /// Its colour, each channel squared, so that a mean of two is as light as both.
-    pub(crate) hue: Box<[[u16; 3]]>,
+    /// Its colour: red, green and blue, each for itself and squared, so that a mean of two is as light as both.
+    pub(crate) hue: [Box<[u16]>; 3],
 }
 
 impl Tile {
@@ -27,14 +27,20 @@ impl Tile {
         let side = SIDE as i32;
         let cell = |i: usize| tooth(at.0 * side + (i % SIDE) as i32, at.1 * side + (i / SIDE) as i32);
         let paper = (0..SIDE * SIDE).map(cell).collect();
-        Tile { paper, much: vec![0; SIDE * SIDE].into(), hue: vec![[0; 3]; SIDE * SIDE].into() }
+        Tile { paper, much: vec![0; SIDE * SIDE].into(), hue: [(); 3].map(|()| vec![0; SIDE * SIDE].into()) }
     }
 
     /// How high a cell stands with what lies on it, in quarters of a step: pigment fills the hollows.
     #[inline]
     pub(crate) fn top(&self, i: usize) -> i32 {
-        i32::from(self.paper[i]) * FINE + i32::from(self.much[i] >> 8)
+        top(self.paper[i], self.much[i])
     }
+}
+
+/// How high a cell of paper stands with so much pigment on it.
+#[inline]
+pub(crate) fn top(paper: u8, much: u16) -> i32 {
+    i32::from(paper) * FINE + i32::from(much >> 8)
 }
 
 /// A sheet's paint: the tiles that have some.
@@ -116,7 +122,7 @@ impl Surface {
             let cover = much / (much + COVERS);
             let light = 1.0 + (slope as f32 * RELIEF).clamp(-0.3, 0.3) * cover;
             let byte = |v: f32| v.clamp(0.0, 255.0) as u8;
-            out.extend(tile.hue[i].map(|c| byte(f32::from(c).sqrt() * light + 0.5)));
+            out.extend([0, 1, 2].map(|c| byte(f32::from(tile.hue[c][i]).sqrt() * light + 0.5)));
             out.push(byte(cover * WHOLE + 0.5));
         }
         out

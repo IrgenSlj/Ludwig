@@ -23,7 +23,7 @@ export function css(rgba) {
 
 /** One Path2D per part, ready to fill or stroke. */
 export function build(parts) {
-  return parts.map(({ kind, rgba, width, runs, text, hash, dash, start, closed, spans, both, at: from, along }) => {
+  return parts.map(({ kind, rgba, width, runs, text, hash, dash, start, closed, spans, both, at: from, along, cell, cut, mark, ways }) => {
     if (kind === KIND.ENDLESS) return { kind, colour: css(rgba), both, at: from, along };
     if (kind === KIND.PRESS || kind === KIND.LIT) return { kind, on: width === 1 };
     if (kind === KIND.IMAGE) {
@@ -32,6 +32,7 @@ export function build(parts) {
       path.moveTo(x0, y0), path.lineTo(x1, y1), path.lineTo(x2, y2), path.lineTo(x3, y3), path.closePath();
       return { kind, hash, corners: runs[0], path, alpha: (rgba & 0xff) / 255 };
     }
+    if (kind === KIND.DRY) return { kind, colour: css(rgba), alpha: (rgba & 0xff) / 255, width, cell, cut, mark, ways };
     if (kind === KIND.TEXT) return { kind, colour: css(rgba), frame: runs[0], lines: text.split('\n') };
     if (kind === KIND.LENS) {
       const [x, y, u, v, p = u, q = v] = runs[0];
@@ -68,6 +69,21 @@ export function build(parts) {
     if (kind === KIND.CLIP) return { kind, path: runs[0].length ? path : null };
     return { kind, colour: css(rgba), width, path };
   });
+}
+
+/** A stick's mark without its paint: a plain line, as wide. */
+function plain(g, p) {
+  if (!p.path) {
+    p.path = new Path2D();
+    for (const pts of p.ways) {
+      p.path.moveTo(pts[0], pts[1]);
+      for (let k = 0; k < pts.length; k += 2) p.path.lineTo(pts[k], pts[k + 1]);
+    }
+  }
+  g.strokeStyle = p.colour;
+  g.lineWidth = p.width;
+  g.lineCap = g.lineJoin = 'round';
+  g.stroke(p.path);
 }
 
 /** Text set in the frame's em square: x along the line, y down the lines. */
@@ -213,6 +229,9 @@ export function draw(g, parts, px, pictures, outline, thin) {
       case KIND.PRESS:
         if (p.on) g.save(), g.globalCompositeOperation = 'multiply';
         else g.restore();
+        break;
+      case KIND.DRY:
+        plain(g, p);
         break;
       case KIND.IMAGE:
         picture(g, p, px, pictures);

@@ -99,7 +99,7 @@ impl Shape {
         let place = item.place;
         let k = place.scale();
         let placed = |nodes: Vec<Node>| -> Vec<Node> {
-            nodes.into_iter().map(|n| Node { at: place.apply(n.at), r: n.r * k }).collect()
+            nodes.into_iter().map(|n| Node { at: place.apply(n.at), r: n.r * k, ..n }).collect()
         };
         match &item.body {
             Body::Stroke(s) if !s.kept.is_empty() || !s.turns.is_empty() => {
@@ -111,7 +111,7 @@ impl Shape {
             // As far as model space goes, and without a width.
             Body::Construction(c) => {
                 let ends = c.placed(&place).path().map(|p| [p.start(), p.end()]);
-                Shape::Line(ends.into_iter().flatten().map(|at| Node { at, r: 0.0 }).collect())
+                Shape::Line(ends.into_iter().flatten().map(|at| Node { at, r: 0.0, press: 0.0 }).collect())
             }
             Body::Path(p) => {
                 Shape::Path { path: p.clone(), place, radius: line_radius(item.medium, item.size, p.scale) }

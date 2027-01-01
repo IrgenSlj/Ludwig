@@ -23,13 +23,23 @@ pub enum Medium {
     Brush,
     /// Broad and steady. Zones.
     Marker,
+    /// A stick of chalk: it stays on the peaks of the paper, and the harder it is pressed the more of them it finds.
+    Chalk,
 }
 
 impl Medium {
-    pub const ALL: [Medium; 5] = [Medium::Pencil, Medium::Pen, Medium::TechnicalPen, Medium::Brush, Medium::Marker];
+    pub const ALL: [Medium; 6] =
+        [Medium::Pencil, Medium::Pen, Medium::TechnicalPen, Medium::Brush, Medium::Marker, Medium::Chalk];
 }
 
-names!(Medium { Pencil: "pencil", Pen: "pen", TechnicalPen: "technical_pen", Brush: "brush", Marker: "marker" });
+names!(Medium {
+    Pencil: "pencil",
+    Pen: "pen",
+    TechnicalPen: "technical_pen",
+    Brush: "brush",
+    Marker: "marker",
+    Chalk: "chalk"
+});
 
 /// The colour pencil's own ink, red, while it was a medium of its own.
 const RED: Colour = Colour(0xa8_4a2c);

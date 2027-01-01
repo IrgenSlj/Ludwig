@@ -1,0 +1,22 @@
+[package]
+name = "ludwig-paint-web"
+description = "The paint module of Ludwig's page: what chalk, pastel and charcoal leave on a sheet, worked out as the hand draws."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.agora]
+layer = 6
+
+[lints]
+workspace = true
+
+[lib]
+doctest = false
+test = false
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+ludwig-paint = { path = "../paint" }

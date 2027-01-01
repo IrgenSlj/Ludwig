@@ -8,6 +8,7 @@ import { DESK, Grounds } from './ground.js';
 import { build, draw } from './parts.js';
 import { Instruments } from './desk.js';
 import { zeroCross } from './zerocross.js';
+import { Runs } from './dry.js';
 
 /** The box of a canvas, given in CSS px of which each is `k` of its own, on the paper's white. */
 export function cutOut(canvas, box, k) {
@@ -23,6 +24,8 @@ export function cutOut(canvas, box, k) {
 /** The marks of a drawing seen through dark paper: a light wash that leaves them some of their colour. */
 const UNDER_DARK = 'rgba(226,234,246,.8)';
 
+const isDry = (part) => part.kind === KIND.DRY;
+
 export class Painter {
   constructor(canvas) {
     this.canvas = canvas;
@@ -33,6 +36,9 @@ export class Painter {
     this.faint = null; // the marks of a sketch that is fainter, on their way
     this.items = new Map(); // handle -> { sheet, ox, oy, parts, box }
     this.orders = new Map(); // sheet -> [handle]
+    this.dry = new Set(); // the handles of items that a stick drew
+    this.runs = new Runs();
+    this.steps = new Map(); // sheet -> what `inSteps` made of it
     this.layers = [];
     this.draft = null;
     /** More of the draft, on other sheets. */
@@ -64,9 +70,11 @@ export class Painter {
   /** Applies scene records. */
   apply(view) {
     const self = this;
+    this.steps.clear();
     decode(view, {
       reset() {
         self.items.clear();
+        self.dry.clear();
         self.orders.clear();
         self.draft = null;
         self.aside = [];
@@ -75,12 +83,15 @@ export class Painter {
       layers(list) {
         for (const l of list) l.over = build(l.over);
         self.layers = list;
+        self.runs.keep(new Set(list.map((l) => l.sheet)));
       },
       remove(h) {
         self.items.delete(h);
+        self.dry.delete(h);
       },
       upsert(h, sheet, ox, oy, parts, box) {
         self.items.set(h, { sheet, ox, oy, parts: build(parts), box });
+        self.dry[parts.some(isDry) ? 'add' : 'delete'](h);
       },
       order(sheet, handles) {
         self.orders.set(sheet, handles);
@@ -159,8 +170,8 @@ export class Painter {
     const snapshot = new Painter(canvas);
     snapshot.off.width = canvas.width;
     snapshot.off.height = canvas.height;
-    const { m, dpr, layers, items, orders, names, model } = this;
-    Object.assign(snapshot, { m, dpr, layers, items, orders, names, model, plotting: true, ...but });
+    const { m, dpr, layers, items, orders, dry, names, model } = this;
+    Object.assign(snapshot, { m, dpr, layers, items, orders, dry, names, model, plotting: true, runs: this.runs.lend(), ...but });
     if (this.screenLive && !video.hidden && video.videoWidth && video.videoHeight && video.readyState >= 2) {
       snapshot.plotVideo = video;
     }
@@ -169,6 +180,7 @@ export class Painter {
       snapshot.instruments.desk = this.instruments.desk;
     }
     snapshot.frame();
+    snapshot.runs.keep(new Set());
     // Print the rendered pixels so the browser's PDF renderer preserves the canvas textures and blends.
     const { width, height } = canvas;
     const pixels = snapshot.g.getImageData(0, 0, width, height);
@@ -196,6 +208,7 @@ export class Painter {
 
   /** Marks the view to be drawn again. */
   again() {
+    this.steps.clear();
     this.dirty = true;
   }
 
@@ -338,16 +351,71 @@ export class Painter {
     this.instruments.frame(m, dpr, below);
   }
 
+  /** The marks of a sheet and its draft, in order, where a stick drew some: `{ it }` to paint by itself, or a run of sticks as
+   * `{ parts, its, cell, alpha, cut, laid }`. Null for a sheet of ink alone. */
+  inSteps({ sheet, tooth }) {
+    const known = this.steps.get(sheet);
+    if (known !== undefined) return known;
+    const drafts = [this.draft, ...this.aside].filter((d) => d?.sheet === sheet);
+    const hidden = this.draft?.sheet === sheet ? this.draft.hidden : null;
+    const order = (this.orders.get(sheet) ?? []).filter((h) => !hidden?.has(h));
+    let steps = null;
+    if (order.some((h) => this.dry.has(h)) || drafts.some((d) => d.parts.some(isDry))) {
+      steps = [];
+      for (const it of [...order.map((h) => this.items.get(h)).filter(Boolean), ...drafts]) this.step(it, steps);
+      this.runs.fit(sheet, tooth, steps.filter((s) => s.parts));
+    }
+    this.steps.set(sheet, steps);
+    return steps;
+  }
+
+  /** Adds an item to the steps: sticks go on with the run before them, if nothing lies between. */
+  step(it, steps) {
+    for (const part of it.parts) {
+      const end = steps.at(-1);
+      if (!isDry(part)) {
+        if (end?.of === it && end.it) end.it.parts.push(part);
+        else steps.push({ of: it, it: { ...it, parts: [part] } });
+      } else if (end?.parts && end.cell === part.cell && end.alpha === part.alpha) {
+        end.parts.push(part), end.its.push(it);
+        end.cut ||= part.cut;
+      } else {
+        steps.push({ parts: [part], its: [it], cell: part.cell, alpha: part.alpha, cut: part.cut, laid: null });
+      }
+    }
+  }
+
+  /** A run of sticks: its paint, and a plain line for each that is not in it yet. */
+  sticks(g, m, { parts, its, alpha, cut, laid }, px, outline) {
+    const plain = (p, i) => this.paint(g, m, { ...its[i], parts: [p] }, px, outline);
+    if (!laid) return parts.forEach(plain);
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    if (cut && outline) g.clip(outline);
+    g.globalAlpha *= alpha;
+    laid.draw(g, m, this.dpr);
+    g.restore();
+    parts.forEach((p, i) => laid.lacks(p) && plain(p, i));
+  }
+
   /** Committed marks and the transient draft on this sheet, its cut ink inside the paper's `outline`. */
   marks(g, layer, m, box, px, outline) {
+    const steps = this.inSteps(layer);
+    const far = ({ box: b0, ox, oy }) => b0 && (ox + b0[2] < box[0] || ox + b0[0] > box[2] || oy + b0[3] < box[1] || oy + b0[1] > box[3]);
+    if (steps) {
+      const thin = layer.thin && !this.plotting;
+      for (const step of steps) {
+        if (step.parts) this.sticks(g, m, step, px, outline);
+        else if (!far(step.it)) this.paint(g, m, step.it, px, outline, thin);
+      }
+      return;
+    }
     const hidden = this.draft && this.draft.sheet === layer.sheet ? this.draft.hidden : null;
     const thin = layer.thin && !this.plotting;
     for (const h of this.orders.get(layer.sheet) || []) {
       if (hidden && hidden.has(h)) continue;
       const it = this.items.get(h);
-      if (!it) continue;
-      const { box: b0, ox, oy } = it;
-      if (ox + b0[2] < box[0] || ox + b0[0] > box[2] || oy + b0[3] < box[1] || oy + b0[1] > box[3]) continue;
+      if (!it || far(it)) continue;
       this.paint(g, m, it, px, outline, thin);
     }
     if (this.draft && this.draft.sheet === layer.sheet) this.paint(g, m, this.draft, px, outline, thin);

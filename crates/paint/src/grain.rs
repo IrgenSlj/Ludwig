@@ -16,6 +16,9 @@ pub struct Grain {
 }
 
 impl Grain {
+    /// All papers; a page names one by its place here.
+    pub const ALL: [Grain; 4] = [Grain::SMOOTH, Grain::FINE, Grain::ROUGH, Grain::CARD];
+
     /// Pressed smooth: a pen runs over it, chalk lies evenly.
     pub const SMOOTH: Grain = Grain { hills: [0.0, 0.03, 0.05], fibre: 0.1 };
     /// Drawing paper with a fine tooth.

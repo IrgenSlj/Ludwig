@@ -65,7 +65,7 @@ impl Run {
 
     /// Goes on with the last mark where `to` is the same mark and more.
     fn grow(&mut self, to: &Mark, changed: &mut BTreeSet<At>) -> bool {
-        let (Some(last), Some(mut line)) = (self.marks.last_mut(), self.line) else { return false };
+        let (Some(last), Some(mut line)) = (self.marks.last_mut(), self.line.clone()) else { return false };
         let ([was], [way]) = (&last.ways[..], &to.ways[..]) else { return false };
         if last.stick != to.stick || !way.starts_with(was) {
             return false;
