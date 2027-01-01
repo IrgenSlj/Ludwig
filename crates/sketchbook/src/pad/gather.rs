@@ -10,7 +10,7 @@ use crate::taps::Pointer;
 pub(super) use crate::tool::Things;
 use crate::tool::catalogue::{Entry, Kind};
 use crate::tool::talk::Talk;
-use crate::tool::{Act, Select, Shift, Spot, Tool, under};
+use crate::tool::{Act, Outcome, Select, Shift, Spot, Tool, under};
 use ludwig_book::Point2;
 use ludwig_book::extent;
 use ludwig_book::flight;
@@ -18,7 +18,7 @@ use ludwig_book::grid::{Grid, shown};
 use ludwig_book::group;
 use ludwig_book::hit::innermost;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
-use ludwig_book::model::{Anchor, Item, ItemId, PartId};
+use ludwig_book::model::{Anchor, Item, ItemId, PartId, SheetId};
 use ludwig_book::places::PlaceId;
 use ludwig_ops::REST;
 use ludwig_ops::table::ludwig as l;
@@ -91,7 +91,45 @@ pub(super) fn solid_things(solids: impl IntoIterator<Item = Solid>) -> Things {
     Things { solids: solids.into_iter().map(Spot::from).collect(), ..Things::default() }
 }
 
+/// What a command that works on the lines of one drawing says of so many solids that it cannot.
+pub(super) fn left_out(solids: usize) -> Option<String> {
+    let what = if solids == 1 { "One solid is".to_owned() } else { format!("{solids} solids are") };
+    (solids > 0).then(|| format!("{what} left out: this works on lines of the drawing in hand"))
+}
+
 impl Pad {
+    /// Whether what is picked lies where the entry's command can work on it (2.25). One that knows no more than one drawing gets that in
+    /// hand, from 3D, where all lies on one; of things that lie on several it says so, and they stay picked.
+    pub(super) fn lies_on_one(&mut self, entry: &'static Entry) -> bool {
+        let tool = entry.make();
+        if self.erases(entry.id) || tool.as_ref().is_some_and(|t| t.away().is_some()) {
+            return true;
+        }
+        let (things, solids) = (self.leaves(), tool.as_ref().is_some_and(|t| t.solids().is_some()));
+        let on = things.drawings(&self.book, &self.sheet, !solids);
+        if on.iter().all(|one| *one == self.sheet) || !self.begins_with(entry, tool, things.items) {
+            return true;
+        }
+        if let [one] = &on[..] {
+            if self.in_space && self.picks() {
+                self.turn_to(one.clone());
+            }
+            return true;
+        }
+        self.refuse(format!("They lie on {} drawings: {} works on one", on.len(), entry.name));
+        false
+    }
+
+    /// Whether the entry's command works on these. One that draws something new says nothing of them, and one that has no use for them says so
+    /// itself (V219).
+    fn begins_with(&mut self, entry: &'static Entry, tool: Option<Box<dyn Tool>>, items: Vec<ItemId>) -> bool {
+        entry.cmd.needs.selection
+            || tool.is_some_and(|mut tool| {
+                let out = tool.hand(items, &mut cx!(self, entry));
+                out.refusal.is_none() && out != Outcome::default()
+            })
+    }
+
     /// Whether an entry's command has what it works on picked, when it starts with nothing selected.
     pub(super) fn gathers(entry: &Entry) -> bool {
         entry.cmd.needs.selection && matches!(entry.kind, Kind::Plug(_))
@@ -121,9 +159,8 @@ impl Pad {
             let outlines = things.outlines(&self.book, &self.sheet);
             things.solids.clear();
             things.add(Things { items: outlines, ..Things::default() });
-            if left > 0 {
-                let what = if left == 1 { "One solid is".to_owned() } else { format!("{left} solids are") };
-                self.report(format!("{what} left out: this works on lines of the drawing in hand"));
+            if let Some(said) = left_out(left) {
+                self.report(said);
             }
         }
         if op.away().is_none() && !things.away.is_empty() {
@@ -235,17 +272,14 @@ impl Pad {
     pub(super) fn pick_solid(&mut self, solid: Option<Solid>, by: By) {
         self.pointed(by);
         self.changed.chrome = true;
-        let mut all = solid.as_ref().map(|s| self.stair(s)).unwrap_or_default();
+        let all = solid.as_ref().map(|s| self.stair(s)).unwrap_or_default();
         if self.picks() {
-            let (more, now) = (self.adds(by), self.held_things());
-            let known = now.solids.len() == now.len()
-                && now.len() == all.len()
-                && solid_things(all.clone()).less(&now).is_empty();
-            if known && !more {
-                all = solid.into_iter().collect();
+            let (mut all, more, now) = (self.with_group(all), self.adds(by), self.held_things());
+            if !more && now.len() == all.len() && all.clone().less(&now).is_empty() {
+                all = solid_things(solid);
             }
             if !(all.is_empty() && more) {
-                self.takes_things(solid_things(all), more);
+                self.takes_things(all, more);
             }
             return;
         }
@@ -270,6 +304,27 @@ impl Pad {
         whole.into_iter().map(|(part, place)| Solid { part, place: Some(place.0) }).collect()
     }
 
+    /// These solids, and all that is in a group with the outline of one: a group is picked whole (R4), in 3D too.
+    pub(super) fn with_group(&self, solids: Vec<Solid>) -> Things {
+        let mut all = solid_things(solids);
+        let mut tied: Vec<(SheetId, ItemId)> = Vec::new();
+        for (part, _) in &all.solids {
+            let Some(def) = self.book.part(part).map(|p| &p.def) else { continue };
+            let Some(on) = self.book.sheet(&def.of) else { continue };
+            let whole = group::whole(on, std::slice::from_ref(&def.outline));
+            if whole.len() > 1 && !tied.iter().any(|(sheet, id)| *sheet == def.of && *id == def.outline) {
+                tied.extend(whole.into_iter().map(|id| (def.of.clone(), id)));
+            }
+        }
+        for (sheet, id) in tied {
+            let made = self.book.parts.iter().filter(|p| !p.meta.deleted && p.def.of == sheet && p.def.outline == id);
+            let solids: Vec<Spot> = made.flat_map(|p| p.def.places.iter().map(|at| (p.id(), Some(at.id)))).collect();
+            let none = solids.is_empty();
+            all.add(if none { self.lines_on(&sheet, vec![id]) } else { Things { solids, ..Things::default() } });
+        }
+        all
+    }
+
     /// The solids in a window: a command that asks for its things holds them too, and at rest they are picked.
     pub(super) fn pick_solids(&mut self, solids: Vec<Solid>, by: By) {
         if !self.windows() {
@@ -277,7 +332,7 @@ impl Pad {
         }
         self.pointed(by);
         self.changed.chrome = true;
-        self.adds_things(solid_things(solids), self.adds(by));
+        self.adds_things(self.with_group(solids), self.adds(by));
     }
 
     /// The same for all that a window takes: with `more` it adds, and takes nothing away.
@@ -309,6 +364,9 @@ impl Pad {
         }
         let Some(tool) = self.entry.make() else { return false };
         self.changed.chrome = true;
+        if !self.lies_on_one(self.entry) {
+            return true;
+        }
         let things = self.usable(&*tool, self.held_things());
         if things.is_empty() {
             self.hold(things);

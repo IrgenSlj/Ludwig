@@ -1,7 +1,8 @@
 //! Group and ungroup (R4), delete and bring to front, by hand on what is selected and by call on the items named ([`ludwig_book::group`]).
 
 use super::Pad;
-use crate::tool::Cx;
+use super::gather::left_out;
+use crate::tool::{Cx, and};
 use ludwig_book::edit::Edit;
 use ludwig_book::group;
 use ludwig_book::json::{Fields, Value};
@@ -104,13 +105,20 @@ impl Pad {
 
     /// Lays what is selected above or under everything else. It stays selected.
     pub(super) fn reorder(&mut self, to: fn(&Sheet, &[ItemId]) -> Vec<Edit>) {
-        let (items, said) = self.free();
+        let (items, said) = self.free_lines();
         let edits = self.book.sheet(&self.sheet).map_or_else(Vec::new, |s| to(s, &items));
         if edits.is_empty() {
-            self.refuse("nothing is selected".into());
+            self.refuse(said.unwrap_or_else(|| "nothing is selected".into()));
         } else {
             self.commit_saying(edits, said);
         }
+    }
+
+    /// What is selected on this drawing and may change, and what is said of the rest, the solids too that are no line of it.
+    fn free_lines(&mut self) -> (Vec<ItemId>, Option<String>) {
+        let left = left_out(self.held_things().not_whole(&self.book, &self.sheet));
+        let (items, locked) = self.free();
+        (items, and(left, locked))
     }
 
     /// What is selected and may change, and what is said of the rest ([`Cx::free`]).
@@ -131,7 +139,7 @@ impl Pad {
 
     /// Ties what is selected, or dissolves its groups. It stays selected.
     pub(super) fn group(&mut self, on: bool) {
-        let (items, said) = self.free();
+        let (items, said) = self.free_lines();
         let Some(sheet) = self.book.sheet(&self.sheet) else { return };
         let edits = match (items.is_empty(), on) {
             (true, _) => Err("nothing is selected"),
@@ -140,7 +148,7 @@ impl Pad {
         };
         match edits {
             Ok(edits) => drop(self.commit_saying(edits, said)),
-            Err(why) => self.refuse(why.into()),
+            Err(why) => self.refuse(said.unwrap_or_else(|| why.into())),
         }
     }
 }

@@ -174,6 +174,23 @@ impl Things {
         all
     }
 
+    /// The drawings that the lines lie on, and with `solids` those that the outlines of the solids held whole lie on; each once.
+    pub(crate) fn drawings(&self, book: &Book, sheet: &SheetId, solids: bool) -> Vec<SheetId> {
+        fn once<'a>(all: &mut Vec<&'a SheetId>, on: &'a SheetId) {
+            if !all.contains(&on) {
+                all.push(on);
+            }
+        }
+        let (mut all, mut of) = (Vec::new(), Vec::new());
+        Some(sheet).filter(|_| !self.items.is_empty()).into_iter().for_each(|on| once(&mut all, on));
+        self.away.iter().for_each(|(on, _)| once(&mut all, on));
+        if solids {
+            self.solids.iter().filter_map(|(part, _)| book.part(part)).for_each(|p| once(&mut of, &p.def.of));
+        }
+        of.into_iter().filter(|on| !self.outlines(book, on).is_empty()).for_each(|on| once(&mut all, on));
+        all.into_iter().cloned().collect()
+    }
+
     /// How many of the solids are not held in all of their places, or are drawn on another sheet.
     pub(crate) fn not_whole(&self, book: &Book, sheet: &SheetId) -> usize {
         let whole = self.outlines(book, sheet);

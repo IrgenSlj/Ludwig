@@ -195,8 +195,11 @@ impl Pad {
     /// Starts an entry's command. Another preset of the command in hand keeps what is in progress and takes over.
     pub(super) fn start(&mut self, entry: &'static Entry) {
         let asks = Self::gathers(entry) || self.erases(entry.id);
-        if entry.cmd.needs.selection && !asks && self.tool.selection().is_empty() {
+        if entry.cmd.needs.selection && !asks && self.holds_none() {
             return self.refuse("nothing is selected".into());
+        }
+        if !self.lies_on_one(entry) {
+            return;
         }
         if matches!(entry.kind, Kind::Instant(_)) {
             if INSTANTS.iter().any(|(c, _)| *c == entry.cmd) {

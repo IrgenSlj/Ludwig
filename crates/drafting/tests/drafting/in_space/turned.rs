@@ -2,20 +2,30 @@
 //! its own drawing: it turns there, and lies as high over it as the command has it.
 
 use super::away::{FACE, UP, open, pick_all, three, undo};
-use super::lines::{picked, window};
-use super::{enter, notice, run, sight, stands, typed};
+use super::lines::{click, picked, window};
+use super::{enter, notice, part, run, sight, typed};
 use crate::rig::Rig;
 use crate::rig::framed::{commit, sid};
 use ludwig_book::edit::Edit;
 use ludwig_book::model::ItemId;
-use ludwig_book::{Point3, figures};
+use ludwig_book::{Point3, Vec3, extent, figures};
 use ludwig_math::sorted::sort_by;
 
 /// The three lines, by the drawing each lies on, as they are drawn there.
 const DRAWINGS: [&str; 3] = ["front", "frame", "sill"];
 /// Where each of them begins and ends in the model, and where the picked post stands.
 const WAS: [[i64; 6]; 3] = [[0, 0, 1000, 4000, 0, 1000], [0, 2000, 0, 4000, 2000, 0], [0, 3000, 0, 4000, 3000, 0]];
-const POST: [i64; 3] = [1000, 0, 0];
+const POST: [i64; 3] = [4000, 0, 0];
+
+/// The middle of the picked post and its foot, whole mm: as it stands in the model, wherever its outline lies.
+fn post(r: &Rig) -> [i64; 3] {
+    let (book, part) = (r.pad.book(), part(r, "Post"));
+    let place = &part.def.places[1];
+    let along = |way| extent::along(book, part, place.pose, way).unwrap();
+    let [[x0, x1], [y0, y1], [z, _]] =
+        [Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 1.0, 0.0), Vec3::new(0.0, 0.0, 1.0)].map(along);
+    [(x0 + x1) / 2.0, (y0 + y1) / 2.0, z].map(|n| n.round() as i64)
+}
 
 /// The lines longer than 1.5 m, which the frame has none of, from the end that is further left or lower, whole mm.
 fn lie(r: &Rig) -> Vec<[i64; 6]> {
@@ -23,7 +33,7 @@ fn lie(r: &Rig) -> Vec<[i64; 6]> {
     let ends = |line: figures::Drawn| {
         let [a, b] = line.edges[0];
         let mut ends = [whole(a), whole(b)];
-        ends.sort_unstable();
+        sort_by(&mut ends, |a, b| a.cmp(b));
         let [[a, b, c], [d, e, f]] = ends;
         [a, b, c, d, e, f]
     };
@@ -46,11 +56,18 @@ fn sorted(mut all: Vec<[i64; 6]>) -> Vec<[i64; 6]> {
 /// Picks all three and the post: by clicks, or by one window that it takes them with.
 fn pick(r: &mut Rig, by_window: bool) {
     if by_window {
-        window(r, [-100.0, 3100.0], [4100.0, -100.0], &[1]);
+        window(r, [4100.0, 3100.0], [1500.0, -100.0], &[1]);
         assert_eq!(picked(r), (3, vec![1]), "{}", notice(r));
     } else {
         pick_all(r, true);
     }
+}
+
+/// The lines alone: of one solid in many places each command asks whether all of them go.
+fn pick_lines(r: &mut Rig) {
+    pick_all(r, true);
+    click(r, FACE[0], Some((1, FACE)), true);
+    assert_eq!(picked(r), (3, vec![]));
 }
 
 fn steps(r: &mut Rig, id: &str, all: &[&str]) {
@@ -72,7 +89,7 @@ fn each_command_takes_the_lines_of_all_drawings_and_the_post_in_one_step() {
             &["0,1000", "4000,1000"],
             (
                 [[0, 2000, 1000, 4000, 2000, 1000], [0, 0, 0, 4000, 0, 0], [0, -1000, 0, 4000, -1000, 0]],
-                [1000, 2000, 0],
+                [4000, 2000, 0],
             ),
         ),
         // Over one along y it is mirrored on the front.
@@ -81,7 +98,7 @@ fn each_command_takes_the_lines_of_all_drawings_and_the_post_in_one_step() {
             &["500,0", "500,1000"],
             (
                 [[-3000, 0, 1000, 1000, 0, 1000], [-3000, 2000, 0, 1000, 2000, 0], [-3000, 3000, 0, 1000, 3000, 0]],
-                [0, 0, 0],
+                [-3000, 0, 0],
             ),
         ),
         (
@@ -89,18 +106,18 @@ fn each_command_takes_the_lines_of_all_drawings_and_the_post_in_one_step() {
             &["500,1000", "180"],
             (
                 [[-3000, 2000, 1000, 1000, 2000, 1000], [-3000, 0, 0, 1000, 0, 0], [-3000, -1000, 0, 1000, -1000, 0]],
-                [0, 2000, 0],
+                [-3000, 2000, 0],
             ),
         ),
         (
             "scale",
             &["0,0", "2"],
-            ([[0, 0, 2000, 8000, 0, 2000], [0, 4000, 0, 8000, 4000, 0], [0, 6000, 0, 8000, 6000, 0]], [2000, 0, 0]),
+            ([[0, 0, 2000, 8000, 0, 2000], [0, 4000, 0, 8000, 4000, 0], [0, 6000, 0, 8000, 6000, 0]], [8000, 0, 0]),
         ),
         (
             "scale",
             &["0,1000", "0.5"],
-            ([[0, 500, 500, 2000, 500, 500], [0, 1500, 0, 2000, 1500, 0], [0, 2000, 0, 2000, 2000, 0]], [500, 500, 0]),
+            ([[0, 500, 500, 2000, 500, 500], [0, 1500, 0, 2000, 1500, 0], [0, 2000, 0, 2000, 2000, 0]], [2000, 500, 0]),
         ),
         // Moved, and moved with half a turn.
         (
@@ -108,7 +125,7 @@ fn each_command_takes_the_lines_of_all_drawings_and_the_post_in_one_step() {
             &["0,0", "0,500", "1000,0", "1000,500"],
             (
                 [[0, 500, 1000, 4000, 500, 1000], [0, 2500, 0, 4000, 2500, 0], [0, 3500, 0, 4000, 3500, 0]],
-                [1000, 500, 0],
+                [4000, 500, 0],
             ),
         ),
         (
@@ -116,11 +133,11 @@ fn each_command_takes_the_lines_of_all_drawings_and_the_post_in_one_step() {
             &["0,0", "0,500", "1000,0", "-1000,500"],
             (
                 [[-4000, 500, 1000, 0, 500, 1000], [-4000, -1500, 0, 0, -1500, 0], [-4000, -2500, 0, 0, -2500, 0]],
-                [-1000, 500, 0],
+                [-4000, 500, 0],
             ),
         ),
     ];
-    for (id, said, (lines, post)) in all {
+    for (id, said, (lines, to)) in all {
         for by_window in [false, true] {
             let mut r = three();
             let were = on_each(&r);
@@ -128,11 +145,10 @@ fn each_command_takes_the_lines_of_all_drawings_and_the_post_in_one_step() {
             steps(&mut r, id, said);
             let what = format!("{id} {said:?}, by a window: {by_window}: {}", notice(&mut r));
             assert_eq!(lie(&r), sorted(lines.to_vec()), "{what}");
-            let at = stands(&r)[1];
-            assert_eq!(at, post, "{what}");
+            assert_eq!(post(&r), to, "{what}");
             assert_eq!(on_each(&r), were, "each on the drawing it was on: {what}");
             undo(&mut r);
-            assert_eq!((lie(&r), stands(&r)[1]), (WAS.to_vec(), POST), "one Undo: {what}");
+            assert_eq!((lie(&r), post(&r)), (WAS.to_vec(), POST), "one Undo: {what}");
         }
     }
 }
@@ -146,15 +162,15 @@ fn what_would_leave_its_plane_is_refused_by_the_name_of_its_drawing() {
         pick_all(&mut r, true);
         steps(&mut r, id, &said);
         assert!(notice(&mut r).contains("on Front"), "{id} {said:?}: {}", notice(&mut r));
-        assert_eq!((lie(&r), stands(&r)[1]), (WAS.to_vec(), POST), "{id} {said:?}");
+        assert_eq!((lie(&r), post(&r)), (WAS.to_vec(), POST), "{id} {said:?}");
     }
     let mut r = three();
     pick_all(&mut r, true);
-    super::lines::click(&mut r, UP, None, true);
+    click(&mut r, UP, None, true);
     assert_eq!(picked(&r), (2, vec![1]), "{}", notice(&mut r));
     steps(&mut r, "rotate", &["0,0", "90"]);
     let turned = vec![[-3000, 0, 0, -3000, 4000, 0], [-2000, 0, 0, -2000, 4000, 0], WAS[0]];
-    assert_eq!((lie(&r), stands(&r)[1]), (turned, [0, 1000, 0]), "{}", notice(&mut r));
+    assert_eq!((lie(&r), post(&r)), (turned, [0, 4000, 0]), "{}", notice(&mut r));
 }
 
 /// With nothing of the drawing in hand among them, and no solid.
@@ -166,7 +182,7 @@ fn a_line_of_the_front_alone_is_mirrored_turned_and_scaled() {
         ("scale", ["0,0", "2"], [0, 0, 2000, 8000, 0, 2000]),
     ] {
         let mut r = three();
-        super::lines::click(&mut r, UP, None, false);
+        click(&mut r, UP, None, false);
         open(&mut r, "frame");
         r.in_3d();
         steps(&mut r, id, &said);
@@ -182,11 +198,14 @@ fn the_originals_stay_on_every_drawing_where_a_copy_is_asked_for() {
     {
         let mut r = three();
         let were = on_each(&r);
-        pick_all(&mut r, true);
+        pick_lines(&mut r);
         run(&mut r, id);
-        let keep = if id == "mirror" { r#"{"do":"cycle"}"# } else { r#"{"do":"close"}"# };
         typed(&mut r, said[0]);
-        r.cmd(keep);
+        if id == "mirror" {
+            r.cmd(r#"{"do":"cycle"}"#);
+        } else {
+            typed(&mut r, "copy");
+        }
         typed(&mut r, said[1]);
         let now = on_each(&r);
         assert!(WAS.iter().all(|line| lie(&r).contains(line)), "{id}: {:?}, {}", lie(&r), notice(&mut r));
@@ -206,9 +225,7 @@ fn a_scale_one_way_is_that_way_in_the_model_on_every_drawing() {
         (3, [[0, 0, 2000, 4000, 0, 2000], WAS[1], WAS[2]]),
     ] {
         let mut r = three();
-        pick_all(&mut r, true);
-        // One solid of many places gets another size in all of them, so here the lines go alone.
-        super::lines::click(&mut r, FACE[0], Some((1, FACE)), true);
+        pick_lines(&mut r);
         run(&mut r, "scale");
         for _ in 0..tabs {
             r.cmd(r#"{"do":"cycle"}"#);
@@ -227,7 +244,7 @@ fn a_line_over_its_drawing_gets_higher_with_the_scale_and_keeps_its_height_in_a_
         let line = r.pad.book().sheet(&sid("frame")).unwrap().live().last().unwrap().meta.id.clone();
         commit(&mut r, vec![Edit::Lift { sheet: sid("frame"), id: ItemId(line), high: Some(500.0) }]);
         r.in_3d();
-        window(&mut r, [-100.0, 3100.0], [4100.0, -100.0], &[]);
+        window(&mut r, [4100.0, 3100.0], [1500.0, -100.0], &[]);
         assert_eq!(picked(&r).0, 3, "{}", notice(&mut r));
         r
     };

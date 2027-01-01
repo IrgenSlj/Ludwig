@@ -12,8 +12,13 @@ fn seen([x, y, z]: [f64; 3], face: Option<[[f64; 3]; 2]>) -> String {
 }
 
 pub(super) fn click(r: &mut Rig, at: [f64; 3], solid: Option<(u32, [[f64; 3]; 2])>, more: bool) {
-    let post = part(r, "Post").id().0;
-    let on = solid.map(|(place, _)| format!(r#""part":"{post}","place":{place},"#)).unwrap_or_default();
+    click_on(r, "Post", at, solid, more);
+}
+
+/// The same where the solid in sight there has this name.
+pub(super) fn click_on(r: &mut Rig, name: &str, at: [f64; 3], solid: Option<(u32, [[f64; 3]; 2])>, more: bool) {
+    let id = part(r, name).id().0;
+    let on = solid.map(|(place, _)| format!(r#""part":"{id}","place":{place},"#)).unwrap_or_default();
     let seen = seen(at, solid.map(|s| s.1));
     r.cmd(&format!(r#"{{"do":"part",{on}"more":{more},"touch":false,"seen":{seen}}}"#));
 }

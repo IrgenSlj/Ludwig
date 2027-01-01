@@ -60,9 +60,15 @@ is on a drawing, and what it makes is the same. A line behind a solid is not tak
 brings that one in hand, unless the command holds something of the one before.
 
 What is picked stays picked as another drawing comes in hand, and shows in every view of it (V437). So a selection holds lines of several
-drawings at once: a click with Shift adds one of another drawing, and a window in 3D takes the lines of all of them. Move, Copy and
-Delete take them all, with the solids among them, as one step. Each goes as far in the model, so what goes along one drawing may leave
-the plane of another, and lies that much higher on it. A line on a page has no place in the model, and Move says so.
+drawings at once: a click with Shift adds one of another drawing, and a window in 3D takes the lines of all of them. Move, Copy, Rotate,
+Mirror, Align, Scale and Delete take them all, with the solids among them, as one step. What is done is done in the model, once for all
+of them: what goes along one drawing may leave the plane of another, and lies that much higher on it, and a scale takes a line as far
+from the point that stays as it takes a solid. A line that would no longer lie level with its drawing, as one on Front that is turned on
+Top, is refused by the name of the drawing. A line on a page has no place in the model, and Move says so.
+
+Every other command works on one drawing. With lines of several it says so, "They lie on 2 drawings: Join works on one", and does not
+begin; where all of them lie on one, 3D brings that in hand. A group too is of one drawing, lines and solids: in 3D a click on one takes
+all of it, and one more click on a solid that alone. `Z` brings all that is picked into sight, in 3D too.
 
 Few commands leave 3D, and each says why: the sketch's
 pens and papers, what belongs to a page, and Named value. Grid and Stair stand on a floor plan: from an upright view they take one by

@@ -296,7 +296,10 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Rejected:** keys that follow the view (V271): the owner used it for four days and it was in the way.
 - **One selection** (V408, V410, V412). The session holds lines and solids in one set, and each command takes from it what it works on, so a Move
   takes both. On a drawing a click still takes the line that is there: the outline of a solid moves with its solid. An undo keeps what is picked,
-  for both kinds.
+  for both kinds. It may hold lines of several drawings (V437). One function asks for each of them where the command takes the plane it lies
+  in (`drafting/src/away.rs`), so no command has rules of its own, and a line that would leave its plane is refused, not laid flat. A command
+  of one drawing refuses lines of two in place of leaving some out: who picked both meant both. A group stays on one drawing, for it is a
+  name that things of one drawing share, and one over several would change the saved file.
 - **Every command works in the view in hand** (V428). A tool says what its step looks for, a place, a line or a side (`Tool::seeks`), and the
   session finds it by the line of sight (`pad/sight.rs`), so no tool says of itself whether it works in 3D. What stays flat stands in the command
   table with its reason (`Needs.seen`). `every_view.rs` runs the same hands over every command on a drawing and in 3D, and compares what is made.

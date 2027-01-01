@@ -931,6 +931,7 @@ mod both;
 mod building;
 mod drawn;
 mod expected;
+mod flat;
 mod height;
 mod lines;
 mod panel;

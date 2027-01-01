@@ -3,7 +3,7 @@
 //! lies there is found here, among the pieces that 3D paints ([`figures::drawn`]).
 
 use super::Pad;
-use super::gather::{By, Solid, solid_things};
+use super::gather::{By, Solid};
 use super::sight::Sighted;
 use crate::taps::Pointer;
 use crate::tool::{Draft, GUIDE, InSpace, Seeks, Things};
@@ -205,7 +205,7 @@ impl Pad {
     }
 
     /// These lines of a sheet, as the one in hand has them.
-    fn lines_on(&self, sheet: &SheetId, items: Vec<ItemId>) -> Things {
+    pub(super) fn lines_on(&self, sheet: &SheetId, items: Vec<ItemId>) -> Things {
         Things { items, ..Things::default() }.on(&self.book, sheet, &self.sheet)
     }
 
@@ -231,7 +231,7 @@ impl Pad {
         if let Some((most, _)) = sheets.iter().max_by_key(|(on, items)| (*on == self.sheet, items.len())) {
             self.comes_in_hand(most, more);
         }
-        let mut things = solid_things(solids);
+        let mut things = self.with_group(solids);
         for (sheet, items) in sheets {
             let whole = self.book.sheet(&sheet).map(|on| group::whole(on, &items)).unwrap_or_default();
             things.add(self.lines_on(&sheet, whole));
