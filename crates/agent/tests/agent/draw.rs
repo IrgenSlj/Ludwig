@@ -7,12 +7,13 @@ use ludwig_book::json::{self, Named};
 use ludwig_book::media;
 use ludwig_book::model::{Body, Book, SheetKind};
 use ludwig_book::nib::made_for;
-use ludwig_book::pen::Pen;
+use ludwig_book::pen::{Medium, Pen};
 use ludwig_book::view::CSS_PX_PER_MM;
 use ludwig_book::views::{From, VIEWS};
 use ludwig_sketchbook::pad::{Config, Pad};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 use serde_json::{Value, json};
+use std::collections::BTreeSet;
 
 fn pad() -> Pad {
     let catalogue = Catalogue::with(&ludwig_drafting::ENTRIES);
@@ -248,6 +249,21 @@ fn a_step_dresses_its_new_marks_at_once() {
 
 /// What a program draws on a drawing that is not open has the pen of that drawing's own scale, as if it had been opened first,
 /// not that of the page in sight (OC11b).
+/// The hand has no pen that a program cannot name.
+#[test]
+fn a_look_names_every_pen_there_is() {
+    let t = table();
+    let draw = t.tools().iter().find(|t| t.name == "draw").unwrap();
+    let told: Value = serde_json::from_str(draw.input).unwrap();
+    let mut pens = BTreeSet::new();
+    let mut left = vec![&told];
+    while let Some(next) = left.pop() {
+        pens.extend(next["pen"]["enum"].as_array().into_iter().flatten().filter_map(Value::as_str));
+        left.extend(next.as_object().into_iter().flat_map(|o| o.values()).chain(next.as_array().into_iter().flatten()));
+    }
+    assert_eq!(pens, Medium::NAMES.iter().copied().collect());
+}
+
 #[test]
 fn a_drawing_that_is_not_open_has_its_own_pen() {
     let (mut pad, mut t) = (pad(), table());
