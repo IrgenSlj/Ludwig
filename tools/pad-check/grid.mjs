@@ -13,7 +13,8 @@ const hint = () => document.querySelector('#hint span').textContent;
 /** How many pieces of loose lines 3D draws. */
 const lines = () => {
   const { solids } = window.pad;
-  return solids.figures(false)?.length / 16;
+  const bytes = solids.figures(false);
+  return bytes && (bytes.length - 4) / 16; // no area is among them
 };
 /** The point of the screen, a few px beside the one that sees this place of the ground. */
 const ground = ([x, y]) => {

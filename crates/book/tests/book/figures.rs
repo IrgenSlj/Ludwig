@@ -5,10 +5,11 @@ use crate::copies::figure;
 use crate::parts::{frame, pid};
 use crate::views::{iid, sid, st};
 use ludwig_book::edit::{Edit, History, commit};
-use ludwig_book::figures::{bytes, loose, pieces, reach};
+use ludwig_book::figures::{loose, painted, pieces, reach};
 use ludwig_book::frame::Frame;
+use ludwig_book::hatch::Pattern;
 use ludwig_book::layer::{LayerDef, LayerId};
-use ludwig_book::model::{Anchor, Body, Book, Definition, Path, SheetKind, View};
+use ludwig_book::model::{Anchor, Body, Book, Definition, Fill, Hatch, Note, Path, SheetKind, View};
 use ludwig_book::part::How;
 use ludwig_book::pen::{Colour, Dash, Pen};
 use ludwig_book::{Point3, Vec3};
@@ -47,7 +48,7 @@ fn a_line_lies_on_the_plane_of_its_figure_in_its_colour_and_none_is_from_a_page(
     assert_eq!(all.len(), 1);
     assert_eq!(all[0].ends, [Point3::new(100.0, 10.0, 70.0), Point3::new(100.0, 30.0, 70.0)]);
     assert_eq!(all[0].colour.0 >> 8, 0xc0_2010);
-    let told = bytes(&book);
+    let told = &painted(&book, true).bytes()[4..];
     assert_eq!((told.len(), &told[12..15]), (32, &[0xc0, 0x20, 0x10][..]));
     assert_eq!(f32::from_le_bytes(told[20..24].try_into().unwrap()), 30.0);
 }
@@ -154,4 +155,50 @@ fn a_line_that_makes_no_solid_is_loose_and_an_outline_is_not() {
     // A sheet that is hidden shows none.
     edits.push(Edit::SheetState { sheet: sid("side"), hidden: true, locked: false, opacity: 1.0 });
     assert_eq!(loose(&with(edits)).len(), 0);
+}
+
+/// A filled area is there in triangles in its colour, those of one plane together, and a hatch by its lines (2.33).
+#[test]
+fn a_filled_area_lies_on_its_plane_and_hides_no_line() {
+    let area = |x: f64, pattern| {
+        let boundary = vec![p(x, 0.0), p(x + 100.0, 0.0), p(x + 100.0, 100.0), p(x, 100.0)];
+        let holes = vec![vec![p(x + 25.0, 25.0), p(x + 75.0, 25.0), p(x + 75.0, 75.0), p(x + 25.0, 75.0)]];
+        Body::Hatch(Hatch { fill: Fill::Pattern(pattern), boundary, holes, spans: vec![], scale: 1.0 })
+    };
+    let red = Pen { colour: Some(Colour(0xc0_2010)), ..Pen::default() };
+    let book = with(vec![
+        on("side", "a", red, area(0.0, Pattern::Solid)),
+        on("side", "b", red, area(200.0, Pattern::Solid)),
+        on("side", "c", red, area(400.0, Pattern::Lines45)),
+        on("page", "d", red, area(0.0, Pattern::Solid)),
+    ]);
+    let shown = painted(&book, false);
+    assert_eq!((shown.areas.len(), shown.pieces.len() > 10), (1, true), "one plane, and the lines of the third");
+    let faces = &shown.areas[0].1;
+    let size = |[a, b, c]: [Point3; 3]| (b - a).cross(c - a).length() / 2.0;
+    assert_eq!(faces.iter().map(|f| size(f.corners)).sum::<f64>(), 2.0 * 7500.0, "with its hole");
+    assert!(faces.iter().all(|f| f.colour.0 >> 8 == 0xc0_2010 && f.corners.iter().all(|q| q.x == 100.0)));
+    let bytes = shown.bytes();
+    let number = |i: usize| u32::from_le_bytes(bytes[4 * i..4 * i + 4].try_into().unwrap()) as usize;
+    assert_eq!((number(0), number(1)), (1, 3 * faces.len()));
+    assert_eq!(bytes.len(), 8 + 16 * (3 * faces.len() + 2 * shown.pieces.len()));
+}
+
+/// A text in the hand's font stays in the box that it has on the page; one with a sign that the lettering lacks is its box.
+#[test]
+fn a_text_has_its_letters_inside_its_box() {
+    let ends = |text: &str| {
+        let note = Note::sized(text.into(), p(0.0, 200.0), 50.0, Some(2.0), None);
+        let corners = note.corners();
+        let book = with(vec![on("side", "a", Pen::default(), Body::Note(note))]);
+        (loose(&book), corners)
+    };
+    let (pieces, corners) = ends("Wide hall");
+    assert!(pieces.len() > 20);
+    for q in pieces.iter().flat_map(|piece| piece.ends) {
+        let (along, up) = (q.y, q.z - 50.0);
+        assert!(along >= corners[0].x - 1e-6 && along <= corners[1].x + 1e-6, "{q:?} in {corners:?}");
+        assert!(up <= corners[0].y + 1e-6 && up >= corners[2].y - 1e-6, "{q:?} in {corners:?}");
+    }
+    assert_eq!(ends("\u{1f642}").0.len(), 4);
 }

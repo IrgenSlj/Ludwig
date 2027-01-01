@@ -114,6 +114,13 @@ impl Pad {
 
     /// The lines at a point of the view, but for those behind the face that is met there.
     pub(super) fn lines_at(&mut self, seen: &Seen, hand: Pointer) -> Vec<Met> {
+        let mut met = self.drawn_at(seen, hand);
+        met.retain(|m| !m.area);
+        met
+    }
+
+    /// The same, and after them the hatches and texts there.
+    fn drawn_at(&mut self, seen: &Seen, hand: Pointer) -> Vec<Met> {
         self.lines(seen.all);
         let mut met = figures::under(&self.book, &self.lines.drawn, &seen.eye, hand.reach_px());
         met.retain(|m| seen.shows(m.at));
@@ -125,9 +132,13 @@ impl Pad {
         self.life.current() != REST && !self.gathering && self.seeks == Seeks::Line
     }
 
-    /// Whether a click there would pick a line.
+    /// Whether a click there would pick what is drawn.
     pub fn meets(&mut self, seen: &Seen) -> bool {
-        (self.windows() || self.wants_line() && !self.aims()) && !self.lines_at(seen, self.places.hand()).is_empty()
+        let hand = self.places.hand();
+        if self.windows() {
+            return !self.drawn_at(seen, hand).is_empty();
+        }
+        self.wants_line() && !self.aims() && !self.lines_at(seen, hand).is_empty()
     }
 
     /// A click in a 3D view, where this solid lies or none: it picks the line that shows there before the face behind it. Once more
@@ -141,7 +152,7 @@ impl Pad {
             }
             return self.pick_solid(solid, by);
         }
-        let met = if self.windows() { self.lines_at(seen, hand) } else { Vec::new() };
+        let met = if self.windows() { self.drawn_at(seen, hand) } else { Vec::new() };
         let mut all = Vec::new();
         for Met { sheet, item, .. } in met {
             let Some(on) = self.book.sheet(&sheet) else { continue };

@@ -91,6 +91,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - A line behind a solid stays whole and is drawn in pieces (2.41, 2027-01-02)
 - A line has a height of its own (2.43, 2.37, V436, V438, V443, V444, 2027-01-01)
 - Every project has nine views, and they are fixed (2.14, 2.35, 2.52, V395, V434, 2027-01-01)
+- Hatches and texts stand in 3D where they were drawn (2.33, V410, V413, V433, 2027-01-02)
 - A line stands in the views every project has, and is itself there (2.36, V413, V436, V437, 2027-01-01)
 - One table says what each view is (2.48, V425, 2027-01-01)
 - A drawing goes to another plane by a command of its own (V169, OC10, 2026-12-29)

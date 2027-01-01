@@ -149,7 +149,8 @@ fn the_faces_on_the_cut_are_those_of_the_drawing() {
     // Two stiles of 110 by 90 in each of the three frames of the first row.
     assert_eq!(area, 6.0 * 110.0 * 90.0);
     // Their outlines, four sides each, and nothing of what is drawn behind the cut.
-    let lines = &bytes[4 + count * 12..];
-    assert_eq!(lines.len(), 6 * 4 * 2 * 16);
+    let drawn = &bytes[4 + count * 12..];
+    assert_eq!(drawn[..4], [0; 4], "no area among them");
+    assert_eq!(drawn[4..].len(), 6 * 4 * 2 * 16);
     assert!(figures::section(&r.book, &sid("plan")).is_none() && figures::section(&r.book, &sid("no")).is_none());
 }

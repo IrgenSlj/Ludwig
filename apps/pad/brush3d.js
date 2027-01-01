@@ -1,6 +1,7 @@
 // Paints the solids of the 3D views (solid.js): the programs, the buffers of each part's mesh and one view at a time on the
 // canvas that all of them share. The module says what each place of a part looks like (`Host::looks`).
 
+import { PICKED } from './blue.js';
 import { Batch, CHOSEN, FALLEN, FOOT, LOOK, OWN, TINTED, TONE, UP } from './batch3d.js';
 import { Ground, shadows } from './ground3d.js';
 import { Pace } from './pace3d.js';
@@ -20,7 +21,7 @@ const AWAY = 'vec3(0.7308, 0.7175, 0.676)';
 /** What a command has in hand, towards us and away. */
 const HELD = 'vec3(0.663, 0.761, 0.941), vec3(0.361, 0.51, 0.78)';
 /** What is picked at rest: blue edges, so many px wide, and this much blue over its own colour, which is still told (V408). */
-const [PICKED, WIDE, TINT] = [[0.12, 0.36, 0.86, 1], 2.5, 0.22];
+const [WIDE, TINT] = [2.5, 0.22];
 /** How much darker a face is that sees nothing of the sky. */
 const CLOSED = 0.25;
 /** The same of the ground in soft light, where nothing else says how a solid stands on it. */
@@ -606,21 +607,38 @@ export class Brush {
     gl.enable(gl.DEPTH_TEST);
   }
 
-  /** Lines in the model (`figures::bytes`): what is drawn on the views of the building, or those that make no solid. `read` gives them
-   * where they changed. */
+  /** Areas and lines in the model (`figures::Painted::bytes`): what is drawn on the views of the building, or what makes no solid. `read`
+   * gives them where they changed. */
   lines(drawn, read, clip, open) {
     const { gl } = this;
     gl.bindVertexArray(drawn.lines);
     if (drawn.ends === null) {
-      const ends = read() ?? new Uint8Array();
+      const all = read();
+      const number = (i) => new DataView(all.buffer, all.byteOffset).getUint32(4 * i, true);
+      drawn.areas = all?.length ? Array.from({ length: number(0) }, (_, i) => number(1 + i)) : [];
+      const ends = all?.subarray(4 * (1 + drawn.areas.length)) ?? new Uint8Array();
       gl.bindBuffer(gl.ARRAY_BUFFER, drawn.held);
       gl.bufferData(gl.ARRAY_BUFFER, ends, gl.STATIC_DRAW);
-      drawn.ends = ends.length / 16;
+      drawn.ends = ends.length / 16 - drawn.areas.reduce((sum, n) => sum + n, 0);
     }
     gl.useProgram(this.pens.program);
     gl.uniformMatrix4fv(this.pens.clip, false, clip);
     gl.uniform1f(this.pens.open, open);
-    gl.drawArrays(gl.LINES, 0, drawn.ends);
+    let from = 0;
+    // The areas of one plane lie on each other as they are drawn. Then they are as deep as a hair behind it, so that they hide what is
+    // farther and no line that lies on them.
+    for (const count of drawn.areas) {
+      gl.depthMask(false);
+      gl.drawArrays(gl.TRIANGLES, from, count);
+      gl.depthMask(true);
+      gl.colorMask(false, false, false, false);
+      gl.uniformMatrix4fv(this.pens.clip, false, deeper(clip, 1, 2e-6));
+      gl.drawArrays(gl.TRIANGLES, from, count);
+      gl.uniformMatrix4fv(this.pens.clip, false, clip);
+      gl.colorMask(true, true, true, true);
+      from += count;
+    }
+    gl.drawArrays(gl.LINES, from, drawn.ends);
   }
 
   /** Lines on the ground that stand out: `ends`, x, y, z each, `px` wide in the colour `ink`. The solids hide what is behind them. */

@@ -535,12 +535,11 @@ impl Bridge {
         self.put(json.as_bytes())
     }
 
-    /// Writes what is drawn on the views of the building, in the model ([`ludwig_book::figures::bytes`]), or of it only the lines
-    /// that make no solid; returns the length.
+    /// Writes what is drawn on the views of the building, in the model ([`ludwig_book::figures::Painted::bytes`]), or of it only
+    /// what makes no solid; returns the length.
     pub fn figures(&mut self, all: bool) -> u32 {
-        let book = self.pad.book();
-        let lines = if all { figures::bytes(book) } else { figures::packed(&figures::loose(book)) };
-        self.put(&lines)
+        let drawn = figures::painted(self.pad.book(), all);
+        self.put(&drawn.bytes())
     }
 
     /// Writes the box of each thing among them ([`ludwig_book::figures::reach`]), its least corner and its greatest, six `f32`; returns the length.

@@ -52,3 +52,20 @@ fn no_other_source_names_a_view() {
         assert!(found.is_empty(), "{path:?} names a view itself; ask `ludwig_book::views`: {found:?}");
     }
 }
+
+/// The blue of what is picked (V433): the page's tokens, its shader and the drawing module each need it in a form of their own.
+#[test]
+fn what_is_picked_has_one_blue() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let read = |path: &str| std::fs::read_to_string(root.join(path)).unwrap().to_lowercase().replace([' ', '_'], "");
+    let after = |path: &str, mark: &str| {
+        let text = read(path);
+        text.split_once(mark).unwrap_or_else(|| panic!("{path} has no {mark}")).1.to_string()
+    };
+    let token = after("apps/pad/tokens.css", "--pad-focus:#")[..6].to_string();
+    let shader = after("apps/pad/blue.js", "picked=[");
+    let shader = shader.split_once(']').unwrap().0.replace("0x", "").replace(',', "");
+    let drawing = after("crates/book/src/paint.rs", "pubconstselect:rgba=rgba(0x");
+    assert_eq!(shader, token, "blue.js");
+    assert_eq!(drawing[..6], token, "paint.rs");
+}

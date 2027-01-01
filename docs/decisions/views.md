@@ -72,6 +72,18 @@ The index is [DECISIONS.md](../DECISIONS.md).
   on them and the ids that an agent knows would be lost.
 - **Would reverse:** the owner wants four different cuts.
 
+## Hatches and texts stand in 3D where they were drawn (2.33, V410, V413, V433, 2027-01-02)
+
+- **Decision.** 3D shows a hatch as its lines or its filled area, and a text as letters of our own lettering in one stroke, both flat on the plane
+  they were drawn on. They are picked, moved and deleted there like a line; an area also by a click inside it, after the lines on it.
+- **Painted** by `figures::painted`: per plane its areas first, then all lines. An area hides what lies behind it, never a line on its own plane.
+- **One outline.** A hatch's outline is its ring, not the two sides of a pen: at the width of a pixel they stood apart.
+- **One blue.** What is picked has the blue of every view; `crates/qualify`, `views.rs`, holds the page, its shader and the drawing module to it.
+- **Limit.** A letter that our lettering lacks gives the box of its text. Fine hatch lines are not faded when far away, as a drawing fades them.
+- **Cost.** Four hatched rooms of 96 m² with 8,700 lines: 0.9 ms to make, 1.2 ms a frame here; the limit is 8.
+- **Evidence:** `in_space/areas.rs` (drafting), `figures.rs` (book), `tools/pad-check/areas.mjs`.
+- **Rejected:** letters as pictures laid on the plane, which blur when one comes near and would need the page's fonts in the module.
+
 ## A line stands in the views every project has, and is itself there (2.36, V413, V436, V437, 2027-01-01)
 
 - **Decision.** A line, an arc or a block drawn on one drawing stands as an item in each view that every project has, under the id

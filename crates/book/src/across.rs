@@ -68,14 +68,20 @@ pub fn of_model(sheet: &Sheet) -> bool {
 
 /// What of such a drawing is a line of its own: no outline of a solid, as the solid stands for it, and nothing that follows.
 pub(crate) fn lines<'a>(book: &'a Book, sheet: &'a Sheet) -> impl Iterator<Item = &'a Item> {
+    loose(book, sheet).filter(|i| matches!(i.body, Body::Stroke(_) | Body::Line(_) | Body::Path(_) | Body::View(_)))
+}
+
+/// The same with its hatches and texts: they lie in the model where they are drawn, and stand in no other view.
+pub(crate) fn loose<'a>(book: &'a Book, sheet: &'a Sheet) -> impl Iterator<Item = &'a Item> {
     let parts = book.parts.iter().filter(|p| !p.meta.deleted && p.def.of.0 == sheet.head.meta.id);
     let mut made: Vec<&str> = parts.flat_map(|p| p.def.drawn().map(|line| line.0.as_str())).collect();
     sort_by(&mut made, |a, b| a.cmp(b));
     sheet.live().filter(move |i| {
-        matches!(i.body, Body::Stroke(_) | Body::Line(_) | Body::Path(_) | Body::View(_))
-            && made.binary_search(&i.meta.id.as_str()).is_err()
-            && !section::is_cut(sheet, i)
-            && !is_line(sheet, i)
+        let lies = matches!(
+            i.body,
+            Body::Stroke(_) | Body::Line(_) | Body::Path(_) | Body::View(_) | Body::Hatch(_) | Body::Note(_)
+        );
+        lies && made.binary_search(&i.meta.id.as_str()).is_err() && !section::is_cut(sheet, i) && !is_line(sheet, i)
     })
 }
 

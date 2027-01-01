@@ -1,11 +1,13 @@
-//! Which of the lines that 3D shows lie under a point of the screen, or in a window drawn over it (2.22): the same pieces that are
-//! painted ([`super::pieces`], [`super::loose`]), so that what is seen can be picked, and nothing else.
+//! Which of the things that 3D shows lie under a point of the screen, or in a window drawn over it (2.22): the same that are painted
+//! ([`super::painted`]), so that what is seen can be picked, and nothing else. A hatch and a text are areas, as on a drawing: a place in
+//! them says them, after the lines that show there (2.33).
 
-use super::{each, on};
+use super::{each, fill, on, pieces_of, round};
+use crate::cache::Derived;
 use crate::frame::Frame;
-use crate::hit::Take;
+use crate::hit::{Shape, Take};
 use crate::json::{Error, Fields, FromJson, Value};
-use crate::model::{Book, Item, ItemId, Sheet, SheetId};
+use crate::model::{Body, Book, Item, ItemId, Sheet, SheetId};
 use crate::{Point2, Point3, Vec3};
 
 /// What is nearer the eye than this share of the way to the middle of the view is not seen.
@@ -23,12 +25,14 @@ pub struct Eye {
     pub mm_per_px: f64,
 }
 
-/// A thing drawn on a view of the building that 3D shows, as straight pieces in the model.
+/// A thing drawn on a view of the building that 3D shows, in the model: as straight pieces, or as an area and its rim.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Drawn {
     pub sheet: SheetId,
     pub item: ItemId,
     pub edges: Vec<[Point3; 2]>,
+    /// The area in triangles; none for a line.
+    pub area: Vec<[Point3; 3]>,
 }
 
 /// One of them under a point of the screen.
@@ -43,6 +47,8 @@ pub struct Met {
     pub px: f64,
     /// How far towards the eye it lies.
     pub over: f64,
+    /// It is an area and no line.
+    pub area: bool,
 }
 
 /// What 3D shows of what is drawn: `all` of it, or only what makes no solid. What cannot be picked on a drawing is left out.
@@ -50,21 +56,57 @@ pub fn drawn(book: &Book, all: bool) -> Vec<Drawn> {
     let mut out = Vec::new();
     each(book, all, &mut |sheet: &Sheet, frame, item| {
         if !book.passes(item) {
-            let edges = in_model(book, frame, item);
-            out.push(Drawn { sheet: sheet.id(), item: ItemId(item.meta.id.clone()), edges });
+            let rings = rings(book, item);
+            let edges = if rings.is_empty() { in_model(book, frame, item) } else { rims(frame, &rings) };
+            let area = fill::filled(&rings).into_iter().filter_map(|t| all_of(t.map(|p| frame.to_world(p)))).collect();
+            out.push(Drawn { sheet: sheet.id(), item: ItemId(item.meta.id.clone()), edges, area });
         }
     });
     out
 }
 
-/// The pieces of one item of a sheet in the model; none where the sheet stands on no plane of it.
+/// The pieces that mark one item of a sheet in the model, a hatch by its rim and a text by its letters; none where the sheet stands on
+/// no plane of it.
 pub fn edges(book: &Book, sheet: &Sheet, item: &Item) -> Vec<[Point3; 2]> {
-    crate::section::plane_of(sheet, item).map_or_else(Vec::new, |plane| in_model(book, &plane, item))
+    let Some(plane) = crate::section::plane_of(sheet, item) else { return Vec::new() };
+    match &item.body {
+        Body::Hatch(_) => rims(&plane, &rings(book, item)),
+        Body::Note(note) => {
+            let mut out = if note.sticky.is_some() { rims(&plane, &rings(book, item)) } else { Vec::new() };
+            let parts = Derived::of(book, item).parts;
+            parts
+                .iter()
+                .for_each(|part| pieces_of(part, &mut |ends| out.extend(all_of(ends.map(|p| plane.to_world(p))))));
+            out
+        }
+        _ => in_model(book, &plane, item),
+    }
+}
+
+/// The closed lines round what a hatch or a text covers; none for what is no area.
+fn rings(book: &Book, item: &Item) -> Vec<Vec<Point2>> {
+    match (&item.body, Shape::of(book, item)) {
+        _ if book.hides(item) => Vec::new(),
+        (Body::Hatch(_), Shape::Area(rings)) => rings,
+        (Body::Note(_), Shape::Quad(corners)) => vec![corners.to_vec()],
+        _ => Vec::new(),
+    }
+}
+
+fn rims(frame: &Frame, rings: &[Vec<Point2>]) -> Vec<[Point3; 2]> {
+    let mut out = Vec::new();
+    let mut add = |ends: [Point2; 2]| out.extend(all_of(ends.map(|p| frame.to_world(p))));
+    rings.iter().for_each(|ring| round(ring, &mut add));
+    out
+}
+
+fn all_of<const N: usize>(points: [Option<Point3>; N]) -> Option<[Point3; N]> {
+    points.iter().all(Option::is_some).then(|| points.map(Option::unwrap_or_default))
 }
 
 fn in_model(book: &Book, frame: &Frame, item: &Item) -> Vec<[Point3; 2]> {
     let mut pieces = Vec::new();
-    on(book, frame, std::iter::once(item), &mut pieces);
+    on(book, frame, item, &mut pieces);
     pieces.into_iter().map(|p| p.ends).collect()
 }
 
@@ -85,6 +127,19 @@ impl Eye {
     /// How large a px is at a place that lies so far over, against one at `through`; below [`NEAR`] it is behind the eye.
     pub fn nearer(&self, over: f64) -> f64 {
         self.away.map_or(1.0, |away| (away - over) / away)
+    }
+
+    /// Where the line of sight goes through a triangle before the eye; nowhere where it is seen on its edge.
+    fn meets(&self, [a, b, c]: &[Point3; 3]) -> Option<Point3> {
+        let out = (*b - *a).cross(*c - *a);
+        let slope = self.way.dot(out);
+        if slope.abs() <= 1e-9 * out.length() {
+            return None;
+        }
+        let over = (*a - self.through).dot(out) / slope;
+        let at = self.through + self.way * over;
+        let holds = [(a, b), (b, c), (c, a)].iter().all(|(p, q)| (**q - **p).cross(at - **p).dot(out) >= 0.0);
+        (holds && self.nearer(over) >= NEAR).then_some(at)
     }
 
     /// The place of a straight piece that shows nearest to the point of the screen, and how far from it, px.
@@ -115,20 +170,26 @@ impl Eye {
 }
 
 /// Those that show no more than `reach` px from the point of the screen: right under it first, then the nearest; of those as near,
-/// the one nearer the eye.
+/// the one nearer the eye. The lines come before the areas; of two areas that lie on each other the one drawn later is seen.
 pub fn under(book: &Book, lines: &[Drawn], eye: &Eye, reach: f64) -> Vec<Met> {
     let met = |line: &Drawn| {
-        let best = line.edges.iter().filter_map(|e| eye.nearest(*e)).min_by(|a, b| a.1.total_cmp(&b.1))?;
-        let (at, px) = best;
+        let inside = line.area.iter().find_map(|t| eye.meets(t)).map(|at| (at, 0.0));
+        let best = || line.edges.iter().filter_map(|e| eye.nearest(*e)).min_by(|a, b| a.1.total_cmp(&b.1));
+        let (at, px) = inside.or_else(best)?;
         let crate::model::Anchor::View { frame, .. } = &book.sheet(&line.sheet)?.head.anchor else { return None };
         let on = frame.from_world(at)?;
         let (sheet, item) = (line.sheet.clone(), line.item.clone());
-        (px <= reach).then(|| Met { sheet, item, at, on, px, over: eye.over(at) })
+        (px <= reach).then(|| Met { sheet, item, at, on, px, over: eye.over(at), area: !line.area.is_empty() })
     };
-    let mut out: Vec<Met> = lines.iter().filter_map(met).collect();
+    let mut out: Vec<Met> = lines.iter().filter(|line| line.area.is_empty()).filter_map(met).collect();
     // Half a px says nothing of which is meant.
     let near = |m: &Met| (m.px * 2.0).round();
     ludwig_math::sorted::sort_by(&mut out, |a, b| near(a).total_cmp(&near(b)).then(b.over.total_cmp(&a.over)));
+    let mut areas: Vec<Met> = lines.iter().rev().filter(|line| !line.area.is_empty()).filter_map(met).collect();
+    // On one plane, but for what rounding leaves.
+    let over = |m: &Met| (m.over * 100.0).round();
+    ludwig_math::sorted::sort_by(&mut areas, |a, b| near(a).total_cmp(&near(b)).then(over(b).total_cmp(&over(a))));
+    out.append(&mut areas);
     out
 }
 
@@ -136,6 +197,7 @@ pub fn under(book: &Book, lines: &[Drawn], eye: &Eye, reach: f64) -> Vec<Met> {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Pyramid {
     sides: Vec<(Point3, Vec3)>,
+    corners: [Eye; 4],
     take: Take,
 }
 
@@ -149,7 +211,7 @@ impl Pyramid {
             let inside = if (middle - a.through.to_vec()).dot(out) < 0.0 { out * -1.0 } else { out };
             (inside.length() > 1e-9).then_some((a.through, inside))
         });
-        Some(Self { sides: sides.collect::<Option<Vec<_>>>()?, take })
+        Some(Self { sides: sides.collect::<Option<Vec<_>>>()?, corners: *corners, take })
     }
 
     /// The part of a straight piece between the planes, from and to as shares of it.
@@ -170,7 +232,11 @@ impl Pyramid {
     fn takes(&self, line: &Drawn) -> bool {
         match self.take {
             Take::Inside => !line.edges.is_empty() && line.edges.iter().all(|e| self.part(*e) == Some((0.0, 1.0))),
-            Take::Touch => line.edges.iter().any(|e| self.part(*e).is_some()),
+            Take::Touch => {
+                // A window that lies within an area meets none of its rim.
+                let holds = || line.area.iter().any(|t| self.corners[0].meets(t).is_some());
+                line.edges.iter().any(|e| self.part(*e).is_some()) || holds()
+            }
         }
     }
 }

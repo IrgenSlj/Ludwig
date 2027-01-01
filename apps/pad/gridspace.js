@@ -1,6 +1,7 @@
 // The names of the building's grid in 3D (design system, `GridOnDrawing`): the lines lie on the ground, and each name stands on a
 // short stem at the near end of its line and faces the person. A press on one chooses its line and a drag moves it, as on a drawing.
 
+import { PICKED } from './blue.js';
 import { FINGER, GridNames, MOUSE, NARROW, ROWS, label, over, paint, sameLine, shifted, stands } from './gridnames.js';
 
 /** From the ground to the name, px. */
@@ -10,7 +11,7 @@ const REACH = { mouse: 6, finger: 14 };
 /** What is nearer to the eye than this is not seen (`w` of clip space). */
 const NEAR = 1e-3;
 /** The colours of a line that is chosen and of one the pointer is on, and how wide they are, px. */
-const CHOSEN = { ink: [0.176, 0.4, 0.8, 1], px: 2 };
+const CHOSEN = { ink: PICKED, px: 2 };
 const POINTED = { ink: [0.118, 0.125, 0.149, 1], px: 1.75 };
 
 /** A point of the model in clip space, by the 16 numbers `m` in columns; one of the ground has no height. */

@@ -141,7 +141,7 @@ Ctrl 4 opens Assist. The choices stay with the person across books and modes.
 - F3 switches snaps without losing the individual choices. In 3D the choices for ends, middles,
   centres and nearest points also apply to solid picks.
 - A click in 3D picks the whole solid and marks it whole: blue edges, and a light tint through which its own colour is still told. What a command has in hand is filled.
-- A line or a line of the grid is picked in 3D as on its drawing (V410; hatches and texts are not shown there yet, 2.33): the nearest to the eye first, a line before the face it
+- A line, a hatch, a text or a line of the grid is picked in 3D as on its drawing (V410): the nearest to the eye first, a line before the face it
   lies on, never one that a solid hides; one more click there, or Tab, takes the next. A window takes lines and solids alike.
 - In the look Lines a face stops no click (V448): the solid whose line is under the pointer comes first, then those whose faces lie there, the nearest first;
   one more click there, or Tab, goes one deeper, and a window touches a solid by its lines (`engine/src/view/pick.rs`).
