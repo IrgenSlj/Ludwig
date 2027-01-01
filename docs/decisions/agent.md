@@ -63,9 +63,23 @@ The owner wants to take part in what an agent draws, at a pace a person can foll
 - **Ludwig keeps the pace, not the agent's goodwill (2.8 b).** In Together a step is refused when it has more than five parts, with the word to split it. It waits while the
   person is in the middle of something, a line begun or anything dragged, for 40 s at most, and then says so. Before it is drawn it stands for about a second in the colour
   of a proposal. An agent hears nothing new of this but refusals it knows: `not_answered`, and make the same call again.
-- **The wait comes before the step is made,** not before it is saved. What the person finishes meanwhile changes the drawing, and a step made before that would be refused anyhow.
+- **The wait comes before the step is made,** not before it is saved. What the person finishes meanwhile changes the drawing, and the step is then made for it as it is.
 - **Not here yet:** a plan they can change. And the view stays where it is: it goes along only after *Follow*, as before.
 - **Would reverse:** five parts that cut one thing in two; people who leave a line begun and wonder why nothing comes.
+
+## An agent draws on while the person draws (3.21 a, V525, 2027-01-01)
+
+While the owner drew on a sketch, 5 of about 40 steps of their agent were refused as `stale`, though the two touched nothing in common.
+
+- **A step is refused only where the two meet:** where it names, changes or is made of something the person changed, where a mark of theirs touches one that the step makes
+  or changes on the same sheet, by their boxes, and after any change to what holds for the whole project (a layer, the grid, a level, a material, a recipe). How a sheet
+  is framed is no change.
+- **The program's side decides, the page stays strict.** The page still takes only a step made for the drawing as it is this moment. On its "stale" the program's side has
+  the book as the agent knew it and as it is now, compares the two, tries the step on its copy, and sends it anew, five times at most. So nothing old is ever put into a
+  newer drawing, and the page is no byte larger.
+- **The answer says what the person drew meanwhile,** as `since`, as a look would.
+- **As before:** a step that waits for the person's yes goes when they draw, a measure is refused after any change, and so is a step on a file that no page has open.
+- **Would reverse:** a step that was right by its boxes and wrong by its sense, as a dimension that should have counted in a new line beside it.
 
 ## What the person types in the window reaches the connected agent (3.9, V457, V474, 2027-01-01)
 

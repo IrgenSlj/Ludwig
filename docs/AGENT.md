@@ -43,7 +43,7 @@ The same tests run on both.
 - **Views** change nothing in the drawing. They wait only while the person is in the middle of a command, and a touch or Escape stops a move. `about` names a solid, a name
   or a layer, `within` a box; what nothing in sight is called is refused (`no_part`).
 - **A refusal is a result that a model reads**, never a protocol error, and it names the way on. Its code is stable: `wrong_session` (the drawing was opened
-  anew), `stale`, `sheet_changed`, `superseded`, `nothing_proposed`, `check_failed`, `out_of_scope`, `record_too_large`, or the command's own. From a page also
+  anew), `stale` (from an open page only where the person changed something that the step touches), `sheet_changed`, `superseded`, `nothing_proposed`, `check_failed`, `out_of_scope`, `record_too_large`, or the command's own. From a page also
   `no_page` (nothing was done), `no_answer` (it may have been: send the same call again, and it is not drawn twice), `bad_answer`. After such a silence the
   next call, whichever it is, says in `before` whether the step was drawn ([why](decisions/agent.md#the-words-an-agent-reads-say-what-they-mean-319-v463-2027-01-01)).
 

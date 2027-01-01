@@ -21,6 +21,9 @@ pub(super) struct Drawing {
     silent: bool,
 }
 
+/// How often a step is made anew for a person who draws between its proposal and its commit.
+const ANEW: usize = 5;
+
 /// The refusals after which a step may still be drawn, or be drawn already. After any other the same call is a new step.
 const OPEN: [&str; 5] = [THINKS, "no_answer", "no_page", "bad_answer", "save_uncertain"];
 /// The person has the step before them still.
@@ -37,44 +40,57 @@ impl Table {
             );
             return Ok(answer);
         }
-        let step = match asked {
+        let mut step = match asked {
             Some(step) => step,
-            None => {
-                // The call names its sheet: that is where it works.
-                if let Some(sheet) = args["sheet"].as_str()
-                    && self.session.is_some()
-                    && sheet != doc.sheet()
-                {
-                    doc.open(sheet)?;
-                }
-                let mut proposed = self.propose(doc, args)?;
-                let pending = self.proposed.as_ref().expect("just proposed");
-                if !pending.ok {
-                    let why = format!("nothing is drawn: {}", pending.summary);
-                    self.proposed = None;
-                    return Err(refuse("check_failed", why).into());
-                }
-                Drawing {
-                    args: args.clone(),
-                    proposal: pending.id.clone(),
-                    record: proposed["record"].take(),
-                    summary: pending.summary.clone(),
-                    answer: None,
-                    silent: false,
-                }
-            }
+            None => self.made(doc, args)?,
         };
-        let commit = json!({"proposal": step.proposal});
-        self.drawing = Some(step);
-        let done = self.commit(doc, &commit).inspect_err(|e| {
-            let CallError::Refused(why) = e else { return };
+        let mut left = ANEW;
+        loop {
+            let (commit, waited) = (json!({"proposal": step.proposal}), step.record["waits"] == true);
+            self.drawing = Some(step);
+            let why = match self.commit(doc, &commit) {
+                // A document that kept the receipt of a lost answer gives the revision alone.
+                Ok(done) => return Ok(if done["drawn"] == true { done } else { self.drawn(doc, &done) }),
+                Err(CallError::Refused(why)) => why,
+                Err(other) => return Err(other),
+            };
             self.drawing.take_if(|_| !OPEN.contains(&why.code));
             if let Some(step) = &mut self.drawing {
                 step.silent = why.code != THINKS;
             }
-        })?;
-        // A document that kept the receipt of a lost answer gives the revision alone.
-        Ok(if done["drawn"] == true { done } else { self.drawn(doc, &done) })
+            // The person drew between the two: the document says whether the step still holds, and makes it anew.
+            if why.code != "stale" || waited || left == 0 {
+                return Err(why.into());
+            }
+            left -= 1;
+            step = self.made(doc, args)?;
+        }
+    }
+
+    /// The step of a call, proposed and all its checks passed.
+    fn made(&mut self, doc: &mut dyn Document, args: &Value) -> Result<Drawing, CallError> {
+        // The call names its sheet: that is where it works.
+        if let Some(sheet) = args["sheet"].as_str()
+            && self.session.is_some()
+            && sheet != doc.sheet()
+        {
+            doc.open(sheet)?;
+        }
+        let mut proposed = self.propose(doc, args)?;
+        let pending = self.proposed.as_ref().expect("just proposed");
+        if !pending.ok {
+            let why = format!("nothing is drawn: {}", pending.summary);
+            self.proposed = None;
+            return Err(refuse("check_failed", why).into());
+        }
+        Ok(Drawing {
+            args: args.clone(),
+            proposal: pending.id.clone(),
+            record: proposed["record"].take(),
+            summary: pending.summary.clone(),
+            answer: None,
+            silent: false,
+        })
     }
 
     /// What became of the last step, told with the call after it, where its own answer never came (V463). The same call sent

@@ -27,6 +27,11 @@ impl Told {
         Some(serde_json::from_str(&text).expect("the pad writes JSON"))
     }
 
+    /// The book as the agent knew it when it made a step at this scope.
+    pub(crate) fn then(&self, scope: &Scope) -> Option<&Book> {
+        self.0.as_ref().filter(|_| self.at(scope)).map(|(_, _, book)| book)
+    }
+
     fn at(&self, scope: &Scope) -> bool {
         self.0.as_ref().is_some_and(|(session, revision, _)| (*session, *revision) == (scope.session, scope.revision))
     }

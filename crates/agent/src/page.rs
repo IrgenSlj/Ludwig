@@ -4,6 +4,7 @@
 //! ([`Pad::answer`](ludwig_sketchbook::pad::Pad::answer) has the questions) and keeps a copy of the book, only to read
 //! from. Nothing here ever edits that copy, so the two cannot drift: a copy of another revision is replaced whole.
 
+use crate::beside::still_holds;
 use crate::pad::{RULES, inspected, measured, next_session, no_sheet, proposed, refusal, refuse, rows, turned_down};
 use crate::person;
 use crate::port::{Document, Inspection, Measured, Proposed, Query, Refusal, Row, Scope, Views};
@@ -57,6 +58,8 @@ const CODES: [&str; 21] = [
 
 /// How many parts a step has at most where the person follows each.
 const MOST: usize = 5;
+/// How often a step is sent anew while the person goes on drawing elsewhere.
+const ANEW: usize = 5;
 /// For how many rests of the page (0.4 s each) they see it as a proposal before it is drawn.
 const SEEN: u32 = 2;
 
@@ -214,6 +217,24 @@ impl<P: Page> PageDocument<P> {
         Ok(())
     }
 
+    /// The same step for the book as it is now, and its answer, where the person changed only what it has nothing to do with. Else
+    /// it is refused as before, with `why`.
+    fn beside(&mut self, scope: &Scope, step: &Value, why: Refusal) -> Result<(Scope, Value), Refusal> {
+        for _ in 0..ANEW {
+            let now = Scope { sheet: scope.sheet.clone(), ..self.read()? };
+            let holds = now.session == scope.session
+                && self.told.then(scope).is_some_and(|then| still_holds(then, &mut self.copy, &scope.sheet, step));
+            if !holds {
+                break;
+            }
+            match self.ask(&json!({"ask": "propose", "at": self.at(&now)?, "request": step})) {
+                Err(why) if why.code == "stale" => {}
+                answer => return answer.map(|answer| (now, answer)),
+            }
+        }
+        Err(why)
+    }
+
     /// The scope as the page knows it, or a refusal when it is of another connection or page session.
     fn at(&self, scope: &Scope) -> Result<Value, Refusal> {
         match &self.known {
@@ -286,12 +307,19 @@ impl<P: Page> Document for PageDocument<P> {
         if self.pace.together() {
             self.hand_free(&request)?;
         }
-        let mut answer = self.ask(&json!({"ask": "propose", "at": at, "request": request}))?;
+        let (scope, mut answer) = match self.ask(&json!({"ask": "propose", "at": at, "request": request})) {
+            Err(why) if why.code == "stale" => self.beside(scope, &request, why)?,
+            answer => (scope.clone(), answer?),
+        };
+        let scope = &scope;
         self.proposed = None;
         let summary = answer["summary"].as_str().ok_or_else(|| garbled("summary"))?.to_owned();
         let mut record = answer["record"].take();
         if answer["waits"] == true {
             record["waits"] = true.into();
+        }
+        if let Some(since) = self.told.since(scope, self.copy.book()) {
+            record["since"] = since;
         }
         let answer = proposed(scope, record, summary)?;
         self.proposed = Some((scope.clone(), answer.id.clone()));
