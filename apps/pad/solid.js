@@ -443,10 +443,15 @@ export class Solids {
     return now;
   }
 
+  /** Reads the book as it is now, where the next frame is too late: which views are kept, and where they stand. */
+  reads() {
+    if (this.stale && this.x && this.gl) this.follow();
+  }
+
   /** Looks from somewhere else in this view: a place's number, or the name of a kept view. It goes there softly, in `seconds` where
    *  they are given, and `then()` is called there; with `cut` it is the plane of that section, which cuts the view open. A scene that is a walk goes on from there, in those seconds. */
   go(v, at, seconds, then, cut) {
-    if (this.stale && this.x && this.gl) this.follow(); // where that is, and which views are kept, the book says as it is now
+    this.reads();
     const walks = typeof at === 'string' && Boolean(this.walk(at)?.seconds);
     if (v.by === this.x && this.x) this.view(v, MOVE.KEEP);
     delete v.kept;

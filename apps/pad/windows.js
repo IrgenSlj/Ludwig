@@ -341,6 +341,7 @@ export class Windows {
    * window stays. Answers the same of what is in sight, with a `note` where that is not what it asked for.
    */
   asked({ shape, show, orbit, about, seconds, picture: only, within }) {
+    if (show) this.solids.reads(); // it may have kept the view just now
     const stays3d = only !== undefined && !show && orbit === undefined;
     const to = stays3d ? undefined : (about ?? within);
     const { now, s } = this;
