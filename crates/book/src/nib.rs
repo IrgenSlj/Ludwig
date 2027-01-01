@@ -17,7 +17,7 @@ pub fn nib(book: &Book, sheet: &Sheet, zoom: f64) -> f64 {
     if !matches!(anchor, Anchor::View { .. }) {
         return zoom;
     }
-    let drawn = sheet.live().find_map(|i| match &i.body {
+    let drawn = sheet.own().find_map(|i| match &i.body {
         Body::Path(p) => Some(p.scale),
         Body::Dimension(d) => Some(d.scale),
         _ => None,

@@ -5,7 +5,7 @@ use crate::keyed::Keyed;
 use crate::level::{Level, LevelId};
 use crate::model::{Book, Definition, Item, ItemId, Part, SheetId};
 use crate::places::{PartPlace, PlaceId, Places};
-use crate::reach::{Reach, pairs};
+use crate::reach::{Reach, as_many, pairs};
 
 /// More things than this in one change are many.
 const MANY: usize = 20;
@@ -55,10 +55,10 @@ impl Wide {
             let other = |was| pairs(was, sheet).filter(|(a, b)| !a.meta.same(&b.meta) && counts(b)).count();
             out.things += was.map_or(0, other);
             // An item is never taken out of the list, so new ones make it longer.
-            if was.is_none_or(|was| was.items.len() < sheet.items.len()) {
+            if was.is_none_or(|was| !as_many(was, sheet)) {
                 let mut known: Keyed<&str, ()> = Keyed::default();
                 known.extend(was.iter().flat_map(|was| &was.items).map(|i| (&*i.meta.id, ())).collect::<Vec<_>>());
-                out.things += sheet.live().filter(|i| !known.contains_key(&*i.meta.id) && counts(i)).count();
+                out.things += sheet.own().filter(|i| !known.contains_key(&*i.meta.id) && counts(i)).count();
             }
         }
         for level in &after.levels {

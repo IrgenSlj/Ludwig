@@ -5,6 +5,7 @@
 //! state back as a new version, so a peer sees them as ordinary changes; an undo also overrides whatever a peer did
 //! to the same item since. [`merge`] joins a copy from a peer and never touches local history.
 
+mod across;
 mod change;
 mod checks;
 mod follow;
@@ -40,6 +41,7 @@ pub use crate::refused::EditError;
 use crate::title::Title;
 use crate::types::{PartType, TypeDef, TypeId};
 use crate::view::Home;
+pub(crate) use across::all as bring_lines;
 
 use change::change_for;
 use index::Index;
@@ -703,10 +705,7 @@ pub fn commit(book: &mut Book, history: &mut History, edits: Vec<Edit>, stamp: S
             }
         }
     }
-    for c in follow::follow(book, &done, &handed, stamp) {
-        put(book, &mut index, c.after.clone());
-        done.push(c);
-    }
+    follow_up(book, &mut done, &handed, stamp);
     if !done.is_empty() {
         history.undo.push(done);
         if history.undo.len() > HISTORY_LIMIT {
@@ -715,6 +714,19 @@ pub fn commit(book: &mut Book, history: &mut History, edits: Vec<Edit>, stamp: S
         history.redo.clear();
     }
     Ok(())
+}
+
+/// Brings up what follows from `done`: the lines that stand for it in other views, which no step keeps, then the dimensions on all of these.
+fn follow_up(book: &mut Book, done: &mut Vec<Change>, handed: &[(usize, Vec<Went>)], stamp: Stamp) {
+    let own = done.len();
+    done.extend(across::follow(book, done));
+    let after = follow::follow(book, done, handed, stamp);
+    done.truncate(own);
+    let mut index = Index::default();
+    for c in after {
+        put(book, &mut index, c.after.clone());
+        done.push(c);
+    }
 }
 
 /// Writes each change's earlier state back as a new version; returns the step for the opposite stack.
@@ -737,6 +749,7 @@ fn rewind(book: &mut Book, step: Vec<Change>, stamp: Stamp) -> Vec<Change> {
         put(book, &mut index, target.clone());
         back.push(Change { before: Some(current), after: target });
     }
+    across::follow(book, &back);
     back
 }
 
@@ -786,7 +799,11 @@ fn remote_wins<T: ToJson + PartialEq>(local: &T, lm: &Meta, remote: &T, rm: &Met
 }
 
 /// Joins one list of a peer's into ours; how many of its things were taken.
-fn join<T: ToJson + PartialEq + Clone>(local: &mut Vec<T>, remote: &[T], meta: fn(&T) -> &Meta) -> usize {
+fn join<'a, T: ToJson + PartialEq + Clone + 'a>(
+    local: &mut Vec<T>,
+    remote: impl IntoIterator<Item = &'a T>,
+    meta: fn(&T) -> &Meta,
+) -> usize {
     let mut taken = 0;
     for theirs in remote {
         match local.iter_mut().find(|t| meta(t).id == meta(theirs).id) {
@@ -805,15 +822,16 @@ pub fn merge(local: &mut Book, remote: &Book) -> usize {
     let mut taken = 0;
     for rs in &remote.sheets {
         let Some(ls) = local.sheet_mut(&rs.id()) else {
-            local.sheets.push(rs.clone());
-            taken += 1 + rs.items.len();
+            let items: Vec<Item> = crate::across::saved(rs).cloned().collect();
+            taken += 1 + items.len();
+            local.sheets.push(Sheet { head: rs.head.clone(), items });
             continue;
         };
         if remote_wins(&ls.head, &ls.head.meta, &rs.head, &rs.head.meta) {
             ls.head = rs.head.clone();
             taken += 1;
         }
-        taken += join(&mut ls.items, &rs.items, |i| &i.meta);
+        taken += join(&mut ls.items, crate::across::saved(rs), |i| &i.meta);
     }
     taken += join(&mut local.parts, &remote.parts, |p| &p.meta);
     taken += join(&mut local.layers, &remote.layers, |l| &l.meta);
@@ -825,5 +843,6 @@ pub fn merge(local: &mut Book, remote: &Book) -> usize {
     taken += join(&mut local.line_types, &remote.line_types, |l| &l.meta);
     taken += join(&mut local.grids, &remote.grids, |g| &g.meta);
     local.sort();
+    across::all(local);
     taken
 }

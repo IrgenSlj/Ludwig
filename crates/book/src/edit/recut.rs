@@ -1,7 +1,8 @@
 //! What an engine cut, written into the sections of the book ([`crate::section`]). It is no edit a person or a program can
 //! ask for: it follows from the parts, as a dimension's number follows from its curves.
 
-use super::{Change, EditError, History, Stamp, State, bump, follow, fresh, index::Index, put, writer};
+use super::{Change, EditError, History, Stamp, State, bump, follow_up, fresh, index::Index, put, writer};
+use crate::across;
 use crate::bounds::{Bounds, path_bounds};
 use crate::facts;
 use crate::hatch::{self, PX_PER_MM};
@@ -52,10 +53,7 @@ pub fn recut(book: &mut Book, history: &mut History, cuts: &[Cut], stamp: Stamp)
     if done.is_empty() {
         return false;
     }
-    for c in follow::follow(book, &done, &[], stamp) {
-        put(book, &mut index, c.after.clone());
-        done.push(c);
-    }
+    follow_up(book, &mut done, &[], stamp);
     if let Some(step) = history.undo.last_mut() {
         step.extend(done);
     }
@@ -290,8 +288,13 @@ fn made(id: &str, (drawn, high): (Drawn, Option<f64>), scale: f64, look: &Look, 
 }
 
 /// Refuses a change to where a cut line lies, or that takes it off: it would be back at the next cut. Its look, its layer and
-/// its group are the person's.
+/// its group are the person's. Of a line that stands for one of another drawing nothing is.
 pub(super) fn hold(book: &Book, c: Change) -> Result<Change, EditError> {
+    if let State::Item(sheet, now) = &c.after
+        && book.sheet(sheet).is_some_and(|s| across::is_line(s, now))
+    {
+        return Err(EditError::Invalid("this line is drawn on another drawing: change it there"));
+    }
     if let (Some(State::Item(_, was)), State::Item(sheet, now)) = (&c.before, &c.after)
         && (was.body != now.body
             || (was.place, was.high) != (now.place, now.high)

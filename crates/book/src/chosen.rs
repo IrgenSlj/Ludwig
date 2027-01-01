@@ -60,6 +60,8 @@ pub struct Chosen {
     kinds: Vec<Kind>,
     /// The kind that alone is told and changed.
     only: Option<&'static str>,
+    /// The drawing that the lines lie on, where that is not the one in hand.
+    on: Option<SheetId>,
 }
 
 /// Things of one kind among those that are chosen.
@@ -457,7 +459,12 @@ impl Chosen {
         }
         rows.extend(sizes(book, &whole));
         rows.extend(merged(cards));
-        Some(Self { title, places, rows, solids, stays, kinds, only })
+        Some(Self { title, places, rows, solids, stays, kinds, only, on: None })
+    }
+
+    /// The same of lines on a drawing that is not in hand: what changes them goes there.
+    pub fn lies_on(self, sheet: SheetId) -> Self {
+        Self { on: Some(sheet), ..self }
     }
 }
 
@@ -501,6 +508,7 @@ impl ToJson for Chosen {
             .field_if(!self.solids.is_empty(), "solids", &self.solids)
             .field_if(self.stays.is_some(), "stays", &self.stays)
             .field_if(self.kinds.len() > 1, "kinds", &self.kinds)
-            .field_if(self.only.is_some(), "only", &self.only);
+            .field_if(self.only.is_some(), "only", &self.only)
+            .field_if(self.on.is_some(), "on", &self.on.as_ref().map(|on| &on.0));
     }
 }

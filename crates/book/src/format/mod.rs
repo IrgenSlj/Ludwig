@@ -89,6 +89,7 @@ impl Book {
             }
         }
         book.sort();
+        crate::edit::bring_lines(&mut book);
         check_constructions(&mut book);
         crate::edit::recall(&mut book);
         Ok(book)

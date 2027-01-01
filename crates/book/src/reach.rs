@@ -2,6 +2,7 @@
 //! that will look different. A proposal says it, so whoever approves a wider opening sees the solids and the pages it
 //! goes to.
 
+use crate::across;
 use crate::json::{Out, ToJson};
 use crate::layer::{Layer, LayerId};
 use crate::model::{Body, Book, Item, ItemId, Part, PartId, Sheet, SheetId, View};
@@ -37,7 +38,7 @@ fn live(book: &Book) -> impl Iterator<Item = &Sheet> {
 pub fn untouched(before: &Book, after: &Book, sheet: &SheetId) -> bool {
     let (Some(was), Some(now)) = (before.sheet(sheet), after.sheet(sheet)) else { return false };
     let same = |(a, b): (&Item, &Item)| a.meta.same(&b.meta);
-    was.head.meta.same(&now.head.meta) && was.items.len() == now.items.len() && pairs(was, now).all(same)
+    was.head.meta.same(&now.head.meta) && as_many(was, now) && pairs(was, now).all(same)
 }
 
 impl Reach {
@@ -50,7 +51,7 @@ impl Reach {
             let id = was.id();
             let Some(now) = after.sheet(&id) else { continue };
             let differ: Vec<(&Item, &Item)> = pairs(was, now).filter(|(a, b)| !a.meta.same(&b.meta)).collect();
-            if differ.is_empty() && now.items.len() == was.items.len() && was.head.meta.same(&now.head.meta) {
+            if differ.is_empty() && as_many(was, now) && was.head.meta.same(&now.head.meta) {
                 continue;
             }
             for (a, b) in differ.iter().filter(|(a, _)| matches!(a.body, Body::Path(_) | Body::Construction(_))) {
@@ -141,11 +142,16 @@ impl<'a> Relaid<'a> {
     }
 }
 
+/// Whether as much was drawn on one as on the other, what was deleted with it.
+pub(crate) fn as_many(was: &Sheet, now: &Sheet) -> bool {
+    across::saved(was).count() == across::saved(now).count()
+}
+
 /// The items on both, each as it was and as it is. An edit keeps most of them in order, so each is looked for from
 /// where the last one was found.
 pub(crate) fn pairs<'a>(was: &'a Sheet, now: &'a Sheet) -> impl Iterator<Item = (&'a Item, &'a Item)> {
     let mut next = 0;
-    was.live().filter_map(move |a| {
+    was.own().filter_map(move |a| {
         let i = (next..now.items.len()).chain(0..next).find(|&i| now.items[i].meta.id == a.meta.id)?;
         next = i + 1;
         Some((a, &now.items[i]))

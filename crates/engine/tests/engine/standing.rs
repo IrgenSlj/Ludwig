@@ -144,7 +144,8 @@ fn a_line_of_a_view_lies_as_deep_as_what_it_is_of() {
     assert!(r.recut());
     assert_eq!(heights(&r, "to Right", "house"), (vec![4000.0], true), "the view came nearer, the house did not");
 
-    let line = r.book.sheet(&sid("to Right")).unwrap().live().next().unwrap().meta.id.clone();
+    let right = r.book.sheet(&sid("to Right")).unwrap();
+    let line = right.live().find(|i| section::is_cut(right, i)).unwrap().meta.id.clone();
     let lift = Edit::Lift { sheet: sid("to Right"), id: iid(&line), high: Some(1.0) };
     assert!(r.refused(lift).contains("follows its parts"));
 }

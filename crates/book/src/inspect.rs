@@ -1,6 +1,7 @@
 //! Read-only inspection shared by the saved-book CLI and live sessions.
 
 use crate::Point2;
+use crate::across;
 use crate::eye::Eye;
 use crate::facts::Question;
 use crate::family::Told;
@@ -12,6 +13,7 @@ use crate::level::{Level, LevelDef};
 use crate::model::{Anchor, Body, Book, Fill, Hatch, Item, Meta, Part, Place, PlaceId, Sheet, View};
 use crate::placed;
 use crate::prints::Print;
+use crate::reach::as_many;
 use crate::sift::{self, Kept, Thing};
 use crate::solids;
 use ludwig_math::interval::Box2;
@@ -390,12 +392,12 @@ pub struct Changes {
 impl Changes {
     pub fn between(before: &Book, after: &Book, sheet: &str) -> Self {
         let items = |book: &Book| -> BTreeMap<String, Meta> {
-            let live = book.sheets.iter().find(|s| s.head.meta.id == sheet).into_iter().flat_map(Sheet::live);
+            let live = book.sheets.iter().find(|s| s.head.meta.id == sheet).into_iter().flat_map(Sheet::own);
             live.map(|i| (i.meta.id.clone(), i.meta.clone())).collect()
         };
         let mut old = items(before);
         let mut out = Self::default();
-        for item in after.sheets.iter().find(|s| s.head.meta.id == sheet).into_iter().flat_map(Sheet::live) {
+        for item in after.sheets.iter().find(|s| s.head.meta.id == sheet).into_iter().flat_map(Sheet::own) {
             match old.remove(&item.meta.id) {
                 None => out.drawn.push(item.meta.id.clone()),
                 Some(was) if !was.same(&item.meta) => out.changed.push(item.meta.id.clone()),
@@ -405,8 +407,8 @@ impl Changes {
         out.removed = old.into_keys().collect();
         let alike = |a: &Sheet, b: &Sheet| {
             a.head.meta.same(&b.head.meta)
-                && a.items.len() == b.items.len()
-                && a.items.iter().zip(&b.items).all(|(a, b)| a.meta.id == b.meta.id && a.meta.same(&b.meta))
+                && as_many(a, b)
+                && across::saved(a).zip(across::saved(b)).all(|(a, b)| a.meta.id == b.meta.id && a.meta.same(&b.meta))
         };
         let others = after.sheets.iter().filter(|s| s.head.meta.id != sheet);
         let differ = others.filter(|s| !before.sheets.iter().any(|b| b.head.meta.id == s.head.meta.id && alike(b, s)));

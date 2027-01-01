@@ -51,7 +51,7 @@ fn lift(sheet: &str, id: &str, high: f64) -> Edit {
 /// What stands on `on` of the line `id` of `of`, in order.
 fn stands<'a>(book: &'a Book, on: &str, of: &str, id: &str) -> Vec<&'a Item> {
     let sheet = book.sheet(&sid(on)).unwrap();
-    sheet.live().filter(|i| line_of(sheet, i) == Some((sid(of), iid(id)))).collect()
+    sheet.live().filter(|i| line_of(sheet, &i.meta.id) == Some((of, id))).collect()
 }
 
 /// The ends of a follower on its view, and how high it says it lies.
@@ -191,7 +191,8 @@ fn a_line_that_makes_a_solid_leaves_the_views_to_the_solid() {
         of: sid("top"),
         outline: iid("ring"),
         places: vec![Frame::plan(Point3::default())].into(),
-        ..crate::parts::frame(&[], vec![])
+        holes: vec![],
+        ..crate::parts::frame()
     };
     commit(&mut book, &mut h, vec![Edit::AddPart { id: PartId("box".into()), def }], st(3)).unwrap();
     assert!(stands(&book, "front", "top", "ring").is_empty());
@@ -213,6 +214,28 @@ fn it_is_changed_where_it_is_drawn_and_nowhere_else() {
     assert_eq!(book, was);
 }
 
+/// What stands there has the place in the order that its line has on its own drawing, which one of the view's own may have too.
+#[test]
+fn what_is_drawn_on_a_view_goes_above_one_that_stands_there_or_below() {
+    let (mut book, mut h) = new();
+    let on_front = |id: &str, y: f64| line("front", id, [0.0, y], [500.0, y]);
+    commit(&mut book, &mut h, vec![line("top", "a", [0.0, 0.0], [1000.0, 0.0]), on_front("b", 10.0)], st(2)).unwrap();
+    commit(&mut book, &mut h, vec![on_front("c", 20.0)], st(3)).unwrap();
+    let id = iid(&stands(&book, "front", "top", "a")[0].meta.id);
+    let order =
+        |book: &Book| -> Vec<String> { book.sheet(&sid("front")).unwrap().live().map(|i| i.meta.id.clone()).collect() };
+    assert_eq!(book.sheet(&sid("front")).unwrap().item(&id).unwrap().meta.order, {
+        book.sheet(&sid("front")).unwrap().item(&iid("b")).unwrap().meta.order.clone()
+    });
+    let above = |of: &str| Edit::Above { sheet: sid("front"), id: iid("c"), of: iid(of) };
+    commit(&mut book, &mut h, vec![above("b")], st(4)).unwrap();
+    let at = |book: &Book, id: &str| order(book).iter().position(|i| i == id).unwrap();
+    assert!(at(&book, "c") > at(&book, "b"));
+    commit(&mut book, &mut h, vec![Edit::Lower { sheet: sid("front"), id: iid("c") }], st(5)).unwrap();
+    assert_eq!(at(&book, "c"), 0);
+    holds(&book);
+}
+
 #[test]
 fn a_view_that_is_opened_later_and_a_copy_of_a_peer_have_them_too() {
     let (mut book, mut h) = new();
@@ -229,7 +252,8 @@ fn a_view_that_is_opened_later_and_a_copy_of_a_peer_have_them_too() {
     commit(&mut theirs, &mut own, vec![line("back", "b", [0.0, 100.0], [700.0, 100.0])], st(20)).unwrap();
     assert!(merge(&mut theirs, &book) > 0);
     assert_eq!(one(&theirs, "back", "top", "a").0, [p(-1000.0, 0.0), p(0.0, 0.0)]);
-    assert_eq!(one(&theirs, "left", "back", "b").0.len(), 2);
+    assert_eq!(one(&theirs, "cut-front", "back", "b").0, [p(0.0, 100.0), p(-700.0, 100.0)]);
+    assert!(stands(&theirs, "left", "back", "b").is_empty(), "seen from its end it is a point");
     assert_eq!(merge(&mut theirs, &book), 0, "what follows is nobody's news");
     holds(&theirs);
 }

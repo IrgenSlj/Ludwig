@@ -93,8 +93,8 @@ pub fn flat(was: &Book, now: &Book, sheet: &SheetId) -> Option<String> {
     let closed = |i: &&Item| matches!(&i.body, Body::Path(p) if p.path.closed());
     let old = was.sheet(sheet)?;
     let new = |i: &Item| old.item(&ItemId(i.meta.id.clone())).is_none();
-    let (solid, lie): (Vec<_>, Vec<_>) = old.live().filter(closed).partition(|i| made(was, &i.meta.id));
-    let left = || now.sheet(sheet).is_some_and(|s| s.live().filter(closed).any(|i| new(i) && !made(now, &i.meta.id)));
+    let (solid, lie): (Vec<_>, Vec<_>) = old.own().filter(closed).partition(|i| made(was, &i.meta.id));
+    let left = || now.sheet(sheet).is_some_and(|s| s.own().filter(closed).any(|i| new(i) && !made(now, &i.meta.id)));
     let parts = was.parts.iter().filter(|p| !p.meta.deleted && p.def.of == *sheet);
     (solid.len() > lie.len() && left()).then(|| said(parts, false))
 }

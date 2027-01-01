@@ -25,6 +25,7 @@
 #![cfg_attr(not(test), warn(clippy::unwrap_used, clippy::too_many_lines))]
 
 pub mod about;
+pub mod across;
 pub mod along;
 pub mod beside;
 pub mod bounds;

@@ -4,6 +4,7 @@
 //! on each change, a deleted flag (a tombstone, never removed) and an order key. Two copies merge item by item
 //! with [`Meta::wins_over`], so every peer reaches the same book whatever order changes arrive in.
 
+use crate::across;
 pub use crate::along::Along;
 use crate::burn::Burn;
 use crate::collage::Cutout;
@@ -720,6 +721,10 @@ impl Sheet {
     /// Items not deleted, in paint order.
     pub fn live(&self) -> impl DoubleEndedIterator<Item = &Item> {
         self.items.iter().filter(|i| !i.meta.deleted)
+    }
+    /// Those of them that were drawn here or cut here, without what stands for a line of another drawing ([`across`]).
+    pub fn own(&self) -> impl DoubleEndedIterator<Item = &Item> {
+        self.live().filter(|i| !across::is_line(self, i))
     }
     pub(crate) fn sort(&mut self) {
         ludwig_math::sorted::sort_by(&mut self.items, |a, b| {

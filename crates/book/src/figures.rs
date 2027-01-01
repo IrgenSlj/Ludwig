@@ -13,6 +13,7 @@ mod under;
 pub use open::section;
 pub use under::{Drawn, Eye, Met, Pyramid, drawn, edges, under, within};
 
+use crate::across;
 use crate::cache::Derived;
 use crate::dash;
 use crate::frame::Frame;
@@ -21,7 +22,7 @@ use crate::model::{Body, Book, Item, Place, Sheet};
 use crate::outline::{self, Node};
 use crate::paint::{self, Geom, Part, Rgba};
 use crate::pen::Dash;
-use crate::placed::{self, eye_under};
+use crate::placed;
 use crate::section;
 use crate::{Point2, Point3};
 use ludwig_plane::path::Path;
@@ -67,22 +68,18 @@ fn painted(book: &Book, all: bool) -> Vec<Piece3> {
 
 /// What 3D shows of what is drawn, item by item with the plane it lies on: `all` of it, or only what makes no solid.
 fn each<'a>(book: &'a Book, all: bool, take: &mut impl FnMut(&'a Sheet, &Frame, &'a Item)) {
-    let shown = |s: &&Sheet| placed::seen_as(s).is_some() && (all || s.head.shows.is_none() && !s.head.hidden);
-    for sheet in placed::figures(book).filter(shown) {
-        // A sketch over a view of the model is seen from there alone, not in it.
-        if section::zero(sheet).is_none() || eye_under(sheet).is_some() {
-            continue;
-        }
-        let mut made = Vec::new();
-        for part in book.parts.iter().filter(|p| !all && !p.meta.deleted && p.def.of.0 == sheet.head.meta.id) {
-            made.extend(part.def.drawn().map(|line| &line.0));
-        }
-        let line = |i: &&Item| matches!(i.body, Body::Stroke(_) | Body::Line(_) | Body::Path(_) | Body::View(_));
-        let free = |i: &&Item| all || line(i) && !made.contains(&&i.meta.id);
-        for item in sheet.live().filter(free) {
+    // A sketch over a view of the model is seen from there alone, not in it: it is no figure.
+    for sheet in placed::figures(book).filter(|s| placed::seen_as(s).is_some() && (all || across::of_model(s))) {
+        let mut on = |item| {
             if let Some(plane) = section::plane_of(sheet, item) {
                 take(sheet, &plane, item);
             }
+        };
+        if all {
+            // A line of another drawing is there once, where it is drawn.
+            sheet.own().for_each(&mut on);
+        } else {
+            across::lines(book, sheet).for_each(&mut on);
         }
     }
 }

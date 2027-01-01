@@ -8,6 +8,7 @@
 //! that are hidden. All three are one thing, a view (V155): its plane is where it is looked at from and where it cuts, and
 //! [`Shows`] says what of the solids is drawn.
 
+use crate::across;
 use crate::card::joined;
 use crate::frame::Frame;
 use crate::json::Short;
@@ -92,7 +93,10 @@ pub fn standing(book: &Book, sheet: &Sheet) -> Option<Side> {
             && s.head.meta.id != sheet.head.meta.id
             && matches!(&s.head.anchor, Anchor::View { view: other, .. } if other == view)
     };
-    let bare = || sheet.live().all(|i| i.high.is_some() || is_cut(sheet, i)) && !book.sheets.iter().any(over);
+    let bare = || {
+        sheet.live().all(|i| i.high.is_some() || is_cut(sheet, i) || across::is_line(sheet, i))
+            && !book.sheets.iter().any(over)
+    };
     sheet.head.stands.filter(|_| bare())
 }
 
@@ -191,10 +195,10 @@ pub fn plane_of(sheet: &Sheet, item: &Item) -> Option<Frame> {
     }
 }
 
-/// How high an item lies over the zero of its drawing, whether it says so or not. `None` on a page, and for a line of a solid that goes
-/// away from the eye.
+/// How high an item lies over the zero of its drawing, whether it says so or not. `None` on a page, and for a line of a solid or of another
+/// drawing that goes away from the eye.
 pub fn height(sheet: &Sheet, item: &Item) -> Option<f64> {
-    if item.high.is_some() || is_behind(sheet, item) {
+    if item.high.is_some() || is_behind(sheet, item) || across::is_line(sheet, item) {
         return item.high;
     }
     let Frame::Plane { origin, u, v } = plane_of(sheet, item)? else { return None };

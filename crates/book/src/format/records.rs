@@ -2,6 +2,7 @@
 //! […]}`); a field at its default is left out when written and taken as the default when absent.
 
 use super::fill::{read_way, write_way};
+use crate::across;
 use crate::collage::Cutout;
 use crate::family::{Fit, Values};
 use crate::frame::Frame;
@@ -65,7 +66,9 @@ impl FromJson for Book {
 
 impl ToJson for Sheet {
     fn write(&self, out: &mut Out) {
-        out.obj().field("head", &self.head).field("items", &self.items);
+        // What stands for a line of another drawing is made again as the book is read.
+        let items: Vec<&Item> = across::saved(self).collect();
+        out.obj().field("head", &self.head).field("items", &items);
     }
 }
 

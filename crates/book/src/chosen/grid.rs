@@ -40,6 +40,7 @@ impl Chosen {
             stays: None,
             kinds: Vec::new(),
             only: None,
+            on: None,
         })
     }
 }

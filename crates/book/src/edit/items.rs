@@ -149,8 +149,10 @@ impl Writer<'_> {
         let item = self.live_item(sheet, id)?;
         let s = live_sheet(self.book, sheet)?;
         let below = self.index.find(s, &of.0).ok_or_else(|| EditError::NoItem(of.clone()))?;
-        let next = s.items[below + 1..].iter().find(|i| i.meta.id != item.meta.id);
-        let order = OrderKey::between(Some(&s.items[below].meta.order), next.map(|i| &i.meta.order))?;
+        // What stands for a line of another drawing may have the same place in the order.
+        let below = &s.items[below].meta.order;
+        let next = s.items.iter().find(|i| i.meta.order > *below && i.meta.id != item.meta.id);
+        let order = OrderKey::between(Some(below), next.map(|i| &i.meta.order))?;
         Ok(self.item(sheet, item, |i| i.meta.order = order))
     }
 

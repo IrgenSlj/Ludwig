@@ -317,7 +317,7 @@ impl Book {
         let mut all = Vec::new();
         for sheet in self.sheets.iter().filter(|s| !s.head.meta.deleted) {
             let of = sheet.id();
-            let on = sheet.live().filter(|i| i.on.as_ref().is_some_and(|on| on.layer == *id) && !needed(&of, i));
+            let on = sheet.own().filter(|i| i.on.as_ref().is_some_and(|on| on.layer == *id) && !needed(&of, i));
             all.extend(on.map(|i| (of.clone(), ItemId(i.meta.id.clone()))));
         }
         all
