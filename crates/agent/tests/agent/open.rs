@@ -65,3 +65,26 @@ fn solids_that_did_not_pass_are_told_by_name_once_and_when_they_change() {
     let newer = json!({"sketches_newer_than_the_solids": [{"sheet": sketch, "name": "Sketch 1"}]});
     assert_eq!(told(&mut doc), Some(newer));
 }
+
+#[test]
+fn views_that_come_to_lie_over_one_another_are_told_by_their_page() {
+    let mut doc = PageDocument::new(Built(Open(pad()), Value::Null), pad());
+    let page = doc.page_mut().0.0.active_sheet().0.clone();
+    let mut figure = |name: &str| {
+        doc.page_mut().0.0.command(Command::NewFigure { name: name.into() }).unwrap();
+        draw(&mut doc, "rectangle", &json!({"corners": [[0, 0], [4000, 2000]]}));
+        doc.page_mut().0.0.active_sheet().0.clone()
+    };
+    let (plan, front) = (figure("Plan"), figure("Front"));
+    doc.page_mut().0.0.command(Command::Select { sheet: page.clone() }).unwrap();
+    for (of, x) in [(&plan, 60), (&front, 150)] {
+        draw(&mut doc, "place_view", &json!({"figure": of, "scale": 50, "middle": [x, 150]}));
+    }
+    assert_eq!(told(&mut doc), None, "80 mm wide each, side by side");
+
+    doc.page_mut().0.0.command(Command::Select { sheet: plan }).unwrap();
+    draw(&mut doc, "rectangle", &json!({"corners": [[0, 0], [9000, 2000]]}));
+    let name = doc.page_mut().0.0.book().sheets[0].head.name.clone();
+    let row = json!({"sheet": page, "name": name, "views": ["Plan", "Front"]});
+    assert_eq!(told(&mut doc), Some(json!({"views_over_one_another": [row]})), "the plan has grown over the other");
+}
