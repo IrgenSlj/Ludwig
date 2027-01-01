@@ -36,6 +36,7 @@ try {
   // In 3D the hint shows beside the commands that have their key there.
   for (const [mode, tools] of [['design', ['dimension', 'circle', 'arc', 'polygon', 'bar']], ['3d', ['bar']]]) {
     await hands(tab, mode);
+    if (mode === '3d') await until(tab, () => Boolean(window.pad.solids.x && window.pad.solids.eye), Boolean, 'makes way: 3D stands'); // until then it hears no click
     for (const tool of tools) {
       await on(tab, send, { do: 'pick', tool });
       await drawn(tab);
