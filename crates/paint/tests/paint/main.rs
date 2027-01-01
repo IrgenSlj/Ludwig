@@ -8,5 +8,6 @@ mod runs;
 mod spares;
 mod sticks;
 mod tray;
+mod tufts;
 mod washes;
 mod water;

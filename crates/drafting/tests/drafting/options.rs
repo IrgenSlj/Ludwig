@@ -197,7 +197,7 @@ const ELSEWHERE: &[(&str, &[&str], &str)] = &[
 ];
 
 /// Tools of the free hand: the key says it all.
-const PLAIN: [&str; 23] = [
+const PLAIN: [&str; 25] = [
     "free",
     "pan",
     "select",
@@ -217,6 +217,8 @@ const PLAIN: [&str; 23] = [
     "coffee",
     "watercolour",
     "spray",
+    "oil",
+    "acrylic",
     "tape",
     "stencil",
     "circle_hatch",

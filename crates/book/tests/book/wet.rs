@@ -128,6 +128,7 @@ fn a_page_has_the_cells_that_the_screen_shows() {
         (pen(Medium::Chalk), line(20.0, TRUE)),
         (pen(Medium::Charcoal), line(22.0, TRUE)),
         (pen(Medium::Spray), line(24.0, TRUE)),
+        (pen(Medium::Oil), line(26.0, TRUE)),
     ]);
     let sheet = book.sheet(&SheetId("s".into())).unwrap();
     let dry = |item| match &Derived::on(&book, None, item).parts[..] {
@@ -140,7 +141,7 @@ fn a_page_has_the_cells_that_the_screen_shows() {
     let mut run = Run::new(sheet.head.stock().relief());
     run.show(0, &sheet.live().map(dry).collect::<Vec<_>>());
     let page = page(&book);
-    let [picture] = pictures(&page)[..] else { panic!("two sticks and a can on each other are one picture") };
+    let [picture] = pictures(&page)[..] else { panic!("two sticks, a can and a brush on each other are one picture") };
     assert_eq!((page.marks.len(), page.left_out.len()), (1, 0));
     assert_eq!(picture.size.x, picture.wide as f64 * 0.125);
     // The page's top left is (-5, 150) on the sheet.

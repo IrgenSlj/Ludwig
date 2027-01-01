@@ -8,6 +8,7 @@
 use crate::cloud::Can;
 use crate::spare::Spare;
 use crate::surface::{CELL_MM, FINE, SIDE, Surface, Tooth, over, top};
+use crate::tuft::Tuft;
 use std::ops::Range;
 use std::rc::Rc;
 
@@ -23,6 +24,10 @@ pub enum Kind {
     Rubber,
     /// A can of spray paint, which touches nothing ([`crate::cloud`]).
     Spray,
+    /// Oil, which stays wet: what is laid over it mixes with it ([`crate::tuft`]).
+    Oil,
+    /// Acrylic, which is dry when the next stroke comes, and covers.
+    Acrylic,
 }
 
 /// What a kind does, in the surface's own steps.
@@ -49,7 +54,13 @@ impl Kind {
 
     /// The kind with this number, which is its `as u32`.
     pub fn of(number: u32) -> Option<Kind> {
-        [Kind::Chalk, Kind::Pastel, Kind::Charcoal, Kind::Rubber, Kind::Spray].get(number as usize).copied()
+        use Kind::{Acrylic, Chalk, Charcoal, Oil, Pastel, Rubber, Spray};
+        [Chalk, Pastel, Charcoal, Rubber, Spray, Oil, Acrylic].get(number as usize).copied()
+    }
+
+    /// Whether it is laid with a brush.
+    fn brushed(self) -> bool {
+        matches!(self, Kind::Oil | Kind::Acrylic)
     }
 
     const fn nature(self) -> Nature {
@@ -63,7 +74,7 @@ impl Kind {
             Kind::Charcoal => {
                 Nature { soft: 210.0, leaves: 1.5, full: 22_000.0, mixes: 0.9, grit: 190, rubs: 90, dust: 3 }
             }
-            Kind::Rubber | Kind::Spray => {
+            Kind::Rubber | Kind::Spray | Kind::Oil | Kind::Acrylic => {
                 Nature { soft: 0.0, leaves: 0.0, full: 1.0, mixes: 1.0, grit: 0, rubs: 0, dust: 0 }
             }
         }
@@ -123,6 +134,7 @@ pub struct Line {
     /// Of the powder it gave last, the share that the full peaks did not take: it goes on into the hollows.
     spare: f32,
     pub(crate) can: Can,
+    pub(crate) tuft: Tuft,
 }
 
 fn in_cells(t: &Touch) -> [f32; 3] {
@@ -131,7 +143,7 @@ fn in_cells(t: &Touch) -> [f32; 3] {
 
 impl Line {
     /// Those of the spares that the end may reach where it stands.
-    fn near(&self, end: &End) -> Vec<&Spare> {
+    pub(crate) fn near(&self, end: &End) -> Vec<&Spare> {
         let [low, high] = [0, 1].map(|k| [end.xs, end.ys].map(|v| (v[k] + k as i32) as f32));
         self.spares.iter().filter(|s| s.meets(low, high)).collect()
     }
@@ -171,7 +183,8 @@ impl Surface {
 
     /// The stick is set on the paper, of which it cannot reach what lies under `spares`.
     pub fn set(&mut self, stick: &Stick, spares: &Rc<[Spare]>, at: &Touch, tooth: Tooth) -> Line {
-        let (rubber, can) = (stick.kind == Kind::Rubber, stick.kind == Kind::Spray);
+        let can = stick.kind == Kind::Spray;
+        let even = can || stick.kind == Kind::Rubber || stick.kind.brushed();
         let widest = match stick.kind {
             Kind::Rubber => WIDEST_RUBBER,
             Kind::Spray => WIDEST_CLOUD,
@@ -181,7 +194,7 @@ impl Surface {
         // Close enough together that the end's own edge does not show, and no closer than a cell.
         let gap = (radius / 6.0).max(1.0);
         let last = in_cells(at);
-        let grit = if rubber || can { Rc::default() } else { grit(stick.kind, reach(radius)) };
+        let grit = if even { Rc::default() } else { grit(stick.kind, reach(radius)) };
         let mut line = Line {
             stick: *stick,
             spares: Rc::clone(spares),
@@ -192,6 +205,7 @@ impl Surface {
             left: gap,
             spare: 0.0,
             can: Can::default(),
+            tuft: Tuft::default(),
         };
         if can {
             self.opens(&mut line, at, tooth);
@@ -209,6 +223,9 @@ impl Surface {
         let (a, b) = (line.last, in_cells(to));
         let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
         let long = (dx * dx + dy * dy).sqrt();
+        if long > 0.0 {
+            line.tuft.goes = [dx / long, dy / long];
+        }
         let mut along = line.left;
         while along <= long {
             let t = along / long;
@@ -228,6 +245,9 @@ impl Surface {
         }
         if line.stick.kind == Kind::Rubber {
             return self.rub(line, [cx, cy, press], tooth);
+        }
+        if line.stick.kind.brushed() {
+            return self.brushes(line, [cx, cy, press], tooth);
         }
         let end = End::at(line, cx, cy);
         let near = line.near(&end);
@@ -300,6 +320,7 @@ impl Surface {
                 let up = y as f32 + 0.5 - cy;
                 let mut free = [1.0f32; SIDE];
                 near.iter().for_each(|s| s.fill(x, y, &mut free[..cells.len()], 0.0));
+                let mut thick = tile.thick.as_mut().map(|t| &mut t[cells.clone()]);
                 let there = tile.much[cells.clone()].iter_mut().zip(&tile.paper[cells]).zip(free);
                 for (k, ((much, paper), free)) in there.enumerate() {
                     let over = (x + k as i32) as f32 + 0.5 - cx;
@@ -307,7 +328,12 @@ impl Surface {
                     let down = (top(*paper, *much) as f32 - r * r * RIM - level).max(0.0);
                     let down = if r < 1.0 { down } else { 0.0 };
                     let more = (f32::from(*much) - f32::from(255 - *paper) * TRACE).max(0.0);
+                    let was = f32::from(*much);
                     *much -= (more * free * (down * way * TAKES).min(1.0)) as u16;
+                    // Thick paint goes as its pigment does.
+                    if let Some(thick) = thick.as_mut().map(|t| &mut t[k]).filter(|t| **t > 0) {
+                        *thick = (f32::from(*thick) * f32::from(*much) / was) as u16;
+                    }
                 }
             }
         }
@@ -350,31 +376,31 @@ fn grit(kind: Kind, far: i32) -> Rc<[i32]> {
 }
 
 /// The stick's end where it stands on the paper, in cells.
-struct End {
+pub(crate) struct End {
     grit: Rc<[i32]>,
     middle: [f32; 2],
     radius: f32,
     /// One over the radius, squared.
     round: f32,
     /// The square round it, its edges included, and how many cells lie along one.
-    xs: [i32; 2],
-    ys: [i32; 2],
-    wide: i32,
+    pub(crate) xs: [i32; 2],
+    pub(crate) ys: [i32; 2],
+    pub(crate) wide: i32,
 }
 
 /// A row of one tile's cells under the end.
-struct Row {
-    y: i32,
+pub(crate) struct Row {
+    pub(crate) y: i32,
     /// The first cell's.
-    x: i32,
+    pub(crate) x: i32,
     /// Their places in the tile.
-    cells: Range<usize>,
+    pub(crate) cells: Range<usize>,
     /// Their places in the square round the end.
-    under: Range<usize>,
+    pub(crate) under: Range<usize>,
 }
 
 impl End {
-    fn at(line: &Line, cx: f32, cy: f32) -> End {
+    pub(crate) fn at(line: &Line, cx: f32, cy: f32) -> End {
         let (mx, my) = (cx.floor() as i32, cy.floor() as i32);
         let (radius, far) = (line.radius, reach(line.radius));
         let (xs, ys) = ([mx - far, mx + far], [my - far, my + far]);
@@ -397,7 +423,7 @@ impl End {
     }
 
     /// The rows of a tile under it.
-    fn rows(&self, (i, j): (i32, i32)) -> impl Iterator<Item = Row> + '_ {
+    pub(crate) fn rows(&self, (i, j): (i32, i32)) -> impl Iterator<Item = Row> + '_ {
         let side = SIDE as i32;
         let (left, low) = (i * side, j * side);
         (self.ys[0].max(low)..=self.ys[1].min(low + side - 1)).map(move |y| {

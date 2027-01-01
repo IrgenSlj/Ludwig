@@ -20,6 +20,8 @@ pub struct Tile {
     pub(crate) much: Box<[u16]>,
     /// Its colour: red, green and blue, each for itself and squared, so that a mean of two is as light as both.
     pub(crate) hue: [Box<[u16]>; 3],
+    /// How thick oil or acrylic lies there, in thousandths of a mm; none where no brush of it came.
+    pub(crate) thick: Option<Box<[u16]>>,
 }
 
 impl Tile {
@@ -27,13 +29,24 @@ impl Tile {
         let side = SIDE as i32;
         let cell = |i: usize| tooth(at.0 * side + (i % SIDE) as i32, at.1 * side + (i / SIDE) as i32);
         let paper = (0..SIDE * SIDE).map(cell).collect();
-        Tile { paper, much: vec![0; SIDE * SIDE].into(), hue: [(); 3].map(|()| vec![0; SIDE * SIDE].into()) }
+        Tile {
+            paper,
+            much: vec![0; SIDE * SIDE].into(),
+            hue: [(); 3].map(|()| vec![0; SIDE * SIDE].into()),
+            thick: None,
+        }
     }
 
     /// How high a cell stands with what lies on it, in quarters of a step: pigment fills the hollows.
     #[inline]
     pub(crate) fn top(&self, i: usize) -> i32 {
         top(self.paper[i], self.much[i])
+    }
+
+    /// How high thick paint stands on a cell, in thousandths of a mm; 0 where there is none.
+    #[inline]
+    fn body(&self, i: usize) -> f32 {
+        self.thick.as_ref().map_or(0.0, |t| f32::from(t[i]))
     }
 }
 
@@ -92,6 +105,11 @@ impl Surface {
         self.cell(x, y).map_or(0, |(t, i)| t.much[i])
     }
 
+    /// How thick oil or acrylic lies on a cell, in thousandths of a mm.
+    pub fn thick(&self, x: i32, y: i32) -> u16 {
+        self.cell(x, y).and_then(|(t, i)| Some(t.thick.as_ref()?[i])).unwrap_or(0)
+    }
+
     fn cell(&self, x: i32, y: i32) -> Option<(&Tile, usize)> {
         let side = SIDE as i32;
         let tile = self.tiles.get(&(x.div_euclid(side), y.div_euclid(side)))?;
@@ -121,13 +139,41 @@ impl Surface {
             let slope = (height(x + 1, y) - height(x - 1, y)) + (height(x, y - 1) - height(x, y + 1));
             let cover = much / (much + COVERS);
             let light = 1.0 + (slope as f32 * RELIEF).clamp(-0.3, 0.3) * cover;
+            let (light, glint) = if tile.body(i) == 0.0 { (light, 0.0) } else { self.shines(tile, at, [x, y]) };
             let byte = |v: f32| v.clamp(0.0, 255.0) as u8;
-            out.extend([0, 1, 2].map(|c| byte(f32::from(tile.hue[c][i]).sqrt() * light + 0.5)));
+            out.extend([0, 1, 2].map(|c| byte(f32::from(tile.hue[c][i]).sqrt() * light + glint + 0.5)));
             out.push(byte(cover * WHOLE + 0.5));
         }
         out
     }
+
+    /// How light thick paint is at a cell of a tile, of 1 where it lies flat, and the glint on it, of 255.
+    fn shines(&self, tile: &Tile, at: (i32, i32), [x, y]: [i32; 2]) -> (f32, f32) {
+        let side = SIDE as i32;
+        let here = tile.body((y * side + x) as usize);
+        let high = |x: i32, y: i32| {
+            if (0..side).contains(&x) && (0..side).contains(&y) {
+                return tile.body((y * side + x) as usize);
+            }
+            self.cell(at.0 * side + x, at.1 * side + y).map_or(here, |(t, i)| t.body(i))
+        };
+        let steep = STEEP / (2.0 * CELL_MM as f32 * 1_000.0);
+        let (u, v) = ((high(x + 1, y) - high(x - 1, y)) * steep, (high(x, y + 1) - high(x, y - 1)) * steep);
+        let one = 1.0 / (1.0 + u * u + v * v).sqrt();
+        let towards = |[a, b, c]: [f32; 3]| ((c - a * u - b * v) * one).max(0.0);
+        let mut glint = towards(HALF);
+        (0..5).for_each(|_| glint *= glint);
+        (DIM + (1.0 - DIM) * towards(LIGHT) / LIGHT[2], GLINT * glint)
+    }
 }
+
+/// Where the light on thick paint comes from, a step long: the upper left. Halfway between it and the eye a slope shines.
+const LIGHT: [f32; 3] = [-0.5, 0.5, 0.707_106_77];
+const HALF: [f32; 3] = [-0.270_598_05, 0.270_598_05, 0.923_879_5];
+/// Slopes are drawn so much steeper than they are; the light from all round, of 1; and the brightest glint, of 255.
+const STEEP: f32 = 1.5;
+const DIM: f32 = 0.4;
+const GLINT: f32 = 90.0;
 
 /// So much pigment covers half of what lies under it.
 const COVERS: f32 = 2_880.0;

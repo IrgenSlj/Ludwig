@@ -140,6 +140,21 @@ DRAWN = {
         '<path d="M12.4 15 22 3.4"/>',
         OCHRE,
     ),
+    # A flat brush, and the thick stroke it lays, in furrows.
+    "oil": (
+        '<path d="M2 15.6H13.6L15.4 17 13.8 18 15.6 19.4 13.6 20.6H2Z" fill="wash"/>'
+        '<path d="M2 15.6H13.6L15.4 17 13.8 18 15.6 19.4 13.6 20.6H2Z"/>'
+        f'<path d="M4 17.4H11M5.4 19H12"{ACT}/>'
+        '<path d="M10.6 13 15 8.6 18.4 12 14 15.6M15 8.6 16.8 6.8 20.2 10.2 18.4 12M18.6 8.4 22.4 2.6"/>',
+        OCHRE,
+    ),
+    # A tube of paint, and what came out of it.
+    "acrylic": (
+        '<path d="M9 9.4 12.6 5.8 21.6 11.6 15.4 18Z" fill="wash"/>'
+        '<path d="M9 9.4 12.6 5.8 21.6 11.6 15.4 18ZM20.2 9.6 23 12.6 17 19 14.2 16.2M8.2 8 11 5.2 12.6 5.8M9 9.4 8.2 8M8.8 7.4 7 5.6 8.8 3.8 10.6 5.6"/>'
+        f'<path d="M6.6 7.6C4 9 6.8 11.4 4.4 13C2 14.8 6 16.6 3.4 19"{ACT}/>',
+        OCHRE,
+    ),
     # A strip of paper tape, torn at both ends, and the lines it kept off.
     "tape": (
         '<path d="M2 15.2 4 13.4 3.2 11.6 5.4 10 4.8 8.2 21.4 3.6 20.4 5.8 22 7.2 20.6 9 21.6 10.6 4.4 17.2Z" fill="wash"/>'
@@ -545,7 +560,7 @@ SHARED = {
 }
 
 # Ids drawn at both weights (the tool keys); the rest only at the small weight.
-TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brush", "marker", "chalk", "pastel", "charcoal", "ink_wash", "coffee", "watercolour", "spray", "tape", "stencil"]
+TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brush", "marker", "chalk", "pastel", "charcoal", "ink_wash", "coffee", "watercolour", "spray", "oil", "acrylic", "tape", "stencil"]
 TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "window_hatch", "text", "sticky"]
 TOOLS += ["dimension", "leader", "level_mark", "polyline", "move", "copy", "rotate", "mirror", "scale", "align", "array"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]

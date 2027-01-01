@@ -37,10 +37,14 @@ pub enum Medium {
     Watercolour,
     /// A can of spray paint: the longer it stays the more it leaves, and its size is how far away it is held.
     Spray,
+    /// Oil, thick and wet: what is laid over it mixes with it.
+    Oil,
+    /// Acrylic: thinner, and dry when the next stroke comes.
+    Acrylic,
 }
 
 impl Medium {
-    pub const ALL: [Medium; 12] = [
+    pub const ALL: [Medium; 14] = [
         Medium::Pencil,
         Medium::Pen,
         Medium::TechnicalPen,
@@ -53,6 +57,8 @@ impl Medium {
         Medium::Coffee,
         Medium::Watercolour,
         Medium::Spray,
+        Medium::Oil,
+        Medium::Acrylic,
     ];
 }
 
@@ -68,7 +74,9 @@ names!(Medium {
     InkWash: "ink_wash",
     Coffee: "coffee",
     Watercolour: "watercolour",
-    Spray: "spray"
+    Spray: "spray",
+    Oil: "oil",
+    Acrylic: "acrylic"
 });
 
 /// The colour pencil's own ink, red, while it was a medium of its own.
