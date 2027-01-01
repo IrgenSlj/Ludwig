@@ -68,8 +68,9 @@ export class PanelFrame {
     return this.body.contains(at) && at.matches('input, select, textarea');
   }
 
-  /** Stays open, or folds. */
+  /** Stays open, or folds. What the pointer waited for is over: a quick press on the sign folded it, and then it opened again. */
   keep(kept = !this.open || !this.kept) {
+    clearTimeout(this.due);
     this.kept = kept;
     if (!kept) this.over = this.stands = this.held = false;
     this.side.changed(this);
@@ -100,10 +101,9 @@ export class PanelFrame {
 
   pointed() {
     const { el } = this;
-    let due = 0;
     const wait = (over, ms) => {
-      clearTimeout(due);
-      due = setTimeout(() => {
+      clearTimeout(this.due);
+      this.due = setTimeout(() => {
         if (over === this.over || (!over && this.typing)) return;
         this.over = over;
         this.side.changed(over ? this : null);

@@ -4,7 +4,7 @@
 import { asides, measures, most, stack, width } from '../../apps/pad/tiles.js';
 import { words } from '../../apps/pad/facts.js';
 import { check } from './common.mjs';
-import { on, ready, served, until, wait } from './page.mjs';
+import { drawn, on, ready, served, until, wait } from './page.mjs';
 
 const same = (a, b, what) => check(JSON.stringify(a) === JSON.stringify(b), `frames: ${what}: ${JSON.stringify(a)}`);
 const folded = [0, 1, 2].map((at) => ({ at, tall: 200, open: false, used: at }));
@@ -45,6 +45,12 @@ try {
     return [id, is('on') && { is: is('kept') ? 'kept' : is('open') ? 'open' : 'line', at: [r.left, innerHeight - r.bottom, r.width, r.height].map(Math.round) }];
   }));
   const are = (...want) => until(tab, seen, (s) => JSON.stringify(Object.values(s).map((w) => w && w.is)) === JSON.stringify(want.slice(0, 3)), `frames: ${want[3]}`);
+  /** The frames have come to where they go: a slow machine takes longer over it than any wait that is fixed. */
+  const settled = async () => {
+    await drawn(tab);
+    await until(tab, () => ['line', 'agent', 'properties'].every((id) => !document.getElementById(id).getAnimations({ subtree: true }).length), Boolean, 'frames: they come to rest');
+    await drawn(tab);
+  };
   const middle = (q) => on(tab, (q) => {
     const r = document.querySelector(q).getBoundingClientRect();
     return [r.x + r.width / 2, r.y + r.height / 2];
@@ -56,7 +62,7 @@ try {
   await press('#line-key');
   await are('open', 'open', false, 'with a second both are open');
   await tab.size(1200, 330);
-  await wait(400);
+  await settled();
   const low = await on(tab, seen);
   check(low.line.is === 'open' && low.agent.is === 'open' && low.agent.at[1] >= low.line.at[1] + low.line.at[3] + 10 && low.agent.at[1] + low.agent.at[3] <= 330 - 64, `frames: in a low window they share the height: ${JSON.stringify(low)}`);
   const inside = await on(tab, () => ['line', 'agent'].map((id) => document.querySelector(`#${id} .f-body`).getBoundingClientRect().top - document.getElementById(id).getBoundingClientRect().top));
@@ -64,14 +70,13 @@ try {
   await tab.size(1200, 800);
   await tab.click(500, 300);
   await are('line', 'line', false, 'a press on the sheet folds both');
-  await wait(400);
-  const lines = await on(tab, seen);
-  same([lines.line.at, lines.agent.at], [[661, 13, 483, 34], [661, 58, 483, 34]], 'each in the row of its key');
+  const rows = JSON.stringify([[661, 13, 483, 34], [661, 58, 483, 34]]);
+  await until(tab, seen, (s) => JSON.stringify([s.line.at, s.agent.at]) === rows, 'frames: each in the row of its key');
 
   // The pointer opens a line and folds it again; a press on its sign keeps it until the next one.
   await tab.mouse('mouseMoved', ...(await middle('#agent .f-last')));
   await are('line', 'open', false, 'the pointer opens one');
-  await wait(300);
+  await settled();
   same((await on(tab, seen)).agent.at.filter((_, i) => i % 2 === 0), [661, 483], 'and its sign stays where the pointer finds it');
   await tab.mouse('mouseMoved', 500, 300);
   await are('line', 'line', false, 'and it folds once the pointer left');
@@ -86,16 +91,18 @@ try {
   await are('line', 'kept', false, 'and Esc leaves it pinned');
   await tab.click(...(await middle('#agent .f-sign')));
   await are('line', 'line', false, 'its sign again lets it go');
+  await wait(300);
+  await are('line', 'line', false, 'and a quick hand on it does not open it again');
 
   // Drawn away by its title it stands where it was let go, and near its place it goes back.
   await tab.click(...(await middle('#agent .f-sign')));
   await are('line', 'kept', false, 'kept again');
-  await wait(400);
+  await settled();
   const title = await middle('#agent .f-head b');
   await tab.drag(title, [title[0] - 300, title[1] - 200]);
   const away = await until(tab, seen, (s) => s.agent.at[1] > 200, 'frames: a window is moved by its title');
   await until(tab, seen, (s) => s.line.at[2] === 340, 'frames: and the one that stays is alone beside the keys');
-  await wait(400);
+  await settled();
   const now = await middle('#agent .f-head b');
   const twice = async (at) => (await tab.click(...at), await tab.click(...at));
   await twice(now);
@@ -108,14 +115,14 @@ try {
     return [r.left, r.top, r.right, r.bottom].map(Math.round);
   };
   const pull = async (corner, by, what) => {
-    await wait(400);
+    await settled();
     const [l, t, r, b] = await on(tab, box);
     const at = [corner.includes('left') ? l + 2 : corner.includes('right') ? r - 2 : (l + r) / 2, corner.includes('top') ? t + 2 : corner.includes('bottom') ? b - 2 : (t + b) / 2 + 20];
     await tab.drag(at, [at[0] + by[0], at[1] + by[1]]);
     const want = [l + (corner.includes('left') ? by[0] : 0), t + (corner.includes('top') ? by[1] : 0), r + (corner.includes('right') ? by[0] : 0), b + (corner.includes('bottom') ? by[1] : 0)];
     await until(tab, box, (is) => is.every((n, i) => Math.abs(n - want[i]) <= 1), `frames: ${what}: ${want}`);
   };
-  await wait(400); // it settles
+  await settled(); // it settles
   const home = await on(tab, box);
   await pull('top', [0, -60], 'its upper edge');
   await pull('left', [-90, 0], 'its left edge, by any width');
@@ -124,7 +131,7 @@ try {
   await pull('bottom left', [30, -20], 'the corner across');
   await pull('right', [40, 0], 'and its right edge');
   await pull('right', [-20, 0], 'in again');
-  await wait(400);
+  await settled();
   const kept = await on(tab, box);
   same(JSON.parse(await on(tab, () => localStorage.getItem('ludwig.frames/1'))).agent.wide, kept[2] - kept[0], 'the browser keeps its width');
   await twice([(kept[0] + kept[2]) / 2 + 40, kept[1] + 16]);
@@ -139,7 +146,7 @@ try {
   await are('line', 'line', false, 'and it folds when the pointer leaves');
   await tab.mouse('mouseMoved', ...(await middle('#agent .f-last')));
   await are('line', 'open', false, 'the pointer opens it');
-  await wait(400);
+  await settled();
   await tab.click(...(await middle('#agent .pin')));
   await are('line', 'kept', false, 'and the pin keeps it');
   await tab.mouse('mouseMoved', 500, 300);
