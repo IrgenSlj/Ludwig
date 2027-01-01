@@ -8,6 +8,7 @@ use ludwig_math::transform::Transform;
 use ludwig_math::vec::{Dir3, Point3, Vec3};
 use proptest::prelude::*;
 use std::f64::consts::PI;
+use std::time::{Duration, Instant};
 
 fn slab(x: f64, y: f64, z: f64) -> Body {
     Body::new(prism(&rect(x, y, x + 10.0, y + 10.0), &[], z, 10.0)).unwrap()
@@ -92,12 +93,23 @@ fn two_bodies_stand_apart_touch_or_clash() {
 }
 
 /// How long it takes to draw these finely: what a search may take is told by that, for a busy machine is slow at both.
-fn drawn(all: &[&Body]) -> std::time::Duration {
-    let start = std::time::Instant::now();
-    for body in all {
-        body.draw(body.eased(Fineness { bow: 0.05, turn: 0.5 })).unwrap();
-    }
-    start.elapsed()
+fn drawn(all: &[&Body]) -> Duration {
+    quickest(|| {
+        for body in all {
+            body.draw(body.eased(Fineness { bow: 0.05, turn: 0.5 })).unwrap();
+        }
+    })
+}
+
+/// The least that it takes in three turns. What else the machine does makes a turn longer, never shorter, and a long one more than a
+/// short one: told by one turn each, a search of 5 times its drawing came out at 12 beside a build.
+fn quickest(mut run: impl FnMut()) -> Duration {
+    let turn = |_| {
+        let start = Instant::now();
+        run();
+        start.elapsed()
+    };
+    (0..3).map(turn).min().unwrap()
 }
 
 /// Two large round solids that go through each other at a slant share a shape the kernel does not make, so they are told by
@@ -109,10 +121,10 @@ fn solids_that_cross_are_told_by_the_first_common_point() {
     let slant = Transform::rotation(Point3::ORIGIN, Dir3::new(Vec3::new(1.0, 2.0, 0.0)).unwrap(), 37.0);
     let beam = beam.placed(&slant.then(&Transform::translation(Vec3::new(900.0, 400.0, 4500.0)))).unwrap();
     let drawn = drawn(&[&post, &beam]);
-    let start = std::time::Instant::now();
-    let found = stand(&post, &beam);
-    let took = start.elapsed();
-    assert!(matches!(found, Some(Stand::Unjudged(_))), "{found:?}");
+    let took = quickest(|| {
+        let found = stand(&post, &beam);
+        assert!(matches!(found, Some(Stand::Unjudged(_))), "{found:?}");
+    });
     assert!(took < 100 * drawn, "{took:?}, and {drawn:?} to draw them");
 }
 
@@ -121,14 +133,10 @@ fn solids_that_cross_are_told_by_the_first_common_point() {
 #[test]
 fn only_the_triangles_on_the_way_are_sorted() {
     let (here, there) = (ball(2500.0, Vec3::ZERO), ball(2500.0, Vec3::new(3000.0, 3250.0, 2750.0)));
-    let start = std::time::Instant::now();
     let fine = here.eased(Fineness { bow: 0.05, turn: 0.5 });
     assert!(here.draw(fine).unwrap().faces.iter().map(|f| f.triangles.len()).sum::<usize>() > 100_000);
-    there.draw(fine).unwrap();
-    let drawn = start.elapsed();
-    close(gap(&here, &there).unwrap().distance, 3000f64.hypot(3250.0).hypot(2750.0) - 5000.0);
-    let took = start.elapsed() - drawn;
-
+    let drawn = drawn(&[&here, &there]);
+    let took = quickest(|| close(gap(&here, &there).unwrap().distance, 3000f64.hypot(3250.0).hypot(2750.0) - 5000.0));
     assert!(took < 10 * drawn, "{took:?}, and {drawn:?} to draw them");
 }
 
@@ -150,11 +158,11 @@ fn a_solid_in_another_on_one_ground_is_found_at_once() {
     };
     let all: Vec<Body> = (0..24).map(turned).collect();
     let drawn = drawn(&all.iter().collect::<Vec<_>>());
-    let start = std::time::Instant::now();
-    for wide in &all {
-        close(gap(&small, wide).unwrap().distance, 0.0);
-    }
-    let took = start.elapsed();
+    let took = quickest(|| {
+        for wide in &all {
+            close(gap(&small, wide).unwrap().distance, 0.0);
+        }
+    });
     assert!(took < 40 * drawn, "{took:?}, and {drawn:?} to draw them");
 }
 
