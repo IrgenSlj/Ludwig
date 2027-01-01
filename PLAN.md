@@ -54,7 +54,7 @@ Each line is one to five rounds.
 | | Steps, in this order | What one can do after it | Hours |
 |---|---|---|---|
 | 4 | 2.8, its first part: a plan of steps in the window that the person can change (V510; the switch and the wait for a free hand are there); the rest of 3.3 once the owner has chosen | One follows an agent step by step at a pace one chooses, or lets it run | 4 |
-| 5 | 2.49, 2.51, 2.42, 2.41, 2.33 | See what one works on: names of the grid that stand clear, points on what is picked, hidden lines, hatches and texts in 3D | 6 |
+| 5 | 3.21, 2.49, 2.51, 2.42, 2.41, 2.33 | Draw beside an agent that is not stopped by each of one's strokes. See what one works on: names of the grid that stand clear, points on what is picked, hidden lines, hatches and texts in 3D | 6 |
 | 6 | 4.12, 4.13, 4.17, 4.14, 4.22, 4.20, 4.15, 4.23, 4.25, 4.24, 4.21 | One list of looks for every view, each chosen from two pictures (V452); then materials that are deep, made from words or a photo, aged by the weather and laid to measure; and your own pictures on them (V495, V498) | 25 |
 | 7 | 4.16, 5.10, 4.18 | A plot, a slope, water; people, trees and signs as stamps (V513); then the site at 1:1000, which uses them | 10 |
 | 8 | 8.2, 8.4 | Two options of one house side by side, and what differs in numbers | 5 |
@@ -121,6 +121,7 @@ Code: `agent`, `mcp`, `llm`, `cli/src/draft`. Check: those crates and `fixtures/
 | 3.5 | Our own loop minds small models: a thought without end is cut short, the request's words choose the commands, time by the computer, quick or thorough by a key. Solids told in words, how they stand to each other: branch `relations` (OC11c, OC11g) | Over five rounds of the bench 4B, 9B and 12B models are each right more often than on 2026-12-24 |
 | 3.6 | Diagnosis: an agent goes through a project, or through Ludwig, in named steps and lists what is wrong and where, each shown by a measure (V295) | A fault put in on purpose is on the list, and nothing that is not one |
 | 3.13 | "Back to before this" and "Undo only this" by call, so an early step goes and the later ones stay; an agent proposes a rule for the project (N3.8d, e, g) | The talk is never cut; a rule needs the person's yes |
+| 3.21 | **A program draws on while the person draws,** from the work on their house. (a) A step is refused as `stale` only when something it reads, changes or lies on has changed since it was read, and not for each stroke elsewhere. (b) An answer leaves out nothing that matters: parts that went out of sight or moved along, and how many more were made than it lists. (c) A cut can keep its cutter in sight. (d) One way to say a place: the one `inspect` gives is taken everywhere, and a cut is undone without naming what made it | The person draws without a pause while a program sends forty steps elsewhere: none is refused; one that touches what they changed is |
 | 3.17 | Recipes that come with Ludwig, and recipes within recipes; the chapters of the house that comes with Ludwig then are the worked examples | Each that comes with Ludwig is run by a test |
 
 ## 4. The 3D picture
