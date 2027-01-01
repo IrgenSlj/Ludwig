@@ -91,6 +91,7 @@ pub enum Kind {
     Compass,
     /// Lays paper tape and takes it off.
     Tape,
+    Stencil,
     /// The sheet's paper by hand.
     Paper,
     /// Lays an instrument on the desk and keeps the tool in hand.
@@ -298,7 +299,7 @@ impl Kind {
     pub fn controls(self) -> &'static [Control] {
         match self {
             Kind::Select | Kind::Match | Kind::Hand | Kind::Paper | Kind::Desk(_) | Kind::Instant(_) => &[],
-            Kind::Erase(Erase::Circle) | Kind::Tape => &[Control::Radius],
+            Kind::Erase(Erase::Circle) | Kind::Tape | Kind::Stencil => &[Control::Radius],
             Kind::Erase(_) => &[],
             Kind::Freehand | Kind::Polyline | Kind::Compass => {
                 &[Control::Size, Control::Opacity, Control::Dash, Control::Colour]
@@ -329,7 +330,7 @@ impl Kind {
             Kind::Erase(Erase::Circle) | Kind::Sweep(Sweep::Circle) => {
                 return Some((Control::Radius, CIRCLE_PX * style.radius.factor()));
             }
-            Kind::Tape => return Some((Control::Radius, WIDE_PX * style.radius.factor())),
+            Kind::Tape | Kind::Stencil => return Some((Control::Radius, WIDE_PX * style.radius.factor())),
             _ => return None,
         };
         Some((Control::Size, px))
@@ -463,6 +464,7 @@ impl Entry {
             Kind::Dimension => Box::new(Dimensioner::new()),
             Kind::Compass => Box::new(Compass::new()),
             Kind::Tape => Box::new(Taper::new()),
+            Kind::Stencil => Box::new(Hatcher::stencils()),
             Kind::Paper => Box::new(Framer::new()),
             Kind::Plug(plug) => (plug.make)(),
             Kind::Desk(_) | Kind::Instant(_) => return None,
@@ -501,7 +503,7 @@ const fn lay(cmd: &'static CommandSpec, k: instrument::Kind) -> Entry {
 }
 
 /// Every entry, a command's variants after its own entry.
-pub static ENTRIES: [Entry; 43] = [
+pub static ENTRIES: [Entry; 44] = [
     tool(&p::FREE, Kind::Freehand),
     tool(&s::LINE, Kind::Polyline),
     tool(&s::PAN, Kind::Hand),
@@ -545,6 +547,7 @@ pub static ENTRIES: [Entry; 43] = [
     medium(&p::WATERCOLOUR, Medium::Watercolour),
     medium(&p::SPRAY, Medium::Spray),
     tool(&p::TAPE, Kind::Tape),
+    tool(&p::STENCIL, Kind::Stencil),
 ];
 
 /// The entries a session offers: the pad's, and a host's beside them.

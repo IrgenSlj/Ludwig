@@ -47,6 +47,7 @@ pub static COCKTAIL: C = instrument("cocktail", "Cocktail glass");
 
 pub static STICKY: C = hand("sticky", "Sticky note", F::Note).keys(&[Key::canvas_shift("t")]);
 pub static TAPE: C = hand("tape", "Paper tape", F::Note);
+pub static STENCIL: C = hand("stencil", "Stencil", F::Note);
 
 /// Tab: the next of the items under the pointer.
 pub static CYCLE: C =
@@ -118,6 +119,7 @@ pub static ROWS: &[&C] = &[
     &COCKTAIL,
     &STICKY,
     &TAPE,
+    &STENCIL,
     &CYCLE,
     &CLOSE,
     &SWAP_COLOURS,

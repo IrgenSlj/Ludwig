@@ -1,5 +1,5 @@
 //! Paper tape on a sketch (7.1, A8): a strip with torn ends that keeps the marks drawn after it off what lies under it. Taken off, it leaves
-//! that place clean.
+//! that place clean. A stencil (7.2, A9) is the same in card: cut all round, with the shape that is to be sprayed cut out of it.
 //!
 //! A strip is a hatch whose fill is tape, in its place in the order of the sheet. Taking it off changes nothing below: a second one
 //! that lies the same, [`Tape::Off`], is added above all. The marks between the two never came to the paper under the tape, those after
@@ -17,6 +17,7 @@ use crate::json::names;
 use crate::model::{Body, Book, Fill, Hatch, Item, ItemId, LayerId, Place, Sheet, SheetId};
 use crate::pen::{Colour, Opacity, Pen};
 use crate::screen::stencil;
+use ludwig_math::area::polygon_area;
 
 /// What a strip says: a tape lies there from here on, or no more.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,20 +47,36 @@ pub fn strip(a: Point2, b: Point2, wide: f64, scale: f64) -> Option<Hatch> {
     lies.then(|| Hatch { fill: Fill::Tape(Tape::Lies), boundary, holes: Vec::new(), spans: Vec::new(), scale })
 }
 
-/// The paper a strip is of.
-fn paper() -> Cutout {
-    Cutout { texture: Texture::Card, torn: TORN.to_vec() }
+/// What a stencil looks like: oiled card.
+pub fn board() -> Pen {
+    Pen { colour: Some(Colour(0xd2_ab6b)), opacity: Opacity::new(0.92).unwrap_or_default(), ..Pen::default() }
+}
+
+/// A card with this shape cut out of it, so wide around it; none for a shape without a size.
+pub fn card(shape: Vec<Point2>, wide: f64, scale: f64) -> Option<Hatch> {
+    let all = Bounds::of(shape.iter().copied())?.grow(wide);
+    let (low, high) = (all.min, all.max);
+    let boundary = vec![low, Point2::new(high.x, low.y), high, Point2::new(low.x, high.y)];
+    let holes = vec![shape];
+    let lies = boundary.iter().all(|p| p.is_finite()) && polygon_area(&holes[0]) != 0.0;
+    lies.then(|| Hatch { fill: Fill::Tape(Tape::Lies), boundary, holes, spans: Vec::new(), scale })
+}
+
+/// The paper it is of: a strip is torn at its ends, a card is cut.
+fn paper(h: &Hatch) -> Cutout {
+    Cutout { texture: Texture::Card, torn: if h.holes.is_empty() { TORN.to_vec() } else { Vec::new() } }
 }
 
 /// Why it is no strip, or `None`.
 pub(crate) fn fault(h: &Hatch) -> Option<&'static str> {
-    (h.boundary.len() != 4 || !h.holes.is_empty() || !h.spans.is_empty()).then_some("a tape is a strip of four corners")
+    (h.boundary.len() != 4 || !h.spans.is_empty())
+        .then_some("a tape is a strip of four corners, a stencil a card of four with holes")
 }
 
 /// What a strip draws while it lies there; where one was taken off there is nothing to see.
 pub(crate) fn parts(h: &Hatch, tape: Tape, pen: Pen, place: &dyn Fn(Point2) -> Point2, k: f64) -> Vec<Part> {
     match tape {
-        Tape::Lies => collage::parts(h, &paper(), pen, place, k),
+        Tape::Lies => collage::parts(h, &paper(h), pen, place, k),
         Tape::Off => Vec::new(),
     }
 }
@@ -82,9 +99,9 @@ fn layer(item: &Item) -> Option<&LayerId> {
     item.on.as_ref().map(|on| &on.layer)
 }
 
-/// The corners of a strip on the sheet.
+/// The corners of a strip on the sheet, or of a card, and then those of its holes.
 fn corners(h: &Hatch, place: Place) -> impl Iterator<Item = Point2> + '_ {
-    h.boundary.iter().map(move |&p| place.apply(p))
+    h.boundary.iter().chain(h.holes.iter().flatten()).map(move |&p| place.apply(p))
 }
 
 /// A tape on a sheet.
@@ -100,7 +117,9 @@ impl Strip<'_> {
     fn is(&self, item: &Item, h: &Hatch) -> bool {
         let long = self.hatch.boundary.first().zip(self.hatch.boundary.get(1)).map_or(0.0, |(a, b)| a.distance(*b));
         let near = SAME * long * self.item.place.scale();
+        let count = |h: &Hatch| h.holes.iter().map(Vec::len).sum::<usize>();
         layer(self.item) == layer(item)
+            && count(self.hatch) == count(h)
             && corners(self.hatch, self.item.place).zip(corners(h, item.place)).all(|(a, b)| a.distance(b) <= near)
     }
 
@@ -109,8 +128,11 @@ impl Strip<'_> {
         self.from < nth && self.off.is_none_or(|off| nth < off)
     }
 
+    /// Where it covers the paper, as one ring: the way to a hole and back is a line.
     fn outline(&self) -> Vec<Point2> {
-        collage::outline(self.hatch, &paper()).into_iter().map(|p| self.item.place.apply(p)).collect()
+        let edge = collage::outline(self.hatch, &paper(self.hatch));
+        let rings: Vec<_> = std::iter::once(edge).chain(self.hatch.holes.iter().cloned()).collect();
+        stencil(&rings).into_iter().map(|p| self.item.place.apply(p)).collect()
     }
 }
 
@@ -249,10 +271,15 @@ pub fn lies(sheet: &Sheet, item: &Item) -> bool {
     is && Tapes::among(sheet.live()).0.iter().any(|s| s.item.meta.id == item.meta.id && s.off.is_none())
 }
 
-/// The topmost tape that lies at a point of the sheet, of those the hand may take.
+/// Whether it is a tape or a stencil, or takes one off.
+pub fn is(item: &Item) -> bool {
+    of(item).is_some()
+}
+
+/// The topmost tape that lies at a point of the sheet, of those the hand may take. What is cut out of a card belongs to it here.
 pub fn at<'a>(book: &Book, sheet: &'a Sheet, p: Point2) -> Option<&'a Item> {
     let under = |s: &Strip| {
-        let ring: Vec<Point2> = corners(s.hatch, s.item.place).collect();
+        let ring: Vec<Point2> = s.hatch.boundary.iter().map(|&p| s.item.place.apply(p)).collect();
         s.off.is_none() && !book.passes(s.item) && crate::hit::winding(p, &ring) != 0
     };
     Tapes::among(sheet.live()).0.into_iter().rfind(under).map(|s| s.item)

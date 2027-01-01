@@ -118,3 +118,43 @@ fn the_eraser_and_delete_take_it_off_and_one_that_is_off_is_not_picked() {
     r.cmd(r#"{"do":"delete"}"#);
     assert_eq!(kinds(&r), "");
 }
+
+/// A stencil: a tap in a closed shape lays a card with that shape cut out of it, and a second tap takes the card off.
+#[test]
+fn a_tap_in_a_shape_lays_a_stencil_and_a_tap_on_it_takes_it_off() {
+    for drawn in [true, false] {
+        let mut r = Rig::new();
+        if drawn {
+            pick(&mut r, "stencil");
+            r.down(300.0, 200.0);
+            for (x, y) in [(400.0, 200.0), (400.0, 300.0), (300.0, 300.0), (300.0, 205.0)] {
+                r.mv(x, y);
+            }
+            r.up(300.0, 202.0);
+        } else {
+            pick(&mut r, "line");
+            for (x, y) in [(300.0, 200.0), (400.0, 200.0), (400.0, 300.0), (300.0, 300.0), (300.0, 200.0)] {
+                r.click(x, y);
+                r.settle();
+            }
+            pick(&mut r, "stencil");
+            r.click(350.0, 250.0);
+        }
+        r.settle();
+        let before = if drawn { "" } else { "m" };
+        assert_eq!(kinds(&r), format!("{before}t"), "drawn round: {drawn}");
+        let Body::Hatch(h) = &live(&r).last().unwrap().body.clone() else { panic!("a card") };
+        assert!(h.holes.len() == 1 && h.holes[0].len() >= 4, "{h:?}");
+
+        pick(&mut r, "spray");
+        r.drag((200.0, 250.0), (500.0, 250.0));
+        pick(&mut r, "stencil");
+        r.click(350.0, 250.0);
+        r.settle();
+        assert_eq!(kinds(&r), format!("{before}tmo"));
+        // What lies under a tape cannot be hatched as if the tape were a shape.
+        r.click(600.0, 500.0);
+        r.settle();
+        assert_eq!(kinds(&r), format!("{before}tmo"));
+    }
+}

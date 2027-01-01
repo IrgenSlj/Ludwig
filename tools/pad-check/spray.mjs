@@ -61,6 +61,18 @@ try {
   const [left, right] = (await on(tab, sides, spot)).map((v, i) => v - bare[i]);
   check(left > 1.2 * right && right > 0, `spray: held over to the right it sprays farther to the left: ${[left, right]}`);
   await shot(tab, 'all');
+  // A stencil drawn round a square, sprayed across and taken off: paint up to its edge, none beyond.
+  await on(tab, send, { do: 'pick', tool: 'stencil' });
+  await tab.drag([960, 480], [1060, 480], [1060, 580], [960, 580], [960, 484]);
+  await drawn(tab);
+  await on(tab, send, { do: 'pick', tool: 'spray' });
+  await tab.drag([920, 530], [1100, 530], [920, 534], [1100, 530]);
+  await drawn(tab);
+  await shot(tab, 'card');
+  await on(tab, send, { do: 'pick', tool: 'stencil' });
+  await tab.click(1010, 530);
+  await until(tab, sides, (s) => s[1] > 2000 && s[0] < s[1] / 100, 'spray: a stencil leaves a clean edge', [956, 530, 30]);
+  await shot(tab, 'stencil');
   const all = await on(tab, cells);
   await on(tab, send, { do: 'pick', tool: 'eraser' });
   await tab.drag([770, 244], [830, 250], [770, 256], [830, 244]);

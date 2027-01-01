@@ -24,7 +24,7 @@ fn shows(parts: Vec<Part>) -> Outcome {
 }
 
 /// The tape under `p`.
-fn lying<'a>(cx: &Cx<'a>, p: Point2) -> Option<&'a Item> {
+pub(super) fn lying<'a>(cx: &Cx<'a>, p: Point2) -> Option<&'a Item> {
     tape::at(cx.book, cx.book.sheet(cx.sheet)?, p)
 }
 
@@ -43,7 +43,7 @@ impl Taper {
     }
 
     /// The tape that a tap would take off, outlined.
-    fn hovers(&self, p: Point2, cx: &Cx) -> Outcome {
+    pub(super) fn hovers(p: Point2, cx: &Cx) -> Outcome {
         let outline = |item: &Item| {
             let Body::Hatch(h) = &item.body else { return Vec::new() };
             let ring = h.boundary.iter().map(|&p| item.place.apply(p)).collect();
@@ -52,7 +52,7 @@ impl Taper {
         shows(lying(cx, p).map(outline).unwrap_or_default())
     }
 
-    fn take_off(p: Point2, cx: &mut Cx) -> Outcome {
+    pub(super) fn take_off(p: Point2, cx: &mut Cx) -> Outcome {
         let Some((sheet, item)) = cx.book.sheet(cx.sheet).zip(lying(cx, p)) else { return Outcome::clear() };
         let mut ids: Vec<ItemId> = vec![ItemId(item.meta.id.clone())];
         if let Some(said) = cx.free(&mut ids) {
@@ -83,7 +83,7 @@ impl Tool for Taper {
                 let (sheet, layer) = (cx.sheet.clone(), cx.layer.clone());
                 Outcome::commit(vec![Edit::Add { sheet, id, pen: tape::pen(), layer, body: Body::Hatch(strip) }])
             }
-            Event::Hover { p } => self.hovers(p.at, cx),
+            Event::Hover { p } => Self::hovers(p.at, cx),
             Event::Cancel => self.abort(),
             Event::Settled { .. } => Outcome::default(),
         }

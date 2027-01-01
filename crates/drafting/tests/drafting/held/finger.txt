@@ -172,5 +172,6 @@ coffee 0: 601c3 73be9 3905f 3a09a f873a 9bada 8329a
 watercolour 0: 33c87 494a6 3df94 a2064 81fc9 9bada 8329a
 spray 0: 556bd 9c86f 5abcb cfa91 df3b0 9bada 8329a
 tape 0: 8329a 8329a 8329a 74ddc 5eac8 6b6fd 8329a
+stencil 0: 8329a 8329a 8329a 4adc6 4adc6 8329a 8329a
 circle_hatch 0: cc9a8 ce130 ec271 df84e bad2a 46269 5c1cb
 window_hatch 0: 5c1cb 5c1cb 5c1cb 5c1cb 5c1cb 5be90 a095a

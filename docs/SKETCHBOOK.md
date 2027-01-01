@@ -105,6 +105,7 @@ as a hand holds a pen so when it writes. Such a stroke keeps a sixth number with
 **Paper tape** is a strip with torn ends, a hatch of its own kind in its place in the order (`tape` in the file: `lies` or `off`). Lines, strokes and hatches drawn
 after it on its layer keep off it from the start: ink is clipped there, paint leaves those cells alone. A tap with the tape tool, the eraser or Delete takes it off,
 which adds a second strip that lies the same: the marks between the two stay off that place, those after it do not. With nothing drawn over it, it is simply deleted.
+A **stencil** (7.2) is a tape of card, with the shape as its hole: the same in the file, in the order and when it is taken off.
 A strip that is off shows nothing and cannot be clicked. Known limits: one of the marks that is moved alone, or brought to front after the tape is off, changes what was kept off it; a
 view of a figure shows the lines whole.
 

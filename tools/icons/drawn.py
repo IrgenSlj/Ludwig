@@ -147,6 +147,14 @@ DRAWN = {
         f'<path d="M8 2V5.4M8 18V22M12.5 1.6V4.2M12.5 16V22M17 14.4V22"{ACT}/>',
         OCHRE,
     ),
+    # A card with a shape cut out of it, and paint where it is open.
+    "stencil": (
+        '<path d="M3 5H21V20H3Z" fill="wash"/>'
+        '<path d="M3 5H21V20H3Z"/>'
+        '<path d="M12 8 16.4 12.5 12 17 7.6 12.5Z"/>'
+        f'<path d="M10 12.5H10.4M12 10.6H12.4M12 14.4H12.4M13.8 12.5H14.2M12 12.5H12.4"{ACT}/>',
+        OCHRE,
+    ),
     # Hatch: a section hatch, 45-degree lines in a thin dashed boundary (H7).
     "hatch": (
         '<path d="M4 4H20V20H4Z" data-dash="2.2 1.5" data-w="0.6"/>'
@@ -537,7 +545,7 @@ SHARED = {
 }
 
 # Ids drawn at both weights (the tool keys); the rest only at the small weight.
-TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brush", "marker", "chalk", "pastel", "charcoal", "ink_wash", "coffee", "watercolour", "spray", "tape"]
+TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brush", "marker", "chalk", "pastel", "charcoal", "ink_wash", "coffee", "watercolour", "spray", "tape", "stencil"]
 TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "window_hatch", "text", "sticky"]
 TOOLS += ["dimension", "leader", "level_mark", "polyline", "move", "copy", "rotate", "mirror", "scale", "align", "array"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]

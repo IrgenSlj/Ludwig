@@ -8,8 +8,12 @@ use ludwig_book::edit::{Edit, History, Stamp, commit};
 use ludwig_book::model::{
     Anchor, Body, Book, Guide, Item, ItemId, Place, Pressure, Sample, SheetId, SheetKind, Stroke,
 };
-use ludwig_book::paint::Geom;
+use ludwig_book::paint::{Geom, Part};
 use ludwig_book::pen::{Medium, Pen};
+use ludwig_book::tape::{self, Tapes};
+use ludwig_paint::grain::Grain;
+use ludwig_paint::run::Run;
+use ludwig_paint::stick::Kind;
 
 /// A can held for half a second, so many degrees from upright, its upper end that way.
 fn held(tilt_deg: f64, toward_deg: f64) -> Stroke {
@@ -94,4 +98,41 @@ fn the_lean_goes_with_what_is_turned_sized_and_mirrored() {
     assert!((now.y - 0.7).abs() < 0.01 && now.x.abs() < 1e-6, "{now:?}");
     let Body::Stroke(up) = (Body::Stroke(held(60.0, 90.0))).turned_over().unwrap() else { unreachable!() };
     assert_eq!(up.samples[0].toward_deg.rem_euclid(360.0), 270.0);
+}
+
+/// A card with a square of 10 mm cut out of it, sprayed across from side to side.
+#[test]
+fn a_stencil_leaves_a_clean_edge() {
+    let square = vec![p(15.0, 15.0), p(25.0, 15.0), p(25.0, 25.0), p(15.0, 25.0)];
+    let card = tape::card(square, 20.0, 1.0 / 3.78).unwrap();
+    let mut across = held(0.0, 0.0);
+    for (at, s) in [p(5.0, 20.0), p(35.0, 20.0)].into_iter().zip(&mut across.samples) {
+        s.at = at;
+    }
+    let add =
+        |id: &str, pen, body| Edit::Add { sheet: SheetId("s".into()), id: ItemId(id.into()), pen, layer: None, body };
+    let mut book = Book::new("Stencil");
+    let spray = Pen { medium: Medium::Spray, ..Pen::default() };
+    let edits = vec![
+        Edit::AddSheet { id: SheetId("s".into()), name: "S".into(), kind: SheetKind::Paper, anchor: Anchor::PAGE },
+        add("card", tape::board(), Body::Hatch(card)),
+        add("cloud", spray, Body::Stroke(across)),
+    ];
+    commit(&mut book, &mut History::default(), edits, Stamp { nonce: 1, at_ms: 1_797_000_000_000 }).unwrap();
+    assert_eq!(Book::from_json(&book.to_json()).unwrap(), book);
+
+    let sheet = book.sheet(&SheetId("s".into())).unwrap();
+    let cloud = sheet.live().nth(1).unwrap();
+    let mut parts = Derived::of(&book, cloud).parts;
+    Tapes::among(sheet.live()).keep_off(1, cloud, &mut parts);
+    let [Part { geom: Geom::Dry(dry), colour }] = &parts[..] else { panic!("{parts:?}") };
+    let mut run = Run::new(Grain::FINE);
+    run.show(0, &[dry.mark(Kind::Spray, *colour)]);
+    // Cells along the cloud's middle: none beyond the edges of the square, and paint right up to them.
+    let much = |x: f64, y: f64| run.surface().much((x / dry.cell).floor() as i32, (y / dry.cell).floor() as i32);
+    let row = |from: f64, to: f64| {
+        (0..200).map(|i| u32::from(much(from + (to - from) * f64::from(i) / 200.0, 20.0))).sum::<u32>()
+    };
+    assert_eq!([row(5.0, 14.9), row(25.1, 35.0)], [0, 0]);
+    assert!(row(15.1, 16.0) > 0 && row(24.0, 24.9) > 0);
 }

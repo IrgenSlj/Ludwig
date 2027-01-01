@@ -67,6 +67,8 @@ Light, print, type, laser and paint: the tools of the Art mode and what they are
 - **Paper tape (2027-01-01)** is an item in the order, and so is taking it off: a mark between the two shows nowhere under the strip. Nothing is cut and no item names
   another, so an undo and two people's changes need nothing new. It acts on its own layer, as the eraser does. Rejected: strokes cut at its edge (chalk would begin anew there, and an undo of
   the tape alone could not bring them back); a list of marks kept in the tape (two versions of a list cannot be merged).
+- **Stencil (2027-01-01)** is tape in card with a hole, so it needed no new kind in the file. Its card shows over what was sprayed on it, clean: paint that stays on the card is left out, and so is the
+  little that creeps under a card that does not lie flat.
 - **Washes (2027-01-01).** A wet stroke says when it came down, and the water is played by that clock in whole steps: 60 a second, in cells of 0.5 mm, whole numbers only. So two washes run
   together if the first was wet when the second came, on every screen and print alike, and nobody has to save the water. Measured: cells of 0.25 mm cost sixteen times as much and look the same;
   cells of 1 mm lose the dark rims. Nothing dries within about two centimetres of where the brush was in the last three seconds: else each row of a field had its own dark

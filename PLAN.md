@@ -29,7 +29,7 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 
 1. What its steps share comes first, as one commit. Then one small commit each, its test before it, and `tools/check.sh code` once before it.
 2. A step is at most three commits. A larger one is split into rows when its round begins, so that each part can be tried by hand
-   (now 2.8, 4.14, 4.15, 4.16, 4.20, 4.21, 7.1 and 7.4). What only the owner can judge goes to `lab/TESTS.md` and holds no step.
+   (now 2.8, 4.14, 4.15, 4.16, 4.20, 4.21, 7.1, 7.2 and 7.4). What only the owner can judge goes to `lab/TESTS.md` and holds no step.
 3. After at most six commits: `tools/check.sh`, one push, a build for the owner's tab and one card. A step that is half done never holds the push.
    A change of documents alone goes along with the next round.
 4. Then `lab/NEXT.md` says where it stands.
@@ -181,7 +181,7 @@ Code: `paint`, `sketchbook` (media), `apps/pad/paint.js`. Exact tools stay in `d
 | Step | Work | Done when |
 |---|---|---|
 | 7.1 | Built: chalk, pastel, charcoal, the eraser that rubs them and paper tape, on the page and on a print (A8) | Paper tape keeps paint off, lifts and leaves a clean edge; a stroke keeps the frame within 8 ms |
-| 7.2 | Spray can and stencils: distance, tilt, speed, drips (A9) | A spray with distance, tilt and speed is the same bits twice, and time standing still counts; a stencil leaves a clean edge; on the page and in a print |
+| 7.2 | Built: spray can and stencils, with distance, tilt, speed and drips, on the page and on a print (A9) | A spray with distance, tilt and speed is the same bits twice, and time standing still counts; a stencil leaves a clean edge; on the page and in a print |
 | 7.3 | Brushes with a tuft of bristles; first a check that no patent covers it (A10) | The note names what was left out for a patent (the claims on picking up paint are read one by one first); a stroke of a tuft is the same bits twice, and runs out of paint |
 | 7.4 | Built: ink wash, coffee, and watercolour with a palette to mix on, on the page and on a print (A11, A12) | Still to measure: how long a page of washes takes to open on the tablet. A wash runs together, dries with a dark rim (more paint at the edge than in the middle), no paint is lost, and it dries to the same picture twice; a page of them opens as it was left |
 | 7.5 | Oil, acrylic, palette knife: thickness with light on it (A13) | The light on it turns with the sun of the page; the same bits twice; the same patent note as 7.3 |

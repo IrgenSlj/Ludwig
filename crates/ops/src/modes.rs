@@ -221,7 +221,7 @@ pub static SKETCH: Profile = Profile {
         &Group {
             id: "notes",
             name: "Annotate",
-            rows: &[&s::TEXT, &p::STICKY, &l::TYPEWRITER, &s::DIMENSION, &s::HATCH, &p::TAPE],
+            rows: &[&s::TEXT, &p::STICKY, &l::TYPEWRITER, &s::DIMENSION, &s::HATCH, &p::TAPE, &p::STENCIL],
         },
         &Group {
             id: "craft",

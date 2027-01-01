@@ -11,6 +11,7 @@ use crate::Point2;
 use ludwig_book::cut::{self, Rect};
 use ludwig_book::hit::{Bounds, Shape, Take, Window, segment_segment, winding};
 use ludwig_book::model::{Body, Fill, Hatch, Item, ItemId, Path, Place, SheetKind};
+use ludwig_book::tape;
 use ludwig_math::area::polygon_area;
 use ludwig_math::tol::Tol;
 use ludwig_plane::nest::{Lies, Outline, outermost};
@@ -101,7 +102,12 @@ fn rings(cx: &mut Cx) -> Vec<Ring> {
     let mut all = Vec::new();
     for s in below.chain([sheet]) {
         let id = s.id();
-        all.extend(s.live().filter_map(|item| ring(&cx.cache.get(cx.book, &id, item).shape, tol)));
+        // A tape is no shape: a hatch in it would show nowhere.
+        all.extend(
+            s.live()
+                .filter(|item| !tape::is(item))
+                .filter_map(|item| ring(&cx.cache.get(cx.book, &id, item).shape, tol)),
+        );
     }
     all
 }
