@@ -61,9 +61,14 @@ impl Writer<'_> {
         let on = match layer {
             Some(layer) => {
                 let on = live_layer(self.book, &layer)?;
-                open_layer(on)?;
-                let own = on.def.own(&body, pen);
-                Some(Layered { layer, own })
+                // A copy on another sheet leaves its sketch's layer behind.
+                if on.def.of.as_ref().is_none_or(|of| of == sheet) {
+                    open_layer(on)?;
+                    let own = on.def.own(&body, pen);
+                    Some(Layered { layer, own })
+                } else {
+                    None
+                }
             }
             None => None,
         };
@@ -180,7 +185,11 @@ impl Writer<'_> {
     pub fn lay(&mut self, sheet: &SheetId, id: &ItemId, layer: Option<LayerId>, own: Own) -> Changed {
         let item = self.live_item(sheet, id)?;
         if let Some(layer) = &layer {
-            open_layer(live_layer(self.book, layer)?)?;
+            let on = live_layer(self.book, layer)?;
+            open_layer(on)?;
+            if on.def.of.as_ref().is_some_and(|of| of != sheet) {
+                return Err(EditError::Invalid("that layer belongs to another sketch"));
+            }
             if matches!(&item.body, Body::View(v) if !v.copy) {
                 return Err(EditError::Invalid("a view shows layers and lies on none"));
             }

@@ -111,6 +111,36 @@ fn layers_come_back_as_they_went_out() {
     assert!(looks[3].0 > 50 && looks[3].2.is_none(), "{:?}", looks[3]);
 }
 
+/// A sketch's own layers (2.7): in the file they say whose they are, and what lies on them has its own look there as on the sheet.
+#[test]
+fn a_sketchs_layer_goes_out_under_its_sketchs_name_and_its_marks_keep_their_look() {
+    let mut book = book(&[LayerDef { colour: Some(RED), ..def("Shadows", 50) }], &[]);
+    let (on, layer) = (sid("sketch"), LayerId("own".into()));
+    let (kind, anchor) =
+        (SheetKind::Trace, Anchor::View { view: "plan".into(), frame: Frame::plan(Default::default()) });
+    let own = LayerDef { of: Some(on.clone()), ..def("Shadows", 50) };
+    let pen = Pen { colour: Some(BLUE), ..Pen::default() };
+    let on_it =
+        |id: &str, pen, layer| Edit::Add { sheet: sid("sketch"), id: ItemId(id.into()), pen, layer, body: line(0.0) };
+    edit(
+        &mut book,
+        vec![
+            Edit::AddSheet { id: on, name: "Court".into(), kind, anchor },
+            Edit::AddLayer { id: layer.clone(), def: own },
+            on_it("mark", pen, Some(layer)),
+            on_it("old", Pen { colour: Some(RED), ..worn(&def("Shadows", 50)) }, Some(LayerId("l0".into()))),
+        ],
+    );
+    let (_, text) = written(&book, "sketch");
+    let got = lines(&records(&text));
+    assert_eq!((&got[0][0], &got[0][3]), (&vec!["Court Shadows"], &vec!["5"]));
+    assert_eq!(
+        (&got[1][0], &got[1][3]),
+        (&vec!["Shadows"], &vec![]),
+        "on a layer of the project it has that one's look"
+    );
+}
+
 /// A dash with lengths of its own (V240) has a line type of its own, on a layer and on a line alone, and comes back.
 #[test]
 fn the_lengths_of_a_dash_come_back_as_they_went_out() {

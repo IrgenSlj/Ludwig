@@ -363,7 +363,11 @@ impl<'a> Draw<'a> {
             if layers.iter().any(|l| l.id == layer.id()) {
                 continue;
             }
-            let base = kept_name(&layer.def.name);
+            // Two sketches may each have a layer of that name: in the file they say whose it is.
+            // A background is called as its sketch already.
+            let of = layer.def.of.as_ref().filter(|_| layer.def.system.as_deref() != Some(placed::BEHIND));
+            let of = of.and_then(|of| book.sheet(of)).map(|s| format!("{} ", s.head.name));
+            let base = kept_name(&format!("{}{}", of.unwrap_or_default(), layer.def.name));
             let base = if base.is_empty() { "Layer".to_owned() } else { base };
             let mut name = base.clone();
             let mut n = 1;
@@ -386,8 +390,10 @@ impl<'a> Draw<'a> {
         let ruled = matches!(item.body, Body::Path(_));
         let on = item.on.as_ref().and_then(|on| Some((self.out.layers.iter().find(|l| l.id == on.layer)?, on.own)));
         if let Some((layer, own)) = on {
-            let (weight, dash) = (!ruled || own.weight, !ruled || own.dash);
-            return Look { layer: layer.name.clone(), weight, dash, colour: own.colour.then_some(pen.colour) };
+            // A sketch's layer gives no look, so what lies on it says all of its own.
+            let all = !ruled || layer.def.of.is_some();
+            let colour = (own.colour || layer.def.of.is_some()).then_some(pen.colour);
+            return Look { layer: layer.name.clone(), weight: all || own.weight, dash: all || own.dash, colour };
         }
         // In a block this layer stands for the copy's.
         if self.out.in_block() {

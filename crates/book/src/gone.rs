@@ -16,14 +16,15 @@ pub fn made_on<'a>(book: &'a Book, sheet: &'a SheetId) -> impl Iterator<Item = &
     book.parts.iter().filter(move |p| !p.meta.deleted && p.def.of == *sheet)
 }
 
-/// `sheet` goes, and all solids stay as they are.
+/// `sheet` goes with the layers of its own, and all solids stay as they are.
 pub fn drawing(book: &Book, sheet: &SheetId) -> Result<Vec<Edit>, &'static str> {
     if book.sheet(sheet).is_some_and(|s| s.head.stands.is_some()) {
         return Err("every project has this view: it can only be hidden");
     }
-    let whole = || Edit::DeleteSheet { sheet: sheet.clone() };
+    let layers = book.layers_of(sheet).map(|l| Edit::DeleteLayer { id: l.id() });
+    let whole = || std::iter::once(Edit::DeleteSheet { sheet: sheet.clone() }).chain(layers).collect();
     let Some(on) = book.sheet(sheet).filter(|_| made_on(book, sheet).next().is_some()) else {
-        return Ok(vec![whole()]);
+        return Ok(whole());
     };
     if placed::is_outlines(on) {
         return Err("it holds the outlines of solids, and goes with the last of them");

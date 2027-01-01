@@ -1,6 +1,6 @@
 //! Edits of what the book keeps beside its sheets, each by an id of its own: parts, layers, print looks, kept views, levels, the grid.
 
-use super::writer::{Writer, free, live_layer, made};
+use super::writer::{Writer, free, live_layer, live_sheet, made};
 use super::{Change, EditError, State};
 use crate::eye::{Eye, EyeDef, EyeId};
 use crate::grid::{Grid, GridDef, GridId};
@@ -8,6 +8,7 @@ use crate::layer::{Layer, LayerDef, LayerId};
 use crate::level::{Level, LevelDef, LevelId};
 use crate::line_type::{LineType, LineTypeDef, LineTypeId};
 use crate::matter::{Matter, MatterDef, MatterId};
+use crate::model::SheetKind;
 use crate::order::OrderKey;
 use crate::part::{Definition, Part, PartId};
 use crate::prints::{Print, PrintDef, PrintId};
@@ -42,13 +43,22 @@ impl<'a> Writer<'a> {
     pub fn add_layer(&self, id: &LayerId, def: LayerDef) -> Changed {
         free(self.book.layer(id).is_some(), &id.0)?;
         def.check()?;
+        if let Some(sketch) = &def.of
+            && live_sheet(self.book, sketch)?.head.kind != SheetKind::Trace
+        {
+            return Err(EditError::Invalid("only a sketch has layers of its own"));
+        }
         let meta = self.first(&id.0, self.book.layers.last().map(|l| &l.meta))?;
         Ok(made(State::Layer(Layer { meta, def })))
     }
 
     pub fn set_layer(&self, id: &LayerId, def: LayerDef) -> Changed {
         def.check()?;
-        Ok(self.rewritten(live_layer(self.book, id)?.clone(), State::Layer, |l| l.def = def))
+        let layer = live_layer(self.book, id)?;
+        if def.of != layer.def.of {
+            return Err(EditError::Invalid("a layer stays with its sketch, or with the project"));
+        }
+        Ok(self.rewritten(layer.clone(), State::Layer, |l| l.def = def))
     }
 
     pub fn delete_layer(&self, id: &LayerId) -> Changed {

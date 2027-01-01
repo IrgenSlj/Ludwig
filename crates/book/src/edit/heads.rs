@@ -7,6 +7,7 @@ use crate::Point2;
 use crate::facts::Question;
 use crate::family::Family;
 use crate::frame::Frame;
+use crate::layer::Layer;
 use crate::list::List;
 use crate::model::{
     Anchor, Body, DEFAULT_VEIL, Edge, MAX_VEIL, MIN_OPACITY, Rect, Sheet, SheetHead, SheetId, SheetKind,
@@ -141,8 +142,14 @@ impl Writer<'_> {
         Ok(self.head(head, |h| h.meta.order = order))
     }
 
+    /// What lies behind a sketch stays behind it as a drawing too; other layers of its own would be out of every list.
     pub fn turn_sheet(&self, sheet: &SheetId, kind: SheetKind) -> Changed {
-        Ok(self.head(self.live_head(sheet)?, |h| (h.kind, h.paper) = (kind, None)))
+        let head = self.live_head(sheet)?;
+        let own = |l: &Layer| l.def.system.as_deref() != Some(placed::BEHIND);
+        if kind != SheetKind::Trace && self.book.layers_of(sheet).any(own) {
+            return Err(EditError::Invalid("a sketch with layers of its own stays a sketch: remove them first"));
+        }
+        Ok(self.head(head, |h| (h.kind, h.paper) = (kind, None)))
     }
 
     pub fn style_sheet(

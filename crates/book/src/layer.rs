@@ -1,5 +1,6 @@
 //! Layers (V113): one table for the project. A layer says what lies on it, how that is drawn and whether it shows. An
-//! item names its layer and is drawn with the layer's look, but for what is its own ([`Book::pen`]).
+//! item names its layer and is drawn with the layer's look, but for what is its own ([`Book::pen`]). A sketch has layers of
+//! its own (2.7): they show, hide and lock what lies on them and give it no look, as each mark has the pen it was drawn with.
 
 pub use crate::ids::LayerId;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
@@ -67,6 +68,8 @@ pub struct LayerDef {
     pub locked: bool,
     /// The system it is listed under, by the name a person gave it; a system is there while a layer is in it.
     pub system: Option<String>,
+    /// The sketch it belongs to and goes with; `None` is a layer of the project.
+    pub of: Option<SheetId>,
 }
 
 /// A layer, versioned as a sheet or an item is.
@@ -128,6 +131,7 @@ impl LayerDef {
             faded: false,
             locked: false,
             system: None,
+            of: None,
         }
     }
 
@@ -157,7 +161,8 @@ impl LayerDef {
             .field_if(self.hidden, "hidden", &self.hidden)
             .field_if(self.faded, "faded", &self.faded)
             .field_if(self.locked, "locked", &self.locked)
-            .field_if(self.system.is_some(), "system", &self.system);
+            .field_if(self.system.is_some(), "system", &self.system)
+            .field_if(self.of.is_some(), "of", &self.of.as_ref().map(|s| &s.0));
     }
 
     /// Whether a hand goes past what lies on it: it is hidden, or faded.
@@ -177,8 +182,11 @@ impl LayerDef {
         Own { weight: look.size != pen.size, dash: look.dash != pen.dash, colour: look.colour != pen.colour }
     }
 
-    /// `pen` with this look, but for what is an item's `own`. A weight and a dash are a `ruled` line's alone.
+    /// `pen` with this look, but for what is an item's `own`; a sketch's layer has none to give. A weight and a dash are a `ruled` line's alone.
     pub fn onto(&self, mut pen: Pen, ruled: bool, own: Own) -> Pen {
+        if self.of.is_some() {
+            return pen;
+        }
         if ruled {
             if !own.weight {
                 pen.size = self.size(pen.medium);
@@ -227,16 +235,21 @@ pub fn ruled(body: &Body) -> bool {
 }
 
 impl Book {
-    /// The live layers, in the order they were made.
+    /// The live layers of the project, in the order they were made; a sketch's own are [`Book::layers_of`].
     pub fn live_layers(&self) -> impl Iterator<Item = &Layer> {
-        self.layers.iter().filter(|l| !l.meta.deleted)
+        self.layers.iter().filter(|l| !l.meta.deleted && l.def.of.is_none())
+    }
+
+    /// The live layers that belong to `sketch`, in the order they were made.
+    pub fn layers_of<'a>(&'a self, sketch: &'a SheetId) -> impl Iterator<Item = &'a Layer> {
+        self.layers.iter().filter(move |l| !l.meta.deleted && l.def.of.as_ref() == Some(sketch))
     }
 
     pub fn layer(&self, id: &LayerId) -> Option<&Layer> {
         self.layers.iter().find(|l| l.meta.id == id.0)
     }
 
-    /// The live layer of that name, whatever its case, `but` one: a drawing's file names its layers, and so does a call.
+    /// The project's live layer of that name, whatever its case, `but` one: a drawing's file names its layers, and so does a call.
     pub fn layer_named(&self, name: &str, but: Option<&LayerId>) -> Option<&Layer> {
         let name = name.trim();
         self.live_layers().find(|l| l.def.name.eq_ignore_ascii_case(name) && but.is_none_or(|b| b.0 != l.meta.id))
@@ -365,6 +378,7 @@ impl FromJson for LayerDef {
             faded: f.or("faded", false)?,
             locked: f.or("locked", false)?,
             system: f.opt("system")?,
+            of: f.opt("of")?.map(SheetId),
         })
     }
 }
