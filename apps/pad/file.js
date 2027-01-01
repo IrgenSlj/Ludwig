@@ -573,16 +573,13 @@ export class FileWindow extends Hanging {
 
   /** Opens the book in `bytes()`; asks first where something is drawn, which it would take the place of. */
   replace(name, bytes) {
-    if (this.beside) {
-      this.close();
-      return this.ask(name, bytes);
-    }
-    if (!this.drawn) return Promise.resolve(bytes()).then((b) => this.load(b));
-    this.close();
+    if (!this.beside && !this.drawn) return Promise.resolve(bytes()).then((b) => this.load(b));
     this.ask(name, bytes);
   }
 
+  /** The question stands where this window does, which closes for it. */
   ask(name, bytes) {
+    this.close();
     if (this.beside) {
       const open = () => {
         this.instead.close();

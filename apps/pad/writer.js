@@ -6,6 +6,8 @@
 import { NOTE_FAMILY, NOTE_LINE } from './parts.js';
 
 const EM = 100;
+/** Under this the browser of a phone enlarges the whole page for a field, and leaves it so, px (V493). */
+const LEAST = 16;
 /** The font whose cursor stands in a typewriter's cells; the letters themselves are the pad's. */
 const CELLS = 'ui-monospace, Menlo, Consolas, monospace';
 
@@ -113,12 +115,15 @@ export class Writer {
   place() {
     const { at, em, cell } = this.editing;
     const [a, b, c, d, e, f] = this.m;
-    const px = em * Math.hypot(a, b);
+    const shown = em * Math.hypot(a, b);
+    // There small letters are set larger and the field is made smaller as a whole.
+    const px = matchMedia('(pointer:coarse)').matches ? Math.max(shown, LEAST) : shown;
     const lines = this.field.value.split('\n').length;
     const s = this.field.style;
     s.left = `${a * at[0] + c * at[1] + e}px`;
     s.top = `${b * at[0] + d * at[1] + f}px`;
     s.fontSize = `${px}px`;
+    s.transform = px === shown ? '' : `scale(${shown / px})`;
     if (!cell) s.letterSpacing = `${this.spacing(px)}em`;
     s.lineHeight = String(NOTE_LINE);
     const cells = cell && cell * Math.max(...this.field.value.split('\n').map((l) => [...l].length));

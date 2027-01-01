@@ -54,7 +54,7 @@ Each line is one to five rounds.
 | | Steps, in this order | What one can do after it | Hours |
 |---|---|---|---|
 | 4 | the rest of 3.3 once the owner has chosen | A value has a name that one gives by hand | 1 |
-| 5 | 2.51, 2.42, 2.41, 2.33 | See what one works on: points on what is picked, hidden lines, hatches and texts in 3D | 5 |
+| 5 | 2.42, 2.41, 2.33 | See what one works on: points on what is picked, hidden lines, hatches and texts in 3D | 5 |
 | 6 | 4.12, 4.13, 4.17, 4.14, 4.22, 4.20, 4.15, 4.23, 4.25, 4.24, 4.21 | One list of looks for every view, each chosen from two pictures (V452); then materials that are deep, made from words or a photo, aged by the weather and laid to measure; and your own pictures on them (V495, V498) | 25 |
 | 7 | 4.16, 5.10, 4.18 | A plot, a slope, water; people, trees and signs as stamps (V513); then the site at 1:1000, which uses them | 10 |
 | 8 | 8.2, 8.4 | Two options of one house side by side, and what differs in numbers | 5 |
@@ -97,7 +97,6 @@ Code: `plane/src/snap.rs`, `sketchbook` (tool, instrument, pad), `apps/pad`. Che
 
 | Step | Work | Done when |
 |---|---|---|
-| 2.51 | On a phone (V491, V493): the question of a dropped file lies over the File window, not under it; the words at the foot leave the zoom key free; a note typed in small letters does not make the browser enlarge the page | All three stand in the page check `phone` |
 | 2.42 | **Points on what is picked** (V442). (a) On a flat view it shows its points: ends, corners, the middle of each straight piece, the centre of a circle or an arc, the points a smooth curve was drawn by, and of a solid the corners of its outline there. They are small squares of one size on the screen, in the blue of picking, and never print. A sketch and 3D show none, unless switched on: in the Properties of the view (on, off), of what is picked (as the view, always, never), or by one key for all. They show where one thing alone is picked (V446), a solid being one, and not where two would touch. (b) A point that shows can be dragged: the same edit as Stretch; the middle of a line moves the line. The note is `points-on-picked` in the research folder | (a) A line, a path, a circle, an arc, a smooth curve and a box, picked on Top: the points are where the list says; none in a sketch, in 3D and in a PDF; each switch by hand, typed and by call; two picked things show none; a frame stays within 8 ms here. (b) An end that is dragged gives what Stretch gives, in one Undo |
 | 2.41 | A line that lies behind a solid is hidden on a flat view, as in 3D, and dashed where hidden lines are on | A line before, in and behind a box, seen from the front: whole, in part, not at all |
 | 2.33 | 3D shows hatches and texts where they lie, and picks them like a line (V410, V413); picked, they have the one blue of all views, from one place in the code (V433) | A hatch and a text made on Top show in 3D, are picked, moved and deleted there, and lie behind a solid that hides them; two lines close together are told apart; a frame stays within 8 ms here |

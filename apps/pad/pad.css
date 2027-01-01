@@ -6,7 +6,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--pad-paper);color
    and where the page is enlarged all the same, two fingers are the browser's everywhere, so that they make it small again. */
 html{touch-action:pan-x pan-y}
 html.enlarged,html.enlarged *{touch-action:auto!important}
-@media (pointer:coarse){:is(input,select,textarea):not(#note){font-size:16px!important}}
+@media (pointer:coarse){:is(input,select,textarea):not(#note){font-size:16px!important}} /* the note's own way: writer.js */
 #pad{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:var(--drawing,crosshair);display:block}
 #pad.over{cursor:var(--drawing-over)}
 #screen-view{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
@@ -84,10 +84,12 @@ body.solid :is(#values,#at-pointer){display:none}
 #solid-facts .bad{color:var(--refusal)}
 #solid-facts.card .element{display:inline-flex;align-items:center;gap:4px;margin-right:10px}
 #solid-facts .element i{width:10px;height:10px;border-radius:50%}
-@media (max-width:640px){#solid-facts{--view:0px;left:14px;max-width:calc(100vw - 80px)}
-  body:is(.at-work,:has(.framed.open)) #solid-facts{display:none}
-  /* The keys at the foot stand over it for as long as it is there (facts.js). */
-  #foot{translate:0 calc(-1*var(--told,0px));transition:translate .18s ease-out}}
+/* On a phone they stand between the keys at the left and at the right, as the words of a tool (over.css), and wrap. */
+@media (max-width:640px){#solid-facts,#solid-facts.card{--from:calc(12px + var(--key-mark) + var(--key-gap));bottom:max(calc(var(--below,0px) + var(--window-edge)),var(--lift,0px));
+    max-width:calc(100vw - var(--from) - var(--window-edge) - var(--window-row) - var(--key-gap))}
+  #solid-facts.line{border-radius:14px}
+  #solid-facts.line :is(span,button){white-space:normal;text-align:left}
+  body:is(.at-work,:has(.framed.open)) #solid-facts{display:none}}
 @media (prefers-reduced-motion:reduce){.free-edge,#solid-facts,#solid-facts.gone{transition:none}}
 @media print{
   @page{margin:8mm}

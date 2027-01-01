@@ -1,9 +1,10 @@
 // What only a phone's browser does (V493, V494): it enlarges a page whatever the page says of its scale, by two fingers or for a
-// small text field, and it sends a press a third of a second after the finger has left.
+// small text field, and it sends a press a third of a second after the finger has left. And what its narrow screen has room for (2.51).
 
+import { writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { check } from './common.mjs';
-import { drawn, files, on, ready, served, until } from './page.mjs';
+import { drawn, files, hands, on, ready, served, until } from './page.mjs';
 
 // The line about the scale is one that phones pass over: here the page comes without its limits.
 const { url, browser, close } = await served(async (name, q, a) => {
@@ -28,7 +29,7 @@ const late = async (id, text, clicks = true) => {
   if (clicks) key.click();
   return 'pressed';
 };
-/** The fields that are too small. The note's own letters are as large as the drawing has them (2.51). */
+/** The fields that are too small. The note's own is looked at below: it is scaled. */
 const small = () => [...document.querySelectorAll(':is(input,select,textarea):not(#note)')]
   .filter((el) => !['range', 'checkbox', 'radio', 'color', 'file'].includes(el.type) && parseFloat(getComputedStyle(el).fontSize) < 16)
   .map((el) => `${el.closest('[id]').id} ${el.ariaLabel ?? el.type}`);
@@ -84,6 +85,62 @@ try {
   }
   await until(tab, scale, (s) => s === 1, 'phone: two fingers on the drawing make the page small again');
   await until(tab, () => getComputedStyle(document.getElementById('pad')).touchAction, (t) => t === 'none', 'phone: and the drawing has them again');
+
+  // The question of a file that is dropped stands alone, over nothing that would take it along.
+  await on(tab, () => {
+    window.pad.chrome.file.toggle();
+    window.pad.chrome.file.given(new File(['{}'], 'House.mies'));
+  });
+  await until(tab, () => document.querySelector('#instead.on')?.textContent ?? '', (s) => s.includes('takes the place'), 'phone: a dropped file asks first');
+  check(await on(tab, () => !document.querySelector('#file.on')), 'phone: and the File window is closed');
+  const over = () => {
+    const key = [...document.querySelectorAll('#instead button')].find((b) => b.textContent === 'Cancel');
+    const r = key.getBoundingClientRect();
+    return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2).closest('button') === key;
+  };
+  await until(tab, over, Boolean, 'phone: its keys can be pressed');
+  await on(tab, late, 'instead', 'Cancel');
+
+  // A note in letters that are small on the screen: the browser sees a field of 16 px, a person the letters as drawn.
+  const field = () => {
+    const el = document.getElementById('note');
+    const { editing, m } = window.pad.chrome.writer;
+    return editing && [parseFloat(getComputedStyle(el).fontSize), el.getBoundingClientRect().height, editing.em * Math.hypot(m[0], m[1]) * 1.3];
+  };
+  await on(tab, () => {
+    window.pad.send({ do: 'zoom', k: 0.3 });
+    window.pad.send({ do: 'pick', tool: 'leader' });
+  });
+  for (const [x, y] of [[150, 400], [200, 300]]) await tab.tap(x, y);
+  const [px, high, drew] = (await until(tab, field, Boolean, 'phone: a note is typed')) ?? [];
+  check(px >= 16 && drew < 20 && Math.abs(high - drew) < 0.5, `phone: its field is ${px} px for the browser, and as high as it is drawn: ${high}, ${drew}`);
+  await on(tab, () => window.pad.send({ do: 'cancel' }));
+
+  // What 3D says of the parts stands between the keys, on none of them.
+  await on(tab, () => {
+    const { pad, send } = window.pad;
+    send({ do: 'pick', tool: 'select' });
+    pad.commit(pad.call({ id: 'rectangle', args: { corners: [[0, 1000], [4000, 1200]] } }));
+    const outline = JSON.parse(pad.book()).sheets.flatMap((s) => s.items).filter((i) => !i.meta.deleted && i.body.kind === 'path').at(-1).meta.id;
+    pad.commit(pad.call({ id: 'extrude', args: { outline, depth: 2700, holes: [], name: 'Wall' } }));
+  });
+  await hands(tab, '3d');
+  const facts = () => document.getElementById('solid-facts').textContent;
+  await until(tab, facts, (s) => s.includes('1 part'), 'phone: 3D says what stands');
+  await on(tab, () => (document.querySelector('#solid-facts :is(span,button)').textContent = '185 parts · all passed · pick one to read it'));
+  const under = () => {
+    const a = document.getElementById('solid-facts').getBoundingClientRect();
+    const keys = [...document.querySelectorAll('.key,#modes,.view-key')].filter((k) => k.checkVisibility({ visibilityProperty: true, opacityProperty: true }));
+    const on = keys.filter((k) => {
+      const b = k.getBoundingClientRect();
+      return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    });
+    const said = document.querySelector('#solid-facts :is(span,button)');
+    return { keys: keys.length, on: on.map((k) => k.id || k.title || k.outerHTML.slice(0, 200)), wide: a.width, cut: said.scrollWidth > said.clientWidth + 1 };
+  };
+  const stands = await on(tab, under);
+  check(stands.keys > 4 && stands.wide > 100 && !stands.on.length && !stands.cut, `phone: the words of 3D leave every key free, and are whole: ${JSON.stringify(stands)}`);
+  if (process.env.SHOT) writeFileSync(`${process.env.SHOT}-phone.png`, Buffer.from(await tab.shot(), 'base64'));
 } finally {
   await close();
 }
