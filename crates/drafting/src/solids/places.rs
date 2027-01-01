@@ -31,11 +31,34 @@ pub(crate) fn one_of(part: &Part, place: Option<PlaceId>) -> Option<PlaceId> {
 /// The `place` that a call names of the one solid it names.
 pub(crate) fn placed(f: &Fields, parts: &[&Part]) -> Result<Option<PlaceId>, String> {
     let Some(place) = f.opt("place").map_err(|e| e.to_string())? else { return Ok(None) };
-    let [part] = parts else { return Err("`place` is of one solid: name that one alone".into()) };
-    if part.def.places.find(place).is_none() {
-        return Err(no_place(part, place));
+    Ok(one_of(of_one(parts, &[place])?, Some(place)))
+}
+
+/// The same where `"places"` may name several: that solid and its places, each once.
+pub(crate) fn all_placed<'a>(f: &Fields, parts: &[&'a Part]) -> Result<Option<(&'a Part, Vec<PlaceId>)>, String> {
+    let (one, several) = (f.opt::<PlaceId>("place"), f.opt::<Vec<PlaceId>>("places"));
+    let given = match (one.map_err(|e| e.to_string())?, several.map_err(|e| e.to_string())?) {
+        (None, None) => return Ok(None),
+        (Some(one), None) => vec![one],
+        (None, Some(all)) => all,
+        (Some(_), Some(_)) => return Err("`place` is one and `places` are several: give one of them".into()),
+    };
+    let mut places = Vec::new();
+    for place in given {
+        if !places.contains(&place) {
+            places.push(place);
+        }
     }
-    Ok(one_of(part, Some(place)))
+    Ok(Some((of_one(parts, &places)?, places)))
+}
+
+/// The one solid that has all these places.
+fn of_one<'a>(parts: &[&'a Part], places: &[PlaceId]) -> Result<&'a Part, String> {
+    let [part] = parts else { return Err("`place` is of one solid: name that one alone".into()) };
+    match places.iter().find(|place| part.def.places.find(**place).is_none()) {
+        Some(none) => Err(no_place(part, *none)),
+        None => Ok(part),
+    }
 }
 
 pub(crate) fn no_place(part: &Part, place: PlaceId) -> String {

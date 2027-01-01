@@ -7,7 +7,7 @@
 //! `perpendicular` and `tangent` (curve, from, t), `nearest` (curve, t), `guides` (a, b), `guide_curve`
 //! (guide, curve, t), `along` (guide, d). A curve's span is 0 when left out; a guide is `{"through": [x, y], "deg": d}`.
 
-use crate::refs::{self, Curves, Fault, Ref, TOL, curves};
+use crate::refs::{self, ArcTo, Curves, Fault, Ref, TOL, curves};
 use crate::selection::carry_row;
 use crate::sizes::{By, Carry, FACTOR, Sizes};
 use crate::solids;
@@ -32,15 +32,17 @@ pub fn line(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     Ok(made.into_iter().map(|(id, path)| add(cx, id, path)).collect())
 }
 
-/// Polyline: `{"refs": [...], "closed": false, "tangent_ends": []}`, with optional tangent continuations.
+/// Polyline: `{"refs": [...], "closed": false, "tangent_ends": [], "arc_ends": []}`, its edges straight, arcs that go on from the one
+/// before, or arcs through a point.
 pub fn polyline(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let read = |f: Fields| {
-        Ok::<_, Error>((f.req::<Vec<Ref>>("refs")?, f.or("closed", false)?, f.or("tangent_ends", Vec::<u32>::new())?))
+        let arcs = (f.or("tangent_ends", Vec::<u32>::new())?, f.or("arc_ends", Vec::<ArcTo>::new())?);
+        Ok::<_, Error>((f.req::<Vec<Ref>>("refs")?, f.or("closed", false)?, arcs))
     };
-    let (refs, closed, tangent_ends) = Fields::of(args).and_then(read).map_err(|e| e.to_string())?;
+    let (refs, closed, (tangent_ends, arcs)) = Fields::of(args).and_then(read).map_err(|e| e.to_string())?;
     let curves = curves(cx);
     begins(cx, &curves, &refs);
-    let path = refs::polyline_with_tangents(&curves, &refs, closed, &tangent_ends, TOL).map_err(why)?;
+    let path = refs::polyline_with_arcs(&curves, &refs, closed, &tangent_ends, &arcs, TOL).map_err(why)?;
     let id = cx.ids.item(cx.book.sheet(cx.sheet));
     Ok(vec![add(cx, id, path)])
 }
@@ -309,13 +311,15 @@ pub(crate) fn add(cx: &Cx, id: ItemId, path: Path) -> Edit {
 pub(crate) fn why(fault: Fault) -> String {
     match fault {
         Fault::Unresolved(i) => format!("reference {i} does not resolve on the sheet's curves"),
-        Fault::Refused(r) | Fault::Tangent(r) => format!(
+        Fault::Refused(r) | Fault::Tangent(r) | Fault::Through(r) => format!(
             "segment {} is refused: {}",
             r.span,
             match r.why {
                 Refusal::OutOfSpace => "it leaves model space",
                 Refusal::Degenerate if matches!(fault, Fault::Tangent(_)) =>
                     "its tangent and end do not resolve an arc",
+                Refusal::Degenerate if matches!(fault, Fault::Through(_)) =>
+                    "its two ends and the point it goes through lie on one straight line, or two of them are one",
                 Refusal::Degenerate => "its ends are the same point",
                 Refusal::OffCircle => "its end is off the circle",
             }
@@ -323,6 +327,9 @@ pub(crate) fn why(fault: Fault) -> String {
         Fault::TooFew => "too few points".into(),
         Fault::TangentEnds => {
             "tangent_ends must be strictly increasing endpoint indices after the first segment".into()
+        }
+        Fault::Arcs => {
+            "`arc_ends`: `end` is the index of the point where an edge ends, from 1, and no edge bends twice".into()
         }
         Fault::Missing(i) => format!("item {i} is not on the sheet"),
         Fault::Carried(i, r) => format!(

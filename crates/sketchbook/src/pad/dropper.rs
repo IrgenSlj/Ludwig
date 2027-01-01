@@ -6,7 +6,6 @@
 //! [`Command::Like`]: super::Command::Like
 
 use super::Pad;
-use super::layers::closed;
 use crate::Point2;
 use crate::gesture::{Button, Phase, PointerInput};
 use crate::tool::catalogue::Control;
@@ -144,7 +143,7 @@ impl Pad {
         if of.is_some() {
             return self.wear(to);
         }
-        let free = |l: &&Layer| self.mode != Mode::Sketch && closed(&l.def).is_none();
+        let free = |l: &&Layer| self.mode != Mode::Sketch && l.def.closed().is_none();
         let own = item.on.as_ref().map_or_else(Own::default, |on| on.own);
         let layer = self.book.layer_of(item).filter(free).map(Layer::id);
         if layer.is_some() {

@@ -1,8 +1,8 @@
 //! Pick a circle on two edges at a given radius or on three finite edges.
 
-use crate::refs::{CurveRef, Curves, Reach, TOL};
+use crate::refs::{self, CurveRef, Curves, Reach, TOL};
 use crate::tool::add;
-use ludwig_book::json::{self, Error, Fields, FromJson, Value};
+use ludwig_book::json::{self, Error, Fields, Value};
 use ludwig_book::model;
 use ludwig_book::paint::{self, Geom, Part};
 use ludwig_math::curve::Line2;
@@ -18,15 +18,13 @@ struct Pick {
     near: Point2,
 }
 
-impl FromJson for Pick {
-    fn read(value: &Value) -> Result<Self, Error> {
-        let fields = Fields::of(value)?;
-        Ok(Self { curve: fields.req("curve")?, near: fields.req("near")? })
-    }
-}
-
 pub(crate) fn read(fields: Fields, curves: &Curves) -> Result<Path, Error> {
-    let picks: Vec<Pick> = fields.req("tangent")?;
+    let read = |(i, value): (usize, &Value)| match refs::pick(value, curves) {
+        Ok((curve, near)) => Ok(Pick { curve, near }),
+        Err(e) => Err(e.in_element(i).in_field("tangent")),
+    };
+    let picks: Vec<Value> = fields.req("tangent")?;
+    let picks = picks.iter().enumerate().map(read).collect::<Result<Vec<_>, _>>()?;
     let circle = if let Some(radius) = fields.opt("radius")? {
         let [a, b] = picks.as_slice() else { return Err(Error::new("expected two edge picks").in_field("tangent")) };
         let edges = [edge(a, curves, 0)?, edge(b, curves, 1)?];

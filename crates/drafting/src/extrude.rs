@@ -4,8 +4,10 @@
 
 use crate::Command;
 use crate::cut::placed_path;
+use crate::family::given;
 use crate::fields;
 use crate::height::{Upright, foot, risen, up};
+use crate::layers;
 use crate::loft;
 use crate::refs::TOL;
 use crate::roof;
@@ -49,6 +51,7 @@ pub(crate) const COMMAND: Command = Command::new(
         fields::NAME,
         fields::ORIGINS,
         fields::PART,
+        fields::LAYER,
     ],
 );
 
@@ -357,6 +360,7 @@ pub(crate) fn called(
     let named = named.map(|ids| ids.into_iter().map(ItemId).collect::<Vec<_>>());
     let name = fields.opt::<String>("name").map_err(read)?;
     let origins = fields.opt::<Vec<Point3>>("origins").map_err(read)?;
+    let layer = given::<String>(&fields, "layer").map_err(read)?;
     let was = match fields.opt::<String>("part").map_err(read)? {
         Some(id) => Some(crate::combine::part(cx, &id)?),
         None => None,
@@ -393,7 +397,7 @@ pub(crate) fn called(
     if roof::fits(sheet, &outline, &holes, &mut how)? && args.get("slopes").is_some() {
         return Err(roof::GONE.into());
     }
-    let def = match (was, frame) {
+    let mut def = match (was, frame) {
         (Some(part), _) => Definition { outline, holes, how, ..part.def.clone() },
         (None, Some(frame)) => {
             for other in standing(cx.book, cx.sheet, &outline) {
@@ -409,13 +413,25 @@ pub(crate) fn called(
         }
         (None, None) => return Err(NOT_A_FIGURE.into()),
     };
+    let mut edits = Vec::new();
+    if let Some(name) = layer {
+        def.about.layer = name.map(|name| layers::to_draw_on(cx, &name, &mut edits)).transpose()?;
+    }
     if let Some(holes) = pierced(cx, &def) {
         cx.notes.push(holes);
     }
     match was {
-        Some(part) if part.def == def => Err("nothing of it changes: say its new `depth`, `outline` or `holes`".into()),
-        Some(part) => Ok(vec![Edit::SetPart { id: part.id(), def }]),
-        None => Ok(edit(cx, def)),
+        Some(part) if part.def == def => {
+            Err("nothing of it changes: say its new `depth`, `outline`, `holes` or `layer`".into())
+        }
+        Some(part) => {
+            edits.push(Edit::SetPart { id: part.id(), def });
+            Ok(edits)
+        }
+        None => {
+            edits.extend(edit(cx, def));
+            Ok(edits)
+        }
     }
 }
 

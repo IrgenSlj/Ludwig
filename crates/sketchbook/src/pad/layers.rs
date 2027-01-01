@@ -281,7 +281,7 @@ impl Pad {
         if !self.entry.kind.controls().contains(&Control::Colour) {
             return None;
         }
-        closed(&self.worn(self.entry)?.1)
+        self.worn(self.entry)?.1.closed()
     }
 
     pub(super) fn live_layer(&self, id: &str) -> Result<&Layer, PadError> {
@@ -432,16 +432,6 @@ impl Pad {
     /// What the pen in hand has of its own on its layer.
     pub(super) fn own_in_hand(&self) -> Own {
         self.worn(self.entry).map(|(_, _, own)| own).unwrap_or_default()
-    }
-}
-
-/// Why nothing is drawn on a layer, if so.
-pub(super) fn closed(def: &LayerDef) -> Option<String> {
-    match (def.hidden, def.faded, def.locked) {
-        (true, ..) => Some(format!("{} is hidden", def.name)),
-        (_, true, _) => Some(format!("{} is faded", def.name)),
-        (.., true) => Some(format!("{} is locked", def.name)),
-        _ => None,
     }
 }
 

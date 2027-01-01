@@ -119,6 +119,28 @@ fn a_step_is_drawn_on_the_sheet_it_names() {
     assert!(code == "no_sheet" && why.contains("sheet-9"), "{why}");
 }
 
+/// A new drawing is in hand once it is made, as a person's is: the answer names it, and the next step lands on it (3.18).
+#[test]
+fn a_new_drawing_is_then_in_hand() {
+    let work = json!({"name": "Front", "normal": "y", "positions": [[0, 0, 0]]});
+    for (row, args) in
+        [("work_plane", work), ("new_figure", json!({"name": "Plan"})), ("new_sheet", json!({"name": "Page"}))]
+    {
+        let (mut pad, mut t) = (pad(), table());
+        let mut doc = PadDocument::new(&mut pad);
+        call(&mut t, &mut doc, "inspect", &json!({"what": "items"}));
+        let made = call(&mut t, &mut doc, "draw", &step(0, row, args));
+        let id = made["figures"][0]["id"].clone();
+        assert!(id.is_string() && made["sheet"] == id, "{row}: {made}");
+        assert!(made.get("opens").is_none(), "{row}: said once");
+        let mut next = line(1, json!([]));
+        next["sheet"] = made["sheet"].clone();
+        let drawn = call(&mut t, &mut doc, "draw", &next);
+        assert_eq!(drawn["sheet"], id, "{row}");
+        assert_eq!(call(&mut t, &mut doc, "inspect", &json!({"what": "items"}))["sheet"], id, "{row}");
+    }
+}
+
 /// An answer can be lost on its way, so a client may send a call again.
 #[test]
 fn the_same_call_again_draws_nothing_more() {

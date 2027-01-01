@@ -97,6 +97,16 @@ impl Layer {
 }
 
 impl LayerDef {
+    /// Why nothing is drawn on it, if so.
+    pub fn closed(&self) -> Option<String> {
+        match (self.hidden, self.faded, self.locked) {
+            (true, ..) => Some(format!("{} is hidden", self.name)),
+            (_, true, _) => Some(format!("{} is faded", self.name)),
+            (.., true) => Some(format!("{} is locked", self.name)),
+            _ => None,
+        }
+    }
+
     /// The line weights of drawing practice, in hundredths of a mm.
     pub const WEIGHTS: [u32; 8] = [13, 18, 25, 35, 50, 70, 100, 140];
 

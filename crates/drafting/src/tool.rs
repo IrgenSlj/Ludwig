@@ -58,6 +58,10 @@ pub(crate) const POLYLINE_COMMAND: Command = Command::new(
             "tangent_ends",
             r#"{"type":"array","items":{"type":"integer","minimum":2},"description":"Ascending indices of the points reached by an arc tangent to the segment before; the closing point is refs' length."}"#,
         ),
+        (
+            "arc_ends",
+            r##"{"type":"array","items":{"type":"object","properties":{"end":{"type":"integer","minimum":1},"through":{"$ref":"#/$defs/point"}},"required":["end","through"],"additionalProperties":false},"description":"Edges that are arcs through a point on the way: end is the index of the point where the edge ends, from 1; the closing edge's is refs' length. With one, two points can be closed."}"##,
+        ),
     ],
 );
 
@@ -253,7 +257,7 @@ impl Drafter {
         let closed = closed && live.refs.len() >= 3;
         let made = match self.shape {
             Shape::Smooth => refs::smooth(&curves, &live.refs, closed, TOL),
-            _ => refs::polyline_with_tangents(&curves, &live.refs, closed, &live.tangent_ends, TOL),
+            _ => refs::polyline_with_arcs(&curves, &live.refs, closed, &live.tangent_ends, &[], TOL),
         };
         match made {
             Ok(path) => Outcome::commit(vec![add(cx, cx.style.pen, live.scale, path)]),

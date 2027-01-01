@@ -159,3 +159,21 @@ fn told(def: &LayerDef) -> String {
     said.extend(def.system.iter().map(|s| format!("in {s}")));
     format!("{}: {}", def.name, said.join(", "))
 }
+
+/// The layer of this name. One not there yet is made by `edits`.
+pub(crate) fn named_or_new(cx: &mut Cx, name: &str, edits: &mut Vec<Edit>) -> LayerId {
+    if let Some(layer) = cx.book.layer_named(name, None) {
+        return layer.id();
+    }
+    let id = cx.ids.layer(cx.book);
+    edits.push(Edit::AddLayer { id: id.clone(), def: LayerDef::new(name.trim().to_owned()) });
+    id
+}
+
+/// The same for what is drawn on it, where something can be.
+pub(crate) fn to_draw_on(cx: &mut Cx, name: &str, edits: &mut Vec<Edit>) -> Result<LayerId, String> {
+    match cx.book.layer_named(name, None).and_then(|layer| layer.def.closed()) {
+        Some(why) => Err(why),
+        None => Ok(named_or_new(cx, name, edits)),
+    }
+}

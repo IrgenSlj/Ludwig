@@ -208,13 +208,11 @@ impl Operation {
             }
             (op, None) => op,
         };
-        let pick = fields.need("pick").and_then(Fields::of).map_err(|e| e.to_string())?;
-        let key = pick.req("curve").map_err(|e| e.to_string())?;
-        let near = pick.req("near").map_err(|e| e.to_string())?;
-        let explicit: Option<Vec<CurveRef>> = fields.opt("boundaries").map_err(|e| e.to_string())?;
         let curves = crate::refs::curves(cx);
+        let pick = fields.need("pick").and_then(|pick| crate::refs::pick(pick, &curves)).map_err(|e| e.to_string())?;
+        let explicit: Option<Vec<CurveRef>> = fields.opt("boundaries").map_err(|e| e.to_string())?;
         let on = fields.opt("drawn_on").map_err(|e| e.to_string())?.unwrap_or(false);
-        let change = op.change(cx, &curves, &[(key, near)], explicit.as_deref(), on)?;
+        let change = op.change(cx, &curves, &[pick], explicit.as_deref(), on)?;
         Ok(change.edits(cx))
     }
 

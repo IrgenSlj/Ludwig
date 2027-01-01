@@ -4,7 +4,7 @@ use crate::Command;
 use crate::cut::{Piece, placed_path};
 use crate::fields;
 use crate::length::Length;
-use crate::refs::{CurveRef, TOL};
+use crate::refs::{self, CurveRef, TOL};
 use crate::steps::{Found, Heard, Steps, Takes, hand, unused};
 use crate::tool::add_in;
 use ludwig_book::edit::Edit;
@@ -311,12 +311,15 @@ impl Operation {
         let raw = fields.need("picks").map_err(|e| e.to_string())?;
         let Value::Arr(picks) = raw else { return Err("expected two picks".into()) };
         let [a, b] = picks.as_slice() else { return Err("expected two picks".into()) };
-        let read = |value| {
-            let f = Fields::of(value)?;
-            Ok::<_, ludwig_book::json::Error>(Witness { key: f.req("curve")?, near: f.req("near")? })
-        };
+        let curves = refs::curves(cx);
+        let read = |value| refs::pick(value, &curves).map(|(key, near)| Witness { key, near });
         let a = read(a).map_err(|e| e.to_string())?;
         let b = read(b).map_err(|e| e.to_string())?;
+        if a.key == b.key {
+            return Err(
+                "both picks are the same side of that path: put each `near` at its own side, or give `span`".into()
+            );
+        }
         let lengths = match self {
             Self::Fillet => [fields.req(key).map_err(|e| e.to_string())?; 2],
             Self::Chamfer => fields.req(key).map_err(|e| e.to_string())?,

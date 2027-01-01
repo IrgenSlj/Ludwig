@@ -33,6 +33,13 @@ fn live(book: &Book) -> impl Iterator<Item = &Sheet> {
     book.sheets.iter().filter(|s| !s.head.meta.deleted)
 }
 
+/// Whether a sheet is in both, with nothing on it or about it changed.
+pub fn untouched(before: &Book, after: &Book, sheet: &SheetId) -> bool {
+    let (Some(was), Some(now)) = (before.sheet(sheet), after.sheet(sheet)) else { return false };
+    let same = |(a, b): (&Item, &Item)| a.meta.same(&b.meta);
+    was.head.meta.same(&now.head.meta) && was.items.len() == now.items.len() && pairs(was, now).all(same)
+}
+
 impl Reach {
     /// What goes from `before` to `after`, worked on `on`.
     pub fn between(before: &Book, after: &Book, on: &SheetId) -> Self {

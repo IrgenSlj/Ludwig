@@ -13,7 +13,6 @@
 
 use super::agent::Stand;
 use super::checks::{Check, Outcome, Verdict};
-use super::layers::closed;
 use super::steps::Steps;
 use super::weight::{deletes, drafts_on};
 use super::{Effects, Look, Pad, PadError};
@@ -30,7 +29,7 @@ use ludwig_book::model::{
     Anchor, Body, Book, Definition, GroupId, Item, ItemId, PartId, Place, Rect, Sheet, SheetId, SheetKind,
 };
 use ludwig_book::placed::{is_block, is_outlines};
-use ludwig_book::reach::Reach;
+use ludwig_book::reach::{Reach, untouched};
 use ludwig_book::section::Bulk;
 use ludwig_book::solids;
 use ludwig_book::view::Viewport;
@@ -128,6 +127,8 @@ pub struct Proposal {
     deletes: bool,
     /// It changes a sheet other than the one it is made on, makes a figure of its own, or is wide ([`Wide::matters`]).
     matters: bool,
+    /// The drawing it makes, where it makes one and changes nothing on those there are: it is then in hand, as a person's own is.
+    pub opens: Option<SheetId>,
     /// It has no edits: it takes back the last step.
     pub back: bool,
     /// It has no edits: it takes back every step from this one on ([`Pad::ask_back`]).
@@ -172,6 +173,7 @@ impl Proposal {
             notes: Vec::new(),
             deletes: false,
             matters: false,
+            opens: None,
             back: false,
             to: None,
         }
@@ -313,6 +315,7 @@ impl Pad {
     }
 
     /// One row run on the active sheet, its new marks on the layer named `on`, in that layer's look but for what `look` gives them.
+    /// Solids made of what is drawn already, with no new mark, go there themselves.
     pub(super) fn run_step(
         &mut self,
         on: Option<&str>,
@@ -348,11 +351,22 @@ impl Pad {
             edits.extend(gone::delete(&self.book, &bodiless, &edits));
         }
         let laid = |e: &Edit| matches!(e, Edit::Add { layer: Some(on), .. } if Some(on) == layer.as_ref());
-        let layer = layer.as_ref().filter(|_| edits.iter().any(laid)).and_then(|id| self.book.layer(id));
-        if named.is_some() && layer.is_none() {
-            return Err(PadError::Call(format!("{id} puts no new mark on a layer; the row `layer` lays items on one")));
+        let mut lies = edits.iter().any(laid);
+        if !lies && let Some(on) = &named {
+            for edit in &mut edits {
+                if let Edit::AddPart { def, .. } = edit {
+                    def.about.layer.get_or_insert_with(|| on.id());
+                    lies = true;
+                }
+            }
         }
-        if let Some(why) = layer.and_then(|l| closed(&l.def)) {
+        let layer = layer.as_ref().filter(|_| lies).and_then(|id| self.book.layer(id));
+        if named.is_some() && layer.is_none() {
+            return Err(PadError::Call(format!(
+                "{id} puts no new mark on a layer, and no new solid; the row `layer` lays items on one"
+            )));
+        }
+        if let Some(why) = layer.and_then(|l| l.def.closed()) {
             return Err(PadError::Call(why));
         }
         if edits.is_empty() {
@@ -431,11 +445,14 @@ impl Pad {
         solids.iter_mut().for_each(|s| s.surface = None);
         let named = |s: Bulk| (copy.part(&s.part).map_or_else(String::new, |p| p.def.name.clone()), s);
         let solids = solids.into_iter().map(named).collect();
-        let figure = edits.iter().any(|e| match e {
-            Edit::AddSheet { id, .. } => copy.sheet(id).is_none_or(|s| !is_block(s)),
-            _ => false,
-        });
-        let matters = figure || Wide::between(&self.book, &copy, &reach).matters();
+        let drawing = |e: &Edit| match e {
+            Edit::AddSheet { id, .. } if copy.sheet(id).is_none_or(|s| !is_block(s)) => Some(id.clone()),
+            _ => None,
+        };
+        let drawings: Vec<SheetId> = edits.iter().filter_map(drawing).collect();
+        let matters = !drawings.is_empty() || Wide::between(&self.book, &copy, &reach).matters();
+        let stands = || reach.sheets.is_empty() && untouched(&self.book, &copy, &self.sheet);
+        let opens = if let [one] = &drawings[..] { stands().then(|| one.clone()) } else { None };
         let mut proposal = Proposal {
             id,
             base: self.revision,
@@ -449,6 +466,7 @@ impl Pad {
             notes,
             deletes,
             matters,
+            opens,
             back: false,
             to: None,
         };

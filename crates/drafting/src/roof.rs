@@ -38,6 +38,7 @@ pub(crate) const COMMAND: Command = Command::new(
         fields::NAME,
         fields::ORIGINS,
         fields::PART,
+        fields::LAYER,
     ],
 );
 

@@ -6,7 +6,7 @@ use crate::fields;
 use ludwig_book::about::{Props, Role, Said};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, FromJson, Named, Value};
-use ludwig_book::layer::{LayerDef, LayerId};
+use ludwig_book::layer::LayerId;
 use ludwig_book::level::LevelId;
 use ludwig_book::matter::MadeOf;
 use ludwig_book::model::{Definition, Part, PlaceId};
@@ -17,6 +17,7 @@ use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 
 use crate::combine::part;
 use crate::family::given;
+use crate::layers;
 use crate::levels::named;
 use crate::materials;
 
@@ -114,15 +115,7 @@ impl Asked {
         };
         let known = |name: &String| named(cx.book, name).map(|level| (level.id(), level.def.name.clone()));
         let level = level.map(|name| name.as_ref().map(known).transpose()).transpose()?;
-        let mut on = |name: String| {
-            let id = cx.book.layer_named(&name, None).map(|layer| layer.id()).unwrap_or_else(|| {
-                let id = cx.ids.layer(cx.book);
-                edits.push(Edit::AddLayer { id: id.clone(), def: LayerDef::new(name.trim().to_owned()) });
-                id
-            });
-            (id, name.trim().to_owned())
-        };
-        let layer = layer.map(|name| name.map(&mut on));
+        let layer = layer.map(|name| name.map(|name| (layers::named_or_new(cx, &name, edits), name.trim().to_owned())));
         let mut made_of = |name: String| materials::given(&name, cx, edits);
         let material = material.map(|name| name.map(&mut made_of).transpose()).transpose()?;
         Ok(Self { name, number, role, material, layer, level, loose, colour, about })

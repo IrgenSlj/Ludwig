@@ -19,7 +19,15 @@ use ludwig_sketchbook::tool::{Act, Cx, Outcome};
 pub(crate) const COMMAND: Command = Command::new(
     "Removes solids and their own lines on the person's yes.",
     Entry::tool(&ludwig::DELETE_SOLID, || hand(DeleteSolid), Call::new(call, r#"{"part":"part"}"#)),
-    &[fields::PART, fields::PARTS, fields::PLACE],
+    &[
+        fields::PART,
+        fields::PARTS,
+        fields::PLACE,
+        (
+            "places",
+            r#"{"type":"array","items":{"type":"integer","minimum":0},"minItems":1,"description":"The numbers of several places of the one solid named, in place of `place`."}"#,
+        ),
+    ],
 );
 
 /// All of `gone` go, with what was used up in them; what was made with one of them is made without it. Both are told.
@@ -32,11 +40,12 @@ fn delete(cx: &mut Cx, gone: &[&Part]) -> Vec<Edit> {
     gone::delete(cx.book, gone, &[])
 }
 
-/// One place of a solid goes alone, or all of it does.
-fn one(cx: &mut Cx, part: &Part, place: Option<PlaceId>) -> Result<Vec<Edit>, Fault> {
-    match solids::one_of(part, place) {
-        Some(place) => solids::take(cx, part, &[place]),
-        None => Ok(delete(cx, &[part])),
+/// These places of a solid go alone, or all of it does where it stands nowhere else; or with none named.
+fn some(cx: &mut Cx, part: &Part, places: &[PlaceId]) -> Result<Vec<Edit>, Fault> {
+    if places.is_empty() || part.def.places.iter().all(|p| places.contains(&p.id)) {
+        Ok(delete(cx, &[part]))
+    } else {
+        solids::take(cx, part, places)
     }
 }
 
@@ -65,7 +74,7 @@ fn several(cx: &mut Cx, picks: &[(PartId, Option<PlaceId>)]) -> Result<Vec<Edit>
     }
 }
 
-/// `{"part": id}`, or `{"parts": ids or names}`; with `"place"`, one place of the one that is named.
+/// `{"part": id}`, or `{"parts": ids or names}`; with `"place"` or `"places"`, one place or several of the one that is named.
 fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let read = |f: Fields| Ok::<_, Error>((f.opt::<String>("part")?, f.opt::<Vec<String>>("parts")?));
     let f = Fields::of(args).map_err(|e| e.to_string())?;
@@ -74,9 +83,9 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         (None, Some(names)) => named(cx, &names)?,
         _ => return Err("give `part`, or `parts` for several".into()),
     };
-    match (solids::placed(&f, &gone)?, &gone[..]) {
-        (place @ Some(_), [part]) => one(cx, part, place).map_err(|fault| fault.words()),
-        _ => Ok(delete(cx, &gone)),
+    match solids::all_placed(&f, &gone)? {
+        Some((part, places)) => some(cx, part, &places).map_err(|fault| fault.words()),
+        None => Ok(delete(cx, &gone)),
     }
 }
 
@@ -109,7 +118,8 @@ impl Steps for DeleteSolid {
             _ => return Heard::Not,
         };
         let Some(part) = live(cx).find(|p| p.meta.id == id.0) else { return Heard::Not };
-        Heard::Done(one(cx, part, *place).map_or_else(|fault| Outcome::refusal(fault.short()), Outcome::commit))
+        let places = Vec::from_iter(*place);
+        Heard::Done(some(cx, part, &places).map_or_else(|fault| Outcome::refusal(fault.short()), Outcome::commit))
     }
 
     fn given(&mut self, items: Vec<ItemId>, cx: &mut Cx) -> Outcome {

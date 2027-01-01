@@ -123,6 +123,12 @@ fn a_step_is_drawn_in_one_call() {
     replay_with("draw.txt", || Server::new(&ludwig_drafting::ARGUMENTS, Approval::Checked).in_one());
 }
 
+/// The calls of the night of 1 January that failed or came twice (V463).
+#[test]
+fn what_took_two_calls_takes_one() {
+    replay_with("one-call.txt", || Server::new(&ludwig_drafting::ARGUMENTS, Approval::Checked).in_one());
+}
+
 #[test]
 fn a_step_in_one_call_waits_for_the_persons_yes() {
     replay_with("draw-ask.txt", || Server::new(&ludwig_drafting::ARGUMENTS, Approval::Ask).in_one());

@@ -152,6 +152,7 @@ impl Proposal {
             .field("made", &&made[..of(made.len())])
             .field_if(made.len() > most, "made_count", &made.len())
             .field_if(!figures.is_empty(), "figures", &figures)
+            .field_if(self.opens.is_some(), "opens", &self.opens.as_ref().map(|id| &id.0))
             .field_if(!parts.is_empty(), "parts", &parts)
             .field_if(part_count > TOLD, "part_count", &part_count)
             .field_if(!reset.is_empty(), "changed_parts", &reset)

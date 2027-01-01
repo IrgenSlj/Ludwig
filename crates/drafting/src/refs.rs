@@ -3,11 +3,12 @@
 //! dimension keeps them in the file.
 
 use ludwig_book::grid::shown;
+use ludwig_book::json::{Error, Fields, FromJson, Value};
 use ludwig_book::model::{Item, ItemId, Place, Sheet, View};
 use ludwig_book::section;
 use ludwig_book::spans::SpanNames;
 use ludwig_math::tol::Tol;
-use ludwig_plane::build::arc_tangent;
+use ludwig_plane::build::{arc_tangent, arc_through};
 use ludwig_plane::curve::{Curve, Refusal, Seg};
 use ludwig_plane::path::{Path, Refused, Span};
 use ludwig_sketchbook::Point2;
@@ -28,6 +29,20 @@ pub(crate) fn place(cx: &Cx, curves: &Curves, r: &Ref) -> Option<Point2> {
     let at = curves.resolve(r, TOL)?;
     cx.aim.saw(None, at);
     Some(at)
+}
+
+/// A `{"curve", "near"}` of a call. A path that is named without a `span` is picked at its side nearest to that place, the first of two
+/// as near.
+pub(crate) fn pick(value: &Value, curves: &Curves) -> Result<(CurveRef, Point2), Error> {
+    let f = Fields::of(value)?;
+    let (curve, near): (CurveRef, Point2) = (f.req("curve")?, f.req("near")?);
+    if Fields::of(f.need("curve")?)?.get("span")?.is_some() {
+        return Ok((curve, near));
+    }
+    let sides = curves.iter().filter_map(|(i, side)| Some((curves.key(i).filter(|key| key.item == curve.item)?, side)));
+    let far = sides.filter_map(|(key, side)| Some((key, side.nearest(near)?.1.distance(near))));
+    let nearest = far.min_by(|(_, a), (_, b)| a.total_cmp(b)).map(|(key, _)| key.clone());
+    Ok((nearest.unwrap_or(curve), near))
 }
 
 /// The curves that a place or a pick is drawn to.
@@ -89,6 +104,10 @@ pub enum Fault {
     Tangent(Refused),
     /// Tangent continuations need strictly increasing indices after the first segment.
     TangentEnds,
+    /// An arc through a point that does not make one with the ends of its segment.
+    Through(Refused),
+    /// An arc through a point names no segment, or one that another arc has.
+    Arcs,
     /// The item at this index is not live on the sheet.
     Missing(usize),
     /// The motion breaks the item at this index: a span of its path, named, as a curve is refused.
@@ -106,16 +125,31 @@ pub fn points(curves: &Curves, refs: &[Ref], tol: Tol) -> Result<Vec<Point2>, Fa
 
 /// One path through the points, closed back to the first when asked; closed, it takes three at least.
 pub fn polyline(curves: &Curves, refs: &[Ref], closed: bool, tol: Tol) -> Result<Path, Fault> {
-    polyline_with_tangents(curves, refs, closed, &[], tol)
+    polyline_with_arcs(curves, refs, closed, &[], &[], tol)
 }
 
-/// One path with optional tangent arcs, named by zero-based indices of their end vertices.
-/// For a closed path, the implicit closing vertex has index `refs.len()`.
-pub fn polyline_with_tangents(
+/// An edge of a path that is the arc through a point on the way to its end vertex.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ArcTo {
+    pub end: u32,
+    pub through: Point2,
+}
+
+impl FromJson for ArcTo {
+    fn read(value: &Value) -> Result<Self, Error> {
+        let f = Fields::of(value)?;
+        Ok(Self { end: f.req("end")?, through: f.req("through")? })
+    }
+}
+
+/// One path with optional arcs, tangent to the edge before or through a point, named by zero-based indices of their end vertices.
+/// For a closed path, the implicit closing vertex has index `refs.len()`; with an arc, two points close.
+pub fn polyline_with_arcs(
     curves: &Curves,
     refs: &[Ref],
     closed: bool,
     tangent_ends: &[u32],
+    arcs: &[ArcTo],
     tol: Tol,
 ) -> Result<Path, Fault> {
     let count = refs.len() + usize::from(closed);
@@ -125,9 +159,17 @@ pub fn polyline_with_tangents(
     {
         return Err(Fault::TangentEnds);
     }
+    let mut through = vec![None; count];
+    for arc in arcs {
+        let edge = through.get_mut(arc.end as usize).filter(|edge| edge.is_none());
+        match edge.filter(|_| arc.end > 0 && !tangent_ends.contains(&arc.end)) {
+            Some(edge) => *edge = Some(arc.through),
+            None => return Err(Fault::Arcs),
+        }
+    }
     let points = points(curves, refs, tol)?;
     let [start, rest @ ..] = points.as_slice() else { return Err(Fault::TooFew) };
-    if rest.is_empty() || closed && rest.len() < 2 {
+    if rest.is_empty() || closed && rest.len() < 2 && arcs.is_empty() {
         return Err(Fault::TooFew);
     }
     let mut at = *start;
@@ -142,9 +184,17 @@ pub fn polyline_with_tangents(
             }
             _ => None,
         };
-        let curve = link(at, to, tangent, tol).map_err(|why| {
+        let curve = match through[i + 1] {
+            Some(via) => arc_through(at, via, to, tol).map(Curve::Arc),
+            None => link(at, to, tangent, tol),
+        };
+        let curve = curve.map_err(|why| {
             let refused = Refused { span: i, why };
-            if tangent.is_some() { Fault::Tangent(refused) } else { Fault::Refused(refused) }
+            match (through[i + 1], tangent) {
+                (Some(_), _) => Fault::Through(refused),
+                (None, Some(_)) => Fault::Tangent(refused),
+                (None, None) => Fault::Refused(refused),
+            }
         })?;
         spans.push(Span::of(&curve));
         previous = Some(curve);

@@ -2,6 +2,17 @@
 
 How an agent reaches Ludwig, what it may do and where it runs. The index is [DECISIONS.md](../DECISIONS.md).
 
+## What took an agent two calls takes one (3.18, V463, 2027-01-01)
+
+- **Decision:** a step that makes one drawing and changes no other leaves that one in hand, and its answer names it, as after a person's own. A solid takes
+  its layer in the call that makes it. A path's side is named by a place near it, without its number. An edge of a path may be an arc through a point.
+  `delete_solid` takes several `places` of a solid at once, all or none.
+- **Why:** these are the calls that failed or came twice in a night of drawing a house with an agent. Each is now one call and one Undo.
+- **Only one new drawing, and nothing else changed:** a step that draws on the sheet in hand too goes on there, so a batch is never moved off its sheet.
+- **A layer is made by its name only where the call lays one thing on it:** among the `args` of a solid, and in `describe`. The step's own `layer` still
+  refuses a name that is not there, for a slip in it would put a whole drawing on a layer nobody sees.
+- **Rejected:** guessing the sheet from the last answer on the agent's side: then two agents on one book would not agree.
+
 ## On "Never ask" nothing that one Undo brings back is asked (3.12, V489, 2027-01-01)
 
 - **Decision:** with this key an agent deletes at once. Any step of an agent is one revision of the book, so one Undo brings back whatever it took: a

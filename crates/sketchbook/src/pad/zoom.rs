@@ -103,13 +103,14 @@ impl Fitted {
     }
 }
 
-/// The view with `b` in the middle four fifths of a `room` of this many px.
+/// The view with `b` in the middle four fifths of a `room` of this many px; as near as it was where no window has given one yet.
 pub(super) fn fitted(view: &Viewport, room: Vec2, b: Bounds) -> Viewport {
     let extent = b.max - b.min;
     let (c, s) = (view.turn.x.abs(), view.turn.y.abs());
     let width = (extent.x * c + extent.y * s).max(1e-9);
     let height = (extent.x * s + extent.y * c).max(1e-9);
     let px_per_unit = (0.8 * room.x / width).min(0.8 * room.y / height);
+    let px_per_unit = if px_per_unit > 0.0 { px_per_unit } else { view.px_per_unit };
     Viewport { centre: b.min.lerp(b.max, 0.5), px_per_unit, ..*view }
 }
 

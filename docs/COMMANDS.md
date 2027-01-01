@@ -132,6 +132,7 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
 **Lines and shapes**
 - Trim and Extend take one line at a click or all that a drag crosses; Shift turns one into the other. Tab reckons with every edge as if drawn on (`drawn_on`). A number runs an end on by so much (`longer_by`).
 - Fillet and Chamfer keep the corner sharp with Shift at the second pick. On a round corner they change its arc.
+- Polyline: a call gives an edge as an arc through a point on the way (`arc_ends`), and with one two points close. By hand Arc draws it and Combine joins it.
 - Offset goes a distance to the side picked, or `through` a point; a pick inside a region takes its islands too.
 - Move edge moves straight edges of one path, and those beside them follow on their own lines; Tab moves the opposite edge the other way.
   A distance typed for it goes outward, below zero inward (V444); a pick says the side. A wall that gets another width
@@ -203,7 +204,7 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
   less than 2000 mm to the floor's underside: a solid of its own, drawn dashed in the stair's group, so it goes where the stair goes and is drawn anew when a level moves. A floor on a locked layer, or one solid standing in several places, stays whole and is named (V402).
   In 3D it starts at the height where its foot is picked, as on a platform. A click takes the whole stair, with its landing or winders; one more click takes the step alone.
 - Delete is one command in 2D and in 3D (V453): it takes the lines and the solids that are picked. With none picked the letter and the
-  word ask which, and the keys Delete and Backspace do nothing. Delete solid, typed whole, takes solids alone.
+  word ask which, and the keys Delete and Backspace do nothing. Delete solid, typed whole, takes solids alone; a call names one `place` of a solid, or several as `places`.
   The outline that a command drew for its solid, as Box does, goes with it; one that was there before stays, and so does one that another solid stands on.
   What a Subtract, a Union or an Intersect used up goes with the result.
 - Section, Elevation and Floor plan draw the solids along a line, from a line, and cut level at a height. They follow every change.

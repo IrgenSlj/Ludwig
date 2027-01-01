@@ -26,6 +26,8 @@ The same tests run on both.
 
 - **One call is one step and one undo.** `then` adds rows to it, all or none, each with its own `layer`, `look` and `sheet`; `step:0.1` names the second
   thing that the first row made. A row with nothing to change is passed over, and `notes` say so. The same call sent again never draws twice.
+- **A new drawing is in hand.** A step that makes one drawing and changes no other, as `work_plane` and `new_figure` do, leaves that one in hand: the
+  answer's `sheet` names it, and the next step lands there.
 - **Lost contact.** When the engine checks a change, including undo, a new miss between a solid and one of its
   cuts or joins appears in the proposal and the `draw` answer. The note names both parts by id and, for short names,
   by name. A long list gives the remaining count. The warning returns only after they touch and separate again.
@@ -50,7 +52,9 @@ is refused by name. The tools, the list and one row stay under 20,000 bytes, whi
   the call gives one; one without line weights is drawn at 0.25 mm, and `weights` answers for each colour. Ask the person once; do not guess.
 - `place_view` takes `within`, a part of the figure in its own mm. `section`, `elevation` and `floor_plan` make figures whose lines follow the parts and can't be moved.
 - `make_block`, `place_block`, `take_apart`: to change every copy, `inspect` the block's own sheet and draw there. There `named_value` and `block_type` make a family of it.
-- `layer` with a `view` changes only what that view leaves out. A call that makes marks may name their `layer`; a hidden or locked one is refused.
+- `layer` with a `view` changes only what that view leaves out. A call that makes marks may name their `layer`, one that only makes a
+  solid that solid's; a hidden, faded or locked one is refused. Among the `args` of `extrude`, `revolve`, `sweep`, `loft` and `roof` a `layer` is the solid's own, and is made when it is not there yet.
+- A `curve` that is picked `near` a place needs no `span`: it is the side of the path that is nearest. So the two sides of a corner are two places near them.
 - `print_look` says how a sheet prints. It never recolours the drawing.
 - `undo` takes back the program's own last change while nothing has changed since.
 

@@ -71,13 +71,17 @@ impl Table {
     }
 
     /// What is answered when `proposal` is committed: for a step in one call, all that stands now.
-    pub(super) fn committed(&mut self, doc: &dyn Document, proposal: &str, revision: u64) -> Value {
+    pub(super) fn committed(&mut self, doc: &mut dyn Document, proposal: &str, revision: u64) -> Value {
         let done = json!({"proposal": proposal, "revision": revision});
         if self.drawing.as_ref().is_some_and(|d| d.proposal == proposal) { self.drawn(doc, &done) } else { done }
     }
 
-    fn drawn(&mut self, doc: &dyn Document, done: &Value) -> Value {
+    /// What was drawn, for its answer. A drawing that the step made is in hand from now on, as after a person's own.
+    fn drawn(&mut self, doc: &mut dyn Document, done: &Value) -> Value {
         let Some(step) = &mut self.drawing else { return done.clone() };
+        if let Some(new) = step.record["opens"].as_str() {
+            doc.open(new).ok(); // not there any more: the answer says where the document is
+        }
         let mut answer = json!({"drawn": true, "revision": done["revision"], "sheet": doc.sheet()});
         let mut told = false;
         for (key, said) in step.record.as_object_mut().map(std::mem::take).into_iter().flatten() {
@@ -88,7 +92,12 @@ impl Table {
                 _ => true,
             };
             // The checks all passed, or nothing would have been drawn.
-            if news && !matches!(key.as_str(), "base" | "proposal" | "sheet" | "ok" | "checks" | "deletes" | "waits") {
+            if news
+                && !matches!(
+                    key.as_str(),
+                    "base" | "proposal" | "sheet" | "ok" | "checks" | "deletes" | "waits" | "opens"
+                )
+            {
                 told |= key != "revision";
                 answer[key] = said;
             }
