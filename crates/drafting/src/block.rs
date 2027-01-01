@@ -351,7 +351,7 @@ impl Steps for Placer {
             return copied(cx, id, &block, laid, cx.layer.clone())
                 .map_or_else(|_| Outcome::refusal(NO_BLOCK), Outcome::commit);
         }
-        let copy = view(&block, laid).map(|(view, at)| placed::parts(book, cx.print(), &view, at, cx.style.pen, None));
+        let copy = view(&block, laid).map(|(view, at)| placed::parts(book, cx.print(), &view, at, cx.style.pen, &[]));
         shown(mark, copy.unwrap_or_default())
     }
 

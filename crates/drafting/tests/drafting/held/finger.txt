@@ -48,8 +48,9 @@ chamfer 0: 8c8b1 edeec 10c87 1b51e 747c3 bb30f d5267
 offset 0: eaddb 0a566 0f2c6 8e47a 30bf8 a8160 4adc6
 offset 1: df617 7e513 011f8 fc137 e4b2b 5dca7 4adc6
 offset 2: b8406 09a38 cf7b5 a5aa8 27aba a5afb 4adc6
-move_edge 0: da0b5 21131 4d005 b3c14 767a8 b9868 aad31
-move_edge 1: ec9ac a4f46 03ed0 c1a3f ae778 948fb 7d6a6
+move_edge 0: 3f653 5107b 91837 aca3b fd985 b47d7 aad31
+move_edge 1: fa2ab cde0d 7d94d 04d20 a0789 5ca2a 7d6a6
+move_edge 2: 3368b 1ea57 69671 c600e e1a50 28322 28e13
 stretch 0: 16b61 c23f0 8496d 198e3 f3ed8 77784 f79c9
 boundary 0: c17c1 1c988 49198 38103 3f109 397fd cc086
 area 0: 0ee74 5d0f0 68f0d f1e20 179ad 9f56c c9f59

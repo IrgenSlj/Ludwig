@@ -175,7 +175,10 @@ fn a_refusal_names_the_edge_and_leaves_the_sheet() {
         (edges(&id, &[7], 3.0), "picked span is missing"),
         (edges(&id, &[1], 0.0), "above or below zero"),
         (r#"{"edges":[],"by":3}"#.into(), "at least one edge"),
-        (r#"{"edges":[{"item":"wall"},{"item":"beam"}],"by":3}"#.into(), "belong to one path"),
+        (
+            format!(r#"{{"edges":[{{"item":"{}","span":1}},{{"item":"{}","span":0}}],"by":3}}"#, id.0, bent.0),
+            "runs on in line",
+        ),
     ];
     for (args, why) in cases {
         let got = run(&mut r, "move_edge", &args).unwrap_err();

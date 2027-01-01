@@ -618,8 +618,8 @@ pub fn seen(book: &Book, print: Option<&Print>, item: &Item) -> u64 {
     book.parts.iter().filter(|p| p.def.of == view.of).fold(mark, |mark, p| fold(mark, &p.meta))
 }
 
-/// A path of the figure as a tool would leave it, by its item's id, to show in the view before it is kept.
-pub type Swap<'a> = Option<(&'a ItemId, &'a Path)>;
+/// Paths of the figure as a tool would leave them, by their items' ids, to show in the view before they are kept.
+pub type Swap<'a> = &'a [(&'a ItemId, &'a Path)];
 
 /// What a view shows as it lies on the view's sheet, but for what is wholly outside the part shown: on paper at the widths and
 /// spacing it has there, in a copy at its own. What is drawn beside the figure's items ([`beside::of_figure`]) comes last, met as none.
@@ -643,10 +643,10 @@ fn laid<'a>(
         if matches!(m.item.body, Body::View(_)) || !inside(view, &m) {
             return;
         }
-        let swapped = swap.filter(|(id, _)| id.0 == m.item.meta.id && m.onto == Onto::SELF);
+        let swapped = swap.iter().find(|(id, _)| id.0 == m.item.meta.id && m.onto == Onto::SELF);
         let item = match swapped {
             Some((_, path)) => {
-                let item = Item { body: Body::Path(path.clone()), place: Place::IDENTITY, ..m.item.clone() };
+                let item = Item { body: Body::Path((*path).clone()), place: Place::IDENTITY, ..m.item.clone() };
                 Met { item: &item, by: &item, ..m }.laid(book, print, &onto)
             }
             None => m.laid(book, print, &onto),
@@ -663,7 +663,7 @@ fn laid<'a>(
 
 /// Each thing a view shows, as it lies on the view's sheet.
 pub(crate) fn each(book: &Book, view: &View, place: Place, out: &mut dyn FnMut(&Item)) {
-    laid(book, None, view, place, None, &mut |_, item| out(&item));
+    laid(book, None, view, place, &[], &mut |_, item| out(&item));
 }
 
 /// The topmost thing `sheet` shows within `reach` of `p`, itself or, through a view, on the figure it shows: the item that has
@@ -676,7 +676,7 @@ pub fn at<'a>(book: &'a Book, sheet: &'a Sheet, p: Point2, reach: f64) -> Option
             return None;
         }
         let mut top = None;
-        laid(book, None, view, item.place, None, &mut |met, item| {
+        laid(book, None, view, item.place, &[], &mut |met, item| {
             if let Some(met) = met
                 && under(&item)
             {
@@ -691,7 +691,7 @@ pub fn at<'a>(book: &'a Book, sheet: &'a Sheet, p: Point2, reach: f64) -> Option
 /// What a view covers on its page: the lines and areas it shows, so a press between them misses it.
 pub(crate) fn shape(book: &Book, view: &View, place: Place) -> Shape {
     let mut shown: Vec<(Bounds, Shape)> = Vec::new();
-    laid(book, None, view, place, None, &mut |_, item| {
+    laid(book, None, view, place, &[], &mut |_, item| {
         let shape = Shape::of(book, &item);
         shown.extend(shape.bounds().map(|b| (b, shape)));
     });

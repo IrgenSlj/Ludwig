@@ -51,14 +51,14 @@ fn one() -> usize {
 
 /// A solid where it stands.
 #[derive(Clone, Copy, Debug)]
-struct Stands {
-    volume: f64,
-    min: [f64; 3],
-    max: [f64; 3],
+pub struct Stands {
+    pub volume: f64,
+    pub min: [f64; 3],
+    pub max: [f64; 3],
 }
 
 impl Stands {
-    fn is(&self, other: &Self) -> bool {
+    pub fn is(&self, other: &Self) -> bool {
         let ends = |s: &Self| [s.min, s.max].concat();
         // A volume may be off by what the sizes may be.
         let area = |s: &Self| {
@@ -100,7 +100,7 @@ impl Task {
 }
 
 /// Every solid that shows, at each of its places. One the kernel cannot make stands nowhere.
-fn standing(book: &Book) -> Vec<Stands> {
+pub fn standing(book: &Book) -> Vec<Stands> {
     let mut solids = Solids::new(Box::new(SolidKernel::default()));
     solids.follow(book);
     let used: BTreeSet<&str> = book.parts.iter().flat_map(|p| &p.def.with).map(|w| w.part.0.as_str()).collect();

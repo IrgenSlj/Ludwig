@@ -1,0 +1,29 @@
+{"project":"Small house","chapters":[
+{"title":"The grid","steps":[
+{"id":"new_figure","args":{"name":"Plan"},"sheet":"Sheet 1"},
+{"id":"grid","args":{"steps_across":"2x4000","steps_up":"2x4000"},"sheet":"Plan"}
+]},
+{"title":"The floor, open at the patio","steps":[
+{"id":"rectangle","args":{"corners":[[-100,-100],[8100,8100]]}},
+{"id":"rectangle","args":{"corners":[[4100,4100],[7900,7900]]}},
+{"id":"extrude","args":{"outline":"step:2","holes":["step:3"],"depth":200,"origins":[[0,0,-200]],"name":"Floor"}},
+{"id":"rectangle","args":{"corners":[[100,100],[3900,3900]]}},
+{"id":"extrude","args":{"outline":"step:5","holes":[],"depth":20,"origins":[[0,0,0],[4000,0,0],[0,4000,0]],"name":"Tiles"}}
+]},
+{"title":"A column on every crossing","steps":[
+{"id":"box","args":{"corners":[[-100,-100],[100,100]],"height":2700,"name":"Column"}},
+{"id":"array","args":{"part":"step:7.1","crossings":true}}
+]},
+{"title":"The beams, as wide as the columns","steps":[
+{"id":"rectangle","args":{"corners":[[-100,-100],[8100,100]]}},
+{"id":"extrude","args":{"outline":"step:9","holes":[],"depth":300,"origins":[[0,0,2700],[0,4000,2700],[0,8000,2700]],"name":"Beam across"}},
+{"id":"rectangle","args":{"corners":[[-100,100],[100,3900]]}},
+{"id":"extrude","args":{"outline":"step:11","holes":[],"depth":300,"origins":[[0,0,2700],[4000,0,2700],[8000,0,2700],[0,4000,2700],[4000,4000,2700],[8000,4000,2700]],"name":"Beam up"}}
+]},
+{"title":"The roof and the band around it","steps":[
+{"id":"extrude","args":{"outline":"step:2","holes":["step:3"],"depth":150,"origins":[[0,0,3000]],"name":"Roof"}},
+{"id":"rectangle","args":{"corners":[[-300,-300],[8300,8300]]}},
+{"id":"rectangle","args":{"corners":[[-100,-100],[8100,8100]]}},
+{"id":"extrude","args":{"outline":"step:14","holes":["step:15"],"depth":450,"origins":[[0,0,2700]],"name":"Band"}}
+]}
+]}

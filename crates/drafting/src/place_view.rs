@@ -156,7 +156,7 @@ impl Steps for PlaceView {
             return Outcome::commit(edits(cx, figure, view, at));
         }
         let place = placed::centred(book, figure, &view, at);
-        shown(mark, placed::parts(book, cx.print(), &view, place, cx.style.pen, None))
+        shown(mark, placed::parts(book, cx.print(), &view, place, cx.style.pen, &[]))
     }
 
     /// From a placed view, a box round what of it is shown: all of the figure shows under it until it is let go.
@@ -170,7 +170,7 @@ impl Steps for PlaceView {
         }
         let Body::View(view) = &item.body else { return None };
         let whole = View { within: None, ..view.clone() };
-        let mut parts = placed::parts(cx.book, cx.print(), &whole, item.place, cx.book.pen(item), None);
+        let mut parts = placed::parts(cx.book, cx.print(), &whole, item.place, cx.book.pen(item), &[]);
         let window = Window { from, to: Point2::new(to.x.max(from.x), to.y) };
         parts.push(paint::window(&window, cx.units_per_px, SELECT));
         Some(Outcome::draft(Draft { parts, hidden: vec![id] }))

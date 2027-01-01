@@ -39,7 +39,7 @@ impl Derived {
         let bounds = shape.bounds();
         let mut parts = match (&item.body, &shape) {
             _ if book.hides(item) => Vec::new(),
-            (Body::View(view), _) => placed::parts(book, print, view, item.place, drawn.pen(), None),
+            (Body::View(view), _) => placed::parts(book, print, view, item.place, drawn.pen(), &[]),
             (_, Shape::Line(nodes)) => paint::item(&drawn, nodes),
             (_, Shape::Stretches(all)) => paint::stretches(all, drawn.pen()),
             _ => paint::item(&drawn, &[]),

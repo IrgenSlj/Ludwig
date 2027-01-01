@@ -101,6 +101,7 @@ mod restore;
 mod restyle;
 mod revolve;
 mod rig;
+mod ring;
 mod roof;
 mod said;
 mod same_model;

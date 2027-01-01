@@ -82,7 +82,7 @@ fn a_view_on_a_page_and_the_file_show_it_too() {
     let told = |r: &Rig| {
         let book = r.pad.book();
         let figure = book.sheet(&sid("frame")).unwrap();
-        let parts = placed::parts(book, None, &view, Place::IDENTITY, Pen::default(), None).len();
+        let parts = placed::parts(book, None, &view, Place::IDENTITY, Pen::default(), &[]).len();
         let reach = placed::shown(book, figure, &view, Place::IDENTITY).unwrap().max.x;
         (parts, reach, dxf::dxf(book, figure).unwrap().bytes.len())
     };

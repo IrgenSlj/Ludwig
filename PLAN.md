@@ -53,7 +53,7 @@ Each line is one to five rounds.
 
 | | Steps, in this order | What one can do after it | Hours |
 |---|---|---|---|
-| 2 | 3.15, 5.9, 2.25 | Change the size, number and place of what stands, without a new start; turn and mirror lines and solids of all views at once | 5 |
+| 2 | 5.9, 2.25 | Turn and mirror lines and solids of all views at once | 5 |
 | 3 | 2.48, 2.36, 2.35, 2.52, 2.53, 2.50 | One model in nine fixed views, live. The nine come after the lines, because a new project then opens on Top, where most tests begin | 8 |
 | 4 | 3.3, 3.20, 3.16 | One number, such as the width of a column, and all that hangs on it follows | 9 |
 | 5 | 2.49, 2.51, 2.42, 2.41, 2.33 | See what one works on: names of the grid that stand clear, points on what is picked, hidden lines, hatches and texts in 3D | 6 |
@@ -125,9 +125,8 @@ Code: `agent`, `mcp`, `llm`, `cli/src/draft`. Check: those crates and `fixtures/
 
 | Step | Work | Done when |
 |---|---|---|
-| 3.15 | **What stands is changed in place** (V463), in three commits. (a) All places of a solid, and its whole outline, by `part` in one call. (b) A call may say a place in the directions of its own drawing, as the outline is said; one that does not is read as before. (c) The two edges of a ring, outline and hole, move as one. By hand the same, in Properties | In a small house on a grid, written by calls and kept among the fixtures (3.16 and 4.16 use it too): its columns twice as wide with no part deleted, in fewer than ten calls, and once by hand |
 | 3.3 | **Recipes, first part: kept and run** (V463, V475, V489). The last steps are saved as a recipe: Ludwig offers the numbers in them, and those that shall change get a name and a range. It lies in the project; one from a stranger's file is data. One call or one key runs it at a place, as one proposal and one Undo (V314, FH6) | A bay of the steel house, saved from its steps, gives the same bits by hand and by call; a small model runs what a strong one saved; an older file is written back unchanged |
-| 3.20 | What follows already: in the small house of 3.15 a line of the grid moves, and it is written down which of its parts go along by themselves (`binds`) and which do not (V463). Only then 3.16 is measured out | A test holds what follows; the list of the rest stands in 3.16 |
+| 3.20 | What follows already: in the small house (`fixtures/agent/small-house.json`) a line of the grid moves, and it is written down which of its parts go along by themselves (`binds`) and which do not (V463). Only then 3.16 is measured out | A test holds what follows; the list of the rest stands in 3.16 |
 | 3.16 | **Recipes, second part: a value is changed**, and what the recipe made changes in place (V489): a wider column moves its beams, bands and tiles. Only what differs is made again. What was changed by hand stays, and is listed: keep mine, or take the new one. The riskiest step of this plan: its hours are said anew after 3.20 | Columns from 300 to 400 mm in the small house: all that hangs on them follows, ids and what was drawn on them stay, two parts changed by hand are kept, one Undo brings all back; 2,000 places within two seconds |
 | 3.7 | An installed Ludwig fits its user: recipes, key sets and defaults as data, never code, by hand or by an agent's proposal (V295). With 2.9 | One file takes it to another computer |
 | 3.1 | One table, two sizes. Small, for a local model: few tools, one thing a step, commands found by a word, sheet and revision remembered. Full, for a strong one: many rows a step, wide answers, pictures. The host chooses (V312) | Over five rounds of the bench's twelve jobs a local model does more than the 18 of 60 of 2026-12-27; a strong one needs fewer calls for the small house; tried with two programs at once |

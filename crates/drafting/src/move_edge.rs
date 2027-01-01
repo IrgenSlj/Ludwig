@@ -26,7 +26,7 @@ use ludwig_sketchbook::tool::{Act, Cx, Draft, Outcome, Status, Tool};
 use std::borrow::Cow;
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Moves straight edges sideways; their neighbours follow.",
+    "Moves edges sideways; their neighbours follow.",
     Entry::tool(
         &ludwig::MOVE_EDGE,
         tool,
@@ -35,7 +35,7 @@ pub(crate) const COMMAND: Command = Command::new(
     &[
         (
             "edges",
-            r##"{"type":"array","items":{"$ref":"#/$defs/curve"},"minItems":1,"description":"Edges of one path, straight or arcs. They move together, an arc about its centre to another radius, and the edges beside them grow or shrink on their own lines."}"##,
+            r##"{"type":"array","items":{"$ref":"#/$defs/curve"},"minItems":1,"description":"Straight edges or arcs. They move together, an arc about its centre to another radius, and the edges beside them grow or shrink on their own lines. One side of an outline and of its hole, moved together, keep the ring as wide."}"##,
         ),
         (
             "by",
@@ -46,6 +46,13 @@ pub(crate) const COMMAND: Command = Command::new(
 );
 
 const NO_OPPOSITE: &str = "this path has no single edge opposite; move one edge at a time";
+
+/// What goes along with the edge that is picked.
+const WAYS: [&str; 3] = ["Nothing", "Opposite edge", "Ring's other edge"];
+const OPPOSITE: usize = 1;
+const RING: usize = 2;
+
+const NO_RING: &str = "this edge bounds no solid with a hole along it; let nothing go along";
 
 const FITTED: &str =
     "this copy has other values than its block is drawn at; change them, or move the edge in the block";
@@ -96,35 +103,93 @@ impl<'a> Source<'a> {
         edge::moved(&self.path, &by, TOL)
     }
 
+    /// The edges that lie along this one in the solids it bounds: of a hole beside the outline, or of the outline beside a hole.
+    fn along(&self, look: &Look, cx: &Cx<'a>, span: usize) -> Vec<(Self, usize)> {
+        let (id, sheet) = (ItemId(self.item.meta.id.clone()), self.sheet.id());
+        let mut others: Vec<&ItemId> = Vec::new();
+        for def in cx.book.parts.iter().filter(|p| !p.meta.deleted && p.def.of == sheet).map(|p| &p.def) {
+            let beside = match def.outline == id {
+                true => &def.holes[..],
+                false if def.holes.contains(&id) => std::slice::from_ref(&def.outline),
+                false => &[],
+            };
+            for other in beside {
+                if !others.contains(&other) {
+                    others.push(other);
+                }
+            }
+        }
+        let nearest = |other: &ItemId| {
+            let source = Self::new(look, cx, &CurveRef { item: other.clone(), span: 0 }).ok()?;
+            let spans = 0..source.path.curves().len();
+            let far = spans.filter_map(|k| Some((apart((&self.path, span), (&source.path, k))?, k)));
+            let (far, k) = far.min_by(|a, b| a.0.total_cmp(&b.0))?;
+            Some((far, source, k))
+        };
+        let found: Vec<_> = others.into_iter().filter_map(nearest).collect();
+        let least = found.iter().map(|f| f.0).fold(f64::INFINITY, f64::min);
+        found.into_iter().filter(|f| f.0 <= least + TOL.mm()).map(|(_, source, k)| (source, k)).collect()
+    }
+
     fn edit(&self, path: Path) -> Edit {
         Edit::Reshape { sheet: self.sheet.id(), id: ItemId(self.item.meta.id.clone()), path }
     }
 }
 
-/// `{"edges": [{"item": id, "span": n}, ...], "by": number}`: the edges, all of one path, moved `by` out of a closed
-/// path, or to the left of an open one as it runs; below zero the other way. With `"view": id` the edges are the
-/// figure's, seen through that view.
+/// How far apart these edges of two paths lie, where both look out the same way: two lines, or two arcs about one centre.
+fn apart(a: (&Path, usize), b: (&Path, usize)) -> Option<f64> {
+    let about = |x: Point2, y: Point2| x.distance(y) <= TOL.mm();
+    if let (Some(a), Some(b)) = (a.0.circle(), b.0.circle()) {
+        return about(a.center(), b.center()).then(|| (a.radius() - b.radius()).abs());
+    }
+    let [(one, out), (other, beside)] = [a, b].map(|(path, span)| {
+        let edge = &path.curves()[span];
+        (edge, edge.tangent(0.5).vec().perp() * edge::outside(path))
+    });
+    let alike = match (one, other) {
+        (Curve::Seg(_), Curve::Seg(_)) => true,
+        (Curve::Arc(a), Curve::Arc(b)) => about(a.center(), b.center()),
+        _ => false,
+    };
+    (alike && out.dot(beside) > 1.0 - 1e-9).then(|| (other.at(0.5) - one.at(0.5)).dot(out).abs())
+}
+
+/// `{"edges": [{"item": id, "span": n}, ...], "by": number}`: the edges moved `by` out of a closed path, or to the left
+/// of an open one as it runs; below zero the other way. With `"view": id` the edges are the figure's, seen through that
+/// view. Of several paths each is changed once, and all of them in one step.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let fields = Fields::of(args).map_err(|e| e.to_string())?;
     let edges: Vec<CurveRef> = fields.req("edges").map_err(|e| e.to_string())?;
     let by: f64 = fields.req("by").map_err(|e| e.to_string())?;
     let view = fields.opt::<String>("view").map_err(|e| e.to_string())?.map(ItemId);
-    let first = edges.first().ok_or("name at least one edge")?;
-    if edges.iter().any(|e| e.item != first.item) {
-        return Err("the edges belong to one path".into());
+    if edges.is_empty() {
+        return Err("name at least one edge".into());
     }
     if !by.is_finite() || by == 0.0 {
         return Err("`by` is a distance above or below zero".into());
     }
-    let source = Source::new(&Look::at(cx, view.as_ref())?, cx, first)?;
-    let spans = edges.iter().map(|e| source.index(e)).collect::<Result<Vec<_>, _>>()?;
-    let path = source.moved(&spans, by * edge::outside(&source.path)).map_err(|fault| {
-        let (what, span) = why(fault);
-        format!("edge {}: {what}", source.body.names.name(span))
-    })?;
-    let notes = other_width(cx, &source, &path);
+    let mut paths: Vec<Vec<&CurveRef>> = Vec::new();
+    for edge in &edges {
+        match paths.iter_mut().find(|path| path[0].item == edge.item) {
+            Some(path) => path.push(edge),
+            None => paths.push(vec![edge]),
+        }
+    }
+    let look = Look::at(cx, view.as_ref())?;
+    let (mut edits, mut notes) = (Vec::new(), Vec::new());
+    for edges in &paths {
+        let source = Source::new(&look, cx, edges[0])?;
+        let spans = edges.iter().map(|e| source.index(e)).collect::<Result<Vec<_>, _>>()?;
+        let path = source.moved(&spans, by * edge::outside(&source.path)).map_err(|fault| {
+            let (what, span) = why(fault);
+            let of = if paths.len() > 1 { format!(" of {}", edges[0].item.0) } else { String::new() };
+            format!("edge {}{of}: {what}", source.body.names.name(span))
+        })?;
+        notes.extend(other_width(cx, &source, &path));
+        edits.push(source.edit(path));
+    }
     cx.notes.extend(notes);
-    Ok(vec![source.edit(path)])
+    Ok(edits)
 }
 
 /// The solids whose type gives them a width that this outline had and no longer has. A type's size is for the next one
@@ -155,7 +220,7 @@ fn across(path: &Path, span: usize) -> Option<f64> {
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {
-    hand(MoveEdge { edge: None, distance: None, both: false })
+    hand(MoveEdge { edge: None, distance: None, with: 0 })
 }
 
 /// The edge picked: the sheet it was picked on, the view it was seen through, and its name.
@@ -171,8 +236,9 @@ struct MoveEdge {
     edge: Option<Picked>,
     /// The number typed; `None` follows the pointer.
     distance: Option<f64>,
-    /// The opposite edge goes as far the other way, so the middle stays.
-    both: bool,
+    /// Which of [`WAYS`]: the opposite edge goes as far the other way, so the middle stays; the ring's goes the same way, so the
+    /// ring stays as wide.
+    with: usize,
 }
 
 impl MoveEdge {
@@ -191,34 +257,37 @@ impl MoveEdge {
         let made = Source::new(&look, cx, key).and_then(|source| {
             let left = self.beside(&source, key, to)?;
             if left == 0.0 {
-                return Ok(None);
+                return Ok(Vec::new());
             }
-            let path = self.moved(&source, key, left)?;
-            Ok(Some((source, path)))
+            self.moved(&look, cx, source, key, left)
         });
         match made {
-            Ok(None) if place => Outcome::refusal("pick to one side of the edge"),
-            Ok(Some((source, path))) if place => {
-                let edit = source.edit(path);
+            Ok(made) if place && made.is_empty() => Outcome::refusal("pick to one side of the edge"),
+            Ok(made) if place => {
+                let edits = made.into_iter().map(|(source, path)| source.edit(path)).collect();
                 self.edge = None;
-                Outcome::commit(vec![edit])
+                Outcome::commit(edits)
             }
             Ok(made) => {
                 let mut draft = Draft::default();
-                if let Some((source, path)) = made {
-                    let path = model::Path::new(path, source.body.scale);
-                    match view.as_ref().and_then(|id| Some((id, cx.active()?.item(id)?))) {
-                        Some((id, item)) => {
-                            if let Body::View(shown) = &item.body {
-                                let swap = Some((&key.item, &path));
-                                let pen = cx.book.pen(item);
-                                draft.parts = placed::parts(cx.book, cx.print(), shown, item.place, pen, swap);
-                            }
-                            draft.hidden.push(id.clone());
+                let paths =
+                    made.iter().map(|(source, path)| (source, model::Path::new(path.clone(), source.body.scale)));
+                let paths: Vec<_> =
+                    paths.map(|(source, path)| (source.item, ItemId(source.item.meta.id.clone()), path)).collect();
+                match view.as_ref().and_then(|id| Some((id, cx.active()?.item(id)?))) {
+                    _ if paths.is_empty() => {}
+                    Some((id, item)) => {
+                        if let Body::View(shown) = &item.body {
+                            let swap: Vec<_> = paths.iter().map(|(_, id, path)| (id, path)).collect();
+                            let pen = cx.book.pen(item);
+                            draft.parts = placed::parts(cx.book, cx.print(), shown, item.place, pen, &swap);
                         }
-                        None => {
-                            draft.parts.push(paint::path(&path, cx.book.pen(source.item), model::Place::IDENTITY));
-                            draft.hidden.push(key.item.clone());
+                        draft.hidden.push(id.clone());
+                    }
+                    None => {
+                        for (item, id, path) in paths {
+                            draft.parts.push(paint::path(&path, cx.book.pen(item), model::Place::IDENTITY));
+                            draft.hidden.push(id);
                         }
                     }
                 }
@@ -240,25 +309,44 @@ impl MoveEdge {
         }
         let edit = Look::at(cx, view.as_ref()).and_then(|look| {
             let source = Source::new(&look, cx, key)?;
-            Ok(source.edit(self.moved(&source, key, by * edge::outside(&source.path))?))
+            let left = by * edge::outside(&source.path);
+            self.moved(&look, cx, source, key, left)
         });
         match edit {
-            Ok(edit) => {
+            Ok(made) => {
+                let edits = made.into_iter().map(|(source, path)| source.edit(path)).collect();
                 self.edge = None;
-                Outcome::commit(vec![edit])
+                Outcome::commit(edits)
             }
             Err(message) => Outcome::refusal(message),
         }
     }
 
-    /// The path with the edge moved to the left of the way it runs, and the one opposite too where that is asked for.
-    fn moved(&self, source: &Source, key: &CurveRef, left: f64) -> Result<Path, &'static str> {
+    /// The paths with the edge moved to the left of the way it runs, and with what goes along.
+    fn moved<'a>(
+        &self,
+        look: &Look,
+        cx: &Cx<'a>,
+        source: Source<'a>,
+        key: &CurveRef,
+        left: f64,
+    ) -> Result<Vec<(Source<'a>, Path)>, &'static str> {
         let span = source.index(key)?;
         let mut edges = vec![span];
-        if self.both {
+        if self.with == OPPOSITE {
             edges.push(edge::opposite(&source.path, span).ok_or(NO_OPPOSITE)?);
         }
-        source.moved(&edges, left).map_err(|fault| why(fault).0)
+        let along = if self.with == RING { source.along(look, cx, span) } else { Vec::new() };
+        if self.with == RING && along.is_empty() {
+            return Err(NO_RING);
+        }
+        let out = left * edge::outside(&source.path);
+        let all = std::iter::once((source, edges)).chain(along.into_iter().map(|(source, k)| (source, vec![k])));
+        let moved = all.map(|(source, edges)| {
+            let path = source.moved(&edges, out * edge::outside(&source.path)).map_err(|fault| why(fault).0)?;
+            Ok((source, path))
+        });
+        moved.collect()
     }
 
     /// How far the pointer has the edge go, to the left of the way the path runs: to itself, or as far as was typed.
@@ -316,7 +404,7 @@ impl Steps for MoveEdge {
                 self.distance = json::from_str::<f64>(text).ok().filter(|n| n.is_finite() && *n != 0.0);
             }
             Act::Measure(by) if self.edge.is_some() => return Heard::Done(self.outward(*by, cx)),
-            Act::Cycle => self.both = !self.both,
+            Act::Cycle => self.with = (self.with + 1) % WAYS.len(),
             _ => return Heard::Not,
         }
         Heard::Again
@@ -338,7 +426,7 @@ impl Steps for MoveEdge {
     fn status(&self) -> Status {
         Status {
             selected: usize::from(self.edge.is_some()),
-            choice: Some([usize::from(self.both), 2]),
+            choice: Some([self.with, WAYS.len()]),
             ..Status::default()
         }
     }
@@ -350,6 +438,6 @@ impl Steps for MoveEdge {
             (None, _) => ("Pick the edge to move", Step::default()),
         };
         let by = Number::offset(self.distance).or_pointer();
-        Talk::new(wants).step(step).is(&["edges"], "Opposite edge too", self.both).number(&["by"], "Distance", by)
+        Talk::new(wants).step(step).way(&["edges"], "Goes along", self.with, &WAYS).number(&["by"], "Distance", by)
     }
 }

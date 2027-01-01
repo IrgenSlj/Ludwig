@@ -9,6 +9,7 @@ mod drawings;
 mod floors;
 mod glass;
 mod leaning;
+mod small;
 mod stairs;
 mod steel;
 mod survey;

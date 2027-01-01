@@ -48,8 +48,9 @@ chamfer 0: 44361 c5b5b 07cbe 5fb68 8d12d d39ae 2589e 5ce00 402aa 0a891 a6350 a63
 offset 0: a2392 2808c cae2c 9b0dc af39f 2808c 10ba4 6e40e a95cf c2207 85d44 9863b
 offset 1: ce239 3f5e9 fb4a0 12cbc 05492 3f5e9 9604d b88d9 a95cf c2207 85d44 9863b
 offset 2: 2d905 734cd 41688 723f2 cf35a 734cd 0c89a f31ab a95cf c2207 85d44 9863b
-move_edge 0: 76fde 63844 ce87b 923ab 923ab ff27c 2dda9 89ff6 896db 8b848 a9f1e aadb5
-move_edge 1: 6158b ca7be 5fdb0 c3f05 c3f05 b12ff a81a6 b6acf 6343d 4f635 27066 27066
+move_edge 0: 10f98 12a15 97cd1 cfc93 cfc93 0973c f42a3 e5d4f 896db 8b848 a9f1e aadb5
+move_edge 1: daf9f a158f 02cde fdc69 fdc69 4a6c5 85383 1d40d 6343d 4f635 27066 27066
+move_edge 2: 188ec 219a6 5d78e 130d2 130d2 69671 b27b6 1db1c 6cd79 95ae7 464e9 464e9
 stretch 0: 295ad 16b61 8d591 fc02e 90aca e7dd9 6f1e0 16b61 8329a a31d8 8f2b2 3b703
 boundary 0: 87c81 786f6 78d5c c4dbe 0baba 49198 8bc1b 3f109 cc086 b4450 3ac07 65ef5
 area 0: d7dac 80f6f d27ae af8c2 f9620 938cc 47d66 5fc8e 1ef86 2dbf9 1b93b 1b93b

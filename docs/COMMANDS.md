@@ -134,7 +134,9 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
 - Fillet and Chamfer keep the corner sharp with Shift at the second pick. On a round corner they change its arc.
 - Polyline: a call gives an edge as an arc through a point on the way (`arc_ends`), and with one two points close. By hand Arc draws it and Combine joins it.
 - Offset goes a distance to the side picked, or `through` a point; a pick inside a region takes its islands too.
-- Move edge moves straight edges of one path, and those beside them follow on their own lines; Tab moves the opposite edge the other way.
+- Move edge moves an edge, straight or round, and those beside it follow on their own lines. Tab says what goes along: nothing, the opposite
+  edge the other way, or the ring's other edge, which is that of the hole or the outline along it in the same solid, so that the ring stays as
+  wide (3.15). A call names all edges that go, of one path or several, and is one step.
   A distance typed for it goes outward, below zero inward (V444); a pick says the side. A wall that gets another width
   stays of its type, and the answer says that they differ.
 - Break cuts at a point or takes out what lies between two; Join makes one of lines whose ends meet; Equal parts sets a corner at each; Stretch moves the corners in a window, or one end of solids (Moving). Combine makes one of closed paths, the first without the others, or what they share (Tab).
@@ -182,7 +184,11 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
 - Extrude: closed paths in a closed path are its holes. Revolve: the axis is a line beside the outline or a side of it; with `rise` it climbs, up to 100 turns. On an outline that has one solid both ask its new size, and the solid keeps its places, joints and name. A solid picked in 3D has its depth, or its turn and rise, in Properties: it stays picked while it is made anew.
 - Box, Cylinder, Cone, Sphere, Ring, Helix (V320, V336): a corner or the middle, how wide, then how high or how thick, by clicks or typed; sizes typed alone make it at 0,0, and those typed by name leave one click. A helix goes
   round five times unless `turns` is typed, its bar as thick as leaves the turns apart, and Tab turns it clockwise. They
-  stand on the figure, upright on it, or in 3D at the height that was clicked. Their sizes stay theirs: Properties shows them while the solid is still such a shape, and by call the command changes them with `part`.
+  stand on the figure, upright on it, or in 3D at the height that was clicked. Their sizes stay theirs: Properties shows them while the solid is still such a shape, and by call the command changes them with `part`. Of a box
+  `wide` and `long` are the sides of its foot, left to right and the other way; its middle stays.
+- What stands is changed in place (3.15): a call of Extrude, Revolve, Loft, Sweep or Roof with `part` and `origins` sets all places of a solid at once. A place that is where it was stays as it is, the others go in their order, more get a
+  new number, and fewer is a deletion, asked about as one. `shifts` says places from where the outline is drawn, in that drawing's own directions. Rectangle, Polygon, Circle, Ellipse and Polyline with `item` draw a
+  path anew under its own id, so what is made of it follows. A rectangle or a circle that is picked has its sides or its radius in Properties.
 - Bar: the word Round, Tube, Rectangle or Outline says its section, and the last one stays. Between two places it lies level, twice at one place it stands,
   3000 high unless `Height` says otherwise, and it leans only between two heights: places typed or picked with their height, or `End height`, which is for
   one bar alone (V426). A program gives a whole lattice in `lines`, and equal bars are one part in many places.
