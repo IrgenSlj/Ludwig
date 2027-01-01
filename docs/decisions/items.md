@@ -5,10 +5,9 @@ The index is [DECISIONS.md](../DECISIONS.md).
 
 ## A block is a figure, and a copy is a view of it (R3, 2026-12-22)
 
-- **Status:** built 2026-12-22 (the owner's V109; the research is `lab/research/blocks-and-families`). DXF follows.
+- **Status:** built (the owner's V109; research in `lab/research/blocks-and-families`). DXF follows.
 - **Decision.** A block is a sheet of its own, drawn like any figure, its origin the base it is placed by. A copy is a placed view that
-  lies on a figure: the block, a size, mirrored or not, and a rigid place. There is no second mechanism: painting, hits, snaps, boxes,
-  the cache, dimensions and undo are those of views.
+  lies on a figure: the block, a size, mirrored or not, and a rigid place. There is no second mechanism: all works as for views.
 - **Rules.** A copy lies on a figure and a view on paper. A copy's lines are as wide as in the block, at any size. What is on a hidden
   layer is hidden in a copy; what is on no layer in the block goes with the layer of the copy, and keeps its own look. Copies lie in
   blocks, never in themselves, through others either; a deleted copy counts, as undo brings it back. A mirrored area keeps the slope
@@ -24,21 +23,20 @@ The index is [DECISIONS.md](../DECISIONS.md).
 
 ## A family is a block with named values, and its rules move its own edges (R5, 2026-12-22)
 
-- **Status:** built 2026-12-22, by hand and by call (the owner's V109 and V111; the research is `lab/research/blocks-and-families`).
+- **Status:** built, by hand and by call (the owner's V109 and V111; research in `lab/research/blocks-and-families`).
 - **Decision.** A block may have named values. A value is measured on the block's own edges: the distance of two parallel ones, or the radius
   of an arc or circle. So the block is always drawn at its values, and no number beside it can go stale. The value says what goes along
-  when a copy has another: an edge by a share of the change (as Move edge moves it), the free end of a line or a whole item along a direction.
-- **One way.** Nothing solves. Each rule goes from a value to an edge of the same block; the moves of all values add up and happen at once, so
-  their order changes nothing.
+  when a copy has another: an edge by a share of the change (as Move edge moves it), a free line end or a whole item along a direction.
+- **One way.** Nothing solves. Each rule goes from a value to an edge of the same block; all moves add up and happen at once, so their order
+  changes nothing.
 - **Types** are named sets of values on the block. A copy keeps which type it is and only the values it has of its own; its own come first,
   then the type's, then what is drawn. What it shows is derived each time, as for every copy.
-- **Checked before it is kept.** The writer draws the block at each type and at the ends of each range, one at a time and all together, and then
+- **Checked before it is kept.** The writer draws the block at each type and at the ends of each range, one at a time and all together, and
   measures each value again. A copy's own values are drawn before they are kept too. What breaks is named: "at width 1200: edge 1 of
   `leaf` would fold over", "width measures 850 and not 800". A type or a value that a copy uses is not taken away.
 - **Drawn again since.** A change in the block is never refused for a rule's sake: an item whose rule fails then shows as drawn.
-- **What goes along is worked out from the drawing** (`crates/drafting/src/family.rs`). Two picks, the edge that stays and the one that goes: what lies
-  past the middle slides, what crosses it stretches, a small thing in the middle stays in the middle, and a door's swing and leaf grow about the
-  hinge. It is kept as plain rules, so a program can say each one otherwise (`moves`).
+- **What goes along is worked out from the drawing** (`crates/drafting/src/family.rs`), from two picks: the edge that stays and the one that
+  goes. It is kept as plain rules, so a program can say each one otherwise (`moves`).
 - **On paper** a view shows the block as drawn. **DXF:** each set of values that is used is a plain block, `door 800`, as other programs
   read no named values.
 - **Rejected:** a two-way solver (it breaks when a nested part changes, the common complaint about such systems); a family as a kind of
@@ -47,7 +45,7 @@ The index is [DECISIONS.md](../DECISIONS.md).
 
 ## A group is a name its items share (R4, 2026-12-22)
 
-- **Status:** built 2026-12-22 (the owner's V109; the research is `lab/research/blocks-and-families`).
+- **Status:** built (the owner's V109; research in `lab/research/blocks-and-families`).
 - **Decision.** An item says which group it is in, and nothing else holds the group: no list, no definition. To take the name off its items
   dissolves it. Each item stays on its own layer. A group has a new name each time, so what an item leaves behind never joins it.
 - **Picked as one.** A tap, a press, a window and a loop take the whole group. A second tap at the same spot, or Tab, takes the one item
@@ -65,7 +63,7 @@ The index is [DECISIONS.md](../DECISIONS.md).
 ## A part may be made with others (K2c, V135, 2026-12-23)
 
 - **Decision:** a part's record lists the other parts it is made with, in order: joined with, cut by, or left with what both have. The
-  record names them; the engine makes the solid. It then follows every drawing in it, and one undo gives each part its own solid again.
+  engine makes the solid. It then follows every drawing in it, and one undo gives each part its own solid again.
 - **Used up.** A part that another one is made with is seen, measured and cut for a section in that one alone. It keeps its record, its
   drawing and its id, and is a solid of its own again when the other lets go of it or is deleted. One part may serve several, as one row of
   openings cuts two leaves of a wall.
@@ -75,11 +73,10 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Said, not hidden.** A part that does not touch is named beside the solid. A solid that can't be made names the part at fault and why.
 - **Never with itself,** by way of others too: the book refuses it. Two people's changes may still meet in such a circle; the engine then
   says so and makes neither.
-- **Evidence:** `crates/engine/tests/engine/joined.rs`: a wall less its door is 1.782 m³ to nine digits, before and after each drawing
-  moves; nothing is left in the kernel when a part goes.
+- **Evidence:** `crates/engine/tests/engine/joined.rs`.
 - **Rejected:** a third part made of two (three names for one wall, and its places and kind would have to be chosen again); a new kind of
   part without an outline (every reader of a part would need the second kind); a copy of the door's outline in the wall (two drawings to keep).
-- **Would reverse:** a need for one part cut differently in each of its places.
+- **Would reverse:** a need to cut one part differently in each of its places.
 
 ## A part is split by a line of its figure (K2f, V135, 2026-12-23)
 
@@ -90,16 +87,16 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **By hand** the half on the side where the part was picked keeps the name and the id; by call `keep` says left or right of the line as it
   runs. Of two halves with one outline, a pick means the one on that side.
 - **Refused:** a line that does not run through the part; a part that another is made with, since only half of it would be left there.
-- **Evidence:** `crates/engine/tests/engine/joined.rs`: the two halves are 1.782 m³ together to nine digits, the line upright or leaning.
+- **Evidence:** `crates/engine/tests/engine/joined.rs`.
 - **Rejected:** two new outlines drawn in place of the one (the halves would not follow it); a cut by any path (a curved joint can come
   later as another kind of line in the same list).
 - **Would reverse:** nothing yet; Union makes one solid of the two again.
 
 ## A construction line is an item without end (F1, 2026-12-23)
 
-- **Decision.** A construction line is an item of its own kind: a point, a direction, and whether it runs both ways or from its point on. Its
+- **Decision.** A construction line (an item of its own kind) is a point, a direction, and whether it runs both ways or from its point on. Its
   curves are made when asked for: a segment from its point to the edge of model space (10 km), and one before it when it runs both ways.
-  So snaps, crossings and dimensions read it as they read any segment, its point is an end, and no false middle lies in sight.
+  So snaps, crossings and dimensions read it as any segment, its point is an end, and no false middle lies in sight.
 - **It is for the drawing alone:** no page, view, copy, plot or PDF shows it, and nothing says it is missing there. It has no box, so all of
   a sheet still fits the window by what is drawn. A DXF file holds it as that format's own line without end, on a layer that does not print,
   and one is read back so.
@@ -137,14 +134,13 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Offset takes a region too:** a pick inside it, away from any line, then the side. Its outline and islands move together, may run into
   each other, and an island it closes over is gone.
 - The page asks its analysis module, as for an offset.
-- **Evidence:** `crates/plane/tests/plane/shapes.rs`: random shapes against what "covered" and "nearer than" mean at 400 and 900 points each;
-  `crates/drafting/tests/drafting/shapes.rs`; `tools/pad-check/shapes.mjs`.
+- **Evidence:** `crates/plane/tests/plane/shapes.rs` (random shapes),
+  `crates/drafting/tests/drafting/shapes.rs`, `tools/pad-check/shapes.mjs`.
 - **Would reverse:** a need for a region as one item that holds its own holes.
 
 ## An inward offset can follow neighbouring sides (2026-12-29)
 
-The random calls found a polygon of 65,535 sides whose inward offset sent lines from every corner across the centre.
-Checking their crossings took longer than the command allows.
+A polygon of 65,535 sides, found by random calls, took longer to offset inwards than the command allows.
 
 For straight sides turning one way through one full turn, with no acute corner, intersect each moved side with its two neighbours.
 They bound how much of that side can survive. If every side still runs forwards, the intersections give the whole outline.
