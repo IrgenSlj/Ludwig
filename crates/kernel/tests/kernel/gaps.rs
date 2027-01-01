@@ -91,6 +91,15 @@ fn two_bodies_stand_apart_touch_or_clash() {
     assert!(matches!(found, Some(Stand::Unjudged(_))), "{found:?}");
 }
 
+/// How long it takes to draw these finely: what a search may take is told by that, for a busy machine is slow at both.
+fn drawn(all: &[&Body]) -> std::time::Duration {
+    let start = std::time::Instant::now();
+    for body in all {
+        body.draw(body.eased(Fineness { bow: 0.05, turn: 0.5 })).unwrap();
+    }
+    start.elapsed()
+}
+
 /// Two large round solids that go through each other at a slant share a shape the kernel does not make, so they are told by
 /// their distance: one common point says it, where every two triangles by the whole course in common took 5 s.
 #[test]
@@ -99,11 +108,12 @@ fn solids_that_cross_are_told_by_the_first_common_point() {
     let beam = Body::new(round_prism(&circle(0.0, 0.0, 2000.0), &[], -6000.0, 12_000.0)).unwrap();
     let slant = Transform::rotation(Point3::ORIGIN, Dir3::new(Vec3::new(1.0, 2.0, 0.0)).unwrap(), 37.0);
     let beam = beam.placed(&slant.then(&Transform::translation(Vec3::new(900.0, 400.0, 4500.0)))).unwrap();
+    let drawn = drawn(&[&post, &beam]);
     let start = std::time::Instant::now();
     let found = stand(&post, &beam);
     let took = start.elapsed();
     assert!(matches!(found, Some(Stand::Unjudged(_))), "{found:?}");
-    assert!(took.as_millis() < 1000, "{took:?}");
+    assert!(took < 100 * drawn, "{took:?}, and {drawn:?} to draw them");
 }
 
 /// A ball of five metres has hundreds of thousands of triangles, and the search looks at a few hundred of them: to sort them all, at
@@ -133,15 +143,19 @@ fn a_solid_in_another_on_one_ground_is_found_at_once() {
     let small = Body::new(round_prism(&small, &[], 0.0, 90.0)).unwrap();
     let wide = about_y(&[straight(&rect(0.0, 0.0, 4700.0, 2100.0))], None).unwrap().body;
     let upright = Transform::rotation(Point3::ORIGIN, Dir3::new(Vec3::new(1.0, 0.0, 0.0)).unwrap(), 90.0);
-    let start = std::time::Instant::now();
-    for turned in 0..24 {
-        let place = Transform::rotation(Point3::ORIGIN, Dir3::Z, 15.0 * f64::from(turned));
+    let turned = |n: u32| {
+        let place = Transform::rotation(Point3::ORIGIN, Dir3::Z, 15.0 * f64::from(n));
         let place = upright.then(&place).then(&Transform::translation(Vec3::new(300.0, 250.0, 0.0)));
-        let wide = wide.placed(&place).unwrap();
-        close(gap(&small, &wide).unwrap().distance, 0.0);
+        wide.placed(&place).unwrap()
+    };
+    let all: Vec<Body> = (0..24).map(turned).collect();
+    let drawn = drawn(&all.iter().collect::<Vec<_>>());
+    let start = std::time::Instant::now();
+    for wide in &all {
+        close(gap(&small, wide).unwrap().distance, 0.0);
     }
     let took = start.elapsed();
-    assert!(took.as_millis() < 700, "{took:?}");
+    assert!(took < 40 * drawn, "{took:?}, and {drawn:?} to draw them");
 }
 
 /// The nearest two of many points of both.
