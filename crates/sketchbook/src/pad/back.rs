@@ -73,7 +73,6 @@ impl Pad {
             summary,
             ok: true,
             asks: true,
-            deletes: false,
             stand: Stand::Open,
             words: String::new(),
             on,

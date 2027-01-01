@@ -56,7 +56,8 @@ fn in_two(approval: Approval, window: bool) -> &'static str {
              propose on. measure reads a row such as area and keeps nothing. propose runs a row dry, with a check on \
              each length you intend; commit draws the proposal you name at once, only when all its checks passed, and the \
              person can undo it. They watch you work: commit each part as soon as you have worked it out, one thing at a \
-             time. What deletes, or changes a sheet they do not have open, waits for their yes in Ludwig's window, unless their key there says otherwise. views \
+             time. What deletes, or changes a sheet they do not have open, waits for their yes in Ludwig's window, unless their key there says otherwise: \
+             propose then answers waits. views \
              sets what that window shows: keep what you work on in sight. When a call is refused, read its code: after \
              not_answered, commit the same proposal again to go on waiting; after declined, do what the person's words \
              ask; after stale or sheet_changed, they drew on: inspect again."

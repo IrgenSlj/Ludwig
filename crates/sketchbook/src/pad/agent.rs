@@ -45,7 +45,6 @@ pub struct Said {
     pub ok: bool,
     /// It is of those that matter: the person is asked, unless their key says never ([`Pad::propose_on`]).
     pub asks: bool,
-    pub deletes: bool,
     pub stand: Stand,
     /// What the person said with their no.
     pub words: String,
@@ -93,7 +92,7 @@ pub enum Ask {
     Each,
     /// What deletes, makes a figure, changes a sheet the person did not open (V146, V157) or is wide (V256).
     Matters,
-    /// None but a deletion, until undo survives closing the file (N3.8a).
+    /// None: one Undo brings back whatever a step did, a deletion too (V489).
     Never,
 }
 
@@ -185,7 +184,7 @@ impl Pad {
     pub(super) fn ai_view(&self) -> AiView {
         let away = self.along.on.clone().filter(|on| *on != self.sheet && self.live_sheet(&on.0).is_ok());
         let ask = self.asks_for();
-        let waits = self.waiting().is_some_and(|s| ask != Ask::Never || s.deletes || s.yours);
+        let waits = self.waiting().is_some_and(|s| ask != Ask::Never || s.yours);
         let along = self.along.from.is_some();
         let (program, talk) = self.exchanged();
         let views = self.along.views && self.amid();
@@ -303,13 +302,11 @@ impl Pad {
         let rows = step.rows(|id| self.catalogue.find(id).map_or(id, |e| e.name));
         let on = SheetId(on.to_owned());
         let sheet = self.book.sheet(&on).map_or("", |s| &s.head.name);
-        let deletes = p.deletes();
         let said = Said {
             proposal: p.id.clone(),
             summary: p.summary(&rows, sheet),
             ok: p.ok(),
             asks,
-            deletes,
             stand: Stand::Open,
             words: String::new(),
             on,
@@ -318,7 +315,7 @@ impl Pad {
             back: false,
         };
         self.list(said);
-        if self.asks_for() != Ask::Never || deletes {
+        if self.asks_for() != Ask::Never {
             self.comes_to_person();
         }
         if self.ai.tab != Some(Tab::Local) {
@@ -405,7 +402,7 @@ impl Pad {
                     _ if s.yours || s.answered => true,
                     Ask::Each => true,
                     Ask::Matters => s.asks || s.on != *self.theirs(),
-                    Ask::Never => s.deletes,
+                    Ask::Never => false,
                 }
         })
     }

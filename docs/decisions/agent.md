@@ -2,6 +2,17 @@
 
 How an agent reaches Ludwig, what it may do and where it runs. The index is [DECISIONS.md](../DECISIONS.md).
 
+## On "Never ask" nothing that one Undo brings back is asked (3.12, V489, 2027-01-01)
+
+- **Decision:** with this key an agent deletes at once. Any step of an agent is one revision of the book, so one Undo brings back whatever it took: a
+  line, a solid or one place of it, a layer with all that lies on it, a drawing. So with this key nothing waits but what the person asked for themselves,
+  *Back to before this*. The owner's answer: no question for what one Undo brings back.
+- **Where a commit will wait, the answer to `propose` says `waits`**, so an agent can first do all that does not.
+- **Limit:** Undo ends with the session. A file closed after a deletion does not bring it back; that waits for the record in the file (3.8).
+- **Rejected:** asking before a layer with things on it goes: one Undo brings them back as well, and then the rule has no exception to remember.
+- **The other two keys, and a saved file without a window,** ask before each deletion as before (V146).
+- **Would reverse:** work lost because a file was closed before the deletion was seen.
+
 ## An agent that draws leaves the person's views as they are (3.14, V463, 2027-01-01)
 
 - **Decision:** whatever an agent draws, the window stays as the person has it: the same drawing, the same views, 2D or 3D in hand as before. Under
@@ -71,9 +82,9 @@ The owner typed in the AI window while another program drew, and the field was s
 
 ## The AI window asks, talks and remembers (N3.8, V178, 2026-12-24)
 
-- **Status:** decided; steps PLAN N3.8a to h. Built: the three keys (N3.8b, V204), but Never ask still asks for a deletion until N3.8a.
+- **Status:** decided; steps PLAN N3.8a to h. Built: the three keys (N3.8b, V204).
 - **Three keys, in the owner's words:** Ask each time, Ask when it matters, Never ask. The pad decides by rule what matters (`Pad::asks`),
-  no model judges. **Never means never, deletions too** (changes V146 for this key alone), so undo must first survive closing the file.
+  no model judges. **Never means never, deletions too** (changes V146 for this key alone); since V489 not only once undo survives closing the file.
   The middle key still asks for deletions. Every step keeps Undo and a field for a word, whichever key: most refusals steer, few come from
   fear. The key and allowed folders are kept on this computer, never in the file, so no stranger's file brings "Never ask". The program's
   option for an agent that may only propose is `--approve propose`, no longer `never`. The person's key overrides the start options.

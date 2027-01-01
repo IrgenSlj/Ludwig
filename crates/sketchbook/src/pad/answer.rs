@@ -6,7 +6,7 @@
 //! | Question | Answer |
 //! |---|---|
 //! | `{"ask":"read","known":{"session","revision"} or null,"on":SHEET or null,"person":true or left out}` | `AT`, and `"book"` when it is not the one known |
-//! | `{"ask":"propose","at":AT,"request":{"id","args","checks"}}` | `{"record","summary"}` |
+//! | `{"ask":"propose","at":AT,"request":{"id","args","checks"}}` | `{"record","summary"}`, with `"waits":true` where its commit will wait for the person |
 //! | `{"ask":"commit","at":AT,"proposal":ID,"person":true or left out}` | `{"revision"}`; `{"waiting":true}` until the person says yes, where it waits for that ([`Ask`](super::agent::Ask)) |
 //! | `{"ask":"receipt","proposal":ID}` | `{"revision"}`, null when this session never committed it |
 //! | `{"ask":"views","shape":SHAPE or null,"show":[SHEET or a view's name] or null}` | the page's own, which knows what lies where (`windows.js`): `{"shape","show"}` as in sight, and a `"note"` |
@@ -155,8 +155,15 @@ impl Pad {
                 self.works_on(Some(&at.sheet));
                 let row = request.rows(|id| id);
                 let (p, asks) = self.propose_on(&request, &at.sheet)?;
-                let said = answer(&[("record", &InShort(p)), ("summary", &p.summary(&row, &at.sheet))]);
+                let (id, summary) = (p.id.clone(), p.summary(&row, &at.sheet));
                 self.list_proposal(&request, &at.sheet, asks);
+                let (record, waits) =
+                    (InShort(self.proposal.as_ref().expect("the call just answered")), self.asks(&id));
+                let mut said: Vec<(&str, &dyn ToJson)> = vec![("record", &record), ("summary", &summary)];
+                if waits {
+                    said.push(("waits", &true));
+                }
+                let said = answer(&said);
                 effects = self.finish_call();
                 said
             }

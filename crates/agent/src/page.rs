@@ -249,7 +249,11 @@ impl<P: Page> Document for PageDocument<P> {
         let mut answer = self.ask(&json!({"ask": "propose", "at": at, "request": request}))?;
         self.proposed = None;
         let summary = answer["summary"].as_str().ok_or_else(|| garbled("summary"))?.to_owned();
-        let answer = proposed(scope, answer["record"].take(), summary)?;
+        let mut record = answer["record"].take();
+        if answer["waits"] == true {
+            record["waits"] = true.into();
+        }
+        let answer = proposed(scope, record, summary)?;
         self.proposed = Some((scope.clone(), answer.id.clone()));
         Ok(answer)
     }

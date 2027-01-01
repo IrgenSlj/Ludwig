@@ -6,7 +6,7 @@ use ludwig_agent::page::{Page, PageDocument};
 use ludwig_agent::port::{Document, Query, Refusal, Scope};
 use ludwig_agent::tools::{CallError, Table};
 use ludwig_book::model::SheetKind;
-use ludwig_sketchbook::pad::{Command, Config, Pad};
+use ludwig_sketchbook::pad::{Ask, Command, Config, Pad};
 use serde_json::{Value, json};
 
 /// What happens to the next question.
@@ -414,6 +414,24 @@ fn a_deletion_waits_in_the_page_whatever_the_host_allows() {
     assert_eq!(live(&mut doc).revision(), now + 1);
     doc.page_mut().person = Some((1, true));
     assert_eq!(call(&mut doc, "commit", id).unwrap()["revision"], now + 2);
+}
+
+/// Where the person will be asked, the answer to `propose` says so before; with their key Never ask nothing is, a deletion neither (V489).
+#[test]
+fn a_proposal_says_that_its_commit_will_wait() {
+    let mut doc = open();
+    let base = read(&mut doc);
+    let made = doc.propose(&base, &line(50.0, 50.0)).unwrap();
+    assert!(made.record.get("waits").is_none(), "on the sheet that is open it does not");
+    doc.commit(&base, &made.id).unwrap();
+    let gone = json!({"id": "delete", "args": {"items": [made.record["made"][0]["id"]]}});
+    let base = read(&mut doc);
+    assert_eq!(doc.propose(&base, &gone).unwrap().record["waits"], true);
+    let never = Command::Ai { open: None, tab: None, model: None, ask: Some(Ask::Never), follow: None };
+    live(&mut doc).command(never).unwrap();
+    let gone = doc.propose(&base, &gone).unwrap();
+    assert!(gone.deletes && gone.record.get("waits").is_none());
+    assert_eq!(doc.commit(&base, &gone.id).unwrap(), base.revision + 1);
 }
 
 /// An agent has the window show other views: the page lays them out, and says what is in sight.

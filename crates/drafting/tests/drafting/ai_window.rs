@@ -1,6 +1,6 @@
 //! The AI window as the session keeps it (T5): open or closed, its tab, and what a program's proposal does to it.
 
-use crate::grid_leads::call;
+use crate::grid_leads::{ask, call};
 use crate::rig::Rig;
 use crate::rig::framed::framed;
 use ludwig_book::json;
@@ -201,13 +201,18 @@ fn the_program_sets_the_views_but_in_the_middle_of_a_line() {
 
 /// A program proposes this on `sheet`, and asks at once to have it saved; `person` where its host has the person say yes to each.
 fn step(r: &mut Rig, sheet: &str, request: &str, person: bool) -> String {
+    both(r, sheet, request, person).1
+}
+
+/// The same, with what the proposal was answered before.
+fn both(r: &mut Rig, sheet: &str, request: &str, person: bool) -> (String, String) {
     let at = r.pad.answer(&format!(r#"{{"ask":"read","on":"{sheet}","person":{person}}}"#)).0;
     // It names the sheet that is open; the program names the one it works on.
     let at = format!(r#"{},"sheet":"{sheet}""#, at.split_once(r#","sheet":"#).unwrap().0);
     let said = r.pad.answer(&format!(r#"{{"at":{at}}},"ask":"propose","request":{request}}}"#)).0;
     assert!(said.contains(r#""ok":true"#), "{said}");
     let id = r.pad.proposal().unwrap().id.clone();
-    r.pad.answer(&format!(r#"{{"at":{at}}},"ask":"commit","proposal":"{id}","person":{person}}}"#)).0
+    (said, r.pad.answer(&format!(r#"{{"at":{at}}},"ask":"commit","proposal":"{id}","person":{person}}}"#)).0)
 }
 
 const LINE: &str = r#"{"id":"line","args":{"refs":[[0,0],[30,40]]}}"#;
@@ -236,7 +241,7 @@ fn the_key_says_which_steps_wait_for_a_yes() {
     };
     // Something to delete is there in each round: the first key that lets a line through comes first.
     for person in [true, false] {
-        assert_eq!(waits("never", person), ([false; 3], true), "only a deletion, until undo survives closing the file");
+        assert_eq!(waits("never", person), ([false; 3], false), "Undo brings back all of it");
         assert_eq!(waits("matters", person), ([false, true, true], true), "another sheet, a new figure, a deletion");
         assert_eq!(waits("each", person), ([true; 3], true));
     }
@@ -276,9 +281,76 @@ fn never_ask_is_kept_and_nothing_opens_or_waits() {
     let on = next.pad.active_sheet().0.clone();
     assert_ne!(step(&mut next, &on, LINE, true), WAITS);
     let gone = delete(&next);
-    assert_eq!(step(&mut next, &on, &gone, true), WAITS);
-    assert_eq!(window(&next), (true, Some(Tab::Mcp), true), "a deletion does");
+    assert_ne!(step(&mut next, &on, &gone, true), WAITS);
+    assert_eq!(window(&next), (false, Some(Tab::Mcp), false), "nor does a deletion (V489)");
     assert!(json::from_str::<Prefs>(r#"{"ai":{"ask":"often"}}"#).is_err());
+}
+
+/// The book as a person reads it: without how often and when each thing was changed, which only rises.
+fn things(r: &Rig) -> String {
+    let counted = [r#""version":"#, r#""nonce":"#, r#""at_ms":"#];
+    counted.iter().fold(r.pad.book().to_json(), |book, key| {
+        let mut parts = book.split(key);
+        let first = parts.next().unwrap_or_default().to_owned();
+        parts.fold(first, |all, part| all + part.trim_start_matches(|c: char| c.is_ascii_digit() || c == '.'))
+    })
+}
+
+/// On "Never ask" a program deletes without a question what one Undo brings back (3.12, V489): each kind of thing there is, a layer
+/// with what lies on it too. Where the person's key has it wait, the answer to `propose` said so before.
+#[test]
+fn on_never_ask_a_deletion_is_drawn_at_once_and_one_undo_brings_it_back() {
+    let mut r = framed();
+    r.cmd(r#"{"do":"select","sheet":"frame"}"#);
+    for (row, args) in [
+        ("extrude", r#"{"outline":"outline","depth":90,"holes":[],"name":"Post","origins":[[0,0,0],[3000,0,0]]}"#),
+        ("line", r#"{"refs":[[5000,0],[6000,0]]}"#),
+        ("level", r#"{"name":"Upper","level":2800}"#),
+        ("grid", r#"{"steps_across":"2x6000","steps_up":"5000"}"#),
+        ("material", r##"{"material":"Larch","made_as":"LW-TIMBER","colour":"#c89b6a"}"##),
+        ("layer", r#"{"layer":"Empty"}"#),
+        ("layer", r#"{"layer":"Openings","items":["opening"]}"#),
+        ("line_type", r#"{"name":"Fence","dash":"dashed 6 3"}"#),
+        ("print_look", r#"{"look":"Fire plan"}"#),
+        (
+            "view",
+            r#"{"kept":"Street","stand":{"middle":[3000,2000,1600],"turn":240,"tilt":0,"height":9000,"perspective":true}}"#,
+        ),
+    ] {
+        ask(&mut r, row, args).unwrap_or_else(|why| panic!("{row}: {why}"));
+    }
+    let on = r.pad.active_sheet().0.clone();
+    let line = r.drawn().last().unwrap().meta.id.clone();
+    let post = r.pad.book().parts.last().unwrap().meta.id.clone();
+    for (row, args) in [
+        ("delete", format!(r#"{{"items":["{line}"]}}"#)),
+        ("delete_solid", format!(r#"{{"part":"{post}","place":1}}"#)),
+        ("delete_solid", format!(r#"{{"part":"{post}"}}"#)),
+        ("level", r#"{"name":"Upper","remove":true}"#.into()),
+        ("grid", r#"{"remove":true}"#.into()),
+        ("material", r#"{"material":"Larch","remove":true}"#.into()),
+        ("layer", r#"{"layer":"Empty","remove":true}"#.into()),
+        ("layer", r#"{"layer":"Openings","remove":true}"#.into()),
+        ("line_type", r#"{"name":"Fence","remove":true}"#.into()),
+        ("print_look", r#"{"look":"Fire plan","remove":true}"#.into()),
+        ("view", r#"{"kept":"Street","remove":true}"#.into()),
+        ("sheet", r#"{"remove":true}"#.into()),
+    ] {
+        let request = format!(r#"{{"id":"{row}","args":{args}}}"#);
+        let before = things(&r);
+        r.cmd(r#"{"do":"ai","open":false,"ask":"matters"}"#);
+        let (said, done) = both(&mut r, &on, &request, true);
+        assert!(said.contains(r#""waits":true"#) && done == WAITS, "{request}: {said} {done}");
+        assert_eq!(things(&r), before, "{request}: nothing is gone yet");
+
+        r.cmd(r#"{"do":"ai","open":false,"ask":"never"}"#);
+        let (said, done) = both(&mut r, &on, &request, true);
+        assert!(!said.contains(r#""waits""#) && done.contains("revision"), "{request}: {said} {done}");
+        assert_eq!((r.pad.chrome().ai.open, r.pad.chrome().ai.waits), (false, false), "{request}: nothing opens");
+        assert_ne!(things(&r), before, "{request}");
+        r.cmd(r#"{"do":"undo"}"#);
+        assert_eq!(things(&r), before, "{request}: one Undo");
+    }
 }
 
 /// With "Ask when it matters", what is wide waits for a yes on the person's own sheet too (V256): more than one storey, or

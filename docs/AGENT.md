@@ -56,8 +56,8 @@ is refused by name. The tools, the list and one row stay under 20,000 bytes, whi
 
 ## Who says yes
 
-Whatever the setting, **a deletion waits for the person**, in a form or in Ludwig's window, and is refused `cannot_ask` where neither can be. An item that gives way to
-another on its sheet, as two lines joined into one, is no deletion.
+Whatever the setting, **a deletion waits for the person**, in a form or in Ludwig's window, and is refused `cannot_ask` where neither can be: only their own key *Never ask*
+lets it through. An item that gives way to another on its sheet, as two lines joined into one, is no deletion.
 
 | `--approve` | A proposal is saved |
 |---|---|
@@ -70,7 +70,7 @@ another on its sheet, as two lines joined into one, is no deletion.
 field for a word back. A yes is one undo. The call waits up to 40 s, says `not_answered`, and is made again to wait on. A change of the drawing takes the
 proposal away (`stale`); one whose checks failed has no Yes. Three keys, kept on this computer and never in the file, go over `--approve`:
 **Ask each time**, **Ask when it matters** (what deletes, makes a figure, changes a sheet the person did not open, or touches more than one storey or 20 things), **Never ask**
-(still asks for a deletion, until undo survives closing the file). *Back to before this* takes back a step of the program and all after it, as one
+(a deletion neither: one Undo brings back whatever a step did, until the file is closed). Where the commit will wait, the answer to `propose` says `waits`. *Back to before this* takes back a step of the program and all after it, as one
 step more; a program can't say yes to it.
 
 ## The hosts

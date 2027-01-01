@@ -145,7 +145,8 @@ try {
   await opening((row, args) => draw(plan, row, args));
   const drawn = await draw(plan, 'line', { refs: [[0, 0], [3000, 0]] });
   check(drawn.revision > 0, `program: with Never ask a step is drawn at once: ${JSON.stringify(drawn)}`);
-  await agreed(plan, 'delete', { items: [drawn.made[0].id] }, 'with Never ask a deletion');
+  const gone = await draw(plan, 'delete', { items: [drawn.made[0].id] });
+  check(gone.revision > 0, `program: and so is a deletion, which one Undo brings back: ${JSON.stringify(gone)}`);
   await ask('Ask each time');
   await until(tab, pressed, (text) => text === 'Ask each time', 'program: and back');
 

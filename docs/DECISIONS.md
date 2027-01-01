@@ -152,6 +152,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 
 ## Agents: [decisions/agent.md](decisions/agent.md)
 
+- On "Never ask" nothing that one Undo brings back is asked (3.12, V489, 2027-01-01)
 - An agent that draws leaves the person's views as they are (3.14, V463, 2027-01-01)
 - What the person types in the window reaches the connected agent (3.9, V457, V474, 2027-01-01)
 - The version of the commands is worked out from their table (3.2, V312, 2026-12-31)

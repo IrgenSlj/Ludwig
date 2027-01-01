@@ -88,7 +88,7 @@ impl Table {
                 _ => true,
             };
             // The checks all passed, or nothing would have been drawn.
-            if news && !matches!(key.as_str(), "base" | "proposal" | "sheet" | "ok" | "checks" | "deletes") {
+            if news && !matches!(key.as_str(), "base" | "proposal" | "sheet" | "ok" | "checks" | "deletes" | "waits") {
                 told |= key != "revision";
                 answer[key] = said;
             }
