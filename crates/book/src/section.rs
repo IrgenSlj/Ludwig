@@ -76,6 +76,11 @@ impl Side {
         if self == Side::Top { Frame::plan(Point3::ORIGIN) } else { self.plane(seen, [Point3::ORIGIN; 2]) }
     }
 
+    /// The plane that the heights on its drawing count from: through 0,0,0, as it sees that.
+    pub fn zero(self) -> Frame {
+        self.plane(Seen::Section, [Point3::ORIGIN; 2])
+    }
+
     /// The plane from which it sees the solids, by the box round them. What is drawn has the model's own numbers, so only its depth
     /// follows them.
     pub fn plane(self, seen: Seen, [min, max]: [Point3; 2]) -> Frame {

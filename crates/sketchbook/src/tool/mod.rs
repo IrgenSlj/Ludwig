@@ -380,6 +380,8 @@ pub struct Cx<'a> {
     pub guide: Guide,
     pub edge_ink: Option<ludwig_book::model::EdgeInk>,
     pub stabilization: Option<u32>,
+    /// The hand is in a 3D view.
+    pub in_space: bool,
     /// How high over the figure's plane the place is, where it is taken in a 3D view; a drawing says nothing of it.
     pub high: Option<f64>,
     /// What the next place is held to: the lock, a typed angle or a typed first side.

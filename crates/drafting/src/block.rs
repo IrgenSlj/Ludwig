@@ -83,10 +83,15 @@ pub(crate) fn lay(cx: &Cx, sheet: &SheetId, id: ItemId, item: Item) -> impl Iter
 /// An item carried through a motion, its spans called what they were.
 fn carried(item: &Item, motion: &Motion) -> Result<Item, String> {
     let mut to = carried_item(item, (*motion).into(), 0, TOL).map_err(|_| "an item goes beyond what a sheet holds")?;
-    if let (Body::Path(to), Body::Path(Path { names, .. })) = (&mut to.body, &item.body) {
+    keep_names(item, &mut to);
+    Ok(to)
+}
+
+/// The spans of a path that was carried are called what they were, so that what is laid on them finds them.
+pub(crate) fn keep_names(was: &Item, to: &mut Item) {
+    if let (Body::Path(to), Body::Path(Path { names, .. })) = (&mut to.body, &was.body) {
         to.names = names.clone();
     }
-    Ok(to)
 }
 
 /// The dimensions of the sheet that stand on `through`, each taken off and laid again on what `now` gives for each curve

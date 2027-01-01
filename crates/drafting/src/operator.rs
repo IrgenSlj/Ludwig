@@ -1,7 +1,7 @@
 //! Two-point motions on the active selection.
 
 use crate::Command;
-use crate::away::{self, Go};
+use crate::away::{self, Go, Gone};
 use crate::grid::slide;
 use crate::refs::TOL;
 use crate::selection::{self, carry_row};
@@ -57,7 +57,7 @@ const COPIES: Field = (
 const KEEP: Field = ("copy", r#"{"type":"boolean","description":"Keep the originals."}"#);
 
 pub(crate) const ROTATE_COMMAND: Command = Command::new(
-    "Turns items about a point, solids about an axis too.",
+    "Turns items or solids about a point, or an axis in space.",
     Entry::tool(
         &ludwig::ROTATE,
         rotate_tool,
@@ -143,7 +143,7 @@ struct Transform {
     parts: Vec<(PartId, Option<PlaceId>)>,
     /// The lines of those solids that were picked too: Tab has the lines go in place of the solids.
     under: Vec<ItemId>,
-    /// A solid taken by hand in the model can also turn about a picked line.
+    /// What is taken by hand in the model can also turn about a picked line.
     model: bool,
     axis: Option<Vec<Point3>>,
     base: Option<Point2>,
@@ -359,13 +359,24 @@ impl Transform {
     fn keep(&mut self, go: &Go, cx: &mut Cx) -> Outcome {
         let said = self.told(go, cx);
         match self.edits(go, cx) {
-            Ok(edits) => Outcome { said, ..self.made(edits) },
+            Ok(gone) => self.went(said, gone, cx),
             Err(why) => Outcome::refusal(why),
         }
     }
 
+    /// The step that is made, with the same lines in hand, wherever they lie now.
+    fn went(&mut self, said: Option<String>, gone: Gone, cx: &Cx) -> Outcome {
+        let now = if self.copies() { Vec::new() } else { gone.now };
+        for ((on, was), (sheet, id)) in now {
+            self.items.retain(|item| on != *cx.sheet || *item != was);
+            self.away.retain(|line| *line != (on.clone(), was.clone()));
+            if sheet == *cx.sheet { self.items.push(id) } else { self.away.push((sheet, id)) }
+        }
+        Outcome { said: said.or(gone.said), ..self.made(gone.edits) }
+    }
+
     /// The solids, then the lines of the drawing in hand, then those of the others: all of them go, or nothing does.
-    fn edits(&self, go: &Go, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    fn edits(&self, go: &Go, cx: &mut Cx) -> Result<Gone, String> {
         let (count, copy) = (self.count.unwrap_or(1), self.copies());
         let (parts, far) = (solids::picked(&self.parts, cx.book), self.afar(cx));
         let made = match go {
@@ -379,27 +390,27 @@ impl Transform {
             made = solids::beside(made, lines);
         }
         if far.is_empty() {
-            return Ok(made);
+            return Ok(Gone { edits: made, ..Gone::default() });
         }
         let figure = away::figure(cx)?;
-        Ok(solids::beside(made, away::carry(cx, &far, go, &figure, copy, count)?))
+        let gone = away::carry(cx, &far, go, &figure, copy, count)?;
+        Ok(Gone { edits: solids::beside(made, gone.edits), ..gone })
     }
 
-    /// Turned about an axis in space. The lines go along where all of them stay in their planes, and else none does.
+    /// Turned about an axis in space.
     fn about(&mut self, axis: [Point3; 2], degrees: f64, cx: &mut Cx) -> Result<Outcome, String> {
         let (figure, by) = solids::turn(axis, degrees).map_err(|fault| fault.short())?;
         let (parts, go, copy) = (solids::picked(&self.parts, cx.book), Go::Carried(by), self.copies());
-        let edits = solids::around(cx, &parts, axis, degrees, copy).map_err(|fault| fault.short())?;
+        let edits = match &parts[..] {
+            [] => Vec::new(),
+            parts => solids::around(cx, parts, axis, degrees, copy).map_err(|fault| fault.short())?,
+        };
         let mut lines = self.afar(cx);
         if !self.items.is_empty() {
             lines.push((cx.sheet.clone(), self.items.clone()));
         }
-        if away::stay_on(cx, &lines, &go, &figure) {
-            let along = away::carry(cx, &lines, &go, &figure, copy, 1)?;
-            return Ok(self.made(solids::beside(edits, along)));
-        }
-        let stay = solids::lines_stay(lines.iter().map(|(_, ids)| ids.len()).sum());
-        Ok(Outcome { said: Some(stay.to_owned()), ..self.made(edits) })
+        let gone = away::carry(cx, &lines, &go, &figure, copy, 1)?;
+        Ok(self.went(None, Gone { edits: solids::beside(edits, gone.edits), ..gone }, cx))
     }
 
     /// The lines on other drawings, by drawing, without those that one of the solids is drawn by: they go as it does.
@@ -587,7 +598,7 @@ impl Steps for Transform {
 
     fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {
         match act {
-            Act::Cycle if self.op == Operation::Rotate && self.model => {
+            Act::Cycle if self.op == Operation::Rotate && (self.model || cx.in_space) => {
                 self.forget();
                 self.axis = if self.axis.is_none() { Some(Vec::new()) } else { None };
                 Heard::Done(Outcome::clear())
@@ -772,7 +783,7 @@ impl Steps for Transform {
             let count = self.count.unwrap_or(1);
             talk = talk.number(&["copies"], "Copies", Number::count(Some(f64::from(count)), 1));
         }
-        if self.model && self.op == Operation::Rotate {
+        if (self.model || at.solids) && self.op == Operation::Rotate {
             return talk.way(&["axis_points"], "Turn about", usize::from(self.axis.is_some()), &["Point", "Axis"]);
         }
         if matches!(self.op, Operation::Move | Operation::Copy | Operation::Rotate)

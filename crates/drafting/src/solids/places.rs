@@ -8,7 +8,7 @@ use crate::sizes::{By, Carry, Flat, Up};
 use crate::transform::carry;
 use ludwig_book::edit::Edit;
 use ludwig_book::extent;
-use ludwig_book::frame::Frame;
+use ludwig_book::frame::{Frame, tidy, whole};
 use ludwig_book::json::Fields;
 use ludwig_book::model::{Anchor, ItemId, Part, PartId};
 use ludwig_book::outline;
@@ -160,17 +160,19 @@ impl Carry {
             let by = self.rise + was.dot(up) * (size - 1.0);
             return Some(By { flat: Flat::Motion(*motion), up: Up { stays: 0.0, times: size, by } });
         }
+        self.lays(zero, figure)?.on(zero)
+    }
+
+    /// Where it takes the plane that the heights of a drawing count from.
+    pub(crate) fn lays(&self, zero: &Frame, figure: &Frame) -> Option<Laid> {
+        let (from, x, y, z) = Pose::from(zero).axes()?;
+        let (to, u, v, up) = Pose::from(figure).axes()?;
+        let (motion, size, was) = (&self.motion, self.motion.scale(), from - to);
+        let flat = |w: Vec2| u * w.x + v * w.y;
         let way = |w: Vec3| flat(motion.vector(Vec2::new(w.dot(u), w.dot(v)))) + up * (w.dot(up) * size);
         let goes = motion.point(Point2::new(was.dot(u), was.dot(v))) - Point2::ORIGIN;
         let step = flat(goes) + up * (was.dot(up) * size + self.rise) - was;
-        let (across, along, off) = (seen(way(x)), seen(way(y)), way(z));
-        if seen(off).length() > LEANS * size {
-            return None;
-        }
-        let turned = if across.cross(along) > 0.0 { Motion::similar } else { Motion::flipped };
-        let times = size.copysign(off.dot(z));
-        let flat = Flat::Motion(turned(across.x, across.y, seen(step)).ok()?);
-        Some(By { flat, up: Up { stays: 0.0, times, by: step.dot(z) } })
+        Some(Laid { from, step, size, ways: [x, y, z].map(way) })
     }
 
     pub(crate) fn of(&self, at: &Frame, figure: &Frame) -> Option<Frame> {
@@ -180,6 +182,66 @@ impl Carry {
             return None;
         };
         Some(Frame::Plane { origin: origin + x.cross(y) * self.rise, u, v })
+    }
+}
+
+/// A plane of a drawing that was carried: where its zero was and how far that went, how many times its size things are, and what a step of
+/// 1 mm along x, along y and off it has become.
+#[derive(Clone, Copy)]
+pub(crate) struct Laid {
+    from: Point3,
+    step: Vec3,
+    size: f64,
+    ways: [Vec3; 3],
+}
+
+impl Laid {
+    /// The same for what is drawn on it, seen on a drawing whose heights count from `zero`; `None` where the two lean.
+    pub(crate) fn on(&self, zero: &Frame) -> Option<By> {
+        let (from, x, y, z) = Pose::from(zero).axes()?;
+        let (step, seen) = (self.step + (self.from - from), |w: Vec3| Vec2::new(w.dot(x), w.dot(y)));
+        let [across, along, off] = [seen(self.ways[0]), seen(self.ways[1]), seen(self.ways[2])];
+        if off.length() > LEANS * self.size {
+            return None;
+        }
+        let turned = if across.cross(along) > 0.0 { Motion::similar } else { Motion::flipped };
+        let times = self.size.copysign(self.ways[2].dot(z));
+        let flat = Flat::Motion(turned(across.x, across.y, seen(step)).ok()?);
+        Some(By { flat, up: Up { stays: 0.0, times, by: step.dot(z) } })
+    }
+
+    /// Without the dust of a turn, so that what comes to lie on a drawing lies there to the bit.
+    pub(crate) fn tidied(self) -> Self {
+        let each = |w: Vec3, clean: fn(f64) -> f64| Vec3::new(clean(w.x), clean(w.y), clean(w.z));
+        Self { step: each(self.step, tidy), ways: self.ways.map(|way| each(way, whole)), ..self }
+    }
+
+    /// Where a place of the drawing that lies so high over its zero is now.
+    pub(crate) fn at(&self, p: Point2, high: f64) -> Point3 {
+        let [x, y, off] = self.ways;
+        self.from + self.step + x * p.x + y * p.y + off * high
+    }
+
+    /// The plane so high over its zero, which can be seen from behind.
+    pub(crate) fn plane(&self, high: f64) -> Frame {
+        Frame::Plane { origin: self.at(Point2::ORIGIN, high), u: self.ways[0], v: self.ways[1] }
+    }
+
+    /// The way off it.
+    pub(crate) fn off(&self) -> Vec3 {
+        self.ways[2]
+    }
+
+    /// Turned about a straight line of it, one long, until it is seen from `eye`; `None` where the line leans to that.
+    pub(crate) fn about(&self, at: Point3, line: Vec3, eye: Vec3) -> Option<Self> {
+        if line.dot(eye).abs() > LEANS {
+            return None;
+        }
+        let off = self.ways[2] * self.size.recip();
+        let (side, to) = (line.cross(off), line.cross(eye));
+        let turned = |w: Vec3| line * w.dot(line) + eye * w.dot(off) + to * w.dot(side);
+        let step = at + turned(self.from + self.step - at) - self.from;
+        Some(Self { step, ways: self.ways.map(turned), ..*self }.tidied())
     }
 }
 

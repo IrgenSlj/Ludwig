@@ -13,6 +13,17 @@ use crate::{Point2, Point3, Vec2, Vec3};
 /// How far a stored axis may be from unit length or from square, so a frame written by any client reads back.
 pub(crate) const AXIS_TOL: f64 = 1e-9;
 
+/// An entry of a turn, without what a stored axis may be off.
+pub fn whole(n: f64) -> f64 {
+    let near = n.round();
+    if (n - near).abs() <= AXIS_TOL { near + 0.0 } else { n }
+}
+
+/// To a billionth of a mm, without the dust of the sum.
+pub fn tidy(high: f64) -> f64 {
+    (high * 1e9).round() / 1e9 + 0.0
+}
+
 /// The view a sheet lies over, as the engine framed it when the sheet was made.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Frame {

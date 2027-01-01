@@ -30,7 +30,9 @@ use ludwig_plane::place::Motion;
 use ludwig_sketchbook::tool::Cx;
 use ludwig_sketchbook::{Point2, Vec2};
 use places::settled;
-pub(crate) use places::{Taken, all_placed, edges, gone, line, middle, no_place, one_of, outlines, placed, places};
+pub(crate) use places::{
+    Laid, Taken, all_placed, edges, gone, line, middle, no_place, one_of, outlines, placed, places,
+};
 
 /// The solids in hand that are still there.
 pub(crate) fn picked<'a>(parts: &[(PartId, Option<PlaceId>)], book: &'a Book) -> Vec<Taken<'a>> {
@@ -104,11 +106,6 @@ fn of_edit(edit: &Edit) -> Option<(Option<SheetId>, String)> {
         Edit::SetPart { id, .. } => Some((None, id.0.clone())),
         _ => None,
     }
-}
-
-/// How lines are told of that do not do all that the solids do.
-pub(crate) fn lines_stay(n: usize) -> &'static str {
-    if n == 1 { "the line stays on its drawing" } else { "the lines stay on their drawing" }
 }
 
 /// Why solids are not carried.

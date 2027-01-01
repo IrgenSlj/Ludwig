@@ -23,6 +23,7 @@ macro_rules! cx {
             layered,
             units_per_px: $pad.places.scale().unwrap_or(1.0 / $pad.view.px_per_unit),
             pointer: $pad.places.hand(),
+            in_space: $pad.in_space,
             high: $pad.places.high(),
             held: $pad.places.hold(),
             assist: $pad.places.helped($pad.assist.now).shifted($pad.mods.shift),

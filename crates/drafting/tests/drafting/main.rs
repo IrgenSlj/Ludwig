@@ -142,5 +142,6 @@ mod transform;
 mod two_clicks;
 mod typed_places;
 mod typed_sizes;
+mod upright;
 mod view_in_hand;
 mod zooming;

@@ -10,6 +10,7 @@ use ludwig_book::Point3;
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{Error, Fields, Value};
+use ludwig_book::model::SheetId;
 use ludwig_math::curve::Plane;
 use ludwig_math::tol::{EXTENT, RESOLUTION};
 use ludwig_math::vec::Dir3;
@@ -103,10 +104,18 @@ enum Does {
     Move { alone: bool },
 }
 
-/// A name that no drawing has.
-fn unused(cx: &Cx) -> String {
+/// A name that no drawing has, where the same step takes so many of them before.
+fn unused(cx: &Cx, before: usize) -> String {
     let taken = |name: &String| cx.book.sheets.iter().any(|s| !s.head.meta.deleted && s.head.name == *name);
-    (1..).map(|n| format!("Drawing {n}")).find(|name| !taken(name)).unwrap_or_default()
+    (1..).map(|n| format!("Drawing {n}")).filter(|name| !taken(name)).nth(before).unwrap_or_default()
+}
+
+/// A drawing of one's own on that plane: its id, its name and the edit that makes it.
+pub(crate) fn next(frame: Frame, before: usize, cx: &mut Cx) -> Result<(SheetId, String, Edit), String> {
+    sound(&frame)?;
+    let name = unused(cx, before);
+    let (id, edit) = figure::on_plane(name.clone(), frame, cx)?;
+    Ok((id, name, edit))
 }
 
 #[derive(Default)]
@@ -214,7 +223,7 @@ impl Tool for Work {
         };
         let made = match (&self.does, to) {
             (Does::Move { alone }, to) => carry::edits(cx, to, *alone),
-            (Does::Open, To::Plane(frame) | To::Axes(frame)) => make(unused(cx), frame, cx),
+            (Does::Open, To::Plane(frame) | To::Axes(frame)) => make(unused(cx, 0), frame, cx),
             (Does::Open, To::At(..)) => return Outcome::default(),
         };
         match made {

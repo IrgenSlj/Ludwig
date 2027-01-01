@@ -125,13 +125,10 @@ fn over_views(book: &Book, sheet: SheetId) -> Edit {
 /// The sheet of a view that every project has. It is made when it is first asked for: one that nobody looks at costs nothing.
 pub(crate) fn standing(cx: &mut Cx, which: &str) -> Result<Vec<Edit>, String> {
     let view = VIEWS.iter().find(|v| v.id == which);
-    let Some((view, (side, seen))) = view.and_then(|v| Some((v, v.stands()?))) else {
+    let Some(view) = view.filter(|v| v.stands().is_some()) else {
         return Err("`standing` is top, front, back, left, right, section_front or section_right".into());
     };
-    let has = |s: &&Sheet| {
-        !s.head.meta.deleted && s.head.stands == Some(side) && s.head.shows.is_some_and(|h| h.seen == seen)
-    };
-    if let Some(there) = cx.book.sheets.iter().find(has) {
+    if let Some(there) = view.of(cx.book) {
         return Err(format!("it is there already: {}", there.head.name));
     }
     // A drawing of the person's own may have that name.

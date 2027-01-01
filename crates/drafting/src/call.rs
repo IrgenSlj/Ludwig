@@ -7,6 +7,7 @@
 //! `perpendicular` and `tangent` (curve, from, t), `nearest` (curve, t), `guides` (a, b), `guide_curve`
 //! (guide, curve, t), `along` (guide, d). A curve's span is 0 when left out; a guide is `{"through": [x, y], "deg": d}`.
 
+use crate::away::{self, Go};
 use crate::refs::{self, ArcTo, Curves, Fault, Ref, TOL, curves};
 use crate::selection::carry_row;
 use crate::sizes::{By, Carry, FACTOR, Sizes};
@@ -69,7 +70,7 @@ fn transform(args: &Value, cx: &mut Cx, op: Operation) -> Result<Vec<Edit>, Stri
     }
     let given = |key| Fields::of(args).is_ok_and(|f| matches!(f.get(key), Ok(Some(_))));
     match (given("items"), given("parts")) {
-        (true, false) if given("axis_points") => return Err("An axis in space needs solids".into()),
+        (true, parts) if op == Operation::Rotate && given("axis_points") => return turn_about(args, cx, parts),
         (true, false) if given("place") => return Err("`place` is of a solid: give `parts`".into()),
         (true, false) if op == Operation::Scale && given("alone") => {
             return Err("`alone` is of a solid: give `parts`".into());
@@ -85,15 +86,56 @@ fn transform(args: &Value, cx: &mut Cx, op: Operation) -> Result<Vec<Edit>, Stri
     let edits = carry_items(args, cx, op, (&items, by, copy))?;
     if copy {
         solids::tell(cx, &items, "copy takes `parts` for solids");
+    } else {
+        tell_group(cx, &items);
     }
-    // The hand picks a whole group; a call carries what it names.
-    let stay = cx.active().map_or(0, |s| group::whole(s, &items).len().saturating_sub(items.len()));
-    if stay > 0 && !copy {
+    Ok(edits)
+}
+
+/// The hand picks a whole group; a call carries what it names.
+fn tell_group(cx: &mut Cx, items: &[ItemId]) {
+    let stay = cx.active().map_or(0, |s| group::whole(s, items).len().saturating_sub(items.len()));
+    if stay > 0 {
         cx.notes.push(format!(
             "{stay} more in the same group left where it is: name every item of a group to keep it together"
         ));
     }
-    Ok(edits)
+}
+
+/// `items`, and `parts` with them, turned about an axis in space: a line that leaves the plane of its drawing goes to one that lies where
+/// it then is.
+fn turn_about(args: &Value, cx: &mut Cx, parts: bool) -> Result<Vec<Edit>, String> {
+    let f = Fields::of(args).map_err(|e| e.to_string())?;
+    if matches!(f.get("base"), Ok(Some(_))) {
+        return Err("Give base or axis_points".into());
+    }
+    let read = || {
+        let items: Vec<String> = f.req("items")?;
+        Ok::<_, Error>((items, f.req("axis_points")?, f.req("degrees")?, f.or("copy", false)?))
+    };
+    let (items, axis, degrees, copy) = read().map_err(|e| e.to_string())?;
+    let mut items: Vec<ItemId> = items.into_iter().map(ItemId).collect();
+    let there = |id: &ItemId| cx.active().is_some_and(|s| s.live().any(|i| i.meta.id == id.0));
+    if let Some(gone) = items.iter().find(|id| !there(id)) {
+        return Err(format!("`{}` is not on this sheet", gone.0));
+    }
+    let made = if parts {
+        let names: Vec<String> = f.req("parts").map_err(|e| e.to_string())?;
+        let parts = solids::named(cx, &names)?;
+        solids::own_lines(&parts, &mut items, cx.sheet);
+        transform_parts(args, cx, Operation::Rotate)?
+    } else {
+        Vec::new()
+    };
+    let (figure, by) = solids::turn(axis, degrees).map_err(|fault| fault.words())?;
+    let lines = [(cx.sheet.clone(), items)];
+    let lines = if lines[0].1.is_empty() { &[][..] } else { &lines };
+    let gone = away::carry(cx, lines, &Go::Carried(by), &figure, copy, 1)?;
+    cx.notes.extend(gone.said);
+    if let ([(_, items)], false) = (lines, copy) {
+        tell_group(cx, items);
+    }
+    Ok(solids::beside(made, gone.edits))
 }
 
 fn carry_items(args: &Value, cx: &mut Cx, op: Operation, what: (&[ItemId], By, bool)) -> Result<Vec<Edit>, String> {
@@ -110,9 +152,6 @@ fn carry_items(args: &Value, cx: &mut Cx, op: Operation, what: (&[ItemId], By, b
 /// the solids is drawn by goes as that does.
 fn transform_both(args: &Value, cx: &mut Cx, op: Operation) -> Result<Vec<Edit>, String> {
     let f = Fields::of(args).map_err(|e| e.to_string())?;
-    if matches!(f.get("axis_points"), Ok(Some(_))) {
-        return Err("only solids turn about an axis in space: leave `items` out".into());
-    }
     let (by, mut items, copy) = read_transform(args, cx, op).map_err(|e| e.to_string())?;
     let names: Vec<String> = f.req("parts").map_err(|e| e.to_string())?;
     let parts = solids::named(cx, &names)?;

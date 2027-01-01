@@ -294,8 +294,8 @@ fn what_cannot_be_is_refused_and_says_what_to_do() {
     for (row, args, why) in [
         (
             "rotate",
-            r#"{"parts":["Leaf"],"items":["outline"],"axis_points":[[0,0,0],[0,0,1]],"degrees":90}"#,
-            "leave `items` out",
+            r#"{"parts":["Leaf"],"items":["outline"],"base":[0,0],"axis_points":[[0,0,0],[0,0,1]],"degrees":90}"#,
+            "base or axis_points",
         ),
         ("move", r#"{"base":[0,0],"target":[1,0]}"#, "`items`, or `parts`"),
         ("move", r#"{"parts":["Wall"],"base":[0,0],"target":[1,0]}"#, "there are Leaf, Hole, Post (2)"),

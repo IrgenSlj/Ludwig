@@ -15,7 +15,7 @@ use ludwig_sketchbook::taps::Pointer;
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 
 /// A new project in Ludwig, with nothing drawn.
-fn new() -> Rig {
+pub(super) fn new() -> Rig {
     let catalogue = Catalogue::with(&ENTRIES);
     let mut pad = Pad::new(Config { project: "new".into(), seed: 7, epoch_ms: 1.0e12, catalogue });
     pad.command(Command::Resize { width: 800.0, height: 600.0, from: None }).unwrap();
@@ -24,7 +24,7 @@ fn new() -> Rig {
     r
 }
 
-fn call(r: &mut Rig, id: &str, args: &str) -> Result<(), String> {
+pub(super) fn call(r: &mut Rig, id: &str, args: &str) -> Result<(), String> {
     let made = r.pad.call(id, &json::parse(args).unwrap(), vec![]).map_err(|why| why.to_string())?;
     let (base, id) = (made.base, made.id.clone());
     r.pad.commit_proposal(base, &id).map(drop).map_err(|why| why.to_string())

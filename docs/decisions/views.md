@@ -16,11 +16,16 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Who knows of it.** `section::plane_of` alone says where an item lies in the model. No drawing tool knows of heights: the session lifts what was
   made (`pad/height.rs`), and a call says its first place as the hand's is.
 - **Move** along a view's upright changes the height of a line, and no Move takes a line out of its plane. A solid stands on the plane of its outline.
+- **Turned or mirrored out of its plane** (2.53, V443) a line goes to another drawing, in one step and under a new id, and the line in the page says to
+  which. The first that looks at it from its front: the drawing in hand, a view that every project has (made if it is not there yet), a drawing of
+  one's own in that plane, else a new one there, as Work plane makes it. Lines that are all on one straight line lie in many planes: they go to any
+  of these that sees them whole, as no drawing is to lean for a line alone. Groups, and dimensions whose lines go too, go along. The outline of a
+  solid goes with the solid only, and a scale that would tilt a line is refused (`drafting/src/away/out.rs`).
 - **The file:** `high` is left out where nothing says it, so an older file reads and writes the same bytes, and an old line on a view that was pinned
   by it stays where it lay.
 - **Rejected:** a drawing for each height, made in silence: a line from the corner of a box and one on the ground would be on two drawings, and Trim
   between them would refuse. And a plane for each line: every flat command would have to work across planes.
-- **Evidence:** `heights.rs`, `depths.rs`, `in_space/drawn.rs` (drafting), `standing.rs` (engine), `walks.rs` (book).
+- **Evidence:** `heights.rs`, `depths.rs`, `upright.rs`, `in_space/drawn.rs` (drafting), `standing.rs` (engine), `walks.rs` (book).
 - **Would reverse:** the owner wants lines of two heights not to trim each other as seen from above.
 
 ## Every project has nine views, and they are fixed (2.14, 2.35, 2.52, V395, V434, 2027-01-01)
@@ -335,7 +340,7 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **One selection** (V408, V410, V412). The session holds lines and solids in one set, and each command takes from it what it works on, so a Move
   takes both. On a drawing a click still takes the line that is there: the outline of a solid moves with its solid. An undo keeps what is picked,
   for both kinds. It may hold lines of several drawings (V437). One function asks for each of them where the command takes the plane it lies
-  in (`drafting/src/away.rs`), so no command has rules of its own, and a line that would leave its plane is refused, not laid flat. A command
+  in (`drafting/src/away.rs`), so no command has rules of its own, and a line that leaves its plane is laid on another drawing, never flat. A command
   of one drawing refuses lines of two in place of leaving some out: who picked both meant both. A group stays on one drawing, for it is a
   name that things of one drawing share, and one over several would change the saved file.
 - **Every command works in the view in hand** (V428). A tool says what its step looks for, a place, a line or a side (`Tool::seeks`), and the

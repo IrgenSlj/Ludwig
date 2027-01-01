@@ -290,6 +290,7 @@ mod tests {
             guide: Guide::Hand,
             edge_ink: None,
             stabilization: None,
+            in_space: false,
             high: None,
             held: None,
             assist: Default::default(),

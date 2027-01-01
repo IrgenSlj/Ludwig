@@ -8,7 +8,7 @@
 //! drawn on a plane that leans is not there.
 
 use crate::card::joined;
-use crate::frame::{AXIS_TOL, Frame};
+use crate::frame::{Frame, tidy, whole};
 use crate::hit::Shape;
 use crate::model::{Anchor, Body, Book, Item, ItemId, Path, Place, Sheet, SheetId, View};
 use crate::placed::{self, DEEPEST};
@@ -59,7 +59,7 @@ pub fn saved(sheet: &Sheet) -> impl Iterator<Item = &Item> {
 
 /// Whether the lines of a drawing are of the model, as its solids are. Those of a sheet that is put away are not, nor those of one filled
 /// from the solids, unless every project has it: what is drawn on that lies in the model too.
-pub(crate) fn of_model(sheet: &Sheet) -> bool {
+pub fn of_model(sheet: &Sheet) -> bool {
     let head = &sheet.head;
     let drawn = head.shows.is_none() || head.stands.is_some();
     drawn && !head.hidden && placed::listed(sheet) && placed::is_figure(sheet) && placed::seen_as(sheet).is_some()
@@ -328,17 +328,6 @@ impl Place2 {
             body => Some((body.turned_over()?, place)),
         }
     }
-}
-
-/// An entry of a turn, without what a stored axis may be off.
-fn whole(n: f64) -> f64 {
-    let near = n.round();
-    if (n - near).abs() <= AXIS_TOL { near + 0.0 } else { n }
-}
-
-/// To a billionth of a mm, without the dust of the sum.
-fn tidy(high: f64) -> f64 {
-    (high * 1e9).round() / 1e9 + 0.0
 }
 
 /// The line whose look a straight one takes, and its scale there: the item's own, or the first that a copy shows.

@@ -3,7 +3,7 @@
 
 use crate::edit::Edit;
 use crate::json::{Out, ToJson};
-use crate::model::{Book, SheetHead, SheetId};
+use crate::model::{Book, Sheet, SheetHead, SheetId};
 use crate::placed::Seen;
 use crate::refused::EditError;
 use crate::section::{self, Shows, Side};
@@ -80,6 +80,13 @@ impl View {
             From::Side(side) => self.seen.map(|seen| (side, seen)),
             _ => None,
         }
+    }
+
+    /// Its drawing in this project, where that is there.
+    pub fn of<'a>(&self, book: &'a Book) -> Option<&'a Sheet> {
+        let (side, seen) = self.stands()?;
+        let is = |h: &SheetHead| !h.meta.deleted && h.stands == Some(side) && h.shows.is_some_and(|s| s.seen == seen);
+        book.sheets.iter().find(|s| is(&s.head))
     }
 
     /// What makes its drawing, with no solid in the project yet; nothing where it has none.

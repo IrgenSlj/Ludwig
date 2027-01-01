@@ -1,5 +1,8 @@
 //! Lines that are picked on other drawings than the one in hand (2.25, V437). What is done to the model in the drawing in hand is done to
-//! each of them where it lies, as long as it stays in a plane of its own drawing: it goes along that, and up or down from it.
+//! each of them where it lies: it goes along a plane of its own drawing, and up or down from it. One that is turned or mirrored out of
+//! that goes to another drawing ([`out`]).
+
+mod out;
 
 use crate::refs::Fault;
 use crate::selection::{self, carry_row};
@@ -10,7 +13,7 @@ use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::model::{ItemId, Sheet, SheetId};
 use ludwig_book::section;
-use ludwig_sketchbook::tool::{Cx, Edge};
+use ludwig_sketchbook::tool::{Away, Cx, Edge};
 
 const NO_PLACE: &str = "what lies on a page has no place in the model: move it there";
 
@@ -60,12 +63,15 @@ fn leave(on: &Sheet, lines: usize) -> String {
     format!("the {lines} lines on {name} would leave their plane: take them out of what is picked")
 }
 
-/// Whether all of these stay in a plane of their own drawing.
-pub(crate) fn stay_on(cx: &Cx, lines: &Lines, go: &Go, figure: &Frame) -> bool {
-    lines.iter().all(|(sheet, _)| cx.book.sheet(sheet).and_then(|on| go.on(&section::zero(on)?, figure)).is_some())
+/// What carries lines, which of them lie on another drawing then, each with what it is there, and words for that.
+#[derive(Default)]
+pub(crate) struct Gone {
+    pub edits: Vec<Edit>,
+    pub now: Vec<(Away, Away)>,
+    pub said: Option<String>,
 }
 
-/// The edits that carry these as `go` carries what stands on `figure`, or that make so many copies of them in a row.
+/// What carries these as `go` carries what stands on `figure`, or makes so many copies of them in a row.
 pub(crate) fn carry(
     cx: &mut Cx,
     lines: &Lines,
@@ -73,16 +79,23 @@ pub(crate) fn carry(
     figure: &Frame,
     copy: bool,
     count: u32,
-) -> Result<Vec<Edit>, String> {
-    let mut edits = Vec::new();
+) -> Result<Gone, String> {
+    let (mut edits, mut out) = (Vec::new(), out::Out::default());
     for (sheet, ids) in lines {
         let on = cx.book.sheet(sheet).ok_or(NO_PLACE)?;
         let zero = section::zero(on).ok_or(NO_PLACE)?;
-        let by = go.on(&zero, figure).ok_or_else(|| leave(on, ids.len()))?;
-        let more = cx.on(sheet, |cx| carry_row(cx, ids, by, copy, count));
-        edits = solids::beside(edits, more.map_err(|fault| go.refused(&fault))?);
+        if let Some(by) = go.on(&zero, figure) {
+            let more = cx.on(sheet, |cx| carry_row(cx, ids, by, copy, count));
+            edits = solids::beside(edits, more.map_err(|fault| go.refused(&fault))?);
+        } else if let Go::Carried(by) = go {
+            let laid = by.lays(&zero, figure).ok_or(NO_PLACE)?.tidied();
+            out.take(cx, on, ids, laid, copy).map_err(|why| why.unwrap_or_else(|| leave(on, ids.len())))?;
+        } else {
+            return Err(leave(on, ids.len()));
+        }
     }
-    Ok(edits)
+    let gone = out.gone();
+    Ok(Gone { edits: solids::beside(edits, gone.edits), ..gone })
 }
 
 /// The plane in hand, from which lines of other drawings are carried.
@@ -96,8 +109,16 @@ pub(crate) fn edges(cx: &Cx, lines: &Lines, all: &[Go]) -> Vec<Edge> {
     let mut edges = Vec::new();
     for (sheet, ids) in lines {
         let Some((on, zero)) = cx.book.sheet(sheet).and_then(|on| Some((on, section::zero(on)?))) else { continue };
-        let all: Vec<By> = all.iter().filter_map(|go| go.on(&zero, &figure)).collect();
-        edges.extend(selection::edges(cx, on, &selection::gone(on, ids, &all)));
+        let (mut along, mut left) = (Vec::new(), Vec::new());
+        for go in all {
+            match (go.on(&zero, &figure), go) {
+                (Some(by), _) => along.push(by),
+                (None, Go::Carried(by)) => left.extend(by.lays(&zero, &figure)),
+                _ => {}
+            }
+        }
+        edges.extend(selection::edges(cx, on, &selection::gone(on, ids, &along)));
+        edges.extend(left.iter().flat_map(|laid| out::edges(cx, on, ids, laid)));
     }
     edges
 }

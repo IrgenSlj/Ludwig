@@ -153,24 +153,43 @@ fn each_command_takes_the_lines_of_all_drawings_and_the_post_in_one_step() {
     }
 }
 
-/// A line on the front would leave its plane in a quarter turn about a point of the ground (until 2.53): then nothing goes, and the
-/// refusal names the drawing. Without it the rest turns.
+/// The front's line leaves its plane in these: it goes to the view that looks the way its plane does then, and one that stays level where no
+/// view looks so goes to the drawing in hand, as high over it as it is (2.53). All the rest turns with it.
 #[test]
-fn what_would_leave_its_plane_is_refused_by_the_name_of_its_drawing() {
-    for (id, said) in [("rotate", ["0,0", "90"]), ("rotate", ["0,0", "1"]), ("mirror", ["0,0", "1000,1000"])] {
+fn what_leaves_its_plane_goes_to_another_drawing() {
+    for (id, said, name, to) in [
+        ("rotate", ["0,0", "90"], "Right", [0, 0, 1000, 0, 4000, 1000]),
+        ("rotate", ["0,0", "1"], "frame", [0, 0, 1000, 3999, 70, 1000]),
+        ("mirror", ["0,0", "1000,1000"], "Left", [0, 0, 1000, 0, 4000, 1000]),
+    ] {
         let mut r = three();
+        let were = on_each(&r);
         pick_all(&mut r, true);
         steps(&mut r, id, &said);
-        assert!(notice(&mut r).contains("on Front"), "{id} {said:?}: {}", notice(&mut r));
-        assert_eq!((lie(&r), post(&r)), (WAS.to_vec(), POST), "{id} {said:?}");
+        assert!(lie(&r).contains(&to), "{id} {said:?}: {:?}", lie(&r));
+        assert_eq!(lie(&r).len(), 3, "each once: {id} {said:?}");
+        assert_eq!(on_each(&r)[0], were[0] - 1, "{id} {said:?}");
+        let on = notice(&mut r);
+        assert!(on.contains(&format!("the line went to {name}")), "{id} {said:?}: {on}");
+        undo(&mut r);
+        assert_eq!((lie(&r), post(&r), on_each(&r)), (WAS.to_vec(), POST, were), "one Undo: {id} {said:?}");
     }
+}
+
+/// It shows where it goes before that is kept.
+#[test]
+fn what_leaves_its_plane_shows_on_the_way() {
     let mut r = three();
-    pick_all(&mut r, true);
-    click(&mut r, UP, None, true);
-    assert_eq!(picked(&r), (2, vec![1]), "{}", notice(&mut r));
-    steps(&mut r, "rotate", &["0,0", "90"]);
-    let turned = vec![[-3000, 0, 0, -3000, 4000, 0], [-2000, 0, 0, -2000, 4000, 0], WAS[0]];
-    assert_eq!((lie(&r), post(&r)), (turned, [0, 4000, 0]), "{}", notice(&mut r));
+    click(&mut r, UP, None, false);
+    open(&mut r, "frame");
+    r.in_3d();
+    steps(&mut r, "mirror", &["0,0"]);
+    sight(&mut r, [1000.0, 1000.0, 0.0], true, false);
+    let edges = r.pad.space().unwrap().edges;
+    let far = |[a, b]: &[Point3; 2]| {
+        (a.distance(Point3::new(0.0, 0.0, 1000.0)), b.distance(Point3::new(0.0, 4000.0, 1000.0)))
+    };
+    assert!(edges.iter().any(|edge| far(edge).0 < 1e-6 && far(edge).1 < 1e-6), "{edges:?}");
 }
 
 /// With nothing of the drawing in hand among them, and no solid.
