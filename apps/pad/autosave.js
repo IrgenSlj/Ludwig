@@ -52,6 +52,12 @@ export class BookStore {
   }
 }
 
+const [REST, LONGEST] = [400, 3000];
+
+/** In how many ms what changed is saved: when the hand rests, but never later than 3 s after the first change that is not saved
+ * (`behind` ms ago). A window out of sight (`hidden`) does not wait: its timers come late, or not at all while more changes come. */
+export const saveIn = (behind, hidden) => (hidden ? 0 : Math.max(0, Math.min(REST, LONGEST - behind)));
+
 export class BookAutosave {
   /**
    * `store` keeps the versions. `former` is the one slot an earlier build kept the book in: read when the store has

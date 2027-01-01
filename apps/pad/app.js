@@ -5,7 +5,7 @@ import { attach } from './input.js';
 import { Painter, cutOut } from './paint.js';
 import { Palette } from './palette.js';
 import { Chrome } from './chrome.js';
-import { BookAutosave, BookStore } from './autosave.js';
+import { BookAutosave, BookStore, saveIn } from './autosave.js';
 import { FileBook } from './filebook.js';
 import { ScreenLayer, DISPLAY } from './screen.js';
 import { picture } from './picture3d.js';
@@ -139,6 +139,7 @@ async function main() {
   let scheduled = false;
   let ticking = false;
   let saveTimer = 0;
+  let behind = null; // when the first change came that is not saved
   let flowTimer = 0; // the next frame of a liquid's moving light
   let link = null; // to the program that opened the page, once it has the drawing
   const report = (message, recovery) => chrome.file.autosaveStatus(message, recovery);
@@ -171,6 +172,7 @@ async function main() {
       });
   const store = () => {
     clearTimeout(saveTimer);
+    behind = null;
     return autosave.flush();
   };
 
@@ -189,8 +191,11 @@ async function main() {
   /** The file is behind: the book changed, or what stands beside it. */
   const changed = () => {
     if (autosave.change()) {
+      behind ??= performance.now();
+      const wait = saveIn(performance.now() - behind, document.hidden);
       clearTimeout(saveTimer);
-      saveTimer = setTimeout(store, 400);
+      if (wait) saveTimer = setTimeout(store, wait);
+      else store();
     }
     chrome.file.changed();
   };
