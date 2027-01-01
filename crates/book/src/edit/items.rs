@@ -91,6 +91,7 @@ impl Writer<'_> {
             tied: None,
             high,
             stood: false,
+            veil: None,
             place,
             body,
         };

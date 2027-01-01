@@ -11,6 +11,7 @@ use crate::card::joined;
 use crate::frame::{Frame, tidy, whole};
 use crate::hit::Shape;
 use crate::model::{Anchor, Body, Book, Item, ItemId, Path, Place, Sheet, SheetId, View};
+use crate::outline::path_points;
 use crate::placed::{self, DEEPEST};
 use crate::refused::EditError;
 use crate::section;
@@ -142,6 +143,24 @@ impl<'a> Onto<'a> {
         }
     }
 
+    /// The stretches that the piece `n` of an item here is seen as, each with how deep it lies, where that hangs on the place.
+    fn deep(&self, book: &Book, from: &Sheet, item: &Item, n: usize) -> Option<Vec<Deep>> {
+        let own = section::plane_of(from, item).and_then(|plane| Axes::of(&plane))?;
+        let Lies::EdgeOn { to, edge, off } = own.seen_from(&self.zero)? else { return None };
+        let runs = self.runs(book, item, &to).into_iter().map(|run| run.along);
+        let whole = runs.filter(|along| along[1] - along[0] > TOL.mm()).nth(n)?;
+        let at = |s: f64| Point2::new(edge.x * s - edge.y * off, edge.y * s + edge.x * off);
+        let mut lines = Vec::new();
+        chains(&Shape::of(book, item), &to, &mut |a, b| lines.extend(self.beyond([a, b])));
+        let deep = |[a, b]: [Point2; 2]| {
+            let [a, b] = if a.x <= b.x { [a, b] } else { [b, a] };
+            let inside = whole[0] - TOL.mm() <= a.x && b.x <= whole[1] + TOL.mm();
+            let along = [a.x, b.x].map(|s| (s - whole[0]) / (whole[1] - whole[0]));
+            inside.then(|| Deep { ends: [at(a.x), at(b.x)], deep: [a.y, b.y], along })
+        };
+        Some(lines.into_iter().filter_map(deep).collect())
+    }
+
     /// Whether something all of which lies between these depths is seen whole.
     fn shows(&self, [least, most]: [f64; 2]) -> bool {
         self.cut.is_none_or(|cut| most <= cut.deep + TOL.mm() && (cut.beyond || least >= cut.deep - TOL.mm()))
@@ -170,37 +189,25 @@ impl<'a> Onto<'a> {
 
     /// What has a line in a shape: no text, no picture, and of an area its rim, as 3D has it.
     fn shape(&self, shape: &Shape, to: &Place2, out: &mut Vec<Run>) {
-        let mut chain = |points: &mut dyn Iterator<Item = Point2>| {
-            let mut last = None;
-            for now in points.map(|p| to.point(p)) {
-                if let Some(run) = last.and_then(|last| self.straight(last, now)) {
-                    out.push(run);
-                }
-                last = Some(now);
-            }
-        };
         match shape {
-            Shape::Line(nodes) => chain(&mut nodes.iter().map(|n| n.at)),
-            Shape::Stretches(all) => all.iter().for_each(|kept| chain(&mut kept.nodes.iter().map(|n| n.at))),
-            Shape::Area(rings) | Shape::Edge(rings) => {
-                rings.iter().for_each(|ring| chain(&mut ring.iter().chain(ring.first()).copied()));
-            }
             Shape::Path { path, place, .. } => self.path(&path.path, &to.after(place), out),
             Shape::Seen(all) | Shape::Framed(_, all) => all.iter().for_each(|(_, shape)| self.shape(shape, to, out)),
-            Shape::Quad(_) => {}
+            _ => chains(shape, to, &mut |a, b| out.extend(self.beyond([a, b]).map(Run::of))),
         }
     }
 
     /// What is seen from one point to another, each as far along as `x` and as deep as `y`.
-    fn straight(&self, a: Point2, b: Point2) -> Option<Run> {
+    fn beyond(&self, [a, b]: [Point2; 2]) -> Option<[Point2; 2]> {
         let run = Run::of([a, b]);
         if self.shows(run.deep) {
-            return Some(run);
+            return Some([a, b]);
         }
         let cut = self.cut.filter(|cut| cut.beyond && run.deep[0] <= cut.deep)?;
-        let (beyond, before) = if a.y <= b.y { (a, b) } else { (b, a) };
-        let at = beyond.lerp(before, (cut.deep - beyond.y) / (before.y - beyond.y));
-        Some(Run::of([beyond, Point2::new(at.x, cut.deep)]))
+        let at = |far: Point2, near: Point2| {
+            let x = far.lerp(near, (cut.deep - far.y) / (near.y - far.y)).x;
+            Point2::new(x, cut.deep)
+        };
+        Some(if a.y <= b.y { [a, at(a, b)] } else { [at(b, a), b] })
     }
 
     fn path(&self, path: &path::Path, to: &Place2, out: &mut Vec<Run>) {
@@ -222,6 +229,50 @@ impl<'a> Onto<'a> {
             }
         }
         out.extend(curves.iter().map(Run::round).filter(|run| self.shows(run.deep)));
+    }
+}
+
+/// A straight stretch of a line that goes away from the eye, as its view shows it.
+pub(crate) struct Deep {
+    pub ends: [Point2; 2],
+    /// How deep each end lies, over the zero of the view.
+    pub deep: [f64; 2],
+    /// Where on the item each end is, from 0 to 1.
+    pub along: [f64; 2],
+}
+
+/// What a line that goes away from the eye is made of in its view: an item that stands for a line of another drawing there.
+pub(crate) fn deep(book: &Book, sheet: &Sheet, item: &Item) -> Vec<Deep> {
+    let found = || {
+        let (n, _) = item.meta.id.strip_prefix(LINE)?.split_once('/')?;
+        let (of, id) = line_of(sheet, &item.meta.id)?;
+        let from = book.sheet(&SheetId(of.into()))?;
+        Onto::of(sheet)?.deep(book, from, from.item(&ItemId(id.into()))?, n.parse().ok()?)
+    };
+    found().unwrap_or_default()
+}
+
+/// Every stretch of the lines of a shape, each after `to`, a bent one in short straight ones.
+fn chains(shape: &Shape, to: &Place2, met: &mut dyn FnMut(Point2, Point2)) {
+    let mut chain = |points: &mut dyn Iterator<Item = Point2>| {
+        let mut last = None;
+        for now in points.map(|p| to.point(p)) {
+            if let Some(last) = last.replace(now) {
+                met(last, now);
+            }
+        }
+    };
+    match shape {
+        Shape::Line(nodes) => chain(&mut nodes.iter().map(|n| n.at)),
+        Shape::Stretches(all) => all.iter().for_each(|kept| chain(&mut kept.nodes.iter().map(|n| n.at))),
+        Shape::Area(rings) | Shape::Edge(rings) => {
+            rings.iter().for_each(|ring| chain(&mut ring.iter().chain(ring.first()).copied()));
+        }
+        Shape::Path { path, place, .. } => {
+            chain(&mut path_points(path).into_iter().map(|p| place.apply(p)));
+        }
+        Shape::Seen(all) | Shape::Framed(_, all) => all.iter().for_each(|(_, shape)| chains(shape, to, met)),
+        Shape::Quad(_) => {}
     }
 }
 
@@ -346,7 +397,7 @@ fn look<'a>(book: &'a Book, item: &'a Item, k: f64, deep: usize) -> Option<(&'a 
 
 /// What stands for `item`. It is known by the state of that, and of where it came to lie, so what is kept of it is found again or made anew.
 fn follower(item: &Item, id: String, body: Body, place: Place, high: Option<f64>) -> Item {
-    let mut made = Item { body, place, high, tied: None, ..item.clone() };
+    let mut made = Item { body, place, high, tied: None, veil: None, ..item.clone() };
     let mut mark = u64::from(item.meta.nonce);
     let mut add = |n: f64| mark = (mark ^ (n + 0.0).to_bits()).wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(29);
     [place.a, place.b, place.t.x, place.t.y, high.unwrap_or(f64::MAX)].into_iter().for_each(&mut add);

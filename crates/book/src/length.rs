@@ -78,7 +78,7 @@ fn made(item: &Item, id: String, nonce: u32, place: Place) -> Item {
     let mut item = Item { place, ..item.clone() };
     item.meta.id = id;
     item.meta.nonce ^= nonce;
-    (item.tied, item.light, item.burn) = (None, None, None);
+    (item.tied, item.light, item.burn, item.veil) = (None, None, None, None);
     item
 }
 

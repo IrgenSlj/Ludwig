@@ -43,8 +43,10 @@ pub struct Host {
     pub(crate) solids: Solids,
     /// The parts built anew that no report has told of yet: a cut follows the book too.
     anew: HashSet<PartId>,
-    /// The last question [`Host::cut`] was asked, and its answer.
-    cut: (Vec<u8>, String),
+    /// The book as it was last read, and what [`Host::cut`] has answered of it: its views, and the last question beside them.
+    text: Vec<u8>,
+    cuts: Option<String>,
+    told: Option<(Vec<u8>, String)>,
     /// The corners of what was named last, for [`Move::Near`] and [`Move::About`].
     named: Vec<Corners>,
     /// The least of the book that was followed last.
@@ -132,7 +134,9 @@ impl Default for Host {
         Self {
             solids,
             anew: HashSet::new(),
-            cut: Default::default(),
+            text: Vec::new(),
+            cuts: None,
+            told: None,
             named: Vec::new(),
             book: Book::new(""),
             positions: HashMap::new(),
@@ -345,21 +349,22 @@ impl Host {
     /// The sections of the book in `text`, cut, and its parts that have no solid, as JSON (`ludwig_book::section::Built`). The same book again gives the same
     /// answer at once.
     pub fn cut(&mut self, text: &[u8]) -> Result<&str, String> {
-        if self.cut.0 != text {
-            // A book is one line; what else is asked follows.
-            let (book, asked) = match text.iter().position(|b| *b == b'\n') {
-                Some(at) => (&text[..at], Some(&text[at + 1..])),
-                None => (text, None),
-            };
-            let asked = asked.map(|lines| {
-                let lines = std::str::from_utf8(lines).map_err(|e| e.to_string())?;
-                Asked::of_lines(lines).map_err(|e| e.to_string())
-            });
-            let asked = asked.transpose()?;
-            self.read(book)?;
-            self.cut = (text.to_vec(), json::to_string(&self.solids.built(&self.book, asked.as_ref())));
-        }
-        Ok(&self.cut.1)
+        // A book is one line; what else is asked follows.
+        let Some(at) = text.iter().position(|b| *b == b'\n') else {
+            self.read(text)?;
+            return Ok(self.cuts.get_or_insert_with(|| json::to_string(&self.solids.built(&self.book, None))));
+        };
+        let (book, lines) = (&text[..at], &text[at + 1..]);
+        self.read(book)?;
+        let told = match self.told.take() {
+            Some(told) if told.0 == lines => told,
+            _ => {
+                let asked = std::str::from_utf8(lines).map_err(|e| e.to_string())?;
+                let asked = Asked::of_lines(asked).map_err(|e| e.to_string())?;
+                (lines.to_vec(), json::to_string(&self.solids.built(&self.book, Some(&asked))))
+            }
+        };
+        Ok(&self.told.insert(told).1)
     }
 
     /// The solids of the book in `text` as a STEP file made at `when`, as JSON: the file's `text`, and why each part `left` out is.
@@ -370,6 +375,10 @@ impl Host {
     }
 
     fn read(&mut self, text: &[u8]) -> Result<(), String> {
+        if self.text == text {
+            return Ok(());
+        }
+        let read = text;
         let text = std::str::from_utf8(text).map_err(|_| "the book is not UTF-8 text".to_owned())?;
         let book = Book::without_views(text).map_err(|e| e.to_string())?;
         self.anew.extend(self.solids.follow(&book));
@@ -379,6 +388,7 @@ impl Host {
             sight.open(&book);
         }
         self.book = book;
+        (self.text, self.cuts, self.told) = (read.to_vec(), None, None);
         Ok(())
     }
 

@@ -9,6 +9,7 @@
 //! refused by name.
 
 mod changed;
+mod laid;
 mod oval;
 mod rising;
 mod scene;
@@ -36,6 +37,7 @@ use std::cell::OnceCell;
 use std::f64::consts::{PI, TAU};
 use std::fmt;
 
+pub use laid::Laid;
 pub use scene::Scene;
 
 /// A line of the view, or a part of a circle or an ellipse, seen or hidden all along.

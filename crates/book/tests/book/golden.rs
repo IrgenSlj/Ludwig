@@ -49,6 +49,7 @@ fn item(id: &str, order: &str, body: Body) -> Item {
         tied: None,
         high: None,
         stood: false,
+        veil: None,
         place: Place::IDENTITY,
         body,
     }

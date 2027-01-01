@@ -7,6 +7,7 @@
 use crate::Point2;
 pub use crate::bounds::Bounds;
 use crate::bounds::path_bounds;
+use crate::cache;
 use crate::cut;
 use crate::model::{Body, Book, Item, Path, Place, Sheet};
 use crate::outline::{Kept, Node, edgewise, line_nodes, line_radius, stretches, trace};
@@ -328,7 +329,7 @@ pub fn lasso<'a>(book: &Book, sheet: &'a Sheet, path: &[Point2], mode: Take) -> 
         .live()
         .filter(|item| !book.passes(item))
         .filter(|item| {
-            let shape = Shape::of(book, &book.dressed(item, None));
+            let shape = cache::in_sight(book, &book.dressed(item, None));
             let Some(b) = shape.bounds() else { return false };
             let mut pts = shape.points();
             match &shape {

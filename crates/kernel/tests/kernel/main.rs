@@ -14,6 +14,7 @@ mod damage;
 mod eased;
 mod exchange;
 mod gaps;
+mod laid;
 mod lofts;
 mod measures;
 mod meets;

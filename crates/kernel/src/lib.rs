@@ -75,7 +75,7 @@ pub use moved::Unmoved;
 pub use piped::piped;
 pub use roof::{Pitch, roof};
 pub use section::{CutArc, CutLoop, Section, Unclear};
-pub use seen::{Scene, Seen, Unseen, seen};
+pub use seen::{Laid, Scene, Seen, Unseen, seen};
 pub use step::{Exported, Imported, Quantity, Unread, read_step, step};
 pub use sweep::{Source, Sweep, sweep};
 pub use triangles::{Drawing, Facets, Fineness};

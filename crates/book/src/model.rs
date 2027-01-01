@@ -41,6 +41,7 @@ use crate::tape::Tape;
 use crate::title::Title;
 use crate::types::PartType;
 use crate::used::Use;
+use crate::veil::Veil;
 use crate::view::Home;
 use crate::within::Within;
 use crate::{Dir2, Point2, Vec2};
@@ -518,6 +519,8 @@ pub struct Item {
     /// Whether a solid that was made from it stands for it, on a view that every project has: it is neither drawn nor picked there. Told by
     /// the book after each change and never saved.
     pub stood: bool,
+    /// What of a line lies behind solids, on a view that goes with them. Told by [`crate::veil`] and never saved.
+    pub veil: Option<Box<Veil>>,
     pub place: Place,
     pub body: Body,
 }

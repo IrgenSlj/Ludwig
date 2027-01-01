@@ -14,6 +14,7 @@ use crate::pen::{Dash, Medium, Size};
 use crate::placed::PAPER;
 use crate::scale::STOPS;
 use crate::section::{self, Asked, Built, Cut, Loop};
+use crate::veil::Veils;
 use ludwig_material::catalogue::Material;
 use ludwig_math::tol::RESOLUTION;
 use ludwig_plane::path;
@@ -73,6 +74,7 @@ pub fn stale(book: &Book, cut: &Cut) -> bool {
 pub struct Follower {
     ask: Ask,
     uncut: Vec<(SheetId, String)>,
+    veils: Veils,
 }
 
 /// What the engine says of a book and of what else is asked about it, or, where nothing is, of its views; nothing while it cannot answer.
@@ -88,7 +90,8 @@ pub struct Followed {
 
 /// The follower whose engine is `ask`.
 pub fn follower<B: Into<Built>>(mut ask: impl FnMut(&Book, Option<&Asked>) -> Option<B> + 'static) -> Follower {
-    Follower { ask: Box::new(move |book, asked| ask(book, asked).map(Into::into)), uncut: Vec::new() }
+    let ask = Box::new(move |book: &Book, asked: Option<&Asked>| ask(book, asked).map(Into::into));
+    Follower { ask, uncut: Vec::new(), veils: Veils::default() }
 }
 
 impl Follower {
@@ -109,8 +112,12 @@ impl Follower {
         if section::views(book).next().is_none() {
             return Followed::default();
         }
-        let Some(Built { cuts, .. }) = (self.ask)(book, None) else { return Followed::default() };
-        let changed = recut(book, history, &cuts, stamp);
+        let Some(Built { cuts, looks, .. }) = (self.ask)(book, None) else { return Followed::default() };
+        let mut changed = recut(book, history, &cuts, stamp);
+        let ask = &mut self.ask;
+        let mut behind =
+            |book: &Book, lines| ask(book, Some(&Asked { lines, ..Asked::default() })).map(|built| built.behind);
+        changed |= self.veils.tell(book, &looks, &mut behind);
         let was = std::mem::take(&mut self.uncut);
         self.uncut.extend(cuts.into_iter().filter_map(|c| {
             let left = if c.loops.is_empty() { "is empty" } else { "shows only its cut" };
@@ -286,6 +293,7 @@ fn made(id: &str, (drawn, high): (Drawn, Option<f64>), scale: f64, look: &Look, 
         tied: None,
         high,
         stood: false,
+        veil: None,
         place: Place::IDENTITY,
         body: drawn.body(scale),
     }

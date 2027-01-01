@@ -168,7 +168,7 @@ impl Eraser {
         for t in &mut self.taken {
             let mut left = Vec::new();
             for body in t.left.drain(..) {
-                let piece = Item { body, ..t.item.clone() };
+                let piece = Item { body, veil: None, ..t.item.clone() };
                 match cut::cut(&piece, region, crumb) {
                     Left::Whole => left.push(piece.body),
                     Left::Pieces(p) => left.extend(p),
@@ -235,7 +235,7 @@ impl Eraser {
         let mut parts: Vec<Part> = self
             .taken
             .iter()
-            .flat_map(|t| t.left.iter().map(|b| Item { body: b.clone(), ..t.item.clone() }))
+            .flat_map(|t| t.left.iter().map(|b| Item { body: b.clone(), veil: None, ..t.item.clone() }))
             .flat_map(|piece| Derived::on(cx.book, cx.print(), &piece).parts)
             .collect();
         if let Some(rubber) = &self.rubber {

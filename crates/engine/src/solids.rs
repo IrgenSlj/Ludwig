@@ -24,8 +24,8 @@ use ludwig_book::section::Apart;
 use ludwig_book::section::{Held, Line};
 use ludwig_book::spans::SpanNames;
 use ludwig_geometry::kernel::{
-    DisplayMesh, EdgeInfo, FaceSource, KernelAdapter, RoofFace, SectionPlane, SeenLine, ShapeKey, Shown, Standing,
-    StepPart, Top,
+    DisplayMesh, EdgeInfo, FaceSource, KernelAdapter, LaidLine, RoofFace, SectionPlane, SeenLine, ShapeKey, Shown,
+    Standing, StepPart, Top,
 };
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Curve, Profile, Segment, SegmentId};
@@ -246,11 +246,19 @@ pub struct Solids {
     parts: Vec<(PartId, Result<Placed, Refusal>)>,
     /// The lines of each elevation, and what they were made from.
     pub(crate) elevations: HashMap<SheetId, Drawn>,
+    /// The last number given to one of them.
+    pub(crate) looks: u32,
 }
 
 /// What an elevation is made from: its plane, and each part with the number of its solid and its places.
 pub(crate) type From = (Frame, Vec<(PartId, u64, Vec<Stood>)>);
-pub(crate) type Drawn = (From, Result<Vec<Line>, Refusal>);
+
+/// An elevation as it was last made, with another number each time.
+pub(crate) struct Drawn {
+    pub from: From,
+    pub look: u32,
+    pub lines: Result<Vec<Line>, Refusal>,
+}
 
 impl Solids {
     pub fn new(kernel: Box<dyn KernelAdapter>) -> Self {
@@ -264,6 +272,7 @@ impl Solids {
             names: HashMap::new(),
             parts: Vec::new(),
             elevations: HashMap::new(),
+            looks: 0,
         }
     }
 
@@ -411,6 +420,29 @@ impl Solids {
         self.parts.iter().filter_map(of).collect()
     }
 
+    /// The shapes of the parts where they stand and are not hidden, each with which of `parts` and which of its places it is.
+    fn shown(&self, parts: &[(PartId, u64, Vec<Stood>)]) -> Vec<(Shown, (usize, PlaceId))> {
+        let mut all = Vec::new();
+        for (i, (id, _, places)) in parts.iter().enumerate() {
+            let Some((Ok((shape, _)), _)) = self.made(id) else { continue };
+            let seen = places.iter().filter(|s| !s.hidden);
+            all.extend(seen.map(|s| (Shown { shape: *shape, at: s.at, clear: s.clear }, (i, s.id))));
+        }
+        all
+    }
+
+    /// What of each of these lines lies behind the parts where they stand, as `view` shows them (`KernelAdapter::behind`); nothing
+    /// where the kernel cannot say.
+    pub(crate) fn covered(
+        &mut self,
+        parts: &[(PartId, u64, Vec<Stood>)],
+        view: &Placement,
+        lines: &[LaidLine],
+    ) -> Vec<Vec<[f64; 2]>> {
+        let all: Vec<Shown> = self.shown(parts).into_iter().map(|(shown, _)| shown).collect();
+        self.kernel.behind(&all, view, lines).unwrap_or_else(|_| vec![Vec::new(); lines.len()])
+    }
+
     /// The lines of the parts where they stand, as `view` shows them (`KernelAdapter::seen`); each says which of `parts` and
     /// which of its places it is of.
     pub(crate) fn seen(
@@ -418,14 +450,7 @@ impl Solids {
         parts: &[(PartId, u64, Vec<Stood>)],
         view: &Placement,
     ) -> Result<Vec<(usize, PlaceId, SeenLine)>, Refusal> {
-        let (mut all, mut whose) = (Vec::new(), Vec::new());
-        for (i, (id, _, places)) in parts.iter().enumerate() {
-            let Some((Ok((shape, _)), _)) = self.made(id) else { continue };
-            for s in places.iter().filter(|s| !s.hidden) {
-                all.push(Shown { shape: *shape, at: s.at, clear: s.clear });
-                whose.push((i, s.id));
-            }
-        }
+        let (all, whose): (Vec<Shown>, Vec<(usize, PlaceId)>) = self.shown(parts).into_iter().unzip();
         let lines = self.kernel.seen(&all, view).map_err(|e| (e.of.map(|of| whose[of].0), e.why));
         match lines {
             Ok(lines) => Ok(lines.into_iter().map(|l| (whose[l.of].0, whose[l.of].1, l)).collect()),

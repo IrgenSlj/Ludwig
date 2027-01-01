@@ -117,6 +117,7 @@ pub mod twin;
 pub mod typed;
 pub mod types;
 pub mod used;
+pub mod veil;
 pub mod view;
 pub mod view_title;
 pub mod views;

@@ -15,16 +15,16 @@ pub(super) const REACH: f64 = 10.0 * BESIDE;
 /// A view of bodies, each called by a key that is another one when its shape or its place is, or whether it is clear.
 pub struct Scene<K> {
     to_view: Transform,
-    bodies: Vec<Kept<K>>,
+    pub(super) bodies: Vec<Kept<K>>,
     anew: usize,
 }
 
-struct Kept<K> {
-    key: K,
-    placed: Placed,
-    strands: Vec<Strand>,
+pub(super) struct Kept<K> {
+    pub(super) key: K,
+    pub(super) placed: Placed,
+    pub(super) strands: Vec<Strand>,
     /// Where each of them lies in the view, and what it shows.
-    boxes: Vec<Box3>,
+    pub(super) boxes: Vec<Box3>,
     lines: Vec<Vec<Seen>>,
 }
 

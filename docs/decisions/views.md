@@ -3,6 +3,17 @@
 Sections, elevations and floor plans, which the engine draws from the solids, and what a view shows and how it opens.
 The index is [DECISIONS.md](../DECISIONS.md).
 
+## A line behind a solid stays whole and is drawn in pieces (2.41, 2027-01-02)
+
+- **Decision:** the engine says which stretches of a line lie behind the solids of its view (`KernelAdapter::behind`), from the same scene that
+  gave the view its lines. The item keeps them as its veil (`ludwig_book::veil`), which no file and no step of the history has. Drawing, picking and DXF
+  take the pieces; every command takes the whole line.
+- **Asked only when it may have changed:** the line, the drawing it comes from, or what the view shows of the solids.
+- **Measured** on the steel house (197 solids, 10,172 lines on its plan): a line drawn on Front takes 105 ms, 94 before; opening 1.85 s, 1.81 before.
+- **Rejected:** cutting the line itself, as it would then be many lines to move and to measure; short straight pieces in place of arcs, which flicker
+  along an edge; a picture with depth, which prints and exports nothing.
+- **Left:** a copy of a block on a view is drawn whole.
+
 ## A line has a height of its own (2.43, 2.37, V436, V438, V443, V444, 2027-01-01)
 
 - **Decision.** What is drawn lies on the plane of its drawing or so many mm over it, towards who looks at it: one number on an item, `high`. So Top

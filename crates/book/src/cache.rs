@@ -13,6 +13,7 @@ use crate::model::{Body, Book, Item, SheetId};
 use crate::paint::{self, Geom, Part};
 use crate::placed;
 use crate::prints::Print;
+use crate::veil;
 
 /// What is derived from one state of an item.
 #[derive(Clone, Debug)]
@@ -36,15 +37,15 @@ impl Derived {
     /// `item` as it shows on a sheet that prints in `print`.
     pub fn on(book: &Book, print: Option<&Print>, item: &Item) -> Self {
         let drawn = book.dressed(item, print);
-        let shape = if book.hides(item) { Shape::Seen(Vec::new()) } else { Shape::of(book, &drawn) };
-        let bounds = shape.bounds();
-        let mut parts = match (&item.body, &shape) {
-            _ if book.hides(item) => Vec::new(),
-            (Body::View(view), _) => placed::parts(book, print, view, item.place, drawn.pen(), &[]),
-            (_, Shape::Line(nodes)) => paint::item(&drawn, nodes),
-            (_, Shape::Stretches(all)) => paint::stretches(all, drawn.pen()),
-            _ => paint::item(&drawn, &[]),
+        let (shape, mut parts) = match &item.body {
+            _ if book.hides(item) => (Shape::Seen(Vec::new()), Vec::new()),
+            Body::View(view) => {
+                (Shape::of(book, &drawn), placed::parts(book, print, view, item.place, drawn.pen(), &[]))
+            }
+            _ if item.veil.is_some() => veiled(book, drawn.into_owned()),
+            _ => one(book, &drawn),
         };
+        let bounds = shape.bounds();
         if book.fades(item) {
             paint::faint(&mut parts);
         }
@@ -75,6 +76,37 @@ impl Derived {
         (self.version, self.nonce) == (item.meta.version, item.meta.nonce)
             && self.seen == placed::seen(book, print, item)
     }
+}
+
+/// Where a hand reaches `item`: what of it is drawn.
+pub(crate) fn in_sight(book: &Book, item: &Item) -> Shape {
+    if item.veil.is_some() { veiled(book, item.clone()).0 } else { Shape::of(book, item) }
+}
+
+fn one(book: &Book, item: &Item) -> (Shape, Vec<Part>) {
+    let shape = Shape::of(book, item);
+    let parts = match &shape {
+        Shape::Line(nodes) => paint::item(item, nodes),
+        Shape::Stretches(all) => paint::stretches(all, item.pen()),
+        _ => paint::item(item, &[]),
+    };
+    (shape, parts)
+}
+
+/// A line of which the solids hide a part. What is left of a freehand one is its stretches, as where it crossed papers.
+fn veiled(book: &Book, item: Item) -> (Shape, Vec<Part>) {
+    let all: Vec<(Shape, Vec<Part>)> = veil::shown(item).iter().map(|item| one(book, item)).collect();
+    let (shapes, parts): (Vec<Shape>, Vec<Vec<Part>>) = all.into_iter().unzip();
+    let mut kept = Vec::new();
+    let mut others = Vec::new();
+    for shape in shapes {
+        match shape {
+            Shape::Stretches(all) => kept.extend(all),
+            shape => others.extend(shape.bounds().map(|b| (b, shape))),
+        }
+    }
+    let shape = if kept.is_empty() { Shape::Seen(others) } else { Shape::Stretches(kept) };
+    (shape, parts.concat())
 }
 
 /// Derived geometry for the items of a book, by sheet id and then item id.

@@ -12,7 +12,7 @@ use crate::loft::{self, loft, taper};
 use crate::piped::piped;
 use crate::roof::{Pitch, roof};
 use crate::section::{CutArc, CutLoop, Unclear};
-use crate::seen::{Scene, Unseen};
+use crate::seen::{Laid, Scene, Unseen};
 use crate::step::{Exported, step};
 use crate::sweep::{Source, Sweep, sweep};
 use crate::triangles::Fineness;
@@ -21,8 +21,9 @@ use crate::wind::wind;
 use ludwig_geometry::DVec2;
 use ludwig_geometry::kernel::{
     self, BackendInfo, Bounds, Combine, Combined, CurveKind, Deflection, DisplayMesh, EdgeInfo, FaceInfo, FaceSource,
-    KernelAdapter, KernelError, KernelErrorCode as Code, MassProps, MeasurementMethod, NotSeen, RoofFace, SectionLoop,
-    SectionPlane, SeenLine, ShapeKey, Shown, Standing, StepPart, StepRead, StepWrite, Surface, Top, Validity,
+    KernelAdapter, KernelError, KernelErrorCode as Code, LaidLine, MassProps, MeasurementMethod, NotSeen, RoofFace,
+    SectionLoop, SectionPlane, SeenLine, ShapeKey, Shown, Standing, StepPart, StepRead, StepWrite, Surface, Top,
+    Validity,
 };
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Profile, Segment};
@@ -146,6 +147,39 @@ impl SolidKernel {
     fn get(&self, shape: ShapeKey, op: &str) -> Result<&Shape, KernelError> {
         let unknown = || KernelError::new(Code::InvalidInput, op, format!("unknown shape {}", shape.0));
         self.shapes.get(&shape.0).ok_or_else(unknown)
+    }
+
+    /// What `look` finds in the view of these shapes, which is kept to be looked at again.
+    fn looked<T>(
+        &mut self,
+        op: &str,
+        shapes: &[Shown],
+        view: &Placement,
+        look: impl FnOnce(&mut Scene<Shown>, &[(Shown, &Body, Transform)]) -> Result<T, Unseen>,
+    ) -> Result<T, NotSeen> {
+        let refused = |of, code, detail: String| NotSeen { of, why: KernelError::new(code, op, detail) };
+        if view.is_mirrored() {
+            return Err(refused(None, Code::InvalidInput, "nobody looks at a view from behind".into()));
+        }
+        let kept = self.views.iter().position(|(v, _)| v == view).map(|i| self.views.remove(i).1);
+        let body = |(i, shown): (usize, &Shown)| {
+            let of = self.get(shown.shape, op).map_err(|why| NotSeen { of: Some(i), why })?;
+            Ok((*shown, &of.body, standing(&shown.at)))
+        };
+        let bodies: Vec<_> = shapes.iter().enumerate().map(body).collect::<Result<_, _>>()?;
+        let stands = standing(view);
+        let at =
+            Frame::new(stands.apply_point(Point3::ORIGIN), stands.apply_dir(Dir3::Z), Some(stands.apply_dir(Dir3::X)));
+        let mut scene = kept.unwrap_or_else(|| Scene::new(&at));
+        let found = look(&mut scene, &bodies).map_err(|e| match e {
+            Unseen::Uncut { body, .. } => refused(Some(body), Code::InvalidInput, e.to_string()),
+            Unseen::Much => refused(None, Code::Unsupported, e.to_string()),
+        })?;
+        if self.views.len() == VIEWS {
+            self.views.remove(0);
+        }
+        self.views.push((*view, scene));
+        Ok(found)
     }
 
     fn joined(&self, of: &Shape, by: &Shape, how: Join, op: &str) -> Result<Joined, KernelError> {
@@ -481,28 +515,8 @@ impl KernelAdapter for SolidKernel {
     }
 
     fn seen(&mut self, shapes: &[Shown], view: &Placement) -> Result<Vec<SeenLine>, NotSeen> {
-        let refused = |of, code, detail: String| NotSeen { of, why: KernelError::new(code, "seen", detail) };
-        if view.is_mirrored() {
-            return Err(refused(None, Code::InvalidInput, "nobody looks at a view from behind".into()));
-        }
-        let kept = self.views.iter().position(|(v, _)| v == view).map(|i| self.views.remove(i).1);
-        let body = |(i, shown): (usize, &Shown)| {
-            let of = self.get(shown.shape, "seen").map_err(|why| NotSeen { of: Some(i), why })?;
-            Ok((*shown, &of.body, standing(&shown.at)))
-        };
-        let bodies: Vec<_> = shapes.iter().enumerate().map(body).collect::<Result<_, _>>()?;
-        let stands = standing(view);
-        let at =
-            Frame::new(stands.apply_point(Point3::ORIGIN), stands.apply_dir(Dir3::Z), Some(stands.apply_dir(Dir3::X)));
-        let mut scene = kept.unwrap_or_else(|| Scene::new(&at));
-        let lines = scene.look_through(&bodies, |shown| shown.clear).map_err(|e| match e {
-            Unseen::Uncut { body, .. } => refused(Some(body), Code::InvalidInput, e.to_string()),
-            Unseen::Much => refused(None, Code::Unsupported, e.to_string()),
-        })?;
-        if self.views.len() == VIEWS {
-            self.views.remove(0);
-        }
-        self.views.push((*view, scene));
+        let lines =
+            self.looked("seen", shapes, view, |scene, bodies| scene.look_through(bodies, |shown| shown.clear))?;
         let line = |l: crate::seen::Seen| SeenLine {
             of: l.body,
             faces: l.faces,
@@ -512,6 +526,17 @@ impl KernelAdapter for SolidKernel {
             hidden: l.hidden,
         };
         Ok(lines.into_iter().map(line).collect())
+    }
+
+    fn behind(
+        &mut self,
+        shapes: &[Shown],
+        view: &Placement,
+        lines: &[LaidLine],
+    ) -> Result<Vec<Vec<[f64; 2]>>, NotSeen> {
+        let laid = |l: &LaidLine| Laid { ends: l.ends, span: l.course, depth: l.depth };
+        let lines: Vec<Laid> = lines.iter().map(laid).collect();
+        self.looked("behind", shapes, view, |scene, bodies| scene.behind(bodies, |shown| shown.clear, &lines))
     }
 
     fn tessellate(&mut self, shape: ShapeKey, by: Deflection) -> Result<DisplayMesh, KernelError> {

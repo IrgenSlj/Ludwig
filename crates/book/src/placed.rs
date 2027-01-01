@@ -14,6 +14,7 @@ use crate::Point2;
 use crate::Vec2;
 use crate::beside;
 use crate::bounds::{Bounds, path_bounds};
+use crate::cache;
 use crate::family::{self, Fit, Shift};
 use crate::frame::{AXIS_TOL, Frame};
 use crate::grid;
@@ -30,6 +31,7 @@ use crate::paint::{self, Geom, Part};
 use crate::pen::Dash;
 use crate::prints::Print;
 use crate::section;
+use crate::veil;
 use crate::view::CSS_PX_PER_MM;
 use ludwig_plane::path::Span;
 use std::borrow::Cow;
@@ -589,6 +591,13 @@ fn inside(view: &View, met: &Met) -> bool {
     part.is_none_or(|part| met.boxed().is_some_and(|b| b.overlaps(&part)))
 }
 
+/// The same with what of the item lies behind solids.
+fn veiled(mark: u64, item: &Item) -> u64 {
+    let Some(veil) = &item.veil else { return mark };
+    let all = veil.away.iter().flatten().map(|at| at.to_bits()).chain([u64::from(veil.broken)]);
+    all.fold(mark, |mark, n| (mark ^ n).wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(29))
+}
+
 /// A number that differs when what `item` shows from elsewhere differs: the version of its layer, and those of a view's
 /// figure, and of the blocks on it, in paint order with their layers, folded, and the look it prints in. Always 0 for an item on no layer that shows
 /// only itself, as drawn.
@@ -602,7 +611,7 @@ pub fn seen(book: &Book, print: Option<&Print>, item: &Item) -> u64 {
     let mark = print.map_or(0, |p| {
         p.meta.id.bytes().fold(fold(0, &p.meta), |m, b| (m ^ u64::from(b)).wrapping_mul(0x100_0000_01b3))
     });
-    let mark = layer(mark, item) ^ u64::from(item.stood) << 32;
+    let mark = veiled(layer(mark, item), item) ^ u64::from(item.stood) << 32;
     let Body::View(view) = &item.body else { return mark };
     let mut mark = mark ^ 1;
     let head = |mark, view: &View| {
@@ -611,7 +620,7 @@ pub fn seen(book: &Book, print: Option<&Print>, item: &Item) -> u64 {
     };
     mark = head(mark, view);
     walk(book, view, &mut |m| {
-        mark = layer(fold(mark, &m.item.meta), m.by);
+        mark = veiled(layer(fold(mark, &m.item.meta), m.by), m.item);
         if let Body::View(view) = &m.item.body {
             mark = head(mark, view);
         }
@@ -650,12 +659,13 @@ fn laid<'a>(
         let swapped = swap.iter().find(|(id, _)| id.0 == m.item.meta.id && m.onto == Onto::SELF);
         let item = match swapped {
             Some((_, path)) => {
-                let item = Item { body: Body::Path((*path).clone()), place: Place::IDENTITY, ..m.item.clone() };
+                let (body, place) = (Body::Path((*path).clone()), Place::IDENTITY);
+                let item = Item { body, place, veil: None, ..m.item.clone() };
                 Met { item: &item, by: &item, ..m }.laid(book, print, &onto)
             }
             None => m.laid(book, print, &onto),
         };
-        out(Some(m), paper(item));
+        veil::shown(item).into_iter().for_each(|item| out(Some(m), paper(item)));
     });
     for item in shown_by(book, view).map_or_else(Vec::new, |figure| beside::of_figure(book, figure, Some(view.scale))) {
         let met = Met::own(&item);
@@ -673,7 +683,7 @@ pub(crate) fn each(book: &Book, view: &View, place: Place, out: &mut dyn FnMut(&
 /// The topmost thing `sheet` shows within `reach` of `p`, itself or, through a view, on the figure it shows: the item that has
 /// the layer.
 pub fn at<'a>(book: &'a Book, sheet: &'a Sheet, p: Point2, reach: f64) -> Option<&'a Item> {
-    let under = |item: &Item| Shape::of(book, item).touches(p, reach);
+    let under = |item: &Item| cache::in_sight(book, item).touches(p, reach);
     let shown = |item: &'a Item| {
         let Body::View(view) = &item.body else { return under(&book.dressed(item, None)).then_some(item) };
         if window(view, item.place).is_some_and(|ring| winding(p, &ring) == 0) {

@@ -16,6 +16,7 @@ use crate::json::{self, Error, Fields, FromJson, Obj, Out, ToJson, Value, names}
 use crate::model::{self, Anchor, Body, Book, Item, PartId, PlaceId, Sheet, SheetHead, SheetId};
 use crate::placed::{self, Seen};
 use crate::refs::Curves;
+use crate::veil::Laid;
 use crate::{Point2, Point3, Vec2, Vec3};
 use ludwig_math::sorted::{sort_by, sort_by_number};
 use ludwig_math::tol::Tol;
@@ -421,17 +422,20 @@ pub struct Asked {
     pub points: Vec<[f64; 3]>,
     /// Which other parts touch any of these solids.
     pub against: Vec<(PartId, PlaceId)>,
+    /// What of each of these lines lies behind the solids, in the view it is of. Where there are any, nothing else is answered.
+    pub lines: Vec<(SheetId, Laid)>,
 }
 
 impl Asked {
-    /// As it goes to another module, after the line that is the book: the points, then the solids, where there are any, as
-    /// `{"parts": ["id", "id"], "places": [0, 2]}`.
+    /// As it goes to another module, after the line that is the book: the points, then the solids and the lines, where there are any, as
+    /// `{"parts": ["id", "id"], "places": [0, 2], "on": ["id"], "lines": [{"line", "high"}]}`.
     pub fn lines(&self) -> String {
         let mut text = json::to_string(&self.points);
-        if !self.against.is_empty() {
+        if !self.against.is_empty() || !self.lines.is_empty() {
             let (parts, places): (Vec<&str>, Vec<PlaceId>) = self.against.iter().map(|(p, n)| (&*p.0, *n)).unzip();
             let mut out = Out::default();
-            out.obj().field("parts", &parts).field("places", &places);
+            let (on, lines): (Vec<&str>, Vec<&Laid>) = self.lines.iter().map(|(sheet, laid)| (&*sheet.0, laid)).unzip();
+            out.obj().field("parts", &parts).field("places", &places).field("on", &on).field("lines", &lines);
             text = format!("{text}\n{}", out.into_string());
         }
         text
@@ -439,12 +443,14 @@ impl Asked {
 
     pub fn of_lines(text: &str) -> Result<Self, Error> {
         let (points, solids) = text.split_once('\n').map_or((text, None), |(points, solids)| (points, Some(solids)));
-        let mut asked = Self { points: json::from_str(points)?, against: Vec::new() };
+        let mut asked = Self { points: json::from_str(points)?, ..Self::default() };
         if let Some(solids) = solids {
             let solids = json::parse(solids)?;
             let f = Fields::of(&solids)?;
             let parts = f.req::<Vec<String>>("parts")?.into_iter().map(PartId);
             asked.against = parts.zip(f.req::<Vec<PlaceId>>("places")?).collect();
+            let on = f.or::<Vec<String>>("on", Vec::new())?.into_iter().map(SheetId);
+            asked.lines = on.zip(f.or::<Vec<Laid>>("lines", Vec::new())?).collect();
         }
         Ok(asked)
     }
@@ -462,6 +468,10 @@ pub struct Built {
     pub held: Vec<Held>,
     /// What stands against the solids it was asked about, in the book's order, and no more than [`Built::AGAINST`].
     pub against: Vec<PartId>,
+    /// Each view that solids can hide lines on, with a number that is another once what it shows of them has changed.
+    pub looks: Vec<(SheetId, u32)>,
+    /// For each line it was asked about, its stretches that lie behind ([`crate::veil::Veil::away`]).
+    pub behind: Vec<Vec<[f64; 2]>>,
 }
 
 impl Built {
@@ -534,6 +544,9 @@ impl ToJson for Built {
         o.field_if(!self.held.is_empty(), "held", &self.held);
         let against: Vec<&str> = self.against.iter().map(|id| &*id.0).collect();
         o.field_if(!against.is_empty(), "against", &against);
+        let (on, looks): (Vec<&str>, Vec<u32>) = self.looks.iter().map(|(sheet, look)| (&*sheet.0, *look)).unzip();
+        o.field_if(!on.is_empty(), "on", &on).field_if(!on.is_empty(), "looks", &looks);
+        o.field_if(!self.behind.is_empty(), "behind", &self.behind);
     }
 }
 
@@ -542,7 +555,10 @@ impl FromJson for Built {
         let f = Fields::of(v)?;
         let (left, solids, held) = (f.or("left", Vec::new())?, f.or("solids", Vec::new())?, f.or("held", Vec::new())?);
         let against = f.or::<Vec<String>>("against", Vec::new())?.into_iter().map(PartId).collect();
-        Ok(Self { cuts: f.req("cuts")?, left, solids, held, against, apart: f.or("apart", Vec::new())? })
+        let on = f.or::<Vec<String>>("on", Vec::new())?.into_iter().map(SheetId);
+        let looks = on.zip(f.or::<Vec<u32>>("looks", Vec::new())?).collect();
+        let (cuts, apart, behind) = (f.req("cuts")?, f.or("apart", Vec::new())?, f.or("behind", Vec::new())?);
+        Ok(Self { cuts, left, solids, held, against, looks, behind, apart })
     }
 }
 

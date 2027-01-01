@@ -206,6 +206,7 @@ fn drawing(jobs: [Vec<(ItemId, Body, Place)>; 3]) -> Book {
             tied: None,
             high: None,
             stood: false,
+            veil: None,
             place,
             body,
         }));

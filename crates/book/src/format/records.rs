@@ -347,6 +347,7 @@ impl FromJson for Item {
             tied: f.opt("group")?.map(GroupId),
             high: f.opt("high")?,
             stood: false,
+            veil: None,
             place: f.or("place", Place::IDENTITY)?,
             body: f.req("body")?,
         })

@@ -28,6 +28,7 @@ use crate::paint::{self, Geom, Part};
 use crate::pen::{Colour, Dash, Opacity, Outline, Pen};
 use crate::placed;
 use crate::screen::Pulled;
+use crate::veil;
 use crate::{Point2, Vec2};
 use file::{CONSTRUCTION, DIMENSIONS, FileLayer, HATCH, LINES, Out, Paper, STYLE, TEXT, VIEWS, Window};
 use ludwig_math::area::arc_sweep;
@@ -417,6 +418,10 @@ impl<'a> Draw<'a> {
     /// An item where `base` puts its sheet. A figure's lines take their width on paper from their pen, and its hatches
     /// have no spacing until a view shows them; on a page both are as they were laid.
     fn item(&mut self, item: &Item, base: &Place, figure: bool) {
+        // What the solids leave of a line on a view; one that no file has is told of once.
+        if item.veil.is_some() && matches!(item.body, Body::Path(_)) {
+            return veil::shown(item.clone()).iter().for_each(|item| self.item(item, base, figure));
+        }
         let (pen, place) = (self.book.pen(item), base.after(&item.place));
         let wide = |laid: f64| {
             let scale = if figure { placed::PAPER } else { laid * item.place.scale() };

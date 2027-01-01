@@ -404,6 +404,16 @@ pub struct SeenLine {
     pub hidden: bool,
 }
 
+/// A line that someone drew in a view, as it lies there.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LaidLine {
+    /// In the view's own x and y.
+    pub ends: [Point2; 2],
+    pub course: Span,
+    /// How far before the plane of the view each end lies. A bent line lies as far all along.
+    pub depth: [f64; 2],
+}
+
 /// How two shapes stand to each other, and at which two points when they do not overlap. Lengths are in mm.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Standing {
@@ -611,6 +621,18 @@ pub trait KernelAdapter {
     /// right and its y up. What lies above the plane is cut away. A clear shape hides nothing but where it is cut.
     fn seen(&mut self, _shapes: &[Shown], _view: &Placement) -> Result<Vec<SeenLine>, NotSeen> {
         let why = KernelError::new(KernelErrorCode::Unsupported, "seen", "this kernel draws no view from a side");
+        Err(NotSeen { of: None, why })
+    }
+
+    /// The stretches of each of these lines that lie behind the shapes as `view` shows them ([`KernelAdapter::seen`]), from 0 at its start
+    /// to 1 at its end, in order. A line on a face lies before it.
+    fn behind(
+        &mut self,
+        _shapes: &[Shown],
+        _view: &Placement,
+        _lines: &[LaidLine],
+    ) -> Result<Vec<Vec<[f64; 2]>>, NotSeen> {
+        let why = KernelError::new(KernelErrorCode::Unsupported, "behind", "this kernel draws no view from a side");
         Err(NotSeen { of: None, why })
     }
 

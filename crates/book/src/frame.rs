@@ -170,6 +170,11 @@ impl Frame {
         }
     }
 
+    /// How high the plane lies over 0,0,0 as it is looked at; `None` on a page.
+    pub fn high(&self) -> Option<f64> {
+        self.over(Point3::ORIGIN).map(|under| 0.0 - under)
+    }
+
     /// How high a place is over the plane, to the eye; `None` on a page.
     pub fn over(&self, at: Point3) -> Option<f64> {
         let Self::Plane { origin, u, v } = *self else { return None };

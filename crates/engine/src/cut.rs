@@ -2,7 +2,7 @@
 
 use ludwig_book::edit::{self, Follower};
 use ludwig_book::frame::Frame;
-use ludwig_book::model::{Book, PartId};
+use ludwig_book::model::{Book, PartId, SheetId};
 use ludwig_book::placed::Seen;
 use ludwig_book::section::{self, Asked, Built, Bulk, Cut, Left, Loop, Side, views};
 use ludwig_book::{Point2, Vec2};
@@ -31,6 +31,10 @@ impl Solids {
     /// What this engine says of `book` as of the last [`Solids::follow`]: its solids, the parts with none, and what is `asked`
     /// beside; or, where nothing is, its views, which take the longest by far.
     pub fn built(&mut self, book: &Book, asked: Option<&Asked>) -> Built {
+        // After each edit that changes a line of a view, so with no more than that.
+        if let Some(asked) = asked.filter(|asked| !asked.lines.is_empty()) {
+            return Built { behind: self.behind(&asked.lines), ..Built::default() };
+        }
         let left = |(part, made): &(_, Result<_, Refusal>)| {
             Some(Left { part: Clone::clone(part), why: made.as_ref().err()?.detail.clone() })
         };
@@ -39,8 +43,12 @@ impl Solids {
         let solids = self.parts().iter().filter_map(solid).collect();
         let held = asked.map_or_else(Vec::new, |a| a.points.iter().map(|p| self.held(*p)).collect());
         let against = asked.map_or_else(Vec::new, |a| self.against(&a.against));
-        let cuts = if asked.is_none() { self.cuts(book) } else { Vec::new() };
-        Built { left, solids, cuts, held, against, apart: self.apart(book) }
+        let (mut cuts, mut looks) = (Vec::new(), Vec::new());
+        if asked.is_none() {
+            cuts = self.cuts(book);
+            looks.extend(views(book).filter(|view| view.2.beyond).filter_map(|view| self.look(&view.0.id())));
+        }
+        Built { left, solids, cuts, looks, held, against, behind: Vec::new(), apart: self.apart(book) }
     }
 
     /// Every live view of `book`, drawn from the solids as of the last [`Solids::follow`].
@@ -71,6 +79,12 @@ impl Solids {
         let all = all.collect();
         self.elevations.retain(|id, _| book.sheet(id).is_some_and(|s| !s.head.meta.deleted));
         all
+    }
+
+    /// The view and the number of what it shows of the solids, which stand before what is drawn there; `None` where none is seen.
+    fn look(&self, sheet: &SheetId) -> Option<(SheetId, u32)> {
+        let drawn = self.elevations.get(sheet).filter(|drawn| drawn.lines.as_ref().is_ok_and(|l| !l.is_empty()))?;
+        Some((sheet.clone(), drawn.look))
     }
 
     /// Where a view that every project has stands: by the box round all that is seen, on the project's axes. `None` with nothing to see.

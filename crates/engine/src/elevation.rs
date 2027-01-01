@@ -4,8 +4,9 @@
 use ludwig_book::frame::Frame;
 use ludwig_book::model::{PartId, PlaceId, SheetId};
 use ludwig_book::section::Line;
+use ludwig_book::veil::Laid;
 use ludwig_geometry::DVec3;
-use ludwig_geometry::kernel::SeenLine;
+use ludwig_geometry::kernel::{LaidLine, SeenLine};
 use ludwig_geometry::placement::Placement;
 use ludwig_math::area::Span as Course;
 use ludwig_math::free::Way;
@@ -16,23 +17,41 @@ use ludwig_book::Point2;
 
 use crate::region::Refusal;
 use crate::runs::runs;
-use crate::solids::{Face, Solids};
+use crate::solids::{Drawn, Face, Solids};
 
 impl Solids {
     pub(crate) fn elevation(&mut self, sheet: &SheetId, frame: &Frame) -> Result<Vec<Line>, Refusal> {
         let from = (*frame, self.standing());
-        if let Some((was, lines)) = self.elevations.get(sheet)
-            && *was == from
+        if let Some(was) = self.elevations.get(sheet)
+            && was.from == from
         {
-            return lines.clone();
+            return was.lines.clone();
         }
         let lines = view(frame).and_then(|view| {
             let seen = self.seen(&from.1, &view)?;
             let lines = seen.iter().map(|(of, place, l)| self.line(&from.1[*of].0, *place, l));
             Ok(runs(lines.collect::<Result<_, _>>()?))
         });
-        self.elevations.insert(sheet.clone(), (from, lines.clone()));
+        self.looks += 1;
+        self.elevations.insert(sheet.clone(), Drawn { from, look: self.looks, lines: lines.clone() });
         lines
+    }
+
+    /// What of each line lies behind the solids in its view, as that view was last made.
+    pub(crate) fn behind(&mut self, lines: &[(SheetId, Laid)]) -> Vec<Vec<[f64; 2]>> {
+        let of = |lines: &[(SheetId, Laid)]| {
+            let none = || vec![Vec::new(); lines.len()];
+            let Some(Drawn { from: (frame, standing), lines: Ok(_), .. }) = self.elevations.get(&lines[0].0) else {
+                return none();
+            };
+            let (Ok(view), Some(eye), standing) = (view(frame), frame.high(), standing.clone()) else {
+                return none();
+            };
+            let spans: Vec<Vec<LaidLine>> = lines.iter().map(|(_, laid)| spans(laid, eye)).collect();
+            let mut away = self.covered(&standing, &view, &spans.concat()).into_iter();
+            spans.iter().map(|line| whole(away.by_ref().take(line.len()))).collect()
+        };
+        lines.chunk_by(|a, b| a.0 == b.0).flat_map(of).collect()
     }
 
     /// The line, and whether it lies on a side that is made in more pieces than the halves of a round one.
@@ -46,6 +65,37 @@ impl Solids {
         let in_pieces = shape.is_some_and(|s| l.faces.iter().any(|f| s.pieces_of(*f) > 2));
         Ok((Line { part: part.clone(), place, faces, hidden: l.hidden, depth: l.depth, path }, in_pieces))
     }
+}
+
+/// The spans of a line as the kernel takes them, `eye` being how high the plane of the view lies.
+fn spans(laid: &Laid, eye: f64) -> Vec<LaidLine> {
+    let mut at = laid.path.start();
+    let depth = laid.high.map(|high| high - eye);
+    let span = |span: Span| {
+        let ends = [at, span.to()];
+        at = span.to();
+        let course = match span {
+            Span::Line { .. } => Course::Line,
+            Span::Arc { center, ccw, .. } => Course::Arc { center, ccw },
+            Span::Free { way, .. } => Course::Free { way },
+        };
+        LaidLine { ends, course, depth }
+    };
+    laid.path.spans().map(span).collect()
+}
+
+/// What is told of the spans of a line, one after the other, told of the whole: 2.5 is halfway along the third.
+fn whole(spans: impl Iterator<Item = Vec<[f64; 2]>>) -> Vec<[f64; 2]> {
+    let mut all: Vec<[f64; 2]> = Vec::new();
+    for (i, away) in spans.enumerate() {
+        for [from, to] in away.into_iter().map(|s| s.map(|t| t + i as f64)) {
+            match all.last_mut() {
+                Some(last) if last[1] == from => last[1] = to,
+                _ => all.push([from, to]),
+            }
+        }
+    }
+    all
 }
 
 /// The plane as the kernel takes it, its z to the eye.
