@@ -10,6 +10,9 @@ use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value, names};
 const LISTED: usize = 20;
 /// The longest line, in characters: what the window's field takes.
 const LONGEST: usize = 4000;
+/// The most answers to press, and the longest, in characters.
+const CHOICES: usize = 4;
+const CHOICE: usize = 90;
 /// The longest name of a program, in characters.
 const NAME: usize = 40;
 
@@ -138,6 +141,8 @@ pub(super) struct Exchange {
     words: Vec<Word>,
     pub(super) last: u64,
     program: Option<Reader>,
+    /// Answers to its last line that the person can press. One they press is their own line, so it is `Tell` like any other.
+    pub(super) choices: Vec<String>,
     /// The views of 3D that the person had before them at the program's last step.
     pub(super) in_sight: Vec<Worn>,
     /// Its last question was to commit: it reads next what came of it.
@@ -153,6 +158,7 @@ impl Exchange {
             return false;
         }
         self.last += 1;
+        self.choices.clear(); // they were to the line before
         self.words.push(Word { n: self.last, voice, text, read: false });
         self.trim();
         true
@@ -204,6 +210,7 @@ impl Pad {
         if self.exchange.program.as_ref().is_none_or(|p| p.name != name) {
             self.exchange.program = Some(Reader { name, ..Reader::default() });
             self.planned = None; // it was another's
+            self.exchange.choices.clear();
             self.changed.chrome = true;
         }
         if let Some(heard) = asker.heard.as_ref().filter(|h| h.visit == visit) {
@@ -239,6 +246,24 @@ impl Pad {
     /// The program says something to the person.
     pub(super) fn program_says(&mut self, text: &str) {
         if self.exchange.add(Voice::Program, text) {
+            self.changed.chrome = true;
+            self.comes_to_person();
+        }
+    }
+
+    /// The program gives answers to what it said last; to a line of the person's there are none.
+    pub(super) fn program_offers(&mut self, choices: &[String]) {
+        if self.exchange.words.last().is_none_or(|w| w.voice == Voice::Person) {
+            return;
+        }
+        let mut all: Vec<String> = Vec::new();
+        for choice in choices.iter().map(|c| c.trim().chars().take(CHOICE).collect::<String>()) {
+            if !choice.is_empty() && !all.contains(&choice) && all.len() < CHOICES {
+                all.push(choice);
+            }
+        }
+        if !all.is_empty() && all != self.exchange.choices {
+            self.exchange.choices = all;
             self.changed.chrome = true;
             self.comes_to_person();
         }

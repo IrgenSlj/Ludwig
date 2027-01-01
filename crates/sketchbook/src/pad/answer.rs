@@ -194,6 +194,7 @@ impl Pad {
                 if let Some(say) = f.opt::<String>("say").map_err(bad)? {
                     self.program_says(&say);
                 }
+                self.program_offers(&f.or("choices", Vec::new()).map_err(bad)?);
                 self.program_plans(f.or("steps", Vec::new()).map_err(bad)?);
                 self.program_waits(waits);
                 effects = self.finish_call();

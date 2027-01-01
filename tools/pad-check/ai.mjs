@@ -375,6 +375,21 @@ try {
   await until(again, plan, (g) => g.steps === 'Slab|Stairs you do this|Columns *|Garden left out', 'and the list says where it is');
   check((await on(again, shows)).on === 'New talk', 'what it is started with gives the talk no name');
   await shoot(again, 'plan-started');
+
+  // Answers to press: under the program's last line, and a press is the person's own line (V529).
+  const offers = () => [...document.querySelectorAll('#agent .choices:not([hidden]) button')].map((b) => b.textContent).join('|');
+  await on(again, () => window.pad.answer(JSON.stringify({ ask: 'talk', say: 'Where shall the block stand?', choices: ['North of the patio, its hearth to the south.', 'In the east wing.', 'I sketch it, you build it.'], waits: true, program: { name: 'Helper' } })));
+  await until(again, offers, (g) => g === 'North of the patio, its hearth to the south.|In the east wing.|I sketch it, you build it.', 'its answers stand under its line');
+  const sight = () => {
+    const [talk, first] = ['.talk', '.choices button'].map((s) => document.querySelector(`#agent ${s}`).getBoundingClientRect());
+    return first.top >= talk.top - 1 && first.bottom <= talk.bottom + 1;
+  };
+  await until(again, sight, (g) => g, 'the first is in sight, past the plan');
+  await shoot(again, 'choices');
+  await on(again, () => document.querySelectorAll('#agent .choices button')[1].click());
+  await until(again, offers, (g) => g === '', 'a press takes them away');
+  const pressed = await on(again, () => window.pad.answer(JSON.stringify({ ask: 'talk', program: { name: 'Helper' } })));
+  check(pressed.includes('"In the east wing."'), `and is the person's line: ${pressed}`);
 } finally {
   waiting.forEach((a) => a.end());
   await close();

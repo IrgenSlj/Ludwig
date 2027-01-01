@@ -10,6 +10,7 @@ import { PanelFrame } from './panelframe.js';
 import { icon, keyIcon } from './icons.js';
 import { GoesOn } from './goeson.js';
 import { key } from './keys.js';
+import { ChoicesView } from './choices.js';
 import { PlanView } from './plan.js';
 import { oneOf } from './popup.js';
 import { Rules } from './rules.js';
@@ -85,9 +86,10 @@ export class Agent {
     this.works = h('p', { class: 'waits', hidden: '' }, 'Working …');
     this.goesOn = new GoesOn();
     this.plan = new PlanView(send);
+    this.choices = new ChoicesView(send);
     this.box = h('div', { class: 'proposal', role: 'group', 'aria-label': 'Proposal', hidden: '' });
     this.talk = h('div', { class: 'talk' });
-    this.talk.append(view.earlier, view.log, this.works, this.goesOn.el, this.plan.el, this.box);
+    this.talk.append(view.earlier, view.log, this.works, this.goesOn.el, this.plan.el, this.choices.el, this.box);
     this.ends = true; // the person is at its end
     this.talk.addEventListener('scroll', () => (this.ends = talkEnds(this.talk)));
     this.frame.rows.append(this.permits, this.note, this.who, view.tabs, this.rules.el, this.talk, view.list);
@@ -210,6 +212,7 @@ export class Agent {
     const steps = tab === 'none' ? [] : (s.agent ?? []);
     this.steps(steps);
     this.writes(ai.talk ?? []);
+    if (this.choices.render(tab === 'mcp' ? (ai.choices ?? []) : [])) this.follows(false, this.choices.el);
     this.goesOn.hears(ai.open ? this.program : null);
     if (!ai.open) return;
     const now = JSON.stringify([tab, this.link, steps, s.sheet, ai.ask, ai.pace, ai.waits, ai.program?.name, ai.program?.waits, this.plan.waits && ai.plan.steps.length]);

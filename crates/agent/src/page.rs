@@ -392,9 +392,10 @@ impl<P: Page> Document for PageDocument<P> {
         words
     }
 
-    fn talk(&mut self, say: Option<&str>, steps: &[String], wait: bool) -> Result<bool, Refusal> {
+    fn talk(&mut self, say: Option<&str>, steps: &[String], choices: &[String], wait: bool) -> Result<bool, Refusal> {
         let mut waits = wait && self.words.is_empty();
-        let mut now = self.ask(&json!({"ask": "talk", "say": say, "steps": steps, "waits": waits}))?;
+        let mut now =
+            self.ask(&json!({"ask": "talk", "say": say, "steps": steps, "choices": choices, "waits": waits}))?;
         let mut asked = 1;
         while now["waiting"] == true {
             // The last question says that it waits no more.

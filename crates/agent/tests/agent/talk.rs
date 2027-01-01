@@ -130,3 +130,22 @@ fn talk_is_for_a_window_and_reads_its_arguments() {
     let mut plain = Table::new(&ludwig_drafting::ARGUMENTS);
     assert_eq!(plain.call(&mut PadDocument::new(&mut pad), "talk", &Value::Null), Err(CallError::UnknownTool));
 }
+
+#[test]
+fn answers_to_press_end_a_turn_and_wait() {
+    let (mut doc, mut table) = connected();
+    doc.page_mut().writes = Some((2, "In the east wing."));
+    let asks = json!({"say": "Where to?", "choices": ["North of the patio.", "In the east wing."]});
+    assert_eq!(table.call(&mut doc, "talk", &asks).unwrap(), json!({"person_says": ["In the east wing."]}));
+    for odd in [
+        json!({"choices": ["One.", "Two."]}),
+        json!({"say": "Which?", "choices": ["One."]}),
+        json!({"say": "Which?", "choices": ["1", "2", "3", "4", "5"]}),
+        json!({"say": "Which?", "choices": ["One.", " "]}),
+        json!({"say": "Which?", "choices": ["One.", "x".repeat(91)]}),
+        json!({"say": "Which?", "choices": ["One.", "Two."], "steps": ["Slab"]}),
+    ] {
+        let Err(CallError::Refused(why)) = table.call(&mut doc, "talk", &odd) else { panic!("{odd}") };
+        assert_eq!(why.code, "bad_arguments", "{odd}");
+    }
+}

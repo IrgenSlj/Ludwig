@@ -111,3 +111,30 @@ fn it_stays_shut_and_keeps_to_its_bounds() {
     ask(&mut r, &at, LOOK);
     assert!(r.pad.chrome().ai.talk.len() <= 20);
 }
+
+/// Answers to press stand under the program's last line until either of them writes again. A press is the person's own line.
+#[test]
+fn answers_to_press_stand_until_the_next_line() {
+    let mut r = Rig::new();
+    let offers = |r: &Rig| r.pad.chrome().ai.choices;
+    let say = r#""ask":"talk","say":"Where to?","choices":["North of the patio."," In the east wing. ","In the east wing."],"waits":true"#;
+    assert!(ask(&mut r, "null", say).contains(r#""waiting":true"#));
+    assert_eq!(offers(&r), ["North of the patio.", "In the east wing."], "each once");
+    assert!(r.pad.chrome().ai.open, "they come to the person");
+    ask(&mut r, "null", r#""ask":"talk","waits":true"#);
+    assert_eq!(offers(&r).len(), 2, "they stay while it waits");
+
+    tell(&mut r, "In the east wing.");
+    assert!(offers(&r).is_empty());
+    let first = ask(&mut r, "null", LOOK);
+    assert!(first.contains(r#""said":["In the east wing."]"#), "{first}");
+    ask(&mut r, &heard(&first), r#""ask":"talk","choices":["Yes.","No."]"#);
+    assert!(offers(&r).is_empty(), "the last line is the person's, so there is nothing to answer");
+
+    ask(&mut r, &heard(&first), say);
+    ask(&mut r, &heard(&first), r#""ask":"talk","say":"It stands.""#);
+    assert!(offers(&r).is_empty(), "they were to the line before");
+    ask(&mut r, &heard(&first), say);
+    r.pad.answer(r#"{"ask":"talk","program":{"name":"Other"}}"#);
+    assert!(offers(&r).is_empty(), "another program did not offer them");
+}

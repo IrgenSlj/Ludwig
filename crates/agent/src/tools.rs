@@ -633,16 +633,30 @@ fn settings(doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
     doc.settings(id, to, reset)
 }
 
+/// The longest answer to press, in characters: two lines of the window.
+const CHOICE: usize = 90;
+
 fn talk(doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
-    let a = Args::of(args, &["say", "steps", "wait"])?;
-    let steps = a.0.get("steps").map_or(Some(Vec::new()), |v| {
-        let named = |s: &Value| s.as_str().filter(|s| !s.trim().is_empty()).map(str::to_owned);
-        let read = v.as_array()?.iter().map(named).collect::<Option<Vec<_>>>()?;
-        (1..=8).contains(&read.len()).then_some(read)
-    });
+    let a = Args::of(args, &["say", "steps", "choices", "wait"])?;
+    let say = a.text("say")?;
+    let list = |key: &str, room: std::ops::RangeInclusive<usize>, longest: usize| {
+        let fits = |s: &&str| !s.trim().is_empty() && s.chars().count() <= longest;
+        let read = |v: &Value| {
+            let all: Option<Vec<_>> =
+                v.as_array()?.iter().map(|s| s.as_str().filter(fits).map(str::to_owned)).collect();
+            all.filter(|all| room.contains(&all.len()))
+        };
+        a.0.get(key).map_or(Some(Vec::new()), read)
+    };
+    let steps = list("steps", 1..=8, usize::MAX);
     let steps = steps.ok_or_else(|| bad("`steps`: 1 to 8 names, each of a thing you will draw"))?;
-    let wait = a.flag("wait")? || !steps.is_empty();
-    Ok(if doc.talk(a.text("say")?, &steps, wait)? { json!({"again": STILL}) } else { json!({}) })
+    let choices = list("choices", 2..=4, CHOICE);
+    let choices = choices.ok_or_else(|| bad(format!("`choices`: 2 to 4 sentences, each up to {CHOICE} characters")))?;
+    if !choices.is_empty() && (say.is_none() || !steps.is_empty()) {
+        return Err(bad("`choices`: with what you `say`, and not beside `steps`, which wait for Start"));
+    }
+    let wait = a.flag("wait")? || !steps.is_empty() || !choices.is_empty();
+    Ok(if doc.talk(say, &steps, &choices, wait)? { json!({"again": STILL}) } else { json!({}) })
 }
 
 fn views(doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {

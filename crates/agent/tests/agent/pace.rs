@@ -63,7 +63,7 @@ fn linked(pace: Pace) -> (PageDocument<Link>, Scope) {
         .unwrap();
     let mut doc = PageDocument::new(Link { page, held: 0, asked: vec![] }, pad());
     if pace == Pace::Together {
-        doc.talk(None, &["Lines".into(), "Arcs".into()], false).unwrap();
+        doc.talk(None, &["Lines".into(), "Arcs".into()], &[], false).unwrap();
         start(&mut doc);
     }
     let scope = doc.inspect(Query::Items { offset: 0 }).unwrap().scope;
@@ -132,7 +132,7 @@ fn a_step_is_drawn_once_its_plan_is_started() {
     };
     let why = doc.propose(&scope, &step(1.into())).unwrap_err();
     assert!(why.code == "no_plan" && why.message.contains("`steps` with `talk`"), "{why:?}");
-    assert!(doc.talk(None, &["Lines".into(), "Arcs".into()], true).unwrap(), "nothing yet");
+    assert!(doc.talk(None, &["Lines".into(), "Arcs".into()], &[], true).unwrap(), "nothing yet");
     let why = doc.propose(&scope, &step(1.into())).unwrap_err();
     assert!(why.code == "no_plan" && why.message.contains("not started"), "{why:?}");
     doc.page_mut()
@@ -140,7 +140,7 @@ fn a_step_is_drawn_once_its_plan_is_started() {
         .0
         .command(Command::Plan { step: Some(1), to: None, does: Some(Does::Person), start: true })
         .unwrap();
-    assert!(!doc.talk(None, &[], true).unwrap());
+    assert!(!doc.talk(None, &[], &[], true).unwrap());
     let heard = doc.person_says();
     assert!(heard.iter().any(|s| s.contains("2. Arcs (I do this)")), "{heard:?}");
     let why = doc.propose(&scope, &step(2.into())).unwrap_err();

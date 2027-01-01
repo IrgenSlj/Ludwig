@@ -174,6 +174,8 @@ pub struct AiView {
     pub talk: Vec<Word>,
     /// What the program means to do, for the person to change and start.
     pub plan: Option<Plan>,
+    /// Answers to its last line, for the person to press.
+    pub choices: Vec<String>,
 }
 
 impl ToJson for AiView {
@@ -187,7 +189,8 @@ impl ToJson for AiView {
             .field_if(self.views, "views", &true)
             .field_if(self.program.is_some(), "program", &self.program)
             .field_if(!self.talk.is_empty(), "talk", &self.talk)
-            .field_if(self.plan.is_some(), "plan", &self.plan);
+            .field_if(self.plan.is_some(), "plan", &self.plan)
+            .field_if(!self.choices.is_empty(), "choices", &self.choices);
     }
 }
 
@@ -215,8 +218,21 @@ impl Pad {
         let along = self.along.from.is_some();
         let (program, talk) = self.exchanged();
         let views = self.along.views && self.amid();
-        let (pace, plan) = (self.ai.pace, self.planned.clone());
-        AiView { open: self.ai.open, tab: self.ai.tab, ask, pace, waits, away, along, views, program, talk, plan }
+        let (pace, plan, choices) = (self.ai.pace, self.planned.clone(), self.exchange.choices.clone());
+        AiView {
+            open: self.ai.open,
+            tab: self.ai.tab,
+            ask,
+            pace,
+            waits,
+            away,
+            along,
+            views,
+            program,
+            talk,
+            plan,
+            choices,
+        }
     }
 
     /// How the person wants a program to work beside them. The window asks it of those that connect alone.

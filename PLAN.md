@@ -61,7 +61,7 @@ Each line is one to five rounds.
 | 9 | 2.20, 2.10, 2.9 with 3.7, 2.12 | A layer hidden in one drawing, groups of layers, the window of settings, dark | 8 |
 | 10 | the rest of 2.8, 4.10, 4.19 | What the agent does is seen, and shown to others | 5 |
 | 11 | 5.1, 5.2, 5.3, 5.4, 5.5 | Pages: views with their own look, sets to plot, pictures to trace, marks, shade | 12 |
-| 12 | 3.1, 3.5, 3.6, 3.13, 3.17 | Agents, once the commands are settled: small models, a diagnosis of a project | 10 |
+| 12 | 3.1, 3.5, 3.6, 3.13, 3.17, 3.22 | Agents, once the commands are settled: small models, a diagnosis of a project | 10 |
 | 13 | 6.14, 6.15, 6.16 | Draw on a face, round one picked edge, open a part of another program; when the second lane has them ready | 5 |
 
 5.7, the owner's house in Ludwig, comes in between, on the day they say that the design is finished (V478, V526).
@@ -120,6 +120,7 @@ Code: `agent`, `mcp`, `llm`, `cli/src/draft`. Check: those crates and `fixtures/
 | 3.6 | Diagnosis: an agent goes through a project, or through Ludwig, in named steps and lists what is wrong and where, each shown by a measure (V295) | A fault put in on purpose is on the list, and nothing that is not one |
 | 3.13 | "Back to before this" and "Undo only this" by call, so an early step goes and the later ones stay; an agent proposes a rule for the project (N3.8d, e, g) | The talk is never cut; a rule needs the person's yes |
 | 3.17 | Recipes that come with Ludwig, and recipes within recipes; the chapters of the house that comes with Ludwig then are the worked examples | Each that comes with Ludwig is run by a test |
+| 3.22 | Quick choices that fit (V529): the answers to press are there. What is left: `inspect` tells the open points of the project with their ids (parts that overlap, a sketch nobody read, a step left out, what is picked), so that an agent offers what makes sense now; and ten cases of it in the bench | In eight of the ten cases each answer offered can be done at once and names a thing that is there |
 
 ## 4. The 3D picture
 
