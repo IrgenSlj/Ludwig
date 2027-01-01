@@ -28,7 +28,7 @@ fn a_drafted_path_is_selected_and_moved_in_one_step_and_snaps_follow_it() {
     let (from, to) = (r.at(-320.0, 270.0), r.at(-180.0, 180.0));
     r.drag(from, to);
     assert_eq!(r.pad.chrome().status.selected, 1, "the window takes the triangle and none of the wall, beam or arc");
-    let (grab, drop) = (r.at(-250.0, 200.0), r.at(-210.0, 170.0));
+    let (grab, drop) = (r.at(-230.0, 200.0), r.at(-190.0, 170.0));
     r.drag(grab, drop);
     let moved = r.drawn().remove(0);
     assert_ne!(moved.place, Place::IDENTITY, "a drag on the selection moves it");

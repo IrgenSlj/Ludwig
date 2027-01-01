@@ -812,11 +812,13 @@ export class Solids {
     return '';
   }
 
-  /** The corners of the one solid that is picked. */
+  /** The corners of the one solid that is picked, in each of its places where it is picked in all. */
   corners() {
     const [one, more] = this.lit;
     const i = this.rows.findIndex((r) => r.id === one?.part);
-    return more || i < 0 ? [] : this.json(this.x.solid_corners(i, one.place ?? 0)) ?? [];
+    if (more || i < 0) return [];
+    const places = one.place == null ? this.rows[i].places ?? [] : [one.place];
+    return places.flatMap((place) => this.json(this.x.solid_corners(i, place)) ?? []);
   }
 
   /** What the picked part clashes with, and what stands nearest to it. */

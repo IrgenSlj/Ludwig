@@ -1,4 +1,5 @@
-// The points of what is picked (V442) in 3D: none at first, by F9 the corners of one solid, and its menu turns them off for 3D alone.
+// The points of what is picked (V442). On a drawing the end of a line is dragged, and Undo brings it back in one step. In 3D none show at
+// first; F9 gives the corners of one solid, and its menu turns them off for 3D alone.
 // SHOT=file keeps a picture of them.
 
 import { writeFileSync } from 'node:fs';
@@ -24,6 +25,23 @@ try {
   await tab.open(url());
   await ready(tab);
   await on(tab, send, { do: 'new_figure', name: 'Room' });
+  await on(tab, call, 'line', { refs: [[0, 0], [3000, 0]] });
+  await on(tab, send, { do: 'pick', tool: 'select' });
+  const ends = () => {
+    const { pad } = window.pad;
+    const { items } = JSON.parse(pad.book()).sheets.find((s) => s.head.meta.id === pad.chrome().sheet);
+    return items.at(-1).body.spans?.[0].to.map(Math.round).join();
+  };
+  const was = await on(tab, ends);
+  const px = (at) => tab.run(`(() => { const [a, , , d, e, f] = window.pad.pad.view(); const [x, y] = ${JSON.stringify(at)}; return [a * x + e, d * y + f]; })()`);
+  await tab.click(...(await px([900, 0])));
+  const [from, to] = [await px([3000, 0]), await px([3000, 1000])];
+  await tab.drag(from, to);
+  const pulled = await until(tab, ends, (now) => now !== was, 'points: the end of the line went');
+  check(pulled === '3000,1000', `points: it went up by a metre: ${pulled}`);
+  await on(tab, send, { do: 'undo' });
+  await until(tab, ends, (now) => now === was, 'points: one Undo brings it back');
+  await on(tab, send, { do: 'undo' });
   for (const [name, corners] of [['Wall', [[0, 2000], [4000, 2300]]], ['Post', [[0, 0], [300, 1000]]]]) {
     await on(tab, call, 'rectangle', { corners });
     await on(tab, call, 'extrude', { outline: await on(tab, last), depth: 2700, holes: [], name });

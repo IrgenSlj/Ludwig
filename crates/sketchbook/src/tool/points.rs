@@ -106,6 +106,44 @@ impl Points {
     }
 }
 
+/// A point of the line that is picked, which a hand took hold of.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Pull {
+    pub of: ItemId,
+    pub at: Point2,
+    /// The ends and corners that go with it: itself, or those of the piece it is the middle or the centre of. None where the whole line
+    /// goes, which Move does.
+    pub takes: Option<Vec<Point2>>,
+}
+
+impl Pull {
+    /// The point of this line that shows nearest to `at`, no farther than `reach`; a solid's are no line's to pull.
+    pub(crate) fn of(item: &Item, at: Point2, reach: f64, units_per_px: f64) -> Option<Self> {
+        let Body::Path(body) = &item.body else { return None };
+        let mut marks = Marks::default();
+        marks.take(item);
+        let near = |p: &Point2| p.distance(at);
+        let found = marks.clear(units_per_px).into_iter().filter(|p| near(p) <= reach);
+        let at = found.min_by(|a, b| near(a).total_cmp(&near(b)))?;
+        Some(Self { of: ItemId(item.meta.id.clone()), at, takes: taken_by(&body.path, item.place, at) })
+    }
+}
+
+/// What goes with the point of a path at `at`; none where that is all of it.
+fn taken_by(path: &Path, place: Place, at: Point2) -> Option<Vec<Point2>> {
+    if path.circle().is_some() || path.ellipse().is_some() {
+        return None; // it has no point but its centre
+    }
+    let ends = |c: &Curve| c.ends().map(|(a, b)| [place.apply(a), place.apply(b)]);
+    let pieces = || path.curves().iter().filter_map(|c| Some((c, ends(c)?)));
+    if pieces().any(|(_, ends)| ends.contains(&at)) {
+        return Some(vec![at]);
+    }
+    let of = |c: &Curve| inner(c).is_some_and(|p| place.apply(p) == at);
+    let takes: Vec<Point2> = pieces().filter(|(c, _)| of(c)).flat_map(|(_, ends)| ends).collect();
+    pieces().any(|(_, ends)| ends.iter().any(|p| !takes.contains(p))).then_some(takes)
+}
+
 /// Whether a sheet is a sketch, whatever is in hand.
 pub(crate) fn is_sketch(kind: SheetKind, layered: bool) -> bool {
     !layered || kind == SheetKind::Trace
@@ -145,8 +183,7 @@ impl Marks {
         self.ends.push(place.apply(path.start()));
         for curve in path.curves() {
             self.ends.extend(curve.ends().map(|(_, to)| place.apply(to)));
-            let inner = if let Curve::Seg(_) = curve { Some(curve.at(0.5)) } else { centre(curve) };
-            self.rest.extend(inner.map(|p| place.apply(p)));
+            self.rest.extend(inner(curve).map(|p| place.apply(p)));
         }
     }
 
@@ -235,6 +272,11 @@ pub(crate) fn points_of(item: &Item) -> Vec<Point2> {
     let mut marks = Marks::default();
     marks.take(item);
     marks.all()
+}
+
+/// The point of a piece that is not at its ends: the middle of a straight one, or what an arc turns about.
+fn inner(curve: &Curve) -> Option<Point2> {
+    if let Curve::Seg(_) = curve { Some(curve.at(0.5)) } else { centre(curve) }
 }
 
 /// What an arc turns about.

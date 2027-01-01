@@ -302,6 +302,8 @@ pub struct Pad {
     lit_material: Option<String>,
     /// What helps the hand to be exact, and its window.
     assist: assist::Assisting,
+    /// The command in hand was begun by a drag, which is still under way.
+    dragged: bool,
     /// Where what is picked shows its points, as far as it was said of a view or a thing.
     points: crate::tool::Points,
     /// The keys that fit what is chosen, while they are out.
@@ -418,6 +420,7 @@ impl Pad {
             materials: false,
             lit_material: None,
             assist: Default::default(),
+            dragged: false,
             points: Default::default(),
             fitting: None,
             alone: None,
@@ -720,9 +723,16 @@ impl Pad {
             return self.refuse(why);
         }
         let out = self.run(Some(&ev), aim);
+        let refused = out.refusal.is_some();
         self.apply(out);
-        if let (Some(from), Event::Move { p }) = (self.tool.drags(), ev) {
-            self.drags_on(from, p);
+        match ev {
+            Event::Move { p } => {
+                if let Some(from) = self.tool.drags() {
+                    self.drags_on(from, p);
+                }
+            }
+            Event::End { .. } if std::mem::take(&mut self.dragged) && refused => self.drag_fails(),
+            _ => {}
         }
     }
 

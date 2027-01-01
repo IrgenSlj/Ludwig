@@ -210,7 +210,9 @@ impl Pad {
 
     /// What stays picked as the tool in hand goes down: a command that is done lets its solids go, and the lines with them.
     pub(super) fn leaves(&self) -> Things {
-        if self.spent && self.entry.cmd != REST && !self.lit().is_empty() {
+        // The line of a point that is pulled goes along with the point.
+        let pulls = self.tool.pulls().is_some_and(|pull| pull.takes.is_some());
+        if pulls || self.spent && self.entry.cmd != REST && !self.lit().is_empty() {
             Things::default()
         } else {
             self.held_things()

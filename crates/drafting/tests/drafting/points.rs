@@ -4,9 +4,11 @@
 use crate::rig::Rig;
 use crate::rig::framed::framed;
 use crate::rig::p;
+use ludwig_book::model::Body;
 use ludwig_book::paint::{Geom, Part, SELECT};
 use ludwig_math::sorted::sort_by;
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::gesture::Phase;
 use ludwig_sketchbook::pad::{OfPicked, Pane};
 use ludwig_sketchbook::tool::PointsOn;
 
@@ -211,4 +213,87 @@ fn a_line_shows_its_points_in_3d_once_they_are_asked_for_there() {
     r.in_3d();
     r.cmd(r#"{"do":"run","id":"points"}"#);
     assert_eq!((points(&r), r.pad.chrome().assist.now.points), (3, PointsOn::All), "the key in 3D asks for it");
+}
+
+/// The one line of the sheet, by its corners in whole mm.
+fn corners(r: &Rig) -> Vec<(i64, i64)> {
+    let sheet = r.pad.book().sheet(r.pad.active_sheet()).expect("the sheet in hand");
+    let item = sheet.live().last().expect("a line");
+    let Body::Path(body) = &item.body else { panic!("no path") };
+    let round = |p: Point2| {
+        let at = item.place.apply(p);
+        (at.x.round() as i64, at.y.round() as i64)
+    };
+    let to = body.path.curves().iter().filter_map(|c| c.ends()).map(|(_, to)| round(to));
+    std::iter::once(round(body.path.start())).chain(to).collect()
+}
+
+/// Straight up or along, where the aids leave the place as it is.
+#[test]
+fn a_point_that_shows_is_pulled_as_stretch_pulls_it_in_one_undo() {
+    let was = vec![(0, 0), (1000, 0)];
+    for (from, to, want) in [
+        (p(1000.0, 0.0), p(1000.0, 300.0), vec![(0, 0), (1000, 300)]),
+        (p(0.0, 0.0), p(-200.0, 0.0), vec![(-200, 0), (1000, 0)]),
+        (p(500.0, 0.0), p(500.0, 400.0), vec![(0, 400), (1000, 400)]),
+    ] {
+        let mut r = with_line();
+        r.drag(from, to);
+        assert_eq!(corners(&r), want, "{from:?} to {to:?}");
+        assert_eq!(r.pad.chrome().status.selected, 1, "it stays picked");
+        assert!(r.pad.chrome().notice.is_none(), "{:?}", r.pad.chrome().notice);
+        assert_eq!(shown(&mut r).len(), 3, "with its points where they are now");
+        // What Stretch gives for a window about the point.
+        if from != p(500.0, 0.0) {
+            let mut s = rig();
+            row(&mut s, "line", r#"{"refs":[[0,0],[1000,0]]}"#);
+            let [x, y] = [from.x, from.y];
+            let window = format!("[[{},{}],[{},{}]]", x - 5.0, y - 5.0, x + 5.0, y + 5.0);
+            let args = format!(r#"{{"corners":{window},"base":[{x},{y}],"target":[{},{}]}}"#, to.x, to.y);
+            row(&mut s, "stretch", &args);
+            assert_eq!(corners(&s), want);
+        }
+        r.cmd(r#"{"do":"undo"}"#);
+        assert_eq!(corners(&r), was, "one undo");
+    }
+}
+
+#[test]
+fn a_middle_takes_its_piece_and_a_centre_its_circle() {
+    let mut r = rig();
+    row(&mut r, "rectangle", r#"{"corners":[[0,0],[1000,600]]}"#);
+    r.pick(p(300.0, 0.0));
+    r.drag(p(1000.0, 300.0), p(1300.0, 300.0));
+    let mut now = corners(&r);
+    sort_by(&mut now, Ord::cmp);
+    now.dedup();
+    assert_eq!(now, vec![(0, 0), (0, 600), (1300, 0), (1300, 600)], "that side goes, and the two beside it follow");
+
+    let mut r = rig();
+    row(&mut r, "circle", r#"{"center":[500,500],"radius":400}"#);
+    r.pick(p(900.0, 500.0));
+    r.drag(p(500.0, 500.0), p(700.0, 500.0));
+    assert_eq!(shown(&mut r), [(700, 500)]);
+}
+
+/// Off a point, or where none shows, a drag moves the whole line as it always did; with Escape a point goes back.
+#[test]
+fn what_is_dragged_elsewhere_moves_whole() {
+    let mut r = with_line();
+    r.drag(p(300.0, 0.0), p(300.0, 400.0));
+    assert_eq!(corners(&r), [(0, 400), (1000, 400)]);
+
+    let mut r = with_line();
+    r.cmd(r#"{"do":"points","all":"off"}"#);
+    r.drag(p(1000.0, 0.0), p(1200.0, 300.0));
+    assert_eq!(corners(&r), [(200, 300), (1200, 300)]);
+
+    let mut r = with_line();
+    let [a, b] = [p(1000.0, 0.0), p(1200.0, 300.0)].map(|at| r.pad.viewport().to_screen(at));
+    for (phase, at) in [(Phase::Move, a), (Phase::Down, a), (Phase::Move, a.lerp(b, 0.5)), (Phase::Move, b)] {
+        r.ev(phase, at);
+    }
+    r.cmd(r#"{"do":"cancel"}"#);
+    r.ev(Phase::Up, b);
+    assert_eq!(corners(&r), [(0, 0), (1000, 0)]);
 }

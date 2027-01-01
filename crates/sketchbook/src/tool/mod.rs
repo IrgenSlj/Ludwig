@@ -43,7 +43,7 @@ pub use freehand::Freehand;
 pub use hand::Hand;
 pub use hatcher::Hatcher;
 pub use matcher::Matcher;
-pub use points::{Points, PointsOn};
+pub use points::{Points, PointsOn, Pull};
 pub(crate) use points::{is_sketch, points_of};
 pub use polyline::Polyline;
 pub use region::{Region, sliver};
@@ -177,6 +177,8 @@ pub enum Act {
     Light(Vec<ItemId>),
     /// The next thing clicked gives its look to what is chosen; or that is let go.
     Like(bool),
+    /// A point of the line that is picked was taken hold of, and only part of the line goes with it: Stretch pulls it.
+    Pull(Pull),
 }
 
 /// A note open for typing, for the client's text field.
@@ -742,6 +744,11 @@ pub trait Tool {
     /// Whether what is dragged is a command's to move, and from where: the chosen line of the grid, or a solid by its line in a
     /// section. That command takes over.
     fn drags(&self) -> Option<Point2> {
+        None
+    }
+
+    /// The point of the picked line that is dragged, where it is that: Stretch takes over, or Move where the whole line goes.
+    fn pulls(&self) -> Option<&Pull> {
         None
     }
 

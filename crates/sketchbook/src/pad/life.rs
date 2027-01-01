@@ -541,18 +541,37 @@ impl Pad {
     /// What was pressed at `from` follows the pointer, which is at `to` now, in hand of the command that moves it: the line of the grid
     /// that is chosen, or the solids whose lines are picked in a section and the lines of other drawings that stand there, with Alt as copies.
     pub(super) fn drags_on(&mut self, from: Point2, to: Point) {
-        let picked = self.modelled();
+        let pull = self.tool.pulls().cloned().filter(|_| self.life.current() == REST);
+        let picked = if pull.is_some() { Things::default() } else { self.modelled() };
         let solids = self.life.current() == REST && !(picked.solids.is_empty() && picked.away.is_empty());
         if solids {
             let steps = self.life.step(Input::Lend(DRAGS_SOLIDS[usize::from(to.mods.alt)]));
             let _ = self.carry(steps, None, "");
         }
-        if !(solids || self.moves_lines()) || self.life.current() == REST {
+        if let Some(pull) = &pull {
+            let whole = pull.takes.is_none();
+            let steps = self.life.step(Input::Lend(if whole { &l::MOVE } else { &l::STRETCH }));
+            let _ = self.carry(steps, None, "");
+            if !whole {
+                let out = self.tell(&Act::Pull(pull.clone()));
+                self.apply(out);
+            }
+        }
+        if !(pull.is_some() || solids || self.moves_lines()) || self.life.current() == REST {
             return; // it is locked
         }
+        self.dragged = true;
         for ev in [Event::Begin { p: Point { at: from, ..to }, count: 1, latched: false }, Event::Move { p: to }] {
             let out = self.run(Some(&ev), Aim::default());
             self.apply(out);
+        }
+    }
+
+    /// What a drag began could not be done where it ended: no next pick could do better, so its command ends with it.
+    pub(super) fn drag_fails(&mut self) {
+        if self.life.current().life == Life::Operator {
+            let steps = self.life.step(Input::Esc { busy: false });
+            let _ = self.carry(steps, None, "");
         }
     }
 

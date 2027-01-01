@@ -3,6 +3,7 @@
 //! window: one end of them goes (`ends`).
 
 mod ends;
+mod pulls;
 
 use crate::Command;
 use crate::call::two;
@@ -35,6 +36,7 @@ pub(crate) const COMMAND: Command = Command::new(
 );
 
 use ends::Ends;
+use pulls::Pulls;
 
 const NOTHING: &str = "no corner and no end lies in the window";
 
@@ -49,13 +51,7 @@ fn stretched(cx: &Cx, corners: [Point2; 2], by: Vec2) -> Result<Vec<Item>, &'sta
     for item in sheet.live().filter(|i| !cx.book.passes(i)) {
         let moved = || Item { place: Place::translate(by).after(&item.place), ..item.clone() };
         match &item.body {
-            Body::Path(body) => {
-                let path = pulled(&placed_path(item, &body.path)?, taken, by, TOL).map_err(|r| refusal(r.why))?;
-                all.extend(path.map(|path| {
-                    let body = Body::Path(model::Path::new(path, body.scale));
-                    Item { body, place: Place::IDENTITY, ..item.clone() }
-                }));
-            }
+            Body::Path(_) => all.extend(pulled_item(item, taken, by)?),
             Body::Dimension(d) if d.on[0].is_some() && d.on[1].is_some() => {}
             Body::Construction(c) if taken(c.placed(&item.place).at) => all.push(moved()),
             _ if inside.iter().any(|i| i.meta.id == item.meta.id) => all.push(moved()),
@@ -63,6 +59,20 @@ fn stretched(cx: &Cx, corners: [Point2; 2], by: Vec2) -> Result<Vec<Item>, &'sta
         }
     }
     if all.is_empty() { Err(NOTHING) } else { Ok(all) }
+}
+
+/// A line with those of its ends and corners that are `taken` gone by `by`; none where none is.
+fn pulled_item(item: &Item, taken: impl Fn(Point2) -> bool, by: Vec2) -> Result<Option<Item>, &'static str> {
+    let Body::Path(body) = &item.body else { return Ok(None) };
+    let path = pulled(&placed_path(item, &body.path)?, taken, by, TOL).map_err(|r| refusal(r.why))?;
+    let at = |path| Body::Path(model::Path::new(path, body.scale));
+    Ok(path.map(|path| Item { body: at(path), place: Place::IDENTITY, ..item.clone() }))
+}
+
+/// Shows an item as it would be, in place of itself.
+fn drawn_as(cx: &Cx, item: &Item, draft: &mut Draft) {
+    draft.parts.extend(Derived::on(cx.book, cx.print(), item).parts);
+    draft.hidden.push(ItemId(item.meta.id.clone()));
 }
 
 fn edits(cx: &Cx, items: Vec<Item>) -> Vec<Edit> {
@@ -125,8 +135,7 @@ impl Steps for Stretch {
                 Err(why) if take => return Outcome::refusal(why),
                 items => {
                     for item in items.iter().flatten() {
-                        draft.parts.extend(Derived::on(cx.book, cx.print(), item).parts);
-                        draft.hidden.push(ItemId(item.meta.id.clone()));
+                        drawn_as(cx, item, &mut draft);
                     }
                 }
             },
@@ -152,6 +161,7 @@ impl Steps for Stretch {
                 Some(part) => Ends::with(part, *place, cx),
                 None => Heard::Not,
             },
+            Act::Pull(pull) => Pulls::with(pull),
             Act::Parts(parts) if self.0.is_empty() && !parts.is_empty() => Ends::all(parts, cx),
             _ => Heard::Not,
         }

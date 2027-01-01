@@ -20,8 +20,8 @@
 
 use super::talk::{Talk, Where};
 use super::{
-    Act, Away, Cx, Dimensioner, Draft, Event, Outcome, Point, Spot, Status, Things, Tool, by_sheet, matcher, picked,
-    region, under, within,
+    Act, Away, Cx, Dimensioner, Draft, Event, Outcome, Point, Pull, Spot, Status, Things, Tool, by_sheet, matcher,
+    picked, region, under, within,
 };
 use crate::taps::{NEAR_PX, Pointer};
 use crate::{Dir2, Point2, Vec2};
@@ -85,6 +85,8 @@ pub struct Select {
     grip: Option<Grip>,
     /// Where the drag began of what a command moves: the chosen line of the grid, or a solid by its line in a section.
     drags: Option<Point2>,
+    /// The point of the picked line that the press took hold of; Stretch or Move has it once it is dragged.
+    pull: Option<Pull>,
     stack: Option<Stack>,
     /// It picks for a command: what is picked adds up, and is not moved, changed or deleted.
     gathers: bool,
@@ -505,6 +507,7 @@ impl Select {
     /// A press takes hold of what is selected, of what lies under it, of a line of the grid, or begins a window or a loop.
     fn press(&mut self, p: Point, cx: &mut Cx) -> Outcome {
         self.drags = None;
+        self.pull = self.pulled(p, cx);
         let line = if !p.mods.shift { self.grasped(p.at, cx) } else { None };
         let stays = |of: &OfGrid| p.mods.shift || line.as_ref().is_some_and(|l| l.in_all(of));
         self.grid = self.grid.take().filter(stays);
@@ -516,7 +519,7 @@ impl Select {
             own.contains(id)
                 || Things::drawn(cx.book, cx.sheet, vec![id.clone()]).away.iter().any(|l| self.picked.away.contains(l))
         };
-        let held = !named && under(cx, p.at).iter().any(held);
+        let held = self.pull.is_some() || !named && under(cx, p.at).iter().any(held);
         let ids = if named { Vec::new() } else { within(cx, p.at, NEAR_PX * cx.units_per_px) };
         self.grip = match held {
             true => {
@@ -541,6 +544,13 @@ impl Select {
         self.show(cx)
     }
 
+    /// The point that shows of the one line picked here, where a press lies on it; with Alt the line is copied as it is.
+    fn pulled(&self, p: Point, cx: &Cx) -> Option<Pull> {
+        let [id] = &self.picked.items[..] else { return None };
+        let units_per_px = cx.points_of(&self.picked).filter(|_| !p.mods.alt && !p.mods.shift)?;
+        Pull::of(cx.active()?.item(id)?, p.at, cx.pointer.reach_px() * units_per_px, units_per_px)
+    }
+
     /// What is held goes with the pointer.
     fn carry(&mut self, p: Point, cx: &mut Cx) -> Outcome {
         let slop = cx.pointer.slop_px() * cx.units_per_px;
@@ -550,6 +560,9 @@ impl Select {
         let others = !self.picked.away.is_empty() && cx.active().is_some_and(|s| s.head.stands.is_some());
         let of_solid = |id| cx.active().and_then(|s| section::solid_of(s, s.item(id)?)).is_some();
         match &mut self.grip {
+            Some(Grip::Move { from, .. }) if p.at.distance(*from) > slop && self.pull.is_some() => {
+                (self.drags, self.stack, self.grip) = (Some(*from), None, None);
+            }
             Some(Grip::Move { from, .. }) if p.at.distance(*from) > slop && (others || own.iter().any(of_solid)) => {
                 (self.drags, self.stack, self.grip) = (Some(*from), None, None);
             }
@@ -683,6 +696,10 @@ impl Tool for Select {
         self.drags
     }
 
+    fn pulls(&self) -> Option<&Pull> {
+        self.pull.as_ref().filter(|_| self.drags.is_some())
+    }
+
     fn follow(&mut self, cx: &mut Cx) -> Option<Draft> {
         (self.grip.is_none() && !self.number.busy()).then(|| self.draft(cx))
     }
@@ -731,9 +748,13 @@ impl Tool for Select {
                 self.prune(cx);
                 self.show(cx)
             }
-            Act::Turned(_) | Act::Part(..) | Act::Grid(..) | Act::Arrow(_) | Act::Dress(_) | Act::Like(_) => {
-                Outcome::default()
-            }
+            Act::Turned(_)
+            | Act::Part(..)
+            | Act::Grid(..)
+            | Act::Arrow(_)
+            | Act::Dress(_)
+            | Act::Like(_)
+            | Act::Pull(_) => Outcome::default(),
             Act::Delete if self.gathers => Outcome::default(),
             Act::Cycle => self.cycle(cx),
             Act::Delete if let Some(of) = &self.grid => {
