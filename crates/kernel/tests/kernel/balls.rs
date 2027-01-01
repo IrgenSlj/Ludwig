@@ -168,6 +168,34 @@ fn a_cut_a_hair_off_the_middle() {
     }
 }
 
+/// How far a corner may peek out of a ball and still be refused as a crumb, mm. Far from 0,0,0 a place is known less finely, and what a
+/// crumb holds, which goes with the third power of its height, is lost in that: measured, 0.0015 mm is refused at 0.75 km, 0.0036 at 12 km.
+fn crumb(all: &Transform) -> f64 {
+    let far = all.apply_point(Point3::ORIGIN).distance(Point3::ORIGIN);
+    f64::max(2e-3, 2e-5 * far.cbrt())
+}
+
+/// A corner that peeks 0.0021 mm out of a ball: near 0,0,0 it is a solid of its own, and 4.5 km away it is one or is refused, never wrong.
+#[test]
+fn a_crumb_of_a_corner_is_right_or_refused() {
+    let (from, to) = (
+        [-6.327963823661821, -7.246214719590533, -1.29270059526553],
+        [3.5113629467255754, 2.113026421094251, 6.729796766154277],
+    );
+    let x = Dir3::new(Vec3::new(0.08356392878876495, 0.30475986425560797, 0.9487562884873489)).unwrap();
+    let z = Dir3::new(Vec3::new(0.9487562884873489, -0.3155079189636268, 0.01778364774032215)).unwrap();
+    for t in [Point3::ORIGIN, Point3::new(3039420.1853081156, -3039414.5767032886, 1519706.3925498798)] {
+        let all = Transform::from_frame(&Frame::new(t, z, Some(x)));
+        let r = 10.492030245528083;
+        let (a, b) = (ball(all.apply_point(Point3::ORIGIN), r, &Transform::IDENTITY), block(from, to, &all));
+        let common = made(&a, &b, Join::Common).measures().volume;
+        match join(&b, &a, Join::Cut) {
+            Ok(j) => assert!((j.body.measures().volume + common - b.measures().volume).abs() < 1e-3),
+            Err(e) => assert!(t != Point3::ORIGIN && matches!(e, Refusal::Unsound { .. }), "{e}"),
+        }
+    }
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(200))]
 
@@ -187,7 +215,7 @@ proptest! {
         let ends = |k: usize| [0.0, from[k], to[k]];
         let far = |x: f64, y: f64, z: f64| (x * x + y * y + z * z).sqrt();
         let peeks = ends(0).iter().any(|x| {
-            ends(1).iter().any(|y| ends(2).iter().any(|z| (far(*x, *y, *z) - r).abs() < 2e-3))
+            ends(1).iter().any(|y| ends(2).iter().any(|z| (far(*x, *y, *z) - r).abs() < crumb(&all)))
         });
         let [one, common, left, right] =
             [(&a, &b, Join::Union), (&a, &b, Join::Common), (&a, &b, Join::Cut), (&b, &a, Join::Cut)].map(|(a, b, how)| {
