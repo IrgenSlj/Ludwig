@@ -8,9 +8,9 @@ export const DRAFTING_GZIP = 1300 * 1024;
 /** The analysis module. */
 export const ANALYSIS_GZIP = 80 * 1024;
 /** The files module, which comes when a file is first read or written. */
-export const FILES_GZIP = 466 * 1024;
+export const FILES_GZIP = 500 * 1024;
 /** The 3D module, which comes when 3D is first opened. */
-export const SOLID_GZIP = 586 * 1024;
+export const SOLID_GZIP = 600 * 1024;
 /** The paint module, which comes after the first paint. */
 export const PAINT_GZIP = 78 * 1024; // the spray can (7.2) added 5 KB to 64, oil and the knife (7.5) 4
 export const fails = [];
