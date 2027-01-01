@@ -376,6 +376,11 @@ pub enum Edit {
         sheet: SheetId,
         below: f64,
     },
+    /// Where the light on a sheet comes from: [turn, height] in degrees.
+    Sun {
+        sheet: SheetId,
+        sun: [f64; 2],
+    },
     /// The files and links that hang on a sketch, all of them.
     Hang {
         sheet: SheetId,

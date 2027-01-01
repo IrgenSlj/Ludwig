@@ -353,7 +353,7 @@ export class Painter {
 
   /** The marks of a sheet and its draft, in order, where a stick or a wet brush drew some: `{ it }` to paint by itself, or a run of them as
    * `{ parts, its, cell, alpha, on, wet, cut, laid }`. Null for a sheet of ink alone. */
-  inSteps({ sheet, tooth }) {
+  inSteps({ sheet, tooth, light }) {
     const known = this.steps.get(sheet);
     if (known !== undefined) return known;
     const drafts = [this.draft, ...this.aside].filter((d) => d?.sheet === sheet);
@@ -363,7 +363,7 @@ export class Painter {
     if (order.some((h) => this.dry.has(h)) || drafts.some((d) => d.parts.some(isDry))) {
       steps = [];
       for (const it of [...order.map((h) => this.items.get(h)).filter(Boolean), ...drafts]) this.step(it, steps);
-      this.runs.fit(sheet, tooth, steps.filter((s) => s.parts));
+      this.runs.fit(sheet, tooth, light, steps.filter((s) => s.parts));
     }
     this.steps.set(sheet, steps);
     return steps;

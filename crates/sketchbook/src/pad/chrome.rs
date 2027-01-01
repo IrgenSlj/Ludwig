@@ -27,7 +27,7 @@ use ludwig_book::light::Glow;
 use ludwig_book::line_type::LineType;
 use ludwig_book::list;
 use ludwig_book::media;
-use ludwig_book::model::{Anchor, Body, Book, Edge, ItemId, Sheet, SheetKind, Sticky};
+use ludwig_book::model::{Anchor, Body, Book, Edge, ItemId, Sheet, SheetKind, Sticky, USUAL_SUN};
 use ludwig_book::paint::{self, PALETTE, Part, Rgba};
 use ludwig_book::paper::{FORMATS, Stock};
 use ludwig_book::pen::{Colour, Size};
@@ -115,6 +115,8 @@ pub struct SheetView {
     pub opacity: f64,
     /// How strong what lies below it shows, if it is a sketch, 0 to 1.
     pub below: f64,
+    /// Where its light comes from: [turn, height] in degrees.
+    pub sun: [f64; 2],
     /// What was typed for its title block, and that with what it takes from another sheet; none without one.
     pub title: Option<[Title; 2]>,
     /// The id of the look it prints in; none as drawn.
@@ -188,6 +190,7 @@ impl SheetView {
             locked: h.locked,
             opacity: h.opacity,
             below: h.below,
+            sun: h.sun,
             title: h.title.clone().zip(title::shown(book, sheet)).map(<[Title; 2]>::from),
             print: book.print_on(&sheet.id()).map(|p| p.id().0),
             legend: h.legend,
@@ -447,6 +450,7 @@ impl ToJson for SheetView {
             .field("locked", &self.locked)
             .field("opacity", &self.opacity)
             .field_if(self.below != 1.0, "below", &self.below)
+            .field_if(self.sun != USUAL_SUN, "sun", &self.sun)
             .field("title", &self.title)
             .field("print", &self.print)
             .field_if(self.zero.is_some(), "zero", &self.zero.map(Zero))

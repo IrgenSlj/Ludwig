@@ -109,7 +109,7 @@ impl Page {
             Page { size: rect.max - rect.min, scale: anchor.world_per_unit(), marks: Vec::new(), left_out: Vec::new() };
         let (strip, print) =
             (beside::items(book, sheet), sheet.head.print.as_ref().and_then(|_| book.print_on(&sheet.id())));
-        let mut wet = Wet::new(sheet.head.stock().relief());
+        let mut wet = Wet::new(sheet.head.stock().relief(), sheet.head.light());
         let tapes = Tapes::among(sheet.live());
         for (nth, item) in sheet.live().chain(&strip).enumerate() {
             let mut whole = true;

@@ -239,6 +239,7 @@ mod tests {
             lists: Vec::new(),
             hung: Vec::new(),
             below: 1.0,
+            sun: crate::model::USUAL_SUN,
             family: None,
             shows: None,
             stands: None,

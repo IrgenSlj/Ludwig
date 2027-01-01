@@ -8,6 +8,8 @@ import { familyRows } from './family.js';
 import { Hung } from './hung.js';
 import { Popup, keys, oneOf, choose, slider, field, actions, note } from './popup.js';
 
+/** Where the sun of a sheet stands that says nothing of it: round from the right, and over the paper, in degrees. */
+const SUN = [135, 45];
 const EDGES = [
   ['cut', 'Cut'],
   ['torn', 'Torn'],
@@ -102,6 +104,7 @@ export class SheetSettings {
       lies,
       oneOf('Edge', edges, (edge) => look({ edge })),
       ...(trace ? this.strengths(sh) : []),
+      ...(trace ? this.lights(sh) : []),
       trace
         ? slider('Paper', { min: 0, max: s.stocks.find((x) => x.id === sh.paper)?.trace === false ? 1 : 0.9, step: 0.05, value: sh.veil }, (veil) => look({ veil }))
         : slider('Opacity', { min: 0, max: 1, step: 0.05, value: sh.opacity }, (opacity) => this.send({ do: 'sheet_state', sheet: sh.id, opacity })),
@@ -138,6 +141,13 @@ export class SheetSettings {
       one('Under it', 'below', sh.below ?? 1),
       actions([{ text: 'Move both together', pressed: this.linked.has(sh.id), title: 'One slider moves the other as well', run: link }]),
     ];
+  }
+
+  /** Where the light on its paint and its paper comes from: round the sheet, and how high over it. */
+  lights(sh) {
+    const sun = sh.sun ?? SUN;
+    const one = (text, i, min, max) => slider(text, { min, max, step: 5, value: sun[i] }, (v) => this.send({ do: 'sheet_state', sheet: sh.id, sun: sun.with(i, v) }));
+    return [one('Light from', 0, 0, 360), one('Its height', 1, 15, 75)];
   }
 
   /** Sets how strong a sketch shows (`opacity`) or what lies `below` it, in one step; linked, both take the same. */

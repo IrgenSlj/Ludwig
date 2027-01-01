@@ -78,23 +78,24 @@ function tile(side, px) {
 /** Where the heights of a paper come from, by its number: the pad's (`relief`), once there is one. */
 let relief = null;
 export const reliefFrom = (of) => void (relief = of);
-/** Number -> the relief's light as a tile, one for all painters. */
+/** Number and light -> the light on the relief as a tile, one for all painters. */
 const lit = new Map();
 
-/** The light on a paper's hills, which comes from the upper left: a slope towards it is light, one away from it dark. */
-function lightOn(code) {
+/** The light on a paper's hills, from the way `[x, y, up]`: a slope towards it is light, one away from it dark. Row 0 is the lowest. */
+function lightOn(code, [lx, ly, up]) {
   if (!code || !relief) return null;
-  if (lit.has(code)) return lit.get(code);
-  const up = relief(code);
-  const side = Math.sqrt(up.length);
-  const at = (x, y) => up[((y + side) % side) * side + ((x + side) % side)];
+  const key = `${code}/${lx}/${ly}/${up}`;
+  if (lit.has(key)) return lit.get(key);
+  const high = relief(code);
+  const side = Math.sqrt(high.length);
+  const at = (x, y) => high[((y + side) % side) * side + ((x + side) % side)];
   const made = tile(side, (i) => {
     const x = i % side, y = Math.floor(i / side);
-    const slope = at(x + 1, y) - at(x - 1, y) + at(x, y + 1) - at(x, y - 1);
+    const slope = (-Math.SQRT2 / up) * (lx * (at(x + 1, y) - at(x - 1, y)) + ly * (at(x, y + 1) - at(x, y - 1)));
     const v = slope > 0 ? 255 : 0;
     return [v, v, v, Math.min(36, Math.abs(slope) * (v ? 0.45 : 0.25))];
   });
-  lit.set(code, made);
+  lit.set(key, made);
   return made;
 }
 
@@ -126,11 +127,11 @@ export class Grounds {
   }
 
   /** The light on the hills of a paper, as a repeating pattern; none for a smooth one. */
-  hills(code) {
-    const key = `hills/${code}`;
+  hills(code, light) {
+    const key = `hills/${code}/${light}`;
     if (this.tiles.has(key)) return this.tiles.get(key);
-    const light = lightOn(code);
-    const p = light && this.g.createPattern(light, 'repeat');
+    const on = lightOn(code, light);
+    const p = on && this.g.createPattern(on, 'repeat');
     if (p || !code) this.tiles.set(key, p);
     return p;
   }
@@ -190,7 +191,7 @@ export class Grounds {
     // The tooth lies on the paper: it moves, turns and scales with it, in two octaves (`octaves`).
     const unit = Math.hypot(a, b) || 1;
     const fibre = this.fibre(rgb, layer.grain);
-    const hills = this.hills(layer.relief);
+    const hills = this.hills(layer.relief, layer.light);
     const cloud = layer.grain > 0 ? this.cloud(layer.dark) : null;
     for (const [q, weight] of octaves(k * unit * CELL_MM)) {
       if (weight <= 0) continue;

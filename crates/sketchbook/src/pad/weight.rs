@@ -43,6 +43,7 @@ fn takes_out(edit: &Edit) -> bool {
         | Edit::AddView { .. }
         | Edit::StandView { .. }
         | Edit::Below { .. }
+        | Edit::Sun { .. }
         | Edit::Hang { .. }
         | Edit::SetShows { .. }
         | Edit::RenameSheet { .. }
@@ -165,6 +166,8 @@ pub(super) fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         // A drawing goes to another plane with the tracing paper over it.
         Edit::PlaceSheet { .. } => true,
         // How a sheet is framed on the screen, and whether it is paper or a trace, is the person's.
-        Edit::SetHome { .. } | Edit::TurnSheet { .. } | Edit::Below { .. } | Edit::Hang { .. } => false,
+        Edit::SetHome { .. } | Edit::TurnSheet { .. } | Edit::Below { .. } | Edit::Sun { .. } | Edit::Hang { .. } => {
+            false
+        }
     }
 }

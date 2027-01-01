@@ -96,6 +96,7 @@ class Paint {
     Object.assign(this, { id: ++last, cell, tooth });
     this.parts = []; // the strokes that lie there
     this.canvases = new Map(); // 'i,j' -> { i, j, g }
+    this.light = ''; // where the light comes from that its picture is in
     this.old = new Map(); // 'i,j' -> the tiles whose picture is out of date, and whether they are there
   }
 
@@ -111,13 +112,17 @@ class Paint {
     return this.cell === cell && this.tooth === tooth && this.has(parts) >= this.parts.length - 1;
   }
 
-  /** Goes on to these strokes until the time is up; whether it came to the end, its pictures too. */
-  go(parts, until) {
+  /** Goes on to these strokes, in this light, until the time is up; whether it came to the end, its pictures too. */
+  go(parts, until, light) {
     let keep = this.has(parts);
     while (keep < parts.length || this.parts.length > keep) {
       if (!this.show(keep, parts.slice(keep, keep + 1))) return true;
       keep = Math.min(keep + 1, parts.length);
       if (performance.now() > until) return false;
+    }
+    if (this.light !== `${light}`) {
+      if (!asked((x) => this.changed(x, x.paint_lit(this.id, ...light), 0))) return true;
+      this.light = `${light}`;
     }
     for (const [key, [i, j, there]] of this.old) {
       this.old.delete(key);
@@ -274,24 +279,24 @@ class Laid {
   }
 
   /** Whether it is this run as it is wanted. */
-  is(run, tooth) {
+  is(run, tooth, light) {
     const { now } = this;
-    return !this.next && now.settled() && now.leadsTo(run, tooth) && now.parts.length === run.parts.length && now.has(run.parts) === run.parts.length;
+    return !this.next && now.settled() && (now.wet || now.light === `${light}`) && now.leadsTo(run, tooth) && now.parts.length === run.parts.length && now.has(run.parts) === run.parts.length;
   }
 
-  /** Makes it the run that is wanted, until the time is up; whether it is. Only what differs is worked out. */
-  show(run, tooth, until, clock) {
+  /** Makes it the run that is wanted, until the time is up; whether it is. Only what differs is worked out. `by` is the light, or the clock of water. */
+  show(run, tooth, until, by) {
     this.parts = run.parts;
     if (this.now.leadsTo(run, tooth)) {
       this.next?.end();
       this.next = null;
-      return this.now.go(run.parts, until, clock);
+      return this.now.go(run.parts, until, by);
     }
     if (!this.next?.leadsTo(run, tooth)) {
       this.next?.end();
       this.next = new (run.wet ? Water : Paint)(run.cell, tooth);
     }
-    if (!this.next.go(run.parts, until, clock)) return false;
+    if (!this.next.go(run.parts, until, by)) return false;
     this.now.end();
     [this.now, this.next] = [this.next, null];
     return true;
@@ -330,14 +335,14 @@ export class Runs {
 
   /** Gives each run that is `wanted` on a sheet, from the bottom up, what lies there of it: `laid`, null for a plain line. Whether
    * all of them are as wanted. */
-  fit(sheet, tooth, wanted) {
+  fit(sheet, tooth, light, wanted) {
     const here = paint ? this.laid.filter((l) => l.sheet === sheet) : [];
     const take = (of, one) => {
       const i = here.findIndex((l) => l.wet === !!of.wet && one(l));
       return i < 0 ? null : here.splice(i, 1)[0];
     };
     for (const run of wanted) {
-      run.laid = paint && (this.lent.find((l) => l.is(run, tooth)) ?? take(run, (l) => l.parts[0] === run.parts[0]));
+      run.laid = paint && (this.lent.find((l) => l.is(run, tooth, light)) ?? take(run, (l) => l.parts[0] === run.parts[0]));
     }
     const until = performance.now() + this.slice;
     let all = true;
@@ -345,7 +350,7 @@ export class Runs {
       if (!paint || this.lent.includes(run.laid)) continue;
       // One whose first stroke is new may still be a former one that changed.
       run.laid ??= take(run, () => true) ?? this.add(sheet, run, tooth);
-      all = run.laid.show(run, tooth, until, run.wet && (this.dries ? clock(run.parts) : Infinity)) && all;
+      all = run.laid.show(run, tooth, until, run.wet ? (this.dries ? clock(run.parts) : Infinity) : light) && all;
     }
     if (this.dries && wanted.some((run) => run.laid?.now.wet)) this.wait();
     for (const gone of here) this.drop(gone);

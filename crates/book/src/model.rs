@@ -656,6 +656,11 @@ pub const MAX_VEIL: f64 = 0.9;
 /// The faintest a shown sheet can be: fainter, it is as good as hidden.
 pub const MIN_OPACITY: f64 = 0.0;
 
+/// Where the sun of a sheet stands until someone moves it: in the upper left, half way up. Degrees round from +x and over the paper.
+pub const USUAL_SUN: [f64; 2] = [135.0, 45.0];
+/// The lowest and the highest it stands: lower, a grain of chalk throws a shade over all; higher, nothing throws one.
+pub const SUN_HEIGHTS: [f64; 2] = [15.0, 75.0];
+
 /// A sheet without its items: the part a rename, restyle or delete changes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SheetHead {
@@ -680,6 +685,8 @@ pub struct SheetHead {
     pub opacity: f64,
     /// How strong what lies below a sketch shows where the sketch lies, 0 to 1. Ignored for paper.
     pub below: f64,
+    /// Where the light on its paint and its paper's grain comes from: [turn, height] in degrees.
+    pub sun: [f64; 2],
     /// What its title block says; `None` for a sheet without one.
     pub title: Option<Title>,
     /// The look it prints in, and is shown in; `None` is as drawn.
@@ -702,6 +709,13 @@ impl SheetHead {
     /// The stock the sheet is cut from.
     pub fn stock(&self) -> Stock {
         self.paper.unwrap_or_else(|| Stock::default_for(self.kind == SheetKind::Trace))
+    }
+
+    /// The light on what lies on it.
+    pub fn light(&self) -> ludwig_paint::light::Light {
+        use ludwig_paint::light::Light;
+        let [Some(turn), Some(height)] = self.sun.map(ludwig_math::angle::direction) else { return Light::default() };
+        Light::from([height.x() * turn.x(), height.x() * turn.y(), height.y()].map(|v| v as f32))
     }
 
     /// Whether the sheet hides what lies below where it lies: shown, and a paper at full opacity, or a sketch on an opaque paper that

@@ -58,6 +58,13 @@ pub extern "C" fn paint_show(n: u32) -> u32 {
     put(question.and_then(|q| RUNS.with(|runs| runs.borrow_mut().show(&q))))
 }
 
+/// Has the light on a run come from elsewhere (`Runs::lit`): to the right, up and out of the sheet.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn paint_lit(run: u32, x: f32, y: f32, up: f32) -> u32 {
+    put(RUNS.with(|runs| runs.borrow_mut().lit(run, [x, y, up])))
+}
+
 /// Takes the washes of the question in the buffer's first `n` bytes (`Runs::wet`); 0 if it is one.
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]

@@ -1,5 +1,6 @@
 //! The paper as cells, in tiles.
 
+use crate::light::Light;
 use std::collections::BTreeMap;
 
 /// A cell's side in mm: 203 to the inch, as fine as the finest of the paper's grain.
@@ -60,6 +61,7 @@ pub(crate) fn top(paper: u8, much: u16) -> i32 {
 #[derive(Clone, Default)]
 pub struct Surface {
     tiles: BTreeMap<(i32, i32), Tile>,
+    pub(crate) light: Light,
     /// Each tile that a stick came to since [`Surface::touched`], as it was before; none where it was made then.
     was: BTreeMap<(i32, i32), Option<Tile>>,
 }
@@ -73,9 +75,14 @@ pub(crate) fn over(x: [i32; 2], y: [i32; 2]) -> impl Iterator<Item = (i32, i32)>
 
 impl Surface {
     pub(crate) fn tile(&mut self, at: (i32, i32), tooth: Tooth) -> &mut Tile {
-        let Self { tiles, was } = self;
+        let Self { tiles, was, .. } = self;
         was.entry(at).or_insert_with(|| tiles.get(&at).cloned());
         tiles.entry(at).or_insert_with(|| Tile::new(at, tooth))
+    }
+
+    /// Takes all paint away; the light stays.
+    pub(crate) fn clear(&mut self) {
+        *self = Self { light: self.light, ..Self::default() };
     }
 
     /// The tiles that were touched since this was asked last, as they were then.
@@ -116,8 +123,8 @@ impl Surface {
         Some((tile, (y.rem_euclid(side) * side + x.rem_euclid(side)) as usize))
     }
 
-    /// A tile as red, green, blue and how much it covers, a byte each, the lowest row first. Its light comes from the upper left,
-    /// so thick pigment has a relief.
+    /// A tile as red, green, blue and how much it covers, a byte each, the lowest row first. In the
+    /// sheet's light thick pigment has a relief.
     pub fn picture(&self, at: (i32, i32)) -> Vec<u8> {
         let Some(tile) = self.tiles.get(&at) else { return vec![0; SIDE * SIDE * 4] };
         let side = SIDE as i32;
@@ -136,9 +143,10 @@ impl Surface {
                 self.cell(at.0 * side + x, at.1 * side + y).map_or(tile.top(i), |(t, i)| t.top(i))
             };
             // The slope towards the light; it shows the more, the more pigment there is.
-            let slope = (height(x + 1, y) - height(x - 1, y)) + (height(x, y - 1) - height(x, y + 1));
+            let [along, up] = [height(x + 1, y) - height(x - 1, y), height(x, y + 1) - height(x, y - 1)];
+            let slope = along as f32 * self.light.grain[0] + up as f32 * self.light.grain[1];
             let cover = much / (much + COVERS);
-            let light = 1.0 + (slope as f32 * RELIEF).clamp(-0.3, 0.3) * cover;
+            let light = 1.0 + (slope * RELIEF).clamp(-0.3, 0.3) * cover;
             let (light, glint) = if tile.body(i) == 0.0 { (light, 0.0) } else { self.shines(tile, at, [x, y]) };
             let byte = |v: f32| v.clamp(0.0, 255.0) as u8;
             out.extend([0, 1, 2].map(|c| byte(f32::from(tile.hue[c][i]).sqrt() * light + glint + 0.5)));
@@ -161,19 +169,18 @@ impl Surface {
         let (u, v) = ((high(x + 1, y) - high(x - 1, y)) * steep, (high(x, y + 1) - high(x, y - 1)) * steep);
         let one = 1.0 / (1.0 + u * u + v * v).sqrt();
         let towards = |[a, b, c]: [f32; 3]| ((c - a * u - b * v) * one).max(0.0);
-        let mut glint = towards(HALF);
+        let Light { to, half, glint: most, .. } = self.light;
+        let mut glint = towards(half);
         (0..5).for_each(|_| glint *= glint);
-        (DIM + (1.0 - DIM) * towards(LIGHT) / LIGHT[2], GLINT * glint)
+        (DIM + (1.0 - DIM) * (towards(to) / to[2]).min(BRIGHTEST), most * glint)
     }
 }
 
-/// Where the light on thick paint comes from, a step long: the upper left. Halfway between it and the eye a slope shines.
-const LIGHT: [f32; 3] = [-0.5, 0.5, 0.707_106_77];
-const HALF: [f32; 3] = [-0.270_598_05, 0.270_598_05, 0.923_879_5];
-/// Slopes are drawn so much steeper than they are; the light from all round, of 1; and the brightest glint, of 255.
+/// Slopes are drawn so much steeper than they are; the light from all round, of 1; and the most of the sun's own on a slope that faces it, of
+/// what flat paint has.
 const STEEP: f32 = 1.5;
 const DIM: f32 = 0.4;
-const GLINT: f32 = 90.0;
+const BRIGHTEST: f32 = 1.6;
 
 /// So much pigment covers half of what lies under it.
 const COVERS: f32 = 2_880.0;

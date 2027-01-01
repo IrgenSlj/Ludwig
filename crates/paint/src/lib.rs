@@ -10,6 +10,7 @@ pub mod ask;
 mod cloud;
 pub mod grain;
 mod knife;
+pub mod light;
 pub mod run;
 pub mod spare;
 pub mod stick;

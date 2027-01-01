@@ -5,6 +5,7 @@
 //! all of it out again.
 
 use crate::grain::{Grain, Heights};
+use crate::light::Light;
 use crate::spare::Spare;
 use crate::stick::{Line, Stick, Touch};
 use crate::surface::{Surface, Tile};
@@ -51,6 +52,15 @@ impl Run {
 
     pub fn surface(&self) -> &Surface {
         &self.surface
+    }
+
+    /// Has the light come from elsewhere. The tiles whose picture is another then: all of them, or none if it came from there.
+    pub fn lit(&mut self, light: Light) -> Vec<At> {
+        if self.surface.light == light {
+            return Vec::new();
+        }
+        self.surface.light = light;
+        self.surface.places().collect()
     }
 
     /// Shows the first `keep` of the marks it has, and then `new` ones. The tiles whose picture may have changed.
@@ -105,7 +115,7 @@ impl Run {
             return;
         }
         changed.extend(self.surface.places());
-        self.surface = Surface::default();
+        self.surface.clear();
         self.before.clear();
         let mut kept = std::mem::take(&mut self.marks);
         kept.truncate(keep);

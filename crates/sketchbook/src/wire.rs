@@ -9,7 +9,7 @@
 //! | Tag | Record | Payload |
 //! |---|---|---|
 //! | 6 | reset | none: forget everything shown |
-//! | 5 | layers | `n`, then per sheet bottom first `sheet, flags, tone, grain: f32, sheen: f32, opacity: f32, below: f32, relief, tooth, shift x: f64, shift y: f64, origin x: f64, origin y: f64, shape, over` |
+//! | 5 | layers | `n`, then per sheet bottom first `sheet, flags, tone, grain: f32, sheen: f32, opacity: f32, below: f32, relief, tooth, light: 3 f32, shift x: f64, shift y: f64, origin x: f64, origin y: f64, shape, over` |
 //! | 2 | remove | `handle` |
 //! | 1 | upsert | `handle, sheet, origin x: f64, origin y: f64, parts` |
 //! | 3 | order | `sheet, n, handles…` |
@@ -300,6 +300,7 @@ pub fn encode(delta: &Delta, out: &mut Vec<u8>) {
             w.f32(l.below);
             w.u32(l.relief);
             w.u32(l.tooth);
+            l.light.into_iter().for_each(|v| w.f32(f64::from(v)));
             w.f64(l.shift.x);
             w.f64(l.shift.y);
             let o = g.shape.first().copied().unwrap_or_default();

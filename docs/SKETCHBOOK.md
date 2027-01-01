@@ -107,6 +107,8 @@ on the brush; a nearly dry one reaches only the paper's peaks. A cell has a thic
 the colour of the one behind it; acrylic covers. In the book such a stroke is as one of chalk: points, pressure and the medium's name.
 **The palette knife** (`crates/paint/src/knife.rs`) is a blade across its way. It fills each cell up to its level, and what stands higher goes at once to a cell before the blade or beside it, where the blade
 finds it again. So the sheet alone holds the paint, none is lost by scraping, and the ridge that a knife leaves comes by itself. Eight more slots of the palette are for thick paint.
+**The light** on a sheet comes from its sun (`SheetHead.sun`, turn and height in degrees, stored only when it is not the usual one, upper left and half way up). The book works out the way to it once; the paint
+module, a printed page and the hills of the paper (`ground.js`) take that. Another light draws the tiles again and lays no stroke anew (`crates/paint/src/light.rs`).
 
 **Paper tape** is a strip with torn ends, a hatch of its own kind in its place in the order (`tape` in the file: `lies` or `off`). Lines, strokes and hatches drawn
 after it on its layer keep off it from the start: ink is clipped there, paint leaves those cells alone. A tap with the tape tool, the eraser or Delete takes it off,

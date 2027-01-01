@@ -3,7 +3,7 @@
 
 use crate::edit::Edit;
 use crate::layer::{LayerDef, LayerId};
-use crate::model::{Body, Book, Item, ItemId, SheetId, SheetKind};
+use crate::model::{Body, Book, Item, ItemId, SheetId, SheetKind, USUAL_SUN};
 use crate::placed::{BEHIND, behind};
 use crate::section;
 
@@ -26,6 +26,7 @@ pub fn sketch(
         Edit::MoveSheet { sheet: sheet(), above: Some(of.clone()) },
     ];
     edits.extend((head.below != 1.0).then(|| Edit::Below { sheet: sheet(), below: head.below }));
+    edits.extend((head.sun != USUAL_SUN).then(|| Edit::Sun { sheet: sheet(), sun: head.sun }));
     edits.extend((!head.hung.is_empty()).then(|| Edit::Hang { sheet: sheet(), hung: head.hung.clone() }));
     edits.extend(head.home.is_some().then(|| Edit::SetHome { sheet: sheet(), home: head.home }));
 

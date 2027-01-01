@@ -25,6 +25,7 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
         Edit::TitleSheet { sheet, title } => w.title_sheet(&sheet, title),
         Edit::PrintIn { sheet, print } => w.print_in(&sheet, print),
         Edit::Below { sheet, below } => w.below(&sheet, below),
+        Edit::Sun { sheet, sun } => w.sun(&sheet, sun),
         Edit::Hang { sheet, hung } => w.hang(&sheet, hung),
         Edit::LegendSheet { sheet, legend } => w.legend_sheet(&sheet, legend),
         Edit::ListParts { sheet, of, at } => w.list_parts(&sheet, of, at),

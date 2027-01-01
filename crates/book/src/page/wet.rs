@@ -7,6 +7,7 @@ use crate::model::Rect;
 use crate::paint::Rgba;
 use crate::{Point2, Vec2};
 use ludwig_paint::grain::Grain;
+use ludwig_paint::light::Light;
 use ludwig_paint::run::{self, Run};
 use ludwig_paint::stick::Kind;
 use ludwig_paint::surface::SIDE;
@@ -56,11 +57,12 @@ impl Strokes {
     }
 
     /// The tiles that have paint, and their pictures.
-    fn tiles(&self, grain: Grain) -> BTreeMap<run::At, Vec<u8>> {
+    fn tiles(&self, grain: Grain, light: Light) -> BTreeMap<run::At, Vec<u8>> {
         match self {
             Strokes::Dry(marks) => {
                 let mut run = Run::new(grain);
                 run.show(0, marks);
+                run.lit(light);
                 run.surface().places().map(|at| (at, run.surface().picture(at))).collect()
             }
             Strokes::Wet(all) => {
@@ -77,14 +79,15 @@ impl Strokes {
 /// What they drew on a page, until all of it is known: a rubber reaches what lies under ink too.
 pub(super) struct Wet {
     grain: Grain,
+    light: Light,
     all: Vec<Paint>,
     /// Something else was drawn since the last stroke.
     parted: bool,
 }
 
 impl Wet {
-    pub fn new(grain: Grain) -> Self {
-        Self { grain, all: Vec::new(), parted: false }
+    pub fn new(grain: Grain, light: Light) -> Self {
+        Self { grain, light, all: Vec::new(), parted: false }
     }
 
     /// Something else comes between two strokes, seen on a page or not: as on the screen, they do not mix.
@@ -122,7 +125,7 @@ impl Wet {
     /// Puts the paint on the page, each at its place among the marks.
     pub fn ends(self, rect: &Rect, page: &mut Vec<Mark>) {
         for paint in self.all.iter().rev() {
-            let tiles = paint.strokes.tiles(self.grain);
+            let tiles = paint.strokes.tiles(self.grain, self.light);
             // From the run's own corner, so that what fits in one picture is one, without a seam.
             let corner = tiles.keys().copied().reduce(|a, b| (a.0.min(b.0), a.1.min(b.1))).unwrap_or_default();
             let block = |(i, j): (i32, i32)| ((j - corner.1) / TILES, (i - corner.0) / TILES);

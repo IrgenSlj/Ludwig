@@ -236,3 +236,17 @@ fn a_png_is_its_head_its_rows_and_its_end() {
     assert_eq!(rows, [&[0][..], &cells[..12], &[0], &cells[12..]].concat());
     assert!(file.ends_with(b"\0\0\0\0IEND\xae\x42\x60\x82"), "the end, whose sum is known");
 }
+
+/// A page is printed in the light of its sun: the same paint on the same cells, lighter and darker elsewhere.
+#[test]
+fn a_page_is_lit_from_where_its_sun_stands() {
+    let lit = |sun: Option<[f64; 2]>| {
+        let mut book = sheet(vec![(pen(Medium::Oil), line(26.0, TRUE))]);
+        let edits = sun.map(|sun| Edit::Sun { sheet: SheetId("s".into()), sun }).into_iter().collect();
+        commit(&mut book, &mut History::default(), edits, Stamp { nonce: 2, at_ms: 1_797_000_000_000 }).unwrap();
+        pictures(&page(&book))[0].clone()
+    };
+    let [usual, same, below] = [None, Some([135.0, 45.0]), Some([315.0, 45.0])].map(lit);
+    assert!(usual == same);
+    assert!(usual != below && (usual.wide, usual.size) == (below.wide, below.size));
+}

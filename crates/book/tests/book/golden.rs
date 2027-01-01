@@ -74,6 +74,7 @@ fn head(id: &str, order: &str, kind: SheetKind, anchor: Anchor) -> SheetHead {
         lists: Vec::new(),
         hung: Vec::new(),
         below: 1.0,
+        sun: USUAL_SUN,
         family: None,
         shows: None,
         stands: None,

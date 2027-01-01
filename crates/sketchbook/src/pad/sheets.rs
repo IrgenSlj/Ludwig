@@ -95,10 +95,10 @@ impl Pad {
     pub(super) fn sheet_state(
         &mut self,
         sheet: &str,
-        hidden: Option<bool>,
-        locked: Option<bool>,
+        [hidden, locked]: [Option<bool>; 2],
         opacity: Option<f64>,
         below: Option<f64>,
+        sun: Option<[f64; 2]>,
     ) -> Result<(), PadError> {
         let head = &self.live_sheet(sheet)?.head;
         let (hidden, locked) = (hidden.unwrap_or(head.hidden), locked.unwrap_or(head.locked));
@@ -108,8 +108,9 @@ impl Pad {
             self.put_down();
         }
         let below = below.map(|below| Edit::Below { sheet: sheet.clone(), below });
+        let light = sun.map(|sun| Edit::Sun { sheet: sheet.clone(), sun });
         let state = Edit::SheetState { sheet, hidden, locked, opacity };
-        self.commit_or_refuse([state].into_iter().chain(below).collect())
+        self.commit_or_refuse([state].into_iter().chain(below).chain(light).collect())
     }
 
     /// Moves a sheet `by` places up the stack (down when negative), stopping at either end.

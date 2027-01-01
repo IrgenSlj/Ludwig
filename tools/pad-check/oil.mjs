@@ -1,5 +1,5 @@
 // Oil, acrylic and the palette knife (7.5, A13): blue oil drawn through yellow oil is green there, acrylic covers, an undo leaves the yellow as it was; the
-// palette mixes thick paint in slots of its own, where white lightens; the knife spreads what it has and moves what lies there.
+// palette mixes thick paint in slots of its own, where white lightens; the knife spreads what it has and moves what lies there; the light on all of it turns with the sliders of the sketch.
 
 import { check } from './common.mjs';
 import { drawn, on, ready, served, until } from './page.mjs';
@@ -91,6 +91,37 @@ try {
   const spread = await on(tab, about, [460, 242, 8]);
   check(spread < green - 0.3, `oil: the knife lays white over it: ${green.toFixed(2)}, ${spread.toFixed(2)}`);
   check(seen.oil > 0.5 && seen.acrylic < 0.1, `oil: blue through yellow is green, and acrylic covers: ${seen.oil.toFixed(2)}, ${seen.acrylic.toFixed(2)}`);
+
+  // The light: what faces up is light while it comes from above, and dark when it comes from below.
+  const faces = ([x, y]) => {
+    const c = document.querySelector('canvas'), k = c.width / c.clientWidth;
+    const row = (y) => {
+      const { data } = c.getContext('2d').getImageData(Math.round(k * (x - 15)), Math.round(k * y), Math.round(k * 30), 1);
+      let sum = 0;
+      for (let i = 0; i < data.length; i += 4) sum += data[i];
+      return sum / (data.length / 4);
+    };
+    let sum = 0;
+    for (let d = -7; d < 7; d++) sum += Math.abs(row(y + d + 1) - row(y + d));
+    return sum;
+  };
+  const sun = (sun) => window.pad.send({ do: 'sheet_state', sheet: window.pad.chrome.state.sheet, sun });
+  const usual = await settled(tab);
+  await on(tab, sun, [270, 45]);
+  await until(tab, paint, (n) => n !== usual, 'oil: the light turns');
+  const below = await settled(tab);
+  await shot(tab, 'below');
+  await on(tab, sun, [135, 15]);
+  await until(tab, paint, (n) => n !== below, 'oil: and sinks');
+  const low = await on(tab, faces, [360, 242]);
+  await shot(tab, 'low');
+  await on(tab, sun, [135, 75]);
+  await until(tab, paint, (n) => n !== below && n !== usual, 'oil: and rises');
+  await settled(tab);
+  const high = await on(tab, faces, [360, 242]);
+  check(low > 1.5 * high, `oil: furrows show more under a low sun: ${low.toFixed(0)}, ${high.toFixed(0)}`);
+  for (let n = 0; n < 3; n++) await on(tab, send, { do: 'undo' });
+  await until(tab, paint, (n) => n === usual, 'oil: an undo brings the light back');
 } finally {
   await close();
 }

@@ -4,6 +4,7 @@ mod asks;
 mod cloud;
 mod grains;
 mod knife;
+mod lights;
 mod rubber;
 mod runs;
 mod spares;

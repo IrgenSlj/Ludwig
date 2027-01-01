@@ -255,6 +255,7 @@ pub enum Command {
         locked: Option<bool>,
         opacity: Option<f64>,
         below: Option<f64>,
+        sun: Option<[f64; 2]>,
     },
     /// A sheet's paper: stock, size, edge, veil.
     Look {
@@ -609,8 +610,8 @@ impl Pad {
             Command::Keep { hash, w, h, at, across, name } => self.keep(Image { hash, w, h }, at, across, name)?,
             Command::Select { sheet } => self.open_sheet(SheetId(sheet))?,
             Command::RenameSheet { sheet, name } => self.rename_sheet(&sheet, name)?,
-            Command::SheetState { sheet, hidden, locked, opacity, below } => {
-                self.sheet_state(&sheet, hidden, locked, opacity, below)?
+            Command::SheetState { sheet, hidden, locked, opacity, below, sun } => {
+                self.sheet_state(&sheet, [hidden, locked], opacity, below, sun)?
             }
             Command::Look { sheet, restyle } => self.restyle(&sheet, restyle)?,
             Command::Scale { sheet, n } => self.rescale(&sheet, n)?,

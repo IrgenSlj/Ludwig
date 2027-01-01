@@ -10,7 +10,9 @@ use crate::frame::Frame;
 use crate::hung::{self, Hung};
 use crate::layer::Layer;
 use crate::list::List;
-use crate::model::{Anchor, Body, DEFAULT_VEIL, Edge, MIN_OPACITY, Rect, Sheet, SheetHead, SheetId, SheetKind};
+use crate::model::{
+    Anchor, Body, DEFAULT_VEIL, Edge, MIN_OPACITY, Rect, SUN_HEIGHTS, Sheet, SheetHead, SheetId, SheetKind, USUAL_SUN,
+};
 use crate::order::OrderKey;
 use crate::paper::Stock;
 use crate::placed;
@@ -49,6 +51,7 @@ impl Writer<'_> {
             lists: Vec::new(),
             hung: Vec::new(),
             below: 1.0,
+            sun: USUAL_SUN,
             family: None,
             shows: None,
             stands: None,
@@ -246,6 +249,15 @@ impl Writer<'_> {
             return Err(EditError::Invalid("what lies below a sketch shows from 0 to 1 strong"));
         }
         Ok(self.head(head, |h| h.below = below))
+    }
+
+    /// Where the light on a sheet comes from; a turn is kept from 0 to 360.
+    pub fn sun(&self, sheet: &SheetId, [turn, height]: [f64; 2]) -> Changed {
+        let head = self.live_head(sheet)?;
+        if !turn.is_finite() || !(SUN_HEIGHTS[0]..=SUN_HEIGHTS[1]).contains(&height) {
+            return Err(EditError::Invalid("the light is [turn, height] in degrees, its height from 15 to 75"));
+        }
+        Ok(self.head(head, |h| h.sun = [turn.rem_euclid(360.0), height]))
     }
 
     /// The files and links that hang on a sketch. One that was made a drawing keeps its own, and they can be taken off.

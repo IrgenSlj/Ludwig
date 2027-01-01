@@ -102,3 +102,5 @@ Light, print, type, laser and paint: the tools of the Art mode and what they are
 - **The palette knife, and mixing with white (2027-01-01).** The knife keeps nothing: what it scrapes lies on the sheet in every moment, before it or beside it. Rejected: a blade that carries paint (the same
   trouble as a brush that gets dirty). Of two thick paints stirred together 35 in 100 of the light is the plain mean and the rest the harmonic one, on the sheet and in the slots alike: so yellow and blue are
   still green, and white lightens a dark colour. In a slot both means are sums, so stirring loses nothing. The share was set by eye.
+- **Each sketch has a sun of its own (2027-01-01).** Its height goes from 15 to 75 degrees: lower, a grain of chalk would darken all behind it, and higher nothing has a shade. Flat paint is as bright under any
+  sun, so turning it changes no colour. Rejected: the sun of the 3D view for all sketches (a sketch lies on a desk as often as on a wall, and turning the model's sun would change every drawing).

@@ -11,7 +11,7 @@ use crate::layer::{LayerId, Layered, Own};
 use crate::model::{
     Anchor, Body, Book, Construction, DEFAULT_VEIL, Dash, Dimension, DimensionKind, Edge, EdgeInk, Fill, GroupId,
     Guide, GuideTurn, Hatch, Image, Item, ItemId, Line, MEASURES, Meta, Note, Number, Path, Place, Rect, Sample, Sheet,
-    SheetHead, SheetId, Size, Stroke, View,
+    SheetHead, SheetId, Size, Stroke, USUAL_SUN, View,
 };
 use crate::pen::{Opacity, Outline, StoredMedium};
 use crate::refs::{CurveRef, Ref};
@@ -124,6 +124,7 @@ impl ToJson for SheetHead {
             .field_if(self.locked, "locked", &self.locked)
             .field_if(self.opacity != 1.0, "opacity", &self.opacity)
             .field_if(self.below != 1.0, "below", &self.below)
+            .field_if(self.sun != USUAL_SUN, "sun", &self.sun)
             .field_if(self.title.is_some(), "title", &self.title)
             .field_if(self.print.is_some(), "print", &self.print)
             .field_if(self.legend, "legend", &self.legend)
@@ -156,6 +157,7 @@ impl FromJson for SheetHead {
             locked: f.or("locked", false)?,
             opacity: f.or("opacity", 1.0)?,
             below: f.or("below", 1.0)?,
+            sun: f.or("sun", USUAL_SUN)?,
             title: f.opt("title")?,
             print: f.opt("print")?,
             legend: f.or("legend", false)?,

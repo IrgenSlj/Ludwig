@@ -229,6 +229,7 @@ fn drawing(jobs: [Vec<(ItemId, Body, Place)>; 3]) -> Book {
         lists: Vec::new(),
         hung: Vec::new(),
         below: 1.0,
+        sun: crate::model::USUAL_SUN,
         family: None,
         shows: None,
         stands: None,

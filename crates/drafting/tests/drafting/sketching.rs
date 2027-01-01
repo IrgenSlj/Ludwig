@@ -462,6 +462,34 @@ fn a_sketch_and_what_is_below_it_fade_in_one_step() {
     assert!(!set(&mut r, &drawing, r#""below":0.5"#));
 }
 
+/// The light on a sketch comes from where its sun is put: one step brings it back, a copy has it too, and it is saved.
+#[test]
+fn the_sun_of_a_sketch_is_put_where_one_wants_it() {
+    let mut r = ludwig();
+    r.cmd(r#"{"do":"pick","tool":"oil"}"#);
+    stroke(&mut r, (0.4, 0.4), (0.6, 0.5));
+    let id = r.pad.active_sheet().clone();
+    let sun = |r: &Rig, id: &SheetId| r.pad.book().sheet(id).unwrap().head.sun;
+    assert!(!r.pad.book().to_json().contains(r#""sun""#), "the usual one is not written");
+    let put = |r: &mut Rig, sun: &str| {
+        let cmd = format!(r#"{{"do":"sheet_state","sheet":"{}","sun":{sun}}}"#, id.0);
+        r.pad.command(json::from_str(&cmd).unwrap()).is_ok()
+    };
+    assert!(put(&mut r, "[-45,30]"));
+    assert_eq!(sun(&r, &id), [315.0, 30.0]);
+    let read = ludwig_book::model::Book::from_json(&r.pad.book().to_json()).unwrap();
+    assert_eq!(read.sheet(&id).unwrap().head.sun, [315.0, 30.0], "it is saved");
+    for odd in ["[0,5]", "[0,90]"] {
+        assert!(!put(&mut r, odd), "{odd}");
+    }
+    r.cmd(&format!(r#"{{"do":"copy_sketch","sheet":"{}"}}"#, id.0));
+    let copy = r.pad.active_sheet().clone();
+    assert!(copy != id && sun(&r, &copy) == [315.0, 30.0]);
+    r.cmd(r#"{"do":"undo"}"#);
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(sun(&r, &id), [135.0, 45.0]);
+}
+
 /// Each layer of a sketch has its paint for itself: the eraser rubs all that the hand comes to, but for what is locked, and says so.
 #[test]
 fn the_eraser_rubs_the_chalk_of_every_layer_that_is_not_locked() {

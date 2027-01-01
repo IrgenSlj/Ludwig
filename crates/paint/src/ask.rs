@@ -11,6 +11,7 @@
 //! that it was taken. The second has the water go on, and is answered by whether it came to the end, and then the tiles.
 
 use crate::grain::Grain;
+use crate::light::Light;
 use crate::run::{At, Mark, Run};
 use crate::spare::Spare;
 use crate::stick::{Kind, Stick, Touch};
@@ -86,6 +87,12 @@ impl Runs {
         }
         let changed = run.1.show(keep as usize, &marks);
         Some(tiles(changed.iter().map(|at| (*at, run.1.surface().has(*at)))).collect())
+    }
+
+    /// Has the light on a run of sticks come from elsewhere ([`Light::from`]); answers with the tiles that changed. None for a run there is not.
+    pub fn lit(&mut self, id: u32, to: [f32; 3]) -> Option<Vec<u8>> {
+        let changed = self.runs.get_mut(&id)?.1.lit(Light::from(to));
+        Some(tiles(changed.into_iter().map(|at| (at, true))).collect())
     }
 
     /// Takes the washes of a question; none for bytes that are not one.
