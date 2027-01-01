@@ -78,7 +78,8 @@ impl Book {
             .or_else(|| twice(book.levels.iter().map(|l| l.meta.id.as_str())))
             .or_else(|| twice(book.line_types.iter().map(|l| l.meta.id.as_str())))
             .or_else(|| twice(book.grids.iter().map(|g| g.meta.id.as_str())))
-            .or_else(|| twice(book.recipes.iter().map(|r| r.meta.id.as_str())));
+            .or_else(|| twice(book.recipes.iter().map(|r| r.meta.id.as_str())))
+            .or_else(|| twice(book.uses.iter().map(|u| u.meta.id.as_str())));
         if let Some(id) = twice {
             return Err(FormatError::DuplicateId(id.to_owned()));
         }

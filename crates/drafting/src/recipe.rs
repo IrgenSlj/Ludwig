@@ -18,6 +18,7 @@ use ludwig_book::json::{Error, Fields, FromJson, Value};
 use ludwig_book::model::Book;
 use ludwig_book::places::Pose;
 use ludwig_book::recipe::{Input, Recipe, RecipeDef};
+use ludwig_book::used::{UseDef, UseId};
 use ludwig_ops::table::ludwig;
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::Point2;
@@ -93,7 +94,8 @@ fn run(args: &Value, cx: &mut Cx) -> Result<Rows, String> {
         Ok::<_, Error>((f.req::<String>("name")?, at, f.opt::<Changes>("values")?))
     };
     let (name, (at, degrees, rise), changes) = Fields::of(args).and_then(read).map_err(|e| e.to_string())?;
-    let def = &named(cx.book, &name)?.def;
+    let recipe = named(cx.book, &name)?;
+    let def = &recipe.def;
     def.can_run(cx.book)?;
     let at = match at {
         Some(at) => curves(cx).resolve(&at, TOL).ok_or("`at` does not resolve")?,
@@ -119,7 +121,8 @@ fn run(args: &Value, cx: &mut Cx) -> Result<Rows, String> {
         let turn = vec![("base", point(at)), ("degrees", Value::Float(degrees))];
         all.push(over(row("rotate", turn), rotation(at, degrees).ok_or(TURN)?.into()));
     }
-    Ok(Rows::Run { called: def.name.clone(), steps, over: all })
+    let used = UseDef { recipe: recipe.id(), values, on: cx.sheet.clone(), at, degrees, rise, made: Vec::new() };
+    Ok(Rows::Run { called: def.name.clone(), steps, over: all, used })
 }
 
 /// A value as a call says it: what it is drawn at may be left out where a number goes along whole. In place of what goes along, what
@@ -168,8 +171,11 @@ fn keep(args: &Value, cx: &mut Cx) -> Result<Rows, String> {
     let ((name, rename), (text, steps, mut varies), (items, parts), base, remove) =
         Fields::of(args).and_then(read).map_err(|e| e.to_string())?;
     if remove {
-        let id = named(cx.book, name.trim())?.id();
-        return Ok(Rows::Try { each: Vec::new(), edits: vec![Edit::DeleteRecipe { id }], proof: None });
+        let recipe = named(cx.book, name.trim())?;
+        let uses: Vec<UseId> =
+            cx.book.live_uses().filter(|(_, of)| of.meta.id == recipe.meta.id).map(|(u, _)| u.id()).collect();
+        let edits = [let_go(cx, recipe, uses), vec![Edit::DeleteRecipe { id: recipe.id() }]].concat();
+        return Ok(Rows::Try { each: Vec::new(), edits, proof: None });
     }
     let old = match rename {
         Some(_) => Some(named(cx.book, name.trim())?),
@@ -225,11 +231,25 @@ fn keep(args: &Value, cx: &mut Cx) -> Result<Rows, String> {
     if old.is_none_or(|old| (&old.def.steps, &old.def.varies) != (&def.steps, &def.varies)) {
         each.extend(tries(&def)?);
     }
-    let edit = match id {
-        Some(id) => Edit::SetRecipe { id, def },
-        None => Edit::AddRecipe { id: cx.ids.recipe(cx.book), def },
+    let edits = match old {
+        Some(old) => {
+            let uses = cx.book.let_go(old, &def);
+            [let_go(cx, old, uses), vec![Edit::SetRecipe { id: old.id(), def }]].concat()
+        }
+        None => vec![Edit::AddRecipe { id: cx.ids.recipe(cx.book), def }],
     };
-    Ok(Rows::Try { each, edits: vec![edit], proof })
+    Ok(Rows::Try { each, edits, proof })
+}
+
+/// What these runs made stays as it is, and no value of theirs changes it any more.
+fn let_go(cx: &mut Cx, recipe: &Recipe, uses: Vec<UseId>) -> Vec<Edit> {
+    if !uses.is_empty() {
+        let (name, times) =
+            (&recipe.def.name, if uses.len() == 1 { "once".into() } else { format!("{} times", uses.len()) });
+        cx.notes
+            .push(format!("{name} is placed {times}: what is there stays as it is, and follows the recipe no more"));
+    }
+    uses.into_iter().map(|id| Edit::DeleteUse { id }).collect()
 }
 
 /// What it is tried at before it is kept: as drawn, then each value at its least and its most alone, then all at once.

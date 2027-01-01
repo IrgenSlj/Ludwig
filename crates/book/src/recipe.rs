@@ -202,6 +202,23 @@ impl RecipeDef {
         self.steps.iter().filter(run).filter_map(|step| step.at("args.name")?.as_str())
     }
 
+    /// Whether it runs the one of this name, itself or through others.
+    pub fn runs_ever(&self, book: &Book, name: &str) -> bool {
+        let mut known: Vec<&str> = Vec::new();
+        let mut next: Vec<&str> = self.runs().collect();
+        while let Some(one) = next.pop() {
+            if one.eq_ignore_ascii_case(name) {
+                return true;
+            }
+            // A file may come from anywhere, and with a circle.
+            if !known.iter().any(|known| known.eq_ignore_ascii_case(one)) {
+                known.push(one);
+                next.extend(book.recipe_named(one, None).into_iter().flat_map(|r| r.def.runs()));
+            }
+        }
+        false
+    }
+
     /// Whether `book` can take it, in the place of `but` where it is changed.
     pub fn check(&self, book: &Book, but: Option<&RecipeId>) -> Result<(), EditError> {
         own_names([&self.name], "a recipe").map_err(EditError::Breaks)?;

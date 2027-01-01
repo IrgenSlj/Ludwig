@@ -8,7 +8,7 @@ use ludwig_book::model::Book;
 use ludwig_book::recipe::{Input, RecipeDef, RecipeId};
 
 /// A column of 300 by 300 on its middle and its post, in so many places: its width goes half to each side, its height is one number.
-const COLUMN: &str = r#"{"name":"Column","text":"A square post on a grid.",
+pub const COLUMN: &str = r#"{"name":"Column","text":"A square post on a grid.",
 "varies":[
  {"name":"width","drawn":300,"least":200,"most":600,"goes":[
   {"step":0,"at":"corners.0.0","by":-0.5},{"step":0,"at":"corners.0.1","by":-0.5},
@@ -21,30 +21,30 @@ const COLUMN: &str = r#"{"name":"Column","text":"A square post on a grid.",
  {"row":"extrude","args":{"outline":"step:0","depth":3000,"name":"Post"},"layer":"Columns"},
  {"row":"array","args":{"part":"step:1","columns":4,"rows":1,"spacing":[4000.5,0]}}]}"#;
 
-fn def(text: &str) -> RecipeDef {
+pub fn def(text: &str) -> RecipeDef {
     json::from_str(text).unwrap()
 }
 
 /// One that runs these others, and draws a circle where it runs none.
-fn runs(name: &str, others: &[&str]) -> RecipeDef {
+pub fn runs(name: &str, others: &[&str]) -> RecipeDef {
     let step = |other: &&str| format!(r#"{{"row":"recipe","args":{{"name":"{other}","at":[0,0]}}}}"#);
     let mut steps: Vec<String> = others.iter().map(step).collect();
     steps.push(r#"{"row":"circle","args":{"center":[0,0],"radius":50}}"#.into());
     def(&format!(r#"{{"name":"{name}","text":"","steps":[{}]}}"#, steps.join(",")))
 }
 
-fn id(name: &str) -> RecipeId {
+pub fn id(name: &str) -> RecipeId {
     RecipeId(name.to_lowercase())
 }
 
-struct Kept {
-    book: Book,
-    history: History,
-    at: u64,
+pub struct Kept {
+    pub book: Book,
+    pub history: History,
+    pub at: u64,
 }
 
 impl Kept {
-    fn new(defs: impl IntoIterator<Item = RecipeDef>) -> Self {
+    pub fn new(defs: impl IntoIterator<Item = RecipeDef>) -> Self {
         let mut kept = Self { book: Book::new("Recipes"), history: History::default(), at: 0 };
         for def in defs {
             kept.edit(Edit::AddRecipe { id: id(&def.name), def }).unwrap();
@@ -52,12 +52,12 @@ impl Kept {
         kept
     }
 
-    fn edit(&mut self, edit: Edit) -> Result<(), EditError> {
+    pub fn edit(&mut self, edit: Edit) -> Result<(), EditError> {
         self.at += 1;
         commit(&mut self.book, &mut self.history, vec![edit], Stamp { nonce: 1, at_ms: self.at }).map(|_| ())
     }
 
-    fn why(&mut self, edit: Edit) -> String {
+    pub fn why(&mut self, edit: Edit) -> String {
         self.edit(edit).unwrap_err().to_string()
     }
 

@@ -177,3 +177,61 @@ fn with_no_role_nothing_follows_a_line_of_the_grid_and_the_answer_says_so() {
     assert_eq!(notes, ["stays, for nothing binds it (a role does, or `binds`: all): Column, Beam up"]);
     stands(&h, 200.0);
 }
+
+/// What stands on the grid, as the steps of a recipe: those of the script after its plan and grid, counted from 0. The width of the
+/// columns is a value of it: each corner lies half of one away from a line of the grid, and so goes by half of a change.
+fn recipe() -> Value {
+    let script: Value = serde_json::from_str(SCRIPT).expect("JSON");
+    let chapters = script["chapters"].as_array().expect("chapters").iter();
+    let rows = chapters.flat_map(|c| c["steps"].as_array().expect("steps")).skip(LAID);
+    let (mut steps, mut goes) = (Vec::new(), Vec::new());
+    for (n, row) in rows.enumerate() {
+        for (c, corner) in row["args"]["corners"].as_array().into_iter().flatten().enumerate() {
+            for (i, v) in corner.as_array().expect("a point").iter().enumerate() {
+                let v = v.as_f64().expect("a number");
+                let by = (v - (v / BAY).round() * BAY).signum() / 2.0;
+                goes.push(json!({"step": n, "at": format!("corners.{c}.{i}"), "by": by}));
+            }
+        }
+        steps.push(json!({"row": row["id"], "args": counted_on(&row["args"])}));
+    }
+    json!({"name": "House", "text": "A small house on a grid.", "steps": steps,
+        "varies": [{"name": "columns", "drawn": 200, "least": 100, "most": 600, "goes": goes}]})
+}
+
+/// The steps of the script that lay its plan and its grid.
+const LAID: usize = 2;
+
+/// The names of earlier steps, as they are without the first ones.
+fn counted_on(args: &Value) -> Value {
+    match args {
+        Value::String(s) => match s.strip_prefix("step:") {
+            Some(at) => {
+                let (n, nth) = at.split_once('.').map_or((at, String::new()), |(n, nth)| (n, format!(".{nth}")));
+                json!(format!("step:{}{nth}", n.parse::<usize>().expect("a step") - LAID))
+            }
+            None => args.clone(),
+        },
+        Value::Array(all) => all.iter().map(counted_on).collect(),
+        Value::Object(all) => Value::Object(all.iter().map(|(k, v)| (k.clone(), counted_on(v))).collect()),
+        _ => args.clone(),
+    }
+}
+
+/// The plan and its grid, with the house on it as one run of the recipe.
+fn run_of(wide: f64) -> House {
+    let mut h = House::of("Small house");
+    call(&mut h, "new_figure", &json!({"name": "Plan"}));
+    h.open("Plan");
+    call(&mut h, "grid", &json!({"steps_across": "2x4000", "steps_up": "2x4000"}));
+    call(&mut h, "keep_recipe", &recipe());
+    call(&mut h, "recipe", &json!({"name": "House", "values": [{"name": "columns", "to": wide}]}));
+    h
+}
+
+#[test]
+fn as_a_recipe_it_stands_at_any_width_of_its_columns() {
+    for wide in [200.0, 400.0] {
+        stands(&run_of(wide), wide);
+    }
+}

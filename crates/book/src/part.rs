@@ -374,6 +374,7 @@ impl Book {
             line_types: Vec::new(),
             grids: self.grids.clone(),
             recipes: Vec::new(),
+            uses: Vec::new(),
         }
     }
 }

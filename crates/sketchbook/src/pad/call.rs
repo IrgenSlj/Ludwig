@@ -344,8 +344,12 @@ impl Pad {
                 return Err(PadError::Call(format!("the steps of a {id} say their own layer and look")));
             }
             (entry, Run::Rows(rows)) => {
-                let rows = rows(args, &mut self.call_cx(entry)).map_err(PadError::Call)?;
-                return self.run_rows(rows);
+                let mut cx = self.call_cx(entry);
+                let rows = rows(args, &mut cx).map_err(PadError::Call)?;
+                let notes = cx.notes;
+                let mut ran = self.run_rows(rows)?;
+                ran.notes.extend(notes);
+                return Ok(ran);
             }
             (_, Run::Back) => return Err(PadError::Call("it is a call of its own".into())),
             (_, Run::Read(_)) => return Err(PadError::Proposal(ProposalRefusal::Reads)),

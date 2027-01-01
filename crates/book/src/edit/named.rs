@@ -14,6 +14,7 @@ use crate::part::{Definition, Part, PartId};
 use crate::prints::{Print, PrintDef, PrintId};
 use crate::recipe::{Recipe, RecipeDef, RecipeId};
 use crate::types::{PartType, TypeDef, TypeId};
+use crate::used::{Use, UseDef, UseId};
 
 type Changed = Result<Change, EditError>;
 
@@ -259,6 +260,27 @@ impl<'a> Writer<'a> {
         let recipe = self.the_recipe(id)?;
         self.book.nobody_runs(recipe)?;
         Ok(self.rewritten(recipe.clone(), State::Recipe, |r| r.meta.deleted = true))
+    }
+
+    pub fn add_use(&self, id: &UseId, def: UseDef) -> Changed {
+        free(self.book.used(id).is_some(), &id.0)?;
+        def.check(self.book)?;
+        let meta = self.first(&id.0, self.book.uses.last().map(|u| &u.meta))?;
+        Ok(made(State::Use(Use { meta, def })))
+    }
+
+    pub fn set_use(&self, id: &UseId, def: UseDef) -> Changed {
+        let used = self.the_use(id)?;
+        def.check(self.book)?;
+        Ok(self.rewritten(used.clone(), State::Use, |u| u.def = def))
+    }
+
+    pub fn delete_use(&self, id: &UseId) -> Changed {
+        Ok(self.rewritten(self.the_use(id)?.clone(), State::Use, |u| u.meta.deleted = true))
+    }
+
+    fn the_use(&self, id: &UseId) -> Result<&'a Use, EditError> {
+        self.book.used(id).filter(|u| !u.meta.deleted).ok_or_else(|| EditError::NoUse(id.clone()))
     }
 
     fn the_recipe(&self, id: &RecipeId) -> Result<&'a Recipe, EditError> {

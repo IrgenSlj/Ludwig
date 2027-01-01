@@ -89,6 +89,10 @@ fn takes_out(edit: &Edit) -> bool {
         | Edit::SetGrid { .. }
         | Edit::AddRecipe { .. }
         | Edit::SetRecipe { .. }
+        // What is taken away is only that it came of a recipe.
+        | Edit::AddUse { .. }
+        | Edit::SetUse { .. }
+        | Edit::DeleteUse { .. }
         | Edit::PrintIn { .. }
         | Edit::LegendSheet { .. }
         | Edit::ListParts { .. }
@@ -163,6 +167,7 @@ pub(super) fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         Edit::AddGrid { .. } | Edit::SetGrid { .. } | Edit::DeleteGrid { .. } => true,
         // And the recipes, which change nothing until one is run.
         Edit::AddRecipe { .. } | Edit::SetRecipe { .. } | Edit::DeleteRecipe { .. } => true,
+        Edit::AddUse { .. } | Edit::SetUse { .. } | Edit::DeleteUse { .. } => true,
         // A drawing goes to another plane with the tracing paper over it.
         Edit::PlaceSheet { .. } => true,
         // How a sheet is framed on the screen, and whether it is paper or a trace, is the person's.

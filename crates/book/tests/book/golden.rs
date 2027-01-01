@@ -267,6 +267,7 @@ fn book() -> Book {
         line_types: Vec::new(),
         grids: Vec::new(),
         recipes: Vec::new(),
+        uses: Vec::new(),
     }
 }
 

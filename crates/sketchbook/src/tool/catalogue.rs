@@ -30,6 +30,7 @@ use ludwig_book::model::{Book, ItemId, SheetId};
 use ludwig_book::paint::HATCH_PX;
 use ludwig_book::pen::Medium;
 use ludwig_book::pen::em_px;
+use ludwig_book::used::UseDef;
 use ludwig_ops::CommandSpec;
 use ludwig_ops::modes::{Mode, SHAPES};
 use ludwig_ops::table::{pad as p, shared as s};
@@ -126,8 +127,8 @@ type RunRows = fn(&Value, &mut super::Cx) -> Result<Rows, String>;
 
 /// Other rows that a row runs, each as in a call of several: `{"id", "args", "layer", …}`.
 pub enum Rows {
-    /// They run in its place, under this name in a refusal. Then all that they made goes `over` in turn.
-    Run { called: String, steps: Vec<Value>, over: Vec<Over> },
+    /// They run in its place, under this name in a refusal. Then all that they made goes `over` in turn, and is remembered as `used`.
+    Run { called: String, steps: Vec<Value>, over: Vec<Over>, used: UseDef },
     /// Each list is tried alone, under what it is called, and let go. If all of them can be, these edits are what it makes. The first
     /// is held against what it was written from, where there is such a thing.
     Try { each: Vec<(String, Vec<Value>)>, edits: Vec<Edit>, proof: Option<Proof> },

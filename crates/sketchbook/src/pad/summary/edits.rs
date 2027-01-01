@@ -31,6 +31,8 @@ pub(super) fn said(edit: &Edit, made: &[&str]) -> Option<String> {
         | Edit::AddLayer { .. }
         | Edit::StyleSheet { .. }
         | Edit::ScaleSheet { .. } => return None,
+        // What a run of a recipe made is told itself, and the row says what it lets go of.
+        Edit::AddUse { .. } | Edit::SetUse { .. } | Edit::DeleteUse { .. } => return None,
         // The pieces of a hatch that was cut lie where it lay, and a new view stands on the side it is named for.
         Edit::Above { .. } | Edit::StandView { .. } => return None,
         // The row tells these with the sheet's name, in its notes.

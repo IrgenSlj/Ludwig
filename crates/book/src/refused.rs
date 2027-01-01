@@ -1,6 +1,8 @@
 //! Why an edit is refused, said the same whatever part of the book it would change.
 
-use crate::ids::{EyeId, GridId, ItemId, LayerId, LevelId, LineTypeId, MatterId, PartId, PrintId, RecipeId, SheetId};
+use crate::ids::{
+    EyeId, GridId, ItemId, LayerId, LevelId, LineTypeId, MatterId, PartId, PrintId, RecipeId, SheetId, UseId,
+};
 use crate::order::OrderError;
 
 /// Why an edit was refused. A refused batch changes nothing.
@@ -17,6 +19,7 @@ pub enum EditError {
     NoLineType(LineTypeId),
     NoGrid(GridId),
     NoRecipe(RecipeId),
+    NoUse(UseId),
     /// The sheet or the layer is locked: its items do not change.
     Locked(String),
     /// The id is taken (deleted things keep their ids).
@@ -45,6 +48,7 @@ impl std::fmt::Display for EditError {
             EditError::NoLineType(l) => write!(f, "no line type `{}`", l.0),
             EditError::NoGrid(g) => write!(f, "no grid `{}`", g.0),
             EditError::NoRecipe(r) => write!(f, "no recipe `{}`", r.0),
+            EditError::NoUse(u) => write!(f, "no run `{}` of a recipe", u.0),
             EditError::Locked(name) => write!(f, "{name} is locked"),
             EditError::Exists(id) => write!(f, "id `{id}` is taken"),
             EditError::Invalid(why) => f.write_str(why),

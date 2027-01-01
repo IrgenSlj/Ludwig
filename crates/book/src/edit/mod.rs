@@ -42,6 +42,7 @@ use crate::refs::CurveRef;
 pub use crate::refused::EditError;
 use crate::title::Title;
 use crate::types::{PartType, TypeDef, TypeId};
+use crate::used::{Use, UseDef, UseId};
 use crate::view::Home;
 pub(crate) use across::all as bring_lines;
 
@@ -366,6 +367,20 @@ pub enum Edit {
     DeleteRecipe {
         id: RecipeId,
     },
+    /// Remember what a run of a recipe made.
+    AddUse {
+        id: UseId,
+        def: UseDef,
+    },
+    /// It was run anew, at other values.
+    SetUse {
+        id: UseId,
+        def: UseDef,
+    },
+    /// What it made stays, and is a recipe's no more.
+    DeleteUse {
+        id: UseId,
+    },
     /// The look a sheet of paper prints in; `None` is as drawn.
     PrintIn {
         sheet: SheetId,
@@ -466,6 +481,7 @@ enum State {
     LineType(LineType),
     Grid(Grid),
     Recipe(Recipe),
+    Use(Use),
 }
 
 impl State {
@@ -483,6 +499,7 @@ impl State {
             State::LineType(l) => &l.meta,
             State::Grid(g) => &g.meta,
             State::Recipe(r) => &r.meta,
+            State::Use(u) => &u.meta,
         }
     }
     fn meta_mut(&mut self) -> &mut Meta {
@@ -499,6 +516,7 @@ impl State {
             State::LineType(l) => &mut l.meta,
             State::Grid(g) => &mut g.meta,
             State::Recipe(r) => &mut r.meta,
+            State::Use(u) => &mut u.meta,
         }
     }
 }
@@ -564,6 +582,7 @@ fn find(book: &Book, index: &mut Index, like: &State) -> Option<State> {
         State::LineType(l) => book.line_type(&l.id()).map(|l| State::LineType(l.clone())),
         State::Grid(g) => book.grid(&g.id()).map(|g| State::Grid(g.clone())),
         State::Recipe(r) => book.recipe(&r.id()).cloned().map(State::Recipe),
+        State::Use(u) => book.used(&u.id()).cloned().map(State::Use),
     }
 }
 
@@ -646,6 +665,10 @@ fn put(book: &mut Book, index: &mut Index, state: State) {
             Some(r) => *r = recipe,
             None => book.recipes.push(recipe),
         },
+        State::Use(used) => match book.uses.iter_mut().find(|u| u.meta.id == used.meta.id) {
+            Some(u) => *u = used,
+            None => book.uses.push(used),
+        },
     }
 }
 
@@ -669,6 +692,7 @@ fn remove(book: &mut Book, state: &State) {
         State::LineType(old) => book.line_types.retain(|l| l.meta.id != old.meta.id),
         State::Grid(grid) => book.grids.retain(|g| g.meta.id != grid.meta.id),
         State::Recipe(recipe) => book.recipes.retain(|r| r.meta.id != recipe.meta.id),
+        State::Use(used) => book.uses.retain(|u| u.meta.id != used.meta.id),
     }
 }
 
@@ -876,6 +900,7 @@ pub fn merge(local: &mut Book, remote: &Book) -> usize {
     taken += join(&mut local.line_types, &remote.line_types, |l| &l.meta);
     taken += join(&mut local.grids, &remote.grids, |g| &g.meta);
     taken += join(&mut local.recipes, &remote.recipes, |r| &r.meta);
+    taken += join(&mut local.uses, &remote.uses, |u| &u.meta);
     local.sort();
     across::all(local);
     taken

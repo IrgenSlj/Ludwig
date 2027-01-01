@@ -83,5 +83,8 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
         Edit::AddRecipe { id, def } => w.add_recipe(&id, def),
         Edit::SetRecipe { id, def } => w.set_recipe(&id, def),
         Edit::DeleteRecipe { id } => w.delete_recipe(&id),
+        Edit::AddUse { id, def } => w.add_use(&id, def),
+        Edit::SetUse { id, def } => w.set_use(&id, def),
+        Edit::DeleteUse { id } => w.delete_use(&id),
     }
 }

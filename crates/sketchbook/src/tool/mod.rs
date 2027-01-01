@@ -79,6 +79,7 @@ use ludwig_book::prints::{Print, PrintId};
 use ludwig_book::recipe::RecipeId;
 use ludwig_book::section::Built;
 use ludwig_book::tape::Tapes;
+use ludwig_book::used::UseId;
 use ludwig_book::view::CSS_PX_PER_MM;
 use ludwig_material::catalogue::Material;
 use std::borrow::Cow;
@@ -335,6 +336,11 @@ impl Ids {
     /// A fresh id for a recipe of `book`.
     pub fn recipe(&mut self, book: &Book) -> RecipeId {
         RecipeId(self.free(|id| book.recipe(&RecipeId(id.into())).is_none()))
+    }
+
+    /// A fresh id for a run of a recipe of `book`.
+    pub fn used(&mut self, book: &Book) -> UseId {
+        UseId(self.free(|id| book.used(&UseId(id.into())).is_none()))
     }
 
     /// A fresh id for a material of `book`.

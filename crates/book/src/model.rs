@@ -40,6 +40,7 @@ pub use crate::stroke::{EdgeAlignment, EdgeInk, Guide, GuideTurn, Hole, Pressure
 use crate::tape::Tape;
 use crate::title::Title;
 use crate::types::PartType;
+use crate::used::Use;
 use crate::view::Home;
 use crate::within::Within;
 use crate::{Dir2, Point2, Vec2};
@@ -789,6 +790,8 @@ pub struct Book {
     pub grids: Vec<Grid>,
     /// The steps it keeps to run again, sorted by order.
     pub recipes: Vec<Recipe>,
+    /// What they were run for, sorted by order.
+    pub uses: Vec<Use>,
 }
 
 impl Book {
@@ -808,6 +811,7 @@ impl Book {
             line_types: Vec::new(),
             grids: Vec::new(),
             recipes: Vec::new(),
+            uses: Vec::new(),
         }
     }
     pub fn sheet(&self, id: &SheetId) -> Option<&Sheet> {
@@ -894,6 +898,9 @@ impl Book {
             (&a.meta.order, &a.meta.id).cmp(&(&b.meta.order, &b.meta.id))
         });
         ludwig_math::sorted::sort_by(&mut self.recipes, |a, b| {
+            (&a.meta.order, &a.meta.id).cmp(&(&b.meta.order, &b.meta.id))
+        });
+        ludwig_math::sorted::sort_by(&mut self.uses, |a, b| {
             (&a.meta.order, &a.meta.id).cmp(&(&b.meta.order, &b.meta.id))
         });
         ludwig_math::sorted::sort_by(&mut self.prints, |a, b| {

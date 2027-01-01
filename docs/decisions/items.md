@@ -59,7 +59,11 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **By hand the same row runs** (3.3 c): a click fills in the arguments and the row does the rest, so both make the same. What follows the pointer
   is one run of the row in a copy of the project, moved along until something of it changes. Measured in the page (2027-01-01): 100 steps
   take 20 ms, and 45 in a project of 400 solids; 320 steps take 125 and 325, so above 100 only the place shows.
-- **Not yet:** a value is named by hand (3.3); what a run made does not follow when the recipe changes (3.16).
+- **A run is remembered** (3.16): its recipe, values and place, and the ids of what came of it in their order. The same run makes the same things in the
+  same order, so a run at other values will say what each of them becomes, and what differs from a run at the same values was changed by hand: no
+  seal is kept. What the project has once (layers, levels, grids) is none of it. A recipe kept anew lets go of the runs that would come out
+  otherwise, and says so: what is there stays.
+- **Not yet:** a value is named by hand (3.3); what a run made follows when a value of it is changed (3.16 b, c).
 
 ## What is drawn is kept as a recipe by writing it as rows (3.3, V463, V489, 2027-01-01)
 

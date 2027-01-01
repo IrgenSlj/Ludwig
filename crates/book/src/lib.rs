@@ -116,6 +116,7 @@ pub mod turned;
 pub mod twin;
 pub mod typed;
 pub mod types;
+pub mod used;
 pub mod view;
 pub mod view_title;
 pub mod views;

@@ -13,6 +13,7 @@ use ludwig_book::card::joined;
 use ludwig_book::edit::{self, Edit, History, Stamp};
 use ludwig_book::json::{Error, Fields, FromJson, Key, Value};
 use ludwig_book::model::{Anchor, Book, ItemId, Meta, PartId, Sheet, SheetId};
+use ludwig_book::used::UseDef;
 use ludwig_book::views::VIEWS;
 use ludwig_book::{placed, views};
 
@@ -104,6 +105,18 @@ pub(super) fn made(edits: &[Edit], before: &Book) -> Vec<String> {
         });
     }
     (0..4).flat_map(|rank| all.iter().filter(move |(r, _)| *r == rank).map(|(_, id)| (*id).to_owned())).collect()
+}
+
+/// The lines, solids and drawings that come of a run, in turn: each run of the same steps makes as many. What the project has once, as a
+/// layer or a view of its own, only the first one makes.
+fn came(edits: &[Edit]) -> Vec<String> {
+    let of = |edit: &Edit| match edit {
+        Edit::Add { id, .. } => Some(id.0.clone()),
+        Edit::AddPart { id, .. } => Some(id.0.clone()),
+        Edit::AddSheet { id, .. } => Some(id.0.clone()),
+        _ => None,
+    };
+    edits.iter().filter_map(of).collect()
 }
 
 /// The thing `name` stands for, where it names one that an earlier row made.
@@ -200,11 +213,15 @@ impl Pad {
             rows.map_err(|e| PadError::Call(e.to_string()))
         };
         match rows {
-            Rows::Run { called, steps, over } => {
+            Rows::Run { called, steps, over, used } => {
                 let steps = read(&steps)?;
                 let mut ran = self.apart(|pad| pad.run_list(&steps, &over)).map_err(|e| of(&called, e))?;
                 // For a row after it they are one row's.
                 ran.made = vec![std::mem::take(&mut ran.stays)];
+                // One that runs in another is made anew with that one.
+                ran.edits.retain(|edit| !matches!(edit, Edit::AddUse { .. }));
+                let def = UseDef { made: came(&ran.edits), ..used };
+                ran.edits.push(Edit::AddUse { id: self.ids.used(&self.book), def });
                 Ok(ran)
             }
             Rows::Try { each, edits, proof } => {

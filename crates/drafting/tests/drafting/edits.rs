@@ -23,10 +23,11 @@ enum Hand {
     Scenes(&'static str),
     Materials(&'static str),
     LineTypes(&'static str),
+    Recipes(&'static str),
     /// Nowhere yet; the row of the plan that brings it.
     Not(&'static str),
 }
-use Hand::{Drawings, Family, Hung, Layers, LineTypes, Materials, Not, Run, Scenes, Sheet, Views};
+use Hand::{Drawings, Family, Hung, Layers, LineTypes, Materials, Not, Recipes, Run, Scenes, Sheet, Views};
 
 macro_rules! page {
     ($file:literal) => {
@@ -96,9 +97,12 @@ const WAYS: &[(&str, Hand, &str)] = &[
     ("AddGrid", Not("A3: by hand in the grid's third step"), "grid"),
     ("SetGrid", Not("A3: by hand in the grid's third step"), "grid"),
     ("DeleteGrid", Not("A3: by hand in the grid's third step"), "grid"),
-    ("AddRecipe", Not("3.3: by hand in the recipes' third part"), "keep_recipe"),
-    ("SetRecipe", Not("3.3: by hand in the recipes' third part"), "keep_recipe"),
-    ("DeleteRecipe", Not("3.3: by hand in the recipes' third part"), "keep_recipe"),
+    ("AddRecipe", Run("keep_recipe"), "keep_recipe"),
+    ("SetRecipe", Recipes("{ rename: to }"), "keep_recipe"),
+    ("DeleteRecipe", Recipes("{ remove: true }"), "keep_recipe"),
+    ("AddUse", Run("recipe"), "recipe"),
+    ("SetUse", Not("3.16: its values, in the window of the recipe"), "recipe"),
+    ("DeleteUse", Recipes("{ remove: true }"), "keep_recipe"),
     ("PrintIn", Sheet("set({ look: name || null })"), "print_look"),
     ("LegendSheet", Sheet("set({ legend })"), "print_look"),
     ("ListParts", Run("part_list"), "part_list"),
@@ -138,6 +142,7 @@ fn every_kind_of_edit_is_made_by_hand_and_by_a_program() {
             Scenes(words) => page(page!("scenes.js"), words),
             Materials(words) => page(page!("materials.js"), words),
             LineTypes(words) => page(page!("linetype.js"), words),
+            Recipes(words) => page(page!("recipes.js"), words),
             Not(plan) => !plan.is_empty(),
         };
         if !made {
