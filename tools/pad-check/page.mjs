@@ -9,7 +9,7 @@ import { check } from './common.mjs';
 
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.wasm': 'application/wasm' };
 /** The page as `tools/pad.sh` left it, or with PAGE=folder that of another build. */
-const files = process.env.PAGE ? pathToFileURL(`${process.env.PAGE}/`) : new URL('../../apps/pad/', import.meta.url);
+export const files = process.env.PAGE ? pathToFileURL(`${process.env.PAGE}/`) : new URL('../../apps/pad/', import.meta.url);
 
 /** Browsers that wait for the next part. Each part has a room of its own in one: starting a browser took longer than many a part. */
 const waiting = [];

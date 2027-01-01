@@ -70,6 +70,10 @@ How the Pad's tools, instruments and keys behave in the hand. The index is [DECI
   there (Done, Cancel, Close, Next, Level, Upright), also in the open command line. Shift's stays down until it is pressed again or the tool
   names it no more, and words that begin with a key keep the rest (LC5). On a screen up to 640 px wide the hint is one row at the foot that a finger slides (V400). `tools/pad-check/touch.mjs`
   drives a phone and a tablet with fingers alone.
+- **A phone's own ways** (V493, V494). Its browser enlarges a page whatever `viewport` says: by two fingers, and for a text field under
+  16 px. So the page leaves two fingers to nobody but the drawing, and fields have 16 px on glass. Enlarged all the same, the whole page
+  gives two fingers back to the browser until it is small again. A click may come a third of a second after the finger has left: a
+  window builds its rows anew only after it (`holds` in `popup.js`). `tools/pad-check/phone.mjs` does each of them.
 - **It says what the drawing does not show:** section, elevation, floor plan, break, equal parts, boundary and laser. Mirror needs no
   words, as its image is seen.
 

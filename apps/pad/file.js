@@ -546,7 +546,10 @@ export class FileWindow extends Hanging {
 
   pick() {
     // Open to every file: a phone would show an ending it doesn't know as not to be chosen.
-    const input = h('input', { type: 'file' });
+    // It stands in the page until the next one: a phone forgets a field that stands nowhere, and the file with it (V493).
+    this.chooser?.remove();
+    const input = (this.chooser = h('input', { type: 'file', tabindex: -1, style: 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none' }));
+    document.body.append(input);
     input.onchange = () => {
       const file = input.files[0];
       if (file) this.take(file);

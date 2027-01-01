@@ -390,6 +390,9 @@ async function main() {
     else send({ do: 'resize', ...painter.fit() });
   };
   new ResizeObserver(resize).observe(canvas);
+  const enlarged = () => document.documentElement.classList.toggle('enlarged', visualViewport.scale > 1.01);
+  visualViewport?.addEventListener('resize', enlarged);
+  if (window.visualViewport) enlarged(); // a phone keeps it over a reload
   resize();
 
   // Loading the browser copy or the file and applying startup preferences do not schedule a write back.

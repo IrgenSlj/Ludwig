@@ -175,6 +175,10 @@ export function launch() {
         send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) }, sessionId);
       // In one go too: a finger that comes up late may be a long press, which is no click.
       const tap = (x, y) => Promise.all([touch('touchStart', [x, y]), touch('touchEnd')]);
+      /** Two fingers that go apart (`by` over 1) or together, both where the browser itself would enlarge the page. */
+      const pinch = (x, y, by) => send('Input.synthesizePinchGesture', { x, y, scaleFactor: by, gestureSourceType: 'touch' }, sessionId);
+      /** The page enlarged by the browser, as it is after such a pinch or a small text field. */
+      const enlarged = (pageScaleFactor) => send('Emulation.setPageScaleFactor', { pageScaleFactor }, sessionId);
       const type = (text) => send('Input.insertText', { text }, sessionId);
       const key = async (name, modifiers = 0) => {
         // A sign has no number here: that of its character is another key's, as the full stop's is Delete's.
@@ -185,7 +189,7 @@ export function launch() {
       };
       const tabKey = () => key('Tab');
       const shot = async () => (await send('Page.captureScreenshot', { format: 'png' }, sessionId)).data;
-      return { open, run, size, still, handheld, fingers, touch, tap, mouse, click, twice, drag, turn, pan, type, key, tabKey, shot, close: () => send('Target.closeTarget', { targetId }) };
+      return { open, run, size, still, handheld, fingers, touch, tap, pinch, enlarged, mouse, click, twice, drag, turn, pan, type, key, tabKey, shot, close: () => send('Target.closeTarget', { targetId }) };
     },
   });
   const end = () => {

@@ -6,17 +6,19 @@
 import { h, esc, joined, onPressOutside, word } from './dom.js';
 import { icon } from './icons.js';
 
-/** A press on a key ends with its release: rows built anew in between, as a field is left, would lose it. So `held` of a window
- * says that a key is down, and the window fills itself again after the release, unless the next press has begun by then. */
+/** How long a phone may take from the finger's leave to the click, ms: a third of a second where the page is enlarged. */
+const LATE = 700;
+
+/** A press on a key ends with its click: rows built anew before it would lose it. So `held` of a window says that a key is down,
+ * and the window fills itself again after the click, unless the next press has begun by then. A mouse clicks with its release,
+ * a finger later (V494), and one that slid off the key not at all. */
 export function holds(win) {
   win.held = false;
+  const ends = (press, ms) => press && setTimeout(() => win.held === press && ((win.held = false), win.fill()), ms);
   win.el.addEventListener('pointerdown', (e) => (win.held = e.target.closest('button') && e));
-  for (const end of ['pointerup', 'pointercancel']) {
-    window.addEventListener(end, () => {
-      const press = win.held;
-      if (press) setTimeout(() => (win.held && win.held !== press) || ((win.held = false), win.fill()));
-    });
-  }
+  win.el.addEventListener('click', () => ends(win.held, 0), true);
+  window.addEventListener('pointerup', (e) => ends(win.held, e.pointerType === 'touch' ? LATE : 0));
+  window.addEventListener('pointercancel', () => ends(win.held, 0));
 }
 
 export class Popup {
