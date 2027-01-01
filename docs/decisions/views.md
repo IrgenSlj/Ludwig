@@ -274,7 +274,7 @@ The index is [DECISIONS.md](../DECISIONS.md).
   shows what lies on the plane and to the left.
 - **No stale line.** Where the engine can't cut exactly (a slant through a ring), the section is empty and says why.
 - **Since G1** it also shows what lies beyond its cut ("A view is one record").
-- **Not yet:** the line of the section is not marked on the figure it was cut from, and a cut has no hatch, as a part has no material yet.
+- **Not yet:** the line of the section is not marked on the figure it was cut from.
 - **Rejected:** the cut made when a page is painted (the pad, the CLI and the files would each need the engine, and a dimension would have
   nothing to stand on); a view that holds the plane (two views of one section would be two sections).
 - **Would reverse:** a model whose cuts are too large to keep in the book.

@@ -111,7 +111,7 @@ window of a colour takes that colour alone. A line in progress goes on, and is l
 more than one thing, else from all. Things on locked layers are not counted, and it says how many. A tap on a step opens its own list, where more values join it, or are taken out
 of the choice; a size has a least and a most. With one thing chosen, one key chooses all that is like it, and any of its steps can go. A program says it in one call: `inspect` with `what` as `items` or `parts` and `like` (`sift.rs`).
 
-**Materials** (`MAT`, V291) lists what the project is made of, each with its colour and how many solids are of it. A tap gives it to what is picked; with nothing picked it shows where it is. **+ Library** has 25 to take from. Opened, a row has the name, the colour and how clear it is, and all that is of it follows. By call
+**Materials** (`MAT`, V291) lists what the project is made of, each with its colour and how many solids are of it. A tap gives it to what is picked; with nothing picked it shows where it is. **+ Library** has 25 to take from. Opened, a row has the name, the colour, how clear and how glossy it is and whether it is a metal, and all that is of it follows. By call
 `describe` gives one by its name and `material` makes or changes one.
 
 **Scenes** (`V`, V368) are the views of 3D that are kept, each a camera with its look, its light (soft, as a drawing has it, or the sun) and the layers it leaves out, in the order of the show. A tap goes there; a drag, or Alt with an arrow key, sorts. **+ View** makes a new one. In a light the picture grows finer while the view stands still, and the window of a view says how long that took.
@@ -144,6 +144,7 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
 **Notes on a drawing**
 - Dimension takes a whole circle or arc at a click; a second point makes it the distance between two. A level mark and a leader follow their line as a dimension does.
 - `dimension`, `text` and `hatch` with an `item` change that one.
+  By hand a press on the number of a picked dimension changes it.
 - Measure keeps nothing: the hint says what was read until the next pick. Two places give a length with its share along each axis, in 3D from corner to corner; Tab gives the angle at the second of three places, and then whole things: a line's length, a closed one's area less its holes, a solid's volume and surface. What was selected is read at once. A call names `refs` on the sheet, `positions` in the project, `items` or a `part`, all of its places or one `place`. What shapes another solid is no solid of its own.
 
 **Moving**
@@ -209,7 +210,7 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
   A line there is its solid for every command that takes solids: Move, or a drag, carries it along the plane of the drawing, so up and down in a section, Subtract takes it out of another, Delete deletes it. It shows on the way. The look of the line is the drawing's own. By hand a floor plan can be asked for from a page, a section or an elevation: it is cut over the plan the parts are drawn on, and it opens.
 - `In 3D`, in the list of a section's or a floor plan's view, shows the solids cut open by its plane, in perspective, with the drawing's own faces and hatches on the cut. A place of 3D shows them whole again.
 - Every project has four elevations and four sections beside 3D's perspective and axonometric. They stand in the menu of a view, show what is
-  visible, whole, and are hidden but never deleted. A call to `view` opens one by `standing`: `front`, or `section_front`. Once drawn on, one stays where it is.
+  visible, whole, and are hidden but never deleted. A call to `view` opens one by `standing`: `front`, or `section_front`. One that is drawn on still goes with the solids, unless tracing paper lies over it or it holds a line from before lines had a height.
 
 **What a part is**
 - Describe gives a name, number, role, material, layer, level and properties, to all places of a part or to one. By hand it is the panel beside a picked part.

@@ -68,7 +68,7 @@ How the Pad's tools, instruments and keys behave in the hand. The index is [DECI
   the press, until the pointer leaves the hint. A finger presses its keys at once. `apps/pad/makesway.js`, checked by `makes-way.mjs`.
 - **A finger:** two fingers zoom in the middle of a tool and keep its picks. Where a hint names a key of the keyboard, a small key stands
   there (Done, Cancel, Close, Next, Level, Upright), also in the open command line. Shift's stays down until it is pressed again or the tool
-  names it no more, and words that begin with a key keep the rest (LC5). On a narrow screen the hint wraps. `tools/pad-check/touch.mjs`
+  names it no more, and words that begin with a key keep the rest (LC5). On a screen up to 640 px wide the hint is one row at the foot that a finger slides (V400). `tools/pad-check/touch.mjs`
   drives a phone and a tablet with fingers alone.
 - **It says what the drawing does not show:** section, elevation, floor plan, break, equal parts, boundary and laser. Mirror needs no
   words, as its image is seen.

@@ -140,7 +140,7 @@ Each of these is to be an addition, never a rewrite.
 | Other CAD | Faces and edges lie on exact planes, cylinders, lines and circles |
 | Mills and lasers | Exact loops with holes, an offset that keeps arcs, the side and order of a cut as data |
 
-The 2D and the 3D kernel never edit each other: both follow the book. An outline goes up into a solid; a section, a floor plan and a view come back as paths that name their faces. A drawing on a face is still missing (6.9).
+The 2D and the 3D kernel never edit each other: both follow the book. An outline goes up into a solid; a section, a floor plan and a view come back as paths that name their faces. A drawing can be opened on a face (Work plane); that it stays there when the solid changes is still missing (6.9).
 
 ## Retiring the comparison backends
 

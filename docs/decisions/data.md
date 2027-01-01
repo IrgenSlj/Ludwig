@@ -8,7 +8,7 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Decision.** The project has materials: name, kind, colour, gloss, metal, clearness. A part, a place or a building type says one, or only a
   kind, which gives the hatch where cut. 25 are in the program's library, copied into the project at first use, so a later library changes no old book.
 - **In Paper at once** (the owner's choice, V375, over a look of its own): a solid shows its material's colour unless the part has its own. A kind
-  alone has a usual colour. Gloss and metal are kept, and show when light comes (PLAN 4.2).
+  alone has a usual colour. Gloss and metal show in a view that has a light.
 - **One way to give it.** `describe` gives a material by name, `material` makes and changes one. Two rows that give one would be two ways.
 - **What is used stays.** A material goes only once nothing is of it; a part given it meanwhile in another copy of the book keeps its look.
 - **The library's colours** were set by eye and the owner corrects them on a board: `crates/material/src/look.rs`.
@@ -169,12 +169,12 @@ related parts after a rename, and changing a type rebuilds no solid. An ordinary
 
 ## A line type made by hand is lines on top of one another (2.5, V281, V282, 2026-12-31)
 
-- **Decision:** a line type is a value of the pen, not a project record: up to eight pieces in line widths, each with a strength. One with a
+- **Decision:** a line type is a value of the pen, and a line keeps its own pieces (the project keeps its name since 2.18, below): up to eight pieces in line widths, each with a strength. One with a
   usual line type's pattern is that one. Each strength is painted as its own line over the same way, the others' pieces as gaps, so no painter
   or file needs a word for strengths. A drawing file has the faint ones paler, and says so.
 - **Decision:** a hatch without a fill is a kind of outline, `alone`, beside none and a colour. So neither fill nor outline cannot be said, and
   no colour is lost: a new one fills it again. It is picked by its line, since what lies inside shows.
-- **Would reverse:** projects that change one line type everywhere at once. Then it is a record with an id, as a layer is.
+- **Would reverse:** projects that change one line type everywhere at once. Then a line names the record, as it names its layer.
 
 ## The project keeps line types by name, and a line keeps its pieces (2.18, V403, 2026-12-31)
 
