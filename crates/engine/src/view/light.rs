@@ -40,6 +40,12 @@ fn sides(light: DVec3) -> [DVec3; 2] {
     [across, light.cross(across)]
 }
 
+/// The least and greatest of each coordinate of these corners as a light has them; of none, a box of 2 mm.
+fn reach(corners: &[DVec3], lit: impl Fn(DVec3) -> DVec3) -> [DVec3; 2] {
+    let all = corners.iter().map(|p| lit(*p)).map(|p| [p, p]);
+    all.reduce(|[a, b], [c, d]| [a.min(c), b.max(d)]).unwrap_or([DVec3::NEG_ONE, DVec3::ONE])
+}
+
 /// How far aside the shade of a point falls on the ground for each mm of its height: against the way to the light, east and north.
 pub(super) fn leans(light: DVec3) -> [f64; 2] {
     [light.x / light.z, light.y / light.z]
@@ -95,11 +101,7 @@ impl View {
             let way = spot(k, 2 * many);
             let [across, up] = sides(way);
             let lit = |p: DVec3| DVec3::new(across.dot(p), up.dot(p), -way.dot(p));
-            let ends = corners
-                .iter()
-                .map(|p| lit(*p))
-                .fold(None, |ends, p| Some(ends.map_or([p; 2], |[a, b]: [DVec3; 2]| [a.min(p), b.max(p)])));
-            let [low, high] = ends.unwrap_or([DVec3::NEG_ONE, DVec3::ONE]);
+            let [low, high] = reach(&corners, lit);
             let (mid, half) = ((low + high) / 2.0, ((high - low) / 2.0).max(DVec3::ONE) * ROOM);
             let row = |way: DVec3, k: usize| [way.x / half[k], way.y / half[k], way.z / half[k], -mid[k] / half[k]];
             (way, by_columns([row(across, 0), row(up, 1), row(-way, 2), [0.0, 0.0, 0.0, 1.0]]))
@@ -117,13 +119,24 @@ impl View {
     /// what the screen shows of the solids has room, and lies by whole texels from the model's zero: so the edge of a shadow stands still while
     /// the view turns and shifts.
     pub fn falls(&self, parts: &Parts, light: DVec3) -> [f32; 16] {
+        self.falls_each(parts, [light])[0]
+    }
+
+    /// The same for each of these lights. The solids are walked once for all of them: of a house with thousands of places that is nearly all the work.
+    pub fn falls_each(&self, parts: &Parts, lights: impl IntoIterator<Item = DVec3>) -> Vec<[f32; 16]> {
+        let corners: Vec<DVec3> = stand(parts).flatten().collect();
+        let (ends, deep) = (self.ends(parts), self.rows(parts)[2]);
+        lights.into_iter().map(|light| self.falls_on(&corners, ends, deep, light)).collect()
+    }
+
+    /// `corners` are those of all solids, `ends` where the depth begins and ends, and `deep` the row of the view's matrix for it.
+    fn falls_on(&self, corners: &[DVec3], ends: [f64; 2], deep: (DVec3, f64, f64), light: DVec3) -> [f32; 16] {
         let axes = self.axes();
         let [across, up] = sides(light);
         let lit = |p: DVec3| DVec3::new(across.dot(p), up.dot(p), -light.dot(p));
-        let [low, high] = extent(parts, lit).unwrap_or([DVec3::NEG_ONE, DVec3::ONE]);
+        let [low, high] = reach(corners, lit);
         // Only what the screen shows need be fine: its eight corners as the light has them.
         let half = self.size.map(|px| px / (2.0 * self.px_per_mm));
-        let ends = self.ends(parts);
         let corner = |i: usize| {
             let side = |bit: usize| if i >> bit & 1 == 0 { -1.0 } else { 1.0 };
             let deep = ends[i >> 2];
@@ -148,7 +161,7 @@ impl View {
         // A row of the light's matrix is so much of each way of the model from the middle, and a last number. The view's clip space gives
         // those ways back: across and high by its scale; how near the eye and the 1 by its depth and how far off it is.
         let [wide, tall] = self.size.map(|px| px / (2.0 * self.px_per_mm));
-        let (lane, by, least) = self.rows(parts)[2];
+        let (lane, by, least) = deep;
         // Where a section cuts the view, its depth goes on across and up too.
         let [aside, high, deep] = [axes.right, axes.up, axes.out].map(|way| lane.dot(way) * by);
         let nearer = self.away().map_or(0.0, |away| -1.0 / away);

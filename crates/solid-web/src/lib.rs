@@ -216,11 +216,15 @@ pub extern "C" fn solid_stand() -> u32 {
     put(HOST.with(|h| h.borrow().stand()))
 }
 
-/// What is seen from spot `k` of `of` of the sky ([`Host::sky`]); its length.
+/// What is seen from `many` of `of` spots of the sky ([`Host::sky`]), each `step` farther than the one before, from `from` such steps on and round
+/// again; its length.
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
-pub extern "C" fn solid_sky(k: u32, of: u32) -> u32 {
-    put(HOST.with(|h| h.borrow().sky(k, of)))
+pub extern "C" fn solid_sky(from: u32, many: u32, step: u32, of: u32) -> u32 {
+    let of = of.max(1);
+    let spots =
+        (from..from.saturating_add(many.min(of))).map(|k| (u64::from(k) * u64::from(step) % u64::from(of)) as u32);
+    put(HOST.with(|h| h.borrow().sky(spots, of)))
 }
 
 /// The ways to all `of` spots of the sky ([`Host::ways`]); their length.

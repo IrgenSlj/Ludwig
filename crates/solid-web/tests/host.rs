@@ -880,7 +880,7 @@ fn in_a_look_without_faces_a_pick_tells_what_lies_behind() {
 #[test]
 fn the_ways_to_the_sky_are_those_it_is_seen_from() {
     let (host, n) = (Host::default(), 64);
-    let each: Vec<u8> = (0..n).flat_map(|k| host.sky(k, n)[..12].to_vec()).collect();
+    let each: Vec<u8> = host.sky(0..n, n).chunks(19 * 4).flat_map(|spot| spot[..12].to_vec()).collect();
     assert_eq!(Host::ways(n), each);
 }
 

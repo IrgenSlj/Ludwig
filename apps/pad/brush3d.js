@@ -25,9 +25,11 @@ export function says(looks) {
 export const FINGER = globalThis.matchMedia?.('(pointer: coarse)').matches ?? false;
 /** The longest side of a phone's screen, in points. */
 const PHONE = 1024;
-/** Texels each way of what the sun sees, and of what one spot of the sky sees. With 2,048 for the sun a slanting edge was a stair of 1.5 px on a screen; on
+/** Texels each way of what the sun sees at its finest, and of what one spot of the sky sees; then of what it sees on this screen. With 2,048 for the sun a slanting edge was a stair of 1.5 px on a screen; on
  * a phone that is less than an eye tells, and a quarter of the memory. */
-const [SEES, SKY] = [FINGER && Math.max(screen.width, screen.height) <= PHONE ? 2048 : 4096, 1024];
+export const FINEST = 4096;
+const SKY = 1024;
+export const SEES = FINGER && Math.max(screen.width, screen.height) <= PHONE ? FINEST / 2 : FINEST;
 
 /** What a command has in hand, towards us and away. */
 const HELD = 'vec3(0.663, 0.761, 0.941), vec3(0.361, 0.51, 0.78)';
@@ -45,11 +47,11 @@ const CLOSED = 0.25;
 const SOFT = 0.45;
 /** Spots of the sky in one picture: what is seen from each fills a quarter of one map. */
 export const SPOTS = 4;
-// A face is lit by how far it looks at us; where there is a light, `lights` has it in shadow too, and in the shade of
+// A face is lit by how far it looks at us; where there is a light, of which `sees` is how fine, it is in shadow too, and in the shade of
 // the whole sky (sky3d.js) or, with `sky`, of a few spots of it.
 // `Batch.head` goes before it.
-const faces = (lights, sky, whole, soft) => `
-${soft ? 'uniform mat4 falls;' : ''}${lights ? 'uniform mat4 falls;\nout vec3 inlight;\nout float sunny;\nout vec3 mirrors;\nflat out vec2 shine;' : ''}
+const faces = (sees, sky, whole, soft) => `
+${soft ? 'uniform mat4 falls;' : ''}${sees ? 'uniform mat4 falls;\nout vec3 inlight;\nout float sunny;\nout vec3 mirrors;\nflat out vec2 shine;' : ''}
 ${sky ? `uniform mat4 skies[${SPOTS}];\nout vec3 insky[${SPOTS}];\nout vec4 open;` : whole || soft ? CORNERS : ''}
 uniform vec3 tone;
 uniform float much;
@@ -80,7 +82,7 @@ void main() {
   if (colour < ${FALLEN}) {
     gl_Position = seen(at);
     ${soft ? 'mat4 own = falls * mat4(texel(0), texel(1), texel(2), texel(3));\n    vec4 ownFar = falls * gl_Position;' : ''}
-    ${lights ? LIT('own', 'falls', 'sunny', 'inlight', SEES) + MIRRORS : ''}
+    ${sees ? LIT('own', 'falls', 'sunny', 'inlight', sees) + MIRRORS : ''}
     ${sky ? each((i) => LIT(`over${i}`, `skies[${i}]`, `open[${i}]`, `insky[${i}]`, SKY)) : whole || soft ? STANDS('ownFar.xyz / ownFar.w', 'own') : ''}
     return;
   }
@@ -128,7 +130,7 @@ const CLOSES = `float shut = 0.0;
   ${each((i) => `shut += max(open[${i}], 0.0) * (1.0 - texture(heights, vec3((clamp(insky[${i}].xy, 0.001, 0.999) + vec2(${i % 2}, ${i >> 1})) * 0.5, insky[${i}].z)));`)}
   shut *= ${(4 / SPOTS).toFixed(4)};`;
 // The same in a light: what it does not reach, or only grazes, has a share of its colour.
-const SUNLIT = (sky, whole) => `#version 300 es
+const SUNLIT = (sees, sky, whole) => `#version 300 es
 precision mediump float;
 uniform highp sampler2DShadow shadows;
 uniform vec3 takes;
@@ -145,14 +147,14 @@ ${IN_LIGHT}
 void main() {
   float reached = 0.0;
   // Sixteen px weighted as a smooth curve has them, so an edge is no stair. The graphics mix each two by two, so four looks do.
-  vec2 px = inlight.xy * ${SEES}.0 - 0.5, part = fract(px), rest = 1.0 - part;
+  vec2 px = inlight.xy * ${sees}.0 - 0.5, part = fract(px), rest = 1.0 - part;
   vec2 low = (rest * rest * rest + 4.0 + 3.0 * part * part * (part - 2.0)) / 6.0, high = 1.0 - low;
   vec2 first = floor(px) + 0.5 - 1.0 + (4.0 + 3.0 * part * part * (part - 2.0)) / (6.0 * low);
   vec2 last = floor(px) + 0.5 + 1.0 + part * part * part / (6.0 * high);
   for (int i = 0; i < 4; i++) {
     bvec2 far = bvec2(i & 1, i >> 1);
     vec2 much = mix(low, high, vec2(far));
-    reached += much.x * much.y * texture(shadows, vec3(mix(first, last, vec2(far)) / ${SEES}.0, inlight.z));
+    reached += much.x * much.y * texture(shadows, vec3(mix(first, last, vec2(far)) / ${sees}.0, inlight.z));
   }
   colour = in_light(lit, dark, facing, sunny, reached, takes, mirrors, shine);
   ${sky ? CLOSES : whole ? SHUT(NEAR, GRAZED) : 'float shut = 0.0;'}
@@ -292,8 +294,9 @@ export class Brush {
     this.sees = {};
     this.casts = null;
     const lists = ['looks', 'calls', 'call'];
-    this.at = made(this.batch.head() + faces(false), FRAGMENT, [...lists, 'tone', 'much']);
-    this.softer = this.shaded = this.plainly = this.sunlit = this.fine = null; // made with the first light, and with the first picture that grows finer
+    this.at = made(this.batch.head() + faces(0), FRAGMENT, [...lists, 'tone', 'much']);
+    this.softer = this.shaded = this.adding = null;
+    this.lights = new Map(); // made with the first light, and with the first picture that grows finer
     this.thin = made(this.batch.head() + EDGES, FLAT, [...lists, 'ends', 'ink']);
     this.strip = made(this.batch.head() + STRIP, FLAT, [...lists, 'ends', 'size', 'px', 'far', 'ink']);
     this.plain = made(PLAIN, FLAT, ['ink']);
@@ -354,7 +357,7 @@ export class Brush {
   softly(skies, falls, clip) {
     const { gl, batch } = this;
     const lists = ['looks', 'calls', 'call', 'falls', 'skies', 'heights', 'home', 'ways', 'takes'];
-    const lit = (this[skies ? 'shaded' : 'softer'] ??= this.made(batch.head() + faces(false, null, false, true), SOFTLY(skies, SHUT(NEAR, GRAZED, true)), lists));
+    const lit = (this[skies ? 'shaded' : 'softer'] ??= this.made(batch.head() + faces(0, null, false, true), SOFTLY(skies, SHUT(NEAR, GRAZED, true)), lists));
     gl.useProgram(lit.program);
     gl.uniformMatrix4fv(lit.falls, false, falls);
     if (skies) this.skies.reads(lit, skies, falls, clip, 6);
@@ -364,28 +367,38 @@ export class Brush {
   }
 
   /** What the light sees of the places in hand, `falls` the matrix to it: the faces painted after it are in its shadow; and with a `sky`, spots of it, in
-   * the shade of those too, else in that of `skies`, all of it, where there is one. The program for them. */
-  shadows(falls, runs, sky, skies, clip) {
+   * the shade of those too, else in that of `skies`, all of it, where there is one. The program for them; `sees` is how many texels each way the light's map has. */
+  shadows(falls, runs, sky, skies, clip, sees) {
     const { gl, batch } = this;
     const lists = ['looks', 'calls', 'call', 'falls', 'shadows', 'skies', 'heights'];
-    const kind = sky ? 'fine' : skies ? 'sunlit' : 'plainly';
-    const lit = (this[kind] ??= this.made(batch.head() + faces(true, sky, skies), SUNLIT(sky, skies), [...lists, 'home', 'ways', 'takes']));
+    const kind = `${sky ? 'fine' : skies ? 'sunlit' : 'plainly'} ${sees}`;
+    if (!this.lights.has(kind)) this.lights.set(kind, this.made(batch.head() + faces(sees, sky, skies), SUNLIT(sees, sky, skies), [...lists, 'home', 'ways', 'takes']));
+    const lit = this.lights.get(kind);
     const see = (map, unit, name, falls, wide) => {
       const across = falls.length > 1 ? 2 : 1;
-      const { texture } = (this.sees[map] ??= this.deep(across * wide, across * wide, gl.DEPTH_COMPONENT16));
-      this.casting(this.sees[map], runs, falls, wide, across);
+      const seen = (this.sees[`${map} ${wide}`] ??= this.deep(across * wide, across * wide, gl.DEPTH_COMPONENT16));
+      this.casting(seen, runs, falls, wide, across);
       gl.useProgram(lit.program);
       gl.uniformMatrix4fv(lit[name], false, falls.flatMap((matrix) => [...matrix]));
       gl.uniform1i(lit[map], unit);
       gl.activeTexture(gl.TEXTURE0 + unit);
-      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.bindTexture(gl.TEXTURE_2D, seen.texture);
       gl.activeTexture(gl.TEXTURE0);
     };
-    see('shadows', 4, 'falls', [falls], SEES);
+    see('shadows', 4, 'falls', [falls], sees);
     if (sky) see('heights', 6, 'skies', sky.map((spot) => spot.falls), SKY);
     else if (skies) this.skies.reads(lit, skies, falls, clip, 6);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.onto);
     return lit;
+  }
+
+  /** Frees what the light sees with `sees` texels each way, where no view of the window is painted from that. */
+  forgets(sees) {
+    const { [`shadows ${sees}`]: map } = this.sees;
+    if (sees === SEES || !map) return;
+    this.gl.deleteTexture(map.texture);
+    this.gl.deleteFramebuffer(map.frame);
+    delete this.sees[`shadows ${sees}`];
   }
 
   /** Paints how deep the nearest of `runs` lies into the map of `frame`, once for each matrix of `falls`: squares of `wide` texels, so many `across`. */
@@ -459,8 +472,9 @@ export class Brush {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   }
 
-  /** What is drawn on the views of the building changed. */
+  /** What is drawn on the views of the building changed, or the solids: for the `nth` time. */
   redrawn() {
+    this.nth = (this.nth ?? 0) + 1;
     if (!this.drawn) return;
     for (const { pen } of this.cuts.values()) pen.ends = null;
     this.drawn.ends = this.loose.ends = null;
@@ -475,7 +489,7 @@ export class Brush {
 
   /** Paints one view of `Solids` into its part of the canvas: its `rows`, with those marked that are picked. `dpr` is how many px of the
    * canvas one px of the box has; `bare`, for a picture, leaves the origin's mark out. With `into`, a view with a light goes to the part `lies` of a `frame`,
-   * in the shade of spots of the `sky`: for each the `way` there, and `falls`, the matrix to what is seen from it. */
+   * in the shade of spots of the `sky` (`skiesOf`), where the light's map has `sees` texels each way. */
   view(v, solids, dpr = this.canvas.width / this.canvas.clientWidth, into = null) {
     const { gl, at, batch } = this;
     const { box, looks, dress, cut, inked } = v; // `inked`: its drawing lies over the picture and has the lines
@@ -499,7 +513,7 @@ export class Brush {
     gl.disable(gl.DEPTH_TEST);
     const casts = batch.runs('indices', (p) => p.look[TONE + 4], (_, all) => [[0, all, FALLEN]]); // through the others light goes
     const { much, tone, takes } = shadows(dress);
-    const lit = light ? this.shadows(falls, casts, into?.sky, skies, clip) : above ? this.softly(skies, falls, clip) : at;
+    const lit = light ? this.shadows(falls, casts, into?.sky, skies, clip, into?.sees ?? SEES) : above ? this.softly(skies, falls, clip) : at;
     if (light || above) {
       gl.useProgram(lit.program);
       gl.uniform3fv(lit.takes, takes);

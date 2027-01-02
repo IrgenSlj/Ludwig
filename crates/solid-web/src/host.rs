@@ -683,12 +683,14 @@ impl Host {
         numbers.iter().flat_map(|x| x.to_le_bytes()).collect()
     }
 
-    /// For the shade that the solids give each other from the sky: the way to spot `k` of `of` ([`spot`]), three numbers, then the 16 from the view's clip
-    /// space to what is seen from there ([`View::falls`]); all `f32`.
-    pub fn sky(&self, k: u32, of: u32) -> Vec<u8> {
-        let way = spot(k, of.max(1));
-        let falls = self.view().falls(self.shown(), way);
-        way.to_array().iter().map(|n| *n as f32).chain(falls).flat_map(f32::to_le_bytes).collect()
+    /// For the shade that the solids give each other from the sky: for each of these spots of `of` the way there ([`spot`]), three numbers, then the 16
+    /// from the view's clip space to what is seen from it ([`View::falls_each`]); all `f32`.
+    pub fn sky(&self, spots: impl Iterator<Item = u32>, of: u32) -> Vec<u8> {
+        let ways: Vec<_> = spots.map(|k| spot(k, of)).collect();
+        let falls = self.view().falls_each(self.shown(), ways.iter().copied());
+        let each =
+            ways.iter().zip(falls).flat_map(|(way, falls)| way.to_array().map(|n| n as f32).into_iter().chain(falls));
+        each.flat_map(f32::to_le_bytes).collect()
     }
 
     /// The ways to all `of` spots of the sky ([`spot`]), three `f32` each, for what needs no more of them.
