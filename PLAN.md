@@ -44,7 +44,7 @@ The core first, then what one draws with every day, then the parts of a building
 
 | | Steps, in this order | Why | Hours |
 |---|---|---|---|
-| 1 | 10.5, 10.6 | What a cut makes again is not saved; then the limit for memory | 3 |
+| 1 | 10.6 | The limit for memory | 1 |
 | 2 | 10.8, 10.4 | **The phone opens the villa** (V575 to V581): a main bid of the project, and now its weakest place | 7 |
 | 3 | 7.4, 7.7 | The sketches that come with Ludwig, each another hand and another board (V513, V611); after line 1 of the first session | 8 |
 | 4 | 2.47, with 10.7 | Quicker rounds: page checks without a browser, large modules apart, fewer circles | 4 |
@@ -74,8 +74,7 @@ What loads, is worked out and is painted when (V565 to V567). Code: `sketchbook/
 |---|---|---|
 | 10.8 | **The villa opens on a real phone** (V575 to V581; with it all that is left of 10.2, 10.3, 10.9 and 10.12). From the address to 3D, and the longest hold on the way, on 2027-01-02: the owner's iPhone 9.0 s and 1.1 s, their tablet 4.5 s and 0.6 s, this computer 2.6 s and 0.08 s. Our check calls itself a phone and says 3 s and 0.26 s: so it is none, and its limits prove nothing there. Speed readings tells the parts of the opening now, each with what was fetched and its longest hold: one photo of the iPhone says which is the longest. Then the check is made to agree with the devices; then the longest part is shortened, one at a time. The first move into Sketch, 0.6 s on the tablet, is one of them | The check agrees with the three devices to a fifth. On the iPhone 3D stands within 5 s, 3 s at the second visit, and no hold is over 200 ms; going into Sketch holds the tablet under 100 ms. On this computer every goal in `speed.mjs` is its limit |
 | 10.4 | **Heavy work off the hand's thread:** the solids in a worker of their own, a trial, once 10.8 has shown how much of a phone's hold is theirs (on this computer a cut is a third of one). It stays only if the numbers win on all three devices, and if the page still works where there is none | The trial's numbers before and after; then a union that takes a second leaves every frame at 17 ms |
-| 10.5 | **Light saving** (findings 2, 3 and 8; V586). Built: short keys of order, a packed copy when asked for, strokes in steps: the villa 1.46 MB (2.99 before), 0.21 packed. Left: **what a cut makes again is not saved**, in a round of its own: an agent's first change brings the file to 8 MB. Then one save is measured; only if it still holds the page over 16 ms at half speed is a change saved as a change, the whole file at rest | The villa saved after an agent's change is under 1.5 MB; an older file is written back unchanged; a dimension on a line of a cut lives on; a program killed while it saves loses nothing that was said to be saved |
-| 10.6 | **Memory** (finding 25). Measured in a release build: under 50 MB without an agent, 134 with one (272 before), 300 to 440 after many changes, nearly all of it for saves of 8.9 MB. Left, after 10.5: measure again, then a limit | The number stands in the check of the limits, and an hour of work does not raise it |
+| 10.6 | **Memory** (finding 25). Measured in a release build, the villa with a window, 2027-01-02: 44 MB without an agent, 141 once one has read, 382 at most after many changes (481 before the lighter file), and it falls again. Left: what the rest is, then a limit | The number stands in the check of the limits, and an hour of work does not raise it |
 | 10.7 | **The large modules by what they answer for.** Over 40 KB or 1,000 lines on 2027-01-02: `solid-web`'s `host.rs` and its tests, `engine`'s `solids.rs`, the page's `solid.js`, `in_space.rs` of `drafting`'s tests; next to it `pad/mod.rs`. Seven functions over 100 lines, and 128 circles between modules, 88 of them in `book` | None of these files or functions over its size; fewer circles than before the round, none of them new |
 
 ## 2. Hand aids and windows
@@ -206,7 +205,7 @@ Steps that nobody builds until the owner says so. They keep their numbers and th
 | 5.6 | Any language, by a font of one's own that fills in what our lettering lacks (V102, D1d) | Its outlines are kept in the file; a font that forbids it is refused by name |
 | 5.8 | Building files (IFC): first which ones a studio is sent most | Link two revisions. Keep units, origin, external ids and local annotations. Identify changed and removed parts |
 | 6.10 | Free surfaces, only when a building needs them: a twisted panel, a smooth loft, ground over points (K6) | Each says how far it is from what it was given |
-| 8.1 | Frozen models as packed parts, read when opened (ON7); lines that are worked out are 10.5's | The villa with five frozen models is smaller than it is alone today, and opens as fast; one damaged part never closes the project |
+| 8.1 | Frozen models as packed parts, read when opened (ON7); lines that are worked out are left out already | The villa with five frozen models is smaller than it is alone today, and opens as fast; one damaged part never closes the project |
 | 8.3 | Phases as headings over the models, and the command Check: an agent gives the types that are clear and reports what is unidentified, missing or extra (ON9) | A model without types gets them by one request |
 | 8.5 | The last commands with nothing behind them: Setback, Envelope, Floors (X14). All are built, none is taken out (V336) | Each works by hand and by call, and the list `WAITING` in `drafting/tests/drafting/table.rs` holds only what the page itself runs |
 
