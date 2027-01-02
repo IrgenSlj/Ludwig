@@ -343,8 +343,11 @@ fn a_scope_cannot_move_to_another_connection_with_the_same_pad_seed() {
 #[test]
 fn oversized_live_inspection_refuses_the_record() {
     on_both(|doc| {
+        // A new name has an end; an older file may hold a longer one.
         let base = scope(doc);
-        doc.pad().command(Command::RenameSheet { sheet: base.sheet, name: "wide".repeat(9000) }).unwrap();
+        doc.pad().command(Command::RenameSheet { sheet: base.sheet, name: "wide".into() }).unwrap();
+        let book = doc.pad().book().to_json().replace("\"wide\"", &format!("{:?}", "wide".repeat(9000)));
+        doc.pad().command(Command::Load { book }).unwrap();
         assert_eq!(doc.inspect(Query::Items { offset: 0 }).unwrap_err().code, "record_too_large");
     });
 }

@@ -259,5 +259,5 @@ fn kinds(all: &Keyed<String, usize>) -> String {
 
 /// A name of the file, which may be longer there than a book has them; room stays for a number.
 fn short(name: &str) -> &str {
-    name.char_indices().nth(LONGEST - 8).map_or(name, |(end, _)| name[..end].trim_end())
+    name.char_indices().nth(LONGEST - 8).and_then(|(end, _)| name.get(..end)).map_or(name, str::trim_end)
 }
