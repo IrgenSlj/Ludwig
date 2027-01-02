@@ -132,6 +132,8 @@ What a drawing of the building shows is in [views.md](views.md). The index is [D
   lettering have no line, so they are not there. The 2D module gives the points, as it has the whole book; the 3D module knows only the parts.
 - **Evidence:** `crates/book/tests/book/dress.rs`, `crates/book/tests/book/figures.rs`, `crates/drafting/tests/drafting/same_model.rs`, `crates/solid-web/tests/host.rs`, `tools/pad-check/looks.mjs`, `drawn-looks.mjs`. Four views of the glass house
   in four looks paint in 9 to 15 ms, one in about 5.5 ms, the same with its figures.
+- **In one plane the solid face shows (4.12).** What is seen through lies a hair further back than a solid face does, so water let into a slab does not flicker
+  (`tools/pad-check/flush.mjs`).
 - **Rejected:** looks made of loose switches for faces, lines and shade (sixty mixes, most of them ugly); a tint for smoke that is sorted by depth
   (one tint looks the same in any order).
 - **Would reverse:** a look of one's own, with its own colours; the five are then the ones to begin with, as the print looks are.

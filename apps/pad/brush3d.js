@@ -22,6 +22,9 @@ const AWAY = 'vec3(0.7308, 0.7175, 0.676)';
 const HELD = 'vec3(0.663, 0.761, 0.941), vec3(0.361, 0.51, 0.78)';
 /** What is picked at rest: blue edges, so many px wide, and this much blue over its own colour, which is still told (V408). */
 const [WIDE, TINT] = [2.5, 0.22];
+/** How far what is seen through lies behind its plane, by its slope and in the graphics' steps of depth, where a solid face has 1 and 1: in one plane
+ * with a solid one, as water let into a slab, the solid one shows, and not the two in turn. */
+const FLUSH = [2, 2];
 /** How much darker a face is that sees nothing of the sky. */
 const CLOSED = 0.25;
 /** The same of the ground in soft light, where nothing else says how a solid stands on it. */
@@ -516,7 +519,9 @@ export class Brush {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
+    gl.polygonOffset(...FLUSH);
     faces((p) => cover(p) < 1);
+    gl.polygonOffset(1, 1);
     gl.depthMask(true);
     gl.colorMask(false, false, false, false);
     faces((p) => cover(p) < 1 && p.look[TONE + 4]);
