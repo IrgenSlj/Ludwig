@@ -42,6 +42,8 @@
 - **Dealt by length** (2027-01-01, `tools/pad-check/dealt.mjs`): the page checks went to the machines by their place in the list, so one new check moved all
   after it. The two longest of 3D came to one machine, on an evening when GitHub's were 1.4 times slower (the page before, run again, was too), and
   one had no answer within its minute, twice. Now the longest goes first, to the machine with the least to do, and at most two heavy ones run beside each other.
+  A part that is missing from the list of the long ones counts as light: `view-menu` (140 s there) and `picture` ran as third and fourth beside two heavy ones, and
+  four parts had no answer within their minute (2027-01-02). The list now has what each took there in two runs; whoever adds a part that takes 20 s writes it in.
   The paint that goes by the clock comes after all others: beside 3D its water was dry before the check looked.
 - **The random tool calls** open their damaged books in four tests for each share: the same 2,400 books, none left out. One share alone took 39 s, longer than
   all other native tests; the longest of the sixteen takes 14. A long hunt (`ODD_CALLS`) and a single book (`ODD_ONLY`) run whole, in the first of the four.
