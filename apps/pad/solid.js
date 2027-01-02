@@ -16,6 +16,8 @@ import { SPARE } from './picture3d.js';
 import { AXONOMETRIC, PERSPECTIVE } from './setup.js';
 import { QUIET, Settle } from './settle3d.js';
 
+const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+
 const SOLID_WASM = new URL('./solid.wasm', import.meta.url);
 /** As many parts as have room for their notes under the model. */
 const FEW = 3;
@@ -177,12 +179,31 @@ export class Solids {
   /** Loads the module, once; after a failure the next call tries again. */
   load() {
     this.loading ??= instantiate(SOLID_WASM)
+      .then((x) => this.grown(x).catch(() => instantiate(SOLID_WASM))) // one that stops on this book is opened anew, and says so at the next reading
       .then((x) => (this.x = this.guarded(x)))
       .catch((e) => {
         this.loading = null;
         throw e;
       });
     return this.loading;
+  }
+
+  /** The module `x` once it has made the book's solids, a few at a time, as many as some 20 ms take: a large project has seconds of them, and until then
+   * the module is on its way, and the hand draws. */
+  async grown(x) {
+    const book = this.parts();
+    const at = x.io_reserve(book.length);
+    new Uint8Array(x.memory.buffer, at, book.length).set(book);
+    let more = x.solid_begin(book.length);
+    for (let from = 0, many = 1; more; ) {
+      const began = performance.now();
+      more = x.solid_grow(from, many);
+      from += many;
+      const took = performance.now() - began;
+      many = took < 10 ? 2 * many : took > 30 ? Math.ceil(many / 2) : many;
+      if (!document.hidden) await pause(0);
+    }
+    return x;
   }
 
   /** The module's exports, where a fault in one drops them all: after a trap its memory holds nothing to go by. */
@@ -226,7 +247,6 @@ export class Solids {
    * a page out of sight, where a timer takes a second: there it is one go. */
   async arrived() {
     const { x } = this;
-    const pause = (ms) => new Promise((done) => setTimeout(done, ms));
     while (this.on && (this.opening || (this.stale && this.gl)) && !document.hidden) await pause(20);
     const book = this.x === x ? this.parts() : [];
     const asked = new Uint8Array(book.length + 3);

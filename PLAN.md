@@ -13,7 +13,7 @@ The one list of open work. A finished step leaves this file: git has its commit,
 
 Villa Vergon, the owner's own house, comes with it. What each finished step left behind stands in the documents, which were read against them on 2027-01-01 (V488).
 
-**Speed comes first now** (V565 to V567; [the rules and limits](docs/decisions/speed.md)). On the villa 3D turns and a plan moves at the screen's 60 frames, its largest plan opens in 182 ms, and a line holds the window for 56. Its solids are all checked after 5 s; the goal is 1.5.
+**Speed comes first now** (V565 to V567; [the rules and limits](docs/decisions/speed.md)). On the villa 3D turns and a plan moves at the screen's 60 frames, its largest plan opens in 182 ms, and a line holds the window for 56. Its solids are all checked after 2 s, where it was 5; the goal is 1.5.
 
 Check Rust, advice and site publication separately at the pushed commit. A failed publish leaves the older site. `crates/cli/tests/cli/odd_input.rs` feeds the program random calls and damaged files, 400,000 of them each night; what it finds comes before all else.
 

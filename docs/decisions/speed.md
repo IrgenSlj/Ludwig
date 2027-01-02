@@ -16,8 +16,10 @@ The index is [DECISIONS.md](../DECISIONS.md). Sizes: [size.md](size.md).
   the whole model written as text to see that it was the same, after each line (74 ms); the shade on the ground, after each line on a flat drawing (up to 230 ms).
 - **What the solids are made from has a sign** (`Book::made_from`): the id, version and nonce of each record in it. Where it is the same the solids, their cuts and
   their shade stay as they are. The solids' module counts how often it read another model, as a call that is only tried leaves one there.
+- **What takes long is done ahead, a little at a time**: the solids before their module counts as here (`Host::grow`), and the drawings cut from them once 3D shows
+  them (`Host::ahead`). What asks for all of it finds it ready, so nothing else knows of it. Until the solids are there a part is noted as not tried yet, as it was before.
 - **The graphics are timed a few times and then no more.** To time them the page has to wait for them.
-- **Measured** before and after, on a Mac with a graphics card: the villa turned 50 → 17 ms a frame; its largest plan opened 600 → 182 ms; a line with one view 150 → 56 ms,
+- **Measured** before and after, on a Mac with a graphics card: the villa turned 50 → 17 ms a frame; its largest plan opened 600 → 182 ms; its solids all checked 5 → 2 s after the address; a line with one view 150 → 56 ms,
   with four 267 → 56; undo with four 217 → 53. Of what is left of a line nearly all is the save, which writes the whole book (10.5).
 - **Rejected:** memory shared between threads, which needs headers that the public page cannot send; simpler solids far away, as the villa turns at 60 frames without.
 - **What would change it:** a model of some 5,000 parts where a single view takes over 50 ms to work out.

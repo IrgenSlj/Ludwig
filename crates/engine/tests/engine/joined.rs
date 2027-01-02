@@ -6,7 +6,8 @@ use ludwig_book::Point3;
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::model::{By, Definition, How, PartId, With};
-use ludwig_engine::solids::Face;
+use ludwig_engine::solids::{Face, Solids};
+use ludwig_kernel::SolidKernel;
 use ludwig_plane::path::Path;
 
 fn rectangle(x: [f64; 2], y: [f64; 2]) -> Path {
@@ -120,6 +121,18 @@ fn parts_are_joined_and_what_they_have_in_common_is_left() {
     near(volume(&r), DOOR);
     assert_eq!(seen(&r), ["wall"]);
     assert_eq!(r.held.get(), 3, "both parts' own solids and the one made of them");
+}
+
+/// Made one at a time, each part first and then what is made of several, they are all there when the book is followed.
+#[test]
+fn what_is_made_ahead_is_not_made_again() {
+    let mut r = wall();
+    make(&mut r, By::Join);
+    let mut ahead = Solids::new(Box::new(SolidKernel::default()));
+    let steps = (0..).take_while(|from| ahead.grow(&r.book, *from, 1)).count();
+    assert_eq!(steps, 2, "the wall, the door, and with the last step the two as one");
+    ahead.follow(&r.book);
+    assert_eq!(ahead.part(&pid("wall")).unwrap().as_ref().unwrap().shape.measures, r.shape("wall").measures);
 }
 
 /// The others are taken as they stand in the world, all their places, from the part's first place; its other places show

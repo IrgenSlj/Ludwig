@@ -11,7 +11,7 @@ const LIMITS = {
   'the page answers': { of: 'up', goal: 500, today: 700 },
   'every solid is checked': { of: 'up', goal: 1500, today: 3500 },
   'every drawing of them is cut': { of: 'up', goal: 2500, today: 5500 },
-  'opening it': { of: 'held', goal: 50, today: 2500 },
+  'opening it': { of: 'held', goal: 50, today: 1200 },
   'turn in 3D': { of: 'frame', goal: 17, today: 21 },
   'zoom in 3D': { of: 'frame', goal: 17, today: 21 },
   'pan on the plan': { of: 'frame', goal: 17, today: 21 },

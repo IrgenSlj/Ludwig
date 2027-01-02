@@ -9,6 +9,7 @@
 
 #![cfg_attr(not(test), warn(clippy::unwrap_used, clippy::too_many_lines))]
 
+mod ahead;
 mod camera;
 mod host;
 mod walk;
@@ -83,6 +84,22 @@ pub extern "C" fn solid_cut(n: u32) -> u32 {
         Ok(cuts) => put(cuts),
         Err(why) => REFUSED | put(why),
     })
+}
+
+/// Takes the book in the buffer's first `n` bytes, to make its solids with [`solid_grow`]; 0 where it is none.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn solid_begin(n: u32) -> u32 {
+    let mut book = IO.with(|io| std::mem::take(&mut *io.borrow_mut()));
+    book.truncate(n as usize);
+    HOST.with(|h| h.borrow_mut().begin(&book)).is_ok().into()
+}
+
+/// Makes `many` of them from number `from` on ([`Host::grow`]); 0 once all are made.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn solid_grow(from: u32, many: u32) -> u32 {
+    HOST.with(|h| h.borrow_mut().grow(from as usize, many as usize)).into()
 }
 
 /// Works out view `nth` of the book read last ([`Host::ahead`]); 0 where there is none.

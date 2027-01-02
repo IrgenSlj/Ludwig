@@ -328,24 +328,49 @@ impl Solids {
         self.parts.iter().find(|(p, _)| p == id).map(|(_, r)| r)
     }
 
+    /// Makes `many` solids of `book` ahead of [`Solids::follow`], which then has them at hand, from the one numbered `from` on: first every part's own,
+    /// then what is made of several. Whether there are more. So a host makes them a few at a time, and the hand may come between.
+    pub fn grow(&mut self, book: &Book, from: usize, many: usize) -> bool {
+        let live = live(book);
+        let mut figures = HashMap::new();
+        for part in live.iter().skip(from).take(many) {
+            let figure = figures.entry(part.def.of.0.as_str()).or_insert_with(|| book.figure_items(&part.def.of));
+            let built = self.build(part, figure.as_ref());
+            self.built.insert(part.id(), built);
+        }
+        let Some(to) = (from + many).checked_sub(live.len()) else { return true };
+        let index = joined::index(&live);
+        let order = joined::order(&live, &index);
+        for &(part, round) in order.iter().take(to).skip(from.saturating_sub(live.len())) {
+            let was = self.joined.remove(&part.id());
+            let joined = self.join_one((part, round), was, &index, book.figure_items(&part.def.of).as_ref());
+            self.joined.insert(part.id(), joined);
+        }
+        to < order.len()
+    }
+
+    /// A part's own solid, as it was where it is still made from the same.
+    fn build(&mut self, part: &Part, figure: Option<&Items>) -> Built {
+        let from = inputs(figure, &part.def);
+        match self.built.remove(&part.id()) {
+            Some(built) if built.from == from => built,
+            old => {
+                self.release(old.map(|b| b.made));
+                self.serial += 1;
+                Built { made: make(self.kernel.as_mut(), &from, self.policy), from, serial: self.serial }
+            }
+        }
+    }
+
     /// Brings the solids up to the book. Gives the parts whose shape it made anew or found it can no longer make, in
     /// the book's order, and those seen again; a part that was only renamed or stood elsewhere is not among them.
     pub fn follow(&mut self, book: &Book) -> Vec<PartId> {
-        let live: Vec<&Part> = book.parts.iter().filter(|p| !p.meta.deleted).collect();
+        let live = live(book);
         let (mut kept, mut figures) = (HashMap::new(), HashMap::new());
         for part in &live {
-            let (id, def) = (part.id(), &part.def);
-            let figure = figures.entry(def.of.0.as_str()).or_insert_with(|| book.figure_items(&def.of));
-            let from = inputs(figure.as_ref(), def);
-            let built = match self.built.remove(&id) {
-                Some(built) if built.from == from => built,
-                old => {
-                    self.release(old.map(|b| b.made));
-                    self.serial += 1;
-                    Built { made: make(self.kernel.as_mut(), &from, self.policy), from, serial: self.serial }
-                }
-            };
-            kept.insert(id, built);
+            let of = &part.def.of;
+            let figure = figures.entry(of.0.as_str()).or_insert_with(|| book.figure_items(of));
+            kept.insert(part.id(), self.build(part, figure.as_ref()));
         }
         let gone = std::mem::replace(&mut self.built, kept);
         for old in gone.into_values() {
@@ -386,32 +411,42 @@ impl Solids {
     fn join(&mut self, index: &joined::Parts, order: &[(&Part, bool)], figures: &HashMap<&str, Option<Items>>) {
         let mut old = std::mem::take(&mut self.joined);
         for &(part, round) in order {
-            let id = part.id();
-            let first = self.built[&id].serial;
-            let with: Vec<With> = part.def.with.iter().map(|w| self.with(index, &part.def, w)).collect();
-            let figure = figures.get(part.def.of.0.as_str()).and_then(Option::as_ref);
-            let halves: Vec<Half> = part.def.halves.iter().map(|h| half(figure, h)).collect();
-            let from = (first, with, halves, round);
-            let joined = match old.remove(&id) {
-                Some(joined) if joined.from == from => joined,
-                was => {
-                    self.release(was.map(|j| j.made));
-                    self.serial += 1;
-                    let mut made =
-                        Err(Refusal::new("made_with_itself", "it is made with itself, by way of other parts"));
-                    if !round {
-                        let of = |id: &PartId| self.made(id).map(|(made, _)| made.clone());
-                        let tools: Vec<Option<Made>> = from.1.iter().map(|w| of(&w.part)).collect();
-                        let first = self.built[&id].made.clone();
-                        made = first.and_then(|first| joined::make(self.kernel.as_mut(), first, &from, &tools));
-                    }
-                    Joined { from, made, serial: self.serial }
-                }
-            };
+            let (id, figure) = (part.id(), figures.get(part.def.of.0.as_str()).and_then(Option::as_ref));
+            let joined = self.join_one((part, round), old.remove(&id), index, figure);
             self.joined.insert(id, joined);
         }
         for gone in old.into_values() {
             self.release(Some(gone.made));
+        }
+    }
+
+    /// A part with those it is made with, as it `was` where it is still made from the same.
+    fn join_one(
+        &mut self,
+        (part, round): (&Part, bool),
+        was: Option<Joined>,
+        index: &joined::Parts,
+        figure: Option<&Items>,
+    ) -> Joined {
+        let id = part.id();
+        let first = self.built[&id].serial;
+        let with: Vec<With> = part.def.with.iter().map(|w| self.with(index, &part.def, w)).collect();
+        let halves: Vec<Half> = part.def.halves.iter().map(|h| half(figure, h)).collect();
+        let from = (first, with, halves, round);
+        match was {
+            Some(joined) if joined.from == from => joined,
+            was => {
+                self.release(was.map(|j| j.made));
+                self.serial += 1;
+                let mut made = Err(Refusal::new("made_with_itself", "it is made with itself, by way of other parts"));
+                if !round {
+                    let of = |id: &PartId| self.made(id).map(|(made, _)| made.clone());
+                    let tools: Vec<Option<Made>> = from.1.iter().map(|w| of(&w.part)).collect();
+                    let first = self.built[&id].made.clone();
+                    made = first.and_then(|first| joined::make(self.kernel.as_mut(), first, &from, &tools));
+                }
+                Joined { from, made, serial: self.serial }
+            }
         }
     }
 
@@ -588,6 +623,11 @@ impl Solids {
             self.kernel.release(shape);
         }
     }
+}
+
+/// The parts that are not gone, in the book's order.
+fn live(book: &Book) -> Vec<&Part> {
+    book.parts.iter().filter(|p| !p.meta.deleted).collect()
 }
 
 fn inputs(figure: Option<&Items>, def: &Definition) -> Inputs {

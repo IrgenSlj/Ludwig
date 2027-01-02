@@ -883,3 +883,18 @@ fn the_ways_to_the_sky_are_those_it_is_seen_from() {
     let each: Vec<u8> = (0..n).flat_map(|k| host.sky(k, n)[..12].to_vec()).collect();
     assert_eq!(Host::ways(n), each);
 }
+
+#[test]
+fn solids_made_a_few_at_a_time_are_those_made_at_once() {
+    let text = book().of_parts().to_json();
+    let mut at_once = Host::default();
+    let whole = at_once.follow(text.as_bytes()).unwrap();
+    let mut host = Host::default();
+    host.begin(text.as_bytes()).unwrap();
+    let steps = (0..).take_while(|from| host.grow(*from, 1)).count();
+    assert!(steps <= book().parts.len(), "it ends with the last: {steps}");
+    assert!(!host.grow(0, 1), "and then nothing is left to come");
+    assert_eq!(host.follow(text.as_bytes()).unwrap(), whole);
+    assert_eq!(host.mesh(0), at_once.mesh(0));
+    assert!(host.begin(b"{").is_err());
+}

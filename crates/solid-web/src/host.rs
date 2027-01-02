@@ -51,6 +51,8 @@ pub struct Host {
     reads: u32,
     /// The corners of what was named last, for [`Move::Near`] and [`Move::About`].
     named: Vec<Corners>,
+    /// The book whose solids are made a few at a time, before it is read ([`Host::begin`]).
+    pub(crate) coming: Option<Book>,
     /// The least of the book that was followed last.
     pub(crate) book: Book,
     /// Indices in that book, including tools consumed by a cut. Never used for iteration.
@@ -146,6 +148,7 @@ impl Default for Host {
             told: None,
             reads: 0,
             named: Vec::new(),
+            coming: None,
             book: Book::new(""),
             positions: HashMap::new(),
             views: vec![Sight::new()],
@@ -391,11 +394,6 @@ impl Host {
             }
         };
         Ok(&self.told.insert(told).1)
-    }
-
-    /// Works out view `nth` of the book read last, for [`Host::cut`] to have at hand; whether there is one.
-    pub fn ahead(&mut self, nth: usize) -> bool {
-        self.solids.ahead(&self.book, nth)
     }
 
     /// The solids of the book in `text` as a STEP file made at `when`, as JSON: the file's `text`, and why each part `left` out is.
