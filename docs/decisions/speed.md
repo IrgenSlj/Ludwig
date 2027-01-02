@@ -18,6 +18,10 @@ The index is [DECISIONS.md](../DECISIONS.md). Sizes: [size.md](size.md).
   their shade stay as they are. The solids' module counts how often it read another model, as a call that is only tried leaves one there.
 - **What takes long is done ahead, a little at a time**: the solids before their module counts as here (`Host::grow`), and the drawings cut from them once 3D shows
   them (`Host::ahead`). What asks for all of it finds it ready, so nothing else knows of it. Until the solids are there a part is noted as not tried yet, as it was before.
+- **A picture is as fine as an eye sees (10.8, V576).** What bends both ways was cut to 0.05 mm whatever its size: the crowns of nine trees were 1.57 of the 1.63 million
+  triangles of the villa, painted in each frame and for each spot of the sky, and the browser of a phone gave up. They lie within 1/1500 of the radius now
+  (`Body::looked_at`), some 7,000 for a ball of any size. What is measured is as exact as before. 3D has two px to a point at most, where a phone has three. On a screen of
+  a phone at half this computer's speed the villa stands after 2.6 s, 16.5 before; its surfaces take 6 MB of the graphics, 85 before.
 - **The graphics are timed a few times and then no more.** To time them the page has to wait for them.
 - **Measured** before and after, on a Mac with a graphics card: the villa turned 50 → 17 ms a frame; its largest plan opened 600 → 182 ms; its solids all checked 5 → 2 s after the address; a line with one view 150 → 56 ms,
   with four 267 → 56; undo with four 217 → 53. Of what is left of a line nearly all is the save, which writes the whole book (10.5).

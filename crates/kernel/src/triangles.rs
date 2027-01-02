@@ -58,6 +58,11 @@ const TWISTS: f64 = 32.0;
 /// twice the parts, so of a ball of 1 km there would be a hundred million.
 const MOST: usize = 1_000_000;
 
+/// How far from a face that bends both ways its triangles may lie where they are only looked at, in shares of its radius: two thirds of a px where that
+/// is as long as 1,000 px. So a ball of any size has about 7,000 of them. To 0.05 mm one of 4 m had 219,000, and nine crowns of trees were 96 % of
+/// what a phone painted of a house (V576).
+const LOOKED_AT: f64 = 1.0 / 1500.0;
+
 impl Fineness {
     fn parts(&self, edge: &Course) -> usize {
         match edge {
@@ -94,11 +99,22 @@ impl Fineness {
     }
 }
 
+/// A face that bends both ways: how wide it is, how far round it goes, its edges from row to row, and how high it is on a ball that these do not tell.
+struct Bent {
+    wide: f64,
+    turn: f64,
+    edges: Vec<usize>,
+    high: Option<f64>,
+}
+
 impl Body {
-    /// This fineness, or the finest under it with which the body has no more than about [`MOST`] triangles.
-    pub fn eased(&self, mut fine: Fineness) -> Fineness {
-        // Of each such face how wide it is, how far round it goes, its edges from row to row, and how high it is on a ball that these
-        // do not tell.
+    /// This fineness, or a coarser one that looks the same: for a picture, not to measure by.
+    pub fn looked_at(&self, fine: Fineness) -> Fineness {
+        let wide = self.bent_twice().iter().fold(0.0, |most: f64, f| most.max(f.wide));
+        self.eased(Fineness { bow: fine.bow.max(wide * LOOKED_AT), ..fine })
+    }
+
+    fn bent_twice(&self) -> Vec<Bent> {
         let turned = |f: &Face| {
             let r = f.surface.patch()?;
             let flat = self.flat(f);
@@ -107,12 +123,22 @@ impl Body {
             let high = if self.trimmed(f, &flat) { Some((to.y - from.y) / r.of.ball()?.1) } else { None };
             let wide = |k: u8| r.wide(r.of.meridian.at(from.y + (to.y - from.y) * f64::from(k) / 4.0));
             let rows: Vec<usize> = f.loops[0].clone().filter(|c| self.step(*c, &r).y != 0.0).collect();
-            Some(((0..=4).map(wide).fold(0.0, f64::max), (to.x - from.x) / RADIAN, rows, high))
+            Some(Bent {
+                wide: (0..=4).map(wide).fold(0.0, f64::max),
+                turn: (to.x - from.x) / RADIAN,
+                edges: rows,
+                high,
+            })
         };
-        let faces: Vec<_> = self.faces.iter().filter_map(turned).collect();
+        self.faces.iter().filter_map(turned).collect()
+    }
+
+    /// This fineness, or the finest under it with which the body has no more than about [`MOST`] triangles.
+    pub fn eased(&self, mut fine: Fineness) -> Fineness {
+        let faces = self.bent_twice();
         let count = |fine: &Fineness| -> usize {
             let rows = |all: &[usize]| all.iter().map(|c| self.parts(*c, fine)).max().unwrap_or(1);
-            let each = faces.iter().map(|(wide, turn, edges, high)| {
+            let each = faces.iter().map(|Bent { wide, turn, edges, high }| {
                 let rows = high.map_or_else(|| rows(edges), |angle| fine.count(*wide, angle));
                 2 * rows * fine.count(*wide, *turn)
             });

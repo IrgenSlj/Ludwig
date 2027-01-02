@@ -78,8 +78,7 @@ try {
   await click([3500, -2000]);
   await until(tab, () => {
     const sheet = JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Ground floor');
-    const ends = sheet.items.filter((i) => !i.meta.deleted).map((i) => JSON.stringify(i));
-    return ends.filter((t) => t.includes('4000')).length;
+    return sheet.items.filter((i) => !i.meta.deleted && i.body.spans.some(({ to }) => to[0] === 4000)).length;
   }, (n) => n === 0, 'in view: Trim takes the end of a line in 3D');
   check((await on(tab, lines)) === had, 'in view: and leaves the rest of it');
   await tab.key('Escape');

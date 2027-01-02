@@ -140,6 +140,10 @@ try {
   };
   const stands = await on(tab, under);
   check(stands.keys > 4 && stands.wide > 100 && !stands.on.length && !stands.cut, `phone: the words of 3D leave every key free, and are whole: ${JSON.stringify(stands)}`);
+  // A screen of three px to a point: the solids are painted with two (V576), what is drawn with all.
+  await tab.raw('Emulation.setDeviceMetricsOverride', { width: 400, height: 844, deviceScaleFactor: 3, mobile: true });
+  const fine = () => ['solid', 'pad'].map((id) => document.getElementById(id)).map((c) => Math.round(c.width / c.clientWidth)).join();
+  await until(tab, fine, (s) => s === '2,3', 'phone: how finely 3D and the paper are painted');
   if (process.env.SHOT) writeFileSync(`${process.env.SHOT}-phone.png`, Buffer.from(await tab.shot(), 'base64'));
 } finally {
   await close();

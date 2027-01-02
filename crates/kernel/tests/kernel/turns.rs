@@ -412,3 +412,18 @@ fn a_giant_ball_is_drawn_coarser_and_measured_exactly() {
     let (count, as_asked) = drawn(1e6);
     assert!(!as_asked && (250_000..1_100_000).contains(&count), "{count}");
 }
+
+/// A ball is as round to the eye at any size, and no heavier for it; what is small, or bends one way alone, is drawn as finely as asked.
+#[test]
+fn a_ball_is_looked_at_with_a_few_thousand_triangles() {
+    let fine = Fineness { bow: 0.05, turn: 0.25 };
+    for radius in [60.0, 2_200.0, 1e6] {
+        let ball = about_y(&[half(radius, 0.0)], None).unwrap().body;
+        let eased = ball.looked_at(fine);
+        let count: usize = ball.draw(eased).unwrap().faces.iter().map(|f| f.triangles.len()).sum();
+        assert!((1_000..9_000).contains(&count), "{radius}: {count}");
+        assert!(eased.bow <= fine.bow.max(radius / 1_500.0) + 1e-9, "{radius}: {eased:?}");
+    }
+    let small = about_y(&[half(5.0, 0.0)], None).unwrap().body;
+    assert_eq!(small.looked_at(fine), fine);
+}

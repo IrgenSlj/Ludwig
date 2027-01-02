@@ -10,11 +10,12 @@ use ludwig_agent::tools::Table;
 use ludwig_book::file::{File, Handed};
 use ludwig_book::model::Book;
 use ludwig_local::saved_file::{OpenedFile, SaveError};
+use ludwig_sketchbook::pad::Command;
 use serde_json::{Value, json};
 use std::io::{self, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 
-/// An empty drawing. A file that is there stays as it is. A name with no ending gets Ludwig's own, `.mies`.
+/// An empty project, as the page's: Top, the other views once they are asked for, and no solid. A file that is there stays as it is. A name with no ending gets Ludwig's own, `.mies`.
 pub fn new(args: &[String]) -> Done {
     let [path] = args else { return Err(Fail::usage("new")) };
     if path == "-" {
@@ -25,7 +26,8 @@ pub fn new(args: &[String]) -> Done {
     if !named {
         path.set_extension("mies");
     }
-    let pad = pad();
+    let mut pad = pad();
+    pad.command(Command::Program { program: "ludwig".into() }).expect("a program of ours");
     make(&path, File { book: format!("{}\n", pad.book().to_json()).into(), parts: Vec::new() })?;
     if !named {
         eprintln!("made {}", path.display());

@@ -95,6 +95,10 @@ try {
   });
   const undo = () => on(tab, () => window.pad.send({ do: 'undo' }));
 
+  // What a phone has to paint again in each frame, and to hold (V576): nine round trees were 96 % of it.
+  const heavy = await on(tab, () => [...window.pad.solids.meshes.values()].reduce((sum, m) => sum + m.indices.length / 3, 0));
+  check(heavy < 200_000, `speed: the villa is painted with ${heavy} triangles`);
+
   await show('');
   await smooth('turn in 3D', () => tab.turn(...way));
   await smooth('zoom in 3D', wheel);

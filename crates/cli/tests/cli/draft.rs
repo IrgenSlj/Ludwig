@@ -448,6 +448,14 @@ fn the_cli_makes_a_book_and_runs_one_command_on_it() {
     assert!(made.status.success(), "{}", String::from_utf8_lossy(&made.stderr));
     let sheet = String::from_utf8(made.stdout).unwrap().trim().to_owned();
     assert!(refused(&["new", &book]).contains("there already"));
+    // It begins as the page's: one view that every project has, and nothing on it (V573).
+    let begun = json(&["sheets", &book], "");
+    assert_eq!(begun["rows"].as_array().map(Vec::len), Some(1), "{begun}");
+    assert_eq!(
+        (&begun["rows"][0]["name"], &begun["rows"][0]["id"]),
+        (&"Top".into(), &sheet.as_str().into()),
+        "{begun}"
+    );
 
     let line = r#"{"refs":[[10,20],[40,60]]}"#;
     let drawn = json(&["call", &book, "line", line, "--checks", r#"[{"item":0,"length":50}]"#], "");
@@ -500,7 +508,10 @@ fn a_figure_drawn_with_no_window_has_the_lines_of_its_scale() {
     assert_eq!([&top, &under].map(|on| drawn_for(on)), [50.0, 50.0]);
     let placed = figure("Placed");
     let view = format!(r#"{{"figure":"{placed}","scale":20,"middle":[100,100]}}"#);
-    json(&["call", &book, "place_view", &view, "--sheet", "sheet-1"], "");
+    json(&["call", &book, "new_sheet", r#"{"name":"Page"}"#], ""); // a new project has views alone, and no page
+    let saved: Value = serde_json::from_str(&std::fs::read_to_string(&book).unwrap()).unwrap();
+    let page = saved["sheets"].as_array().unwrap().iter().find(|s| s["head"]["name"] == "Page").unwrap();
+    json(&["call", &book, "place_view", &view, "--sheet", page["head"]["meta"]["id"].as_str().unwrap()], "");
     assert_eq!(drawn_for(&placed), 20.0);
     std::fs::remove_dir_all(&dir).unwrap();
 }

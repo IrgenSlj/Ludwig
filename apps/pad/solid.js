@@ -34,6 +34,9 @@ const HOME = 'Home';
 const PORTRAIT = [276, 188];
 /** How much closer one press of a zoom key comes. */
 const CLOSER = 1.25;
+/** As many px to a point of the screen as the solids are painted with. A phone has three: that is more than twice the work of two, held in its
+ *  memory and painted in every frame, for edges that are smooth already (V576). */
+const FINEST = 2;
 const REFUSED = 0x80000000;
 /**
  * A 3D view of the window (windows.js makes them): `n` is its number in the module, `el` takes its pointer, `box` is
@@ -678,7 +681,7 @@ export class Solids {
   size() {
     const { clientWidth: w, clientHeight: h } = this.canvas;
     if (!w || !h) return;
-    const dpr = devicePixelRatio || 1;
+    const dpr = Math.min(devicePixelRatio || 1, FINEST);
     const [width, height] = [Math.round(w * dpr), Math.round(h * dpr)];
     if (this.canvas.width !== width || this.canvas.height !== height) {
       [this.canvas.width, this.canvas.height] = [width, height];

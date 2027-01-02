@@ -27,6 +27,7 @@ try {
   await hands(tab, '3d');
   await until(tab, post, Boolean, 'measure: 3D shows the post', 0);
   await on(tab, () => window.pad.solids.keys.zoom_all());
+  await on(tab, async () => void (await window.pad.solids.arriving)); // the views are cut after 3D shows the post, which changes the book
   const before = await on(tab, book);
 
   const at = async (to) => tab.click(...(await until(tab, corner, Boolean, `measure: the corner ${to} is in sight`, to)));
