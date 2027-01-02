@@ -129,6 +129,18 @@ function asFiled(solids, view, then) {
 /** The next frame, or a quarter of a second where the page is out of sight and has none. */
 const frame = () => new Promise((go) => (requestAnimationFrame(go), setTimeout(go, 250)));
 
+/** So many passes may wait in the graphics. The page gets its frames however far behind they are with what is not on the screen: given one a frame, a slow
+ * machine had dozens to do, and nothing answered until they were done. */
+const AHEAD = 2;
+/** Waits until fewer than that are on their way, and marks the end of what the graphics were given last. */
+async function keepsUp(gl, given) {
+  given.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0));
+  gl.flush();
+  do await frame();
+  while (given.length >= AHEAD && !gl.isContextLost() && gl.getSyncParameter(given[0], gl.SYNC_STATUS) !== gl.SIGNALED);
+  while (given.length >= AHEAD) gl.deleteSync(given.shift());
+}
+
 /** The same picture in full, as fine as the view at rest on a desk, of any size and on any machine: painted many times and added up, a part at a time where it is large, and
  * once in a frame, so that the window answers meanwhile. `told(share)` hears how far it is, 0 to 1, and stops it with `false`, where there is none then; without `paper` nothing lies
  * behind the solids. */
@@ -156,6 +168,7 @@ export async function full(solids, ask, w, h, { paper = true, told = () => {} } 
     const { nth } = brush;
     const had = Object.keys(brush.sees);
     const sum = new Sum(brush, { passes: PASSES, wide, high, sees: FINEST });
+    const given = [];
     const stays = () => brush.nth === nth && !gl.isContextLost();
     try {
       let done = 0;
@@ -163,7 +176,7 @@ export async function full(solids, ask, w, h, { paper = true, told = () => {} } 
         if (!stays()) break;
         sum.empty();
         for (const sky of skies) {
-          await frame();
+          await keepsUp(gl, given);
           if (!stays()) break;
           sum.add(v, alone(solids), { sky, all: [w, h], from, dpr: ratio });
           gl.bindVertexArray(null); // or a mesh that comes now is written into it
@@ -174,6 +187,7 @@ export async function full(solids, ask, w, h, { paper = true, told = () => {} } 
       if (stays()) return out;
       if (gl.isContextLost()) throw new Error('the graphics of this computer stopped');
     } finally {
+      for (const end of given) gl.deleteSync(end);
       sum.free();
       brush.forgets(had);
     }
