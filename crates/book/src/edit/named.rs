@@ -9,8 +9,10 @@ use crate::level::{Level, LevelDef, LevelId};
 use crate::line_type::{LineType, LineTypeDef, LineTypeId};
 use crate::matter::{Matter, MatterDef, MatterId};
 use crate::model::SheetKind;
+use crate::off::Mark;
 use crate::order::OrderKey;
 use crate::part::{Definition, Part, PartId};
+use crate::places::{PartPlace, PlaceId};
 use crate::prints::{Print, PrintDef, PrintId};
 use crate::recipe::{Recipe, RecipeDef, RecipeId};
 use crate::types::{PartType, TypeDef, TypeId};
@@ -30,12 +32,31 @@ impl<'a> Writer<'a> {
     pub fn set_part(&mut self, id: &PartId, def: Definition) -> Changed {
         let part = self.live_part(id)?.clone();
         def.check(id, self.book)?;
+        self.open_part(&part, Some(&def))?;
         let own = self.own(id, &def);
         Ok(self.rewritten(part, State::Part, |p| (p.def, p.own) = (def, own)))
     }
 
     pub fn delete_part(&self, id: &PartId) -> Changed {
-        Ok(self.rewritten(self.live_part(id)?.clone(), State::Part, |p| p.meta.deleted = true))
+        let part = self.live_part(id)?;
+        self.open_part(part, None)?;
+        Ok(self.rewritten(part.clone(), State::Part, |p| p.meta.deleted = true))
+    }
+
+    /// Refuses what would change a part where it is locked by itself: it stands there as it stands, and is what it is. What is said of it may change.
+    fn open_part(&self, part: &Part, to: Option<&Definition>) -> Result<(), EditError> {
+        let locked: Vec<&PartPlace> = part.def.places.iter().filter(|p| p.mark.off.locked).collect();
+        let stands = |to: &Definition, p: &PartPlace| to.places.find(p.id).is_some_and(|now| now.pose == p.pose);
+        let stays = |to: &Definition| to.is_made_as(&part.def) && locked.iter().all(|p| stands(to, p));
+        if locked.is_empty() || to.is_some_and(stays) { Ok(()) } else { Err(EditError::Locked(part.def.name.clone())) }
+    }
+
+    pub fn mark_part(&self, id: &PartId, marks: Vec<(PlaceId, Mark)>) -> Changed {
+        let part = self.live_part(id)?;
+        let over =
+            marks.into_iter().filter_map(|(place, mark)| Some((place, mark.over(&part.def.places.find(place)?.mark))));
+        let over: Vec<_> = over.collect();
+        Ok(self.rewritten(part.clone(), State::Part, |p| p.def.places.mark(over)))
     }
 
     fn live_part(&self, id: &PartId) -> Result<&'a Part, EditError> {

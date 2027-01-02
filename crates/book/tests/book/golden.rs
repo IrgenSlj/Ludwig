@@ -5,6 +5,7 @@
 use ludwig_book::frame::Frame;
 use ludwig_book::hatch::Pattern;
 use ludwig_book::model::*;
+use ludwig_book::off::Mark;
 use ludwig_book::order::OrderKey;
 use ludwig_book::paper::Stock;
 use ludwig_book::view::Home;
@@ -48,6 +49,7 @@ fn item(id: &str, order: &str, body: Body) -> Item {
         on: None,
         tied: None,
         high: None,
+        mark: Mark::default(),
         stood: false,
         veil: None,
         place: Place::IDENTITY,

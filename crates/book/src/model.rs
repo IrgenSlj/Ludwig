@@ -23,6 +23,7 @@ use crate::line_type::LineType;
 use crate::list::List;
 use crate::matter::Matter;
 pub use crate::note::{BASELINE, CAPITAL, NOTE_LINE, Note, Sticky};
+use crate::off::Mark;
 use crate::order::OrderKey;
 use crate::paper::Stock;
 pub use crate::part::{By, Definition, Half, How, Part, PartId, Turn, WHOLE_TURN, With};
@@ -516,6 +517,8 @@ pub struct Item {
     /// How high over the zero of its drawing it lies, mm, towards who looks at it ([`crate::section::plane_of`]); none on the drawing's
     /// own plane.
     pub high: Option<f64>,
+    /// Whether it alone is hidden or locked, whatever its layer says ([`crate::off`]).
+    pub mark: Mark,
     /// Whether a solid that was made from it stands for it, on a view that every project has: it is neither drawn nor picked there. Told by
     /// the book after each change and never saved.
     pub stood: bool,

@@ -214,8 +214,13 @@ impl Definition {
 
     /// Whether the same solids stand in the same places, whatever they are called and known by.
     pub fn stands_as(&self, was: &Self) -> bool {
-        let (name, about) = (self.name.clone(), self.about.clone());
-        self.places.lie_as(&was.places) && *self == Self { name, about, places: self.places.clone(), ..was.clone() }
+        self.places.lie_as(&was.places) && self.is_made_as(was)
+    }
+
+    /// Whether it is the same solid, wherever it stands and whatever it is called.
+    pub(crate) fn is_made_as(&self, was: &Self) -> bool {
+        let (name, about, places) = (self.name.clone(), self.about.clone(), self.places.clone());
+        *self == Self { name, about, places, ..was.clone() }
     }
 
     /// Whether it is made with the part `id`, by way of others too.

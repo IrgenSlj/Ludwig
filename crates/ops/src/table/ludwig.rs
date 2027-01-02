@@ -222,6 +222,26 @@ pub static WORK_ON_LAYER: C = by_layer("work_on_layer", "Work on layer", "LW").w
 pub static PUT_ON_LAYER: C = by_layer("put_on_layer", "Put on layer", "LP").words("match change move");
 pub static SHOW_LAYERS: C =
     by_layer("show_layers", "Show all layers", "LS").words("unhide unlock thaw free everything unisolate layon");
+/// Hides what is picked, in the model for 3D and all its views, in a drawing of one's own there alone (V555).
+pub static HIDE: C = by_layer("hide", "Hide", "HI").words("invisible conceal hideobjects");
+pub static LOCK: C = by_layer("lock", "Lock", "KI").words("protect fix pin");
+/// Hides all but what is picked; with nothing picked the others come back as they were.
+pub static HIDE_OTHERS: C =
+    by_layer("hide_others", "Hide others", "HO").words("isolate alone only back isolateobjects");
+/// The same, but the others are locked.
+pub static LOCK_OTHERS: C = by_layer("lock_others", "Lock others", "KO").words("isolate alone only back isolatelock");
+/// What is hidden is shown, and what is shown hidden.
+pub static SWAP_HIDDEN: C = by_layer("swap_hidden", "Swap hidden", "HS").words("invert hide show hideswap");
+pub static SWAP_LOCKED: C = by_layer("swap_locked", "Swap locked", "KS").words("invert lock unlock lockswap");
+/// Shows what is hidden, to pick from: what is picked comes back.
+pub static SHOW_SOME: C = by_layer("show_some", "Show some", "HP").words("unhide pick selected showselected");
+pub static UNLOCK_SOME: C = by_layer("unlock_some", "Unlock some", "KP").words("free pick selected unlockselected");
+pub static SHOW_ALL: C = by_layer("show_all", "Show all", "HA").words("unhide everything unisolateobjects");
+pub static UNLOCK_ALL: C = by_layer("unlock_all", "Unlock all", "KA").words("free everything");
+/// The ten above by call.
+pub static HIDDEN: C = C::new("hidden", "Hidden and locked", F::Sheet, T::Make, L::Instant)
+    .needs(Needs::WRITE)
+    .words("hide show lock unlock isolate invert");
 /// Gives items a look of their own, over their layer's. By hand the style keys do it to what is selected.
 pub static RESTYLE: C = C::new("restyle", "Restyle", F::Change, T::Change, L::Instant)
     .words("color colour thickness weight dash dashed line type width thick thin red");
@@ -526,6 +546,17 @@ pub static ROWS: &[&C] = &[
     &WORK_ON_LAYER,
     &PUT_ON_LAYER,
     &SHOW_LAYERS,
+    &HIDE,
+    &LOCK,
+    &HIDE_OTHERS,
+    &LOCK_OTHERS,
+    &SWAP_HIDDEN,
+    &SWAP_LOCKED,
+    &SHOW_SOME,
+    &UNLOCK_SOME,
+    &SHOW_ALL,
+    &UNLOCK_ALL,
+    &HIDDEN,
     &LAYERS,
     &RESTYLE,
     &PROPERTIES,

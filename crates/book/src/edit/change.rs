@@ -47,6 +47,8 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
         Edit::Retext { sheet, id, text, extent } => w.retext(&sheet, &id, text, extent),
         Edit::Lay { sheet, id, layer, own } => w.lay(&sheet, &id, layer, own),
         Edit::Tie { sheet, id, group } => w.tie(&sheet, &id, group),
+        Edit::MarkItem { sheet, id, mark } => w.mark_item(&sheet, &id, mark),
+        Edit::MarkPart { id, marks } => w.mark_part(&id, marks),
         Edit::Lift { sheet, id, high } => w.lift(&sheet, &id, high),
         Edit::LeaveOut { sheet, id, without } => w.leave_out(&sheet, &id, without),
         Edit::ShowWithin { sheet, id, within } => w.show_within(&sheet, &id, within),

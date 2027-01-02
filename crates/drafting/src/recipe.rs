@@ -54,7 +54,7 @@ pub(crate) const COMMAND: Command = Command::new(
 );
 
 pub(crate) const KEEP_COMMAND: Command = Command::new(
-    "Keeps steps as a recipe, with values that may change.",
+    "Keeps steps as a recipe with values to change.",
     Entry::tool(
         &ludwig::KEEP_RECIPE,
         hand::keep_tool,

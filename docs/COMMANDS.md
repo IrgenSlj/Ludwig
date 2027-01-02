@@ -132,6 +132,10 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
 
 **Layer commands** go by pointing or by name: alone (`LI`, again to bring back), others faded (`LF`), hide (`LH`), lock (`LK`), work on (`LW`), put on layer (`LP`), show and unlock all (`LS`). Each is one step, and works in every drawing.
 
+**Hide and lock for things** (V555) go the same way, whatever their layer: hide (`HI`), lock (`KI`), all others hidden (`HO`) or locked (`KO`), the same again to
+bring back, invert what is hidden (`HS`) or locked (`KS`), show or unlock some by pick (`HP`, `KP`) or all (`HA`, `KA`). In 3D and on a plan or elevation of the model
+they hold in all of those; on a drawing of one's own, there alone. Each is one step and is saved with the file. By call it is one command, `hidden`.
+
 **The eye in the window of layers** goes from shown to faded to hidden. It hides in one view alone, which the title names: the drawing in hand, the view of 3D last touched, or the placed view that is selected. With Shift it hides in every drawing, as Hide everywhere in the layer's settings does. A call hides in one drawing with that drawing's id as the `view` of `layer`.
 
 **The tabs over the layers** are their systems: Structure, Facade, Interior and Services from the start, and one's own. A tab lists its layers alone, and its first row fades, hides, locks or chooses all of them. Add makes a layer there, and a layer dragged onto a tab goes in it. A layer made by name for a part goes in the system of what the part is. By call, `layer` with `system` alone is for all of it.

@@ -19,7 +19,7 @@ use ludwig_sketchbook::tool::{Act, Cx, Outcome, Tool};
 use std::borrow::Cow;
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Cuts the solids at a height: a plan that follows them.",
+    "Cuts the solids at a height: a plan that follows.",
     Entry::tool(&ludwig::FLOOR_PLAN, tool, Call::new(call, r#"{"level":1000,"name":"Ground floor"}"#)),
     &[fields::LEVEL, fields::NAME],
 );

@@ -146,9 +146,14 @@ impl Part {
         layer(book, self, Some(place), None)
     }
 
-    /// Whether that layer hides it there.
+    /// Whether it is hidden there, by itself or with that layer.
     pub fn hidden(&self, book: &Book, place: &PartPlace) -> bool {
-        self.on_layer(book, place).is_some_and(|l| l.def.hidden)
+        place.mark.off.hidden || self.on_layer(book, place).is_some_and(|l| l.def.hidden)
+    }
+
+    /// Whether it may not change there.
+    pub fn locked(&self, book: &Book, place: &PartPlace) -> bool {
+        place.mark.off.locked || self.on_layer(book, place).is_some_and(|l| l.def.locked)
     }
 }
 

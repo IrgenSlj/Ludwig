@@ -48,6 +48,7 @@ mod assist;
 mod back;
 mod been;
 mod by_layer;
+mod by_thing;
 mod call;
 mod checks;
 mod choose;
@@ -298,6 +299,7 @@ pub struct Pad {
     been: been::Been,
     /// A layer command waits for what tells its layer.
     asking: Option<by_layer::Asking>,
+    peeked: Option<by_thing::Peek>,
     /// Whether the properties window is open.
     properties: bool,
     /// The window that chooses by what things are.
@@ -426,6 +428,7 @@ impl Pad {
             dropper: None,
             been: Default::default(),
             asking: None,
+            peeked: None,
             properties: false,
             choosing: Default::default(),
             scenes: false,

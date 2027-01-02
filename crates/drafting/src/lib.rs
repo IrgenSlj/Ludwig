@@ -33,6 +33,7 @@ mod finish;
 mod floor_plan;
 mod grid;
 mod height;
+mod hidden;
 mod import;
 mod join;
 mod kept_view;
@@ -120,7 +121,7 @@ impl Command {
 }
 
 /// Every command, in the order they are offered. Only the lists made from it are kept in a module.
-static COMMANDS: [Command; 97] = [
+static COMMANDS: [Command; 98] = [
     tool::LINE_COMMAND,
     tool::POLYLINE_COMMAND,
     construction_line::COMMAND,
@@ -171,6 +172,7 @@ static COMMANDS: [Command; 97] = [
     sheet::COMMAND,
     print_look::COMMAND,
     layers::COMMAND,
+    hidden::COMMAND,
     restyle::COMMAND,
     kept_view::COMMAND,
     place_view::COMMAND,

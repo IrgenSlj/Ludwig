@@ -402,7 +402,7 @@ impl Solids {
                 let place = |s: &PartPlace| {
                     let layer = figure.layer_of(part, s);
                     let faded = layer.is_some_and(|l| l.def.faded);
-                    let (at, hidden) = (stand(s)?, layer.is_some_and(|l| l.def.hidden));
+                    let (at, hidden) = (stand(s)?, s.mark.off.hidden || layer.is_some_and(|l| l.def.hidden));
                     Ok(Stood { id: s.id, at, clear: part.clear(book, s), hidden, faded })
                 };
                 let places = def.places.iter().map(place).collect::<Result<_, _>>()?;

@@ -155,6 +155,10 @@ impl Proposal {
                 out.push(format!("{does} {} {how}", count(n, "item")));
             }
         }
+        match of(|e| matches!(e, Edit::MarkPart { .. } | Edit::MarkItem { .. })) {
+            0 => {}
+            n => out.push(format!("changes what is hidden or locked of {}", count(n, "thing"))),
+        }
         // What a cut or a copy leaves in a group is no news.
         let tied: Vec<bool> = (self.edits.iter())
             .filter_map(|e| if let Edit::Tie { group, .. } = e { Some(group.is_some()) } else { None })

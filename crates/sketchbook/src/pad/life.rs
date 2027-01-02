@@ -4,6 +4,7 @@
 
 use super::assist::ASSIST;
 use super::by_layer::BY_LAYER;
+use super::by_thing::BY_THING;
 use super::choose::CHOOSE;
 use super::chosen::PROPERTIES;
 use super::gather::PREVIOUS;
@@ -92,6 +93,7 @@ fn instants() -> impl Iterator<Item = &'static Instant> {
         .chain(PREVIOUS)
         .chain(LOCK)
         .chain(BY_LAYER)
+        .chain(BY_THING)
         .chain(PROPERTIES)
         .chain(CHOOSE)
         .chain(ASSIST)
@@ -500,6 +502,7 @@ impl Pad {
         (self.gathering, self.spent) = (false, false);
         self.lit.clear();
         self.asking = None;
+        self.unpeeks();
         self.entry = entry;
         self.hands[0] = self.hands[0].wrapping_add(1);
         let old = std::mem::replace(&mut self.tool, tool);

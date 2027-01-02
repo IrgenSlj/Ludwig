@@ -72,11 +72,11 @@ pub(crate) fn going<'a>(cx: &Cx<'a>, to: To, deep: Deep) -> Going<'a> {
     all
 }
 
-/// Whether a line it is drawn with is locked.
+/// Whether it is locked at one of its places, or a line it is drawn with is.
 pub(crate) fn locked(cx: &Cx, part: &Part) -> bool {
     let sheet = cx.book.sheet(&part.def.of);
     let mut lines = part.def.drawn().filter_map(|line| sheet?.item(line));
-    lines.any(|item| cx.book.layer_of(item).is_some_and(|l| l.def.locked))
+    part.def.places.iter().any(|p| p.mark.off.locked) || lines.any(|item| cx.book.locked(item))
 }
 
 /// Every solid at the places where `to` stands it, `None` for a place that stays, and as deep as `deep` says. What a solid is

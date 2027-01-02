@@ -26,13 +26,13 @@ use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Cx, GUIDE, Outcome, Status, Tool};
 
 pub(crate) const SECTION_COMMAND: Command = Command::new(
-    "Cuts the solids along a line of a plan, and follows them.",
+    "Cuts the solids along a line of a plan; it follows.",
     Entry::tool(&ludwig::SECTION, tool, Call::new(call, r#"{"from":[600,-100],"to":[600,1600],"name":"Section A"}"#)),
     &[fields::FROM, fields::TO, fields::NAME],
 );
 
 pub(crate) const ELEVATION_COMMAND: Command = Command::new(
-    "Shows the solids from a line of a plan, and follows them.",
+    "Shows the solids from a line of a plan; it follows.",
     Entry::tool(
         &ludwig::ELEVATION,
         elevation_tool,

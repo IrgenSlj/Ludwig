@@ -61,9 +61,13 @@ pub fn saved(sheet: &Sheet) -> impl Iterator<Item = &Item> {
 /// Whether the lines of a drawing are of the model, as its solids are. Those of a sheet that is put away are not, nor those of one filled
 /// from the solids, unless every project has it: what is drawn on that lies in the model too.
 pub fn of_model(sheet: &Sheet) -> bool {
-    let head = &sheet.head;
-    let drawn = head.shows.is_none() || head.stands.is_some();
-    drawn && !head.hidden && placed::listed(sheet) && placed::is_figure(sheet) && placed::seen_as(sheet).is_some()
+    !sheet.head.hidden && in_model(sheet)
+}
+
+/// The same, put away or not.
+pub fn in_model(sheet: &Sheet) -> bool {
+    let drawn = sheet.head.shows.is_none() || sheet.head.stands.is_some();
+    drawn && placed::listed(sheet) && placed::is_figure(sheet) && placed::seen_as(sheet).is_some()
 }
 
 /// What of such a drawing is a line of its own: no outline of a solid, as the solid stands for it, and nothing that follows.

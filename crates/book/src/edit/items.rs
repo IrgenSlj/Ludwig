@@ -10,6 +10,7 @@ use crate::layer::{LayerId, Layered, Own};
 use crate::model::{
     Body, Dimension, Fill, GroupId, Hatch, Item, ItemId, Note, Number, Path, Place, Rect, Sheet, SheetId, View,
 };
+use crate::off::Mark;
 use crate::order::OrderKey;
 use crate::pen::Pen;
 use crate::placed;
@@ -90,6 +91,7 @@ impl Writer<'_> {
             on,
             tied: None,
             high,
+            mark: Mark::default(),
             stood: false,
             veil: None,
             place,

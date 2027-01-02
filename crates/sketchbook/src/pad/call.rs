@@ -19,6 +19,7 @@ use super::{Effects, Hint, Look, Pad, PadError};
 use crate::taps::Pointer;
 use crate::tool::Cx;
 use crate::tool::catalogue::{Entry, Measure, Run};
+use ludwig_book::across;
 use ludwig_book::card::joined;
 use ludwig_book::edit::{self, Edit, History, Stamp};
 use ludwig_book::gone;
@@ -608,9 +609,12 @@ impl Pad {
             let more: Vec<_> = new.chain(kept).collect();
             let there = |e| drafts_on(e, &sheet) || more.iter().any(|id| drafts_on(e, id));
             let solids = |e| of_a_solid(e, &p.edits, &self.book);
-            p.edits
-                .iter()
-                .all(|e| there(e) || solids(e) || of_a_grid(e, &p.edits) || back_to_a_grid(e, &p.edits, &self.book))
+            // What is hidden or locked in the model is so on each of its drawings.
+            let of_model = |id: &SheetId| self.book.sheet(id).is_some_and(across::in_model);
+            let marks = |e: &Edit| of_model(&sheet) && matches!(e, Edit::MarkItem { sheet: on, .. } if of_model(on));
+            p.edits.iter().all(|e| {
+                there(e) || solids(e) || marks(e) || of_a_grid(e, &p.edits) || back_to_a_grid(e, &p.edits, &self.book)
+            })
         };
         if self.proposal.as_ref().is_some_and(within) {
             return Ok(self.proposal.as_ref().expect("the call just answered"));

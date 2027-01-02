@@ -12,6 +12,7 @@ use crate::least::MadeFrom;
 use crate::model::{
     Anchor, Body, Book, Hatch, Item, ItemId, PartId, Path, Pen, Place, PlaceId, Sheet, SheetHead, SheetId,
 };
+use crate::off::Mark;
 use crate::pen::{Dash, Medium, Size};
 use crate::placed::PAPER;
 use crate::scale::STOPS;
@@ -293,14 +294,21 @@ fn changes(book: &Book, sheet: &Sheet, cut: &Cut, stamp: Stamp) -> Vec<Change> {
     let mut out = Vec::new();
     out.extend(stands.and_then(|frame| stood(sheet, frame, stamp)));
     let mut now = HashSet::new();
+    let marks = marks(sheet);
     let there: HashMap<&str, &Item> = sheet.items.iter().map(|i| (i.meta.id.as_str(), i)).collect();
     for (of, drawn, look, high) in fills.chain(loops).chain(lines) {
         let id = nth(of);
         let was = there.get(id.as_str()).copied();
-        if let Some(item) = was.and_then(|was| next(was, (drawn, high), scale, stamp)) {
+        let there = was.is_some_and(|was| !was.meta.deleted);
+        let item = match was {
+            Some(was) => next(was, (drawn, high), scale, stamp),
+            None => Some(made(&id, (drawn, high), scale, look, stamp)),
+        };
+        if let Some(mut item) = item {
+            if let Some(mark) = section::solid(&item).and_then(|of| marks.get(&of)).filter(|_| !there) {
+                item.mark = (*mark).clone();
+            }
             out.push(change(sheet, was, item));
-        } else if was.is_none() {
-            out.push(change(sheet, None, made(&id, (drawn, high), scale, look, stamp)));
         }
         now.insert(id);
     }
@@ -311,6 +319,14 @@ fn changes(book: &Book, sheet: &Sheet, cut: &Cut, stamp: Stamp) -> Vec<Change> {
         out.push(change(sheet, Some(item), gone));
     }
     out
+}
+
+/// What is hidden or locked of each solid on a drawing of one's own (`off/things.rs`): a line that comes is as the solid's others are.
+fn marks(sheet: &Sheet) -> HashMap<(PartId, PlaceId), &Mark> {
+    if across::in_model(sheet) {
+        return HashMap::new();
+    }
+    sheet.live().filter(|i| !i.mark.is_none()).filter_map(|i| Some((section::solid(i)?, &i.mark))).collect()
 }
 
 /// What a cut has drawn: a line, or what fills it.
@@ -422,6 +438,7 @@ fn made(id: &str, (drawn, high): (Drawn, Option<f64>), scale: f64, look: &Look, 
         on: on.clone().map(|layer| Layered { layer, own: Own::default() }),
         tied: None,
         high,
+        mark: Mark::default(),
         stood: false,
         veil: None,
         place: Place::IDENTITY,

@@ -253,7 +253,7 @@ fn a_part_is_selected_by_its_outline() {
 }
 
 /// Three parts in 3D with nothing in hand; the tower stands in three places.
-fn in_space() -> Rig {
+pub fn in_space() -> Rig {
     let mut r = built();
     let tower = parts(&r)[2].meta.id.clone();
     let args = json::parse(&format!(r#"{{"part":"{tower}","columns":3,"rows":1,"spacing":[1000,0]}}"#)).unwrap();
@@ -266,7 +266,7 @@ fn in_space() -> Rig {
 }
 
 /// Picks the n-th part, at one of its places, beside those that are picked.
-fn pick(r: &mut Rig, n: usize, place: usize) {
+pub fn pick(r: &mut Rig, n: usize, place: usize) {
     let part = parts(r)[n];
     let (id, place) = (part.meta.id.clone(), part.def.places.get(place).unwrap().id.0);
     r.cmd(&format!(r#"{{"do":"part","part":"{id}","place":{place},"more":true}}"#));

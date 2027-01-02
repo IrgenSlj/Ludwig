@@ -74,9 +74,13 @@ pub fn sketch(
             edits.push(Edit::Tie { sheet: sheet(), id: called(item), group: item.tied.clone() });
         }
     }
+    let marked = marks.iter().filter(|i| !i.mark.is_none());
+    let marked: Vec<Edit> =
+        marked.map(|i| Edit::MarkItem { sheet: sheet(), id: called(i), mark: i.mark.clone() }).collect();
     if !views.is_empty() {
         edits.extend(marks.iter().map(|i| Edit::Raise { sheet: sheet(), id: called(i) }));
     }
+    edits.extend(marked);
     edits.extend(twins.into_iter().filter(|(.., def)| def.locked).map(|(_, id, def)| Edit::SetLayer { id, def }));
     Ok(edits)
 }

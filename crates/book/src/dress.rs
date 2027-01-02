@@ -135,7 +135,7 @@ impl Dress {
     pub fn tones(&self, book: &Book, part: &Part, key: &[(Said, Colour)]) -> Vec<Tone> {
         self.tones_with(book, part, key, |_, place| {
             let layer = part.on_layer(book, place);
-            (layer.is_some_and(|l| l.def.hidden), layer.is_some_and(|l| l.def.faded))
+            (part.hidden(book, place), layer.is_some_and(|l| l.def.faded))
         })
     }
 

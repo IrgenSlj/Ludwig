@@ -4,6 +4,7 @@ use super::index::Index;
 use super::{Change, EditError, Stamp, State, bump, fresh};
 use crate::layer::{Layer, LayerId};
 use crate::model::{Book, Item, ItemId, Meta, Sheet, SheetHead, SheetId};
+use crate::off::Mark;
 use crate::order::OrderKey;
 
 /// Works out what an edit changes; the book itself is written later. Its edits stand in `heads`, `items` and `named`.
@@ -40,13 +41,29 @@ impl<'a> Writer<'a> {
         Ok(&live_sheet(self.book, id)?.head)
     }
 
-    /// An item that may change: neither its sheet nor its layer is locked.
+    /// An item that may change: neither its sheet, nor its layer, nor it is locked.
     pub fn live_item(&mut self, sheet: &SheetId, id: &ItemId) -> Result<Item, EditError> {
         let s = open_sheet(self.book, sheet)?;
         let item = self.index.find(s, &id.0).map(|at| &s.items[at]);
         let item = item.filter(|i| !i.meta.deleted).ok_or_else(|| EditError::NoItem(id.clone()))?;
         self.book.layer_of(item).map_or(Ok(()), open_layer)?;
+        if item.mark.off.locked {
+            return Err(EditError::Locked("this".into()));
+        }
         Ok(item.clone())
+    }
+
+    /// One that may be hidden, locked or freed, whatever is locked.
+    fn any_item(&mut self, sheet: &SheetId, id: &ItemId) -> Result<Item, EditError> {
+        let s = live_sheet(self.book, sheet)?;
+        let item = self.index.find(s, &id.0).map(|at| &s.items[at]).filter(|i| !i.meta.deleted);
+        item.cloned().ok_or_else(|| EditError::NoItem(id.clone()))
+    }
+
+    pub fn mark_item(&mut self, sheet: &SheetId, id: &ItemId, mark: Mark) -> Result<Change, EditError> {
+        let item = self.any_item(sheet, id)?;
+        let mark = mark.over(&item.mark);
+        Ok(self.item(sheet, item, |i| i.mark = mark))
     }
 }
 

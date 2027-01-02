@@ -15,7 +15,7 @@ use ludwig_sketchbook::tool::Cx;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Makes, changes or removes a layer, and lays items on one.",
+    "Makes, changes, removes a layer; lays items on one.",
     Entry::program(&ludwig::LAYER, Call::new(call, r#"{"layer":"Walls","kind":"wall","weight":50}"#)),
     &[
         fields::LAYER,

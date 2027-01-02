@@ -290,7 +290,7 @@ pub(super) fn lines(
         }
         let to = figure.item(line).and_then(|laid| carried_item(&laid, how.by, 0, TOL).ok());
         let to = to.ok_or_else(|| of.refused(SMALL))?;
-        if cx.book.layer_of(item).is_some_and(|l| l.def.locked) {
+        if cx.book.locked(item) {
             return Err(of.refused(LOCKED));
         }
         lines.push((line.clone(), Some((how, to))));

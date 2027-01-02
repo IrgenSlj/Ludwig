@@ -369,7 +369,7 @@ fn drawn_along(cx: &Cx, defs: &mut [(PartId, Definition)], these: &[usize]) -> O
             to = to.or(Some((at, by, rise)));
         }
         for line in def.drawn() {
-            if cx.book.layer_of(sheet.item(line)?).is_some_and(|l| l.def.locked) {
+            if cx.book.locked(sheet.item(line)?) {
                 return None;
             }
             lines.push(line.clone());

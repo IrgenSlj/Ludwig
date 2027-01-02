@@ -388,9 +388,9 @@ impl Book {
     }
 
     /// Whether an item is not there to see where the layers `without` are hidden, a drawing's own list or none for 3D: its layer is
-    /// one of them or hidden everywhere, or a solid stands for it.
+    /// one of them or hidden everywhere, it is hidden by itself, or a solid stands for it.
     pub fn hides(&self, without: &[LayerId], item: &Item) -> bool {
-        item.stood || self.layer_of(item).is_some_and(|l| l.def.hidden || l.is_in(without))
+        item.stood || item.mark.off.hidden || self.layer_of(item).is_some_and(|l| l.def.hidden || l.is_in(without))
     }
 
     /// Whether an item's layer has it drawn thin, as a guide.
@@ -400,7 +400,12 @@ impl Book {
 
     /// Whether a hand goes past an item there: it is not there to see, or its layer is faded.
     pub fn passes(&self, without: &[LayerId], item: &Item) -> bool {
-        item.stood || self.layer_of(item).is_some_and(|l| l.def.passed() || l.is_in(without))
+        item.stood || item.mark.off.hidden || self.layer_of(item).is_some_and(|l| l.def.passed() || l.is_in(without))
+    }
+
+    /// Whether an item stays as it is: it is locked, or its layer is.
+    pub fn locked(&self, item: &Item) -> bool {
+        item.mark.off.locked || self.layer_of(item).is_some_and(|l| l.def.locked)
     }
 
     /// What lies on a layer, on every sheet, but for an outline whose solid was laid on another one and needs it still.

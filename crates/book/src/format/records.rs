@@ -13,6 +13,7 @@ use crate::model::{
     Guide, GuideTurn, Hatch, Hid, Image, Item, ItemId, Line, MEASURES, Meta, Note, Number, Path, Place, Rect, Sample,
     Sheet, SheetHead, SheetId, Size, Stroke, USUAL_SUN, View,
 };
+use crate::off::Mark;
 use crate::pen::{Opacity, Outline, StoredMedium};
 use crate::refs::{CurveRef, Ref};
 use crate::screen::Pulled;
@@ -325,8 +326,8 @@ impl FromJson for Frame {
 impl ToJson for Item {
     fn write(&self, out: &mut Out) {
         let own = self.on.as_ref().map_or(Own::default(), |on| on.own);
-        out.obj()
-            .field("meta", &self.meta)
+        let mut o = out.obj();
+        o.field("meta", &self.meta)
             .field("medium", &self.medium)
             .field("size", &self.size)
             .field_if(!self.dash.is_solid(), "dash", &self.dash)
@@ -339,9 +340,9 @@ impl ToJson for Item {
             .field_if(self.on.is_some(), "layer", &self.on.as_ref().map(|on| &on.layer.0))
             .field_if(own != Own::default(), "own", &own)
             .field_if(self.tied.is_some(), "group", &self.tied.as_ref().map(|group| &group.0))
-            .field_if(self.high.is_some(), "high", &self.high)
-            .field_if(!self.place.is_identity(), "place", &self.place)
-            .field("body", &self.body);
+            .field_if(self.high.is_some(), "high", &self.high);
+        self.mark.fields(&mut o);
+        o.field_if(!self.place.is_identity(), "place", &self.place).field("body", &self.body);
     }
 }
 
@@ -364,6 +365,7 @@ impl FromJson for Item {
             on: f.opt("layer")?.map(|id| Layered { layer: LayerId(id), own }),
             tied: f.opt("group")?.map(GroupId),
             high: f.opt("high")?,
+            mark: Mark::of(&f)?,
             stood: false,
             veil: None,
             place: f.or("place", Place::IDENTITY)?,

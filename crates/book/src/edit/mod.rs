@@ -32,10 +32,12 @@ use crate::model::{
     Anchor, Body, Book, Edge, Fill, GroupId, Hatch, Hid, Item, ItemId, Meta, Place, Rect, Sheet, SheetHead, SheetId,
     SheetKind,
 };
+use crate::off::Mark;
 use crate::order::OrderKey;
 use crate::paper::Stock;
 use crate::part::{Definition, Part, PartId};
 use crate::pen::Pen;
+use crate::places::PlaceId;
 use crate::prints::{Print, PrintDef, PrintId};
 use crate::recipe::{Recipe, RecipeDef, RecipeId};
 use crate::refs::CurveRef;
@@ -247,6 +249,17 @@ pub enum Edit {
         id: ItemId,
         text: String,
         extent: Vec2,
+    },
+    /// Hide or lock a thing by itself, or show and free it ([`crate::off`]).
+    MarkItem {
+        sheet: SheetId,
+        id: ItemId,
+        mark: Mark,
+    },
+    /// The same of a part at some of its places.
+    MarkPart {
+        id: PartId,
+        marks: Vec<(PlaceId, Mark)>,
     },
     /// A new part, made from closed paths of a figure.
     AddPart {

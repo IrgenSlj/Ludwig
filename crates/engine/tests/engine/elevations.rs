@@ -10,6 +10,7 @@ use ludwig_book::layer::{LayerDef, LayerId};
 use ludwig_book::model::{
     Anchor, Body, Book, Definition, Dimension, How, Item, Number, Pen, Place, Rect, SheetKind, View,
 };
+use ludwig_book::off::{Act, Chosen};
 use ludwig_book::pen::Dash;
 use ludwig_book::placed::{Seen, seen_as};
 use ludwig_book::refs::CurveRef;
@@ -422,4 +423,37 @@ fn what_lies_on_a_hidden_layer_is_neither_seen_nor_cut() {
     r.recut();
     assert_eq!((of(&r, "a", "seen/wall"), of(&r, "s", "cut/wall")), (0, 0));
     assert!(of(&r, "a", "hidden/house") < behind);
+}
+
+/// A solid hidden in a drawing of one's own (V555) is its lines there: one that a new shape brings is hidden too, on another drawing not.
+#[test]
+fn a_new_line_of_a_solid_that_is_hidden_there_is_hidden() {
+    let mut r = rig();
+    let hidden = |r: &Rig| -> Vec<(String, bool)> {
+        let on = r.book.sheet(&sid("a")).unwrap();
+        let of = on.live().filter(|i| i.meta.id.split('/').any(|name| name == "house"));
+        of.map(|i| (i.meta.id.clone(), i.mark.off.hidden)).collect()
+    };
+    let some = Chosen { items: vec![(sid("a"), iid(&hidden(&r)[0].0))], ..Chosen::default() };
+    r.edit(r.book.mend_things(Some(&sid("a")), Act::Hide, &some));
+    let before = hidden(&r);
+    assert!(before.iter().all(|(_, off)| *off), "{before:?}");
+
+    // A corner is cut off the house, to the left.
+    let path = polyline(&[
+        p(2000.0, 2000.0),
+        p(5000.0, 2000.0),
+        p(5000.0, 5000.0),
+        p(1000.0, 5000.0),
+        p(1000.0, 3000.0),
+        p(2000.0, 2000.0),
+    ]);
+    r.edit(vec![Edit::Reshape { sheet: sid("plan"), id: iid("house"), path }]);
+    assert!(r.recut());
+    let after = hidden(&r);
+    assert!(after.iter().any(|(id, _)| before.iter().all(|(was, _)| was != id)), "there is a new one: {after:?}");
+    assert!(after.iter().all(|(_, off)| *off), "{after:?}");
+    let wall =
+        r.book.sheet(&sid("a")).unwrap().live().filter(|i| i.meta.id.contains("/wall") || i.meta.id.contains("wall/"));
+    assert!(wall.into_iter().all(|i| !i.mark.off.hidden));
 }

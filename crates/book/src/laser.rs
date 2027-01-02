@@ -8,6 +8,7 @@ use crate::dxf::{Dxf, dxf};
 use crate::frame::Frame;
 use crate::layer::{DrawnOn, Layer, LayerDef, LayerId, Layered, Own};
 use crate::model::{Anchor, Body, Book, Edge, Item, ItemId, Meta, Path, Place, Sheet, SheetHead, SheetKind};
+use crate::off::Mark;
 use crate::order::OrderKey;
 use crate::pen::{Colour, Dash, Medium, Opacity, Outline, Size};
 use crate::{Point3, light, paint, placed};
@@ -207,6 +208,7 @@ fn drawing(jobs: [Vec<(ItemId, Body, Place)>; 3]) -> Book {
             on: Some(Layered { layer: LayerId(name.into()), own: Own::default() }),
             tied: None,
             high: None,
+            mark: Mark::default(),
             stood: false,
             veil: None,
             place,

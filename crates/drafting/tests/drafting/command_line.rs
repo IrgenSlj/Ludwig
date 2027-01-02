@@ -256,6 +256,9 @@ fn the_word_that_a_hand_knows_a_command_by_runs_it() {
     typed(&mut r, "erase");
     assert_eq!(answer(&r).split(':').next(), Some("Delete (E)"));
     typed(&mut r, "hide");
+    assert_eq!(answer(&r).split(':').next(), Some("Hide"), "its own name before what is known for it: {}", answer(&r));
+    r.cmd(r#"{"do":"cancel"}"#);
+    typed(&mut r, "layoff");
     assert_eq!(answer(&r).split(':').next(), Some("Hide layer (LH)"), "{}", answer(&r));
 }
 

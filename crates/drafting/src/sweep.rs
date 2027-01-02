@@ -27,7 +27,7 @@ const CLIMB: Field = (
 );
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Makes a solid by carrying a closed path along another.",
+    "Carries a closed path along another: a solid.",
     Entry::tool(&ludwig::SWEEP, tool, Call::new(call, r#"{"outline":"room","item":"line","rise":900}"#)),
     &[
         fields::OUTLINE,

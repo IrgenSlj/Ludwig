@@ -100,6 +100,8 @@ fn takes_out(edit: &Edit) -> bool {
         | Edit::ListParts { .. }
         | Edit::Lay { .. }
         | Edit::Tie { .. }
+        | Edit::MarkItem { .. }
+        | Edit::MarkPart { .. }
         | Edit::Lift { .. }
         | Edit::LeaveOut { .. }
         | Edit::ShowWithin { .. }
@@ -139,6 +141,7 @@ pub(super) fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         | Edit::TitleSheet { sheet, .. }
         | Edit::Lay { sheet, .. }
         | Edit::Tie { sheet, .. }
+        | Edit::MarkItem { sheet, .. }
         | Edit::Lift { sheet, .. }
         | Edit::LeaveOut { sheet, .. }
         | Edit::ShowWithin { sheet, .. }
@@ -153,7 +156,7 @@ pub(super) fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         // A new part leaves every sheet as it is, and so does a new figure or page.
         Edit::AddPart { def, .. } => def.of == *on,
         // A part made with others may be of another figure than they are.
-        Edit::SetPart { .. } | Edit::DeletePart { .. } => true,
+        Edit::SetPart { .. } | Edit::MarkPart { .. } | Edit::DeletePart { .. } => true,
         Edit::AddSheet { .. } | Edit::AddView { .. } => true,
         // The layers and the print looks are the project's: what their look reaches is told ([`Reach`]).
         Edit::AddLayer { .. } | Edit::SetLayer { .. } | Edit::DeleteLayer { .. } => true,

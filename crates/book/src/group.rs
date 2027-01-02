@@ -32,23 +32,29 @@ pub fn whole(sheet: &Sheet, ids: &[ItemId]) -> Vec<ItemId> {
     out
 }
 
-/// Leaves in `ids` the items that may change, and says why the others are out: they are on a locked layer, or in a group with
-/// one that is, for a group does not move in part. In place, as every tool calls it: new lists were 2 KB more.
+/// Leaves in `ids` the items that may change, and says why the others are out: they or their layer are locked, or they are in a group
+/// with one that is, for a group does not move in part. In place, as every tool calls it: new lists were 2 KB more.
 pub fn free(book: &Book, sheet: &Sheet, ids: &mut Vec<ItemId>) -> Option<String> {
-    let (mut stuck, mut layer, mut one) = (Vec::new(), None::<&Layer>, true);
+    // Each layer that holds one, `None` for what is locked by itself.
+    let (mut stuck, mut by) = (Vec::new(), Vec::<Option<&Layer>>::new());
     for id in &*ids {
-        if let Some(on) = sheet.item(id).and_then(|i| book.layer_of(i))
-            && on.def.locked
-        {
-            one &= layer.is_none_or(|l| l.meta.id == on.meta.id);
-            layer = Some(on);
+        if let Some(item) = sheet.item(id).filter(|i| book.locked(i)) {
+            let on = book.layer_of(item).filter(|l| l.def.locked);
+            if !by.iter().any(|b| b.map(|l| &l.meta.id) == on.map(|l| &l.meta.id)) {
+                by.push(on);
+            }
             stuck.push(id.clone());
         }
     }
-    let layer = layer?;
     let (all, stuck) = (ids.len(), whole(sheet, &stuck));
     ids.retain(|id| !stuck.contains(id));
-    let why = if one { format!("{} is locked", layer.def.name) } else { "their layers are locked".into() };
+    let why = match *by {
+        [] => return None,
+        [Some(layer)] => format!("{} is locked", layer.def.name),
+        [None] => if stuck.len() == 1 { "it is locked" } else { "they are locked" }.into(),
+        _ if by.contains(&None) => "they or their layers are locked".into(),
+        _ => "their layers are locked".into(),
+    };
     Some(match all - ids.len() {
         _ if ids.is_empty() => why,
         1 => format!("1 stays as it is: {why}"),

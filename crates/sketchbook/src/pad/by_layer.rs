@@ -2,6 +2,7 @@
 //! work at once; else they ask for it, and Enter goes on. Layer alone is a look for a while: the same key with nothing picked, or with
 //! what is alone already, brings back what it changed, but for what was changed since ([`ludwig_book::off`]).
 
+use super::by_thing::{self, BY_THING};
 use super::life::Instant;
 use super::line::Told;
 use super::{Pad, PadError};
@@ -17,7 +18,7 @@ use ludwig_ops::{CommandSpec, Family, Input, REST};
 
 /// What is done with the layer of what is picked.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Way {
+pub(super) enum Way {
     /// Every other one is hidden.
     Alone,
     /// Every other one is faded.
@@ -30,6 +31,8 @@ enum Way {
     PutOn,
     /// No layer is meant: the things themselves go (V239).
     Erase,
+    /// Nor here: they are hidden or locked ([`super::by_thing`]).
+    Things(Mends),
 }
 
 impl Way {
@@ -42,6 +45,7 @@ impl Way {
             Self::WorkOn => l::WORK_ON_LAYER.name,
             Self::PutOn => l::PUT_ON_LAYER.name,
             Self::Erase => s::DELETE.name,
+            Self::Things(act) => by_thing::row(act).name,
         }
     }
 }
@@ -59,12 +63,12 @@ pub(super) static BY_LAYER: &[Instant] = &[
 
 /// Whether the row is one of these: in 3D too the pad runs them, not the page.
 pub(super) fn is_by_layer(row: &CommandSpec) -> bool {
-    BY_LAYER.iter().any(|(c, _)| *c == row)
+    BY_LAYER.iter().chain(BY_THING).any(|(c, _)| *c == row)
 }
 
 /// What was picked, and the sheet its items lie on.
 #[derive(Clone, Debug)]
-struct Picked {
+pub(super) struct Picked {
     sheet: SheetId,
     things: Things,
 }
@@ -89,6 +93,7 @@ impl Asking {
                 "Pick one thing on the layer to draw on, or type its name · Enter goes on · Esc cancels"
             }
             (Way::Erase, _) => "Pick what to delete · Enter deletes · Esc cancels",
+            (Way::Things(act), _) => by_thing::wants(act),
             (Way::PutOn, None) => "Pick what goes on another layer · Enter goes on · Esc cancels",
             (Way::PutOn, Some(_)) => {
                 "Pick one thing on the layer it goes to, or type its name · Enter goes on · Esc cancels"
@@ -144,7 +149,7 @@ impl Pad {
     }
 
     /// The command in hand goes down, and nothing is.
-    fn rests(&mut self) -> Result<(), PadError> {
+    pub(super) fn rests(&mut self) -> Result<(), PadError> {
         self.put_down();
         let steps = self.life.step(Input::Esc { busy: false });
         self.carry(steps, None, "")
@@ -176,7 +181,7 @@ impl Pad {
         Picked { sheet: self.sheet.clone(), things: self.held_things() }
     }
 
-    fn layer_asks(&mut self, way: Way, goes: Option<Picked>) {
+    pub(super) fn layer_asks(&mut self, way: Way, goes: Option<Picked>) {
         self.swap(self.entry, Box::new(Select::for_command()), Things::default());
         self.asking = Some(Asking { way, goes });
         self.changed.chrome = true;
@@ -225,7 +230,8 @@ impl Pad {
         let before = self.last_notice();
         if text.is_empty() {
             self.layer_goes();
-        } else if asking.way == Way::PutOn && asking.goes.is_none() {
+        } else if matches!(asking.way, Way::Erase | Way::Things(_)) || asking.way == Way::PutOn && asking.goes.is_none()
+        {
             return None;
         } else {
             let id = self.named(text).ok()?.id();
@@ -247,6 +253,9 @@ impl Pad {
             }
             self.act(&Act::Delete);
             return true;
+        }
+        if let Way::Things(act) = way {
+            return self.of_things(act, &picked.things);
         }
         let layers = self.layers_of(picked);
         self.with_layers(way, goes, layers)

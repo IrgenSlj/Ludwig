@@ -20,7 +20,7 @@ use ludwig_sketchbook::tool::{Act, Cx, InSpace, Outcome, Status, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Draws a wall or another part by the sizes of its type.",
+    "A wall or another part by the sizes of its type.",
     Entry::tool(&ludwig::TYPES, tool, Call::new(call, r#"{"base":[0,0],"target":[4000,0]}"#)),
     &[
         fields::BASE,

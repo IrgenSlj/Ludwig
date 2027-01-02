@@ -14,6 +14,7 @@ mod bar;
 mod beside;
 mod block;
 mod by_layer;
+mod by_thing;
 mod call;
 mod choose;
 mod chosen;

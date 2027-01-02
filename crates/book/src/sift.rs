@@ -207,9 +207,12 @@ impl Thing<'_> {
         }
     }
 
-    /// Whether its layer is locked: a hand does not choose it.
+    /// Whether it or its layer is locked: a hand does not choose it.
     pub fn locked(&self, book: &Book) -> bool {
-        self.layer(book).is_some_and(|l| l.def.locked)
+        match self {
+            Self::Item(item) => book.locked(item),
+            Self::Solid(part, place) => part.locked(book, place),
+        }
     }
 
     /// Its answer, and how a person reads it; `None` where it has none.
@@ -269,7 +272,7 @@ pub fn solids(book: &Book) -> Vec<Thing<'_>> {
     let mut all = Vec::new();
     for part in book.parts.iter().filter(|p| !p.meta.deleted) {
         for place in part.def.places.iter() {
-            if !part.on_layer(book, place).is_some_and(|l| l.def.passed()) {
+            if !part.hidden(book, place) && !part.on_layer(book, place).is_some_and(|l| l.def.faded) {
                 all.push(Thing::Solid(part, place));
             }
         }

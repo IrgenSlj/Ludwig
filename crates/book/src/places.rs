@@ -4,6 +4,7 @@
 use crate::about::About;
 use crate::frame::Frame;
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
+use crate::off::Mark;
 use crate::{Point3, Vec3};
 
 /// The number a place keeps, from 0, in the order the places of its part were made.
@@ -72,6 +73,8 @@ pub struct PartPlace {
     pub pose: Pose,
     /// What is said of this one alone; its part says the rest.
     pub about: About,
+    /// Whether the part is hidden or locked there, whatever its layer says ([`crate::off`]).
+    pub mark: Mark,
 }
 
 /// The plane is still available to readers that need only its origin or normal.
@@ -105,7 +108,7 @@ impl Places {
     pub fn put(&mut self, pose: Pose) -> PlaceId {
         let id = PlaceId(self.next);
         self.next = self.next.saturating_add(1);
-        self.all.push(PartPlace { id, pose, about: About::default() });
+        self.all.push(PartPlace { id, pose, about: About::default(), mark: Mark::default() });
         id
     }
 
@@ -175,6 +178,7 @@ impl Places {
     pub fn of_a_copy(mut self) -> Self {
         for place in &mut self.all {
             place.about = place.about.of_a_copy();
+            place.mark = Mark::default();
         }
         self
     }
@@ -186,6 +190,15 @@ impl Places {
     /// What one of them says of its own, to change it.
     pub fn about(&mut self, id: PlaceId) -> Option<&mut About> {
         self.all.iter_mut().find(|s| s.id == id).map(|s| &mut s.about)
+    }
+
+    /// Hides or locks the part at some of its places, and shows or frees it there.
+    pub fn mark(&mut self, marks: impl IntoIterator<Item = (PlaceId, Mark)>) {
+        for (id, mark) in marks {
+            if let Some(place) = self.all.iter_mut().find(|s| s.id == id) {
+                place.mark = mark;
+            }
+        }
     }
 
     /// Whether the same places lie on the same planes, whatever is said of them.
@@ -212,7 +225,7 @@ impl Places {
                     return Err(Error::new("each place of a part has a number of its own").in_field("id"));
                 }
                 let pose = Pose { frame: Frame::read(row)?, mirrored: fields.or("mirrored", false)? };
-                Ok(PartPlace { id, pose, about: About::read(&fields)? })
+                Ok(PartPlace { id, pose, about: About::read(&fields)?, mark: Mark::of(&fields)? })
             };
             let stand = stand().map_err(|e| e.in_element(i))?;
             places.all.push(stand);
@@ -263,6 +276,7 @@ impl ToJson for Places {
                 stand.pose.frame.fields(&mut o);
                 o.field_if(stand.pose.mirrored, "mirrored", &true);
                 stand.about.fields(&mut o);
+                stand.mark.fields(&mut o);
             }
         }
         out.list(&self.all.iter().enumerate().map(|(i, s)| Row(i, s)).collect::<Vec<_>>());

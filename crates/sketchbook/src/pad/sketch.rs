@@ -325,8 +325,14 @@ impl Pad {
             self.put_down();
             self.turn_to(laid.from);
         }
+        self.unmakes();
+    }
+
+    /// Takes the last step back as if it had never been.
+    pub(super) fn unmakes(&mut self) {
         let stamp = self.stamp();
         if edit::unmake(&mut self.book, &mut self.history, stamp) {
+            self.cut_again(stamp);
             self.book_changed();
             self.scene.sync(&self.book, &self.sheet, &mut self.cache);
             self.changed.chrome = true;

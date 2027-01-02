@@ -238,7 +238,7 @@ impl Pad {
             self.open_view();
             self.changed.view = true;
         }
-        let locked = |i: &Item| self.book.layer_of(i).is_some_and(|l| l.def.locked);
+        let locked = |i: &Item| self.book.locked(i);
         if self.book.sheet(&self.sheet).and_then(|s| s.item(&outline)).is_none_or(locked) {
             self.refuse("Its outline lies on a locked layer".into());
             return Ok(());

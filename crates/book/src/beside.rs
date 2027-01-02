@@ -5,6 +5,7 @@
 
 use crate::hit::{Bounds, Shape};
 use crate::model::{Body, Book, Item, Meta, Path, Place, Sheet};
+use crate::off::Mark;
 use crate::order::OrderKey;
 use crate::pen::{Dash, Medium, Opacity, Outline, Size};
 use crate::placed::PAPER;
@@ -92,6 +93,7 @@ impl Made {
             on: None,
             tied: None,
             high: None,
+            mark: Mark::default(),
             stood: false,
             veil: None,
             place: Place::IDENTITY,

@@ -3,6 +3,9 @@
 //! alone inside another goes back one at a time, and undo, save and reopening lose none of it, for it lies on the thing itself.
 
 mod layers;
+mod things;
+
+pub use things::Chosen;
 
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value};
 
@@ -104,6 +107,21 @@ pub fn act(marks: &mut [(Mark, bool)], act: Act) {
 }
 
 impl Mark {
+    /// Nothing is said of it, as of nearly all.
+    pub fn is_none(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// Its fields beside those of the thing it lies on, each where it says something.
+    pub(crate) fn fields(&self, o: &mut Obj<'_>) {
+        self.off.fields(o);
+        o.field_if(!self.was.is_empty(), "was", &self.was);
+    }
+
+    pub(crate) fn of(f: &Fields) -> Result<Self, Error> {
+        Ok(Self { off: Off::of(f)?, was: f.or("was", Vec::new())? })
+    }
+
     /// This mark where another one stood: a change by hand that says nothing of what was before forgets it.
     pub fn over(mut self, old: &Mark) -> Mark {
         if self.off != old.off && self.was == old.was {

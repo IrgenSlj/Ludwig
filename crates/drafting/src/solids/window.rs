@@ -81,7 +81,7 @@ pub(crate) fn along<'a>(cx: &Cx<'a>, items: &[ItemId]) -> Windows<'a> {
     let mut near: Vec<&Part> = goes.iter().filter(|g| lies(g)).map(|(p, _)| *p).collect();
     let free = |near: &[&Part], line: &ItemId| {
         let item = cx.active().and_then(|s| s.item(line)).filter(|i| !i.meta.deleted);
-        let locked = item.is_none_or(|i| cx.book.layer_of(i).is_some_and(|l| l.def.locked));
+        let locked = item.is_none_or(|i| cx.book.locked(i));
         let mut with = live(cx).filter(|p| p.def.of == *cx.sheet && p.def.drawn().any(|l| l == line));
         !locked && with.all(|p| among(&walls, p) || among(near, p))
     };
