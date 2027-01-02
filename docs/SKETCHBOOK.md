@@ -143,6 +143,8 @@ Ctrl 4 opens Assist. The choices stay with the person across books and modes.
 - A click in 3D picks the whole solid and marks it whole: blue edges, and a light tint through which its own colour is still told. What a command has in hand is filled.
 - A line, a hatch, a text or a line of the grid is picked in 3D as on its drawing (V410): the nearest to the eye first, a line before the face it
   lies on, never one that a solid hides; one more click there, or Tab, takes the next. A window takes lines and solids alike.
+- Every view made from solids has the one list of looks, flat or in 3D: Paper, White, See-through, Lines and By element, in the menu of the view or
+  typed, as `look white`. A drawing begins in Lines; in the others the solids lie under its lines.
 - In the look Lines a face stops no click (V448): the solid whose line is under the pointer comes first, then those whose faces lie there, the nearest first;
   one more click there, or Tab, goes one deeper, and a window touches a solid by its lines (`engine/src/view/pick.rs`).
 - In every other look a click stays on the solid in front, and **Tab goes on to those it hides** (V511), the nearest first, and after the last to the first again; Shift Tab goes

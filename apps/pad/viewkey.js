@@ -180,6 +180,17 @@ export class ViewKeys {
     if (still) this.windows.wears(tried.at, tried.was);
   }
 
+  /** The view in hand in another look of the list, as it is typed: `look_see_through`, by its command's id. */
+  typed(id) {
+    const at = this.windows.worked;
+    if (!at || !this.windows.looks(at)) return false;
+    const { by, ...rest } = at.dress ?? {};
+    this.leave();
+    this.windows.wears(at, { ...rest, style: id.slice('look_'.length).replaceAll('_', '-'), ...(by && { by }) }, true);
+    this.render();
+    return true;
+  }
+
   /** A small picture of the model. */
   look(place, dress, attrs) {
     const el = pictured({ ...attrs, look: h('canvas') });

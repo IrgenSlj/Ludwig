@@ -247,6 +247,7 @@ async function main() {
   /** Runs a command of the table by its id: here where the page has the files or 3D's own view, else in the pad. */
   const local = { save: () => chrome.file.save(), open: () => chrome.file.pick(), export: () => chrome.file.shows(), layers: () => chrome.lists.toggle() };
   const act = (id, key, numbers = []) => {
+    if (id.startsWith('look_')) return windows.keys.typed(id) || chrome.toast('No solid is seen here: a look is for 3D and the drawings of it');
     const here = (solids.near && solids.keys[id]) || local[id];
     if (!here) return send({ do: 'run', id, key });
     here(...numbers);

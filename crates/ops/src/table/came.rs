@@ -203,4 +203,9 @@ pub const CAME: &[&str] = &[
     "bristle",
     "cycle_back",
     "points",
+    "look_paper",
+    "look_white",
+    "look_see_through",
+    "look_lines",
+    "look_element",
 ];

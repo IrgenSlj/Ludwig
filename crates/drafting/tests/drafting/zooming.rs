@@ -141,6 +141,26 @@ fn in_3d_the_letters_are_for_the_view_of_the_solids() {
     assert_eq!(view(&r), still);
 }
 
+/// A look is typed in 2D and in 3D, by its name or a word for it; the page dresses the view in hand.
+#[test]
+fn a_look_is_typed_for_the_view_in_hand() {
+    let mut r = drawn(&[HOUSE, ANNEX]);
+    r.cmd(r#"{"do":"line","open":true}"#);
+    for space in ["false", "true"] {
+        r.cmd(&format!(r#"{{"do":"in_view","space":{space}}}"#));
+        for (text, id) in [
+            ("look paper", "look_paper"),
+            ("Look white", "look_white"),
+            ("look see", "look_see_through"),
+            ("look lines", "look_lines"),
+            ("look by element", "look_element"),
+        ] {
+            typed(&mut r, text);
+            assert_eq!(r.pad.chrome().line.ask.map(|a| a.1), Some(id), "{text}, in 3D: {space}");
+        }
+    }
+}
+
 #[test]
 fn home_is_what_the_person_set() {
     let mut r = drawn(&[HOUSE]);

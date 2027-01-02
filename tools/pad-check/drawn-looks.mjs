@@ -37,7 +37,8 @@ const at = (points) => {
 const coloured = ([r, g, b]) => Math.max(r, g, b) - Math.min(r, g, b) > 20;
 /** Keeps the picture of the drawing, or says how many of its px are another colour than in the kept one. Each is plotted on a canvas of its own:
  * one that is read from often is painted a little otherwise by the browser. */
-const other = (keeps) => {
+const other = async (keeps) => {
+  for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); // the page paints in the frame after a change
   const { pad, painter } = window.pad;
   painter.setView(pad.view());
   const canvas = document.createElement('canvas');
@@ -74,10 +75,9 @@ try {
     await menu(tab);
     const first = await on(tab, row);
     check(first === (name === 'top' ? 'Paper,White,See-through,Lines*,By element' : 'Paper,White,See-through,Lines,By element*'), `drawn-looks: ${shown} has the one list: ${first}`);
-    if (name === 'top') {
-      await until(tab, at, ([[edge]]) => edge < 160, 'drawn-looks: the lines are on the screen', [[0, h / 2]]);
-      await on(tab, other, true);
-    }
+    if (name !== 'top') await look(tab, 'Lines');
+    await until(tab, at, ([[edge]]) => edge < 160, `drawn-looks: the lines of ${shown} are on the screen`, [[0, h / 2]]);
+    await on(tab, other, true);
     await look(tab, 'By element');
     await until(tab, painted, (all) => all.length && all.every(Boolean), `drawn-looks: the solids lie under ${shown}`);
     await until(tab, () => document.querySelectorAll('#views [aria-label=Colours] button').length, (n) => n > 1, `drawn-looks: what ${shown} can be coloured by`);
@@ -88,13 +88,14 @@ try {
     // What a section cuts is white, as its drawing has it.
     check(there.every(name === 'section_front' ? (c) => !coloured(c) : coloured), `drawn-looks: ${shown}, the box where its lines are: ${JSON.stringify(there)}`);
     check(!none.some(coloured), `drawn-looks: ${shown}, and nothing round it: ${JSON.stringify(none)}`);
-    if (name !== 'top') continue;
-    await look(tab, 'Lines');
-    const off = await on(tab, other);
-    check(off === 0, `drawn-looks: Lines is the drawing as it was: ${off} px are not`);
-    await look(tab, 'White');
-    await until(tab, painted, (all) => all.every(Boolean), 'drawn-looks: in White too');
-    check((await on(tab, other)) > 1000, 'drawn-looks: White shows them');
+    // Every look is another picture of it, and Lines is the drawing as it was.
+    const off = [];
+    for (const one of ['Paper', 'White', 'See-through', 'Lines']) {
+      await look(tab, one);
+      await until(tab, painted, (all) => all.every(Boolean), `drawn-looks: ${shown} in ${one}`);
+      off.push(await on(tab, other));
+    }
+    check(off.slice(0, 3).every((n) => n > 1000) && off[3] === 0, `drawn-looks: ${shown}, px that each look changes: ${off}`);
     await look(tab, 'By element');
   }
 
@@ -154,6 +155,12 @@ try {
   await until(tab, () => { const { canvas } = window.pad.solids; return canvas.width / canvas.clientWidth / devicePixelRatio; }, (n) => Math.abs(n - 1) < 0.01, 'drawn-looks: 3D has its size again after pictures');
   await on(tab, asks, { show: [sheet], look: 'element' });
   await until(tab, styles, (t) => t === 'element', 'drawn-looks: and the drawing it names another');
+
+  // And so does the line, in the view in hand.
+  for (const [text, style] of [['look white', 'white'], ['look by element', 'element']]) {
+    await on(tab, (text) => window.pad.send({ do: 'typed', text }), text);
+    await until(tab, () => window.pad.windows.worked.dress?.style, (now) => now === style, `drawn-looks: typed, ${text}`);
+  }
 
   // The window keeps it.
   await wait(600);
