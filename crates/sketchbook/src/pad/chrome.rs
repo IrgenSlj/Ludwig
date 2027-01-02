@@ -160,7 +160,8 @@ pub struct CopiesView {
 }
 
 impl SheetView {
-    fn of(book: &Book, sheet: &Sheet) -> Self {
+    /// `kinds` is what a page can list of this book ([`list::kinds`]), the same for all of them.
+    fn of(book: &Book, sheet: &Sheet, kinds: &[Question]) -> Self {
         let h = &sheet.head;
         let (page, scale) = match h.anchor {
             Anchor::Page { scale } => (true, scale),
@@ -198,7 +199,7 @@ impl SheetView {
             print: book.print_on(&sheet.id()).map(|p| p.id().0),
             legend: h.legend,
             lists: if page && h.rect.is_some() {
-                let mut all = list::kinds(book);
+                let mut all = kinds.to_vec();
                 all.extend(h.lists.iter().map(|l| l.of.clone()).filter(|of| !all.contains(of)).collect::<Vec<_>>());
                 let on = |of: &Question| h.lists.iter().any(|l| l.of == *of);
                 all.into_iter().map(|of| Listed { on: on(&of), name: list::heading(book, &of), of }).collect()
@@ -827,7 +828,10 @@ impl Pad {
         let keys = self.keys();
         // A sheet of outlines is none of the drawings; one that is open is told, so that it is known what is worked on.
         let told = |s: &&Sheet| listed(s) || !s.head.meta.deleted && s.id() == self.sheet;
-        let sheets = self.book.sheets.iter().filter(told).map(|s| SheetView::of(&self.book, s)).collect();
+        let sheets = self.sheet_rows.of((self.revision, self.sheet.clone()), || {
+            let kinds = list::kinds(&self.book);
+            self.book.sheets.iter().filter(told).map(|s| SheetView::of(&self.book, s, &kinds)).collect()
+        });
         let style = self.shown();
         let (ink, ink_shown) = self.inks(&style);
         let list = self.layers_view();

@@ -77,7 +77,8 @@ pub fn kind(of: &Question) -> &'static str {
 
 /// What a page can list: all parts, then those of each role, each material and each level; nothing without a part.
 pub fn kinds(book: &Book) -> Vec<Question> {
-    let any = |of: &Question| !book.asked(of).is_empty();
+    let live = || book.parts.iter().filter(|p| !p.meta.deleted);
+    let any = |of: &Question| live().any(|part| part.def.places.iter().any(|place| of.holds(book, part, Some(place))));
     let roles = Role::ALL.iter().map(|role| Some(*role));
     let says = |fact: Fact, name: &str| Question(vec![(fact, Some(Said::Text(name.to_owned())))]);
     let materials = Material::ALL.into_iter().map(|m| says(Fact::Material, m.name()));

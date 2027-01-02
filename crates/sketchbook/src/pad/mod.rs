@@ -75,6 +75,7 @@ mod made_by;
 mod materials;
 mod mode;
 mod near;
+mod once;
 mod own_keys;
 mod pane;
 mod paper;
@@ -357,6 +358,8 @@ pub struct Pad {
     changed: Effects,
     /// Moves with each change to the book: what a proposal is made on (`call.rs`).
     revision: u64,
+    /// The rows of the sheets, for the revision and the sheet in hand.
+    sheet_rows: once::Once<(u64, SheetId), Vec<SheetView>>,
     /// The last dry call's answer, until it is committed or the book changes.
     proposal: Option<call::Proposal>,
     proposal_sequence: u64,
@@ -484,6 +487,7 @@ impl Pad {
             words: Talk::default(),
             changed: Effects::default(),
             revision: 0,
+            sheet_rows: once::Once::default(),
             proposal: None,
             proposal_sequence: 0,
             committed: Vec::new(),
