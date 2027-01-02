@@ -79,9 +79,8 @@ impl OrderKey {
         {
             return Err(OrderError::NotBelow);
         }
-        let digits_of = |key: Option<&OrderKey>| -> Vec<u8> {
-            key.map_or(Vec::new(), |k| k.0.bytes().filter_map(value).collect())
-        };
+        let digits_of =
+            |key: Option<&OrderKey>| -> Vec<u8> { key.map_or(Vec::new(), |k| k.0.bytes().filter_map(value).collect()) };
         let (low, high) = (digits_of(lo), digits_of(hi));
         let digits = match (lo, hi) {
             (None, None) => return Ok(Self::first()),
