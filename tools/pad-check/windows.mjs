@@ -1,9 +1,19 @@
 // The parts of Ludwig's window in a real browser (W3b, W3c): the view key, the five set-ups, another drawing and 3D
 // views beside the one worked on, the double tap, the lines between them, and a reload.
 
-import { AXONOMETRIC, PERSPECTIVE } from '../../apps/pad/setup.js';
+import { AXONOMETRIC, PERSPECTIVE, righted, swapped } from '../../apps/pad/setup.js';
 import { check } from './common.mjs';
 import { drawing, hands, on, ready, served, until } from './page.mjs';
+
+// Where 3D lies in a set-up that is chosen (V615), and two views that change places (V616).
+const plan = { sheet: 'plan' }, front = { sheet: 'front' }, solid = { place: PERSPECTIVE }, above = { place: 0 }, home = { kept: 'Home' };
+const lie = (setup, ...parts) => setup.parts.length === parts.length && setup.parts.every((p, i) => p === parts[i]);
+const pair = righted({ shape: 'beside', parts: [solid, plan], worked: 1 });
+check(lie(pair, plan, solid) && pair.worked === 0, 'windows: of two side by side 3D is the right one, and the drawing stays the one worked on');
+check(lie(righted({ shape: 'four', parts: [plan, front, above, home], worked: 1 }), plan, home, front, above), 'windows: of four it lies at the top right, one that was turned before one from above');
+check(lie(righted({ shape: 'above', parts: [solid, plan], worked: 1 }), solid, plan), 'windows: of two stacked each stays');
+const turned = swapped({ shape: 'three', parts: [plan, solid, front], worked: 0 }, 0, 2);
+check(lie(turned, front, solid, plan) && turned.worked === 2, 'windows: two that change places, and the drawing worked on is the same');
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -75,7 +85,7 @@ try {
   await press(tab, '.view-key');
   check(await on(tab, shown), 'windows: a tap opens it');
   await press(tab, '[data-shape=beside]');
-  await until(tab, parts, (p) => p === 'Frame* 80,0,560,800 | Perspective 640,0,560,800', 'windows: two side by side, the drawing and 3D');
+  await until(tab, parts, (p) => p === 'Frame* 0,0,600,800 | Perspective 600,0,600,800', 'windows: two side by side, the drawing and 3D');
   await until(tab, painted, (p) => p.solid[0] > 1000, 'windows: the solid is in the part beside the drawing');
   check(await on(tab, () => document.getElementById('pad').checkVisibility({ visibilityProperty: true })), 'windows: the drawing stays in sight');
   if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}-2.png`, Buffer.from(await tab.shot(), 'base64'));
@@ -84,19 +94,31 @@ try {
   await press(tab, '#views .ib');
   await press(tab, '.view-key', 'Perspective');
   await on(tab, drawing, 'Plan');
-  await until(tab, parts, (p) => p === 'Frame* 80,0,560,800 | Plan 640,0,560,800', 'windows: a part shows another drawing');
+  await until(tab, parts, (p) => p === 'Frame* 0,0,600,800 | Plan 600,0,600,800', 'windows: a part shows another drawing');
   await tab.click(900, 500);
-  await until(tab, parts, (p) => p === 'Frame 80,0,560,800 | Plan* 640,0,560,800', 'windows: a press on it works on it');
+  await until(tab, parts, (p) => p === 'Frame 0,0,600,800 | Plan* 600,0,600,800', 'windows: a press on it works on it');
   await until(tab, painted, (p) => p.other[0] > 100, 'windows: the one before is still painted in its part');
   check((await on(tab, () => window.pad.pad.chrome().sheet)) === (await on(tab, () => window.pad.windows.worked.sheet)), 'windows: the pad works on the same drawing');
   await tab.click(300, 700);
-  await until(tab, parts, (p) => p === 'Frame* 80,0,560,800 | Plan 640,0,560,800', 'windows: and back');
+  await until(tab, parts, (p) => p === 'Frame* 0,0,600,800 | Plan 600,0,600,800', 'windows: and back');
 
   // Four parts: a change by hand is in every one of them after the next frame.
   await press(tab, '.view-key', 'Plan');
   await press(tab, '[data-shape=four]');
-  const four = 'Frame 80,0,560,400 | Plan* 640,0,560,400 | Perspective 80,400,560,400 | Top 640,400,560,400';
-  await until(tab, parts, (p) => p === four, 'windows: four');
+  const four = 'Frame 0,0,600,400 | Perspective 600,0,600,400 | Plan* 0,400,600,400 | Top 600,400,600,400';
+  await until(tab, parts, (p) => p === four, 'windows: four, 3D at the top right');
+  // A view goes to another's place by its name (V616); a drop in its own place or Escape on the way leaves it.
+  const [px, py] = await on(tab, middle, '.view-key', 'Plan');
+  await tab.drag([px, py], [px + 300, py - 380]);
+  const moved = 'Frame 0,0,600,400 | Plan* 600,0,600,400 | Perspective 0,400,600,400 | Top 600,400,600,400';
+  await until(tab, parts, (p) => p === moved, 'windows: dragged onto another view the two change places');
+  check(!(await on(tab, shown)), 'windows: and no menu opens');
+  await tab.drag(await on(tab, middle, '.view-key', 'Plan'), [900, 200]);
+  await until(tab, parts, (p) => p === moved, 'windows: dropped on itself it stays');
+  await tab.drag(await on(tab, middle, '.view-key', 'Perspective'), [900, 200]);
+  await until(tab, parts, (p) => p === four, 'windows: and back');
+  await new Promise((r) => setTimeout(r, 450)); // longer than between the two taps of a double one
+  await press(tab, '.view-key', 'Plan');
   // The fourth is the drawing Top, as every project has it. From here on 3D is there, seen from above: two 3D views to tell apart.
   check((await on(tab, () => window.pad.windows.parts[3].sheet)) !== undefined, 'windows: the fourth is the drawing Top');
   await on(tab, () => window.pad.windows.show(window.pad.windows.parts[3], { place: 0 }));
@@ -131,7 +153,7 @@ try {
   // A 3D view is turned where it lies: the tool and the other views stay.
   const looks = () => window.pad.solids.views.map((v) => [...v.looks].join());
   const [one, two] = await on(tab, looks);
-  await tab.turn([300, 700], [380, 720]);
+  await tab.turn([900, 300], [980, 320]);
   await until(tab, looks, ([a, b]) => a !== one && b === two, 'windows: the right button turns the 3D view under it alone').then((l) => l, () => null);
   check((await on(tab, () => window.pad.pad.chrome().tool)) === 'line', 'windows: and the tool in hand stays');
   // The zoom keys are for the view last touched (V190): here a 3D one, and a window is drawn over it.
@@ -149,7 +171,7 @@ try {
   const [fitted, other] = await until(tab, looks, ([, b]) => b === two, 'windows: Zoom and E show all of the solids');
   await until(tab, held, (s) => !s, 'windows: and Z is done');
   await z();
-  await tab.drag([200, 550], [400, 700]);
+  await tab.drag([760, 150], [960, 300]);
   const [near] = await until(tab, looks, ([a, b]) => a !== fitted && b === other, 'windows: a window drawn over a 3D view fills it');
   await until(tab, () => [window.pad.solids.waits, document.querySelectorAll('.eye .frame').length].join(), (s) => s === 'false,0', 'windows: and is gone then');
   await z('h');
@@ -166,28 +188,28 @@ try {
   await on(tab, () => window.pad.windows.work(0)); // 3D was touched, and in hand (follows.mjs)
 
   // The lines between the parts: a drag sizes them, a double tap puts them back.
-  await tab.drag([640, 200], [720, 200]);
-  await until(tab, parts, (p) => p.startsWith('Frame* 80,0,640,400 | Frame 720,0,480,400'), 'windows: a drag of the upright line sizes the parts');
+  await tab.drag([600, 200], [680, 200]);
+  await until(tab, parts, (p) => p.startsWith('Frame* 0,0,680,400 | Perspective, turned 680,0,520,400'), 'windows: a drag of the upright line sizes the parts');
   await tab.drag([300, 400], [300, 500]);
-  await until(tab, parts, (p) => p.startsWith('Frame* 80,0,640,500'), 'windows: and of the level one');
+  await until(tab, parts, (p) => p.startsWith('Frame* 0,0,680,500'), 'windows: and of the level one');
   // Each edge goes its own way: the row below kept its places, and moves alone too (V187).
   const wide = () => window.pad.windows.parts.map((p) => p.box.join()).join(' ');
   const lies = (boxes, is) => until(tab, wide, (b) => b === boxes, `windows: ${is}`);
-  await lies('80,0,640,500 720,0,480,500 80,500,560,300 640,500,560,300', 'the row below stays where it was');
-  await tab.drag([640, 650], [360, 650]);
-  await lies('80,0,640,500 720,0,480,500 80,500,280,300 360,500,840,300', 'and its edge moves alone');
+  await lies('0,0,680,500 680,0,520,500 0,500,600,300 600,500,600,300', 'the row below stays where it was');
+  await tab.drag([600, 650], [300, 650]);
+  await lies('0,0,680,500 680,0,520,500 0,500,300,300 300,500,900,300', 'and its edge moves alone');
   check((await on(tab, () => JSON.parse(localStorage['ludwig.window/1']).now.below)) === 1 / 4, 'windows: the edges are kept');
-  await tab.drag([360, 650], [715, 650]);
-  await lies('80,0,640,500 720,0,480,500 80,500,640,300 720,500,480,300', 'near the edge above it catches into one line');
-  await tab.drag([720, 500], [640, 400]);
-  await lies('80,0,560,400 640,0,560,400 80,400,560,400 640,400,560,400', 'where the lines cross both move');
+  await tab.drag([300, 650], [675, 650]);
+  await lies('0,0,680,500 680,0,520,500 0,500,680,300 680,500,520,300', 'near the edge above it catches into one line');
+  await tab.drag([680, 500], [600, 400]);
+  await lies('0,0,600,400 600,0,600,400 0,400,600,400 600,400,600,400', 'where the lines cross both move');
   await tab.drag([900, 400], [900, 300]);
-  await lies('80,0,560,400 640,0,560,300 80,400,560,400 640,300,560,500', 'the level line moves in two pieces as well');
-  await tab.drag([640, 600], [540, 600]);
-  await lies('80,0,460,400 540,0,660,300 80,400,460,400 540,300,660,500', 'and the upright one is whole then');
+  await lies('0,0,600,400 600,0,600,300 0,400,600,400 600,300,600,500', 'the level line moves in two pieces as well');
+  await tab.drag([600, 600], [500, 600]);
+  await lies('0,0,500,400 500,0,700,300 0,400,500,400 500,300,700,500', 'and the upright one is whole then');
   const { twice } = tab;
   await on(tab, () => document.querySelectorAll('.edge').forEach((e) => e.dispatchEvent(new MouseEvent('dblclick'))));
-  await until(tab, parts, (p) => p.startsWith('Frame* 80,0,560,400'), 'windows: a double tap puts a line back');
+  await until(tab, parts, (p) => p.startsWith('Frame* 0,0,600,400'), 'windows: a double tap puts a line back');
 
   // Two taps on a key give its part the whole window, and two more the set-up before.
   let all = await on(tab, parts);
@@ -224,7 +246,7 @@ try {
   await on(tab, () => document.querySelector('#view-sets .row [aria-label="Three, one large"]').click());
   await pickIn(1, '3D: Front');
   await pickIn(2, 'Plan');
-  const mine = 'Frame* 80,0,747,800 | Front 827,0,373,400 | Plan 827,400,373,400';
+  const mine = 'Frame* 0,0,800,800 | Front 800,0,400,400 | Plan 800,400,400,400';
   await until(tab, parts, (p) => p === mine, "windows: a set-up of one's own shows as it is changed");
   if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}-sets.png`, Buffer.from(await tab.shot(), 'base64'));
   await on(tab, () => {
@@ -240,12 +262,14 @@ try {
   await until(tab, offered, (o) => o === 'one,beside,three,four,Detailing*,Own …', 'windows: the view key offers what the manager says');
   await on(tab, () => dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })));
   check(!(await on(tab, shown)), 'windows: Escape closes the list');
-  await tab.drag([827, 200], [720, 200]);
+  await tab.drag([800, 200], [680, 200]);
   await press(tab, '.view-key', 'Front');
   await press(tab, '[data-shape=four]');
   await until(tab, parts, (p) => p.split(' | ').length === 4, 'windows: another set-up');
+  if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}-menu.png`, Buffer.from(await tab.shot(), 'base64'));
+  await until(tab, () => window.pad.windows.keys.menu.held === false, Boolean, 'windows: the menu goes along once the press is over');
   await press(tab, '#views button', 'Detailing'); // the menu is open still
-  await until(tab, parts, (p) => p === 'Frame* 80,0,640,800 | Front 720,0,480,400 | Plan 720,400,480,400', "windows: and one's own again, as wide as it was made");
+  await until(tab, parts, (p) => p === 'Frame* 0,0,680,800 | Front 680,0,520,400 | Plan 680,400,520,400', "windows: and one's own again, as wide as it was made");
 
   all = await on(tab, parts);
   // A small window shows one part.
@@ -274,13 +298,13 @@ try {
   };
   await says({}, 'three', [Frame, 'Front', Plan], 'a program reads what is in sight');
   await says({ shape: 'four', show: [Frame, 'perspective'] }, 'four', [Frame, 'Perspective', 'Front', Plan], 'it has the window show four views');
-  await until(tab, parts, (p) => p === 'Frame* 80,0,560,400 | Perspective 640,0,560,400 | Front 80,400,560,400 | Plan 640,400,560,400', 'windows: the four it named');
+  await until(tab, parts, (p) => p === 'Frame* 0,0,600,400 | Perspective 600,0,600,400 | Front 0,400,600,400 | Plan 600,400,600,400', 'windows: the four it named');
   await until(tab, painted, (p) => p.solid.length === 2 && p.solid.every((n) => n > 1000), 'windows: and the solid is in both 3D ones');
   if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}-asked.png`, Buffer.from(await tab.shot(), 'base64'));
   await says({ show: ['Top'] }, 'one', ['Top'], 'one alone, in 3D');
   await until(tab, parts, (p) => p === 'Top 0,0,1200,800', 'windows: the whole window is 3D');
   await says({ show: [Plan, Frame] }, 'beside', [Plan, Frame], 'and two drawings again');
-  await until(tab, parts, (p) => p === 'Plan 80,0,560,800 | Frame* 640,0,560,800', 'windows: the open one is worked on where it lies');
+  await until(tab, parts, (p) => p === 'Plan 0,0,600,800 | Frame* 600,0,600,800', 'windows: the open one is worked on where it lies');
   const numbers = await on(tab, () => window.pad.pad.chrome().views.filter((v) => ['axonometric', 'perspective'].includes(v.id)).map((v) => v.place));
   check(numbers.join() === [AXONOMETRIC, PERSPECTIVE].join(), `windows: the page calls a turned view by the numbers of the table: ${numbers}`);
   check((await on(tab, views, { show: ['Left'] })).refused?.code === 'no_view', 'windows: a view there is none of is refused');
@@ -302,7 +326,7 @@ try {
   await on(tab, send, { do: 'new_sheet', kind: 'paper', name: 'Empty' });
   await until(tab, parts, (p) => p.startsWith('Empty* 0,0'), 'windows: an empty page alone');
   await on(tab, () => ((window.pad.windows.last = null), window.pad.windows.shape('beside'))); // no pair to come back to
-  await until(tab, parts, (p) => /^(?!Empty)[^*|]+\* 80,0,560,800 \| Perspective/.test(p), 'windows: gives way to a drawing of the model beside 3D');
+  await until(tab, parts, (p) => /^(?!Empty)[^*|]+\* 0,0,600,800 \| Perspective/.test(p), 'windows: gives way to a drawing of the model beside 3D');
   // So does the page of a new project that opens as the last one was left.
   await on(tab, () => {
     const { pad, windows, send } = window.pad;
@@ -311,7 +335,7 @@ try {
     send({ do: 'load', book: JSON.stringify({ ...book, sheets: [page], parts: [] }) });
     windows.start();
   });
-  await until(tab, parts, (p) => /^(?!Empty)[^*|]+\* 80,0,560,800 \| Perspective/.test(p), 'windows: a new project beside 3D begins with a drawing');
+  await until(tab, parts, (p) => /^(?!Empty)[^*|]+\* 0,0,600,800 \| Perspective/.test(p), 'windows: a new project beside 3D begins with a drawing');
   // The words at the foot of 3D stand over the command line's window, also where they come after it.
   if (!(await on(tab, () => document.getElementById('line').classList.contains('on')))) await press(tab, '#line-key');
   await tab.open(url());

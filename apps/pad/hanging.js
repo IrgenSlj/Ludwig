@@ -2,7 +2,7 @@
 // words, rows that scroll, and a foot. It lies over everything, never folds to a line, and goes on its close key, on Escape and
 // on a press beside it.
 
-import { h, esc } from './dom.js';
+import { esc, h, onPressOutside } from './dom.js';
 import { Popup } from './popup.js';
 
 /** Room under it, px. */
@@ -29,6 +29,16 @@ export class Hanging extends Popup {
     this.pressed = !anchor.matches(':focus-visible'); // by the mouse or a finger, and not by the keys
     this.show(anchor, () => '', () => []);
     anchor.setAttribute('aria-expanded', 'true');
+  }
+
+  /** What it hangs under is another key now. */
+  follow(anchor) {
+    if (anchor === this.anchor) return;
+    this.anchor.setAttribute('aria-expanded', 'false');
+    anchor.setAttribute('aria-expanded', 'true');
+    this.anchor = anchor;
+    this.unlisten?.();
+    this.unlisten = onPressOutside([this.el, anchor], () => this.close());
   }
 
   fill() {

@@ -1,7 +1,7 @@
 // The view key (W3b, V133): at the top right of each part of the window, the name of the view it shows. A tap opens the menu
 // of that view (design system, `ViewMenu`): how the window is split, what the solids look like and from where they are seen, as
 // small pictures of the person's own model, and the project's drawings by their kinds; at its foot the scene that stands. Two taps give
-// the part the whole window, and two more bring back the set-up before.
+// the part the whole window, and two more bring back the set-up before. Dragged onto another view, the two change places (viewdrag.js).
 
 import { FINGER } from './brush3d.js';
 import { h, esc, joined, word } from './dom.js';
@@ -10,6 +10,7 @@ import { icon } from './icons.js';
 import { askName, beside, keepScene } from './scenes.js';
 import { DISPLAY } from './screen.js';
 import { PERSPECTIVE, SHAPES, drawings, flat, inSpace, places, standing } from './setup.js';
+import { carries } from './viewdrag.js';
 import { ViewSets, picture } from './viewsets.js';
 
 const KINDS = [['plan', 'Plans'], ['section', 'Sections'], ['elevation', 'Elevations'], [undefined, 'Other']];
@@ -70,7 +71,8 @@ export class ViewKeys {
   key(i) {
     const key = h('button', { class: 'view-key', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' });
     const part = () => this.windows.parts[i];
-    key.addEventListener('click', (e) => this.tap(part(), e));
+    const carried = carries(key, i, this.windows, () => this.close());
+    key.addEventListener('click', (e) => carried() || this.tap(part(), e));
     this.doc.body.append(key);
     return key;
   }
@@ -97,14 +99,15 @@ export class ViewKeys {
       const [x, y, w] = part.box;
       const name = this.windows.name(part);
       if (key.textContent !== name) key.textContent = name;
-      key.title = `${name}: tap for the views · double tap ${this.windows.now.parts.length > 1 ? 'for the whole window' : 'for several views'}`;
+      key.title = `${name}: tap for the views · double tap ${this.windows.now.parts.length > 1 ? 'for the whole window · drag onto another view to change places' : 'for several views'}`;
       key.classList.toggle('worked', parts.length > 1 && part === (worked ?? solids.eye));
       Object.assign(key.style, { top: `${y}px`, right: `${innerWidth - x - w}px`, maxWidth: `${w - 24}px` });
       key.hidden = false;
     });
     this.keys.forEach((key, i) => (key.hidden = i >= parts.length));
-    // What the part shows may be another kind of view now.
-    if (this.at) this.at = parts[this.i] ?? (this.close(), null);
+    // The view may lie in another place now, or its part show another kind of view.
+    if (this.at && parts.includes(this.at)) this.menu.follow(this.keys[(this.i = parts.indexOf(this.at))]);
+    else if (this.at) this.at = parts[this.i] ?? (this.close(), null);
     if (this.at) this.menu.fill();
   }
 

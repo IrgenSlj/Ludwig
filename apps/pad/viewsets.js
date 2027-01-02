@@ -3,7 +3,7 @@
 
 import { h, esc } from './dom.js';
 import { Popup, actions, choose, field, note, oneOf } from './popup.js';
-import { SHAPES, boxes, drawings, flat, places, plain, shaped, titled } from './setup.js';
+import { SHAPES, boxes, drawings, flat, places, plain, righted, shaped, titled } from './setup.js';
 
 /** The picture of the set-up being made, px. */
 const [WIDE, HIGH] = [268, 178];
@@ -70,7 +70,7 @@ export class ViewSets {
       this.popup.fill();
     };
     const shapes = oneOf('', Object.entries(SHAPES).map(([value, { name }]) => ({ value, title: name, pressed: o.setup.shape === value })), (shape) => {
-      o.setup = plain(shaped(shape, o.setup, null, windows.s.sheet, windows.seen));
+      o.setup = plain(righted(shaped(shape, o.setup, null, windows.s.sheet, windows.seen)));
       again();
     });
     [...shapes.querySelectorAll('button')].forEach((b, i) => {

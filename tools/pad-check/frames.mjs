@@ -1,5 +1,5 @@
 // The windows beside the keys at the bottom right (apps/pad/panelframe.js, frames.js): a line each, which opens under the
-// pointer and stays open at a press; and what stands over the drawing: the line about the parts and the free edge.
+// pointer and stays open at a press; and what stands over the drawing: the line about the parts.
 
 import { asides, measures, most, stack, width } from '../../apps/pad/tiles.js';
 import { words } from '../../apps/pad/facts.js';

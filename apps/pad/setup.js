@@ -51,12 +51,6 @@ function lines({ x = 1, y = 1, below = x, right = y }, w, h) {
   return { x: at(x, w), below: at(below, w), y: at(y, h), right: at(right, h) };
 }
 
-/** The free edge at the left that the keys stand on where the window is split, px: the views begin beside it. */
-export const FREE = 80;
-export const free = (setup) => (setup && setup.parts.length > 1 ? FREE : 0);
-/** A box moved over by the edge. */
-export const besides = (px, [x, ...rest]) => [x + px, ...rest];
-
 /** The parts' boxes, `[x, y, width, height]` in px, in order: from the left, then from the top. */
 export function boxes(setup, w, h) {
   const { x, below, y, right } = lines(setup, w, h);
@@ -147,6 +141,25 @@ export function shaped(shape, now, last, sheet, seen) {
   parts.length = count;
   const drawn = parts.indexOf(drawnIn);
   return { shape, x, y, parts, worked: drawn < 0 ? parts.findIndex(flat) : drawn };
+}
+
+/** What a hand has on the right, so that it finds 3D without a look (V615): of two side by side the second, of three and of four the one at the top right. */
+const RIGHT = ['beside', 'three', 'four'];
+
+/** The set-up with 3D at the right, the other views in the order they had: one that was turned before one of the plain places. */
+export function righted(setup) {
+  const { parts, shape, worked } = setup;
+  const spaces = [parts[1], ...parts].filter((p) => p && inSpace(p));
+  const solid = spaces.find((p) => p.kept !== undefined || p.place >= AXONOMETRIC) ?? spaces[0];
+  if (!RIGHT.includes(shape) || !solid) return setup;
+  const all = parts.filter((p) => p !== solid).toSpliced(1, 0, solid);
+  return { ...setup, parts: all, worked: all.indexOf(parts[worked]) };
+}
+
+/** The set-up with two of its views in each other's place (V616). */
+export function swapped(setup, i, j) {
+  const parts = setup.parts.with(i, setup.parts[j]).with(j, setup.parts[i]);
+  return { ...setup, parts, worked: parts.indexOf(setup.parts[setup.worked]) };
 }
 
 /** A set-up as it is kept, without what the page adds to its parts. */

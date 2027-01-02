@@ -53,7 +53,7 @@ The page is ES modules without a build step. The first lines of each file say wh
 | Keys | `chrome.js`, `keys.js`, `tools.js`, `values.js`, `atpointer.js`, `modes.js`, `rest.js`, `fits.js`, `makesway.js` (the hint lets a passing pointer through); `icons.js` is written by `tools/icons/pad.py` |
 | Windows at the corners | `panelframe.js`, `frames.js`, `tiles.js`, and in them `line.js`, `agent.js`, `sift.js`, `properties.js` |
 | Lists and pop-ups | `lists.js` with `sheetlist.js` (and in it `recipes.js`) and `layerlist.js`, `popup.js` (the one template), `sheet.js`, `gridwindow.js` |
-| 3D and its views | `solid.js`, `windows.js`, `pointer3d.js`, `trip.js`, `walks.js`, `sight.js`, `viewkey.js`, `live.js` |
+| 3D and its views | `solid.js`, `windows.js`, `pointer3d.js`, `trip.js`, `walks.js`, `sight.js`, `viewkey.js` with `viewdrag.js`, `live.js` |
 | Storage and files | `autosave.js`, `projects.js`, `pictures.js`, `file.js`, `mies.js`, `import.js`, `filebook.js` |
 | The agent | `beside.js`, `chat.js`, `talks.js`, `rules.js` |
 

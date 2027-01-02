@@ -76,6 +76,10 @@ The index is [DECISIONS.md](../DECISIONS.md).
   small pictures of the model, the drawings by kind. A hover opens nothing: the menu lies over the drawing and would open on the way
   past. "Own …" opens the views manager: set-ups of one's own, with a shape, a view for each part and a name. A double tap on the
   name gives the part the whole window, and again brings the last set-up back. The line between two parts drags; a double tap puts it back.
+- **3D at the right (V615, V616, V617, owner, 2027-01-02).** Of two beside each other, three and four, 3D stands at the right, and at
+  the top right of three and four, so the hand finds it unseen. A program that names its own order keeps it. A view's name dragged
+  onto another view changes the two over; Escape leaves them. The views reach the window's left edge and the keys lie on them, as on
+  one view alone. Rejected: 80 px of bare paper kept for the keys, which looked like a picture cut off.
 - **Each edge its own way (V187, owner, 2026-12-24).** Of four parts an edge between two of them moves alone and its two neighbours
   follow. So one of the two lines may be in two pieces, and the other is whole then. Within 8 px of the other piece an edge catches
   into one line with it. Where the lines cross, a drag moves both. A double tap on a piece brings it in line. Rejected: both lines

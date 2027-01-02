@@ -15,7 +15,7 @@ import { h } from './dom.js';
 import { Live } from './live.js';
 import { DISPLAY } from './screen.js';
 import { Beneath } from './under3d.js';
-import { FREE, PERSPECTIVE, SHAPES, SHAPE_FOR, besides, boxes, dragged, drawingOf, edges, flat, free, inSpace, mixed, named, offered, placed, plain, read, same, shaped, straightened, titled } from './setup.js';
+import { PERSPECTIVE, SHAPES, SHAPE_FOR, boxes, dragged, drawingOf, edges, flat, inSpace, mixed, named, offered, placed, plain, read, righted, same, shaped, straightened, swapped, titled } from './setup.js';
 import { ViewKeys } from './viewkey.js';
 import { walkNote } from './walks.js';
 
@@ -42,8 +42,6 @@ export class Windows {
     Object.assign(this, { pad, painter, solids, send, fx, row, rows: lines });
     this.root = doc.documentElement;
     this.el = doc.getElementById('parts');
-    this.free = h('div', { class: 'free-edge' });
-    doc.getElementById('solid').after(this.free);
     this.cursor = new Cursor(this.root);
     this.cursor.watch(painter.canvas, (at) => this.over(at));
     // Before the press goes to the pad: a finger comes without having moved there.
@@ -340,7 +338,7 @@ export class Windows {
   /** Has the window take another shape, with what it shows now in it. */
   shape(shape) {
     if (this.now.parts.length > 1 && SHAPES[shape].count === 1) this.last = this.now;
-    const next = () => shaped(shape, this.now, this.last, this.s.sheet, this.seen);
+    const next = () => righted(shaped(shape, this.now, this.last, this.s.sheet, this.seen));
     if (mixed(next()) && !mixed(this.now)) this.besideSolids();
     this.set(next());
   }
@@ -403,7 +401,7 @@ export class Windows {
     const stays = (!shape || shape === now.shape) && (!show || (parts.length === now.parts.length && parts.every((p, i) => p === now.parts[i])));
     if (stays) move();
     else if (shape || show) {
-      const setup = show ? shaped(shape ?? SHAPE_FOR[parts.length], { parts, worked: -1 }, now, s.sheet, this.seen) : shaped(shape, now, this.last, s.sheet, this.seen);
+      const setup = show ? shaped(shape ?? SHAPE_FOR[parts.length], { parts, worked: -1 }, now, s.sheet, this.seen) : righted(shaped(shape, now, this.last, s.sheet, this.seen));
       if (setup.shape === now.shape) Object.assign(setup, { x: now.x, y: now.y }); // as wide as the person made them
       this.wanted = { setup, by: s.ai.tab, move };
       said = this.take();
@@ -510,6 +508,13 @@ export class Windows {
     if (next !== this.now.worked && next >= 0) this.work(next);
     else this.set({ ...this.now, worked: next });
     if (to.kept !== undefined && !back) this.solids.walks(to);
+  }
+
+  /** Two views change places; the set-up is no named one any more, as above. */
+  swap(i, j) {
+    delete this.now.own;
+    delete this.now.over;
+    this.set(swapped(this.now, i, j));
   }
 
   /** 3D as it was last left, for a part that has none: its camera is not changed by a look at a drawing (V411). */
@@ -644,9 +649,7 @@ export class Windows {
     const worked = now && this.worked;
     const alone = now && now.parts.length > 1 && w < NARROW ? worked ?? now.parts.find((p) => p === this.solids.eye) ?? now.parts.find((p) => !p.live) : null;
     const setup = alone ? { shape: 'one', parts: [alone] } : now;
-    const edge = free(setup);
-    const all = setup ? boxes(setup, w - edge, height).map((box) => besides(edge, box)) : [];
-    this.free.classList.toggle('on', edge > 0);
+    const all = setup ? boxes(setup, w, height) : [];
     const size = fit ? this.painter.fit() : { width: w, height };
     this.parts = setup?.parts ?? []; // those in sight
     this.parts.forEach((p, i) => (p.box = all[i]));
@@ -663,10 +666,10 @@ export class Windows {
     this.layPanes(this.parts.filter((p) => flat(p) && p !== worked));
     this.layEyes(this.parts.filter(inSpace));
     this.layLive(this.parts.find((p) => p.live));
-    const between = edges(setup, w - edge, height);
+    const between = edges(setup, w, height);
     for (const { of, el } of this.lines) {
       el.hidden = !between[of];
-      if (between[of]) lay(el, besides(edge, between[of]));
+      if (between[of]) lay(el, between[of]);
     }
     this.keys.render();
     this.named(this.painter, -1, worked);
@@ -790,7 +793,7 @@ export class Windows {
       el.setPointerCapture(e.pointerId);
       held = { setup: { ...this.now }, x: e.clientX, y: e.clientY };
     });
-    el.addEventListener('pointermove', (e) => held && lie(dragged(held.setup, of, [e.clientX - held.x, e.clientY - held.y], this.painter.canvas.clientWidth - FREE, this.painter.canvas.clientHeight)));
+    el.addEventListener('pointermove', (e) => held && lie(dragged(held.setup, of, [e.clientX - held.x, e.clientY - held.y], this.painter.canvas.clientWidth, this.painter.canvas.clientHeight)));
     for (const end of ['pointerup', 'pointercancel']) el.addEventListener(end, () => ((held = null), this.keep()));
     el.addEventListener('dblclick', () => (lie(straightened(this.now, of)), this.keep()));
     this.el.after(el);
