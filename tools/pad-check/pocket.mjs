@@ -3,7 +3,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { check } from './common.mjs';
-import { hands, on, painted, patient, ready, served, until } from './page.mjs';
+import { hands, inTime, on, painted, patient, ready, served, until } from './page.mjs';
 
 /** All textures and what is painted into, in the sun and before the view moves, which takes 16 more for the sky: MB, 120 before. */
 const HELD = 60;
@@ -84,7 +84,7 @@ try {
     solids.sunny = true; // as the press on Sun below
     solids.wears(solids.eye, solids.eye.dress);
   });
-  await until(tab, () => window.pad.solids.settle.count, (n) => n > 0, 'pocket: in the sun its picture grows finer'); // what it needs for that is there
+  await inTime(tab, () => window.pad.solids.settle.count, (n) => n > 0, 'pocket: in the sun its picture grows finer'); // what it needs for that is there
 
   const held = await on(tab, megabytes);
   check(held > 1 && held <= HELD, `pocket: textures hold ${held.toFixed(0)} MB, at most ${HELD}`);
@@ -93,7 +93,7 @@ try {
   // a graphics card paints nine times as fast.
   await tab.raw('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await until(tab, () => window.pad.solids.canvas.width, (w) => w <= 390, 'pocket: the window is another');
-  await until(tab, () => window.pad.solids.settle.count, (n) => n > 0, 'pocket: and grows finer again');
+  await inTime(tab, () => window.pad.solids.settle.count, (n) => n > 0, 'pocket: and grows finer again');
   await on(tab, () => {
     const { settle } = window.pad.solids, { drop } = settle;
     self.dropped = 0;

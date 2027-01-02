@@ -3,7 +3,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { check } from './common.mjs';
-import { exported, hands, on, ready, served, until } from './page.mjs';
+import { exported, hands, inTime, on, painted, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -127,19 +127,21 @@ try {
   const large = await taken(tab, 'Perspective', [3600, 2400]);
   check(large.width === 3600 && Math.abs(large.all / plain.all - 1) < 0.03, `picture: four times as large it shows the same: ${large.all} ${plain.all}`);
 
-  // By hand: the image of the export window, as wide as asked.
-  await on(tab, () => {
-    window.saved = new Promise((ok) => (HTMLAnchorElement.prototype.click = function () { ok(this.href); }));
-    window.pad.chrome.file.wide = 3000;
-  });
+  // By hand: the image of the export window, as wide as asked: wider than the window. Without a graphics card 3000 px take over a minute.
+  const wide = (await painted(tab)) ? 3000 : 1500;
+  await on(tab, (wide) => {
+    HTMLAnchorElement.prototype.click = function () { window.saved = this.href; };
+    window.pad.chrome.file.wide = wide;
+  }, wide);
   await on(tab, exported, 'Image');
+  await inTime(tab, () => Boolean(window.saved), (is) => is, 'picture: the image is made');
   const made = await on(tab, async () => {
-    const image = await createImageBitmap(await (await fetch(await window.saved)).blob());
+    const image = await createImageBitmap(await (await fetch(window.saved)).blob());
     return [image.width, image.height].join();
   });
-  check(made === '3000,2000', `picture: the export is as wide as asked: ${made}`);
+  check(made === `${wide},${(wide * 2) / 3}`, `picture: the export is as wide as asked: ${made}`);
   await on(tab, () => (window.pad.chrome.file.toggle(), window.pad.chrome.file.ways || window.pad.chrome.file.out()));
-  check(await on(tab, () => [...document.querySelectorAll('.field')].some((f) => /Width/.test(f.textContent) && f.querySelector('input').value === '3000')), 'picture: and the window asks how wide');
+  check(await on(tab, (wide) => [...document.querySelectorAll('.field')].some((f) => /Width/.test(f.textContent) && f.querySelector('input').value === `${wide}`), wide), 'picture: and the window asks how wide');
 } finally {
   await close();
 }

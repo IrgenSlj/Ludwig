@@ -88,7 +88,7 @@ export class Settle {
         this.drop();
         return solids.paint();
       }
-      if (now < this.peace || (solids.brush.pace.slow && !this.patient)) return; // the shade was timed already, and tells it before the first
+      if ((now < this.peace || solids.brush.pace.slow) && !this.patient) return; // the shade was timed already, and tells it before the first
       if (!this.count) this.began = now;
       const [, , wide, high] = solids.brush.lies(v.box);
       this.held ??= new Sum(solids.brush, { passes: PASSES, wide, high, sees: SEES });

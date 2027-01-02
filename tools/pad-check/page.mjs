@@ -189,6 +189,15 @@ export const until = async (tab, f, is, what, ...args) => {
   return got;
 };
 
+/** The same for what the graphics make: a computer without a graphics card takes minutes for what a card has done at once. */
+export const inTime = async (tab, f, is, what) => {
+  const end = Date.now() + 240_000;
+  let got = await on(tab, f);
+  for (; !is(got) && Date.now() < end; got = await on(tab, f)) await wait(50);
+  check(is(got), `${what}: ${JSON.stringify(got)}`);
+  return got;
+};
+
 /** A point of the screen well inside a solid of the 3D view, 8 px from its edges; none where no solid is in sight yet. */
 export const solid = () => {
   const { solids } = window.pad;
