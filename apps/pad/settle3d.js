@@ -3,14 +3,14 @@
 // smooth, a corner is darker than what lies open, the same view twice is the same to the bit, and after the last pass nothing runs. Any change of
 // what is shown drops it.
 
-import { ASIDE, LIGHT, MODEL, REST, SPOTS, TAIL, says } from './brush3d.js';
+import { ASIDE, FINGER, LIGHT, MODEL, REST, SPOTS, TAIL, says } from './brush3d.js';
 import { WINDOW } from './ground3d.js';
 import { FOOT, LOOK, leaned } from './batch3d.js';
 
-/** Pictures that are added up; 8 bits each, so their sum stays within 16. */
-const PASSES = 64;
+/** Pictures that are added up; 8 bits each, so their sum stays within 16. Under a finger a quarter: on a small screen nobody tells them apart, and the machine stays cool. */
+const PASSES = FINGER ? 16 : 64;
 /** As many until it stands for the picture there was. */
-const OVER = 32;
+const OVER = PASSES / 2;
 /** So long nothing changes and no hand moves before a pass, ms: whoever draws or moves the view has the computer for themselves. */
 export const QUIET = 200;
 /** How far the edge of the sun's disc stands from its middle, as a tangent. */

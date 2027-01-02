@@ -21,8 +21,13 @@ export function says(looks) {
   const [above, outline, open, east, north, light, wide, high, line, behind, ground] = looks.subarray(-REST);
   return { above, outline, open, east, north, light, wide, high, line, behind, ground };
 }
-/** Texels each way of what the sun sees, and of what one spot of the sky sees. With 2,048 for the sun a slanting edge was a stair of 1.5 px. */
-const [SEES, SKY] = [4096, 1024];
+/** Whether a finger is the hand here: a phone or a tablet, which has little memory, a battery, and no fan. */
+export const FINGER = globalThis.matchMedia?.('(pointer: coarse)').matches ?? false;
+/** The longest side of a phone's screen, in points. */
+const PHONE = 1024;
+/** Texels each way of what the sun sees, and of what one spot of the sky sees. With 2,048 for the sun a slanting edge was a stair of 1.5 px on a screen; on
+ * a phone that is less than an eye tells, and a quarter of the memory. */
+const [SEES, SKY] = [FINGER && Math.max(screen.width, screen.height) <= PHONE ? 2048 : 4096, 1024];
 
 /** What a command has in hand, towards us and away. */
 const HELD = 'vec3(0.663, 0.761, 0.941), vec3(0.361, 0.51, 0.78)';
@@ -367,7 +372,7 @@ export class Brush {
     const lit = (this[kind] ??= this.made(batch.head() + faces(true, sky, skies), SUNLIT(sky, skies), [...lists, 'home', 'ways', 'takes']));
     const see = (map, unit, name, falls, wide) => {
       const across = falls.length > 1 ? 2 : 1;
-      const { texture } = (this.sees[map] ??= this.deep(across * wide, across * wide, gl.DEPTH_COMPONENT24));
+      const { texture } = (this.sees[map] ??= this.deep(across * wide, across * wide, gl.DEPTH_COMPONENT16));
       this.casting(this.sees[map], runs, falls, wide, across);
       gl.useProgram(lit.program);
       gl.uniformMatrix4fv(lit[name], false, falls.flatMap((matrix) => [...matrix]));

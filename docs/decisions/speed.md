@@ -22,6 +22,10 @@ The index is [DECISIONS.md](../DECISIONS.md). Sizes: [size.md](size.md).
   triangles of the villa, painted in each frame and for each spot of the sky, and the browser of a phone gave up. They lie within 1/1500 of the radius now
   (`Body::looked_at`), some 7,000 for a ball of any size. What is measured is as exact as before. 3D has two px to a point at most, where a phone has three. On a screen of
   a phone at half this computer's speed the villa stands after 2.6 s, 16.5 before; its surfaces take 6 MB of the graphics, 85 before.
+- **A phone paints less, not worse (10.8, V581, `tools/pad-check/pocket.mjs`).** What a light sees is kept in 16 bits of depth and not 24, for every machine: no px differs by more
+  than 4 of 256. Under a finger a still picture is the sum of 16 and not 64, and what the sun sees is 2,048 wide on a phone: its tones differ by 5 of 256 in one px of a hundred, and its shadows
+  end a px elsewhere. Textures 121 → 57 MB, triangles after a turn 101 → 25 million. Rejected: the shade of the sky as the moving picture has it, which is off in three times as many px.
+- **A cost is fair where one would see, measure or later miss what it pays for.** All else is waste and goes, whatever its size. So measuring, the points and times of a stroke and the sharpness of a picture stay.
 - **The graphics are timed a few times and then no more.** To time them the page has to wait for them.
 - **Measured** before and after, on a Mac with a graphics card: the villa turned 50 → 17 ms a frame; its largest plan opened 600 → 182 ms; its solids all checked 5 → 2 s after the address; a line with one view 150 → 56 ms,
   with four 267 → 56; undo with four 217 → 53. Of what is left of a line nearly all is the save, which writes the whole book (10.5).
