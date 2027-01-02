@@ -53,6 +53,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - A book is read whole or not at all (O11, 2026-12-24)
 - Ludwig's own file is `.mies` (O11, V147, 2026-12-24)
 - The inside of a `.mies` file is a zip of stored parts (O11, 2026-12-24)
+- A file can be packed, when asked for (10.5, V586, 2027-01-02)
 - A clean copy is made on demand, by the ids alone (8.6, V539, 2027-01-02)
 
 ## Blocks, parts and edges: [decisions/items.md](decisions/items.md)

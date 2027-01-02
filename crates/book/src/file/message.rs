@@ -5,11 +5,12 @@ use super::{File, Handed, Part, read as apart};
 use crate::json::{self, Error, Fields, FromJson, Out, ToJson, Value};
 use std::borrow::Cow;
 
-/// `{"book": 120, "parts": [{"name": "media/…", "type": "image/png", "size": 3400}]}`, sizes in bytes; with `"clean": true` the file is
-/// one to hand on ([`File::clean`]).
+/// `{"book": 120, "parts": [{"name": "media/…", "type": "image/png", "size": 3400}]}`, sizes in bytes; with `"packed": true` the file is
+/// a packed one, and with `"clean": true` it is one to hand on ([`File::clean`]).
 struct Head {
     book: u32,
     parts: Vec<Row>,
+    packed: bool,
     clean: bool,
 }
 
@@ -21,14 +22,19 @@ struct Row {
 
 impl ToJson for Head {
     fn write(&self, out: &mut Out) {
-        out.obj().field("book", &self.book).field("parts", &self.parts);
+        out.obj().field("book", &self.book).field("parts", &self.parts).field_if(self.packed, "packed", &true);
     }
 }
 
 impl FromJson for Head {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
-        Ok(Self { book: f.req("book")?, parts: f.req("parts")?, clean: f.or("clean", false)? })
+        Ok(Self {
+            book: f.req("book")?,
+            parts: f.req("parts")?,
+            packed: f.or("packed", false)?,
+            clean: f.or("clean", false)?,
+        })
     }
 }
 
@@ -49,7 +55,8 @@ impl FromJson for Row {
 pub fn open(bytes: &[u8]) -> Result<Vec<u8>, String> {
     let file = apart(bytes).map_err(|e| e.to_string())?;
     let row = |p: &Part<'_>| Row { name: p.name.clone(), kind: p.kind.clone(), size: p.bytes.len() as u32 };
-    let head = Head { book: file.book.len() as u32, parts: file.parts.iter().map(row).collect(), clean: false };
+    let parts = file.parts.iter().map(row).collect();
+    let head = Head { book: file.book.len() as u32, parts, packed: file.packed, clean: false };
     let mut out = json::to_string(&head).into_bytes();
     out.push(b'\n');
     out.extend_from_slice(file.book.as_bytes());
@@ -74,7 +81,7 @@ pub fn save(message: &[u8]) -> Result<(Vec<u8>, String), String> {
     for Row { name, kind, size } in head.parts {
         parts.push(Part { name, kind, bytes: Cow::Borrowed(take(size)?) });
     }
-    let file = File { book: Cow::Borrowed(book), parts };
+    let file = File { book: Cow::Borrowed(book), parts, packed: head.packed };
     let Handed { file, told } =
         if head.clean { file.clean().map_err(|e| e.to_string())? } else { Handed { file, told: String::new() } };
     Ok((file.write().map_err(|e| e.to_string())?, told))

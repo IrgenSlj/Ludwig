@@ -253,8 +253,8 @@ The index is [DECISIONS.md](../DECISIONS.md).
 
 ## The inside of a `.mies` file is a zip of stored parts (O11, 2026-12-24)
 
-- **Decision.** One file with a list of its named parts, each with its size and SHA-256 (spec 07, section 5). Nothing is compressed, so
-  any computer can look inside and the same drawing gives the same bytes.
+- **Decision.** One file with a list of its named parts, each with its size and SHA-256 (spec 07, section 5). Nothing is compressed unless
+  that is asked for (the next decision), so any computer can look inside and the same drawing gives the same bytes.
 - **One code** reads and writes it, `ludwig_book::file`: the page through the session's module to read and the files module to write, the command line directly. It reads the two
   older forms too: the text alone, and the text with pictures as base64.
 - **Strict by writing again.** The reader takes the parts out, writes the file once more and compares. What our writer would not have
@@ -268,6 +268,21 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Evidence:** `book/tests/book/file.rs` (damaged files among them), `a_command_keeps_what_stands_beside_the_book` (cli),
   `tools/pad-check/mies.mjs`.
 - **Would reverse:** files so large that reading one whole is too slow.
+
+## A file can be packed, when asked for (10.5, V586, 2027-01-02)
+
+- **Decision.** Daily use stays unpacked. A packed file is the same zip with each part packed where that makes it smaller (the zip's own method 8), so any
+  computer opens it too. `mimetype` and `manifest.json` stay as they are, and the list says version 2, which an older Ludwig cannot read. A file that
+  came packed is saved packed: the program goes by the file it opened, whatever the page sends.
+- **How to ask:** `ludwig draft pack BOOK NEW`, and `unpack` for the way back. By hand it comes with Save as.
+- **Our own code,** `book/src/file/flate.rs`. More controls over the packing wait for a model that needs them.
+- **A strange file** says how large its parts are, all sizes are added up first, and over 256 MiB it is refused before memory is taken. What is
+  unpacked may not grow past its stated size. The frame is still strict by writing again; packed bytes are held to the checksum and the SHA-256 of
+  what they unpack to.
+- **Cost:** the owner's house goes from 2,992,279 bytes to 595,516.
+- **Rejected:** every file packed (each save takes longer, and a tool that compares files sees nothing in it).
+- **Evidence:** `book/tests/book/file.rs`, the tests in `file/zip.rs` and `file/flate.rs` (each bit of a packed file turned), `a_packed_copy_stays_packed_until_it_is_unpacked` (cli).
+- **Would reverse:** nothing foreseen.
 
 ## A clean copy is made on demand, by the ids alone (8.6, V539, 2027-01-02)
 

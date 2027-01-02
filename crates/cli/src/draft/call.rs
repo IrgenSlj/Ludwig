@@ -2,7 +2,7 @@
 //! rows, checks and save as an agent's call (DECISIONS "Every change can be made by hand and by a program").
 
 use super::book::{pad, with_book};
-use super::disk::encode;
+use super::disk::{encode, whole};
 use super::fail::{Done, Fail};
 use super::help;
 use ludwig_agent::port::{Document, Proposed, Query, Scope};
@@ -28,7 +28,7 @@ pub fn new(args: &[String]) -> Done {
     }
     let mut pad = pad();
     pad.command(Command::Program { program: "ludwig".into() }).expect("a program of ours");
-    make(&path, File { book: format!("{}\n", pad.book().to_json()).into(), parts: Vec::new() })?;
+    make(&path, File { book: format!("{}\n", pad.book().to_json()).into(), parts: Vec::new(), packed: false })?;
     if !named {
         eprintln!("made {}", path.display());
     }
@@ -47,6 +47,14 @@ pub fn clean(args: &[String]) -> Done {
     make(Path::new(to), file)?;
     eprintln!("{told}");
     Ok(())
+}
+
+/// Writes a copy of a book that is `packed`, or one that is not. All that is beside the book goes along.
+pub fn pack(args: &[String], packed: bool) -> Done {
+    let [from, to] = args else { return Err(Fail::usage(if packed { "pack" } else { "unpack" })) };
+    let bytes = std::fs::read(from).map_err(|e| Fail::file(format!("reading {from:?}: {e}")))?;
+    let (file, _) = whole(&bytes).map_err(|why| Fail::file(format!("{from:?}: {why}")))?;
+    make(Path::new(to), File { packed, ..file })
 }
 
 /// Writes a file where none is.

@@ -6,7 +6,7 @@ use ludwig_agent::tools::{CallError, ROWS, Table};
 use serde_json::json;
 
 /// Name, what follows it, and what it does.
-const COMMANDS: [(&str, &str, &str); 21] = [
+const COMMANDS: [(&str, &str, &str); 23] = [
     ("help", "[COMMAND | ROW]", "Shows the commands, or one command or row with what it takes."),
     ("capabilities", "", "Lists the rows of draft call as JSON, each with an example."),
     ("new", "BOOK", "Makes an empty drawing and prints its sheet's id."),
@@ -20,6 +20,12 @@ const COMMANDS: [(&str, &str, &str); 21] = [
         "BOOK NEW",
         "Writes a copy to hand on: without what was deleted, and without the talks. BOOK stays as it is.",
     ),
+    (
+        "pack",
+        "BOOK NEW",
+        "Writes a small copy, for a huge project or to send. It opens as any other, takes longer to save, and stays packed.",
+    ),
+    ("unpack", "BOOK NEW", "Writes a copy that is not packed, as for daily use."),
     ("normalize", "BOOK", "Prints the book as it is written today."),
     ("sheets", "BOOK [OFFSET]", "Lists the sheets."),
     ("items", "BOOK SHEET_ID [OFFSET]", "Lists what lies on a sheet."),

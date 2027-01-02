@@ -1,5 +1,6 @@
 //! Ludwig's own file, `.mies` (O11): the book, the pictures it names and any other part, each stored as it is in one
-//! [`zip`], with a list that gives every part its type, size and digest.
+//! [`zip`], with a list that gives every part its type, size and digest. In a packed file each is packed where that is
+//! smaller, all but the first two below.
 //!
 //! In this order: `mimetype` (so that a program knows the file by its first bytes), `manifest.json`, `book.json`, then the
 //! other parts by name. A picture is `media/` and the SHA-256 of its bytes. A part this Ludwig does not know is kept as it
@@ -9,6 +10,7 @@
 //!
 //! [`read`] also takes the two forms before it: the book's text alone, and the text that carried pictures as letters.
 
+mod flate;
 pub mod message;
 mod old;
 mod sha256;
@@ -33,8 +35,8 @@ const LIST: &str = "manifest.json";
 const BOOK: &str = "book.json";
 const JSON: &str = "application/json";
 const KIND: &str = "ludwig.file";
-/// The version written, and the oldest version of this reader's that may read it.
-const VERSION: u32 = 1;
+/// The version written, which is also the oldest that may read it: 1, or 2 for a packed file.
+const VERSION: u32 = 2;
 
 /// Why a file was refused.
 #[derive(Debug, PartialEq)]
@@ -85,6 +87,8 @@ impl<'a> Part<'a> {
 pub struct File<'a> {
     pub book: Cow<'a, str>,
     pub parts: Vec<Part<'a>>,
+    /// Whether it is kept small, for a huge project or to send: it takes longer to save. One that came so stays so.
+    pub packed: bool,
 }
 
 /// A line of the file's list.
@@ -118,11 +122,15 @@ impl FromJson for Line {
     }
 }
 
-struct List(Vec<Line>);
+struct List {
+    version: u32,
+    parts: Vec<Line>,
+}
 
 impl ToJson for List {
     fn write(&self, out: &mut Out) {
-        out.obj().field("kind", &KIND).field("version", &VERSION).field("reader", &VERSION).field("parts", &self.0);
+        let Self { version, parts } = self;
+        out.obj().field("kind", &KIND).field("version", version).field("reader", version).field("parts", parts);
     }
 }
 
@@ -155,7 +163,7 @@ impl<'a> File<'a> {
             (Some(things), false) => format!("Left out: {things}"),
             (Some(things), true) => format!("Left out: {things} and the talks"),
         };
-        Ok(Handed { file: File { book: Cow::Owned(text), parts }, told })
+        Ok(Handed { file: File { book: Cow::Owned(text), parts, packed: self.packed }, told })
     }
 }
 
@@ -166,11 +174,11 @@ impl File<'_> {
         ludwig_math::sorted::sort_by(&mut parts, |a, b| a.name.cmp(&b.name));
         let mut list = vec![Line::of(BOOK, JSON, self.book.as_bytes())];
         list.extend(parts.iter().map(|p| Line::of(&p.name, &p.kind, &p.bytes)));
-        let list = json::to_string(&List(list));
+        let list = json::to_string(&List { version: if self.packed { VERSION } else { 1 }, parts: list });
         let mut all: Vec<zip::Part<'_>> =
             vec![("mimetype", TYPE.as_bytes()), (LIST, list.as_bytes()), (BOOK, self.book.as_bytes())];
         all.extend(parts.iter().map(|p| (p.name.as_str(), &*p.bytes)));
-        zip::write(&all).map_err(FileError::Damaged)
+        if self.packed { zip::pack(&all, 2) } else { zip::write(&all) }.map_err(FileError::Damaged)
     }
 }
 
@@ -180,37 +188,52 @@ pub fn read(bytes: &[u8]) -> Result<File<'_>, FileError> {
     if !zip::starts(bytes) {
         return old::read(std::str::from_utf8(bytes).map_err(|_| FileError::Damaged("it is no text"))?);
     }
-    let all = zip::read(bytes).map_err(FileError::Damaged)?;
-    let [("mimetype", kind), (LIST, list), parts @ ..] = all.as_slice() else {
+    let mut all = zip::read(bytes).map_err(FileError::Damaged)?.into_iter();
+    let (Some(kind), Some(list)) = (all.next(), all.next()) else {
         return Err(FileError::Damaged("it has no list of parts"));
     };
-    if *kind != TYPE.as_bytes() {
+    if kind.name != "mimetype" || list.name != LIST || kind.is_packed() || list.is_packed() {
+        return Err(FileError::Damaged("it has no list of parts"));
+    }
+    if *kind.bytes != *TYPE.as_bytes() {
         return Err(FileError::Damaged("it is another program's"));
     }
-    let list = lines(std::str::from_utf8(list).map_err(|_| FileError::Damaged("its list is no text"))?)?;
+    let list = std::str::from_utf8(&list.bytes).map_err(|_| FileError::Damaged("its list is no text"))?;
+    let (packed, list) = lines(list)?;
+    let parts = all.as_slice();
+    if !packed && parts.iter().any(zip::Piece::is_packed) {
+        return Err(FileError::Damaged("its list does not say that it is packed"));
+    }
     if list.len() != parts.len() {
         return Err(FileError::Damaged("its list names other parts than it has"));
     }
     let mut book = None;
     let mut others = Vec::new();
-    for (line, (name, bytes)) in list.into_iter().zip(parts) {
-        let digest = digest(bytes);
+    for (line, zip::Piece { name, bytes, .. }) in list.into_iter().zip(all) {
+        let digest = digest(&bytes);
         let named = name.strip_prefix(MEDIA).is_none_or(|hash| hash == digest);
-        if line.name != *name || line.size != bytes.len() as u64 || line.sha256 != digest || !named {
-            return Err(FileError::Part((*name).to_owned()));
+        if line.name != name || line.size != bytes.len() as u64 || line.sha256 != digest || !named {
+            return Err(FileError::Part(name.to_owned()));
         }
-        if *name == BOOK {
-            book = Some(std::str::from_utf8(bytes).map_err(|_| FileError::Part(BOOK.to_owned()))?);
+        if name == BOOK {
+            book = Some(text(bytes).ok_or_else(|| FileError::Part(BOOK.to_owned()))?);
         } else if !name.starts_with(CACHE) {
-            others.push(Part { name: line.name, kind: line.kind, bytes: Cow::Borrowed(bytes) });
+            others.push(Part { name: line.name, kind: line.kind, bytes });
         }
     }
     let book = book.ok_or(FileError::Damaged("it holds no book"))?;
-    Ok(File { book: Cow::Borrowed(book), parts: others })
+    Ok(File { book, parts: others, packed })
 }
 
-/// The lines of the file's list. Which version may read it is asked first: a later one may differ in the rest.
-fn lines(text: &str) -> Result<Vec<Line>, FileError> {
+fn text(bytes: Cow<'_, [u8]>) -> Option<Cow<'_, str>> {
+    match bytes {
+        Cow::Borrowed(bytes) => std::str::from_utf8(bytes).ok().map(Cow::Borrowed),
+        Cow::Owned(bytes) => String::from_utf8(bytes).ok().map(Cow::Owned),
+    }
+}
+
+/// The lines of the file's list, and whether the file is a packed one. Which version may read it is asked first: a later one may differ in the rest.
+fn lines(text: &str) -> Result<(bool, Vec<Line>), FileError> {
     let v = json::parse(text).map_err(FileError::List)?;
     let read = |v: &Value| {
         let f = Fields::of(v)?;
@@ -225,5 +248,5 @@ fn lines(text: &str) -> Result<Vec<Line>, FileError> {
     }
     let list = Fields::of(&v).and_then(|f| f.req("parts")).map_err(FileError::List)?;
     v.all_read().map_err(FileError::List)?;
-    Ok(list)
+    Ok((reader == VERSION, list))
 }

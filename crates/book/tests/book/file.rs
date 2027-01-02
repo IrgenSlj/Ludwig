@@ -1,5 +1,6 @@
 //! Ludwig's own file, `.mies` (O11): what is saved opens again, all of it, and a file that is not whole says so.
 
+use ludwig_book::file::message::{open, save};
 use ludwig_book::file::{File, FileError, Part, digest, read};
 use ludwig_book::model::Book;
 use proptest::prelude::*;
@@ -16,7 +17,7 @@ fn full() -> File<'static> {
     let pictures = [&b"\x89PNG one"[..], b"\xff\xd8 two"].map(|b| Part::picture("image/png", Cow::Borrowed(b)));
     let mut parts = Vec::from(pictures);
     parts.push(part("model/energy.bin", "application/octet-stream", &[0, 159, 146, 150]));
-    File { book: Cow::Borrowed(GOLDEN), parts }
+    File { book: Cow::Borrowed(GOLDEN), parts, packed: false }
 }
 
 fn by_name(mut file: File<'_>) -> File<'_> {
@@ -83,11 +84,49 @@ impl std::fmt::Display for Out<'_> {
     }
 }
 
+/// A packed file is small and has the same in it, one that came packed is saved so, and a Ludwig of before is told of its version.
+#[test]
+fn a_packed_file_stays_packed() {
+    let small = File { packed: true, ..full() };
+    let bytes = small.write().unwrap();
+    assert!(bytes.len() * 2 < full().write().unwrap().len(), "{} bytes", bytes.len());
+    let back = read(&bytes).unwrap();
+    assert_eq!(back, by_name(small));
+    assert_eq!(back.write().unwrap(), bytes);
+    assert!(has(&bytes, r#""kind":"ludwig.file","version":2,"reader":2"#));
+    assert!(back.clean().unwrap().file.packed);
+    // The list says it, and nothing in the file says another thing.
+    let plain = full().write().unwrap();
+    for (from, to) in [(&bytes, 1), (&plain, 3)] {
+        let list = [2, 1].map(|is| format!("\"reader\":{is}")).into_iter().find(|is| has(from, is)).unwrap();
+        assert!(read(&replaced(from, &list, &format!("\"reader\":{to}"))).is_err());
+    }
+}
+
+/// The page passes on what the file was, and may ask for the other.
+#[test]
+fn the_page_is_told_that_a_file_is_packed_and_says_so_to_save_it() {
+    let bytes = File { packed: true, ..full() }.write().unwrap();
+    let message = open(&bytes).unwrap();
+    assert!(has(&message, r#""packed":true"#));
+    assert_eq!(save(&message).unwrap().0, bytes);
+    assert_eq!(save(&replaced(&message, r#","packed":true"#, "")).unwrap().0, full().write().unwrap());
+}
+
+fn has(bytes: &[u8], what: &str) -> bool {
+    bytes.windows(what.len()).any(|w| w == what.as_bytes())
+}
+
+fn replaced(bytes: &[u8], what: &str, with: &str) -> Vec<u8> {
+    let at = bytes.windows(what.len()).position(|w| w == what.as_bytes()).unwrap();
+    [&bytes[..at], with.as_bytes(), &bytes[at + what.len()..]].concat()
+}
+
 proptest! {
     /// Any bytes changed, cut or put in: refused, or the same file. Never a panic, never another book.
     #[test]
-    fn a_damaged_file_never_opens_as_another(at in any::<prop::sample::Index>(), with in prop::collection::vec(any::<u8>(), 0..6), gone in 0_usize..6) {
-        let bytes = full().write().unwrap();
+    fn a_damaged_file_never_opens_as_another(at in any::<prop::sample::Index>(), with in prop::collection::vec(any::<u8>(), 0..6), gone in 0_usize..6, packed in any::<bool>()) {
+        let bytes = File { packed, ..full() }.write().unwrap();
         let i = at.index(bytes.len());
         let mut odd = bytes.clone();
         odd.splice(i..(i + gone).min(bytes.len()), with);
@@ -115,7 +154,7 @@ fn a_file_to_hand_on_has_no_talks_and_no_picture_that_nothing_shows() {
         part("host/saves.json", "application/json", b"[]"),
         part("model/energy.bin", "application/octet-stream", b"x"),
     ];
-    let handed = File { book: Cow::Owned(book), parts }.clean().unwrap();
+    let handed = File { book: Cow::Owned(book), parts, packed: false }.clean().unwrap();
     let names: Vec<_> = handed.file.parts.iter().map(|p| p.name.as_str()).collect();
     assert_eq!(names, [shown.name.as_str(), "model/energy.bin"]);
     assert_eq!(handed.told, "Left out: 1 deleted thing and the talks");

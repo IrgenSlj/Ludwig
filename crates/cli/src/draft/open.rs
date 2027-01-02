@@ -8,7 +8,7 @@ use super::fail::{Done, Fail};
 use super::relay::{PATIENCE, Relay, taken};
 use super::show;
 use ludwig_agent::page::PageDocument;
-use ludwig_book::file;
+use ludwig_book::file::{self, File};
 use ludwig_local::kept::{Address, Kept, settings};
 use ludwig_local::saved_file::{OpenedFile, SaveError};
 use ludwig_local::{Call, Reply, Rules, Watch, new_token, serve_local};
@@ -100,7 +100,7 @@ pub fn run(args: &[String]) -> Done {
     let chat = Chat::new(options.models).map_err(Fail::wrong)?;
     let path = Path::new(options.book);
     let files = page(Path::new(options.page)).map_err(Fail::file)?;
-    let file = opened(path).map_err(Fail::file)?;
+    let (file, packed) = opened(path).map_err(Fail::file)?;
     let place = settings().and_then(|folder| Kept::of(&folder, path).ok());
     let kept = place.as_ref().and_then(|place| {
         place.read().unwrap_or_else(|why| {
@@ -159,6 +159,7 @@ pub fn run(args: &[String]) -> Done {
     let mut host = Host {
         path,
         file,
+        packed,
         files,
         relay: &relay,
         calls,
@@ -197,13 +198,12 @@ fn link(port: u16, token: &str) -> String {
     format!("http://127.0.0.1:{port}/?program=ludwig#{token}")
 }
 
-fn opened(path: &Path) -> Result<OpenedFile, String> {
+/// The file at `path`, whose book reads, and whether it is a packed one.
+fn opened(path: &Path) -> Result<(OpenedFile, bool), String> {
     let file = OpenedFile::open(path).map_err(|e| format!("opening {path:?}: {e}"))?;
-    match file.bytes() {
-        Some(bytes) => drop(disk::book(bytes).map_err(|why| format!("{path:?}: {why}"))?),
-        None => return Err(super::book::missing(path)),
-    }
-    Ok(file)
+    let bytes = file.bytes().ok_or_else(|| super::book::missing(path))?;
+    let packed = disk::whole(bytes).map_err(|why| format!("{path:?}: {why}"))?.0.packed;
+    Ok((file, packed))
 }
 
 /// The page's files, by the path each is asked for.
@@ -250,6 +250,8 @@ const LATE: Duration = Duration::from_secs(1);
 struct Host<'a> {
     path: &'a Path,
     file: OpenedFile,
+    /// It came packed, so it is saved so, whatever the page sends.
+    packed: bool,
     files: BTreeMap<String, Vec<u8>>,
     relay: &'a Relay,
     calls: Sender<Call>,
@@ -350,7 +352,7 @@ impl Host<'_> {
     fn give(&mut self, query: &str) -> Reply {
         let Some(page) = window(query) else { return no_window() };
         match opened(self.path) {
-            Ok(file) => self.file = file,
+            Ok(now) => (self.file, self.packed) = now,
             Err(why) => return Reply::error(500, "unreadable", &why),
         }
         if !self.relay.holds(page) {
@@ -371,7 +373,7 @@ impl Host<'_> {
         }
         // Read whole first, so that nothing is written that would not open.
         let book =
-            disk::book(&book).and_then(|_| disk::encode(self.path, file::read(&book).map_err(|e| e.to_string())?));
+            disk::whole(&book).and_then(|(file, _)| disk::encode(self.path, File { packed: self.packed, ..file }));
         let book = match book {
             Ok(book) => book,
             Err(why) => return Reply::error(422, "not_a_book", &why),

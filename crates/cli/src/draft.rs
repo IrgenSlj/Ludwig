@@ -47,6 +47,8 @@ pub fn run(args: Vec<String>) -> ExitCode {
         "issue" => issue::run(args),
         "new" => call::new(args),
         "clean" => call::clean(args),
+        "pack" => call::pack(args, true),
+        "unpack" => call::pack(args, false),
         "call" => call::run(args),
         "import" => import::run(args),
         name => report(name, args).and_then(print),
@@ -278,7 +280,7 @@ fn read(path: &str) -> Done<Book> {
     let read =
         if path == "-" { io::stdin().lock().read_to_end(&mut bytes).map(|_| bytes) } else { std::fs::read(path) };
     let bytes = read.map_err(|e| Fail::file(format!("reading {path:?}: {e}")))?;
-    disk::book(&bytes).map_err(|e| Fail::file(format!("{path:?}: {e}")))
+    disk::whole(&bytes).map(|(_, book)| book).map_err(|e| Fail::file(format!("{path:?}: {e}")))
 }
 
 fn read_offset(args: &[&str]) -> Done<usize> {

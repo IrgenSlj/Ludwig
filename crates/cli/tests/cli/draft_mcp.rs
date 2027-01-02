@@ -247,7 +247,7 @@ fn a_solid_drawn_over_mcp_leaves_as_step() {
 fn what_holds_for_the_project_is_told_over_mcp() {
     let rules = br#"{"kind":"ludwig.rules","version":1,"lines":["Steel is white"]}"#;
     let part = Part { name: "rules.json".into(), kind: "application/json".into(), bytes: rules[..].into() };
-    let bytes = File { book: EMPTY.into(), parts: vec![part] }.write().unwrap();
+    let bytes = File { book: EMPTY.into(), parts: vec![part], packed: false }.write().unwrap();
     let path = book("rules", "");
     std::fs::write(&path, bytes).unwrap();
     let mut client = Client::start(&path, &[]);

@@ -9,7 +9,7 @@ const WITH_PICTURES: &str = "{\"format\":\"ludwig.sketch-file/1\"";
 
 pub fn read(text: &str) -> Result<File<'_>, FileError> {
     if !text.trim_start().starts_with(WITH_PICTURES) {
-        return Ok(File { book: Cow::Borrowed(text), parts: Vec::new() });
+        return Ok(File { book: Cow::Borrowed(text), parts: Vec::new(), packed: false });
     }
     let v = json::parse(text).map_err(FileError::List)?;
     let fields = |v| -> Result<(String, Value), Error> {
@@ -23,7 +23,7 @@ pub fn read(text: &str) -> Result<File<'_>, FileError> {
         let made = url.as_str().and_then(picture).filter(|p| p.name == name);
         parts.push(made.ok_or(FileError::Part(name))?);
     }
-    Ok(File { book: Cow::Owned(book), parts })
+    Ok(File { book: Cow::Owned(book), parts, packed: false })
 }
 
 /// The picture in `data:image/png;base64,…`.

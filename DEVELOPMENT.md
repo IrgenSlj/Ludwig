@@ -35,6 +35,7 @@ computer.
 ludwig() { cargo run -q -p ludwig-cli -- "$@"; }
 ludwig draft help                                   # every command; draft help ROW tells of one drawing command
 ludwig draft new BOOK.mies                          # an empty drawing; prints its sheet's id
+ludwig draft pack BOOK.mies SMALL.mies              # a small copy, for a huge project or to send; `unpack` for the way back
 ludwig draft call BOOK.mies line '{"refs":[[0,0],[100,0]]}'      # one row, checked and saved; --then ROWS for several as one step
 ludwig draft open BOOK.mies                         # a window, and an agent on the same drawing (after tools/pad.sh)
 ludwig draft issue BOOK.mies > ISSUE.zip            # all pages as PDF with a receipt; refused where one is not as the model has it

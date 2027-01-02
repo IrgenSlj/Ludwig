@@ -135,8 +135,10 @@ impl Program {
         let (host, length) = (&self.address, body.len());
         write!(tcp, "{method} {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\nContent-Length: {length}\r\n{headers}\r\n{body}")
             .unwrap();
-        let mut reply = String::new();
-        tcp.read_to_string(&mut reply).unwrap();
+        let mut reply = Vec::new();
+        tcp.read_to_end(&mut reply).unwrap();
+        // A file of Ludwig's own is no text.
+        let reply = String::from_utf8_lossy(&reply);
         let (head, body) = reply.split_once("\r\n\r\n").unwrap();
         let status = head.split_ascii_whitespace().nth(1).unwrap().parse().unwrap();
         Got { status, head: head.to_ascii_lowercase(), body: body.to_owned() }
@@ -467,6 +469,21 @@ fn the_file_is_written_only_as_a_book_and_only_over_what_was_read() {
     assert_eq!(program.file(), BOOK, "another program's work stays");
     assert_eq!(program.window("a", 11).book(), Book::from_json(BOOK).unwrap(), "read again");
     assert_eq!(program.save(&window).0, 200);
+}
+
+/// The page sends the book as it is, and the program packs it where the file it opened was packed.
+#[test]
+fn a_packed_file_is_saved_packed_for_a_window() {
+    let program = Program::open("packs", BOOK);
+    let path = program.folder.join("b.json");
+    let small = file::File { book: BOOK.into(), parts: Vec::new(), packed: true }.write().unwrap();
+    std::fs::write(&path, &small).unwrap();
+    assert_eq!(program.page("GET", "/page/book?page=a", "").status, 200);
+    let more = BOOK.replacen('{', "{ ", 1);
+    assert_eq!(program.page("POST", "/page/book?page=a", &more).status, 200);
+    let now = std::fs::read(&path).unwrap();
+    let now = file::read(&now).unwrap();
+    assert!(now.packed && now.book == more);
 }
 
 #[test]

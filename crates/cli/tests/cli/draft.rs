@@ -554,6 +554,33 @@ fn a_call_that_makes_a_thousand_things_is_answered_in_short() {
     assert_eq!((made["made"].as_array().unwrap().len(), &made["made_count"]), (200, &serde_json::json!(1599)));
 }
 
+/// A packed copy is small and has all that the book has; what is drawn in it is saved packed, and it is unpacked when asked for.
+#[test]
+fn a_packed_copy_stays_packed_until_it_is_unpacked() {
+    let dir = std::env::temp_dir().join(format!("ludwig-packed-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let at = |name: &str| dir.join(name).to_str().unwrap().to_owned();
+    let [plain, small, back] = ["Plain.mies", "small.json", "back.mies"].map(at);
+    std::fs::write(at("book.json"), BOOK).unwrap();
+    let done = |args: &[&str]| {
+        let made = run(args, "");
+        assert!(made.status.success(), "{args:?}: {}", String::from_utf8_lossy(&made.stderr));
+    };
+    done(&["unpack", &at("book.json"), &plain]);
+    done(&["pack", &plain, &small]);
+    let of = |path: &str| std::fs::read(path).unwrap();
+    assert!(of(&small).len() * 2 < of(&plain).len());
+    done(&["unpack", &small, &back]);
+    assert!(of(&back) == of(&plain));
+
+    done(&["call", &small, "circle", r#"{"center": [0, 0], "radius": 5}"#]);
+    let bytes = of(&small);
+    let file = file::read(&bytes).unwrap();
+    assert!(file.packed && file.book.len() > BOOK.len() && file.parts.iter().any(|p| p.name == "host/saves.json"));
+    assert_eq!(run(&["pack", &plain, &small], "").status.code(), Some(3), "a file that is there is not written over");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// One line is deleted in it: the copy has it no more, the book keeps it, and a file that is there is not written over.
 #[test]
 fn a_clean_copy_leaves_the_book_as_it_is() {

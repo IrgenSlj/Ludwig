@@ -62,7 +62,7 @@ fn holds(name: &str, built: &[u8]) {
 #[test]
 fn the_pages_checks_have_the_house_as_it_is_built() {
     let mut h = concrete::house();
-    let file = File { book: h.file().into(), parts: Vec::new() };
+    let file = File { book: h.file().into(), parts: Vec::new(), packed: false };
     holds("concrete-house.mies", &file.write().expect("a file"));
     holds("concrete-house-steps.json", h.script().as_bytes());
 }
