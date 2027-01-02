@@ -51,7 +51,7 @@ try {
   await tab.key('Enter');
   await until(tab, book, (t) => t.includes('"water"'), 'site: Enter makes water');
   await hands(tab, '3d');
-  await until(tab, facts, (t) => t.includes('2 parts · passed'), 'site: the kernel makes two sound bodies');
+  await until(tab, facts, (t) => t.includes('2 parts · all passed'), 'site: the kernel makes two sound bodies');
   if (process.env.SHOTS) (await import('node:fs')).writeFileSync(`${process.env.SHOTS}/site-3d.png`, Buffer.from(await tab.shot(), 'base64'));
 } finally {
   await close();
