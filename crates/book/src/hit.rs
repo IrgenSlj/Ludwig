@@ -5,14 +5,16 @@
 //! same at every zoom.
 
 use crate::Point2;
+use crate::bends::{Course, Joined};
 pub use crate::bounds::Bounds;
 use crate::bounds::path_bounds;
 use crate::cache;
 use crate::cut;
 use crate::layer::DrawnOn;
 use crate::model::{Body, Book, Item, Path, Place, Sheet};
-use crate::outline::{Kept, Node, edgewise, line_nodes, line_radius, stretches, trace};
+use crate::outline::{Kept, Node, edgewise, line_nodes, line_radius, trace};
 use crate::pen::Outline;
+use crate::stroke::Stroke;
 use crate::within::Within;
 use crate::{dimension, hatch, placed};
 use ludwig_math::tol::Tol;
@@ -106,12 +108,15 @@ impl Shape {
                 .map(|n| Node { at: place.apply(n.at), r: n.r * k, lean: place.turn(n.lean), ..n })
                 .collect()
         };
+        let course =
+            |nodes: &[Node], s: &Stroke| Course::new(nodes, Joined::stroke(item.medium, item.rubs, s).larger(k));
         match &item.body {
             Body::Stroke(s) if !s.kept.is_empty() || !s.turns.is_empty() => {
                 let nodes = placed(trace(item.medium, item.size, s));
-                Shape::Stretches(stretches(&nodes, &edgewise(&s.kept, &s.turns, nodes.len())))
+                let kept = edgewise(&s.kept, &s.turns, nodes.len());
+                Shape::Stretches(course(&nodes, s).stretches(&kept))
             }
-            Body::Stroke(s) => Shape::Line(placed(trace(item.medium, item.size, s))),
+            Body::Stroke(s) => Shape::Line(course(&placed(trace(item.medium, item.size, s)), s).nodes),
             Body::Line(l) => Shape::Line(placed(line_nodes(item.medium, item.size, l))),
             // As far as model space goes, and without a width.
             Body::Construction(c) => {

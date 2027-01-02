@@ -13,10 +13,11 @@
 use super::{Cx, Draft, Event, Outcome, Style, Tool};
 use crate::gesture::Point;
 use crate::taps::Pointer;
+use ludwig_book::bends::{Course, Joined};
 use ludwig_book::edit::Edit;
 use ludwig_book::media::{self, Lays};
 use ludwig_book::model::{Body, EdgeInk, Guide, GuideTurn, LayerId, Pressure, Sample, SheetId, Stroke};
-use ludwig_book::outline::{Tracer, align_edges, edgewise, stretches, trace};
+use ludwig_book::outline::{Tracer, align_edges, edgewise, trace};
 use ludwig_book::paint::{self, Part};
 use ludwig_book::pen::{Medium, Pen};
 use ludwig_book::route::{Lands, Papers, Reach, Shown};
@@ -178,8 +179,10 @@ impl Live {
             return Outcome::draft(Draft::default());
         }
         let pen = self.style.pen;
-        let all = |kept: &[[f64; 2]]| stretches(&nodes, &edgewise(kept, &self.turns, nodes.len()));
-        let ink = || if self.turns.is_empty() { paint::line(&nodes, pen) } else { paint::stretches(&all(&[]), pen) };
+        let course = Course::new(&nodes, Joined::of(pen.medium, pen.rubs, !self.turns.is_empty(), self.scale));
+        let all = |kept: &[[f64; 2]]| course.stretches(&edgewise(kept, &self.turns, nodes.len()));
+        let ink =
+            || if self.turns.is_empty() { paint::line(&course.nodes, pen) } else { paint::stretches(&all(&[]), pen) };
         let ink = |sheet: &SheetId| {
             let mut ink = ink();
             dry::begin(&mut ink, self.began);

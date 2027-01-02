@@ -166,7 +166,7 @@ marker 0: 8329a fc148 8329a 3f91d 8329a 0a1c9 6304f e116a 8329a 8d2ba fe833 1f0b
 eraser 0: 766bf 92324 5e813 8329a 3fea8 6307c 420d3 e23b0 8329a f9784 4cf52 ba687
 circle_eraser 0: 59048 8329a 427c3 8329a f8f90 8329a 0d527 38557 8329a 8644b 6fecc 8329a
 window_eraser 0: 8329a 4adc6 8329a 4adc6 8329a 4adc6 4adc6 4adc6 8329a 4adc6 4adc6 8329a
-compass 0: 8329a ecc86 f01b3 8329a 8d7eb d6eca 476ea 89bdc 20777 50c89 a2aa3 6ef2e
+compass 0: 8329a ecc86 f01b3 8329a 8d7eb d6eca 93129 89bdc 20777 50c89 a2aa3 6ef2e
 sticky 0: 4ddb6 327b6 0e746 8cebb 4ddb6 c7e3e 8cebb 2b9d6 8cebb 3b165 8cebb 4ddb6
 edit_paper 0: 31f8a 31f8a 31f8a 31f8a 31f8a 31f8a 31f8a 31f8a 31f8a 31f8a 31f8a 31f8a
 chalk 0: 8329a 95d17 8329a 69588 8329a 103d8 4bbd4 aa9da 8329a ed6f1 ed097 1f0b1

@@ -10,6 +10,7 @@
 //! go when the region holds them whole. Positions are tested where the item is placed on the sheet; the pieces keep
 //! the item's own coordinates, since a placement keeps the parameter along a segment.
 
+use crate::bends::{Course, Joined};
 use crate::dash::lerp;
 use crate::hit::{Bounds, point_segment};
 use crate::media::{self, Lays};
@@ -213,13 +214,14 @@ pub fn cut(item: &Item, region: &dyn Convex, crumb: f64) -> Left {
             if !s.kept.is_empty() || !s.turns.is_empty() || item.rubs || media::of(item.medium).lays != Lays::Ink =>
         {
             let nodes = outline::trace(item.medium, item.size, s);
+            let course = Course::new(&nodes, Joined::stroke(item.medium, item.rubs, s));
             let whole = [[0.0, nodes.len().saturating_sub(1) as f64]];
             let stretches = if s.kept.is_empty() { &whole[..] } else { &s.kept };
             let mix = |(i, a): &(f64, Node), (j, b): &(f64, Node), t: f64| (i + (j - i) * t, lerp(a, b, t));
             let mut kept = Vec::new();
             let mut hit = false;
             for &k in stretches {
-                let Some(rs) = runs(&outline::stretch(&nodes, k), region, |(_, n)| on(n.at), mix) else {
+                let Some(rs) = runs(&course.stretch(k), region, |(_, n)| on(n.at), mix) else {
                     kept.push(k);
                     continue;
                 };

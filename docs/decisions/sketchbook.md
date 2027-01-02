@@ -245,6 +245,19 @@ DECISIONS "An exact pen is as wide as its paper says"). Density follows the area
   into an earlier frame).
 - **Would reverse:** recorded traces showing jitter at slow speed that the fixed time constants keep.
 
+## A pen's line is round between its nodes (2027-01-02)
+
+- **Decision:** the piece from one node of an ink line to the next is a curve that leaves a node the way the one before came in (`bends.rs`).
+  Its parts stay within 0.05 px of it. Where the way through a node would leave the piece before or after it by more than about 37 degrees the
+  corner stays: a long piece beside a short one would swing out, and back over where it came from. So do the corners of an
+  instrument. Nothing of it is stored: the file keeps the samples, and the places of `kept` count the nodes as before.
+- **Why:** a tablet on battery gives few samples. In a quick bend they lie far apart, and straight pieces between them showed as corners
+  (the owner's tablet, 2 January). Eight nodes round a circle of 50 px lay 3.8 px off it, and now less than 0.1.
+- **Cost:** only where nodes lie far apart: a slow line, a straight one and a pen with many samples get no node more.
+- **Not yet:** washes, sticks and the can. What they left must not change while they are drawn, and here the last piece changes when the
+  next node comes.
+- **Rejected:** rounding the samples before they are smoothed: each place the eraser kept in a file would count something else.
+
 ## Ludwig Pad paints the sheets with WebGL2 (2026-12-12)
 
 - **Decision:** S6 moves the sheets (desk, papers, marks, tape, live stroke) from canvas paths to one WebGL2 canvas. A 2D canvas above it keeps

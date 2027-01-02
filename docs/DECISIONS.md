@@ -226,6 +226,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - Sketchbook: interaction lives in the crate, the browser only paints (2026-12-12); amended as "Ludwig Pad's module budget"
 - Ludwig Pad reads and writes its JSON itself, and floats round-trip exactly (2026-12-12)
 - Strokes are shaped in time, not in samples (2026-12-12)
+- A pen's line is round between its nodes (2027-01-02)
 - Ludwig Pad paints the sheets with WebGL2 (2026-12-12)
 - Media are a table; a colour is not a medium (2026-12-12)
 - Paper grain is one lattice texture; zooming out widens the threshold (2026-12-12)
