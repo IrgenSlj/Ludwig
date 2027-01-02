@@ -1,8 +1,9 @@
 //! A cone's face with any outline of its own straight lines, level circles and ellipses. A plane that leans less than the cone's side
 //! cuts it right round the axis in one ellipse. In the face's own coordinates, the angle round the axis and the way up the side, that
-//! is a wave which only ever runs one way and never turns back. A steeper plane cuts a curve open to one side, which no edge is yet.
+//! is a wave which only ever runs one way and never turns back. A steeper plane cuts a curve open to one side: `fitted.rs`.
 
 use crate::draft::{Bend, Meridian, Turned};
+use crate::fitted::Opened;
 use crate::measure::{TWELVE, gauss};
 use crate::oval::{STEEP, Turn};
 use crate::surface::parallel;
@@ -119,11 +120,13 @@ impl Conic {
 
 /// What a flat face and a cone have in common, where the flat one is neither level nor through the axis.
 pub(crate) enum Slope {
-    /// It is no cone, or the plane is level or cuts a curve that no edge is.
+    /// It is no cone, or the plane is level or goes through the tip.
     Untold,
     /// Nothing, or the tip.
     Nothing,
     Ellipse(Turn),
+    /// A curve open to one side, or an ellipse that is as good as open.
+    Open(Opened),
 }
 
 impl Turned {
@@ -135,18 +138,15 @@ impl Turned {
     pub(crate) fn sloped(&self, plane: &Plane) -> Slope {
         let Some(l) = self.side().filter(|_| !parallel(plane.normal(), self.axis.z())) else { return Slope::Untold };
         let grows = l.dir.x() / l.dir.y();
+        let steep = || Opened::of(self, l, plane).map_or(Slope::Untold, Slope::Open);
         match Conic::of(&self.axis, l.origin.x - l.origin.y * grows, grows, plane) {
-            Conic::Open => Slope::Untold,
+            Conic::Open => steep(),
             Conic::Beyond => Slope::Nothing,
             Conic::Closed(arc, open) => {
                 let (long, short) = (arc.long.length(), arc.short.length());
                 let told = open >= OPEN && long <= STEEP * short && long <= EXTENT;
                 let bend = Bend::Oval { long: arc.long, short };
-                if told {
-                    Slope::Ellipse(Turn { center: arc.center, axis: plane.normal(), bend })
-                } else {
-                    Slope::Untold
-                }
+                if told { Slope::Ellipse(Turn { center: arc.center, axis: plane.normal(), bend }) } else { steep() }
             }
         }
     }

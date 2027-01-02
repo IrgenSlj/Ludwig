@@ -66,6 +66,7 @@ impl Band {
             Course::Straight(ends) => ends.iter().fold(0.0, |far: f64, p| far.max(self.out(*p))),
             Course::Round(a) => self.out(a.circle.frame.origin) + a.circle.radius,
             Course::Oval(a) => self.out(a.center) + a.long.length(),
+            Course::Fitted(f) => f.points().iter().fold(0.0, |far: f64, p| far.max(self.out(*p))),
             Course::Helix(h) => {
                 let foot = h.axis.origin + h.axis.z() * h.foot;
                 self.out(foot).max(self.out(foot + h.axis.z() * (h.climb * h.sweep))) + h.radius

@@ -7,6 +7,7 @@ use crate::draft::{Meridian, Rising};
 use crate::surface::{Flat, SLANT, corners};
 use crate::turned::RADIAN;
 use ludwig_math::curve::{Circle2, Line2};
+use ludwig_math::fitted::Fitted;
 use ludwig_math::free::{Free, Way};
 use ludwig_math::helix::Helix;
 use ludwig_math::num::{acos, atan2, bracketed_root, cos, normalize_angle, sin};
@@ -71,6 +72,11 @@ pub(super) fn helix(faces: [usize; 2], h: &Helix, to: &Transform) -> Vec<Strand>
         cubic(faces, [p, p + u, q - v, q])
     };
     (0..count as u32).map(strand).collect()
+}
+
+/// The strands of cubics end to end.
+pub(super) fn fitted(faces: [usize; 2], curve: &Fitted, to: &Transform) -> Vec<Strand> {
+    curve.placed(to).pieces().map(|p| cubic(faces, p)).collect()
 }
 
 /// A surface and an eye: how much it looks to the eye at a place of the meridian and an angle round the axis from the eye's is

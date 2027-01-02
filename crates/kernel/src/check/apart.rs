@@ -127,7 +127,7 @@ impl Meetings<'_> {
         let limit = self.tol(&j.ends) + self.tol(&k.ends);
         let shared: Vec<usize> = j.ends.into_iter().filter(|v| k.ends.contains(v)).collect();
         let (a, b) = (self.course(j), self.course(k));
-        let meets = match (shared.first(), a, b) {
+        let meets = match (shared.first(), &a, &b) {
             (None, ..) => nears(&a, &b, limit),
             // Two straight edges part for good where they join.
             (Some(_), Course::Straight(_), Course::Straight(_)) => false,
@@ -263,11 +263,18 @@ fn middles(one: &Surface, two: &Surface, a: Point3, b: Point3, limit: f64) -> Ve
         return all;
     }
     let mut all = vec![a.lerp(b, 0.5)];
-    if let (Surface::Plane(p), Surface::Turned(t)) | (Surface::Turned(t), Surface::Plane(p)) = (one, two)
-        && let Slope::Ellipse(turn) = t.sloped(p)
-    {
-        all.extend([(a, b), (b, a)].into_iter().filter_map(|(a, b)| turn.between(a, b)).map(|e| e.middle()));
-        return all;
+    if let (Surface::Plane(p), Surface::Turned(t)) | (Surface::Turned(t), Surface::Plane(p)) = (one, two) {
+        match t.sloped(p) {
+            Slope::Ellipse(turn) => {
+                all.extend([(a, b), (b, a)].into_iter().filter_map(|(a, b)| turn.between(a, b)).map(|e| e.middle()));
+                return all;
+            }
+            Slope::Open(cut) => {
+                all.push(cut.between(a, b));
+                return all;
+            }
+            Slope::Nothing | Slope::Untold => {}
+        }
     }
     if let (Surface::Plane(p), Surface::Cylinder(c)) | (Surface::Cylinder(c), Surface::Plane(p)) = (one, two) {
         let slope = p.normal().dot(c.axis.z());

@@ -8,6 +8,7 @@ use crate::body::Course;
 use crate::check::{Way, leaves, meets};
 use crate::crossing::{Crossing, crossed};
 use crate::fault::Part;
+use crate::fitted;
 use crate::near::{close, nears};
 use crate::oval;
 use crate::parts::{On, Parts};
@@ -178,14 +179,14 @@ impl Finder<'_, '_> {
         sort_by(&mut shared, usize::cmp);
         shared.dedup();
         let pair = [On::Edge(e), On::Edge(g)];
-        let (Course::Straight(s), Course::Straight(t)) = (a, b) else {
-            let (one, other, places) = match (a, b) {
-                (Course::Oval(oval), other) | (other, Course::Oval(oval)) => {
-                    (Course::Oval(oval), other, oval::crossings(&oval, &other, limit))
-                }
-                (Course::Round(arc), other) | (other, Course::Round(arc)) => {
-                    (Course::Round(arc), other, crossings(&arc, &other, limit))
-                }
+        let (Course::Straight(s), Course::Straight(t)) = (&a, &b) else {
+            let (one, other, places) = match (&a, &b) {
+                (Course::Fitted(f), other) => (&a, other, fitted::crossings(f, other, limit)),
+                (other, Course::Fitted(f)) => (&b, other, fitted::crossings(f, other, limit)),
+                (Course::Oval(oval), other) => (&a, other, oval::crossings(oval, other, limit)),
+                (other, Course::Oval(oval)) => (&b, other, oval::crossings(oval, other, limit)),
+                (Course::Round(arc), other) => (&a, other, crossings(arc, other, limit)),
+                (other, Course::Round(arc)) => (&b, other, crossings(arc, other, limit)),
                 _ => return Ok(()),
             };
             let fresh = |p: &Point3| {
@@ -200,7 +201,7 @@ impl Finder<'_, '_> {
             return Ok(());
         };
         // Where an end of one lies on the other, they part or run together from there.
-        let Some([p, q]) = passing(s, t).filter(|_| shared.is_empty()) else { return Ok(()) };
+        let Some([p, q]) = passing(*s, *t).filter(|_| shared.is_empty()) else { return Ok(()) };
         if p.distance(q) <= limit {
             self.node(p.lerp(q, 0.5), pair);
         }
@@ -259,7 +260,7 @@ fn crossings(arc: &Arc3, other: &Course, limit: f64) -> Vec<Point3> {
                 flat(circle_circle_2d(&circle, &c, tol))
             }
         },
-        Course::Oval(_) => unreachable!("asked in `oval.rs`"),
+        Course::Oval(_) | Course::Fitted(_) => unreachable!("asked in `oval.rs` and `fitted.rs`"),
         Course::Helix(_) => unreachable!("its body is refused"),
     }
 }

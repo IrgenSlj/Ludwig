@@ -215,7 +215,7 @@ pub fn shuffled(d: &Draft, seed: u64) -> Draft {
     };
     let (new, bent) = (places(&vs), places(&cs));
     let arcs = cs.iter().map(|a| {
-        let a = d.arcs[*a];
+        let a = d.arcs[*a].clone();
         let [from, to] = a.ends.map(|v| new[v]);
         if below(2) == 0 {
             DraftArc { ends: [from, to], ..a }

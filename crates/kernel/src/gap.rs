@@ -304,6 +304,7 @@ impl Course {
             Course::Round(arc) => on_arc(arc, p),
             Course::Oval(arc) => arc.at(arc.nearest(p)),
             Course::Helix(h) => h.at(h.nearest(p)),
+            Course::Fitted(f) => f.at(f.nearest(p)),
         }
     }
 }

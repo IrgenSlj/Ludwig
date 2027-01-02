@@ -6,6 +6,7 @@ use super::net::Net;
 use super::{Facets, Fineness, LOW, Rings, left, steady};
 use crate::body::{Body, Face};
 use crate::draft::Turned;
+use crate::oval::Wave;
 use crate::turned::{RADIAN, half, spoke};
 use ludwig_math::num::cos;
 use ludwig_math::sorted::sort_by;
@@ -35,9 +36,11 @@ pub(super) fn trimmed(body: &Body, f: &Face, t: &Turned, fine: &Fineness) -> Opt
             let (a, b) = (l.points[k], l.points[(k + 1) % l.points.len()]);
             let (points, wave) = (body.along_edge(c, fine), l.wave(k));
             let (n, own) = (points.len(), wave.map(|_| c));
+            let drawn = if let Some(Wave::Drawn(w)) = wave { Some(body.unrolled(c, w, a, fine)) } else { None };
             ring.extend(points.into_iter().enumerate().map(|(i, p)| {
                 let part = i as f64 / n as f64;
                 let on = match wave.filter(|_| i > 0) {
+                    Some(Wave::Drawn(_)) => drawn.as_ref().map_or(a, |d| d[i]),
                     // Equal parts of an ellipse are not equal angles round the axis.
                     Some(w) => {
                         let (x, round) = (half(&t.axis, p).1 * RADIAN, TAU * RADIAN);

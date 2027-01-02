@@ -616,6 +616,7 @@ impl Placed {
                 }
                 Course::Oval(arc) => all.extend(oval::strands(j.faces, arc, &to)),
                 Course::Helix(h) => all.extend(rising::helix(j.faces, h, &to)),
+                Course::Fitted(f) => all.extend(rising::fitted(j.faces, f, &to)),
             }
         }
         for (face, f) in body.faces.iter().enumerate() {
@@ -755,6 +756,7 @@ fn bounds(course: &Course, to: &Transform) -> Box3 {
         Course::Round(arc) => (arc.circle.frame.origin, ways.map(|n| arc.reach(n))),
         Course::Oval(arc) => (arc.center, ways.map(|n| arc.reach(n))),
         Course::Helix(h) => (h.axis.origin, ways.map(|n| h.reach(n))),
+        Course::Fitted(f) => return f.placed(to).bounds(),
     };
     let c = to.apply_point(center);
     Box3 { min: c + Vec3::new(x.0, y.0, z.0), max: c + Vec3::new(x.1, y.1, z.1) }

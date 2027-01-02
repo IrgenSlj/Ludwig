@@ -11,6 +11,8 @@ mod net;
 
 use crate::body::{Body, Course, Face, Joint};
 use crate::draft::{Cylinder, Rising, Surface};
+use crate::fitted::Drawn;
+use crate::oval::Wave;
 use crate::surface::{Flat, corners};
 use crate::turned::RADIAN;
 use ludwig_math::curve::Plane;
@@ -70,7 +72,19 @@ impl Fineness {
             Course::Round(arc) => self.count(arc.circle.radius, arc.sweep),
             Course::Oval(arc) => self.count(arc.long.length(), arc.sweep),
             Course::Helix(h) => self.count(h.radius, h.sweep),
+            Course::Fitted(f) => f.chords(self.bow, self.turn).into_iter().sum(),
         }
+    }
+
+    /// How far along a curved edge it has the points it is drawn by, from 0 to 1: its ends are not among them.
+    fn places(&self, edge: &Course) -> Vec<f64> {
+        let even = |n: usize| (1..n).map(move |k| k as f64 / n as f64);
+        let Course::Fitted(f) = edge else { return even(self.parts(edge)).collect() };
+        let mut all = vec![];
+        for (i, n) in f.chords(self.bow, self.turn).into_iter().enumerate() {
+            all.extend((usize::from(i == 0)..n).map(|k| (i as f64 + k as f64 / n as f64) / f.whole()));
+        }
+        all
     }
 
     /// The number of parts of an arc. Two of one radius and sweep get the same number, whatever their last digits.
@@ -274,8 +288,8 @@ impl Body {
         let (mut all, n) = (vec![from], self.parts(coedge, fine));
         if let Some(a) = c.arc {
             let arc = &self.arcs[a].curve;
-            let at = |k: usize| arc.at(k as f64 / n as f64);
-            if self.along(coedge) { all.extend((1..n).map(at)) } else { all.extend((1..n).rev().map(at)) }
+            let places = fine.places(arc).into_iter().map(|t| arc.at(t));
+            if self.along(coedge) { all.extend(places) } else { all.extend(places.rev()) }
         } else if n > 1 {
             // From the same end for both faces, so that they have the same points.
             let to = self.vertices[self.coedges[c.next].from].at;
@@ -293,16 +307,24 @@ impl Body {
         let mut all = vec![self.vertices[j.ends[0]].at];
         if let Some(a) = j.arc {
             let arc = &self.arcs[a].curve;
-            let n = fine.parts(arc);
-            let at = |k: usize| arc.at(k as f64 / n as f64);
-            if self.arcs[a].ends[0] == j.ends[0] {
-                all.extend((1..n).map(at))
-            } else {
-                all.extend((1..n).rev().map(at))
-            }
+            let places = fine.places(arc).into_iter().map(|t| arc.at(t));
+            if self.arcs[a].ends[0] == j.ends[0] { all.extend(places) } else { all.extend(places.rev()) }
         }
         all.push(self.vertices[j.ends[1]].at);
         all
+    }
+
+    /// The points of an edge of cubics on an unrolled face, from `a` on, without the last.
+    fn unrolled(&self, coedge: usize, w: &Drawn, a: Point2, fine: &Fineness) -> Vec<Point2> {
+        let edge = self.course(coedge);
+        let mut places = fine.places(&edge);
+        let along = self.along(coedge);
+        if !along {
+            places.reverse();
+        }
+        let from = w.on(if along { 0.0 } else { edge.whole()[1] }).x;
+        let on = |t: f64| w.on(t * edge.whole()[1]);
+        std::iter::once(a).chain(places.into_iter().map(|t| Point2::new(a.x + on(t).x - from, on(t).y))).collect()
     }
 
     /// A round face, unrolled: there its arcs are level, its straight edges upright and its ellipses waves.
@@ -315,11 +337,14 @@ impl Body {
             let corner = |i: usize| l.points[i % l.points.len()];
             let side = |(i, coedge): (usize, usize)| {
                 let (a, b, n) = (corner(i), corner(i + 1), self.parts(coedge, fine));
-                let wave = l.wave(i).copied();
-                (0..n).map(move |k| {
+                if let Some(Wave::Drawn(w)) = l.wave(i) {
+                    return self.unrolled(coedge, w, a, fine);
+                }
+                let at = |k: usize| {
                     let x = a.x + (b.x - a.x) * k as f64 / n as f64;
-                    Point2::new(x, wave.filter(|_| k > 0).map_or(a.y, |w| w.at(x)))
-                })
+                    Point2::new(x, l.wave(i).filter(|_| k > 0).map_or(a.y, |w| w.at(x)))
+                };
+                (0..n).map(at).collect()
             };
             coedges.clone().enumerate().flat_map(side).collect()
         };

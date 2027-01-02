@@ -6,7 +6,9 @@ use crate::ball::Lap;
 use crate::body::Course;
 use crate::cone::Skew;
 use crate::draft::{Bend, Cylinder, DraftArc, Meridian, Surface};
+use crate::fitted::Drawn;
 use ludwig_math::curve::{Arc3, Plane};
+use ludwig_math::fitted::Fitted;
 use ludwig_math::helix::Helix;
 use ludwig_math::num::{atan2, cos, normalize_angle, sin};
 use ludwig_math::oval::{Form, OvalArc};
@@ -29,13 +31,15 @@ pub(crate) struct Slant {
 }
 
 /// An edge that is no straight line in its face's own coordinates.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Wave {
     Slant(Slant),
     /// A circle on a ball.
     Lap(Lap),
     /// An ellipse on a cone.
     Skew(Skew),
+    /// Cubics on a cylinder or a cone.
+    Drawn(Drawn),
 }
 
 impl Wave {
@@ -44,6 +48,7 @@ impl Wave {
             Wave::Slant(w) => w.at(x),
             Wave::Lap(w) => w.at(x),
             Wave::Skew(w) => w.at(x),
+            Wave::Drawn(w) => w.at(x),
         }
     }
 
@@ -53,6 +58,7 @@ impl Wave {
             Wave::Slant(w) => w.under(from, to),
             Wave::Lap(w) => w.under(from, to),
             Wave::Skew(w) => w.under(from, to),
+            Wave::Drawn(w) => w.under(from, to),
         }
     }
 }
@@ -90,7 +96,7 @@ impl Slant {
 }
 
 /// The way a curved edge goes round: counter-clockwise about an axis.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct Turn {
     pub center: Point3,
     pub axis: Dir3,
@@ -99,7 +105,7 @@ pub(crate) struct Turn {
 
 impl From<&DraftArc> for Turn {
     fn from(a: &DraftArc) -> Turn {
-        Turn { center: a.center, axis: a.axis, bend: a.bend }
+        Turn { center: a.center, axis: a.axis, bend: a.bend.clone() }
     }
 }
 
@@ -115,8 +121,21 @@ impl Turn {
             }
             // Followed back and seen from its other end it rises as much.
             Course::Helix(h) => (h.axis.origin, h.axis.z(), Bend::Helix { climb: h.climb }),
+            Course::Fitted(f) => return Turn::fitted(if forward { f.clone() } else { f.reversed() }),
         };
         Turn { center, axis: if forward { axis } else { -axis }, bend }
+    }
+
+    /// A curve that goes its own way. The centre and axis say nothing.
+    pub fn fitted(f: Fitted) -> Turn {
+        Turn { center: f.middle(), axis: Dir3::Z, bend: Bend::Fitted(f) }
+    }
+
+    pub fn back(self) -> Turn {
+        match self.bend {
+            Bend::Fitted(f) => Turn::fitted(f.reversed()),
+            bend => Turn { axis: -self.axis, bend, ..self },
+        }
     }
 
     /// The ellipse in which a plane cuts a cylinder. `None` when the plane is level or too steep.
@@ -133,10 +152,11 @@ impl Turn {
 
     /// The edge that goes this way from one point to another; both may lie a little off it.
     pub fn between(&self, from: Point3, to: Point3) -> Option<Course> {
-        let (long, short) = match self.bend {
+        let (long, short) = match &self.bend {
+            Bend::Fitted(f) => return f.part([f.nearest(from), f.nearest(to)]).map(Course::Fitted),
             Bend::Circle => return Arc3::between(self.center, self.axis, from, to).map(Course::Round),
-            Bend::Helix { climb } => return self.climbing(climb, from, to).map(Course::Helix),
-            Bend::Oval { long, short } => (long, short),
+            Bend::Helix { climb } => return self.climbing(*climb, from, to).map(Course::Helix),
+            Bend::Oval { long, short } => (*long, *short),
         };
         let wide = long.length();
         let square = long.dot(self.axis.vec()).abs() <= 1e-9 * wide;
@@ -172,7 +192,7 @@ impl Turn {
 
 impl Surface {
     /// What is zero on it; a ring's is of the fourth degree, so it has none here.
-    fn form(&self) -> Option<Form> {
+    pub(crate) fn form(&self) -> Option<Form> {
         let flat = |origin, line| Form { origin, squares: vec![], line, level: 0.0 };
         let t = match self {
             Surface::Plane(p) => return Some(flat(p.origin(), p.normal().vec())),
@@ -280,7 +300,7 @@ pub(crate) fn crossings(arc: &OvalArc, other: &Course, limit: f64) -> Vec<Point3
                 flat(b.center, n * (1.0 / n.length()))
             }
         }
-        Course::Helix(_) => unreachable!("asked of the helix"),
+        Course::Helix(_) | Course::Fitted(_) => unreachable!("asked of the other"),
     };
     let near = |p: Point3| other.distance(p) <= limit;
     places(arc, &arc.stops(&form), near).unwrap_or_else(|| vec![arc.middle()])

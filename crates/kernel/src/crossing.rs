@@ -9,7 +9,7 @@ use ludwig_math::curve::Plane;
 use ludwig_math::vec::{Dir3, Point3};
 
 /// What two such cylinders have in common.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct Crossing {
     /// The first of the two.
     on: Cylinder,

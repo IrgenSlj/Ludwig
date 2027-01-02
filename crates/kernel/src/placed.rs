@@ -49,6 +49,7 @@ impl Body {
                 Bend::Circle => {}
                 Bend::Oval { long, .. } => *long = by.apply_vec(*long),
                 Bend::Helix { climb } => *climb = climbs(*climb),
+                Bend::Fitted(f) => *f = f.placed(by),
             }
         }
         for f in &mut draft.faces {

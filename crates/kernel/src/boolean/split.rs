@@ -14,7 +14,7 @@ use ludwig_math::sorted::sort_by;
 use ludwig_math::vec::{Point2, Point3};
 
 /// An edge between two nodes, the lower first, and the curve it follows from there if it is not straight.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub(super) struct Strand {
     pub ends: [usize; 2],
     pub arc: Option<Course>,
@@ -111,10 +111,8 @@ impl Split<'_, '_> {
     /// The strand from one node to another, straight or round `turn`: the one there is, or a new one.
     pub fn strand(&mut self, a: usize, b: usize, turn: Option<Turn>) -> Half {
         let ends = [a.min(b), a.max(b)];
-        let arc = turn.and_then(|t| {
-            let axis = if a < b { t.axis } else { -t.axis };
-            Turn { axis, ..t }.between(self.nodes[ends[0]].at, self.nodes[ends[1]].at)
-        });
+        let turn = turn.map(|t| if a < b { t } else { t.back() });
+        let arc = turn.and_then(|t| t.between(self.nodes[ends[0]].at, self.nodes[ends[1]].at));
         let near = 2.0 * (self.nodes[a].tol + self.nodes[b].tol);
         let same = |s: &usize| match (&arc, &self.strands[*s]) {
             (None, Strand { arc: None, ends: e }) => *e == ends,
@@ -168,7 +166,7 @@ impl Split<'_, '_> {
             let [a, b] = joint.ends.map(|v| of[v]);
             let stops: Vec<usize> = std::iter::once(a).chain(between).chain([b]).collect();
             let turn = arc.map(|a| Turn::of(&a.curve, forward));
-            all.push(stops.windows(2).map(|w| self.strand(w[0], w[1], turn)).collect());
+            all.push(stops.windows(2).map(|w| self.strand(w[0], w[1], turn.clone())).collect());
         }
         all
     }
@@ -205,8 +203,8 @@ impl Split<'_, '_> {
         }
         let Common { order, turns } = common(self.sides, self.nodes, [f, g], both)?;
         for w in order.windows(2).filter(|w| w[0].0 == w[1].0) {
-            let (a, b, turn) = (w[0].1, w[1].1, turns[w[0].0]);
-            let half = self.edge([f, g], a, b, turn).unwrap_or_else(|| self.strand(a, b, turn));
+            let (a, b, turn) = (w[0].1, w[1].1, &turns[w[0].0]);
+            let half = self.edge([f, g], a, b, turn.as_ref()).unwrap_or_else(|| self.strand(a, b, turn.clone()));
             let lies = [self.lies(0, f, half), self.lies(1, g, half)];
             for (s, face) in [(0, f), (1, g)] {
                 if lies[s] == Lies::Inside && lies[1 - s] != Lies::Outside {
@@ -219,7 +217,7 @@ impl Split<'_, '_> {
 
     /// The edge of one of two faces that stands for their common line round `turn`, from one node to another: it lies on the
     /// other face too. Where they meet at a flat angle the line is farther from it than either is from the face.
-    fn edge(&self, faces: [usize; 2], a: usize, b: usize, turn: Option<Turn>) -> Option<Half> {
+    fn edge(&self, faces: [usize; 2], a: usize, b: usize, turn: Option<&Turn>) -> Option<Half> {
         let line = turn?.between(self.nodes[a].at, self.nodes[b].at)?;
         let limit = self.sides[0].loose[faces[0]] + self.sides[1].loose[faces[1]];
         let chord = self.nodes[a].at.lerp(self.nodes[b].at, 0.5);
@@ -316,7 +314,7 @@ impl Split<'_, '_> {
 
     /// The curve a use follows, and whether it goes the way that is stored.
     pub fn arc(&self, h: Half) -> Option<(Course, bool)> {
-        self.strands[h.strand].arc.map(|a| (a, h.from < h.to))
+        self.strands[h.strand].arc.clone().map(|a| (a, h.from < h.to))
     }
 
     fn middle(&self, h: Half) -> Point3 {
@@ -337,18 +335,18 @@ impl Split<'_, '_> {
     }
 
     pub fn flat(&self, chart: &Chart, l: &[Half]) -> Flat {
-        let span = |h: &Half| self.arc(*h).map_or(Span::Line, |(arc, along)| chart.span(&arc, along));
         // On a round face the arcs are lines, and where one half of a circle ends the other goes on.
         let place = |n: usize| chart.flat(self.nodes[n].at);
         let tip = |n: usize| chart.tip(self.nodes[n].at, self.nodes[n].tol);
         if !l.iter().any(|h| tip(h.from)) {
             let wave = |(i, h): (usize, &Half)| Some((i, chart.wave(&self.arc(*h)?.0)?));
-            return Flat {
-                points: l.iter().map(|h| place(h.from)).collect(),
-                spans: l.iter().map(span).collect(),
-                closed: true,
-                waves: l.iter().enumerate().filter_map(wave).collect(),
-            };
+            let waves = l.iter().enumerate().filter_map(wave).collect();
+            let mut flat = Flat { closed: true, waves, ..Flat::default() };
+            for h in l {
+                let spans = self.arc(*h).map(|(arc, along)| chart.spans(&arc, along));
+                flat.push(place(h.from), spans.unwrap_or_else(|| vec![(None, Span::Line)]));
+            }
+            return flat;
         }
         // At a tip an edge has no angle of its own but its middle's, and the face is as wide there as elsewhere.
         let (mut points, mut waves) = (vec![], vec![]);

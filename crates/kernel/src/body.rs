@@ -4,6 +4,7 @@ use crate::check;
 use crate::draft::{Draft, Surface, Vertex};
 use crate::fault::Fault;
 use ludwig_math::curve::Arc3;
+use ludwig_math::fitted::Fitted;
 use ludwig_math::helix::Helix;
 use ludwig_math::oval::OvalArc;
 use ludwig_math::vec::Point3;
@@ -32,12 +33,13 @@ pub(crate) struct Arc {
 }
 
 /// Where an edge runs.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Course {
     Straight([Point3; 2]),
     Round(Arc3),
     Oval(OvalArc),
     Helix(Helix),
+    Fitted(Fitted),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -140,7 +142,7 @@ impl Body {
 
     pub(crate) fn run(&self, ends: [usize; 2], arc: Option<usize>) -> Course {
         match arc {
-            Some(a) => self.arcs[a].curve,
+            Some(a) => self.arcs[a].curve.clone(),
             None => Course::Straight(ends.map(|v| self.vertices[v].at)),
         }
     }

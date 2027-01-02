@@ -401,7 +401,7 @@ fn draft(split: &Split, kept: &[Kept]) -> Draft {
             let off = k.surface.off(node.at) + 0.01 * RESOLUTION;
             loose[h.from] = Some(loose[h.from].unwrap_or(node.tol).max(off));
             // Two faces that slant to each other meet farther off than either lies.
-            if let Some((Course::Oval(arc), _)) = split.arc(*h) {
+            if let Some((arc @ (Course::Oval(_) | Course::Fitted(_)), _)) = split.arc(*h) {
                 for n in [h.from, h.to] {
                     let node = &split.nodes[n];
                     let off = arc.distance(node.at) + 0.01 * RESOLUTION;
@@ -425,9 +425,9 @@ fn draft(split: &Split, kept: &[Kept]) -> Draft {
             let mut steps = vec![];
             for h in l {
                 let strand = &split.strands[h.strand];
-                let arc = strand.arc.map(|arc| {
+                let arc = strand.arc.as_ref().map(|arc| {
                     *arcs[h.strand].get_or_insert_with(|| {
-                        out.arcs.push(DraftArc::of(&arc, strand.ends.map(|n| number[n])));
+                        out.arcs.push(DraftArc::of(arc, strand.ends.map(|n| number[n])));
                         out.arcs.len() - 1
                     })
                 });

@@ -18,6 +18,7 @@ use crate::draft::{Meridian, Surface, Turned};
 use crate::fault::Fault;
 use crate::measure::volume;
 use crate::turned::half;
+use ludwig_math::fitted::Fitted;
 use ludwig_math::num::atan2;
 use ludwig_math::tol::RESOLUTION;
 use ludwig_math::transform::{Frame, Transform};
@@ -232,6 +233,18 @@ impl File {
         }
     }
 
+    /// Cubics end to end: one spline with a knot of three where one goes over into the next.
+    fn cubics(&mut self, f: &Fitted) -> Id {
+        let points: Vec<Id> = f.points().iter().map(|p| self.point(*p)).collect();
+        let last = f.count();
+        let many: Vec<&str> = (0..=last).map(|k| if k == 0 || k == last { "4" } else { "3" }).collect();
+        let knots: Vec<String> = (0..=last).map(|k| real(k as f64)).collect();
+        let (points, many, knots) = (list(&points), many.join(","), knots.join(","));
+        self.put(&format!(
+            "B_SPLINE_CURVE_WITH_KNOTS('',3,{points},.UNSPECIFIED.,.F.,.F.,({many}),({knots}),.UNSPECIFIED.)"
+        ))
+    }
+
     /// Every separate solid of a body, each with the cavities in it.
     fn solids(&mut self, name: &str, body: &Body, names: &[String]) -> Vec<Id> {
         let corners: Vec<(Id, Id)> = body
@@ -265,6 +278,7 @@ impl File {
                     let [long, short] = [arc.long, arc.short].map(|v| real(v.length()));
                     self.put(&format!("ELLIPSE('',#{at},{long},{short})"))
                 }
+                Course::Fitted(f) => self.cubics(&f),
                 Course::Helix(_) => unreachable!("its body is refused"),
             };
             let [a, b] = ends.map(|v| corners[v].1);

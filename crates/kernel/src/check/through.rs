@@ -3,6 +3,7 @@
 use crate::ball::pierced;
 use crate::body::Course;
 use crate::draft::{Cylinder, Surface, Turned};
+use crate::fitted;
 use crate::oval;
 use crate::rising::helix_meets;
 use ludwig_math::curve::{Arc3, Circle2, Line2};
@@ -37,6 +38,7 @@ pub(crate) fn meets(edge: &Course, surface: &Surface, limit: f64) -> Way {
         (_, Surface::Rising(r)) => Some(r.meets(edge, limit, tol)),
         (Course::Helix(h), _) => Some(helix_meets(h, surface, limit)),
         (Course::Oval(arc), _) => Some(oval::meets(arc, surface, limit)),
+        (Course::Fitted(f), _) => Some(fitted::meets(f, surface, limit)),
         _ => None,
     };
     if let Some(found) = known {
@@ -79,7 +81,9 @@ pub(crate) fn meets(edge: &Course, surface: &Surface, limit: f64) -> Way {
             flat.map(|q| q.map(|q| c.axis.to_world(Point3::new(q.x, q.y, center.z))))
         }
         (_, Surface::Turned(t)) => return about(t, edge, limit, tol),
-        (Course::Oval(_) | Course::Helix(_), _) | (_, Surface::Rising(_)) => unreachable!("asked above"),
+        (Course::Oval(_) | Course::Helix(_) | Course::Fitted(_), _) | (_, Surface::Rising(_)) => {
+            unreachable!("asked above")
+        }
     };
     let all = all.into_iter().flatten();
     Way::At(all.filter(|p| edge.distance(*p) <= limit).collect())
@@ -94,7 +98,7 @@ fn about(t: &Turned, edge: &Course, limit: f64, tol: Tol) -> Way {
         // A cylinder's are not asked for: what goes on where two meet at a slant is not known either.
         Course::Round(_) if t.ball().is_none() && t.side().is_none() => None,
         Course::Round(arc) => oval::meets(&oval::rounded(arc), &Surface::Turned(*t), limit),
-        Course::Oval(_) | Course::Helix(_) => None,
+        Course::Oval(_) | Course::Helix(_) | Course::Fitted(_) => None,
     });
     match found {
         None => Way::Unjudged,

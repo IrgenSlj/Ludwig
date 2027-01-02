@@ -9,6 +9,8 @@ use crate::draft::{Cylinder, Rising, Surface};
 use crate::oval::{Slant, Wave};
 use crate::turned::{RADIAN, half, spoke};
 use ludwig_math::area::{Span, loop_area, loop_winding};
+use ludwig_math::fitted::Piece;
+use ludwig_math::free::Way;
 use ludwig_math::interval::Box3;
 use ludwig_math::num::atan2;
 use ludwig_math::sorted::sort_by;
@@ -24,7 +26,8 @@ pub(crate) fn parallel(a: Dir3, b: Dir3) -> bool {
     a.vec().cross(b.vec()).length() <= SLANT
 }
 
-/// A loop in its surface's coordinates. Edge `i` runs from point `i` to the next.
+/// A loop in its surface's coordinates. Edge `i` runs from point `i` to the next; but on a plane one of several cubics has a point for
+/// each of them.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Flat {
     pub points: Vec<Point2>,
@@ -36,6 +39,14 @@ pub(crate) struct Flat {
 }
 
 impl Flat {
+    /// Goes on from a point along the spans of one edge.
+    pub fn push(&mut self, from: Point2, spans: Vec<(Option<Point2>, Span)>) {
+        for (at, span) in spans {
+            self.points.push(at.unwrap_or(from));
+            self.spans.push(span);
+        }
+    }
+
     /// The edge as a wave, if it is one.
     pub fn wave(&self, edge: usize) -> Option<&Wave> {
         self.waves.iter().find(|w| w.0 == edge).map(|w| &w.1)
@@ -155,9 +166,12 @@ impl Body {
         uv: impl Fn(Point3) -> Point2,
         normal: ludwig_math::vec::Vec3,
     ) -> Flat {
-        let points = self.ring(&l).map(|v| uv(self.vertices[v].at)).collect();
-        let span = |c: usize| on_plane(&self.course(c), self.along(c), normal, &uv);
-        Flat { points, spans: l.map(span).collect(), closed: true, waves: vec![] }
+        let mut flat = Flat { closed: true, ..Flat::default() };
+        for c in l {
+            let from = uv(self.vertices[self.coedges[c].from].at);
+            flat.push(from, on_plane(&self.course(c), self.along(c), normal, &uv));
+        }
+        flat
     }
 
     fn on_cylinder(&self, l: std::ops::Range<usize>, c: &Cylinder, near: f64) -> Flat {
@@ -172,6 +186,12 @@ impl Body {
                 Course::Helix(h) => {
                     waves.push((points.len() - 1, Wave::Slant(Slant::climbing(c, &h, points[points.len() - 1]))));
                     (h.axis.z().vec(), h.sweep)
+                }
+                Course::Fitted(f) => {
+                    let drawn = c.drawn(&f);
+                    x += drawn.winds() * c.radius * c.way() * if self.along(i) { 1.0 } else { -1.0 };
+                    waves.push((points.len() - 1, Wave::Drawn(drawn)));
+                    continue;
                 }
                 Course::Oval(arc) => {
                     let normal = arc.long.cross(arc.short);
@@ -210,6 +230,9 @@ impl Body {
             points.push(start);
             if let Course::Round(arc) = self.course(i) {
                 waves.extend(t.lap(&arc, start.y).map(|w| (points.len() - 1, Wave::Lap(w))));
+            }
+            if let Course::Fitted(f) = self.course(i) {
+                waves.extend(t.drawn(&f).map(|w| (points.len() - 1, Wave::Drawn(w))));
             }
             if let Course::Oval(arc) = self.course(i) {
                 waves.extend(t.skew(&arc).map(|w| (points.len() - 1, Wave::Skew(w))));
@@ -263,6 +286,11 @@ impl Body {
                 let step = Vec2::new(t.winds(&arc) * RADIAN, to - from);
                 if self.along(coedge) { step } else { -step }
             }
+            Course::Fitted(f) => {
+                let [from, to] = f.ends().map(|p| t.meridian.place(half(&t.axis, p).0, 0.0));
+                let step = Vec2::new(t.drawn(&f).map_or(0.0, |w| w.winds()) * RADIAN, to - from);
+                if self.along(coedge) { step } else { -step }
+            }
         }
     }
 
@@ -298,9 +326,17 @@ impl Body {
     }
 }
 
-/// An edge in a plane's coordinates, by whether it is followed the way it is stored.
-fn on_plane(edge: &Course, along: bool, normal: Vec3, uv: impl Fn(Point3) -> Point2) -> Span {
-    match edge {
+/// An edge in a plane's coordinates, by whether it is followed the way it is stored: its spans, and where each begins but the first.
+fn on_plane(edge: &Course, along: bool, normal: Vec3, uv: impl Fn(Point3) -> Point2) -> Vec<(Option<Point2>, Span)> {
+    let span = match edge {
+        Course::Fitted(f) => {
+            let f = if along { f.clone() } else { f.reversed() };
+            let piece = |(i, p): (usize, Piece)| {
+                let [from, a, b, _] = p.map(&uv);
+                ((i > 0).then_some(from), Span::Free { way: Way::Cubic { a, b } })
+            };
+            return f.pieces().enumerate().map(piece).collect();
+        }
         Course::Straight(_) => Span::Line,
         Course::Round(arc) => {
             let frame = &arc.circle.frame;
@@ -311,7 +347,8 @@ fn on_plane(edge: &Course, along: bool, normal: Vec3, uv: impl Fn(Point3) -> Poi
             Span::Free { way: if along { way } else { way.reversed() } }
         }
         Course::Helix(_) => unreachable!("no flat face has one, and no drawing asks for it yet"),
-    }
+    };
+    vec![(None, span)]
 }
 
 /// The least and the greatest x of a loop's points.
@@ -390,10 +427,10 @@ impl<'a> Chart<'a> {
     }
 
     /// An edge on the surface, by whether it is followed the way it is stored.
-    pub fn span(&self, edge: &Course, along: bool) -> Span {
+    pub fn spans(&self, edge: &Course, along: bool) -> Vec<(Option<Point2>, Span)> {
         match self.surface {
             Surface::Plane(plane) => on_plane(edge, along, plane.normal().vec(), |p| plane.to_uv(p)),
-            Surface::Cylinder(_) | Surface::Turned(_) | Surface::Rising(_) => Span::Line,
+            Surface::Cylinder(_) | Surface::Turned(_) | Surface::Rising(_) => vec![(None, Span::Line)],
         }
     }
 
@@ -406,6 +443,8 @@ impl<'a> Chart<'a> {
             (Surface::Cylinder(c), Course::Helix(h)) => Some(Wave::Slant(Slant::climbing(c, h, self.flat(h.middle())))),
             (Surface::Turned(t), Course::Round(arc)) => t.lap(arc, self.middle.y).map(Wave::Lap),
             (Surface::Turned(t), Course::Oval(arc)) => t.skew(arc).map(Wave::Skew),
+            (Surface::Cylinder(c), Course::Fitted(f)) => Some(Wave::Drawn(c.drawn(f))),
+            (Surface::Turned(t), Course::Fitted(f)) => t.drawn(f).map(Wave::Drawn),
             _ => None,
         }
     }

@@ -89,6 +89,12 @@ pub(super) fn common(
                         let axis = if turn.axis.dot(t.axis.z()) > 0.0 { turn.axis } else { -turn.axis };
                         Ok(Common { order, turns: vec![Some(Turn { axis, ..turn })] })
                     }
+                    Slope::Open(cut) => {
+                        let mut order: Vec<(usize, usize)> = both.into_iter().map(|n| (0, n)).collect();
+                        sort_by(&mut order, |a, b| cut.far(at(a.1)).total_cmp(&cut.far(at(b.1))));
+                        let Some(curve) = cut.through(order.iter().map(|n| at(n.1))) else { return slanting() };
+                        Ok(Common { order, turns: vec![Some(Turn::fitted(curve))] })
+                    }
                     Slope::Nothing => Ok(Common { order: vec![], turns: vec![] }),
                     Slope::Untold => meridians(&t, both, at, &chart, p, limit).map_or_else(slanting, Ok),
                 },
@@ -146,7 +152,7 @@ fn lines(both: Vec<usize>, at: impl Fn(usize) -> Point3, o: Point3, along: Vec3,
     let mut order: Vec<(usize, usize)> = both.into_iter().map(|n| (side(n), n)).collect();
     let far = |n: usize| (at(n) - o).dot(along);
     sort_by(&mut order, |a, b| a.0.cmp(&b.0).then(far(a.1).total_cmp(&far(b.1))));
-    Common { order, turns: vec![None; 2] }
+    Common { order, turns: vec![None, None] }
 }
 
 /// Nodes on the two ellipses of equal cylinders, those where the two cross on both.
@@ -161,7 +167,7 @@ fn ellipses(crossing: &Crossing, both: Vec<usize>, nodes: &[Node], chart: &Chart
         [0, 1].into_iter().flat_map(|l| both.iter().filter(move |n| on(l, **n)).map(move |n| (l, *n))).collect();
     let round = |n: usize| chart.flat(nodes[n].at).x;
     sort_by(&mut order, |a, b| a.0.cmp(&b.0).then(round(a.1).total_cmp(&round(b.1))));
-    Common { order, turns: crossing.turns.map(Some).to_vec() }
+    Common { order, turns: crossing.turns.iter().cloned().map(Some).collect() }
 }
 
 /// Nodes on one circle that may close within both faces: the first comes again at the end.
@@ -169,7 +175,7 @@ fn round(rim: &Rim, both: Vec<usize>, at: impl Fn(usize) -> Point3) -> Common {
     let mut order: Vec<(usize, usize)> = both.into_iter().map(|n| (0, n)).collect();
     sort_by(&mut order, |a, b| rim.angle(at(a.1)).total_cmp(&rim.angle(at(b.1))));
     order.extend(order.first().copied());
-    Common { order, turns: vec![Some(rim.turn)] }
+    Common { order, turns: vec![Some(rim.turn.clone())] }
 }
 
 fn wide(limit: f64) -> Tol {

@@ -241,7 +241,7 @@ impl Turned {
                     + (arc.circle.radius - circle.radius).abs();
                 level.min(upright.max(high - low))
             }
-            (Course::Oval(_) | Course::Helix(_), _) => f64::INFINITY,
+            (Course::Oval(_) | Course::Helix(_) | Course::Fitted(_), _) => f64::INFINITY,
         }
     }
 
@@ -269,7 +269,7 @@ impl Turned {
                 (low, high, arc.circle.frame.origin + z * low)
             }
             // `oval.rs` and `rising.rs` ask for those.
-            Course::Oval(_) | Course::Helix(_) => return None,
+            Course::Oval(_) | Course::Helix(_) | Course::Fitted(_) => return None,
         };
         if high - low <= limit {
             let height = axis.to_local(some).z;
@@ -284,7 +284,7 @@ impl Turned {
                         let own = Circle2 { center: axis.to_uv(arc.circle.frame.origin), radius: arc.circle.radius };
                         circle_circle_2d(&circle, &own, tol)
                     }
-                    Course::Oval(_) | Course::Helix(_) => return None,
+                    Course::Oval(_) | Course::Helix(_) | Course::Fitted(_) => return None,
                 };
                 match hits {
                     Hits2::Coincident => return Some(None),
@@ -331,7 +331,7 @@ impl Turned {
         let far = match edge {
             Course::Straight([a, b]) => [*a, *b],
             Course::Round(arc) => [arc.middle(), arc.at(0.0)],
-            Course::Oval(_) | Course::Helix(_) => return None,
+            Course::Oval(_) | Course::Helix(_) | Course::Fitted(_) => return None,
         };
         let far = far.map(|p| half(axis, p));
         let angle = if far[0].0.x >= far[1].0.x { far[0].1 } else { far[1].1 };
@@ -350,7 +350,7 @@ impl Turned {
                 let circle = Circle2 { center: flat(center), radius: arc.circle.radius };
                 within.then_some((Meridian::Arc { circle, ccw: true }, angle))
             }
-            Course::Oval(_) | Course::Helix(_) => None,
+            Course::Oval(_) | Course::Helix(_) | Course::Fitted(_) => None,
         }
     }
 

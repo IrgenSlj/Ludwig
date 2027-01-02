@@ -4,6 +4,7 @@ use crate::ball::plain;
 use crate::body::{Body, Course, Face};
 use crate::draft::{Cylinder, Surface};
 use crate::fault::{Fault, Part};
+use crate::fitted;
 use crate::oval;
 use crate::rising::helix_strays;
 use crate::surface::{across, corners, holds};
@@ -73,6 +74,7 @@ fn strays(surface: &Surface, edge: &Course) -> f64 {
         (Surface::Cylinder(_), Course::Straight([a, b])) => surface.off(a.lerp(*b, 0.5)),
         (Surface::Cylinder(c), Course::Round(a)) => level(c, a),
         (_, Course::Oval(a)) => oval::strays(a, surface),
+        (_, Course::Fitted(f)) => fitted::strays(f, surface),
         (_, Course::Helix(h)) => helix_strays(h, surface),
         (Surface::Rising(r), _) => r.strays(edge),
         (Surface::Turned(t), _) => t.strays(edge),

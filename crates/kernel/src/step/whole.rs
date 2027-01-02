@@ -16,7 +16,7 @@ use std::f64::consts::{PI, TAU};
 pub(super) type Curve = (Point3, Dir3, Bend);
 
 /// An edge as the file has it. Its two ends may be one.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub(super) struct Edge {
     pub ends: [usize; 2],
     pub curve: Option<Curve>,
@@ -146,7 +146,7 @@ impl Rough {
         let (vertex, arc) = (count(&used), count(&curved));
         let vertices = self.vertices.iter().zip(&used).filter(|v| *v.1).map(|v| *v.0).collect();
         let arcs = self.edges.iter().zip(&curved).filter(|e| *e.1).filter_map(|(e, _)| {
-            let (center, axis, bend) = e.curve?;
+            let (center, axis, bend) = e.curve.clone()?;
             Some(DraftArc { center, axis, ends: e.ends.map(|v| vertex[v]), bend })
         });
         let step =
@@ -170,8 +170,8 @@ impl Rough {
 
     /// A curved edge with where it starts and how far it goes.
     pub fn oval(&self, e: usize) -> Option<OvalArc> {
-        let Edge { ends, curve } = self.edges[e];
-        let (center, axis, bend) = curve?;
+        let Edge { ends, curve } = &self.edges[e];
+        let (center, axis, bend) = curve.clone()?;
         let [a, b] = ends.map(|v| self.at(v));
         let (long, short) = match bend {
             Bend::Oval { long, short } => (long, axis.vec().cross(long) * (short / long.length())),
@@ -221,9 +221,9 @@ impl Rough {
     pub fn part(&mut self, e: usize, at: Point3) -> usize {
         let v = self.vertices.len();
         self.vertices.push(Vertex { at, tol: Tol::RESOLUTION });
-        let Edge { ends: [a, b], curve } = self.edges[e];
+        let Edge { ends: [a, b], curve } = self.edges[e].clone();
         let next = self.edges.len();
-        self.edges.extend([Edge { ends: [a, v], curve }, Edge { ends: [v, b], curve }]);
+        self.edges.extend([Edge { ends: [a, v], curve: curve.clone() }, Edge { ends: [v, b], curve }]);
         self.parts.insert(e, [next, next + 1]);
         v
     }

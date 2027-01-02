@@ -1,6 +1,7 @@
 //! Distances between points and edges in space.
 
 use crate::body::Course;
+use crate::fitted;
 use crate::oval::crossings;
 use ludwig_math::curve::{Arc3, Circle2, Line2};
 use ludwig_math::helix::Helix;
@@ -156,6 +157,7 @@ impl Course {
             Course::Round(a) => a.distance(p),
             Course::Oval(a) => a.distance(p),
             Course::Helix(h) => h.distance(p),
+            Course::Fitted(f) => f.distance(p),
         }
     }
 
@@ -178,6 +180,7 @@ impl Course {
                 let (at, (low, high)) = (h.axis.origin.to_vec().dot(n), h.reach(n));
                 (at + low, at + high)
             }
+            Course::Fitted(f) => f.reach(n),
         }
     }
 
@@ -188,6 +191,7 @@ impl Course {
             Course::Round(arc) => arc.at(arc.sweep * t),
             Course::Oval(arc) => arc.at(arc.from + arc.sweep * t),
             Course::Helix(h) => h.at(h.from + h.sweep * t),
+            Course::Fitted(f) => f.at(f.whole() * t),
         }
     }
 
@@ -197,6 +201,7 @@ impl Course {
             Course::Round(a) => a.middle(),
             Course::Oval(a) => a.middle(),
             Course::Helix(h) => h.middle(),
+            Course::Fitted(f) => f.middle(),
         }
     }
 
@@ -206,6 +211,7 @@ impl Course {
             Course::Round(a) => a.bounds(),
             Course::Oval(a) => a.bounds(),
             Course::Helix(h) => h.bounds(),
+            Course::Fitted(f) => f.bounds(),
         }
     }
 
@@ -216,48 +222,52 @@ impl Course {
             Course::Round(a) => a.at(angle),
             Course::Oval(a) => a.at(angle),
             Course::Helix(h) => h.at(angle),
+            Course::Fitted(f) => f.at(angle),
         }
     }
 
-    /// How far a part of it that turns this far bows out from its chord.
-    fn bow(&self, turn: f64) -> f64 {
+    /// How far the part between two angles bows out from its chord.
+    fn bow(&self, [from, to]: [f64; 2]) -> f64 {
+        let turn = to - from;
         match self {
             Course::Straight(_) => 0.0,
             Course::Round(a) => a.bow(turn),
             Course::Oval(a) => a.bow(turn),
             Course::Helix(h) => h.bow(turn),
+            Course::Fitted(f) => f.chord([from, to]).1,
         }
     }
 
-    fn whole(&self) -> Piece {
+    pub fn whole(&self) -> Piece {
         let [from, to] = match self {
             Course::Straight(chord) => return Piece { angles: [0.0; 2], chord: *chord, bow: 0.0 },
             Course::Round(a) => [0.0, a.sweep],
             Course::Oval(a) => [a.from, a.from + a.sweep],
             Course::Helix(h) => [h.from, h.from + h.sweep],
+            Course::Fitted(f) => [0.0, f.whole()],
         };
-        Piece { angles: [from, to], chord: [self.turned(from), self.turned(to)], bow: self.bow(to - from) }
+        Piece { angles: [from, to], chord: [self.turned(from), self.turned(to)], bow: self.bow([from, to]) }
     }
 
     /// Both halves of a piece: only the point between them is new.
-    fn halves(&self, piece: &Piece) -> [Piece; 2] {
+    pub fn halves(&self, piece: &Piece) -> [Piece; 2] {
         let ([from, to], [a, b]) = (piece.angles, piece.chord);
         let middle = 0.5 * (from + to);
         let at = self.turned(middle);
         [([from, middle], [a, at]), ([middle, to], [at, b])].map(|(angles, chord)| Piece {
             angles,
             chord,
-            bow: self.bow(angles[1] - angles[0]),
+            bow: self.bow(angles),
         })
     }
 }
 
 /// A part of an edge between two angles: its chord, and how far the edge bows out from that.
 #[derive(Clone, Copy)]
-struct Piece {
-    angles: [f64; 2],
-    chord: [Point3; 2],
-    bow: f64,
+pub(crate) struct Piece {
+    pub angles: [f64; 2],
+    pub chord: [Point3; 2],
+    pub bow: f64,
 }
 
 /// Never more than the distance between two arcs. For arcs that turn about one axis, as those of a turned solid do, it is the
@@ -310,10 +320,13 @@ pub(crate) fn again(one: &Course, other: &Course, from: Point3, to: Option<Point
             let ends = [Some(from), to].map(|p| p.map(|p| h.nearest(p)));
             return parted(h, other, ends, limit).is_none_or(|rest| nears(&Course::Helix(rest), other, limit));
         }
-        (Course::Oval(oval), other) | (other, Course::Oval(oval)) => {
-            let own = Course::Oval(*oval);
+        (own @ (Course::Fitted(_) | Course::Oval(_)), other) | (other, own @ (Course::Fitted(_) | Course::Oval(_))) => {
             let fresh = |p: Point3, end: Point3| own.parted(end, p, |q| other.distance(q) > limit);
-            let places = crossings(oval, other, limit);
+            let places = match (own, other) {
+                (Course::Fitted(f), other) | (other, Course::Fitted(f)) => fitted::crossings(f, other, limit),
+                (Course::Oval(oval), other) => crossings(oval, other, limit),
+                _ => unreachable!("one of the two"),
+            };
             return places.into_iter().any(|p| fresh(p, from) && to.is_none_or(|to| fresh(p, to)));
         }
         (Course::Round(arc), other) | (other, Course::Round(arc)) => (arc, other),
@@ -342,7 +355,7 @@ pub(crate) fn again(one: &Course, other: &Course, from: Point3, to: Option<Point
             }
             _ => vec![],
         },
-        Course::Oval(_) | Course::Helix(_) => vec![],
+        Course::Oval(_) | Course::Helix(_) | Course::Fitted(_) => vec![],
     };
     places.into_iter().any(|p| {
         let on = arc.distance(p) <= limit && other.distance(p) <= limit;
@@ -370,7 +383,7 @@ impl Course {
     /// A curved one as a part of an ellipse; a circle has two half axes of one length.
     pub fn oval(&self) -> Option<OvalArc> {
         match self {
-            Course::Straight(_) | Course::Helix(_) => None,
+            Course::Straight(_) | Course::Helix(_) | Course::Fitted(_) => None,
             Course::Round(arc) => {
                 let (f, r) = (&arc.circle.frame, arc.circle.radius);
                 Some(OvalArc { center: f.origin, long: f.x() * r, short: f.y() * r, from: 0.0, sweep: arc.sweep })
@@ -389,6 +402,7 @@ impl Course {
             }
             Course::Oval(arc) => arc.nearest(p),
             Course::Helix(h) => h.nearest(p),
+            Course::Fitted(f) => f.nearest(p),
         }
     }
 
@@ -406,6 +420,15 @@ impl Course {
                 (arc.at(start), arc.at(there))
             }
             Course::Oval(arc) => return step(arc, far, forward),
+            Course::Fitted(f) => {
+                let (o, whole) = (if forward { 0.0 } else { f.whole() }, f.whole());
+                let (from, last) = (f.at(o), f.at(whole - o));
+                let off = |t: f64| f.at((o - t).abs()).distance(from) - far;
+                // The first cubic that ends this far away.
+                let first = (1..=f.count()).map(|k| k as f64).find(|t| off(*t) >= 0.0);
+                let t = first.and_then(|t| bracketed_root(off, t - 1.0, t, 1e-12));
+                (from, t.map_or(last, |t| f.at((o - t).abs())))
+            }
             Course::Helix(h) => {
                 let (start, end) = if forward { (h.from, h.from + h.sweep) } else { (h.from + h.sweep, h.from) };
                 let o = h.at(start);
@@ -430,6 +453,7 @@ impl Course {
             }
             Course::Oval(arc) => off(arc.at(0.5 * (arc.nearest(a) + arc.nearest(b)))),
             Course::Helix(h) => off(h.at(0.5 * (h.nearest(a) + h.nearest(b)))),
+            Course::Fitted(f) => off(f.at(0.5 * (f.nearest(a) + f.nearest(b)))),
         }
     }
 }

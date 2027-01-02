@@ -7,7 +7,7 @@
 use crate::interval::Box3;
 use crate::num::Sum;
 use crate::oval::{Form, stops_of};
-use crate::transform::Transform;
+use crate::transform::{Frame, Transform};
 use crate::vec::{Point3, Vec3};
 use std::sync::Arc;
 
@@ -15,7 +15,7 @@ use std::sync::Arc;
 const HALVINGS: u32 = 16;
 
 /// The control points of one piece: its ends and the two between them.
-type Piece = [Point3; 4];
+pub type Piece = [Point3; 4];
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Fitted {
@@ -100,20 +100,32 @@ impl Fitted {
     }
 
     /// The piece a parameter is in, and how far in.
-    fn within(&self, t: f64) -> (usize, f64) {
+    fn piece_at(&self, t: f64) -> (usize, f64) {
         let i = (t.max(0.0) as usize).min(self.count() - 1);
         (i, (t - i as f64).clamp(0.0, 1.0))
     }
 
     pub fn at(&self, t: f64) -> Point3 {
-        let (i, t) = self.within(t);
+        let (i, t) = self.piece_at(t);
         on(&self.piece(i), t)
     }
 
     /// Which way and how fast it goes on as the parameter grows.
     pub fn speed(&self, t: f64) -> Vec3 {
-        let (i, t) = self.within(t);
+        let (i, t) = self.piece_at(t);
         speed(&self.piece(i), t)
+    }
+
+    /// Which way it goes at a parameter, of length one, and how it bends there: to where it turns about, by one over the radius of
+    /// its bend.
+    pub fn bends(&self, t: f64) -> [Vec3; 2] {
+        let (i, t) = self.piece_at(t);
+        let piece = self.piece(i);
+        let [a, b, c, d] = piece;
+        let on = speed(&piece, t);
+        let way = on * (1.0 / on.length());
+        let pace = ((a - b) + (c - b)) * (6.0 * (1.0 - t)) + ((b - c) + (d - c)) * (6.0 * t);
+        [way, (pace - way * pace.dot(way)) * (1.0 / on.length_squared())]
     }
 
     pub fn ends(&self) -> [Point3; 2] {
@@ -144,7 +156,7 @@ impl Fitted {
                 (one, other) => one.or(other),
             };
         }
-        let ((i, s), (j, t)) = (self.within(from), self.within(to));
+        let ((i, s), (j, t)) = (self.piece_at(from), self.piece_at(to));
         let mut points = vec![];
         for k in i..=j {
             let ends = [if k == i { s } else { 0.0 }, if k == j { t } else { 1.0 }];
@@ -159,6 +171,11 @@ impl Fitted {
     /// The same from its other end.
     pub fn reversed(&self) -> Fitted {
         Fitted { points: self.points.iter().rev().copied().collect() }
+    }
+
+    /// The same curve in a frame's own coordinates.
+    pub fn within(&self, frame: &Frame) -> Fitted {
+        Fitted { points: self.points.iter().map(|p| frame.to_local(*p)).collect() }
     }
 
     pub fn placed(&self, by: &Transform) -> Fitted {

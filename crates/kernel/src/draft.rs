@@ -1,6 +1,7 @@
 //! A body as its maker describes it, before any check.
 
 use ludwig_math::curve::{Circle2, Line2, Plane};
+use ludwig_math::fitted::Fitted;
 use ludwig_math::tol::Tol;
 use ludwig_math::transform::Frame;
 use ludwig_math::vec::{Dir2, Dir3, Point3, Vec3};
@@ -13,7 +14,7 @@ pub struct Vertex {
 }
 
 /// What a curved edge is a part of.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Bend {
     Circle,
     /// The long half axis of an ellipse and the length of the short one. It bounds flat faces, cylinders and cones alone.
@@ -26,11 +27,14 @@ pub enum Bend {
     Helix {
         climb: f64,
     },
+    /// A curve that no closed form holds, by cubics as near to it as the resolution: where a steep plane cuts a cone. The edge goes
+    /// the way the curve does, so the arc's centre and axis say nothing.
+    Fitted(Fitted),
 }
 
 /// A curved edge: from one vertex to another, counter-clockwise seen against `axis`. A whole circle takes two or more,
 /// so an edge always has two ends. A helix may have its centre anywhere on its axis, and goes less than once round.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct DraftArc {
     pub center: Point3,
     pub axis: Dir3,

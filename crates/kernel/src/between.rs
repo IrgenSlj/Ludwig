@@ -125,6 +125,10 @@ pub(crate) fn edge(edge: &Course, parts: &Parts, f: usize, limit: f64) -> bool {
             let all = [n, along(arc.from), along(arc.from + arc.sweep)];
             all.into_iter().filter_map(Dir3::new).map(Dir3::vec).collect()
         }
+        Course::Fitted(f) => {
+            let along = [f.speed(0.0), f.speed(f.whole())];
+            [along[0].cross(along[1]), along[0], along[1]].into_iter().filter_map(Dir3::new).map(Dir3::vec).collect()
+        }
         Course::Helix(h) => {
             let z = h.axis.z().vec();
             let along = ends.map(|p| z.cross(p - h.axis.origin) + z * h.climb);

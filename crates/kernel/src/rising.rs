@@ -401,6 +401,10 @@ impl Course {
             Course::Round(arc) => arc.circle.radius * arc.sweep,
             Course::Oval(arc) => arc.long.length().max(arc.short.length()) * arc.sweep.abs(),
             Course::Helix(h) => h.length(),
+            Course::Fitted(f) => {
+                let legs = f.points().windows(2).map(|w| w[0].distance(w[1]));
+                3.0 * f.whole() * legs.fold(0.0, f64::max)
+            }
         }
     }
 }

@@ -183,7 +183,7 @@ pub(crate) fn far(by: f64) -> f64 {
 }
 
 /// The circle a ball has in common with a flat face or another ball.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct Rim {
     pub turn: Turn,
     /// Where it turns back round the axis of either ball: no edge finds these.

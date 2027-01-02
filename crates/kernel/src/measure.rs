@@ -142,14 +142,19 @@ fn of_round(t: &Turned, flat: &[Flat], [wide, high]: [f64; 2], tip: Point3) -> C
     for l in flat {
         for (i, p) in l.points.iter().enumerate() {
             let q = l.points[(i + 1) % l.points.len()];
-            if let Some(wave) = l.wave(i) {
+            if let Some(Wave::Drawn(w)) = l.wave(i) {
+                w.along(p.x, q.x, |s| {
+                    let r = t.meridian.at(s.at.y * high);
+                    add(up_to(s.at.x * wide - mid), r, t.meridian.front(r), s.by.y * high);
+                });
+            } else if let Some(wave) = l.wave(i) {
                 let (parts, slope): (f64, &dyn Fn(f64) -> f64) = match wave {
                     // It rises as it goes round, evenly or by sines of up to three times the angle.
                     Wave::Slant(w) => {
                         (((q.x - p.x).abs() * wide.abs() / FRAC_PI_2 - 1e-9).ceil().max(1.0), &|x| w.slope(x))
                     }
                     Wave::Skew(w) => (w.parts(p.x, q.x), &|x| w.slope(x)),
-                    Wave::Lap(_) => unreachable!("a ball's are told in `ball.rs`"),
+                    Wave::Lap(_) | Wave::Drawn(_) => unreachable!("a ball's are told in `ball.rs`, the other above"),
                 };
                 gauss(&TWELVE, p.x, q.x, parts, |x, step| {
                     let r = t.meridian.at(wave.at(x) * high);

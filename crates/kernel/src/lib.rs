@@ -39,6 +39,7 @@ mod crossing;
 mod draft;
 mod eased;
 mod fault;
+mod fitted;
 mod gap;
 mod ground;
 mod loft;

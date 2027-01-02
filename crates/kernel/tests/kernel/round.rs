@@ -263,7 +263,7 @@ fn an_arc_that_does_not_fit_its_vertices_is_named() {
         vec![Fault::Arc { arc }]
     });
     refused("an arc nobody uses", &frame, |d| {
-        d.arcs.push(d.arcs[0]);
+        d.arcs.push(d.arcs[0].clone());
         vec![Fault::Arc { arc: 2 }]
     });
     refused("an arc that does not exist, and two edges that are one", &frame, |d| {

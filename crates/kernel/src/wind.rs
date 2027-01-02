@@ -100,7 +100,7 @@ impl Winding {
             let all: Vec<usize> = (0..self.pieces)
                 .map(|k| {
                     let center = center + axis * (self.climb * k as f64 * self.part);
-                    self.arc(DraftArc { center, axis, ends: [vertex(i, k), vertex(i, k + 1)], bend })
+                    self.arc(DraftArc { center, axis, ends: [vertex(i, k), vertex(i, k + 1)], bend: bend.clone() })
                 })
                 .collect();
             helices.push(all);

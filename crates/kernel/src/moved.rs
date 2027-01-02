@@ -150,6 +150,26 @@ impl Body {
         for (i, a) in draft.arcs.iter_mut().enumerate() {
             // An arc keeps its axis, and goes along it with its ends.
             let old = &self.arcs[i];
+            if matches!(a.bend, Bend::Fitted(_)) {
+                let [p, q] = a.ends.map(|v| draft.vertices[v].at);
+                let cut = self.oval_faces(i).and_then(|[f, g]| match (faces[f], faces[g]) {
+                    (Surface::Plane(p), Surface::Turned(t)) => {
+                        if let Slope::Open(cut) = t.sloped(&p) {
+                            Some(cut)
+                        } else {
+                            None
+                        }
+                    }
+                    _ => None,
+                });
+                let [r, s] = [0.0, 1.0].map(|t| old.curve.at(t));
+                // One that has shrunk past nothing would run the other way.
+                let now = cut.filter(|c| (c.far(q) - c.far(p)) * (c.far(s) - c.far(r)) > 0.0);
+                let now = now.and_then(|c| Some((c.through([p, q].into_iter())?, c.far(q) > c.far(p))));
+                let (curve, on) = now.ok_or(Unmoved::Gone(Part::Arc(i)))?;
+                a.bend = Bend::Fitted(if on { curve } else { curve.reversed() });
+                continue;
+            }
             if matches!(a.bend, Bend::Oval { .. }) {
                 // It lies where its two faces now meet, and runs the way it did.
                 let turn = self.oval_faces(i).and_then(|[f, g]| match (faces[f], faces[g]) {

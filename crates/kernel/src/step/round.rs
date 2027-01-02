@@ -20,7 +20,7 @@ impl Rough {
             return Ok(self.ball(face, t));
         }
         let Some((middle, _)) = t.ball() else { return Ok(vec![face.clone()]) };
-        let circles = face.loops.iter().flatten().filter_map(|u| Some(self.edges[u.0].curve?.1));
+        let circles = face.loops.iter().flatten().filter_map(|u| Some(self.edges[u.0].curve.as_ref()?.1));
         // Then through the middle of what a loop goes round, and then anywhere, evenly spread over the ball.
         let middles = face.loops.iter().filter_map(|l| {
             let points = l.iter().flat_map(|u| self.along(u.0));
@@ -60,7 +60,7 @@ impl Rough {
     /// Whether no pole lies on an edge or on the circle it is a part of; ends may.
     fn clear(&self, e: usize, t: &Turned) -> bool {
         let (Some(arc), Some((center, axis, _)), Some((middle, radius))) =
-            (self.oval(e), self.edges[e].curve, t.ball())
+            (self.oval(e), self.edges[e].curve.clone(), t.ball())
         else {
             return false;
         };
