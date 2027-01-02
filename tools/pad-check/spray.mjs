@@ -41,6 +41,8 @@ try {
   await on(tab, send, { do: 'mode', mode: 'sketch' });
   await on(tab, send, { do: 'pick', tool: 'spray' });
   await tab.drag([240, 200], [420, 190], [600, 200]);
+  // The paint module comes after the first stroke, late on a slow computer.
+  await until(tab, cells, (c) => c.sum > 0, 'spray: the first line is there');
   await drawn(tab);
   const line = await on(tab, cells);
   await tab.click(800, 250, 400);
