@@ -14,7 +14,7 @@ const call = (id, args) => {
 const last = () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Room').items.at(-1).meta.id;
 /** The keys of one row of the view's list, the ones that are on with a star. */
 const row = (label) =>
-  [...document.querySelectorAll(`#views [aria-label="${label}"] button:not(.does)`)].map((b) => b.textContent + (b.ariaPressed === 'true' ? '*' : '')).join();
+  [...document.querySelectorAll(`#views [aria-label="${label}"] button:not(.does, .told)`)].map((b) => b.textContent + (b.ariaPressed === 'true' ? '*' : '')).join();
 const middle = (selector, text) => {
   const b = [...document.querySelectorAll(selector)].find((b) => !text || b.textContent === text)?.getBoundingClientRect();
   return b && [b.x + b.width / 2, b.y + b.height / 2];
