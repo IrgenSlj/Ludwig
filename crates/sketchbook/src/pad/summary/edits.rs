@@ -49,11 +49,7 @@ pub(super) fn said(edit: &Edit, made: &[&str]) -> Option<String> {
         Edit::RenameSheet { name, .. } => format!("names the sheet {name}"),
         // The tracing paper over a drawing goes with it.
         Edit::PlaceSheet { .. } => "puts the drawing on another plane".into(),
-        Edit::SetShows { beyond, hidden, .. } => match (beyond, hidden) {
-            (true, true) => "shows what lies beyond the cut, and shows hidden lines".into(),
-            (true, false) => "shows what lies beyond the cut, without hidden lines".into(),
-            (false, _) => "shows the cut alone".into(),
-        },
+        Edit::SetShows { beyond, hidden, .. } => beyond_the_cut(*beyond, *hidden).into(),
         Edit::TitleSheet { title: Some(_), .. } => "sets the title block".into(),
         Edit::TitleSheet { title: None, .. } => "takes off the title block".into(),
         Edit::SetLayer { def, .. } => {
@@ -99,13 +95,7 @@ pub(super) fn said(edit: &Edit, made: &[&str]) -> Option<String> {
         Edit::PrintIn { print: None, .. } => "prints the sheet as drawn".into(),
         Edit::LegendSheet { legend: true, .. } => "stands a legend on the sheet".into(),
         Edit::LegendSheet { legend: false, .. } => "takes off the legend".into(),
-        Edit::ListParts { of, at, .. } => {
-            let what = list::kind(of).to_ascii_lowercase();
-            match at {
-                Some(_) => format!("lists the {what} on the sheet"),
-                None => format!("takes the list of {what} off the sheet"),
-            }
-        }
+        Edit::ListParts { of, at, .. } => listed(&list::kind(of).to_ascii_lowercase(), at.is_some()),
         Edit::SetFamily { .. } => "changes the named values or types of the block".into(),
         Edit::FitView { .. } => "gives a copy another type or other values".into(),
         Edit::Resize { .. } => "shows a drawing at another size or mirrored".into(),
@@ -113,4 +103,16 @@ pub(super) fn said(edit: &Edit, made: &[&str]) -> Option<String> {
         Edit::TitleView { titled: true, .. } => "writes a view's name and scale under it".into(),
         Edit::TitleView { titled: false, .. } => "takes the title off a view".into(),
     })
+}
+
+fn beyond_the_cut(beyond: bool, hidden: bool) -> &'static str {
+    match (beyond, hidden) {
+        (true, true) => "shows what lies beyond the cut, and shows hidden lines",
+        (true, false) => "shows what lies beyond the cut, without hidden lines",
+        (false, _) => "shows the cut alone",
+    }
+}
+
+fn listed(what: &str, on: bool) -> String {
+    if on { format!("lists the {what} on the sheet") } else { format!("takes the list of {what} off the sheet") }
 }

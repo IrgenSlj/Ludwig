@@ -111,8 +111,8 @@ fn a_locked_solid_stays_where_and_what_it_is_and_says_so() {
     let mut less = was.clone();
     less.places.take(PlaceId(1));
     assert_eq!(room.does(set(less)), locked, "gone from there");
-    let here = was.places.find(PlaceId(0)).unwrap().frame.clone();
-    let moves = |at| was.places.carried(|p| Some(if p.id == PlaceId(at) { here.clone() } else { p.frame.clone() }));
+    let here = was.places.find(PlaceId(0)).unwrap().frame;
+    let moves = |at| was.places.carried(|p| Some(if p.id == PlaceId(at) { here } else { p.frame }));
     assert_eq!(room.does(set(Definition { places: moves(1).unwrap(), ..was.clone() })), locked, "moved there");
 
     room.does(set(Definition { places: moves(3).unwrap(), ..was.clone() })).expect("the others are free");
@@ -142,7 +142,7 @@ fn a_copy_of_what_is_locked_is_free() {
     let mut room = Room::new();
     room.mends(Act::Lock, &solid("columns", 1));
     let mut def = room.columns();
-    let to = def.places.find(PlaceId(1)).unwrap().frame.clone();
+    let to = def.places.find(PlaceId(1)).unwrap().frame;
     let at = def.places.again(PlaceId(1), to).unwrap();
     assert!(!def.places.find(at).unwrap().mark.off.locked);
     assert!(def.places.of_a_copy().iter().all(|at| at.mark.is_none()));
