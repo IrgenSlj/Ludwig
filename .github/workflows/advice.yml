@@ -1,4 +1,4 @@
-# Advice on Linux: lints, the supply-chain check and the 2D tests on WASI. Red here means fix it when you next touch
+# Advice: on Linux lints, the supply-chain check and the 2D tests on WASI; the program on macOS and Windows. Red here means fix it when you next touch
 # that code; `Rust` stays the only run that must be green.
 # Actions are pinned to commits; the tag each one was is noted beside it.
 name: advice
@@ -56,6 +56,23 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       # The same 2D tests and exact output under Node (tools/wasi-run.mjs).
       - run: cargo test --target wasm32-wasip1 --locked --no-fail-fast -p ludwig-math -p ludwig-plane -p ludwig-kernel -p ludwig-book -p ludwig-sketchbook -p ludwig-drafting -p ludwig-material -p ludwig-paint
+
+  # The program on the two other systems: it builds, it starts, and what it stands on passes its tests. Lines end as they are kept here.
+  systems:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install --profile minimal # reads rust-toolchain.toml
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo build --locked -p ludwig-cli
+      - run: cargo run -q --locked -p ludwig-cli -- --help
+      - run: cargo test --locked --no-fail-fast -p ludwig-math -p ludwig-plane -p ludwig-book -p ludwig-local -p ludwig-sketchbook -p ludwig-drafting
 
   # Tool calls nobody would make, and a hand with no plan on the sheet: new ones each night. A failure names the seed
   # and the call.
