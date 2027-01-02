@@ -10,6 +10,7 @@ use super::folders::Together;
 use super::gather::By;
 use super::points::PointsTo;
 use super::sight::Sighted;
+use super::turn::Turned;
 use super::{Relayer, Restyle};
 use ludwig_book::grid::GridId;
 use ludwig_book::json::{Error, Fields, FromJson, Value, names};
@@ -41,6 +42,7 @@ enum Verb {
     OnName,
     Arrow,
     Sight,
+    TurnNumber,
     Delete,
     Text,
     Finish,
@@ -127,6 +129,7 @@ names!(Verb {
     OnName: "on_name",
     Arrow: "arrow",
     Sight: "sight",
+    TurnNumber: "turn_number",
     Delete: "delete",
     Text: "text",
     Finish: "finish",
@@ -222,6 +225,7 @@ impl FromJson for Command {
             Verb::OnName => Command::OnName(f.opt("grid")?.map(|id| Ok((GridId(id), f.req("key")?))).transpose()?),
             Verb::Arrow => Command::Arrow(f.req("way")?),
             Verb::Sight => Command::Sight(Sighted::read(v)?),
+            Verb::TurnNumber => Command::TurnNumber(Turned::read(v)?),
             Verb::Delete => Command::Delete,
             Verb::Text => Command::Text { text: f.req("text")?, width: f.opt("width")? },
             Verb::Typed => Command::Typed { text: f.req("text")? },

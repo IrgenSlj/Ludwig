@@ -414,6 +414,7 @@ async function main() {
       solids.sight.reference = s.reference;
       solids.sight.seeks = s.seeks;
       solids.pans = s.current === 'pan';
+      solids.sight.turns = s.line.turns;
       solids.sight.out = s.assist.out ?? 0;
       solids.lets(s.solids ?? [], Boolean(s.windows), s.looked, s.covered);
       const { picked, space } = s.points;

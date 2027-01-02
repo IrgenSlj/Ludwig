@@ -101,6 +101,8 @@ pub struct LineView {
     pub open: bool,
     /// Whether a number or a place typed on the sheet opens it, for the command in hand.
     pub lends: bool,
+    /// Alt and a drag turn a number of the command in hand.
+    pub turns: bool,
     /// The command in hand, by name; none at rest.
     pub command: Option<&'static str>,
     /// The number it asks for, by name.
@@ -135,6 +137,7 @@ impl ToJson for LineView {
             .field("said", &self.said)
             .field("told", &self.told);
         o.field_if(self.lends, "lends", &true);
+        o.field_if(self.turns, "turns", &true);
         o.field_if(self.goes_on, "goesOn", &true);
         if let Some(sign) = self.tab {
             o.field("tab", &sign.to_string());
@@ -349,6 +352,7 @@ impl Pad {
         LineView {
             open: self.line_shown(),
             lends: self.line_lends(),
+            turns: self.has_numbers(),
             command: (self.life.current() != REST).then(|| self.current().name),
             asks: if turning { Some(l::ORBIT.name.into()) } else { self.line.asks.clone() },
             takes: if turning { DEGREES.into() } else { self.takes(&talk) },

@@ -41,6 +41,16 @@ export class Sight {
     this.tell(v, at, touch, false, press);
   }
 
+  /** Alt and a drag turn a number of the command in hand (`pad/turn.rs`): `phase` is `down`, `move`, `up` or `cancel`. */
+  turn(v, at, phase, fine) {
+    if (phase === 'down') {
+      const { x } = this.solids;
+      x.solid_look(v.n);
+      this.perPx = this.solids.json(x.solid_sight(...at, 0, 0))?.mm_per_px ?? 1;
+    }
+    this.send({ do: 'turn_number', phase, at, fine, mm_per_px: this.perPx });
+  }
+
   /** A finger let go there: a place or a height is taken at once, a destination waits for the confirm key. */
   lift(v, at) {
     cancelAnimationFrame(this.over);

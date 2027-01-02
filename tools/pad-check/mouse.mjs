@@ -212,6 +212,22 @@ try {
   // 3D: a notch is as large as over a drawing.
   await hands(tab, '3d');
   await until(tab, () => window.pad.solids.rows?.length, (n) => n === 1, 'mouse: 3D shows the block');
+
+  // Alt and a drag turn the number of the command in hand there, and the view stays (V628).
+  const told = () => window.pad.pad.chrome().line.turns;
+  await on(tab, send, { do: 'pick', tool: 'fillet' });
+  await until(tab, told, Boolean, 'mouse: a fillet in 3D has a number to turn');
+  const numbers = () => JSON.stringify(window.pad.pad.chrome().line);
+  const [unturned, stood] = [await on(tab, numbers), await on(tab, () => JSON.stringify([...window.pad.solids.eye.looks.slice(0, 16)]))];
+  const alt = { button: 'left', modifiers: 1 };
+  await tab.mouse('mouseMoved', 600, 300);
+  await tab.mouse('mousePressed', 600, 300, { ...alt, buttons: 1, clickCount: 1 });
+  for (const x of [640, 680, 720]) await tab.mouse('mouseMoved', x, 300, { ...alt, buttons: 1 });
+  await tab.mouse('mouseReleased', 720, 300, { ...alt, clickCount: 1 });
+  check((await on(tab, numbers)) !== unturned, 'mouse: Alt and a drag in 3D turn it');
+  check((await on(tab, () => JSON.stringify([...window.pad.solids.eye.looks.slice(0, 16)]))) === stood, 'mouse: and the view stays as it was');
+  await on(tab, send, { do: 'cancel' });
+  await on(tab, send, { do: 'pick', tool: 'select' });
   await on(tab, () => {
     const { solids } = window.pad;
     window.moved = [];

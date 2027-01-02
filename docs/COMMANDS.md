@@ -103,7 +103,7 @@ One key starts a command while the command line is shut. While it is open letter
   draw by hand, with Shift to the first and the last; Alt and a click take the colour under the pointer; Shift and a click draw straight from where the last stroke
   ended; Caps Lock gives a fine cross. `set painters keys off` puts the clicks and the two digits away.
 - The values of a stroke are typed too (V627): `size 2`, `opacity 45`, `smoothing 30`; the name alone asks for the number and says how it stands. Where the command in
-  hand has a number of its own, a fillet's radius or an offset's distance, Alt and a drag on a drawing and `[` `]` turn that one (V628).
+  hand has a number of its own, a fillet's radius or an offset's distance, Alt and a drag, on a drawing or in 3D, and `[` `]` turn that one (V628).
 - A digit typed while a command waits is its number: the command line opens with it.
 - A button just pressed keeps the focus, and needs only Enter, the space bar and the arrows: letters still start commands.
 

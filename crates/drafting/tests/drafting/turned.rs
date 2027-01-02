@@ -1,7 +1,7 @@
 //! The numbers of a command by the hand that sets a pen (V628): Alt and a drag, `[` and `]`.
 
 use crate::rig::Rig;
-use crate::rig::line::talk;
+use crate::rig::line::{ludwig, ludwig_with, talk, tools};
 use ludwig_drafting::ENTRIES;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::gesture::Phase;
@@ -91,4 +91,43 @@ fn a_command_without_numbers_leaves_alt_to_itself() {
     held(&mut r, 80.0, 0.0);
     let_go(&mut r, 80.0, 0.0);
     assert_eq!(numbers(&r), []);
+}
+
+/// A step of the drag over a 3D view, `x` px to the right of the press and `y` up, where a px shows 10 mm.
+fn in_space(r: &mut Rig, phase: &str, x: f64, y: f64) {
+    let at = [400.0 + x, 300.0 - y];
+    r.cmd(&format!(r#"{{"do":"turn_number","phase":"{phase}","at":{at:?},"mm_per_px":10}}"#));
+}
+
+#[test]
+fn every_command_with_numbers_has_its_first_turned_in_3d_and_escape_gives_it_back() {
+    let mut walked = 0;
+    for (mode, entry) in tools() {
+        let mut r = ludwig_with(mode, entry.id);
+        if !r.pad.chrome().line.turns {
+            continue;
+        }
+        let was = numbers(&r);
+        for (phase, x) in [("down", 0.0), ("move", 40.0), ("move", 160.0)] {
+            in_space(&mut r, phase, x, 0.0);
+        }
+        let is = numbers(&r);
+        assert!(is[0] > was[0], "{}: {was:?} to {is:?}", entry.id);
+        r.cmd(r#"{"do":"cancel"}"#);
+        assert_eq!(numbers(&r), was, "{}", entry.id);
+        in_space(&mut r, "up", 160.0, 0.0);
+        walked += 1;
+    }
+    assert!(walked > 15, "{walked}");
+}
+
+#[test]
+fn a_length_in_3d_goes_by_what_a_px_shows_and_up_turns_the_second_number() {
+    let mut r = ludwig(ludwig_ops::modes::Mode::Solid);
+    r.cmd(r#"{"do":"pick","tool":"fillet"}"#);
+    types(&mut r, "radius 100");
+    for (phase, x) in [("down", 0.0), ("move", 50.0), ("up", 50.0)] {
+        in_space(&mut r, phase, x, 0.0);
+    }
+    assert_eq!(numbers(&r), [Some(600.0)]);
 }

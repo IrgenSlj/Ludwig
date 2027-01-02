@@ -14,6 +14,7 @@ use super::mode::{ModeState, OwnMode};
 use super::plan::Does;
 use super::points::PointsTo;
 use super::sight::Sighted;
+use super::turn::Turned;
 use super::zoom::Fitted;
 use super::{Effects, Pad, Prefs, ProposalRefusal, Relayer, Restyle};
 use crate::taps::{LiftOn, TAP_GAP_RANGE};
@@ -147,6 +148,8 @@ pub enum Command {
     },
     /// The pointer over a 3D view, or a tap there, for the tool in hand.
     Sight(Sighted),
+    /// A step of the drag over a 3D view that turns a number of the command in hand.
+    TurnNumber(Turned),
     /// Delete what the tool has selected.
     Delete,
     /// The text of the open note as typed; `width` is its widest line in em, measured by the client.
@@ -598,6 +601,7 @@ impl Pad {
             | Command::Arrow(_)
             | Command::Kind { .. }
             | Command::Like { .. }
+            | Command::TurnNumber(_)
             | Command::Sight(_)) => self.exec_chosen(chosen)?,
             Command::Delete => self.act(&Act::Delete),
             Command::Text { text, width } => self.act(&Act::Text { text, width }),
@@ -755,6 +759,7 @@ impl Pad {
                 }
             }
             Command::Sight(sight) => self.sighted(&sight),
+            Command::TurnNumber(to) => self.turn_in_space(&to),
             _ => unreachable!("`exec` sends it elsewhere"),
         }
         Ok(())

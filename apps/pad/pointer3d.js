@@ -22,8 +22,11 @@ const does = ({ pointerType, button, shiftKey }) => {
   return button !== 2 ? 'moves' : shiftKey ? 'zooms' : 'turns';
 };
 
-/** With Pan in hand the first button and a finger move the view. */
-const held = (e, pans) => (pans && !e.button ? 'moves' : does(e));
+/** With Pan in hand the first button and a finger move the view; with Alt a mouse turns the `numbers` of a command that has some. */
+const held = (e, { pans, sight, x }) => {
+  if (x && sight.turns && e.altKey && e.pointerType === 'mouse' && e.button !== 1) return 'numbers';
+  return pans && !e.button ? 'moves' : does(e);
+};
 
 /** Takes the pointer on `el` for whichever view of `solids` lies there. */
 export function listen(solids, el) {
@@ -66,13 +69,14 @@ export function listen(solids, el) {
     pointers.set(e.pointerId, here(e));
     const right = e.button === 2;
     const moved = e.button !== 0 && !(right && e.pointerType === 'mouse'); // a click of the right button may tremble
-    press = pointers.size === 1 ? { at: here(e), does: held(e, solids.pans), more: e.shiftKey, moved, aside: right && here(e) } : { ...press, moved: true, aside: pointers.size === 2 && between() };
+    press = pointers.size === 1 ? { at: here(e), does: held(e, solids), more: e.shiftKey, moved, aside: right && here(e) } : { ...press, moved: true, aside: pointers.size === 2 && between() };
     press.since ??= e.timeStamp;
     if (pointers.size > 1) {
       if (press.slides) solids.sight.leave();
       press.slides = false;
       return void leave();
     }
+    if (press.does === 'numbers') return solids.sight.turn(solids.eye, press.at, 'down');
     press.slides = solids.aims && press.does === 'turns' && e.pointerType === 'touch';
     if (press.slides) return solids.sight.hover(solids.eye, press.at, true);
     const line = !solids.aims && e.button === 0 && solids.grid?.press(solids.eye, press.at, e.pointerType === 'touch');
@@ -90,6 +94,7 @@ export function listen(solids, el) {
     const now = here(e);
     const [dx, dy] = [now[0] - was[0], now[1] - was[1]];
     press.went = (press.went ?? 0) + Math.hypot(dx, dy);
+    if (press.does === 'numbers') return solids.sight.turn(solids.eye, now, 'move', e.shiftKey);
     const other = [...pointers].find(([id]) => id !== e.pointerId)?.[1];
     if (other) {
       // Two fingers: what is under them stays under them.
@@ -136,6 +141,7 @@ export function listen(solids, el) {
     if (!pointers.delete(e.pointerId) || pointers.size) return;
     const [touch, mouse] = [e.pointerType === 'touch', e.pointerType === 'mouse'];
     const { line } = press;
+    if (press.does === 'numbers') return solids.sight.turn(solids.eye, here(e), e.type === 'pointerup' ? 'up' : 'cancel');
     if (press.slides) return e.type === 'pointerup' ? solids.sight.lift(solids.eye, here(e)) : solids.sight.leave();
     if (line && e.type === 'pointercancel') return leave();
     if (line) {
