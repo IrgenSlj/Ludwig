@@ -185,8 +185,8 @@ pub extern "C" fn pad_book() -> u32 {
 
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
-pub extern "C" fn pad_saved() -> u32 {
-    with(Bridge::saved)
+pub extern "C" fn pad_saved(whole: u32) -> u32 {
+    with(|b| b.saved(whole != 0))
 }
 
 #[allow(unsafe_code)]

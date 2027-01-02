@@ -49,7 +49,7 @@ const keep = (slot, value) => {
 
 export class FileWindow extends Hanging {
   /**
-   * `pad.saved()` gives the book's text as a file keeps it, and `whole()` all of it, with every drawing of the solids cut, for who reads it elsewhere; `files` writes a sheet as a file; `step()` the solids as one, where there are any, and `built()` says how they are now; `send(cmd)` runs a pad command; `toast(text)` tells the user;
+   * `pad.saved(true)` gives the book's text as a file keeps it, and `whole()` all of it, with every drawing of the solids cut, for who reads it elsewhere; `files` writes a sheet as a file; `step()` the solids as one, where there are any, and `built()` says how they are now; `send(cmd)` runs a pad command; `toast(text)` tells the user;
    * `view(wide, how)` is a canvas with what is worked on, as the screen has it, or with `how` (`full` in picture3d.js) the promise of one in full, `wide` px or with its longer side
    * `how.long`; `sized()` says whether that is 3D; `settings(anchor)` opens the settings beside the file key; `mies` puts a
    * file together and takes one apart, with the pictures and the other parts it carries; `saved` says
@@ -325,7 +325,7 @@ export class FileWindow extends Hanging {
       if (!(await this.write(name))) return false;
     } else {
       try {
-        const [{ blob, missing }, picture] = [await this.mies.write(this.pad.saved()), await this.picture()];
+        const [{ blob, missing }, picture] = [await this.mies.write(this.pad.saved(true)), await this.picture()];
         await this.projects.put({ id, name, at: Date.now(), file: blob, picture });
         this.without(missing);
       } catch (e) {
@@ -344,7 +344,7 @@ export class FileWindow extends Hanging {
     try {
       const again = this.project?.name === name && this.project.handle;
       const handle = again || (await window.showSaveFilePicker({ suggestedName: `${name}.mies`, types: [{ description: 'Ludwig', accept: { [TYPE]: ['.mies'] } }] }));
-      const { blob, missing } = await this.mies.write(this.pad.saved());
+      const { blob, missing } = await this.mies.write(this.pad.saved(true));
       const to = await handle.createWritable();
       await to.write(blob);
       await to.close();
@@ -522,7 +522,7 @@ export class FileWindow extends Hanging {
       return this.again();
     }
     try {
-      const { blob } = await this.mies.write(this.pad.saved(), talks ? [] : [TALKS]);
+      const { blob } = await this.mies.write(this.pad.saved(true), talks ? [] : [TALKS]);
       const file = new File([blob], `${this.called}.mies`, { type: TYPE });
       if (navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file], title: this.called });
       this.book(blob, this.called);
@@ -557,7 +557,7 @@ export class FileWindow extends Hanging {
   /** Saves the book as a file; `given` is another than the one that is open, or its promise. Says whether it did. */
   async download(given = null, name = this.called) {
     try {
-      const { blob, missing } = await this.mies.write((await given) ?? this.pad.saved());
+      const { blob, missing } = await this.mies.write((await given) ?? this.pad.saved(true));
       this.book(blob, name);
       this.without(missing);
       return true;

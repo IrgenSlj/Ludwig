@@ -1,6 +1,7 @@
 //! What a file leaves out of a book with views of the solids, as a cut makes it again (10.5): the same book comes back from it.
 
 use crate::bench::{call, opened, pad, wall};
+use ludwig_book::format::Texts;
 use ludwig_book::model::{Body, Book, GroupId, Item, Place, SheetId};
 use ludwig_book::pen::{Colour, Pen};
 use ludwig_book::{order::OrderKey, section};
@@ -112,4 +113,25 @@ fn what_is_drawn_among_the_lines_of_a_cut_keeps_its_place() {
     line.meta.order = OrderKey::between(items.last().map(|i| &i.meta.order), None).unwrap();
     items.push(line);
     same(&opened(&book.to_saved()), &book);
+}
+
+/// A save after a change writes the sheet that changed, and the text is the one of a book written whole.
+#[test]
+fn a_save_writes_anew_only_the_sheets_that_changed() {
+    let (mut book, mut texts) = (walls(), Texts::default());
+    let sheets = book.sheets.len();
+    book.saved_again(&mut texts);
+    assert!(sheets > 2 && texts.anew() == sheets, "the first writes all {sheets}: {}", texts.anew());
+    assert!(book.saved_again(&mut texts) == book.to_saved() && texts.anew() == 0);
+    let plan = view(&book, "Plan");
+    draw(&mut book, plan, "own");
+    let with = book.saved_again(&mut texts);
+    assert!(with.contains("\"own\"") && with == book.to_saved() && texts.anew() == 1, "{}", texts.anew());
+    // Another state of the same line, and the sheet without it.
+    let own = book.sheets[plan].items.last_mut().unwrap();
+    (own.colour, own.meta.version) = (Colour::parse("#d9951c"), own.meta.version + 1);
+    let coloured = book.saved_again(&mut texts);
+    assert!(coloured != with && coloured == book.to_saved() && texts.anew() == 1);
+    book.sheets[plan].items.pop();
+    assert!(book.saved_again(&mut texts) == book.to_saved() && texts.anew() == 1);
 }

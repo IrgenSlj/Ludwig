@@ -3,7 +3,7 @@
 
 use ludwig_agent::rules;
 use ludwig_book::file::{self, File, Part};
-use ludwig_book::format::SAVED_COMMITS;
+use ludwig_book::format::{SAVED_COMMITS, Texts};
 use ludwig_book::model::Book;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
@@ -85,10 +85,10 @@ impl Beside {
         self.receipts.iter().rev().find(|r| r.proposal == id).map(|r| r.revision)
     }
 
-    /// The bytes of the file at `path` with `book` in it.
-    pub fn encode(&self, path: &Path, book: &Book) -> Result<Vec<u8>, String> {
+    /// The bytes of the file at `path` with `book` in it, whose sheets `texts` has as the last save wrote them.
+    pub fn encode(&self, path: &Path, book: &Book, texts: &mut Texts) -> Result<Vec<u8>, String> {
         let receipts = serde_json::to_string(&self.receipts).expect("receipts are plain data");
-        let text = book.to_saved();
+        let text = book.saved_again(texts);
         if !own(path, &self.parts, self.packed) {
             let fields = text.strip_suffix('}').expect("the book codec writes an object");
             return Ok(format!("{fields},\"{SAVED_COMMITS}\":{receipts}}}\n").into_bytes());

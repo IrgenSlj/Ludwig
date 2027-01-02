@@ -302,6 +302,10 @@ The index is [DECISIONS.md](../DECISIONS.md).
   had opened was printed as an empty frame, without a word.
 - **Rejected:** keeping them (a file three times as long once an agent had read the book, and each save with it); leaving out also what was touched, by a list of looks
   (a second record of the same thing).
+- **Only what changed is written anew.** `Book::saved_again` takes the text of a sheet from the save before, where its head and the items it writes have the same
+  versions and nonces; so a save after a drawn line writes one sheet. Every debug build holds the text against one written whole. What a person saves as a file
+  is always written whole. The villa holds the page 9 ms at half speed (limit 16), where writing it whole takes 36. So no change is saved as a change, which would need a
+  second form of the file and a way to bring the two together after a stop.
 - **Evidence:** `crates/cli/tests/cli/saved.rs`, `a_view_that_was_never_open_is_cut_before_it_is_written`.
 
 ## The strokes of a book are written in steps (10.5, 2027-01-02)

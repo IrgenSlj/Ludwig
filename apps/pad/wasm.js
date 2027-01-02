@@ -437,9 +437,10 @@ export class Pad {
   book() {
     return dec.decode(this.bytes(this.x.pad_book()));
   }
-  /** The book as its file keeps it: without what a cut of the solids makes again. */
-  saved() {
-    return dec.decode(this.bytes(this.x.pad_saved()));
+  /** The book as its file keeps it: without what a cut of the solids makes again. While a hand draws only the sheets that changed are written
+   * anew; `whole` writes them all, for a file that a person saves. */
+  saved(whole = false) {
+    return dec.decode(this.bytes(this.x.pad_saved(Number(whole))));
   }
   matrix() {
     return Array.from(new Float64Array(this.x.memory.buffer.slice(this.x.io_ptr(), this.x.io_ptr() + 48)));

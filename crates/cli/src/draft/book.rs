@@ -5,6 +5,7 @@ use super::fail::{Done, Fail};
 use ludwig_agent::pad::PadDocument;
 use ludwig_agent::port::{Document, Inspection, Measured, Proposed, Query, Refusal, Row, Scope};
 use ludwig_book::edit::Follower;
+use ludwig_book::format::Texts;
 use ludwig_local::saved_file::{ReplaceError, SavedFile};
 use ludwig_sketchbook::pad::{Command, Config, Pad};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
@@ -37,6 +38,7 @@ pub(super) fn with_book<T>(path: &str, host: impl FnOnce(&mut dyn Document) -> D
         file,
         known,
         beside,
+        texts: Texts::default(),
         sheets_base: None,
         items_base: None,
         parts_base: None,
@@ -75,6 +77,8 @@ struct FileBook<'a> {
     file: SavedFile,
     known: Vec<u8>,
     beside: Beside,
+    /// The sheets as the last save wrote them.
+    texts: Texts,
     sheets_base: Option<u64>,
     items_base: Option<u64>,
     parts_base: Option<u64>,
@@ -175,7 +179,7 @@ impl Document for FileBook<'_> {
         let revision = self.doc.commit(scope, id)?;
         let mut beside = self.beside.clone();
         beside.add(id, revision);
-        let saved = beside.encode(self.file.path(), self.doc.pad().book());
+        let saved = beside.encode(self.file.path(), self.doc.pad().book(), &mut self.texts);
         let saved = saved.and_then(|bytes| match lock.replace(&bytes) {
             Ok(()) => Ok((bytes, None)),
             Err(ReplaceError::After(e)) => Ok((bytes, Some(e))),

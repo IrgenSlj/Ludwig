@@ -64,6 +64,7 @@ use ludwig_book::dry::{Dry, Tool};
 use ludwig_book::edit;
 use ludwig_book::figures;
 use ludwig_book::file::message;
+use ludwig_book::format::Texts;
 use ludwig_book::hit::Bounds;
 use ludwig_book::json::{self, FromJson};
 use ludwig_book::least::MadeFrom;
@@ -430,6 +431,8 @@ pub struct Bridge {
     panes: Vec<Pane>,
     /// What is being played, once a script is given.
     play: Option<Play>,
+    /// The sheets as the last save wrote them.
+    texts: Texts,
     io: Vec<u8>,
 }
 
@@ -444,7 +447,7 @@ pub const REFUSED: u32 = 1 << 31;
 
 impl Bridge {
     pub fn new(config: Config) -> Self {
-        Self { pad: Pad::new(config), panes: Vec::new(), play: None, io: vec![0; 64 * 1024] }
+        Self { pad: Pad::new(config), panes: Vec::new(), play: None, texts: Texts::default(), io: vec![0; 64 * 1024] }
     }
 
     pub fn pad(&self) -> &Pad {
@@ -540,9 +543,11 @@ impl Bridge {
         self.put(json.as_bytes())
     }
 
-    /// Writes the book as its file keeps it ([`Book::to_saved`]); returns its length.
-    pub fn saved(&mut self) -> u32 {
-        let json = self.pad.book().to_saved();
+    /// Writes the book as its file keeps it ([`Book::to_saved`]); returns its length. While a hand draws, only the sheets that changed are
+    /// written anew; `whole` writes them all, for a file that a person saves.
+    pub fn saved(&mut self, whole: bool) -> u32 {
+        let book = self.pad.book();
+        let json = if whole { book.to_saved() } else { book.saved_again(&mut self.texts) };
         self.put(json.as_bytes())
     }
 

@@ -3,11 +3,13 @@
 
 mod clean;
 mod fill;
+mod kept;
 mod records;
 mod samples;
 mod worked;
 
 pub use clean::{Clean, clean, in_steps};
+pub use kept::Texts;
 
 use crate::Point2;
 use crate::json::{self, FromJson, Value};

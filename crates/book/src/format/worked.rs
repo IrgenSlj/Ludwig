@@ -3,40 +3,74 @@
 //! its own, and one that anything in the file names, as a dimension on it: found in the text itself, so a new kind of thing that names a
 //! line needs no rule here.
 
-use super::records::Less;
+use super::kept::{self, Done, Texts};
 use crate::across;
 use crate::edit::Looks;
 use crate::json::Out;
-use crate::model::{Book, Item, Sheet};
+use crate::model::{Book, Item, Sheet, Strokes};
 use crate::section;
 use std::collections::{HashMap, HashSet};
 
 impl Book {
     /// The book as a file keeps it. [`Book::to_json`] is the whole of it, for a reader with no engine to cut with.
     pub fn to_saved(&self) -> String {
+        self.saved_with(&mut Texts::default())
+    }
+
+    /// The same, where `texts` has the sheets as the last save wrote them: only those that changed are written anew.
+    pub fn saved_again(&self, texts: &mut Texts) -> String {
+        let text = self.saved_with(texts);
+        debug_assert!(text == self.to_saved(), "a sheet changed without a new version or nonce");
+        text
+    }
+
+    fn saved_with(&self, texts: &mut Texts) -> String {
+        texts.begin(self.strokes == Strokes::Steps);
         let looks = Looks::of(self);
         let left: Vec<HashSet<&str>> = self.sheets.iter().map(|sheet| left_out(&looks, sheet)).collect();
-        let write = |named: &HashSet<&str>| {
+        let sheets = |texts: &mut Texts, named: &HashSet<&str>| -> Vec<(String, u64)> {
             let stays = |left: &HashSet<&str>, i: &Item| {
                 let id = i.meta.id.as_str();
                 !left.contains(id) || named.contains(id)
             };
-            let kept = |(sheet, left)| Less { sheet, items: across::saved(sheet).filter(|i| stays(left, i)).collect() };
-            let sheets: Vec<Less> = self.sheets.iter().zip(&left).map(kept).collect();
-            let mut out = Out::default();
-            self.write_with(&sheets, &mut out);
-            out.into_string()
+            let kept = |sheet, left| across::saved(sheet).filter(|i| stays(left, i)).collect();
+            self.sheets.iter().zip(&left).map(|(sheet, left)| texts.write(sheet, kept(sheet, left))).collect()
         };
-        let text = write(&HashSet::new());
+        let mut keys = sheets(texts, &HashSet::new());
         let asked: HashSet<&str> = left.iter().flatten().copied().collect();
-        if asked.is_empty() {
-            return text;
+        if !asked.is_empty() {
+            let named = self.named(&asked, &left, keys.iter().flat_map(|key| texts.text(key).1).map(String::as_str));
+            if !named.is_empty() {
+                keys = sheets(texts, &named);
+            }
         }
+        let done: Vec<Done> = keys.iter().map(|key| Done(texts.text(key).0)).collect();
+        let mut out = Out::default();
+        self.write_with(&done, &mut out);
+        texts.end();
+        out.into_string()
+    }
+
+    /// Which of the ids `asked` something in the file names. `names` are those that its sheets name.
+    fn named<'a, 'b>(
+        &self,
+        asked: &HashSet<&'a str>,
+        left: &[HashSet<&str>],
+        names: impl Iterator<Item = &'b str>,
+    ) -> HashSet<&'a str> {
+        let none: [Done; 0] = [];
+        let mut rest = Out::default();
+        self.write_with(&none, &mut rest);
         // Views have names in common for their lines. One that occurs more often than lines are kept that are called so is named elsewhere too.
         let mut times: HashMap<&str, usize> = HashMap::new();
-        let ids = text.split('"').filter_map(section::names_cut).filter(|id| asked.contains(id));
-        ids.for_each(|id| *times.entry(id).or_default() += 1);
-        for (sheet, left) in self.sheets.iter().zip(&left) {
+        let mut count = |id: &str| {
+            if let Some(id) = asked.get(id) {
+                *times.entry(*id).or_default() += 1;
+            }
+        };
+        names.for_each(&mut count);
+        kept::names(&rest.into_string()).for_each(&mut count);
+        for (sheet, left) in self.sheets.iter().zip(left) {
             let called = across::saved(sheet).map(|i| i.meta.id.as_str()).filter(|id| !left.contains(id));
             for id in called {
                 if let Some(n) = times.get_mut(id) {
@@ -44,8 +78,7 @@ impl Book {
                 }
             }
         }
-        let named: HashSet<&str> = times.into_iter().filter(|(_, n)| *n > 0).map(|(id, _)| id).collect();
-        if named.is_empty() { text } else { write(&named) }
+        times.into_iter().filter(|(_, n)| *n > 0).map(|(id, _)| id).collect()
     }
 }
 

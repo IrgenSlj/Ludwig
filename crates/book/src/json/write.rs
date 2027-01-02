@@ -21,6 +21,11 @@ impl Out {
         self.text
     }
 
+    /// What is JSON already.
+    pub(crate) fn done(&mut self, json: &str) {
+        self.text.push_str(json);
+    }
+
     pub fn null(&mut self) {
         self.text.push_str("null");
     }
