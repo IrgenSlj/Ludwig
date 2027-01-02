@@ -628,7 +628,10 @@ pub fn seen(book: &Book, print: Option<&Print>, item: &Item) -> u64 {
     // What is drawn beside its items: of its parts, and of the grids.
     mark = grid::shown::metas(book).fold(mark, fold);
     mark = grid::shown::built(book).fold(mark, |mark, n| (mark ^ n).wrapping_mul(0x100_0000_01b3).rotate_left(29));
-    book.parts.iter().filter(|p| p.def.of == view.of).fold(mark, |mark, p| fold(mark, &p.meta))
+    // A look with a manner goes by what the solids are made of, wherever their outlines lie.
+    let mannered = print.is_some_and(|p| p.def.manner.is_some());
+    let mark = if mannered { book.materials.iter().fold(mark, |mark, m| fold(mark, &m.meta)) } else { mark };
+    book.parts.iter().filter(|p| mannered || p.def.of == view.of).fold(mark, |mark, p| fold(mark, &p.meta))
 }
 
 /// Paths of the figure as a tool would leave them, by their items' ids, to show in the view before they are kept.

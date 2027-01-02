@@ -2,12 +2,13 @@
 //! changes like any other. A layer is known by a word of its name, in the languages the lettering has.
 
 use crate::layer::Layer;
+use crate::manner::Manner;
 use crate::model::Book;
 use crate::pen::Colour;
 use crate::prints::{Base, How, Of, PrintDef};
 
 /// The names of the looks there are to start from, the plain ones first.
-pub const STARTS: [&str; 5] = ["Black", "Grey", "Permit", "Fire", "Planting"];
+pub const STARTS: [&str; 7] = ["Black", "Grey", "Technical", "Concept", "Permit", "Fire", "Planting"];
 
 /// What prints otherwise: what it is, its colour, and the words that name its layers. A word with `*` may be a part of a
 /// longer one. The first that fits a layer is taken.
@@ -83,9 +84,16 @@ pub struct Start {
 /// The look of that name to start from, its lines about the live layers of `book`; `None` where there is none.
 pub fn of(book: &Book, name: &str) -> Option<Start> {
     let at = STARTS.iter().position(|s| s.eq_ignore_ascii_case(name.trim()))?;
-    let lines: &[Line] = [&[][..], &[], &PERMIT, &FIRE, &PLANTING][at];
-    let base = if at == 1 { Base::Grey } else { Base::Black };
-    let mut def = PrintDef { name: STARTS[at].into(), base, but: Vec::new() };
+    let (base, manner, lines): (_, _, &[Line]) = match STARTS[at] {
+        "Grey" => (Base::Grey, None, &[]),
+        "Technical" => (Base::Black, Some(Manner::Technical), &[]),
+        "Concept" => (Base::Black, Some(Manner::Concept), &[]),
+        "Permit" => (Base::Black, None, &PERMIT),
+        "Fire" => (Base::Black, None, &FIRE),
+        "Planting" => (Base::Black, None, &PLANTING),
+        _ => (Base::Black, None, &[]),
+    };
+    let mut def = PrintDef { name: STARTS[at].into(), base, manner, but: Vec::new() };
     let mut met = vec![false; lines.len()];
     for layer in book.live_layers() {
         if let Some(i) = lines.iter().position(|line| line.2.iter().any(|word| named(layer, word))) {

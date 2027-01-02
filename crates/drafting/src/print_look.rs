@@ -7,6 +7,7 @@ use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, FromJson, Named, Value};
 use ludwig_book::layer::{Kind, LayerId};
 use ludwig_book::legend;
+use ludwig_book::manner::Manner;
 use ludwig_book::model::Book;
 use ludwig_book::prints::{Base, How, Of, Print, PrintDef};
 use ludwig_book::starts;
@@ -28,6 +29,10 @@ pub(crate) const COMMAND: Command = Command::new(
         (
             "rest",
             r#"{"enum":["black","grey","drawn"],"description":"How all that but does not name prints. A new look's is black."}"#,
+        ),
+        (
+            "drawing",
+            r#"{"enum":["technical","concept",null],"description":"How what a section or plan cuts is drawn. technical, for 1:50 and larger: hatches coloured by material, cut lines by weight. concept, for 1:50 and smaller: solid, with thin lines beyond. null: as its layers have it."}"#,
         ),
         (
             "but",
@@ -70,15 +75,16 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         let f = Fields::of(args)?;
         let look = if f.get("look")?.is_some() { Some(f.opt::<String>("look")?) } else { None };
         let (rest, but) = (f.opt::<Base>("rest")?, f.or("but", Vec::<Line>::new())?);
-        Ok((look, rest, but, f.opt::<String>("name")?, f.or("remove", false)?))
+        let manner = if f.get("drawing")?.is_some() { Some(f.opt::<Manner>("drawing")?) } else { None };
+        Ok((look, rest, manner, but, f.opt::<String>("name")?, f.or("remove", false)?))
     };
-    let (look, rest, but, name, remove) = read().map_err(|e: Error| e.to_string())?;
+    let (look, rest, manner, but, name, remove) = read().map_err(|e: Error| e.to_string())?;
     let sheet = cx.active().ok_or("no sheet")?.clone();
     let head = &sheet.head;
     let legend = Fields::of(args).and_then(|f| f.opt::<bool>("legend")).map_err(|e| e.to_string())?;
     let stand = legend.filter(|on| *on != head.legend).map(|legend| Edit::LegendSheet { sheet: sheet.id(), legend });
     let (page, of) = (head.anchor.paper_per_unit() == Some(1.0), head.print.clone());
-    let plain = rest.is_none() && but.is_empty() && name.is_none();
+    let plain = rest.is_none() && manner.is_none() && but.is_empty() && name.is_none();
     let print_in = |print| Edit::PrintIn { sheet: cx.sheet.clone(), print };
     if legend.is_some() && look.is_none() && plain && !remove {
         return Ok(stand.into_iter().collect());
@@ -100,24 +106,12 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         };
     }
     let was = found.as_ref().ok().map(|p| p.def.clone());
-    let mut missing = None;
-    let mut def = match &found {
-        Ok(print) => print.def.clone(),
-        Err(name) => match starts::of(cx.book, name) {
-            Some(start) => {
-                if !start.missing.is_empty() {
-                    missing = Some(format!("no layer is named for {}", start.missing.join(", ")));
-                }
-                start.def
-            }
-            None => {
-                let own = cx.print().map(|p| p.def.clone());
-                let own = own.unwrap_or(PrintDef { name: String::new(), base: Base::default(), but: Vec::new() });
-                PrintDef { name: name.trim().to_owned(), ..own }
-            }
-        },
+    let (mut def, missing) = match &found {
+        Ok(print) => (print.def.clone(), None),
+        Err(name) => begun(cx, name),
     };
     def.base = rest.unwrap_or(def.base);
+    def.manner = manner.unwrap_or(def.manner);
     if let Some(name) = name {
         def.name = name.trim().to_owned();
     }
@@ -165,7 +159,19 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     Ok(edits)
 }
 
-/// `Fire plan prints in black, but Fire in #c02020, windows as drawn`.
+/// What a new look of that name begins as, and the words that no layer is named for.
+fn begun(cx: &Cx, name: &str) -> (PrintDef, Option<String>) {
+    if let Some(start) = starts::of(cx.book, name) {
+        let missing =
+            (!start.missing.is_empty()).then(|| format!("no layer is named for {}", start.missing.join(", ")));
+        return (start.def, missing);
+    }
+    let own = cx.print().map(|p| p.def.clone());
+    let own = own.unwrap_or(PrintDef { name: String::new(), base: Base::default(), manner: None, but: Vec::new() });
+    (PrintDef { name: name.trim().to_owned(), ..own }, None)
+}
+
+/// `Fire plan prints in black, as a technical drawing, but Fire in #c02020, windows as drawn`.
 fn told(book: &Book, def: &PrintDef) -> String {
     let base = match def.base {
         Base::Black => "in black",
@@ -183,5 +189,6 @@ fn told(book: &Book, def: &PrintDef) -> String {
         })
         .collect();
     let but = if lines.is_empty() { String::new() } else { format!(", but {}", lines.join(", ")) };
-    format!("{} prints {base}{but}", def.name)
+    let manner = def.manner.map_or(String::new(), |m| format!(", as a {} drawing", m.name()));
+    format!("{} prints {base}{manner}{but}", def.name)
 }

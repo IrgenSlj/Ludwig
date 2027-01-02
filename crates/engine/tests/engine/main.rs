@@ -15,6 +15,7 @@ mod linked;
 mod lofted;
 mod opened;
 mod piped;
+mod printed;
 mod roofed;
 mod section;
 mod sight;

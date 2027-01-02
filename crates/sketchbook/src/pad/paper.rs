@@ -136,7 +136,7 @@ fn in_black(book: &Book, ids: &mut Ids, sheet: &SheetId) -> Vec<Edit> {
     let mut edits = Vec::new();
     let print = book.print_named(BLACK, None).map(Print::id).unwrap_or_else(|| {
         let id = ids.print(book);
-        let def = PrintDef { name: BLACK.into(), base: Base::Black, but: Vec::new() };
+        let def = PrintDef { name: BLACK.into(), base: Base::Black, manner: None, but: Vec::new() };
         edits.push(Edit::AddPrint { id: id.clone(), def });
         id
     });

@@ -323,10 +323,29 @@ fn is_behind(sheet: &Sheet, item: &Item) -> bool {
     [SEEN, HIDDEN].iter().any(|kind| item.meta.id.starts_with(kind)) && follows(sheet)
 }
 
+/// What a line of a section, an elevation or a floor plan is there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Role {
+    Cut,
+    Seen,
+    Hidden,
+}
+
+/// `None` for a hatch, and for what follows from no engine.
+pub(crate) fn role(item: &Item) -> Option<Role> {
+    let roles = [(CUT, Role::Cut), (SEEN, Role::Seen), (HIDDEN, Role::Hidden)];
+    roles.into_iter().find(|(kind, _)| item.meta.id.starts_with(kind)).map(|(_, role)| role)
+}
+
 /// The solid that a line or a hatch of a section, an elevation or a floor plan is of, at its place.
 pub fn solid_of(sheet: &Sheet, item: &Item) -> Option<(PartId, PlaceId)> {
+    solid(item).filter(|_| follows(sheet))
+}
+
+/// The same, by the item's id alone.
+pub(crate) fn solid(item: &Item) -> Option<(PartId, PlaceId)> {
     let of = [CUT, SEEN, HIDDEN, FILL].iter().find_map(|kind| item.meta.id.strip_prefix(kind));
-    let mut names = of.filter(|_| follows(sheet))?.split('/');
+    let mut names = of?.split('/');
     Some((PartId(names.next()?.into()), PlaceId(names.next()?.parse().ok()?)))
 }
 

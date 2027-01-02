@@ -5,6 +5,7 @@
 pub use crate::ids::PrintId;
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value, names};
 use crate::layer::{Kind, Layer, LayerId};
+use crate::manner::Manner;
 use crate::media;
 use crate::model::{Body, Book, Item, Meta, SheetId};
 use crate::pen::{Colour, Medium, Outline};
@@ -42,6 +43,8 @@ pub struct But {
 pub struct PrintDef {
     pub name: String,
     pub base: Base,
+    /// How it draws what a cut shows; `None` is as its lines and hatches have it.
+    pub manner: Option<Manner>,
     pub but: Vec<But>,
 }
 
@@ -67,9 +70,9 @@ impl Print {
             .or_else(|| but(&|of| matches!(of, Of::Kind(k) if Some(*k) == layer.def.kind)))
     }
 
-    /// The colour that what is `drawn` in one prints in, by a line of the look or, without one, by its base.
-    fn inked(&self, line: Option<&But>, drawn: Colour, area: bool) -> Colour {
-        match (line.map(|l| l.colour), self.def.base) {
+    /// The colour that what is `drawn` in one prints in, by what is `said` of it or, if nothing is, by the base.
+    fn inked(&self, said: Option<Option<Colour>>, drawn: Colour, area: bool) -> Colour {
+        match (said, self.def.base) {
             (Some(Some(given)), _) => given,
             (Some(None), _) | (None, Base::Drawn) => drawn,
             (None, Base::Grey) => grey(drawn, area),
@@ -79,18 +82,19 @@ impl Print {
 
     /// The colour a layer's lines print in, by `line` or by the base.
     pub(crate) fn colour(&self, line: Option<&But>, layer: &Layer) -> Colour {
-        self.inked(line, layer.def.colour.unwrap_or(media::of(Medium::TechnicalPen).ink), false)
+        self.inked(line.map(|l| l.colour), layer.def.colour.unwrap_or(media::of(Medium::TechnicalPen).ink), false)
     }
 
-    /// `item`, drawn as its layer has it, in the colours it prints in.
+    /// `item`, drawn as its layer has it, in the look's manner and the colours it prints in. A line of the look beats the manner.
     pub(crate) fn dress(&self, book: &Book, item: &mut Item) {
+        let given = self.def.manner.and_then(|m| m.draw(book, item));
         let line = book.layer_of(item).and_then(|l| self.line(l));
-        let as_drawn = self.def.base == Base::Drawn;
-        if line.map_or(as_drawn, |l| l.colour.is_none()) {
+        let said = line.map(|l| l.colour).or(given.map(Some));
+        if said.map_or(self.def.base == Base::Drawn, |colour| colour.is_none()) {
             return;
         }
         let (own, area) = (media::of(item.medium).ink, matches!(item.body, Body::Hatch(_)));
-        let print = |drawn: Option<Colour>, area: bool| self.inked(line, drawn.unwrap_or(own), area);
+        let print = |drawn: Option<Colour>, area: bool| self.inked(said, drawn.unwrap_or(own), area);
         let mut pen = item.pen();
         pen.colour = Some(print(pen.colour, area));
         item.draw_with(pen);
@@ -114,6 +118,11 @@ fn grey(colour: Colour, area: bool) -> Colour {
 pub struct How(pub Option<Option<Colour>>);
 
 impl PrintDef {
+    /// Whether all prints the same in both, whatever they are called.
+    pub fn prints_as(&self, other: &PrintDef) -> bool {
+        (self.base, self.manner, &self.but) == (other.base, other.manner, &other.but)
+    }
+
     /// Says how a layer or a kind prints. A line takes the place of the one that was there, so a list reads the same after.
     pub fn say(&mut self, of: Of, how: How) {
         let at = self.but.iter().position(|b| b.of == of);
@@ -227,19 +236,18 @@ impl FromJson for But {
 
 impl ToJson for Print {
     fn write(&self, out: &mut Out) {
-        let PrintDef { name, base, but } = &self.def;
-        out.obj().field("meta", &self.meta).field("name", name).field("base", base).field_if(
-            !but.is_empty(),
-            "but",
-            but,
-        );
+        let PrintDef { name, base, manner, but } = &self.def;
+        let mut o = out.obj();
+        o.field("meta", &self.meta).field("name", name).field("base", base);
+        o.field_if(manner.is_some(), "manner", manner).field_if(!but.is_empty(), "but", but);
     }
 }
 
 impl FromJson for Print {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
-        let def = PrintDef { name: f.req("name")?, base: f.req("base")?, but: f.or("but", Vec::new())? };
+        let (name, base, manner) = (f.req("name")?, f.req("base")?, f.opt("manner")?);
+        let def = PrintDef { name, base, manner, but: f.or("but", Vec::new())? };
         Ok(Self { meta: f.req("meta")?, def })
     }
 }

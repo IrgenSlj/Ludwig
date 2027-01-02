@@ -82,9 +82,7 @@ impl Reach {
         let layers = Relaid::between(before, after);
         let reprinted = |sheet: &Sheet| {
             let print = after.print_on(&sheet.id());
-            print.is_some_and(|p| {
-                before.print(&p.id()).is_some_and(|was| was.def.base != p.def.base || was.def.but != p.def.but)
-            })
+            print.is_some_and(|p| before.print(&p.id()).is_some_and(|was| !was.def.prints_as(&p.def)))
         };
         let shows = |sheet: &Sheet| {
             let seen = |i: &Item| match &i.body {

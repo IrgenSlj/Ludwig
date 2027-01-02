@@ -222,7 +222,7 @@ fn a_look_to_start_from_is_made_of_the_projects_own_layers() {
     assert_eq!(lines("Planting"), [("Εξωτερική Φύτευση", 0x3c_8c3c), ("Boden", 0x90_6030)]);
     assert_eq!(starts::of(&book, "Permit").unwrap().missing, ["taken down", "steel", "masonry"]);
     let grey = starts::of(&book, " grey ").unwrap();
-    assert_eq!(grey.def, PrintDef { name: "Grey".into(), base: Base::Grey, but: vec![] });
+    assert_eq!(grey.def, PrintDef { name: "Grey".into(), base: Base::Grey, manner: None, but: vec![] });
     assert!(grey.missing.is_empty() && starts::of(&book, "Look 1").is_none());
 }
 

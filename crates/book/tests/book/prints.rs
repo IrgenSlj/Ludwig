@@ -38,7 +38,7 @@ pub fn on(of: Of, colour: Option<u32>) -> But {
     But { of, colour: colour.map(Colour) }
 }
 pub fn look(base: Base, but: Vec<But>) -> PrintDef {
-    PrintDef { name: "Look".into(), base, but }
+    PrintDef { name: "Look".into(), base, manner: None, but }
 }
 
 /// Lines on the plan, a page with a view of them: `walls` on a red layer of its kind, `fire` on a layer with no kind,

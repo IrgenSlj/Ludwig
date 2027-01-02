@@ -5,6 +5,7 @@ use crate::rig::Rig;
 use crate::rig::framed::framed;
 use ludwig_book::json;
 use ludwig_book::layer::Kind;
+use ludwig_book::manner::Manner;
 use ludwig_book::pen::Colour;
 use ludwig_book::prints::{Base, But, Of, PrintDef};
 use ludwig_sketchbook::pad::Request;
@@ -54,7 +55,7 @@ fn a_page_is_given_a_look_line_by_line() {
     let said = print(&mut r, r#"{"but":[{"layer":"Fire","colour":null}],"rest":"grey","name":"Plan"}"#);
     assert!(said.contains("changes the print look Plan"), "{said}");
     let but = vec![But { of: Of::Kind(Kind::Window), colour: None }];
-    assert_eq!(look(&r), Some(PrintDef { name: "Plan".into(), base: Base::Grey, but }));
+    assert_eq!(look(&r), Some(PrintDef { name: "Plan".into(), base: Base::Grey, manner: None, but }));
     print(&mut r, r##"{"but":[{"kind":"window","colour":"#00a0c0"}]}"##);
     assert_eq!(look(&r).unwrap().but[0].colour, Some(Colour(0x00_a0c0)), "one line a kind");
 }
@@ -82,7 +83,7 @@ fn a_new_page_of_ludwigs_prints_in_black() {
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
     for name in ["Two", "Three"] {
         r.cmd(&format!(r#"{{"do":"new_sheet","kind":"paper","name":"{name}"}}"#));
-        let black = PrintDef { name: "Black".into(), base: Base::Black, but: vec![] };
+        let black = PrintDef { name: "Black".into(), base: Base::Black, manner: None, but: vec![] };
         assert_eq!(look(&r), Some(black));
     }
     assert_eq!(r.pad.book().prints.len(), 1, "one look for both");
@@ -260,4 +261,22 @@ fn a_page_starts_from_a_look_and_has_its_legend() {
     let said = print(&mut agent, r#"{"legend":false}"#);
     assert!(said.contains("takes off the legend") && strip(&agent) == 0, "{said}");
     assert_eq!(propose(&mut agent, "print_look", r#"{"legend":false}"#), Err("the call makes nothing".into()));
+}
+
+/// By its name it is a look to start from; any other look takes the manner up, and gives it back.
+#[test]
+fn a_look_draws_what_is_cut_as_a_technical_or_a_concept_drawing() {
+    let mut r = page();
+    let manner = |r: &Rig| look(r).unwrap().manner;
+    let said = print(&mut r, r#"{"look":"technical"}"#);
+    assert!(said.contains("Technical prints in black, as a technical drawing; no"), "{said}");
+    assert_eq!(manner(&r), Some(Manner::Technical));
+    print(&mut r, r#"{"look":"Plans","drawing":"concept","rest":"grey"}"#);
+    assert_eq!((manner(&r), look(&r).unwrap().base), (Some(Manner::Concept), Base::Grey));
+    let text = r.pad.book().to_json();
+    assert_eq!(ludwig_book::model::Book::from_json(&text).unwrap(), *r.pad.book());
+    let said = print(&mut r, r#"{"drawing":null}"#);
+    assert!(said.contains("Plans prints in grey; no"), "{said}");
+    assert_eq!(manner(&r), None);
+    assert!(propose(&mut r, "print_look", r#"{"drawing":"pretty"}"#).is_err());
 }

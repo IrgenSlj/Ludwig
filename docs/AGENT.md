@@ -68,7 +68,7 @@ is refused by name. The tools, the list and one row stay under 20,000 bytes, whi
 - `layer` with a `view` changes only what that view leaves out. A call that makes marks may name their `layer`, one that only makes a
   solid that solid's; a hidden, faded or locked one is refused. Among the `args` of `extrude`, `revolve`, `sweep`, `loft` and `roof` a `layer` is the solid's own, and is made when it is not there yet.
 - A `curve` that is picked `near` a place needs no `span`: it is the side of the path that is nearest. So the two sides of a corner are two places near them.
-- `print_look` says how a sheet prints. It never recolours the drawing.
+- `print_look` says how a sheet prints: `{"look":"Technical"}` for 1:50 and larger, `{"look":"Concept"}` for smaller. It never recolours the drawing.
 - `undo` takes back the program's own last change while nothing has changed since.
 
 ## Who says yes

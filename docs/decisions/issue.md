@@ -113,6 +113,12 @@ What leaves Ludwig and what comes in: sheets, DXF, SVG and PDF, and the module t
 - **Grey** is as light as the colour drawn, but a line is no lighter than reads on white. An area keeps its lightness.
 - **A page's DXF** has the colours drawn, as a window has no look in that format; the export says so for each item it touches.
 - **An item's own colour** follows the ground rule too, so nothing prints in colour by accident. Weights and dashes stay the layers'.
+- **Technical and Concept (4.14, 2027-01-02).** A look may also say its manner: how it draws what a section, a plan or an elevation shows. Technical: hatch lines
+  0.13 mm and coloured by material, cut lines 0.25 to 0.70 by what they bound, 0.18 behind, metal solid black. Concept: what is cut is solid in the look's
+  own colour, the ground light grey, cut glass white, every line 0.13. The widths are those on paper at any scale. An item's id says what it is and its solid what
+  it is made of (`manner.rs`), so the drawing, the screen and every file follow without more, and a changed material shows at once. A line of the look
+  for a layer or kind beats the manner's colour. Lines drawn by hand keep their layer's weight. This is the reverse named below, for what an
+  engine draws only. Rejected: widths typed into each look, as no one could say why a line prints as wide as it does.
 - **For a person** the page on screen is what prints: one picks a look in the sheet's settings, and touches a thing on the page to set how its
   layer prints. A new look begins as the page's own. **For an agent** one command changes a look, as a proposal. It never recolours the drawing.
 - **Small helps,** each told and undone in one step: a legend drawn from the exceptions; a warning where two layers told apart by colour alone
@@ -124,7 +130,7 @@ What leaves Ludwig and what comes in: sheets, DXF, SVG and PDF, and the module t
 - **Why:** where a colour stands for a pen, it cannot also say what a thing is, and the table that explains it lies outside the file. Rules by
   any criterion need an order that few can follow. Permit rules give colours by meaning: new, existing, taken down, or by material.
 - **Rejected:** a table from colour to pen; rules by any criterion; a style language; looks set on single items.
-- **Would reverse:** looks that must change weights, or a state such as new and existing that no layer holds.
+- **Would reverse:** looks that must change the weights of lines drawn by hand, or a state such as new and existing that no layer holds.
 
 ## A level mark and a leader are dimensions with one point (F4, 2026-12-23)
 
