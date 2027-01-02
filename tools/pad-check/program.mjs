@@ -231,9 +231,9 @@ try {
   await given.close(); // a window that lies behind another takes a press only after ten seconds
   const house = await beside(async () => {
     await on(fresh, () => window.pad.chrome.file.key().click());
-    await tap('#file', 'Steel houseModel and plans');
+    await tap('#file', 'Villa VergonModel, plans and sketches');
   });
-  await until(house, () => JSON.parse(window.pad.pad.book()).parts?.length, (n) => n >= 88, 'program: the house opens beside the drawing');
+  await until(house, () => JSON.parse(window.pad.pad.book()).parts?.length, (n) => n >= 349, 'program: the house opens beside the drawing');
   check((await on(fresh, sheets)) === mine && names() === before, `program: the drawing is as it was, here and in its file: ${await on(fresh, sheets)}`);
 
   // All of it is in the file, and a program that is gone leaves the window saying so.

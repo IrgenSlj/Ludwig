@@ -14,6 +14,21 @@ export const files = process.env.PAGE ? pathToFileURL(`${process.env.PAGE}/`) : 
 /** Browsers that wait for the next part. Each part has a room of its own in one: starting a browser took longer than many a part. */
 const waiting = [];
 
+/** What the tests build (`crates/cli/tests/house`): a house of concrete, as its file and as the steps it is made in. */
+const BUILT = new URL('../../fixtures/play/', import.meta.url);
+
+/** A host for `served`: the page has the concrete house in its list, after the projects that come with it, and can build it. */
+export async function concrete(name, q, a) {
+  const own = name === 'shown.js';
+  if (!own && !name.startsWith('concrete-house')) return false;
+  const body = await readFile(new URL(name, own ? files : BUILT));
+  const one = `{ id: 'concrete-house', name: 'Concrete house', says: 'For the checks', file: 'concrete-house.mies', steps: 'concrete-house-steps.json', look: 'villa-vergon.webp' },`;
+  const text = own && String(body).replace(/(INCLUDED = \[[^]*?)(\];)/, `$1${one}$2`);
+  if (own && !text.includes(one)) throw new Error('the list of projects in shown.js is not where it was');
+  a.writeHead(200, { 'Content-Type': TYPES[extname(name)] ?? 'application/octet-stream' }).end(text || body);
+  return true;
+}
+
 /** Serves the page's own files and opens a room in a browser: `url()`, `browser`, `asked` (every file so far), `close()`.
  * `host(name, q, a)` answers first, as a program that opened the page does, and says whether it did. An error that the page
  * threw and nobody caught fails the check, whatever the part looked at. */

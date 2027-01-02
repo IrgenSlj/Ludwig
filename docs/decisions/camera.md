@@ -54,7 +54,7 @@ What a drawing of the building shows is in [views.md](views.md). The index is [D
   is turned and not snapped. Through views the place, the turn and the tilt go on one smooth curve.
 - **What it goes through is worked out, not seen:** the way of the eye against the checked solids, those on layers it leaves out aside. A door that is drawn shut counts. It is told in the row and in an agent's note, and stops nothing.
 - **Shown is gone.** A scene that is a walk goes when it is shown, by a tap, an arrow key or a call; with a system set to less motion it is at its end at once.
-- **Evidence:** `crates/engine/tests/engine/walk.rs`, `crates/book/tests/book/walks.rs`, `tools/pad-check/walks.mjs` (a block, then into the steel house in one call).
+- **Evidence:** `crates/engine/tests/engine/walk.rs`, `crates/book/tests/book/walks.rs`, `tools/pad-check/walks.mjs` (a block, then into a house in one call).
 - **Rejected:** a record of its own beside the views (two lists to sort and two shows), a time for each scene (the pace gives it), and a walk that steers round walls (the person draws the way).
 - **Would reverse:** one walk with a different pace on its parts.
 
@@ -66,7 +66,7 @@ What a drawing of the building shows is in [views.md](views.md). The index is [D
 - **A drawing of the solids has the same list (4.12).** Lines is the drawing as it always was, and its usual look. In every other look the painter of 3D
   lays the solids under its lines, seen straight on and cut where the drawing is cut; the lines, hatches and widths stay the drawing's, as only it has a scale.
   The picture reaches 12 percent past the window; where that is not enough it is painted again at once, and sharp after a rest. Its shade on the ground is kept
-  while the model is the same, and the canvas keeps its size: on the steel house a picture came from 40 to 130 ms down to 15 to 37.
+  while the model is the same, and the canvas keeps its size: on an earlier house of steel a picture came from 40 to 130 ms down to 15 to 37.
   A drawing made by hand alone has no solids to show, and no looks.
 - **By material a part is as its material looks,** the same as on paper, and not a colour of a code.
 - **A solid has a colour of its own where it was given one (LOOK1, 2026-12-27),** a place before its part, and paper shows it: "front door
@@ -118,7 +118,7 @@ What a drawing of the building shows is in [views.md](views.md). The index is [D
   light; the sliders for shadows reach it. Nothing grows finer here, so sixteen px next to each other look up sixteen places, six texels round their own:
   twice to four times as wide, and the steps of a stair were dotted; half as wide, and a wall had wedges. Glass in White is clear, not blue. On Paper and by element an
   outline is 2 px wide: each edge is painted once more, wide and a hundredth of the depth further back, so only what has nothing near behind it shows it.
-  The steel house at 1,200 by 780 px: 4.2 to 5.8 ms a frame, 3.0 to 3.4 before; at 2,800 by 1,800 px 6.7 in White and
+  An earlier house of steel at 1,200 by 780 px: 4.2 to 5.8 ms a frame, 3.0 to 3.4 before; at 2,800 by 1,800 px 6.7 in White and
   8.1 to 8.5 on Paper, whose outline is the difference.
 - **In a light a material shines (V291, 4.11):** a gloss mirrors a little of the white around, and more where a face is seen aslant, with a bright streak
   toward the light; a metal mirrors all in its own colour. What stands around is made up: a light sky over ground as light as paper, no other

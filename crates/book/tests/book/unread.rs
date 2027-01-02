@@ -1,10 +1,11 @@
 //! A book that holds something Ludwig cannot read is refused by the place of it (O11): read without it, the next save would
 //! lose it.
 
+use ludwig_book::file::read;
 use ludwig_book::model::Book;
 
 const GOLDEN: &str = include_str!("../golden/book.json");
-const HOUSE: &str = include_str!("../../../../fixtures/modeling/steel-house.json");
+const VILLA: &[u8] = include_bytes!("../../../../apps/pad/villa-vergon.mies");
 
 #[test]
 fn an_unknown_field_is_refused_by_its_place() {
@@ -43,13 +44,14 @@ fn objects(text: &str) -> Vec<usize> {
     out
 }
 
-/// An unknown field is put into one object after another: every object of the small book, some four hundred of the house.
+/// An unknown field is put into one object after another: every object of the small book, some sixty of the villa.
 #[test]
 fn no_record_drops_an_unknown_field_without_a_word() {
-    for text in [GOLDEN, HOUSE] {
+    let villa = read(VILLA).expect("a file").book;
+    for (text, most) in [(GOLDEN, 400), (&*villa, 60)] {
         let all = objects(text);
         let mut refused = 0;
-        for &at in all.iter().step_by((all.len() / 400).max(1)) {
+        for &at in all.iter().step_by((all.len() / most).max(1)) {
             let (before, after) = text.split_at(at);
             let comma = if after.trim_start().starts_with('}') { "" } else { "," };
             match Book::from_json(&format!("{before}\"glass\":1{comma}{after}")) {
@@ -60,6 +62,6 @@ fn no_record_drops_an_unknown_field_without_a_word() {
                 }
             }
         }
-        assert!(refused * 2 > all.len().min(400), "{refused} of {} objects", all.len());
+        assert!(refused * 2 > all.len().min(most), "{refused} of {} objects", all.len());
     }
 }

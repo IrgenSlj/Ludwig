@@ -3,9 +3,9 @@
 
 import { writeFileSync } from 'node:fs';
 import { check } from './common.mjs';
-import { hands, on, ready, served, until } from './page.mjs';
+import { concrete, hands, on, ready, served, until } from './page.mjs';
 
-const { url, browser, close } = await served();
+const { url, browser, close } = await served(concrete);
 const send = (cmd) => window.pad.send(cmd);
 const call = (id, args) => {
   const { pad } = window.pad;
@@ -130,21 +130,21 @@ try {
   await on(tab, call, 'delete', { items: [line] });
   await row('Walk 1', /Its line is gone\./, 'a walk without its line says so');
 
-  // The house that comes with the page: in through the door and along the room, in one call.
-  await tab.open(`${url()}&book=steel-house`);
+  // A whole house: in through its wall, along the ramp and out again, in one call.
+  await tab.open(`${url()}&book=concrete-house`);
   await ready(tab);
   const read = () => until(tab, () => window.pad.solids.x && !window.pad.solids.stale && window.pad.solids.names.join(), Boolean, 'walks: the house stands');
   await read();
   await hands(tab, 'design');
   await on(tab, send, { do: 'new_figure', name: 'Room' });
-  await on(tab, call, 'polyline', { refs: [[-6000, 3700], [8500, 3700], [10500, 1700], [20500, 1700], [22500, 4000]] });
+  await on(tab, call, 'polyline', { refs: [[-5000, 7000], [5500, 7000], [7000, 9000], [7000, 21000]] });
   await on(tab, call, 'view', { kept: 'In', walk: { line: await on(tab, last) } });
   await hands(tab, '3d');
   await on(tab, send, { do: 'ai', follow: true });
   await until(tab, () => !window.pad.solids.stale && window.pad.solids.names.join(), (is) => is === 'Home,In', 'walks: 3D knows the way into the house');
   const { note } = await on(tab, views, { show: ['In'] });
-  check(note === 'In: 30.4 m in 23 s, goes through Door panes at 12.8 m, Wardrobe at 27.6 m', `walks: through the house: ${note}`);
-  await until(tab, eye, (e) => !e.on && e.kept === 'In' && e.x > 22, 'walks: it ends in the house');
+  check(note === 'In: 25.0 m in 19 s, goes through Ground floor wall at 8.5 m', `walks: through the house: ${note}`);
+  await until(tab, eye, (e) => !e.on && e.kept === 'In' && e.y > 20, 'walks: it ends behind the house');
 } finally {
   await close();
 }

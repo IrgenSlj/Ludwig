@@ -9,5 +9,4 @@ mod layering;
 mod ours;
 mod runner_detects_failure;
 mod sizes;
-mod steel_house;
 mod views;

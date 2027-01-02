@@ -1,10 +1,7 @@
-//! The house as it is built: a session that takes the table's calls, one after the other, and the solids that follow.
-
-use crate::survey::{Rect, Survey};
+//! A house as it is built: a session that takes the table's calls, one after the other, and the solids that follow.
 
 use ludwig_agent::pad::PadDocument;
 use ludwig_agent::port::{Document, Query};
-use ludwig_book::frame::Frame;
 use ludwig_book::model::{Book, Part, PartId, PlaceId, Sheet};
 use ludwig_drafting::ENTRIES;
 use ludwig_engine::beside::Standing;
@@ -18,54 +15,9 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub struct House {
-    pub survey: Survey,
     pub pad: Pad,
     solids: Solids,
-    /// The rows used so far.
-    rows: BTreeSet<String>,
     script: Script,
-}
-
-/// An outline on the plan.
-pub enum Outline {
-    Rect(Rect),
-    /// Corners in order.
-    Corners(Vec<(f64, f64)>),
-}
-
-/// What a part is of, by its name in the catalogue, as the survey's table of materials has it. The first word that fits
-/// tells; a part the survey says nothing of has none.
-fn material(name: &str) -> Option<&'static str> {
-    const OF: [(&str, &[&str]); 4] = [
-        ("LW-GLASS", &["Pane", "Hopper pane", "Door panes"]),
-        ("LW-CONCRETE", &["House floor bed", "Terrace floor bed", "Roof bed"]),
-        (
-            "LW-METAL",
-            &[
-                "House column",
-                "Terrace column",
-                "Floor girder",
-                "Roof girder",
-                "Terrace girder",
-                "Cornice",
-                "Rails",
-                "Sill",
-                "Corner bar",
-                "Bars",
-                "Door post",
-                "Hopper",
-                "Door stiles",
-                "Door, ",
-                "Upper stair, bars",
-                "Lower stair, bars",
-                "Upper stair, landing, plate",
-                "Upper stair, treads, plate",
-                "Lower stair, treads, plate",
-            ],
-        ),
-        ("LW-STONE", &["Porch paving", "Room paving", "Terrace paving", "Upper stair, ", "Lower stair, "]),
-    ];
-    OF.iter().find(|(_, names)| names.iter().any(|n| name.starts_with(n))).map(|(of, _)| *of)
 }
 
 /// The calls as they are made, written down so that they can be played again (`ludwig_sketchbook::pad::Play`).
@@ -108,10 +60,6 @@ impl Script {
 }
 
 impl House {
-    pub fn new() -> Self {
-        Self::of("Steel house")
-    }
-
     /// Another project, built the same way.
     pub fn of(project: &str) -> Self {
         Self::with(project, 1951)
@@ -120,13 +68,7 @@ impl House {
     /// The same in a session of its own, whose ids begin with `seed`.
     pub fn with(project: &str, seed: u32) -> Self {
         let config = Config { project: project.into(), seed, epoch_ms: 0.0, catalogue: Catalogue::with(&ENTRIES) };
-        Self {
-            survey: Survey::read(),
-            pad: Pad::new(config),
-            solids: Solids::new(Box::new(SolidKernel::default())),
-            rows: BTreeSet::new(),
-            script: Script::default(),
-        }
+        Self { pad: Pad::new(config), solids: Solids::new(Box::new(SolidKernel::default())), script: Script::default() }
     }
 
     /// Runs a row of the table as a program does, through its own port and the limits there: a proposal, then its yes.
@@ -141,7 +83,6 @@ impl House {
         let on = book.sheets.iter().find(|s| s.id().0 == scope.sheet).expect("it is open").head.name.clone();
         port.commit(&scope, &id).unwrap_or_else(|e| panic!("{row} {args}: {}", e.message));
         self.script.step(row, args, &on, things);
-        self.rows.insert(row.into());
         made
     }
 
@@ -169,41 +110,6 @@ impl House {
     pub fn section(&mut self, name: &str, from: (f64, f64), to: (f64, f64)) {
         self.call("section", &json!({ "from": from, "to": to, "name": name }));
         self.open(name);
-    }
-
-    fn outline(&mut self, outline: &Outline) -> String {
-        let made = match outline {
-            Outline::Rect(Rect(w, s, e, n)) => self.call("rectangle", &json!({ "corners": [[w, s], [e, n]] })),
-            Outline::Corners(at) => self.call("polyline", &json!({ "refs": at, "closed": true })),
-        };
-        path(&made)
-    }
-
-    /// A solid from level to level, its outline drawn on the open figure: once, or at each offset from there.
-    pub fn solid(
-        &mut self,
-        name: &str,
-        role: &str,
-        outline: &Outline,
-        hole: Option<Rect>,
-        (from, to): (f64, f64),
-        at: &[(f64, f64, f64)],
-    ) -> PartId {
-        let hole = hole.map(|h| self.outline(&Outline::Rect(h)));
-        let outline = self.outline(outline);
-        let origins: Vec<[f64; 3]> = at.iter().map(|&(x, y, z)| [x, y, from + z]).collect();
-        let holes: Vec<String> = hole.into_iter().collect();
-        self.call(
-            "extrude",
-            &json!({ "outline": outline, "holes": holes, "depth": to - from, "name": name, "origins": origins }),
-        );
-        let id = self.part(name).id();
-        let mut said = json!({ "part": id.0, "role": role });
-        if let Some(material) = material(name) {
-            said["material"] = json!(material);
-        }
-        self.call("describe", &said);
-        id
     }
 
     /// Changes a part that is made: cut by others, joined with them, or hollowed out.
@@ -244,21 +150,6 @@ impl House {
             Some((p.def.name.clone(), format!("{all:?}")))
         };
         book.parts.iter().filter(|p| !p.meta.deleted).filter_map(built).collect()
-    }
-
-    /// Where a part stands once more: the origin of its figure there.
-    pub fn origin(&self, name: &str, nth: usize) -> [f64; 3] {
-        let Frame::Plane { origin, .. } = self.part(name).def.places[nth].frame else {
-            panic!("{name} stands on no plane")
-        };
-        [origin.x, origin.y, origin.z]
-    }
-
-    /// The levels a part stands between, at its first place.
-    pub fn levels(&mut self, name: &str) -> [f64; 2] {
-        let foot = self.origin(name, 0)[2];
-        let made = self.shape(name).measures;
-        [foot + made.min[2], foot + made.max[2]]
     }
 
     /// Every two parts that share room, or that the kernel cannot judge: at each part's first place and its last.
@@ -326,11 +217,6 @@ impl House {
         let chapters: Vec<String> = self.script.chapters.iter().map(chapter).collect();
         format!("{{\"project\":{},\"chapters\":[\n{}\n]}}\n", json!(self.book().project), chapters.join(",\n"))
     }
-
-    /// The rows the calls went through.
-    pub fn rows(&self) -> Vec<&str> {
-        self.rows.iter().map(String::as_str).collect()
-    }
 }
 
 /// The id of the path a call made.
@@ -342,10 +228,7 @@ pub fn path(made: &Proposal) -> String {
     id.expect("a path")
 }
 
-/// Where a solid stands that stands once.
-pub const ONCE: [(f64, f64, f64); 1] = [(0.0, 0.0, 0.0)];
-
-/// Two sizes in mm, volumes too, agree but for the arithmetic's last digits.
+/// Two sizes that should be the same.
 pub fn near(what: &str, got: f64, want: f64) {
     assert!((got - want).abs() <= 1e-9 * want.abs().max(1.0), "{what}: {got} for {want}");
 }

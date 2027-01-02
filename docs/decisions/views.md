@@ -9,7 +9,7 @@ The index is [DECISIONS.md](../DECISIONS.md).
   gave the view its lines. The item keeps them as its veil (`ludwig_book::veil`), which no file and no step of the history has. Drawing, picking and DXF
   take the pieces; every command takes the whole line.
 - **Asked only when it may have changed:** the line, the drawing it comes from, or what the view shows of the solids.
-- **Measured** on the steel house (197 solids, 10,172 lines on its plan): a line drawn on Front takes 105 ms, 94 before; opening 1.85 s, 1.81 before.
+- **Measured** on an earlier house of steel (197 solids, 10,172 lines on its plan): a line drawn on Front takes 105 ms, 94 before; opening 1.85 s, 1.81 before.
 - **Rejected:** cutting the line itself, as it would then be many lines to move and to measure; short straight pieces in place of arcs, which flicker
   along an edge; a picture with depth, which prints and exports nothing.
 - **Left:** a copy of a block on a view is drawn whole.
@@ -96,7 +96,7 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Changed where it is drawn.** Trim, Fillet and a call that names one of these items are refused, and the refusal names the drawing.
 - **What makes a solid** is left to the solid, whose own lines stand there.
 - **Limit.** The book knows no solids, so a line behind one shows through it on a flat view, as if the solid were glass.
-- **Cost.** In the steel house, four views in sight, a part that is let go is in all four within 100 ms: 85 to 91 here, 107 before.
+- **Cost.** In an earlier house of steel, four views in sight, a part that is let go is in all four within 100 ms: 85 to 91 here, 107 before.
 - **Evidence:** `across.rs` (book, drafting), `tools/pad-check/every-view.mjs`, `tools/pad-check/keeps-up.mjs`.
 - **Rejected:** painting them beside the sheet, as no tool could pick, snap to or measure them; and saving them, as a file would have each
   line nine times and two could disagree.
@@ -293,7 +293,7 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **How:** the kernel keeps the views it drew. For a changed body it compares faces and edges of both states: a flat face matters
   only along edges seen elsewhere, and to what lies between its old and new depth. A line wholly
   behind another on the very same line of the view, as in rows of tiles, is left out from the start. The result equals a first look to the bit.
-- **Measured** on the steel house in the browser: all six drawings follow a moved edge in 62 ms.
+- **Measured** on an earlier house of steel in the browser: all six drawings follow a moved edge in 62 ms.
 - **A view that would take minutes shows its cut alone and says why (X24 c, 2026-12-27).** The work is counted before it begins, from all of the view,
   so every computer and every change gives the same answer: two lines whose boxes meet count one, four where one is an ellipse or a cubic. The most is
   8,000,000 (a stair of 40 round treads comes to 6,002,642; one of 60 is refused in the views where most of its rims lie over each other). Rejected: a

@@ -472,7 +472,7 @@ fn the_file_is_written_only_as_a_book_and_only_over_what_was_read() {
 #[test]
 fn the_page_is_open_and_the_rest_needs_the_token() {
     let folder = Program::folder("rules", BOOK);
-    for file in ["villa-vergon.mies", "steel-house.mies", "steel-house-steps.json", "mine.mies"] {
+    for file in ["villa-vergon.mies", "villa-vergon.webp", "mine.mies"] {
         std::fs::write(folder.join(file), file).unwrap();
     }
     let program = Program::start(folder, &["--approve", "checked"]);
@@ -481,7 +481,7 @@ fn the_page_is_open_and_the_rest_needs_the_token() {
     assert_eq!((page.status, page.body.as_str()), (200, "<p>page"));
     let module = plain("GET", "/drafting.wasm?v=1");
     assert!(module.status == 200 && module.head.contains("content-type: application/wasm"), "{}", module.head);
-    for shown in ["villa-vergon.mies", "steel-house.mies", "steel-house-steps.json"] {
+    for shown in ["villa-vergon.mies", "villa-vergon.webp"] {
         let got = plain("GET", &format!("/{shown}"));
         assert_eq!((got.status, got.body.as_str()), (200, shown), "the project that comes with the page");
     }

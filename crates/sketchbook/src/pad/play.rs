@@ -10,7 +10,7 @@ use ludwig_book::json::{self, Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::model::{Anchor, Book, SheetId, SheetKind};
 use ludwig_book::placed::listed;
 
-/// `{"project": "Steel house", "chapters": [{"title": "The steel", "steps": [{"id": "circle", "args": {...}, "sheet": "Column"}]}]}`. A step names
+/// `{"project": "Shed", "chapters": [{"title": "The steel", "steps": [{"id": "circle", "args": {...}, "sheet": "Column"}]}]}`. A step names
 /// what an earlier one made as in a call of several rows, `"step:12.1"`, counted from the first step of all; `"sheet"` is
 /// the name of the figure it draws on, and left out where that is the one of the step before.
 struct Script {

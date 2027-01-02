@@ -4,9 +4,9 @@
 
 import { writeFileSync } from 'node:fs';
 import { check } from './common.mjs';
-import { drawing, list, listed, on, ready, served, until } from './page.mjs';
+import { concrete, drawing, list, listed, on, ready, served, until } from './page.mjs';
 
-const { url, browser, close } = await served();
+const { url, browser, close } = await served(concrete);
 const send = (cmd) => window.pad.send(cmd);
 const call = (id, args) => {
   const { pad } = window.pad;
@@ -160,7 +160,7 @@ try {
   await all(tab, 'a new project');
   const old = await browser.tab();
   await old.size(1200, 900);
-  await old.open(`${url()}&book=steel-house`);
+  await old.open(`${url()}&book=concrete-house`);
   await ready(old);
   const own = await on(old, () => window.pad.chrome.state.sheets.filter((s) => s.shows && !s.stands && s.seen !== 'plan').map((s) => s.name));
   await on(old, drawing, own[0]);

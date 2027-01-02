@@ -21,7 +21,7 @@ new=$work/Ludwig.app
 osacompile -o "$new" tools/mac-app.applescript
 cp "${CARGO_TARGET_DIR:-target}/release/ludwig" "$new/Contents/Resources/ludwig"
 mkdir "$new/Contents/Resources/page"
-cp apps/pad/*.html apps/pad/*.css apps/pad/*.js apps/pad/*.wasm apps/pad/steel-house* apps/pad/villa-vergon* "$new/Contents/Resources/page"
+cp apps/pad/*.html apps/pad/*.css apps/pad/*.js apps/pad/*.wasm apps/pad/villa-vergon* "$new/Contents/Resources/page"
 set_() { plutil -replace "$1" "$2" "$3" "$new/$plist"; }
 set_ CFBundleIdentifier -string "$id"
 set_ CFBundleName -string Ludwig

@@ -227,7 +227,7 @@ The owner typed in the AI window while another program drew, and the field was s
 
 ## The house is played from a file of its calls (FH6, V151, 2026-12-24)
 
-- **Decision.** The house's chapters are kept as the calls that made them (`apps/pad/steel-house-steps.json`), written by the tests that build
+- **Decision.** A house's chapters are kept as the calls that made them (`fixtures/play/concrete-house-steps.json`), written by the tests that build
   it. `Pad::play` runs the next like a program's call: checked, told in the same words, one undo. The page adds the beat and a bar
   (`apps/pad/play.js`); an agent can read the file as an example.
 - **In the page** the house stands above and the figure drawn on below (a narrow window: the house alone). Rows with nothing to see play along
@@ -235,7 +235,8 @@ The owner typed in the AI window while another program drew, and the field was s
   it rests until asked to build, which replaces what was drawn, so it takes two presses.
 - **A script brings its own page:** Ludwig's new drawing starts with a figure and the pad's with paper, so the script sets the empty start.
 - **Decided without the owner:** each step is told in the bar, not the command line's panel, which would cover the drawing.
-- **Evidence:** `crates/cli/tests/house/main.rs` (`the_chapters_play_to_the_same_house`), `tools/pad-check/play.mjs`.
+- **Evidence:** `crates/cli/tests/house/main.rs` (`the_chapters_play_to_the_same_concrete_house`), `tools/pad-check/play.mjs`.
+- **No project in the page's list has steps now** (V549): the older house went with its own; the check plays the concrete one.
 - **Tasks for an agent** (`fixtures/agent/house.json`): terrace, column, four columns, a girder's ring, paved porch, each in plain words with
   its known answer. `crates/cli/tests/house/tasks.rs` scores a book by the volume and extent of what stands, whatever commands made it; no
   task's book passes for another. No model has run them yet.

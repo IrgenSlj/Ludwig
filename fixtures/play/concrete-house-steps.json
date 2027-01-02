@@ -1,0 +1,85 @@
+{"project":"Concrete house","chapters":[
+{"title":"Where it is looked at from","steps":[
+{"args":{"kept":"Home","stand":{"height":15000,"middle":[9500,9500,3600],"perspective":true,"tilt":9,"turn":218}},"id":"view","sheet":"Sheet 1"}
+]},
+{"title":"The columns","steps":[
+{"args":{"name":"Plan"},"id":"new_figure"},
+{"args":{"center":[0,0],"radius":140},"id":"circle","sheet":"Plan"},
+{"args":{"depth":2800.0,"holes":[],"name":"Column","origins":[[0.0,0.0,0.0],[0.0,4750.0,0.0],[0.0,9500.0,0.0],[0.0,14250.0,0.0],[0.0,19000.0,0.0],[4750.0,0.0,0.0],[4750.0,4750.0,0.0],[4750.0,9500.0,0.0],[4750.0,14250.0,0.0],[4750.0,19000.0,0.0],[9500.0,0.0,0.0],[9500.0,19000.0,0.0],[14250.0,0.0,0.0],[14250.0,4750.0,0.0],[14250.0,9500.0,0.0],[14250.0,14250.0,0.0],[14250.0,19000.0,0.0],[19000.0,0.0,0.0],[19000.0,4750.0,0.0],[19000.0,9500.0,0.0],[19000.0,14250.0,0.0],[19000.0,19000.0,0.0],[7850.0,4750.0,0.0],[7850.0,9500.0,0.0],[7850.0,14250.0,0.0],[11150.0,4750.0,0.0],[11150.0,9500.0,0.0],[11150.0,14250.0,0.0]],"outline":"step:2"},"id":"extrude"},
+{"args":{"material":"LW-RC","part":"step:3","role":"column"},"id":"describe"}
+]},
+{"title":"The floors and the box","steps":[
+{"args":{"corners":[[-6000.0,-6000.0],[25000.0,25000.0]]},"id":"rectangle"},
+{"args":{"depth":300.0,"holes":[],"name":"Ground","origins":[[0.0,0.0,-300.0]],"outline":"step:5"},"id":"extrude"},
+{"args":{"corners":[[-1250.0,-250.0],[20250.0,19250.0]]},"id":"rectangle"},
+{"args":{"corners":[[8100.0,4000.0],[10900.0,15500.0]]},"id":"rectangle"},
+{"args":{"depth":300.0,"holes":["step:8"],"name":"First floor","origins":[[0.0,0.0,2800.0]],"outline":"step:7"},"id":"extrude"},
+{"args":{"closed":true,"refs":[[-1250.0,-250.0],[10900.0,-250.0],[10900.0,4000.0],[8100.0,4000.0],[8100.0,15500.0],[10900.0,15500.0],[10900.0,10000.0],[20250.0,10000.0],[20250.0,19250.0],[-1250.0,19250.0]]},"id":"polyline"},
+{"args":{"depth":300.0,"holes":[],"name":"Roof","origins":[[0.0,0.0,6200.0]],"outline":"step:10"},"id":"extrude"},
+{"args":{"corners":[[-1250.0,-250.0],[20250.0,19250.0]]},"id":"rectangle"},
+{"args":{"distance":200,"item":"step:12","side":"left"},"id":"offset"},
+{"args":{"depth":3100.0,"holes":["step:13"],"name":"Box","origins":[[0.0,0.0,3100.0]],"outline":"step:12"},"id":"extrude"},
+{"args":{"corners":[[0.0,-1000.0],[19000.0,20000.0]]},"id":"rectangle"},
+{"args":{"depth":1200.0,"holes":[],"name":"Ribbon 1","origins":[[0.0,0.0,4200.0]],"outline":"step:15"},"id":"extrude"},
+{"args":{"part":"step:14","with":["step:16"]},"id":"subtract"},
+{"args":{"corners":[[-2000.0,1000.0],[21000.0,18000.0]]},"id":"rectangle"},
+{"args":{"depth":1200.0,"holes":[],"name":"Ribbon 2","origins":[[0.0,0.0,4200.0]],"outline":"step:18"},"id":"extrude"},
+{"args":{"part":"step:14","with":["step:19"]},"id":"subtract"},
+{"args":{"material":"LW-GROUND","part":"step:6"},"id":"describe"},
+{"args":{"material":"LW-RC","part":"step:9","role":"slab"},"id":"describe"},
+{"args":{"material":"LW-RC","part":"step:11","role":"roof"},"id":"describe"},
+{"args":{"material":"LW-PLASTER","part":"step:14","role":"wall"},"id":"describe"}
+]},
+{"title":"The round walls","steps":[
+{"args":{"refs":[[3500.0,12500.0],[3500.0,1500.0],[15500.0,1500.0],[15500.0,12500.0]]},"id":"polyline"},
+{"args":{"through":[[3500.0,12500.0],[9500.0,18500.0],[15500.0,12500.0]]},"id":"arc"},
+{"args":{"items":["step:25","step:26"]},"id":"join"},
+{"args":{"distance":150,"item":"step:25","side":"left"},"id":"offset"},
+{"args":{"depth":2800.0,"holes":["step:28"],"name":"Ground floor wall","origins":[[0.0,0.0,0.0]],"outline":"step:25"},"id":"extrude"},
+{"args":{"refs":[[4000.0,17650.0],[2000.0,17650.0],[2000.0,17500.0],[4000.0,17500.0]]},"id":"polyline"},
+{"args":{"through":[[4000.0,17500.0],[5661.700935788387,16811.700935788387],[6350.0,15150.0]]},"id":"arc"},
+{"args":{"refs":[[6350.0,15150.0],[6350.0,12000.0],[6500.0,12000.0],[6500.0,15150.0]]},"id":"polyline"},
+{"args":{"through":[[6500.0,15150.0],[5767.766952966369,16917.76695296637],[4000.0,17650.0]]},"id":"arc"},
+{"args":{"items":["step:30","step:31","step:32","step:33"]},"id":"join"},
+{"args":{"depth":2300.0,"holes":[],"name":"Roof screen","origins":[[0.0,0.0,6500.0]],"outline":"step:30"},"id":"extrude"},
+{"args":{"material":"LW-PLASTER","part":"step:29","role":"wall"},"id":"describe"},
+{"args":{"material":"LW-PLASTER","part":"step:35","role":"wall"},"id":"describe"}
+]},
+{"title":"The ramp","steps":[
+{"args":{"from":[8100.0,0.0],"name":"Ramp side","to":[8100.0,19000.0]},"id":"section"},
+{"args":{"closed":true,"refs":[[4000.0,-200.0],[14000.0,1350.0],[14000.0,1550.0],[4000.0,0.0]]},"id":"polyline","sheet":"Ramp side"},
+{"args":{"depth":1300.0,"holes":[],"name":"Flight 1","origins":[[8100.0,0.0,0.0]],"outline":"step:39"},"id":"extrude"},
+{"args":{"material":"LW-RC","part":"step:40","role":"slab"},"id":"describe"},
+{"args":{"closed":true,"refs":[[14000.0,1350.0],[15500.0,1350.0],[15500.0,1550.0],[14000.0,1550.0]]},"id":"polyline"},
+{"args":{"depth":2800.0,"holes":[],"name":"Landing 1","origins":[[8100.0,0.0,0.0]],"outline":"step:42"},"id":"extrude"},
+{"args":{"material":"LW-RC","part":"step:43","role":"slab"},"id":"describe"},
+{"args":{"closed":true,"refs":[[4000.0,2900.0],[14000.0,1350.0],[14000.0,1550.0],[4000.0,3100.0]]},"id":"polyline"},
+{"args":{"depth":1300.0,"holes":[],"name":"Flight 2","origins":[[9600.0,0.0,0.0]],"outline":"step:45"},"id":"extrude"},
+{"args":{"material":"LW-RC","part":"step:46","role":"slab"},"id":"describe"},
+{"args":{"closed":true,"refs":[[4000.0,2900.0],[14000.0,4600.0],[14000.0,4800.0],[4000.0,3100.0]]},"id":"polyline"},
+{"args":{"depth":1300.0,"holes":[],"name":"Flight 3","origins":[[8100.0,0.0,0.0]],"outline":"step:48"},"id":"extrude"},
+{"args":{"material":"LW-RC","part":"step:49","role":"slab"},"id":"describe"},
+{"args":{"closed":true,"refs":[[14000.0,4600.0],[15500.0,4600.0],[15500.0,4800.0],[14000.0,4800.0]]},"id":"polyline"},
+{"args":{"depth":2800.0,"holes":[],"name":"Landing 2","origins":[[8100.0,0.0,0.0]],"outline":"step:51"},"id":"extrude"},
+{"args":{"material":"LW-RC","part":"step:52","role":"slab"},"id":"describe"},
+{"args":{"closed":true,"refs":[[4000.0,6300.0],[14000.0,4600.0],[14000.0,4800.0],[4000.0,6500.0]]},"id":"polyline"},
+{"args":{"depth":1300.0,"holes":[],"name":"Flight 4","origins":[[9600.0,0.0,0.0]],"outline":"step:54"},"id":"extrude"},
+{"args":{"material":"LW-RC","part":"step:55","role":"slab"},"id":"describe"}
+]},
+{"title":"The views","steps":[
+{"args":{"from":[-7000.0,-3000.0],"name":"South","to":[26000.0,-3000.0]},"id":"elevation","sheet":"Plan"},
+{"args":{"from":[26000.0,22000.0],"name":"North","to":[-7000.0,22000.0]},"id":"elevation"},
+{"args":{"from":[23000.0,-7000.0],"name":"East","to":[23000.0,26000.0]},"id":"elevation"},
+{"args":{"from":[-3000.0,26000.0],"name":"West","to":[-3000.0,-7000.0]},"id":"elevation"},
+{"args":{"from":[8750.0,26000.0],"name":"Along the ramp","to":[8750.0,-7000.0]},"id":"section"},
+{"args":{"from":[-7000.0,7000.0],"name":"Across the ramp","to":[26000.0,7000.0]},"id":"section"},
+{"args":{"level":1200.0,"name":"Ground floor"},"id":"floor_plan"},
+{"args":{"level":4500.0,"name":"First floor"},"id":"floor_plan"},
+{"args":{"level":7000.0,"name":"Roof garden"},"id":"floor_plan"}
+]},
+{"title":"The sheet","steps":[
+{"args":{"format":"A1","landscape":true,"scale":null},"id":"edit_paper","sheet":"Sheet 1"},
+{"args":{"number":"1","project":"Concrete house","title":"Plans, sections, elevations"},"id":"title_block"},
+{"args":{},"id":"lay_out","sheet":"Plans, sections, elevations"}
+]}
+]}

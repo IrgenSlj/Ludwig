@@ -1,4 +1,4 @@
-//! A second house, for what the first has not: one of concrete, very abstract, with round walls, ramps
+//! A house of concrete, very abstract, with round walls, ramps
 //! at a slant, ribbon windows and a view of every kind. Its columns stand 4.75 m apart, as built; every other size is a round
 //! number of ours, so where each corner lies is known, and each view is held against that.
 //!
@@ -8,7 +8,8 @@ use crate::Chapter;
 use crate::build::{House, path};
 use ludwig_book::eye::HOME;
 use ludwig_book::model::{Anchor, Body};
-use ludwig_book::{Point2, Point3};
+use ludwig_book::page::{Page, svg::svg};
+use ludwig_book::{Point2, Point3, placed};
 use serde_json::{Value, json};
 
 const GRID: f64 = 4750.0;
@@ -283,4 +284,40 @@ fn a_longer_box_reaches_every_view_that_shows_it() {
         assert!(off(&now, [21250.0, y, 3100.0]) <= EXACT, "{view} follows");
         assert!(off(&now, [20250.0, y, 3100.0]) > 1.0, "{view} keeps nothing of before");
     }
+}
+
+#[test]
+fn it_is_seen_from_its_kept_view_and_only_what_is_built_in_touches() {
+    let mut h = house();
+    assert_eq!(h.under(HOME, [1500.0, 950.0], [0.5, 0.5]), "Box", "the middle of the picture");
+    // The ramp starts in the ground: its foot is the one thing that two solids share.
+    let shared = h.clashes();
+    assert!(!shared.is_empty(), "the foot of the ramp");
+    for both in shared {
+        assert!(both.contains("Ground 0") && both.contains("Flight 1 0"), "{both}");
+    }
+}
+
+/// Nine views and no overlap, each inside the page, and nothing of them is left out.
+#[test]
+fn its_views_are_issued_on_one_sheet() {
+    let h = house();
+    let paper = h.sheet("Plans, sections, elevations");
+    let page = paper.head.rect.expect("a size");
+    let on: Vec<_> = placed::views(paper)
+        .into_iter()
+        .map(|item| {
+            let Body::View(view) = &item.body else { panic!("a view") };
+            let figure = placed::figure(h.book(), item).expect("its figure");
+            (figure.head.name.clone(), placed::shown(h.book(), figure, view, item.place).expect("it shows something"))
+        })
+        .collect();
+    assert!(HELD.iter().all(|(view, _)| on.iter().any(|(name, _)| name == view)), "every view is placed");
+    for (i, (name, at)) in on.iter().enumerate() {
+        let inside = at.min.x > page.min.x && at.max.x < page.max.x && at.min.y > page.min.y && at.max.y < page.max.y;
+        assert!(inside && on[..i].iter().all(|b| !b.1.overlaps(at)), "{name} lies on the page and on no other");
+    }
+    let issued = Page::of(h.book(), paper).expect("a page");
+    assert_eq!((issued.size.x, issued.size.y), (841.0, 594.0));
+    assert!(issued.left_out.is_empty() && svg(&issued).len() > 10_000);
 }

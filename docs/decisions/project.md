@@ -51,13 +51,12 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Opening a book (FH3, 2026-12-24, decided without the owner):** an opened file shows its work: the framing its sheet
   keeps, or else all of the sheet in the middle. One that keeps a view of its solids called Home, in any case, opens in 3D on it.
   The page's own copy, brought back at its start, stays as it was left.
-- **The house has an address of its own (FH1, 2026-12-24, decided without the owner):** Ludwig has no start screen, and opening a book
-  takes the place of the one that is there, with no way back. So the steel house stands in the file panel and opens in a tab
-  of its own, at `?book=steel-house`, which can also be sent to someone. The browser keeps its copy, settings and window apart from
-  the person's own. Looked at only, nothing is kept, so the next look is at the newest house: the lines
-  of its drawings, which the page works out as it opens, count as nothing drawn (2027-01-02). Drawn on, it is kept until "The house
-  as it came" is pressed. The file is what its chapters build (`crates/cli/tests/house`), and a test holds the two together.
-- **Villa Vergon comes first (V549, owner, 2027-01-02).** The owner's own house is what Ludwig shows itself with, at
+- **A project that comes with the page has an address of its own (FH1, 2026-12-24, decided without the owner):** Ludwig has no start screen, and opening a book
+  takes the place of the one that is there, with no way back. So such a project stands in the file panel and opens in a tab
+  of its own, at `?book=` and its name, which can also be sent to someone. The browser keeps its copy, settings and window apart from
+  the person's own. Looked at only, nothing is kept, so the next look is at the newest one: the lines
+  of its drawings, which the page works out as it opens, count as nothing drawn (2027-01-02). Drawn on, it is kept until "As it came" is pressed.
+- **Villa Vergon is the one that comes with it (V549, owner, 2027-01-02).** The owner's own house is what Ludwig shows itself with, at
   `?book=villa-vergon`: the whole project, with the sketches it came from. Its file is a clean copy. The lines of its plans,
   section and elevation are left out, as a page works them out from the solids on opening anyway: 2.99 MB, 0.58 MB as git and the
   site pack it; 10.0 and 0.92 MB with the lines of eight drawings. It is stored as it is, not packed: git then keeps only what a later version changes.

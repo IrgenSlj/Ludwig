@@ -1,20 +1,11 @@
-//! The showpiece (FH1): a steel house as surveyed, built through the command table alone,
-//! in chapters. Each chapter is a test of its own: it names the commands it proves, and compares what they made with the
-//! survey (`fixtures/modeling/steel-house.md`).
+//! Houses of our own, built through the command table alone, in chapters as a person would: what the page plays, what an agent is
+//! asked, and what every view of them holds. Every size in them is a round number of ours, so each answer is known.
 
 mod build;
 mod concrete;
-mod core;
-mod drawings;
-mod floors;
-mod glass;
 mod leaning;
 mod small;
-mod stairs;
-mod steel;
-mod survey;
 mod tasks;
-mod views;
 
 use build::House;
 use ludwig_book::file::File;
@@ -24,21 +15,6 @@ use ludwig_sketchbook::pad::{Command, Play};
 
 /// A chapter's title, and what builds it.
 type Chapter = (&'static str, fn(&mut House));
-
-/// The chapters in their order.
-const CHAPTERS: [Chapter; 7] = [
-    ("Where it is looked at from", views::build),
-    ("The steel", steel::build),
-    ("The floors and the roof", floors::build),
-    ("The glass", glass::build),
-    ("The core and the wardrobe", core::build),
-    ("The stairs", stairs::build),
-    ("The drawings", drawings::build),
-];
-
-fn whole() -> House {
-    built(House::new(), &CHAPTERS)
-}
 
 /// A project built in its chapters. Its drawings are filled as they are made, as in the page.
 fn built(mut h: House, chapters: &[Chapter]) -> House {
@@ -50,22 +26,16 @@ fn built(mut h: House, chapters: &[Chapter]) -> House {
     h
 }
 
-#[test]
-fn nothing_in_the_house_runs_into_another() {
-    let mut h = whole();
-    assert_eq!(h.clashes(), Vec::<String>::new());
-}
-
 /// ON1: a drawing is the model looked at. Every one of them goes, and all solids stand, the same to the bit, in the file too.
 #[test]
 fn every_drawing_goes_and_the_house_stands() {
-    let mut h = whole();
+    let mut h = concrete::house();
     let was = h.solids_to_the_bit(None);
-    assert!(was.len() > 80, "{} solids", was.len());
+    assert!(was.len() > 10, "{} solids", was.len());
     h.figure("Another");
     let all: Vec<_> =
         h.book().sheets.iter().filter(|s| listed(s) && s.head.name != "Another").map(|s| s.id()).collect();
-    assert_eq!(all.len(), 7);
+    assert!(all.len() > 9, "the nine views, the plan and their page: {}", all.len());
     for sheet in all {
         h.pad.command(Command::DeleteSheet { sheet: sheet.0 }).expect("it goes");
     }
@@ -78,26 +48,23 @@ fn every_drawing_goes_and_the_house_stands() {
     }
 }
 
-/// A file of the page that the chapters write: `BLESS=1 cargo test -p ludwig-cli --test house` writes it again.
+/// A file that the chapters write: `BLESS=1 cargo test -p ludwig-cli --test house` writes it again.
 fn holds(name: &str, built: &[u8]) {
-    let path = format!("{}/../../apps/pad/{name}", env!("CARGO_MANIFEST_DIR"));
+    let path = format!("{}/../../fixtures/play/{name}", env!("CARGO_MANIFEST_DIR"));
     if std::env::var_os("BLESS").is_some() {
         std::fs::write(&path, built).expect("written");
     }
     let kept = std::fs::read(path).unwrap_or_default();
-    assert!(kept == built, "apps/pad/{name} is not the project as its chapters build it: BLESS=1 writes it");
+    assert!(kept == built, "fixtures/play/{name} is not the project as its chapters build it: BLESS=1 writes it");
 }
 
-/// The page opens a project from Ludwig's own file and plays its chapters from another.
-fn the_page_has(name: &str, mut h: House) {
-    let file = File { book: h.file().into(), parts: Vec::new() };
-    holds(&format!("{name}.mies"), &file.write().expect("a file"));
-    holds(&format!("{name}-steps.json"), h.script().as_bytes());
-}
-
+/// The page's checks open it from Ludwig's own file and play its chapters from another (`tools/pad-check/page.mjs`).
 #[test]
-fn the_page_has_the_house_as_it_is_built() {
-    the_page_has("steel-house", whole());
+fn the_pages_checks_have_the_house_as_it_is_built() {
+    let mut h = concrete::house();
+    let file = File { book: h.file().into(), parts: Vec::new() };
+    holds("concrete-house.mies", &file.write().expect("a file"));
+    holds("concrete-house-steps.json", h.script().as_bytes());
 }
 
 /// A book's text without what differs from one session to the next: how its ids begin, and the draw that settles two edits
@@ -110,11 +77,6 @@ fn plain(book: &str, ids: &str) -> String {
 }
 
 /// FH6: played in a session of its own, with ids of its own, the chapters make the same house, a step at a time.
-#[test]
-fn the_chapters_play_to_the_same_house() {
-    plays_to_the_same(whole(), &CHAPTERS);
-}
-
 #[test]
 fn the_chapters_play_to_the_same_concrete_house() {
     plays_to_the_same(concrete::house(), &concrete::CHAPTERS);

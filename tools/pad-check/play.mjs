@@ -1,10 +1,10 @@
-// The house built before one's eyes (FH6): its address starts an empty drawing and plays the chapters in it, a command at a
+// A house built before one's eyes (FH6): its address starts an empty drawing and plays the chapters in it, a command at a
 // time; a person stops it anywhere and draws on, and what was made is kept. Played to its end it is the house that opens.
 
 import { check } from './common.mjs';
-import { on, ready, served, until, wait } from './page.mjs';
+import { concrete, on, ready, served, until, wait } from './page.mjs';
 
-const { url, browser, close } = await served();
+const { url, browser, close } = await served(concrete);
 const bar = () => {
   const el = document.getElementById('play');
   return el && { title: el.querySelector('strong').textContent, count: el.querySelector('.count').textContent, said: el.querySelector('.said').textContent, keys: [...el.querySelectorAll('button')].filter((b) => !b.hidden).map((b) => b.textContent) };
@@ -25,13 +25,13 @@ const shot = async (tab, name) => process.env.SHOT && (await import('node:fs')).
 try {
   const tab = await browser.tab();
   await tab.size(1200, 800);
-  const address = `${url()}&book=steel-house&build`;
+  const address = `${url()}&book=concrete-house&build`;
   await tab.open(address);
   await ready(tab);
-  await until(tab, bar, (b) => b && /The steel/.test(b.title), 'play: it starts by itself');
+  await until(tab, bar, (b) => b && /The columns/.test(b.title), 'play: it starts by itself');
   check((await on(tab, halves)) === HALVES, `play: the house from its view above the drawing: ${await on(tab, halves)}`);
   await until(tab, parts, (p) => p.length > 1, 'play: the first solids stand');
-  await shot(tab, 'steel');
+  await shot(tab, 'columns');
 
   // Stopped, it stays as it is; one step more is one more; undo takes it back.
   await on(tab, press, 'Pause');
@@ -89,10 +89,10 @@ try {
     part = await on(tab, some);
   }
   const end = await on(tab, bar);
-  check(end.title === 'Steel house is built', `play: to the end: ${JSON.stringify(end)}`);
+  check(end.title === 'Concrete house is built', `play: to the end: ${JSON.stringify(end)}`);
   console.log(`the house is played in ${Math.round(took)} ms without its pauses`);
   const want = await on(tab, async () => {
-    const file = new Uint8Array(await (await fetch(new URL('./steel-house.mies', document.baseURI))).arrayBuffer());
+    const file = new Uint8Array(await (await fetch(new URL('./concrete-house.mies', document.baseURI))).arrayBuffer());
     return JSON.parse((await window.pad.chrome.file.mies.read(file)).book).parts.map((p) => p.def?.name ?? p.name);
   });
   const made = await on(tab, parts);
@@ -113,12 +113,12 @@ try {
   // On a phone the house has the window to itself, and the bar stays inside it.
   const phone = await browser.tab();
   await phone.size(390, 780);
-  await phone.open(`${url()}&book=steel-house&build`);
+  await phone.open(`${url()}&book=concrete-house&build`);
   await ready(phone);
   await until(phone, bar, (b) => b?.keys[0] === 'Build it again', 'play: the house of the other visit, at rest');
   await on(phone, press, 'Build it again');
   await on(phone, press, 'Replace this drawing');
-  await until(phone, bar, (b) => /The steel/.test(b.title), 'play: it plays on a phone');
+  await until(phone, bar, (b) => /The columns/.test(b.title), 'play: it plays on a phone');
   await until(phone, parts, (p) => p.length > 1, 'play: and its solids stand there');
   check((await on(phone, halves)) === 'Home 0,0,390,780', `play: the house alone on a phone: ${await on(phone, halves)}`);
   const inside = await on(phone, () => {

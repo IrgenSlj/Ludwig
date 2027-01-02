@@ -4,6 +4,7 @@ use ludwig_book::about::Role;
 use ludwig_book::file::read;
 use ludwig_book::format::clean;
 use ludwig_book::model::Book;
+use ludwig_book::placed::listed;
 
 const FILE: &[u8] = include_bytes!("../../../../apps/pad/villa-vergon.mies");
 /// Bytes it may have: a step over this says what it brings. Its drawings are worked out on opening, so their lines are not in it.
@@ -43,6 +44,8 @@ fn it_has_the_sketches_and_the_basic_drawings() {
     for name in ["Ground floor and south elevation", "Underground and section"] {
         assert_eq!(sheet(name).items.len(), 2, "{name}: two drawings on the page");
     }
+    // What the solids are made from lies on sheets of its own, which are no drawings and stand in no list.
+    assert_eq!(book.sheets.iter().filter(|s| listed(s)).count(), 15, "nine sketches, four drawings, two pages");
 }
 
 /// What a list, a schedule or an agent asks by (V553).
