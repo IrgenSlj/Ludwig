@@ -323,7 +323,8 @@ pub(crate) fn is_of_cut(id: &str) -> bool {
 
 /// The line of a view that a word of a book's text names, by itself or within the name of what stands for it elsewhere.
 pub(crate) fn names_cut(word: &str) -> Option<&str> {
-    [CUT, SEEN, HIDDEN, FILL].iter().find_map(|kind| word.get(word.find(kind)?..))
+    let from = |end: usize, kind: &str| word.get(end.checked_sub(kind.len())?..).filter(|id| id.starts_with(kind));
+    word.match_indices('/').find_map(|(at, _)| [CUT, SEEN, HIDDEN, FILL].iter().find_map(|kind| from(at + 1, kind)))
 }
 
 /// Whether it is a line that is hidden there.
