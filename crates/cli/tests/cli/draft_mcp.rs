@@ -190,6 +190,26 @@ fn a_line_drawn_over_mcp_is_saved_and_reopens() {
     again.close();
 }
 
+/// A program that stays open for hours says of each change when it was made, and not when the program began.
+#[test]
+fn each_change_has_the_time_it_was_made_at() {
+    let path = book("when", EMPTY);
+    let mut client = Client::start(&path, &[]);
+    let wall = || std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64;
+    let mut then = vec![];
+    for _ in 0..2 {
+        std::thread::sleep(std::time::Duration::from_millis(60));
+        let before = wall();
+        client.draw("line", json!({"refs": [[10.0, 20.0], [40.0, 60.0]]}));
+        then.push((before, wall()));
+    }
+    client.close();
+    let book = Book::from_json(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let made: Vec<u64> = book.sheets.iter().flat_map(|s| s.live()).map(|i| i.meta.at_ms).collect();
+    assert!(made.iter().zip(&then).all(|(at, (from, to))| (from - 2..=to + 2).contains(at)), "{made:?} in {then:?}");
+    assert_eq!(made.len(), 2);
+}
+
 /// The lines of the book's one section, each as long as it is wide.
 fn cut_on(path: &Path) -> Vec<f64> {
     let book = Book::from_json(&std::fs::read_to_string(path).unwrap()).unwrap();

@@ -11,7 +11,7 @@ use serde_json::Value;
 use std::hash::{BuildHasher, RandomState};
 use std::io;
 use std::path::Path;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 const CHANGED: &str = "the book changed on disk and was read again: inspect, then propose again";
 
@@ -26,12 +26,13 @@ pub(super) fn with_book<T>(path: &str, host: impl FnOnce(&mut dyn Document) -> D
     let known = known.ok_or_else(|| Fail::file(missing(Path::new(path))))?;
     let odd = |why| Fail::file(format!("{path:?}: {why}"));
     let (book, beside) = Beside::read(&known).map_err(odd)?;
-    let mut pad = pad();
+    let (mut pad, began) = (pad(), Instant::now());
     load(&mut pad, book).map_err(odd)?;
     let mut doc = PadDocument::new(&mut pad);
     doc.hold(beside.rules());
     let mut book = FileBook {
         doc,
+        began,
         file,
         known,
         beside,
@@ -63,6 +64,8 @@ pub(super) fn pad() -> Pad {
 /// A pad session backed by one saved book. Commit checks the disk base while holding the save lock.
 struct FileBook<'a> {
     doc: PadDocument<'a>,
+    /// When the session began: its clock goes by input, and here is none.
+    began: Instant,
     file: SavedFile,
     known: Vec<u8>,
     beside: Beside,
@@ -162,6 +165,7 @@ impl Document for FileBook<'_> {
         if self.reread()? {
             return Err(refuse("file_changed", CHANGED));
         }
+        self.doc.pad_mut().now(self.began.elapsed().as_secs_f64() * 1000.0);
         let revision = self.doc.commit(scope, id)?;
         let mut beside = self.beside.clone();
         beside.add(id, revision);
