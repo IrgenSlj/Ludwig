@@ -17,11 +17,14 @@ use ludwig_book::Point2;
 
 use crate::region::Refusal;
 use crate::runs::runs;
-use crate::solids::{Drawn, Face, Solids};
+use crate::solids::{Drawn, Face, Out, Solids};
 
 impl Solids {
-    pub(crate) fn elevation(&mut self, sheet: &SheetId, frame: &Frame) -> Result<Vec<Line>, Refusal> {
-        let from = (*frame, self.standing());
+    pub(crate) fn elevation(&mut self, sheet: &SheetId, frame: &Frame, out: &Out) -> Result<Vec<Line>, Refusal> {
+        let mut from = (*frame, self.standing());
+        for (part, _, places) in &mut from.1 {
+            places.iter_mut().for_each(|s| s.hidden |= out.has(part, s.id));
+        }
         if let Some(was) = self.elevations.get(sheet)
             && was.from == from
         {

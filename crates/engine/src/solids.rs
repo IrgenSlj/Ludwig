@@ -6,12 +6,13 @@
 //! the curve of the figure that swept it, the name a dimension or a pick uses, so a face and a line of the drawing
 //! are one thing to point at.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use ludwig_book::Point2;
 use ludwig_book::facts::FigureItems as Items;
 use ludwig_book::frame::Frame;
+use ludwig_book::layer::LayerId;
 use ludwig_book::loft::{self, Loft};
 use ludwig_book::model::{
     Along, Body, Book, Definition, Finish, How, Item, ItemId, Part, PartId, PartPlace, Path, Place, PlaceId, SheetId,
@@ -174,6 +175,27 @@ pub struct Stood {
     pub hidden: bool,
     /// Its layer is faded: it is seen thin, and a hand goes past it.
     pub faded: bool,
+}
+
+/// The places of solids that lie on the layers one drawing hides.
+#[derive(Default)]
+pub(crate) struct Out<'a>(HashSet<(&'a str, PlaceId)>);
+
+impl<'a> Out<'a> {
+    pub(crate) fn of(book: &'a Book, without: &[LayerId]) -> Self {
+        if without.is_empty() {
+            return Self::default();
+        }
+        let out = |part: &'a Part| {
+            let on = |s: &&PartPlace| part.on_layer(book, s).is_some_and(|l| l.is_in(without));
+            part.def.places.iter().filter(on).map(|s| (part.meta.id.as_str(), s.id))
+        };
+        Self(book.parts.iter().flat_map(out).collect())
+    }
+
+    pub(crate) fn has(&self, part: &PartId, place: PlaceId) -> bool {
+        !self.0.is_empty() && self.0.contains(&(part.0.as_str(), place))
+    }
 }
 
 /// A part's solid and where it stands.
@@ -521,17 +543,17 @@ impl Solids {
     /// The exact cut of every part that has a solid, where it stands, by a plane of the world. `through` leaves out what the
     /// plane only touches.
     pub fn section(&mut self, plane: &SectionPlane) -> Result<Section, Refusal> {
-        self.section_of(plane, false)
+        self.section_of(plane, false, &Out::default())
     }
 
-    pub(crate) fn section_of(&mut self, plane: &SectionPlane, through: bool) -> Result<Section, Refusal> {
+    pub(crate) fn section_of(&mut self, plane: &SectionPlane, through: bool, out: &Out) -> Result<Section, Refusal> {
         let (built, joined) = (&self.built, &self.joined);
         let made = |id| joined.get(id).map(|j| &j.made).or_else(|| built.get(id).map(|b| &b.made));
         let shape = |id| made(id).and_then(|m| m.as_ref().ok()).map(|(shape, _)| *shape);
         let parts = self.parts.iter().filter_map(|(id, placed)| Some((id, shape(id)?, placed.as_ref().ok()?)));
         // What reaches through the plane does so by more than the kernel holds for one point.
         let reach = if through { -THROUGH_MM } else { self.policy.coincidence_tol_mm };
-        section::cut(self.kernel.as_mut(), parts, plane, reach)
+        section::cut(self.kernel.as_mut(), parts, out, plane, reach)
             .map_err(|(of, why)| Refusal::new(why.code, [self.called(of), why.detail].concat()))
     }
 

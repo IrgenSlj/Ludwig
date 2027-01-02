@@ -11,7 +11,7 @@ use ludwig_geometry::kernel::{CurveKind, EdgeInfo, KernelAdapter, SectionLoop, S
 use ludwig_geometry::placement::Placement;
 
 use crate::region::Refusal;
-use crate::solids::{Measures, Placed, Stood};
+use crate::solids::{Measures, Out, Placed, Stood};
 
 /// Most chord-to-arc distance of a display polyline, mm.
 const ARC_CHORD_MM: f64 = 0.05;
@@ -66,11 +66,12 @@ pub struct Section {
     pub exact: bool,
 }
 
-/// Cuts every part where it stands by a plane of the world. `tol` is how far outside a part's bounds a plane still
+/// Cuts every part where it stands by a plane of the world, but for those left `out`. `tol` is how far outside a part's bounds a plane still
 /// counts as touching it, in mm; below zero, how far inside it must be.
 pub(crate) fn cut<'a>(
     kernel: &mut dyn KernelAdapter,
     parts: impl Iterator<Item = (&'a PartId, ShapeKey, &'a Placed)>,
+    out: &Out,
     plane: &SectionPlane,
     tol: f64,
 ) -> Result<Section, (Option<PartId>, Refusal)> {
@@ -83,7 +84,7 @@ pub(crate) fn cut<'a>(
     for (part, shape, placed) in parts {
         // The part's own plane, and the loops there, of each distinct cut.
         let mut cuts: Vec<(SectionPlane, Vec<SectionLoop>)> = Vec::new();
-        for Stood { id: place, at: placement, .. } in placed.seen() {
+        for Stood { id: place, at: placement, .. } in placed.seen().filter(|s| !out.has(part, s.id)) {
             let (lo, hi) = span(placement, &placed.shape.measures, n);
             if offset < lo - tol || offset > hi + tol {
                 continue;

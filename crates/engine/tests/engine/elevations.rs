@@ -358,6 +358,41 @@ fn a_switch_in_a_view_brings_and_takes_its_lines() {
 }
 
 #[test]
+fn a_solid_whose_layer_one_drawing_hides_is_gone_there_alone_and_uncovers_what_it_hid() {
+    let mut r = rig();
+    let id = || LayerId("front".into());
+    let mut def = r.book.part(&pid("wall")).unwrap().def.clone();
+    def.about.layer = Some(id());
+    r.edit(vec![
+        Edit::AddLayer { id: id(), def: LayerDef::new("Front".into()) },
+        Edit::SetPart { id: pid("wall"), def },
+        // Through the wall and the house: both are cut there.
+        facade("b", p(2000.0, 0.0), p(2000.0, 6000.0)),
+    ]);
+    r.recut();
+    let of = |r: &Rig, sheet: &str, part: &str| {
+        lines(&r.book, sheet).iter().filter(|(id, _)| id.split('/').any(|name| name == part)).count()
+    };
+    let covered = |r: &Rig| lines(&r.book, "a").iter().filter(|(id, _)| id.starts_with("hidden/house")).count();
+    let was = ["a", "b"].map(|sheet| of(&r, sheet, "wall"));
+    let (before, house) = (covered(&r), lines(&r.book, "b"));
+    assert!(was[0] > 0 && was[1] > 0);
+
+    r.edit(vec![Edit::HideLayers { sheet: sid("a"), without: vec![id()] }]);
+    assert!(r.recut());
+    assert_eq!([of(&r, "a", "wall"), of(&r, "b", "wall")], [0, was[1]], "the other drawing keeps it");
+    assert!(covered(&r) < before, "what it stood before is seen now");
+
+    r.edit(vec![
+        Edit::HideLayers { sheet: sid("a"), without: vec![] },
+        Edit::HideLayers { sheet: sid("b"), without: vec![id()] },
+    ]);
+    assert!(r.recut());
+    assert_eq!([of(&r, "a", "wall"), of(&r, "b", "wall")], [was[0], 0], "nor is it cut");
+    assert!(lines(&r.book, "b").len() < house.len());
+}
+
+#[test]
 fn what_lies_on_a_hidden_layer_is_neither_seen_nor_cut() {
     let mut r = rig();
     let layer = LayerId("w".into());

@@ -14,7 +14,7 @@ use ludwig_plane::path::{Path, Span};
 
 use crate::region::Refusal;
 use crate::section::{CutEdge, CutLoop};
-use crate::solids::{Placed, Solids};
+use crate::solids::{Out, Placed, Solids};
 
 const TOL: Tol = Tol::RESOLUTION;
 
@@ -55,14 +55,15 @@ impl Solids {
     pub fn cuts(&mut self, book: &Book) -> Vec<Cut> {
         let all = views(book).map(|(sheet, frame, shows)| {
             let side = section::standing(book, sheet);
-            let stood = side.and_then(|side| self.stands(side, shows.seen));
+            let out = Out::of(book, &sheet.head.without);
+            let stood = side.and_then(|side| self.stands(side, shows.seen, &out));
             let (sheet, ground, frame) = (sheet.id(), frame, stood.as_ref().unwrap_or(frame));
             let none = |why: Refusal| (Vec::new(), Some(why.detail));
-            let (loops, uncut) = self.cut(frame, shows.beyond).map_or_else(none, |loops| (loops, None));
+            let (loops, uncut) = self.cut(frame, shows.beyond, &out).map_or_else(none, |loops| (loops, None));
             // What lies beyond may be refused where the cut is not: then the cut is there, and why the rest is not.
             let (mut lines, unseen) = match &uncut {
                 None if shows.beyond => {
-                    self.elevation(&sheet, frame).map_or_else(|e| (Vec::new(), Some(e.detail)), |l| (l, None))
+                    self.elevation(&sheet, frame, &out).map_or_else(|e| (Vec::new(), Some(e.detail)), |l| (l, None))
                 }
                 _ => (Vec::new(), None),
             };
@@ -88,11 +89,13 @@ impl Solids {
     }
 
     /// Where a view that every project has stands: by the box round all that is seen, on the project's axes. `None` with nothing to see.
-    fn stands(&self, side: Side, seen: Seen) -> Option<Frame> {
+    fn stands(&self, side: Side, seen: Seen, out: &Out) -> Option<Frame> {
         let (mut min, mut max) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
-        for placed in self.parts().iter().filter_map(|(_, made)| made.as_ref().ok()) {
+        for (part, placed) in self.parts().iter().filter_map(|(part, made)| Some((part, made.as_ref().ok()?))) {
             let (low, high) = (placed.shape.measures.min, placed.shape.measures.max);
-            for (stood, corner) in placed.seen().flat_map(|s| (0..8).map(move |c| (s, c))) {
+            for (stood, corner) in
+                placed.seen().filter(|s| !out.has(part, s.id)).flat_map(|s| (0..8).map(move |c| (s, c)))
+            {
                 let own = std::array::from_fn(|i| if corner >> i & 1 == 0 { low[i] } else { high[i] });
                 let p = stood.at.transform_point(<[f64; 3]>::into(own)).to_array();
                 for i in 0..3 {
@@ -105,14 +108,14 @@ impl Solids {
     }
 
     /// A view that shows what lies `through` its plane is cut where a part reaches through; one that begins there is only seen.
-    fn cut(&mut self, frame: &Frame, through: bool) -> Result<Vec<Loop>, Refusal> {
+    fn cut(&mut self, frame: &Frame, through: bool, out: &Out) -> Result<Vec<Loop>, Refusal> {
         let Frame::Plane { origin, u, v } = *frame else {
             return Err(Refusal::new("not_a_plane", "a section cuts by a plane"));
         };
         // A cut keeps the solid on the side its normal points to: what lies behind the plane as it is looked at.
         let into = v.cross(u);
         let plane = SectionPlane { origin: [origin.x, origin.y, origin.z], normal: [into.x, into.y, into.z] };
-        let section = self.section_of(&plane, through)?;
+        let section = self.section_of(&plane, through, out)?;
         if !section.exact {
             return Err(Refusal::new("not_exact", "the cut has a curve that is no line, arc, ellipse or cubic"));
         }
