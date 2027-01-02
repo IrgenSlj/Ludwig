@@ -7,6 +7,7 @@ const TOKEN = '0123456789abcdef0123456789abcdef';
 let book = '';
 const waiting = [];
 const talks = [];
+const offering = []; // the page's questions for answers to press
 let stops = 0;
 let saved = null; // the file as the page wrote it last
 const json = (a, body) => a.writeHead(200).end(JSON.stringify(body));
@@ -20,6 +21,7 @@ const host = (name, q, a) => {
   if (name === 'page/next') return waiting.push(a), true;
   if (name === 'page/models') return json(a, { models: ['small', 'large'] }), true;
   if (name === 'page/stop') return stops++, json(a, {}), true;
+  if (name === 'page/choices') return offering.push(a), true;
   if (name !== 'page/chat') return false;
   let body = '';
   q.on('data', (part) => (body += part)).on('end', () => talks.push({ ...JSON.parse(body), a }));
@@ -222,14 +224,17 @@ try {
   json(talks[0].a, { outcome: 'answered', text: 'Drawn <b>.' });
   t = await until(other, talk, (t) => t.key === 'Send', 'its answer comes');
   check(/^step: Done\. Line on /.test(t.said[1]) && t.said[2] === 'said: Drawn <b>.' && !t.works, `after its step, as text: ${t.said}`);
+  for (let i = 0; i < 100 && !offering.length; i++) await wait(20);
   await other.type('and');
   await on(other, enter);
   await until(other, talk, (t) => t.key === 'Stop', 'another');
   for (let i = 0; i < 100 && talks.length < 2; i++) await wait(20);
+  check(stops === 1, 'who writes on does not wait for the answers to press');
+  json(offering[0], { choices: ['Too late', 'And this'] });
   check(JSON.stringify(talks[1]?.before) === '[{"text":"a wall","answer":"Drawn <b>.","read":false}]', `what was said goes along: ${JSON.stringify(talks[1]?.before)}`);
   await on(other, () => document.querySelector('#agent .say').click());
-  for (let i = 0; i < 100 && !stops; i++) await wait(20);
-  check(stops === 1, 'Stop tells the program');
+  for (let i = 0; i < 100 && stops < 2; i++) await wait(20);
+  check(stops === 2, 'Stop tells the program');
   json(talks[1].a, { outcome: 'cancelled', text: '' });
   t = await until(other, talk, (t) => t.key === 'Send', 'and it ends');
   check(t.said.at(-1) === 'said: Stopped.', `the log says so: ${t.said.at(-1)}`);
@@ -273,6 +278,25 @@ try {
   await other.type('Walls');
   await on(other, enter);
   await until(other, shows, (s) => s.on === 'Walls', 'a double press renames it');
+  // A model's answers to press: under its talk alone, and what is being typed stays (V529).
+  const offers = () => [...document.querySelectorAll('#agent .choices:not([hidden]) button')].map((b) => b.textContent).join('|');
+  check(offering.length === 2, `each answer that came to an end asks for some: ${offering.length}`);
+  json(offering[1], { choices: ['Make them oak', 'Add a rail'] });
+  await wait(300);
+  check((await on(other, offers)) === '', `the answers in the other talk, and those too late, are not for this one: ${await on(other, offers)}`);
+  await on(other, () => document.querySelectorAll('#agent .tab')[1].click());
+  await until(other, offers, (g) => g === 'Make them oak|Add a rail', 'they stand under their talk');
+  await shoot(other, 'model-choices');
+  await on(other, () => (document.querySelector('#agent textarea').value = 'half a wo'));
+  await on(other, () => document.querySelectorAll('#agent .choices button')[1].click());
+  await until(other, offers, (g) => g === '', 'a press takes them away');
+  for (let i = 0; i < 100 && talks.length < 4; i++) await wait(20);
+  check(talks[3]?.text === 'Add a rail' && talks[3].before.length === 1, `and is the person's line: ${talks[3]?.text}`);
+  json(talks[3].a, { outcome: 'answered', text: 'A rail stands.' });
+  await until(other, shows, (s) => s.said === 4, 'answered');
+  check((await on(other, () => document.querySelector('#agent textarea').value)) === 'half a wo', 'what was being typed stays');
+  await on(other, () => (document.querySelector('#agent textarea').value = ''));
+  await click('#agent .tab');
 
   const file = () => String(saved ?? '');
   for (let i = 0; i < 200 && !file().includes('"Walls"'); i++) await wait(20);
@@ -377,7 +401,6 @@ try {
   await shoot(again, 'plan-started');
 
   // Answers to press: under the program's last line, and a press is the person's own line (V529).
-  const offers = () => [...document.querySelectorAll('#agent .choices:not([hidden]) button')].map((b) => b.textContent).join('|');
   await on(again, () => window.pad.answer(JSON.stringify({ ask: 'talk', say: 'Where shall the block stand?', choices: ['North of the patio, its hearth to the south.', 'In the east wing.', 'I sketch it, you build it.'], waits: true, program: { name: 'Helper' } })));
   await until(again, offers, (g) => g === 'North of the patio, its hearth to the south.|In the east wing.|I sketch it, you build it.', 'its answers stand under its line');
   const sight = () => {

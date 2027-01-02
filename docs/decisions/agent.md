@@ -2,6 +2,19 @@
 
 How an agent reaches Ludwig, what it may do and where it runs. The index is [DECISIONS.md](../DECISIONS.md).
 
+## A local model is asked for its answers to press on their own (3.22, V529, 2027-01-02)
+
+- **Decision:** after a model on this computer has answered, the host asks it one short question without tools or thinking, with the solids, the sheets, what
+  is picked and what was said (`agent/offers.rs`). Its lines become 2 to 4 keys. What is open Ludwig words itself, before them: "Make Sketch 1 a solid".
+  The answer shows at once, the keys when they come, and who writes on stops the question. A press is the person's own line, as with a program.
+- **Why:** told to end its answer with such lines, the small model copied the example, and gave none where a new sketch waited. Asked alone it gave
+  fitting ones in 9 of the bench's 10 cases by its patterns, 1 to 6 s after the answer. In the tenth it came to no answer. The words were
+  mended once after that run, and the three cases they concern fitted twice each. By eye its own lines are
+  plainer than a hosted model's: one in a few asks for what nobody needs.
+- **The open points are not left to the model:** in trials beside the window it did not offer to make the new sketch a solid. Ludwig knows them exactly.
+- **The page keeps the keys for the visit only,** by talk; the file does not have them.
+- **Rejected:** a `talk` tool in our own loop, one more thing to forget for a model that also draws.
+
 ## The words an agent reads say what they mean (3.19, V463, 2027-01-01)
 
 - **Decision:** a list of solids is asked for as `solids`, and a cut is undone with `apart`. What holds for many steps is a hint with a key, and the

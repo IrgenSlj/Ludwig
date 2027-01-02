@@ -86,7 +86,7 @@ export class Agent {
     this.works = h('p', { class: 'waits', hidden: '' }, 'Working …');
     this.goesOn = new GoesOn();
     this.plan = new PlanView(send);
-    this.choices = new ChoicesView(send);
+    this.choices = new ChoicesView((words) => this.takes(words));
     this.box = h('div', { class: 'proposal', role: 'group', 'aria-label': 'Proposal', hidden: '' });
     this.talk = h('div', { class: 'talk' });
     this.talk.append(view.earlier, view.log, this.works, this.goesOn.el, this.plan.el, this.choices.el, this.box);
@@ -178,6 +178,13 @@ export class Agent {
     this.works.hidden = listing || !this.chat?.talk || this.chat.talk !== this.talks.on || Boolean(this.open);
     this.typed();
     this.follows();
+    if (this.tab === 'local') this.offers();
+  }
+
+  /** The answers to press under the last line: a program's from the pad, those of a model on this computer from its talk. */
+  offers() {
+    const all = { mcp: () => this.state?.ai.choices, local: () => this.chat?.offers(this.talks.on) }[this.tab]?.() ?? [];
+    if (this.choices.render(all)) this.follows(false, this.choices.el);
   }
 
   /** Whether a proposal waits for the person. */
@@ -212,7 +219,7 @@ export class Agent {
     const steps = tab === 'none' ? [] : (s.agent ?? []);
     this.steps(steps);
     this.writes(ai.talk ?? []);
-    if (this.choices.render(tab === 'mcp' ? (ai.choices ?? []) : [])) this.follows(false, this.choices.el);
+    this.offers();
     this.goesOn.hears(ai.open ? this.program : null);
     if (!ai.open) return;
     const now = JSON.stringify([tab, this.link, steps, s.sheet, ai.ask, ai.pace, ai.waits, ai.program?.name, ai.program?.waits, this.plan.waits && ai.plan.steps.length]);
@@ -367,13 +374,26 @@ export class Agent {
     if (this.waits) {
       this.field.value = '';
       this.send({ do: 'answer', proposal: this.open.proposal, yes: false, words: text });
-    } else if (this.program) {
-      this.field.value = '';
+    } else if (this.tells(text)) this.field.value = '';
+    this.typed();
+  }
+
+  /** One of the answers is pressed. The pad keeps it for a program that is away. */
+  takes(words) {
+    if (this.tab === 'mcp') this.send({ do: 'tell', words });
+    else this.tells(words);
+    this.typed();
+  }
+
+  /** What the person says goes to the program or to the model. False when nobody takes it now. */
+  tells(text) {
+    if (this.program) {
       this.choose(false);
       if (this.view.listing) this.view.lists(false);
       this.send({ do: 'tell', words: text });
-    } else if (this.tab === 'local' && this.chat?.ready) {
-      this.field.value = '';
+      return true;
+    }
+    if (this.tab === 'local' && this.chat?.ready) {
       this.choose(false);
       if (this.view.listing) this.view.lists(false);
       const talk = this.talks.on;
@@ -381,8 +401,9 @@ export class Agent {
       this.view.add(talk, { who: 'person', text });
       this.follows(true);
       this.chat.answer(talk, text, before).then((end) => this.view.add(talk, { who: 'answer', text: end }));
+      return true;
     }
-    this.typed();
+    return false;
   }
 
   /** The talk goes on at its end where the person is there, or `always`; what is `fresh` and has to be read shows from its top. */

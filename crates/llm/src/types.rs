@@ -144,6 +144,8 @@ pub struct Request {
     pub messages: Vec<Input>,
     pub tools: Vec<ToolSpec>,
     pub max_tokens: Option<u32>,
+    /// How much the model thinks first, as its server names it: "none" for a short answer at once. Without it the server decides.
+    pub effort: Option<&'static str>,
 }
 
 #[cfg(test)]

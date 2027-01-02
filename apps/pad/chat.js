@@ -17,6 +17,7 @@ export class Chat {
   constructor({ call, keep, stop, changed }) {
     Object.assign(this, { call, stop, changed });
     this.talk = null; // the one that is being answered
+    this.offered = new WeakMap(); // the answers to press under the last line of a talk
     this.models = null;
     this.note = '';
     this.picker = h('select', { 'aria-label': 'The model on this computer', hidden: '', onchange: () => keep(this.picker.value) });
@@ -54,16 +55,37 @@ export class Chat {
     return !this.talk && Boolean(this.models?.length);
   }
 
+  /** The answers to press in `talk`: none while another text is being answered. */
+  offers(talk) {
+    return (this.ready && this.offered.get(talk)) || [];
+  }
+
+  /** Asks for the answers to press after what was `said` last in `talk`. They come later than the answer, or not at all. */
+  async asks(talk, said) {
+    const asked = (this.asked = this.call('/page/choices', { model: this.picker.value, ...said }).then((reply) => (reply.ok ? reply.json() : {})).catch(() => ({})));
+    const { choices } = await asked;
+    if (this.asked !== asked) return; // the person went on meanwhile
+    this.asked = null;
+    this.offered.set(talk, choices ?? []);
+    this.changed();
+  }
+
   /** The answer to `text` in `talk`, where `before` was said. */
   async answer(talk, text, before) {
     this.talk = talk;
+    this.offered.delete(talk);
     this.changed();
     let end = null;
     try {
+      if (this.asked) {
+        this.asked = null;
+        await this.call('/page/stop', {}); // what it was thinking of comes too late
+      }
       const reply = await this.call('/page/chat', { model: this.picker.value, text, before });
       const said = await reply.json();
       if (!reply.ok) throw new Error(said.error?.detail || said.error?.code);
       end = ENDS[said.outcome]?.(said.text) ?? said.text;
+      if (said.outcome === 'answered') this.asks(talk, { text, answer: end });
     } catch (e) {
       end = `No answer: ${e.message}.`;
     }

@@ -279,7 +279,7 @@ impl Host<'_> {
                 return;
             }
             ("GET", "/page/models") => return self.chat.list(call),
-            ("POST", "/page/chat") => return drop(self.texts.send(call)),
+            ("POST", "/page/chat" | "/page/choices") => return drop(self.texts.send(call)),
             ("POST", "/page/stop") => {
                 self.chat.stop();
                 Reply::json(200, &serde_json::json!({}))

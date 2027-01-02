@@ -126,6 +126,28 @@ fn a_text_changes_the_drawing_after_a_yes() {
 }
 
 #[test]
+fn answers_to_press_come_from_the_model_and_from_what_is_open() {
+    let (url, sent) = model(vec![|_| Ok("1. Add a door\n2. Make it 300 thick"), |_| Ok("Only one")]);
+    let program = Program::start(Program::folder("chat-choices", &new_book()), &["--models", &url]);
+    let window = program.window("a", 11);
+    std::thread::scope(|s| {
+        s.spawn(|| program.answer_whom(&window, "local"));
+        let choices = || {
+            let asked = json!({"page": "a", "model": "small:4b", "text": "A wall", "answer": "It stands."});
+            let got = program.page("POST", "/page/choices", &asked.to_string());
+            (got.status, got.json()["choices"].clone())
+        };
+        assert_eq!(choices(), (200, json!(["Add a door", "Make it 300 thick"])));
+        let asked = sent.recv().unwrap();
+        let last = asked["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap();
+        assert!(last.contains("- sheets: ") && last.ends_with("answered: It stands."), "{last}");
+        assert!(asked["tools"].is_null() && asked["reasoning_effort"] == "none");
+        assert_eq!(choices(), (200, json!([])), "one alone is no choice");
+        program.page("GET", "/page/book?page=end", "");
+    });
+}
+
+#[test]
 fn a_no_and_its_word_go_to_the_model_and_a_stop_ends_it() {
     let (url, sent) = model(vec![LOOK, LINE]);
     let program = Program::start(Program::folder("chat-no", &new_book()), &["--models", &url]);

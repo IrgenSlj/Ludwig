@@ -105,10 +105,12 @@ fn the_request_carries_provider_input_and_the_shared_tool_schema() {
         ],
         tools: vec![ToolSpec { name: "rows".into(), description: "List commands".into(), parameters: schema.clone() }],
         max_tokens: Some(200),
+        effort: Some("none"),
     }))
     .unwrap();
     assert_eq!(CHAT_PATH, "/chat/completions");
     assert_eq!(body["stream"], true);
+    assert_eq!(body["reasoning_effort"], "none");
     assert_eq!(body["stream_options"]["include_usage"], true);
     assert_eq!(body["max_tokens"], 200);
     assert_eq!(body["tools"][0]["function"]["parameters"], schema);

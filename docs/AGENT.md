@@ -106,6 +106,8 @@ restart gets its first answer.
 - *The agent.* `POST /mcp`, one message a request, plain JSON. One agent works at a time.
 - *The chat.* `GET /page/models` names the models of the server at `--models`, on this computer only; `POST /page/chat` runs one with our own loop. The talks are the part `talks.json` of the
   file, the project's rules `rules.json`; Share asks whether the talks go along. What a model read from the file earlier reaches it as a quotation, for it may be a stranger's.
+- *Its answers to press.* After an answer `POST /page/choices` asks the model one short question with Ludwig's facts and no tools (`agent/offers.rs`): a small model that also draws forgets them. What is
+  `open` Ludwig words itself, first. They come seconds after the answer, and who writes on does not wait for them.
 - *Who is let in.* Everything but the page's own files needs the drawing's token, a loopback `Host` and, from a browser, this server's own `Origin`. Port and token stay the same from run to
   run, in one small file that only the person can read (`ludwig_local::kept`), never in the book.
 

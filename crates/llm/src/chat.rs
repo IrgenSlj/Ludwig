@@ -52,6 +52,9 @@ pub fn encode_chat(request: &Request) -> Vec<u8> {
     if let Some(max) = request.max_tokens {
         body["max_tokens"] = json!(max);
     }
+    if let Some(effort) = request.effort {
+        body["reasoning_effort"] = json!(effort);
+    }
     body.to_string().into_bytes()
 }
 

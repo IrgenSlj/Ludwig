@@ -3,9 +3,9 @@
 
 use super::super::relay::{REST, Relay, Who, taken};
 use super::http::Endpoint;
-use super::{Decision, Host, told, work};
+use super::{Decision, Host, offers, told, work};
 use ludwig_agent::page::{Page, PageDocument};
-use ludwig_agent::port::Refusal;
+use ludwig_agent::port::{Document, Query, Refusal};
 use ludwig_agent::run::Limits;
 use ludwig_agent::tools::GUIDE;
 use ludwig_llm::{Input, Message, Part, Request, StopReason};
@@ -22,6 +22,8 @@ use std::time::{Duration, Instant};
 const LISTING: Duration = Duration::from_secs(3);
 /// The model's own time for one answer. The person can stop it at any moment.
 const LIMIT_MS: u64 = 600_000;
+/// Its time to think of answers to press. They come after its own answer, or not at all.
+const OFFERING: Duration = Duration::from_secs(30);
 /// The longest text taken from the person, in bytes.
 const MAX_TEXT: usize = 16 * 1024;
 /// How many texts and answers before this one the model reads again.
@@ -58,6 +60,9 @@ struct Asked {
     /// The talk so far, which the page keeps in the project's file.
     #[serde(default)]
     before: Vec<Said>,
+    /// What the model answered, where answers to press are asked for.
+    #[serde(default)]
+    answer: String,
 }
 
 /// A text and what was answered to it. The calls between are left out: the drawing is read again.
@@ -127,6 +132,11 @@ impl Chat {
             asked.before.drain(..asked.before.len().saturating_sub(REMEMBERED));
             *self.turn() = Turn::default();
             doc.begin();
+            if call.request.path == "/page/choices" {
+                let choices = self.offers(&mut doc, &asked);
+                call.answer(Reply::json(200, &json!({"choices": choices})));
+                continue;
+            }
             let mut talk = Talk { chat: self, model: &asked.model, text: &asked.text, before: &asked.before };
             let limits = Limits { elapsed_ms: LIMIT_MS, ..Limits::default() };
             let (outcome, text) = match work(&mut doc, super::table(), &mut talk, limits, &mut io::sink()) {
@@ -135,6 +145,30 @@ impl Chat {
             };
             call.answer(Reply::json(200, &json!({"outcome": outcome, "text": text})));
         }
+    }
+}
+
+impl Chat {
+    /// What the person could say next, to press; nothing where the page does not answer.
+    fn offers(&self, doc: &mut dyn Document, asked: &Asked) -> Vec<String> {
+        let Ok(look) = doc.inspect(Query::Sheets { offset: 0 }) else { return Vec::new() };
+        let request = offers::question(&asked.model, &look.record, &asked.text, &asked.answer);
+        let reply = self.held(&request, Instant::now() + OFFERING);
+        offers::offers(&look.record, &asked.text, &reply.text())
+    }
+
+    /// The model's reply, which the person can stop.
+    fn held(&self, request: &Request, deadline: Instant) -> Message {
+        let message = self.models.request_held(request, deadline, |line| {
+            let mut turn = self.turn();
+            turn.line = line.try_clone().ok();
+            !turn.stopped
+        });
+        self.turn().line = None;
+        if self.stopped() {
+            return Message { parts: Vec::new(), stop: StopReason::Aborted, usage: Default::default(), failure: None };
+        }
+        message
     }
 }
 
@@ -194,16 +228,7 @@ impl Host for Talk<'_> {
     }
 
     fn reply(&mut self, request: &Request, deadline: Instant) -> Message {
-        let message = self.chat.models.request_held(request, deadline, |line| {
-            let mut turn = self.chat.turn();
-            turn.line = line.try_clone().ok();
-            !turn.stopped
-        });
-        self.chat.turn().line = None;
-        if self.chat.stopped() {
-            return Message { parts: Vec::new(), stop: StopReason::Aborted, usage: Default::default(), failure: None };
-        }
-        message
+        self.chat.held(request, deadline)
     }
 
     /// The page asks the person itself.

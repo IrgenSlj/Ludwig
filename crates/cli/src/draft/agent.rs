@@ -4,6 +4,7 @@ pub mod chat;
 mod hosted;
 mod http;
 mod live;
+mod offers;
 #[cfg(test)]
 mod race;
 #[cfg(test)]
@@ -199,6 +200,7 @@ fn work(
         messages: host.before(),
         tools: table.model_tools(),
         max_tokens: Some(MAX_REPLY_TOKENS),
+        effort: None,
     };
     let mut run = Run::new(request, limits);
     let mut next = Input::Start(host.task().into());

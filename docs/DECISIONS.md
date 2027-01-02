@@ -159,6 +159,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 
 ## Agents: [decisions/agent.md](decisions/agent.md)
 
+- A local model is asked for its answers to press on their own (3.22, V529, 2027-01-02)
 - The words an agent reads say what they mean (3.19, V463, 2027-01-01)
 - What took an agent two calls takes one (3.18, V463, 2027-01-01)
 - On "Never ask" nothing that one Undo brings back is asked (3.12, V489, 2027-01-01)
