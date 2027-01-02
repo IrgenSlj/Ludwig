@@ -1,4 +1,4 @@
-// Water laid exactly in a slab does not flicker (4.12): where a see-through face and a solid one lie in one plane, the solid one shows,
+// Water laid exactly in a slab does not flicker (4.12): where a face one sees through and a solid one lie in one plane, the solid one shows,
 // from wherever it is seen. So a pane let into a slab looks as the same piece made of the slab's own stone.
 
 import { check } from './common.mjs';
@@ -28,7 +28,7 @@ try {
   const round = (style, keeps) => on(tab, async (style, keeps) => {
     const { picture } = await import('./picture3d.js');
     const { solids } = window.pad;
-    solids.wears(solids.eye, { style });
+    solids.wears(solids.eye, style === 'wireframe' ? { style: 'x-ray', xray: [0, 0, 50] } : { style });
     const now = [];
     for (let i = 0; i < 12; i++) {
       solids.keys.orbit(30, i % 2 ? 7 : -7);
@@ -42,17 +42,17 @@ try {
 
   await on(tab, call, 'describe', { part: water, material: 'LW-STONE' });
   await stands(2);
-  await round('paper', true);
-  const same = await round('paper');
+  await round('model', true);
+  const same = await round('model');
   check(same.every((n) => n === 0), `flush: twelve places, twice the same: ${same}`);
   await on(tab, call, 'describe', { part: water, material: 'LW-GLASS' });
   await stands(2);
-  const flat = await round('paper');
+  const flat = await round('model');
   // The line of its far edge may be another tone of grey; two faces in turn were up to 13,487 px of a picture.
   check(flat.every((n) => n < 250), `flush: the pane in the slab shows nothing of itself: ${flat}`);
 
   // Water against a wall looks as water that ends a millimetre before it, in each look (4.17).
-  const looks = ['paper', 'white', 'see-through', 'lines', 'element'];
+  const looks = ['model', 'white', 'x-ray', 'wireframe', 'element'];
   const pool = async (to) => {
     await on(tab, call, 'box', { corners: [[1000, 7000], [5000, to]], height: 600 });
     const part = (await on(tab, parts)).at(-1);

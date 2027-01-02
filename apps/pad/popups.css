@@ -1,6 +1,7 @@
 /* The pop-up windows and the lists, after windows.css: what one is, then each. */
 /* A pop-up window (popup.js): head, then rows; it sits beside the panel that opened it. */
-.popup{width:292px;z-index:6}
+.popup{width:var(--window-slim);z-index:6}
+:is(#sheet-settings,#line-type,#mode-sets,#view-sets,#import,#instead){width:min(var(--window-wide),calc(100vw - 16px))}
 .popup .head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-2px -2px 0 2px}
 .popup .title{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .popup .body{display:flex;flex-direction:column;gap:8px}
@@ -158,6 +159,7 @@ body:is([data-ground=blueprint],[data-ground=blackboard]) :is(#grid,#layers) .ib
 .framed.two :is(.side+.side,.half+.half,.stair+.values){position:relative}
 .framed.two :is(.side+.side,.half+.half,.stair+.values)::before{content:"";position:absolute;inset:0 auto 0 -12px;width:1px;background:color-mix(in srgb,var(--win-ink) 38%,transparent)}
 @media (max-width:640px){
+  .popup:not(#fits){width:var(--window-phone)}
   #grid :is(.field,.inside){min-height:44px}
   #grid .named,#grid .grid-line input[aria-label^="Name"]{flex-basis:74px}
   #grid .field .ib{width:34px;height:34px}
@@ -242,6 +244,8 @@ body:is([data-ground=blueprint],[data-ground=blackboard]) :is(#grid,#layers) .ib
 #fits .named{grid-template-columns:56px repeat(3,1fr);padding:4px 0;border-top:1px solid color-mix(in srgb,var(--win-ink) 16%,transparent)}
 #fits .named .of{grid-column:1;padding:7px 0 0 4px}
 #fits .named .word{grid-column:auto}
+#fits .top{grid-template-columns:repeat(4,1fr);padding-bottom:4px;margin-bottom:4px;border-bottom:1px solid color-mix(in srgb,var(--win-ink) 16%,transparent)}
+#fits .top .word{grid-column:auto}
 #fits .tile{display:grid;place-items:center;height:40px;padding:0}
 #fits .tile.word{height:28px}
 #fits .tile:disabled{opacity:.35}
@@ -250,8 +254,11 @@ body:is([data-ground=blueprint],[data-ground=blackboard]) :is(#grid,#layers) .ib
 #fits .snap{grid-column:span 3;grid-template-columns:18px 1fr;gap:6px;height:32px;padding:0 6px;font-size:12px;justify-items:start}
 #fits .snap path{fill:none;stroke:currentColor;stroke-width:1.5}
 #fits .snap span{grid-column:2}
-#fits .own{display:flex;gap:4px;padding-top:4px}
-#fits .own button{height:28px;padding:0 8px;font-size:12px}
+#fits .own{display:flex;align-items:center;gap:2px;padding-top:4px}
+#fits .own .tile{flex:none;width:36px;height:28px}
+#fits .own [data-own]{margin-left:auto}
+#fits .own [data-own]~[data-own]{margin-left:0}
+#fits .own button{height:28px;padding:0 6px;font-size:12px}
 @media (pointer:coarse){#fits .snap,#fits .own button{height:44px}}
 #fits.changing .tile{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--win-ink) 38%,transparent)}
 #fits .last:not(:last-child){height:36px;margin-bottom:4px;padding-bottom:4px;border-bottom:1px solid color-mix(in srgb,var(--win-ink) 38%,transparent);border-radius:3px 3px 0 0}

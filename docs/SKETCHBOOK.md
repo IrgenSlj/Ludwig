@@ -147,11 +147,15 @@ Ctrl 4 opens Assist. The choices stay with the person across books and modes.
 - The menu of a view keeps to what is set often: how the window is split, the look, the light, where one looks from, the drawings. Adjust opens
   the shadows and the sun, Camera the lens and the format. Its foot names the scene that stands, with the one before and after; the name opens all
   of them. Which layers a view leaves out is switched in the window of the layers alone.
-- Every view made from solids has the one list of looks, flat or in 3D: to show, Paper and White; to model, See-through, Lines and By element; in the menu of the view or
-  typed, as `look white`. A drawing begins in Lines; in the others the solids lie under its lines.
+- Every view made from solids has the one list of looks, flat or in 3D: to show, Model and White; to model, X-ray and By element; in the menu of the view or
+  typed, as `look white`. A drawing begins in Drawing, its own lines alone; in the others the solids lie under its lines.
+- X-ray has three sliders (V620): how much there is of the faces, how white they are, and how much thinner and fainter what lies farther off is. With no faces it is
+  the full wireframe, every line as strong as any other at that distance; `look wireframe` or `wireframe` goes there. Files and calls that say `paper`, `see-through` or
+  `lines` are read as Model, X-ray and the wireframe.
+- A press by mouse on a small picture of the menu counts as it goes down; the view shows a look that is only pointed at once the pointer rests on it.
 - Lines, in the menu of a view of 3D, says how wide the lines round the solids and within them are, and is kept with the view.
 - A phone or tablet shows a view that is kept in the sun in soft light, until one presses Sun there. Neither changes the view: a computer, and what is exported or plotted, have the sun.
-- In the look Lines a face stops no click (V448): the solid whose line is under the pointer comes first, then those whose faces lie there, the nearest first;
+- In the wireframe a face stops no click (V448): the solid whose line is under the pointer comes first, then those whose faces lie there, the nearest first;
   one more click there, or Tab, goes one deeper, and a window touches a solid by its lines (`engine/src/view/pick.rs`).
 - In every other look a click stays on the solid in front, and **Tab goes on to those it hides** (V511), the nearest first, and after the last to the first again; Shift Tab goes
   back, here as on a drawing. The one it takes shows through what covers it, and the hint says its name and "2 of 5". What was added with Shift before stays picked.

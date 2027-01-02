@@ -413,6 +413,7 @@ pub static SOLID: Profile = Profile {
         &s::OPEN,
         &s::EXPORT,
         &l::LAYERS,
+        &l::LOOK_DRAWING,
         &l::LOOK_PAPER,
         &l::LOOK_WHITE,
         &l::LOOK_SEE_THROUGH,
@@ -433,6 +434,9 @@ pub static SOLID: Profile = Profile {
         &s::ZOOM_NEXT,
         &l::PREVIOUS,
         &l::SELECT_ALL,
+        &l::SAME_LAYER,
+        &l::SAME_TYPE,
+        &l::SAME_MATERIAL,
         &s::DELETE,
         &l::LOCK_AXIS,
         &l::HORIZONTAL,
@@ -468,12 +472,24 @@ pub static SOLID: Profile = Profile {
     ]),
 };
 
-/// Hide and lock in the window at the pointer.
+/// Hide and lock on top of the window at the pointer: what is chosen and turned about, and under those the rest (V621).
 pub static SHOWS: Group = Group {
     id: "shows",
     name: "Show",
-    rows: &[&l::HIDE, &l::HIDE_OTHERS, &l::SHOW_ALL, &l::LOCK, &l::LOCK_OTHERS, &l::UNLOCK_ALL],
+    rows: &[
+        &l::HIDE,
+        &l::SWAP_HIDDEN,
+        &l::LOCK,
+        &l::SWAP_LOCKED,
+        &l::HIDE_OTHERS,
+        &l::SHOW_ALL,
+        &l::LOCK_OTHERS,
+        &l::UNLOCK_ALL,
+    ],
 };
+/// What chooses all that is as what is chosen, at its foot.
+pub static SAMES: Group =
+    Group { id: "sames", name: "Same", rows: &[&l::SAME_LAYER, &l::SAME_TYPE, &l::SAME_MATERIAL] };
 /// The layers there.
 pub static LAYS: Group = Group {
     id: "lays",

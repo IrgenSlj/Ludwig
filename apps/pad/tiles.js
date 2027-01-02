@@ -12,9 +12,10 @@ export function measures(across, height) {
   return { row: Math.min(34, Math.max(42, Math.min(0.074 * height, 56)) * 0.85 * 0.76), gap: 11, edge: 13, key: 9 };
 }
 
-/** A window's two own widths, px: beside others, and where it has room; no one is made narrower than the first. */
-export const SLIM = 236;
-export const WIDE = 483;
+/** The widths of the windows by themselves, in thirds (V620), px: two thirds are two of one and the gap between them, and so are three. No window is
+ * narrower than one. The pop-ups have the same (tokens.css). */
+export const THIRDS = [236, 483, 730];
+export const [SLIM, WIDE] = THIRDS;
 /** What is in a window stands in two columns from this width on, px. */
 export const TWO = 400;
 /** The least a window opens to, and is pressed together to; and what stays free above the highest one, px. */
@@ -34,41 +35,54 @@ export function asides(all) {
   return all.map((w, i) => i > 0 && (all[0].open || w.keyless || Boolean(w.open && w.aside)));
 }
 
-/** How wide one of `count` windows is: as wide as the person made it, `wide` px; else two have a row each and are wide, one alone
- * and more than two are slim. `own` is the least width of one that needs more, until the person sizes it: folded too, so that
- * its sign stays under the pointer that opens it. */
-export function width(count, wide, across, height, own = 0) {
+/** How wide a window is that has `thirds` by itself: as wide as the person made it, `wide` px, where they did. */
+export function width(thirds, wide, across, height) {
   const m = measures(across, height);
   if (across <= PHONE) return across - m.edge - 2 * m.key - m.row - 1;
   const most = across - 2 * m.edge - m.row - m.key - 80; // beside the keys at the left too
-  return Math.min(wide ? Math.max(wide, SLIM) : Math.max(own, count === 2 ? WIDE : SLIM), most);
+  return Math.min(wide ? Math.max(wide, SLIM) : THIRDS[thirds - 1], most);
+}
+
+/** How many windows of one third stand beside each other between the keys at both sides, where those at the left take `taken` px. */
+export function columns(across, height, taken = 0) {
+  const m = measures(across, height);
+  if (across <= PHONE) return 1;
+  return Math.max(1, Math.floor((across - 2 * (m.edge + m.row + m.key) - taken + m.gap) / (SLIM + m.gap)));
 }
 
 /**
- * The windows from the lowest up, `{ at, tall, open, used }`: `at` counts the keys under its own, `tall` is how high it is
- * open, `used` says how lately it was. Answers how far each one's foot is from the bottom and how high it is. Where all that
- * are open have no room they share the height: none is higher than a share, and one that needs less leaves the rest to the
+ * The windows from the lowest up, `{ at, tall, wide, open, used }`: `at` counts the keys under its own, `tall` is how high it is
+ * open, `used` says how lately it was. Answers how far each one's foot is from the bottom, how far its side is from the keys, and how high it is.
+ * They stand over each other at the keys; one that has no room there is laid as a tile beside those, where it stands lowest (V620), in `across` of the thirds.
+ * Where all that are open have no room either they share the height: none is higher than a share, and one that needs less leaves the rest to the
  * others (V402). In a window so low that a share is under `LEAST`, the ones used longest ago are folded.
  */
-export function stack(all, across, height) {
+export function stack(all, across, height, taken = 0) {
   const m = measures(across, height);
+  const many = columns(across, height, taken);
   const lay = (folded, share) => {
-    let top = 0;
+    const tops = Array(many).fill(0); // how high each third is filled
     return all.map((w) => {
       const tall = w.open && !folded.includes(w) ? Math.max(Math.min(w.tall, share), m.row) : m.row;
-      const below = Math.max(m.edge + w.at * (m.row + m.gap), top && top + m.gap);
-      top = below + tall;
-      return { below, tall };
+      const takes = Math.min(many, Math.max(1, Math.ceil((w.wide + m.gap - 1) / (SLIM + m.gap))));
+      const places = Array.from({ length: many - takes + 1 }, (_, n) => {
+        const top = Math.max(...tops.slice(n, n + takes));
+        // At the keys it stands in the row of its own.
+        return { n, tall, off: n * (SLIM + m.gap), below: Math.max(n ? m.edge : m.edge + w.at * (m.row + m.gap), top && top + m.gap) };
+      });
+      const fits = ({ below }) => below + tall <= height - ABOVE;
+      const { n, ...place } = fits(places[0]) ? places[0] : places.reduce((a, b) => (b.below < a.below ? b : a));
+      tops.fill(place.below + tall, n, n + takes);
+      return { ...place, fits: fits(place) };
     });
   };
-  const fit = (laid) => !laid.length || laid.at(-1).below + laid.at(-1).tall <= height - ABOVE;
   const open = all.filter((w) => w.open).sort((a, b) => a.used - b.used);
   const most = Math.max(LEAST, ...open.map((w) => Math.ceil(w.tall)));
   for (let n = 0; ; n++) {
     const folded = open.slice(0, n);
     for (let share = most; share >= LEAST; share--) {
       const laid = lay(folded, share);
-      if (fit(laid)) return laid;
+      if (laid.every((w) => w.fits)) return laid;
     }
     if (n >= open.length - 1) return lay(folded, LEAST);
   }

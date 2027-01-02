@@ -76,7 +76,7 @@ fn count(r: &Rig) -> usize {
 #[test]
 fn only_what_changes_something_has_a_key() {
     let mut r = rig();
-    let show = ["hide", "hide_others", "lock", "lock_others"];
+    let show = ["hide", "lock", "hide_others", "lock_others"];
     let end = ["to_front", "to_back", "choose", "delete", "properties"];
     choose(&mut r, &[A, B]);
     let two = wheel(&mut r, BESIDE).unwrap();
@@ -98,6 +98,49 @@ fn only_what_changes_something_has_a_key() {
     assert!(tied.contains(&"ungroup") && !tied.contains(&"group"), "one group is not tied again");
 }
 
+/// All that is on the same layer, of the same kind or of the same material is a key away, and grey where that is no more (V621).
+#[test]
+fn all_that_is_like_what_is_chosen_is_a_key_away() {
+    let same = |fits: &FitsView| {
+        let of = fits.same.as_ref().unwrap();
+        let ids: Vec<_> = of.keys.iter().map(|k| k.id).filter(|id| !of.idle.contains(id)).collect();
+        (of.keys.len(), ids)
+    };
+    let mut r = rig();
+    assert_eq!(wheel(&mut r, BESIDE).unwrap().same, None, "nothing is chosen");
+    choose(&mut r, &[C]);
+    let alone = wheel(&mut r, BESIDE).unwrap();
+    assert_eq!(same(&alone), (3, vec!["same_type"]), "no other lies on its layer");
+    choose(&mut r, &[A]);
+    assert_eq!(same(&wheel(&mut r, BESIDE).unwrap()), (3, vec!["same_layer", "same_type"]));
+    r.cmd(r#"{"do":"run","id":"same_layer"}"#);
+    assert_eq!(r.pad.chrome().status.selected, 2, "a and b lie on none");
+    r.cmd(r#"{"do":"run","id":"same_type"}"#);
+    assert_eq!(r.pad.chrome().status.selected, 3, "all are lines");
+    let was = r.pad.book().clone();
+    r.cmd(r#"{"do":"run","id":"same_material"}"#);
+    assert_eq!(
+        (r.pad.chrome().status.selected, *r.pad.book() == was),
+        (3, true),
+        "none has a material: nothing else is chosen"
+    );
+}
+
+/// What is hidden or locked is turned about from there only where something is: else it would hide all there is.
+#[test]
+fn what_is_hidden_is_swapped_from_the_window() {
+    let mut r = rig();
+    choose(&mut r, &[A]);
+    let first = wheel(&mut r, BESIDE).unwrap();
+    let top: Vec<_> = first.groups[0].keys.iter().take(4).map(|k| k.id).collect();
+    assert_eq!(top, ["hide", "swap_hidden", "lock", "swap_locked"], "on top");
+    assert_eq!(first.groups[0].idle, ["swap_hidden", "swap_locked", "show_all", "unlock_all"]);
+    r.cmd(r#"{"do":"run","id":"hide"}"#);
+    r.cmd(r#"{"do":"run","id":"swap_hidden"}"#);
+    let hidden = |id: &str| r.drawn().iter().find(|i| i.meta.id == id).unwrap().mark.off.hidden;
+    assert_eq!(["a", "b", "c"].map(hidden), [false, true, true]);
+}
+
 /// What is out of sight cannot be chosen: with nothing chosen the window has what brings it back (V557).
 #[test]
 fn what_is_hidden_comes_back_from_the_window_with_nothing_chosen() {
@@ -107,14 +150,14 @@ fn what_is_hidden_comes_back_from_the_window_with_nothing_chosen() {
     choose(&mut r, &[A]);
     r.cmd(r#"{"do":"run","id":"hide"}"#);
     let shown = wheel(&mut r, BESIDE).unwrap();
-    assert_eq!((shown.chosen, names(&shown), ids(&shown)), (0, vec!["Show"], vec!["show_all"]));
+    assert_eq!((shown.chosen, names(&shown), ids(&shown)), (0, vec!["Show"], vec!["swap_hidden", "show_all"]));
     r.cmd(r#"{"do":"run","id":"show_all"}"#);
     assert!(r.pad.book().sheets.iter().flat_map(|s| s.live()).all(|i| !i.mark.off.hidden));
     choose(&mut r, &[A]);
     r.cmd(r#"{"do":"run","id":"hide_others"}"#);
     r.cmd(r#"{"do":"cancel"}"#);
     let back = ids(&wheel(&mut r, BESIDE).unwrap());
-    assert_eq!(back, ["hide_others", "show_all"], "the same again brings the others back");
+    assert_eq!(back, ["swap_hidden", "hide_others", "show_all"], "the same again brings the others back");
 }
 
 /// Each key that is not grey does what its command does, for lines, a group and a solid, on a drawing and in 3D.
@@ -148,8 +191,8 @@ fn each_key_of_the_groups_changes_something_and_a_grey_one_nothing() {
         let fits = fresh().pad.chrome().fits.unwrap();
         assert!(names(&fits).starts_with(&["Show"]), "{of}");
         for (group, key) in fits.groups.iter().flat_map(|g| g.keys.iter().map(move |k| (g, k.id))) {
-            // These two ask where, or which layer.
-            if ["make_block", "put_on_layer", "work_on_layer"].contains(&key) {
+            // These ask where, or which layer; and with nothing hidden to swap would hide all.
+            if ["make_block", "put_on_layer", "work_on_layer", "swap_hidden", "swap_locked"].contains(&key) {
                 continue;
             }
             let mut r = fresh();

@@ -1,22 +1,29 @@
 // The windows beside the keys at the bottom right (apps/pad/panelframe.js, frames.js): a line each, which opens under the
 // pointer and stays open at a press; and what stands over the drawing: the line about the parts.
 
-import { asides, measures, most, stack, width } from '../../apps/pad/tiles.js';
+import { asides, columns, measures, most, stack, width } from '../../apps/pad/tiles.js';
 import { words } from '../../apps/pad/facts.js';
 import { check } from './common.mjs';
 import { drawn, on, ready, served, until, wait } from './page.mjs';
 
 const same = (a, b, what) => check(JSON.stringify(a) === JSON.stringify(b), `frames: ${what}: ${JSON.stringify(a)}`);
-const folded = [0, 1, 2].map((at) => ({ at, tall: 200, open: false, used: at }));
+const folded = [0, 1, 2].map((at) => ({ at, tall: 200, wide: 236, open: false, used: at }));
 same(stack(folded, 1200, 800).map((w) => [w.below, w.tall]), [[13, 34], [58, 34], [103, 34]], 'three lines, each in the row of its key');
 const with_ = (...open) => folded.map((w) => ({ ...w, open: open.includes(w.at) }));
 same(stack(with_(1), 1200, 800).map((w) => w.below), [13, 58, 269], 'one that opens pushes up what stands above it alone');
-same(stack(with_(0, 1, 2), 1200, 600).map((w) => [w.below, w.tall]), [[13, 167], [191, 167], [369, 167]], 'without room all share the height (V402)');
+const tiles = (...by) => stack(...by).map((w) => [w.below, w.off, w.tall]);
+same(tiles(with_(0, 1, 2), 1200, 600), [[13, 0, 200], [224, 0, 200], [13, 247, 200]], 'one with no room over the others is a tile beside them (V620)');
+const one = (at, thirds, tall = 300) => ({ at, tall, wide: [236, 483, 730][thirds - 1], open: true, used: at });
+same(tiles([one(0, 2), one(5, 1), one(6, 1)], 1440, 800), [[13, 0, 300], [324, 0, 300], [13, 494, 300]], 'of two of one third the one that has no room over the others goes to the foot beside them');
+same(tiles([one(0, 2), one(1, 2), one(2, 1), one(4, 3)], 1440, 800).map((w) => w[1]), [0, 0, 494, 494], 'and each goes where it stands lowest');
+same([columns(1440, 800), columns(1440, 800, 494), columns(390, 844)], [5, 3, 1], 'as many thirds as there is room for beside the windows at the left');
+// On a window so small that there is one column they share its height.
+same(stack(with_(0, 1, 2), 560 + 100, 600, 300).map((w) => [w.below, w.tall]), [[13, 167], [191, 167], [369, 167]], 'without room all share the height (V402)');
 const uneven = with_(0, 1, 2).map((w, i) => ({ ...w, tall: [120, 400, 400][i] }));
-same(stack(uneven, 1200, 700).map((w) => w.tall), [120, 240, 240], 'one that needs less leaves the rest to the others');
-same(stack(with_(0, 1, 2), 1200, 400).map((w) => w.tall > 100), [false, true, true], 'where a share is too low to read, the one used longest ago folds');
-same([1, 2, 3].map((n) => width(n, null, 1200, 800)), [236, 483, 236], 'two have a wide row each, one or three are slim');
-same([width(1, 612, 1200, 800), width(2, 90, 1200, 800), width(1, 5000, 1200, 800), width(1, null, 1200, 800, 360)], [612, 236, 1051, 360], 'as wide as a person drew it, within the window');
+same(stack(uneven, 660, 700, 300).map((w) => w.tall), [120, 240, 240], 'one that needs less leaves the rest to the others');
+same(stack(with_(0, 1, 2), 660, 400, 300).map((w) => w.tall > 100), [false, true, true], 'where a share is too low to read, the one used longest ago folds');
+same([1, 2, 3].map((n) => width(n, null, 1200, 800)), [236, 483, 730], 'one, two or three thirds, however many there are (V620)');
+same([width(1, 612, 1200, 800), width(2, 90, 1200, 800), width(1, 5000, 1200, 800), width(3, null, 768, 1024)], [612, 236, 1051, 619], 'as wide as a person drew it, within the window');
 same([width(1, null, 390, 844), measures(390, 844).row], [317, 44], "a phone's reaches from its edge to the keys");
 same([most(13, 1200, 800), most(103, 1200, 800), most(13, 1200, 400), most(10, 390, 844)], [400, 400, 200, 770], 'half the window at most, on a phone up to the top');
 const left = (...open) => asides(open.map((o) => ({ open: Boolean(o), aside: o === 2 })));
@@ -64,7 +71,7 @@ try {
   await tab.size(1200, 330);
   await settled();
   const low = await on(tab, seen);
-  check(low.line.is === 'open' && low.agent.is === 'open' && low.agent.at[1] >= low.line.at[1] + low.line.at[3] + 10 && low.agent.at[1] + low.agent.at[3] <= 330 - 64, `frames: in a low window they share the height: ${JSON.stringify(low)}`);
+  check(low.line.is === 'open' && low.agent.is === 'open' && (low.agent.at[1] >= low.line.at[1] + low.line.at[3] + 10 || low.agent.at[0] + low.agent.at[2] <= low.line.at[0] - 10) && low.agent.at[1] + low.agent.at[3] <= 330 - 64, `frames: in a low window they share the height: ${JSON.stringify(low)}`);
   const inside = await on(tab, () => ['line', 'agent'].map((id) => document.querySelector(`#${id} .f-body`).getBoundingClientRect().top - document.getElementById(id).getBoundingClientRect().top));
   check(inside.every((n) => n >= -1), `frames: what is in one is not cut off at its top: ${inside}`);
   await tab.size(1200, 800);
@@ -101,7 +108,7 @@ try {
   const title = await middle('#agent .f-head b');
   await tab.drag(title, [title[0] - 300, title[1] - 200]);
   const away = await until(tab, seen, (s) => s.agent.at[1] > 200, 'frames: a window is moved by its title');
-  await until(tab, seen, (s) => s.line.at[2] === 340, 'frames: and the one that stays is alone beside the keys');
+  await until(tab, seen, (s) => s.line.at[2] === 483, 'frames: and the one that stays is as wide as before');
   await settled();
   const now = await middle('#agent .f-head b');
   const twice = async (at) => (await tab.click(...at), await tab.click(...at));
@@ -136,6 +143,13 @@ try {
   same(JSON.parse(await on(tab, () => localStorage.getItem('ludwig.frames/1'))).agent.wide, kept[2] - kept[0], 'the browser keeps its width');
   await twice([(kept[0] + kept[2]) / 2 + 40, kept[1] + 16]);
   await until(tab, box, (is) => is.join() === home.join(), `frames: a double tap gives it its own place and size: ${home}`);
+
+  // Two taps on an edge give back its own width, and nothing else of it (V620).
+  await pull('left', [-90, 0], 'wider once more');
+  await settled();
+  const wider = await on(tab, box);
+  await twice([wider[0] + 2, (wider[1] + wider[3]) / 2]);
+  await until(tab, box, (is) => is.join() === home.join(), `frames: two taps on its edge give it its own width: ${home}`);
 
   // The pin keeps it open and lets it go; the mark is red, and what is not chosen has a thin black line.
   const pin = () => document.querySelector('#agent .pin').getAttribute('aria-pressed');

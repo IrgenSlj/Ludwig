@@ -32,9 +32,9 @@ export class Beneath {
     return under ? this.place(JSON.stringify(under), { under, dress: this.dress, rect: [0, 0, ...under.half] }) : null;
   }
 
-  /** What draws it under the drawing `sheet` in the view `at` of the window, in the look `dress`; null in lines alone, which the drawing has. */
+  /** What draws it under the drawing `sheet` in the view `at` of the window, in the look `dress`; null without one: the drawing has its own lines. */
   drawing(at, sheet, dress) {
-    if (!dress || dress.style === 'lines') return null;
+    if (!dress) return null;
     return this.place(`${at} ${sheet}`, { sheet, dress: () => dress });
   }
 

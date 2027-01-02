@@ -45,6 +45,8 @@ pub(super) fn act(row: &CommandSpec) -> Option<Act> {
     let all = [
         (&l::HIDE, HIDE),
         (&l::LOCK, Act::Lock),
+        (&l::SWAP_HIDDEN, Act::SwapHidden),
+        (&l::SWAP_LOCKED, Act::SwapLocked),
         (&l::HIDE_OTHERS, ALONE),
         (&l::LOCK_OTHERS, FIXED),
         (&l::SHOW_ALL, Act::Show),
@@ -113,6 +115,9 @@ impl Pad {
     pub(super) fn would(&self, act: Act, picked: &Things) -> bool {
         let on = self.things_on();
         let chosen = match act {
+            // With nothing hidden it would hide all there is: that is no key to lie beside the others.
+            Act::SwapHidden => return self.would(Act::Show, picked),
+            Act::SwapLocked => return self.would(Act::Unlock, picked),
             Act::Show | Act::Unlock => self.book.all_things(on.as_ref()),
             Act::Alone(others) if picked.is_empty() => return self.book.things_alone(on.as_ref(), others),
             _ if picked.is_empty() => return false,

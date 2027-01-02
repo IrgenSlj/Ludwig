@@ -5,8 +5,9 @@
 
 import { FINGER } from './brush3d.js';
 import { h, esc, joined, word } from './dom.js';
-import { Hanging, pictured } from './hanging.js';
+import { Hanging, atOnce, pictured } from './hanging.js';
 import { icon } from './icons.js';
+import { FACES, SHADES, dressed, faces, looks, wide } from './looks.js';
 import { askName, beside, keepScene } from './scenes.js';
 import { DISPLAY } from './screen.js';
 import { PERSPECTIVE, SHAPES, drawings, flat, inSpace, places, standing } from './setup.js';
@@ -14,25 +15,18 @@ import { carries } from './viewdrag.js';
 import { ViewSets, picture } from './viewsets.js';
 
 const KINDS = [['plan', 'Plans'], ['section', 'Sections'], ['elevation', 'Elevations'], [undefined, 'Other']];
-/** What the solids look like, by `dress::Style`: one list for 3D and for each drawing made from them, which has its own lines over all (4.12). */
-const LOOKS = [['To show', [['paper', 'Paper', 'Paper and ink'], ['white', 'White', 'White, with thin edges']]], ['To model', [
-  ['see-through', 'See-through', 'All seen through, the edges behind faint'], ['lines', 'Lines', 'Edges alone, those behind faint'],
-  ['element', 'By element', 'Coloured by what each part says'],
-]]];
 /** The light of those that cast a shade, by `shine::Kind`; and the sun's two numbers, degrees. */
 const LIGHTS = [['soft', 'Soft', 'Light from everywhere, a shade on the ground'], ['drawing', 'Drawing', 'From the upper left, as shadows are drawn'], ['sun', 'Sun', 'From where you put the sun']];
 const SUN = [['Round', 0, 360, 'Where the sun stands, round the model'], ['Height', 1, 90, 'How high it stands: low, and shadows are long']];
-/** How wide the lines of a look are, px, and what each look has of its own. */
+/** How wide the lines of a look are, px. */
 const LINES = [['Outline', 0, 8, 'How wide the line round the solids is: 0 is no wider than the edges within', 0.5], ['Edges', 0, 8, 'How wide the edges within the solids are: 0.5 is the thinnest, 0 is none', 0.5]];
-const WIDE = { paper: [2, 0.5], element: [2, 0.5], lines: [0, 1.5] };
 /** And of the shadows in any light, percent. */
 const SHADOWS = [['Shadows', 0, 200, 'How strong shadows are: 100 is the usual'], ['Warmth', -100, 100, 'The colour of shadows: below 0 blue, above it brown']];
-const SHADES = ['paper', 'white', 'element'];
 /** Lenses in mm, from a whole room to a far detail; and formats, how wide to how high. */
 const LENSES = [18, 24, 28, 35, 50, 85];
 const FORMATS = [['Window', undefined], ['3:2', [3, 2]], ['16:9', [16, 9]], ['Square', [1, 1]]];
-/** Ms between the two taps of a double one. */
-const TWICE = 400;
+/** Ms between the two taps of a double one, and for how long the pointer rests on a look before the view shows it: one that only crosses it on the way asks for nothing. */
+const [TWICE, RESTS] = [400, 120];
 /** From the right and the top of its view, px. */
 const [RIGHT, DOWN] = [14, 66];
 
@@ -140,7 +134,7 @@ export class ViewKeys {
     const seen = inSpace(at);
     return {
       sub: windows.name(at),
-      rows: [this.split(), ...(windows.looks(at) ? [...this.looks(seen), this.colours(), ...this.lights()] : []), ...(seen ? [this.places(), ...this.camera()] : []), ...this.drawn(), this.shows(), this.picked()],
+      rows: [this.split(), ...(windows.looks(at) ? [...this.looks(seen), this.colours(), ...this.xray(), ...this.lights()] : []), ...(seen ? [this.places(), ...this.camera()] : []), ...this.drawn(), this.shows(), this.picked()],
       foot: this.foot(seen),
     };
   }
@@ -167,9 +161,9 @@ export class ViewKeys {
     return Boolean(tried) && JSON.stringify(tried.at.dress) === tried.wears;
   }
 
-  /** What the view wears; while a look is only pointed at, what it wore before. As it comes 3D is on paper, and a drawing has its lines alone. */
+  /** What the view wears; while a look is only pointed at, what it wore before. As it comes 3D shows the model, and a drawing has its lines alone. */
   get dress() {
-    return (this.tries() ? this.tried.was : this.at.dress) ?? { style: flat(this.at) ? 'lines' : 'paper' };
+    return (this.tries() ? this.tried.was : this.at.dress) ?? { style: flat(this.at) ? 'drawing' : 'model' };
   }
 
   wear(dress) {
@@ -183,6 +177,7 @@ export class ViewKeys {
   /** The view shows a look while it is pointed at. */
   point(dress) {
     this.leave();
+    if (!this.at) return;
     this.tried = { at: this.at, was: this.at.dress };
     this.windows.wears(this.at, dress);
     this.tried.wears = JSON.stringify(this.at.dress);
@@ -192,43 +187,44 @@ export class ViewKeys {
     const { tried } = this;
     const still = this.tries();
     this.tried = null;
+    clearTimeout(this.rests);
     if (still) this.windows.wears(tried.at, tried.was);
   }
 
-  /** The view in hand in another look of the list, as it is typed: `look_see_through`, by its command's id. */
+  /** The view in hand in another look of the list, as it is typed: `look_see_through`, by its command's id (looks.js). */
   typed(id) {
     const at = this.windows.worked;
     if (!at || !this.windows.looks(at)) return false;
-    const { by, lines, ...rest } = at.dress ?? {}; // each look has its own widths
     this.leave();
-    this.windows.wears(at, { ...rest, style: id.slice('look_'.length).replaceAll('_', '-'), ...(by && { by }) }, true);
+    this.windows.wears(at, dressed(id, at.dress, flat(at)), true);
     this.render();
     return true;
   }
 
   /** A small picture of the model. */
-  look(place, dress, attrs) {
+  look(place, dress, { run, ...attrs }) {
     if (this.shown(dress) !== dress.light) dress = { ...dress, light: this.shown(dress) };
-    const el = pictured({ ...attrs, look: h('canvas') });
+    const el = atOnce(pictured({ ...attrs, look: h('canvas') }), run);
     this.windows.solids.portrait(el.querySelector('canvas'), place, dress);
     return el;
   }
 
   looks(seen) {
-    const { style = 'paper', by = 'role', lines, ...rest } = this.dress;
+    const { style } = this.dress;
     const pictures = inSpace(this.at); // only 3D on the screen has the small ones
     const one = ([id, name, title]) => {
-      const dress = { ...rest, style: id, ...(id === 'element' && { by }), ...(id === style && lines && { lines }) }; // each look has its own widths
-      const point = (e) => id !== style && (e.pointerType ?? 'mouse') === 'mouse' && this.point(dress);
-      const [run, more] = [() => this.wear(dress), { onpointerenter: point, onpointerleave: () => this.leave(), onblur: () => this.leave() }];
-      const el = pictures ? this.look(PERSPECTIVE, dress, { name, title, on: id === style, run, more }) : key(name, run, { title, 'aria-pressed': String(id === style), ...more });
+      const dress = id === style ? this.dress : dressed(id, this.dress, flat(this.at));
+      const point = () => id !== style && this.point(dress);
+      const rest = (e) => e.pointerType === 'mouse' && !e.buttons && (this.leave(), (this.rests = setTimeout(point, RESTS)));
+      const [run, more] = [() => this.wear(dress), { onpointerenter: rest, onpointerleave: () => this.leave(), onblur: () => this.leave() }];
+      const el = pictures ? this.look(PERSPECTIVE, dress, { name, title, on: id === style, run, more }) : atOnce(key(name, null, { title, 'aria-pressed': String(id === style), ...more }), run);
       // The keyboard's focus does as the pointer does; the focus that a press gives does not.
-      el.addEventListener('focus', (e) => el.matches(':focus-visible') && point(e));
+      el.addEventListener('focus', () => el.matches(':focus-visible') && point());
       return el;
     };
-    const all = row('Look', LOOKS.map(([what, looks]) => {
+    const all = row('Look', looks(flat(this.at)).map(([what, all]) => {
       const group = h('div', { class: 'looks', role: 'group', 'aria-label': what }, `<small>${what}</small>`);
-      group.append(...looks.map(one));
+      group.append(...all.map(one));
       return group;
     }), pictures);
     if (!seen) return [all];
@@ -246,10 +242,17 @@ export class ViewKeys {
     return row('Colours', this.windows.solids.labels.map(({ id, name }) => key(name, () => this.wear({ ...rest, style, by: id }), { 'aria-pressed': String(by === id), title: `Coloured by ${name}` })));
   }
 
+  /** How much of the faces X-ray has, how white they are, and how what lies farther off fades. */
+  xray() {
+    const { style } = this.dress;
+    if (style !== 'x-ray') return [];
+    return this.pair('xray', FACES, faces(this.dress), (more) => ({ ...this.dress, ...more }), '%', (name) => ({ Faces: 'How much there is of the faces', White: 'How white the faces are', Depth: 'How much what lies farther off fades' })[name]);
+  }
+
   /** How wide the lines of its look are, round the solids and within them. */
   widths() {
-    const { style = 'paper', lines = WIDE[style] ?? [0, 0.5], ...rest } = this.dress;
-    const told = this.fold('lines', `Lines ${lines[0] ? `${lines[0]} · ` : ''}${lines[1]} px`, 'How wide the lines are, round the solids and within them');
+    const { style = 'model', lines = wide(this.dress), ...rest } = this.dress;
+    const told = this.fold('lines', `Lines ${lines[0] ? `${lines[0]} · ` : ''}${Math.round(lines[1] * 10) / 10} px`, 'How wide the lines are, round the solids and within them');
     told.classList.add('told');
     if (!this.unfolded.has('lines')) return [told];
     const rows = SHADES.includes(style) ? LINES : LINES.map((of) => of.with(1, of[0] === 'Edges' ? 0.5 : 0)); // without a shade the edges are all there is to see
@@ -286,7 +289,7 @@ export class ViewKeys {
 
   /** Where the light comes from, for the sun which way it stands, and how its shadows are. */
   lights() {
-    const { style = 'paper', light = 'soft', sun = [200, 45], shadows = [100, 0], ...rest } = this.dress;
+    const { style = 'model', light = 'soft', sun = [200, 45], shadows = [100, 0], ...rest } = this.dress;
     if (!SHADES.includes(style)) return [];
     const lit = (more) => ({ style, light, sun, shadows, ...rest, ...more });
     const shown = this.shown({ light });
@@ -396,7 +399,7 @@ export class ViewKeys {
 
   figures(cls) {
     const { figures, ...dress } = this.dress;
-    return key('Drawings', () => this.wear({ style: 'paper', ...dress, figures: !figures }), {
+    return key('Drawings', () => this.wear({ style: 'model', ...dress, figures: !figures }), {
       class: cls, 'aria-pressed': String(!!figures), 'aria-label': 'Show the drawings', title: 'What is drawn on the plans, sections and elevations, in its place',
     });
   }

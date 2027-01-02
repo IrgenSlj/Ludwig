@@ -27,7 +27,6 @@ pub use schema::{COMMIT, DRAW, INSPECT, MEASURE, PROPOSE, ROWS, SETTINGS, TALK, 
 use crate::check;
 use crate::port::{Document, Query, Refusal, Scope, Views};
 use ludwig_book::dress::Style;
-use ludwig_book::json::Named;
 use ludwig_ops::table;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
@@ -38,6 +37,9 @@ static TOOLS: [Tool; 8] = [ROWS, INSPECT, MEASURE, PROPOSE, COMMIT, VIEWS, SETTI
 static IN_ONE: [Tool; 7] = [ROWS, INSPECT, MEASURE, DRAW, VIEWS, SETTINGS, TALK];
 /// The shapes of the window with how many views each has, as `apps/pad/setup.js` lays them out.
 const SHAPES: [(&str, usize); 5] = [("one", 1), ("beside", 2), ("above", 2), ("three", 3), ("four", 4)];
+
+/// What the solids look like in a view, as `apps/pad/looks.js` has it: the styles, X-ray with no faces, and a drawing's own lines alone.
+const LOOKS: [&str; 6] = ["model", "white", "x-ray", "wireframe", "element", "drawing"];
 
 /// What a look says that is the same as the one before.
 const AGAIN: &str = "You looked at this before and nothing has changed: use what you read, or look at something else.";
@@ -678,8 +680,8 @@ fn views(doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
         })
     });
     let look = a.text("look")?;
-    if let Some(look) = look.filter(|look| !Style::NAMES.contains(look)) {
-        return Err(bad(format!("`look`: `{look}` is not {}", Style::NAMES.join(", "))));
+    if let Some(look) = look.filter(|look| !LOOKS.contains(look) && Style::was(look).is_none()) {
+        return Err(bad(format!("`look`: `{look}` is not {}", LOOKS.join(", "))));
     }
     let number = |key: &str, least: f64, most: f64| {
         let read = |v: &Value| v.as_f64().filter(|x| (least..=most).contains(x));

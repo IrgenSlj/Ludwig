@@ -22,10 +22,10 @@ export class PanelFrame {
   /**
    * `el` becomes a window of `side`; `key` opens it, where it has one, and `toggle()` is what a press on it does; without one it stands at the key `by`. `way` is where it stands:
    * `right`, where `at()` says how many keys stand under its own, or `left`. While `busy()` Esc is not its.
-   * `own` is its least width, px, where slim is too narrow. A `steady` one does not shrink while one types in it.
+   * `thirds` says how wide it is by itself (`THIRDS`). A `steady` one does not shrink while one types in it.
    */
-  constructor(side, el, { id, name, sign, key, toggle, way = 'right', at, busy, own = 0, steady = false }) {
-    Object.assign(this, { side, el, id, key, way, at, busy, own, steady, on: false, over: false, stands: false, held: false, aside: false, used: 0, tall: 0 });
+  constructor(side, el, { id, name, sign, key, toggle, way = 'right', at, busy, thirds = 1, steady = false }) {
+    Object.assign(this, { side, el, id, key, way, at, busy, thirds, steady, on: false, over: false, stands: false, held: false, aside: false, used: 0, tall: 0 });
     Object.assign(this, { kept: false, wide: null, high: null, moved: null, by: null }, side.kept[id]);
     el.classList.add('panel', 'framed');
     this.title = h('b');
@@ -150,7 +150,8 @@ export class PanelFrame {
     }
   }
 
-  /** Two taps on an empty place of it: it stands where it belongs again, as large as it is by itself (V277). */
+  /** Two taps on an empty place of it: it stands where it belongs again, as large as it is by itself (V277). On an edge they give back only the size that the
+   * edge draws, and the side across from it stays (V620). */
   doubled() {
     let [down, last] = [null, null];
     const near = (a, b) => a && Math.hypot(a.x - b.x, a.y - b.y) < NEAR;
@@ -162,7 +163,16 @@ export class PanelFrame {
       const empty = !e.target.closest(PRESSED) && getComputedStyle(e.target).userSelect !== 'text';
       if (!empty || this.side.phone || !near(down, now)) return (last = null);
       if (!near(last, now) || now.t - last.t > TWICE) return (last = now);
-      this.moved = this.wide = this.high = last = null;
+      last = null;
+      const edge = e.target.closest('.f-edge')?.classList;
+      if (!edge) this.moved = this.wide = this.high = null;
+      const { right, bottom } = this.el.getBoundingClientRect();
+      if (edge?.contains('left') || edge?.contains('right')) this.wide = null;
+      if (edge?.contains('top') || edge?.contains('bottom')) this.high = null;
+      this.side.changed(this);
+      if (!this.moved) return;
+      if (edge.contains('left')) this.moved[0] = right - parseFloat(this.el.style.width);
+      if (edge.contains('bottom')) this.moved[1] = innerHeight - bottom;
       this.side.changed(this);
     }, true);
   }

@@ -20,8 +20,6 @@ import { TalkView, parted } from './talkview.js';
 const TITLE = 'AI: none, a model on this computer, or a program that is connected (Ctrl 8)';
 /** What may answer, as the window calls it. */
 const WHO = [['local', 'Local model'], ['mcp', 'MCP'], ['none', 'No AI']];
-/** Its least width, px: a talk needs more than a slim window has. */
-const LEAST = 360;
 
 /** The three choices, and what each means: the pad decides by it which steps wait (N3.8b, V256). */
 const ASK = [
@@ -73,7 +71,7 @@ export class Agent {
     this.away = h('button', { type: 'button', id: 'agent-at', class: 'flat', hidden: '', onclick: () => this.along() });
     document.body.append(this.key, this.away);
     this.frame = new PanelFrame(side, el, {
-      id: 'agent', name: 'AI', sign: keyIcon('ai'), key: this.key, toggle: () => this.toggle(), own: LEAST,
+      id: 'agent', name: 'AI', sign: keyIcon('ai'), key: this.key, toggle: () => this.toggle(), thirds: 2,
       at: () => 1,
     });
     this.name = h('button', { type: 'button', class: 'name', title: 'Choose what may answer', onclick: () => this.choose(!this.choosing) });

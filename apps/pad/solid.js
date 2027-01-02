@@ -44,7 +44,7 @@ const NONE = new Uint8Array();
 /**
  * A 3D view of the window (windows.js makes them): `n` is its number in the module, `el` takes its pointer, `box` is
  * `[x, y, width, height]` in px, and it looks from `place`, a number of the table of views (setup.js), or from the kept view of the name
- * `kept`; `dress` is what the solids look like there (`ludwig_book::dress`), paper where it says none. This file adds `key`, the colours of
+ * `kept`; `dress` is what the solids look like there (`ludwig_book::dress`), the model where it says none. This file adds `key`, the colours of
  * elements, `looks`, what to paint with, and `stood` and `sized`, what the module `by` was last told.
  */
 export class Solids {
@@ -469,10 +469,10 @@ export class Solids {
     this.x.solid_look(v.n);
     let said;
     try {
-      said = ask(tell && (v.dress ?? { style: 'paper' }));
+      said = ask(tell && (v.dress ?? { style: 'model' }));
     } catch (e) {
       if (!this.x) throw e;
-      said = ask({ style: 'paper' }); // a set-up kept by another version
+      said = ask({ style: 'model' }); // a set-up kept by another version
     }
     ({ dress: v.dress, key: v.key } = JSON.parse(new TextDecoder().decode(said)));
     if (!this.sunny && v.dress?.light === 'sun') ask({ ...v.dress, light: 'soft' }); // the view keeps what the file says

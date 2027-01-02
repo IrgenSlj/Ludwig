@@ -10,7 +10,15 @@ const NOTCH = 60;
 /** Ms without a scroll, and the next is told anew: nobody changes from the one to the other within a movement. */
 const PAUSE = 400;
 
+/** Px a ms of a slide that turns half as far as a slow one: a Mac makes a quick one up to ten times as long as the fingers went, and lets it run on. */
+const BRISK = 1.5;
+/** How far each hand turns 3D, as a share of the quarter of a degree a px that the engine takes: a mouse goes across two screens, a finger over a phone. */
+const HANDS = { mouse: 0.5, slide: 0.5, touch: 0.8, pen: 0.8 };
+/** So many times the usual, as set by the person (V623). */
+export const turning = { by: 1 };
+
 let [last, notched] = [-Infinity, false];
+let [pace, then] = [0, -Infinity];
 
 /** Whether a wheel went this `far`, px, and `turned` as much, 120ths of a notch. Where the two are one number, a wheel's is whole notches. */
 const byWheel = (far, turned) =>
@@ -29,4 +37,19 @@ export function scrolled(e, page) {
   const notches = Math.max(turned / 120 || 1, far % SLOW ? 0 : 1);
   const more = Math.max(1, (NOTCH * notches) / (far * unit));
   return { dx: dx * more, dy: dy * more, notched };
+}
+
+/** What the drag or the slide `e` of this many px is to a turn of 3D. A drag goes as far as the hand, there and back; a slide, whose px the
+ * system has quickened, goes the less the faster it is, so a flick is no spin. */
+export function turned(e, dx, dy) {
+  let by = turning.by * (HANDS[e.type === 'wheel' ? 'slide' : e.pointerType] ?? HANDS.mouse);
+  if (e.type === 'wheel') {
+    const ms = e.timeStamp - then;
+    then = e.timeStamp;
+    const begins = ms > PAUSE;
+    const now = Math.hypot(dx, dy) / (begins ? 16 : Math.min(Math.max(ms, 8), 50));
+    pace = begins ? now : pace * 0.6 + now * 0.4;
+    by /= 1 + pace / BRISK;
+  }
+  return [dx * by, dy * by];
 }

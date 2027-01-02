@@ -95,6 +95,18 @@ export class Hanging extends Popup {
   }
 }
 
+/** Has a press by mouse on `el` count as it goes down, so that a hand still on its way does not lose it by letting go beside (V620). A finger, which
+ * may be about to scroll, and the keyboard count with the click. */
+export function atOnce(el, run) {
+  let counted = false;
+  el.addEventListener('pointerdown', (e) => {
+    counted = e.pointerType === 'mouse' && e.button === 0;
+    if (counted) run();
+  });
+  el.addEventListener('click', (e) => (e.detail && counted ? undefined : run()));
+  return el;
+}
+
 /** A small picture with its name under it: `{ name, title, says, on, run, look }`, `look` an element or an address. */
 export function pictured({ name, title, says, on, run, look, more }) {
   const el = h('button', { class: 'pictured', title: title ?? name, 'aria-pressed': on === undefined ? null : String(on), onclick: run, ...more });

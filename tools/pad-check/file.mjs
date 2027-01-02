@@ -234,7 +234,7 @@ try {
     const { left, top, width } = document.getElementById('file').getBoundingClientRect();
     return [left, top, width].map(Math.round).join();
   };
-  await until(tab, place, (p) => p === '80,68,483', 'file: where it hangs');
+  await until(tab, place, (p) => p === '80,68,730', 'file: where it hangs, over the whole of the standard width (V622)');
   await tab.size(390, 844);
   await until(tab, place, (p) => p === '10,68,317', 'file: on a phone');
   await on(tab, () => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));

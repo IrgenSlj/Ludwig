@@ -25,7 +25,7 @@ export class Lists {
     this.key = key(false, { id: 'layers-key', title: TITLE, 'aria-label': TITLE, 'aria-controls': 'layers', onclick: toggle }, keyIcon('layers'));
     this.el = h('div', { id: 'layers', class: 'popup', role: 'group', 'aria-label': 'Lists' });
     document.body.append(this.el);
-    this.frame = new PanelFrame(side, this.el, { id: 'layers', name: 'Layers', sign: keyIcon('layers'), key: this.key, toggle, way: 'left', busy: () => this.of.layers.drag?.moves });
+    this.frame = new PanelFrame(side, this.el, { id: 'layers', name: 'Layers', sign: keyIcon('layers'), key: this.key, toggle, way: 'left', thirds: 2, busy: () => this.of.layers.drag?.moves });
     this.signs = joined(Object.entries(LISTS).map(([id, [sign, name]]) =>
       h('button', { 'data-list': id, title: name, 'aria-label': name, onclick: () => this.pick(id) }, keyIcon(sign, true))), true);
     this.signs.role = 'group';

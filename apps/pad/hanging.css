@@ -1,5 +1,5 @@
 /* The windows that hang from the top (hanging.js): the file window and the menu of a view. They lie over everything. */
-.hang{width:min(var(--window-wide),calc(100vw - 16px));padding:0;gap:0;z-index:7}
+.hang{width:min(var(--window-whole),calc(100vw - 16px));padding:0;gap:0;z-index:7}
 .hang.on{animation:hangs var(--slide)}
 @keyframes hangs{from{clip-path:inset(0 -2px 100% -2px)}to{clip-path:inset(-2px)}}
 .hang .head{flex:none;height:34px;margin:0;padding:0 7px 0 12px}

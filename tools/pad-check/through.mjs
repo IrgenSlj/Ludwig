@@ -1,4 +1,4 @@
-// In the look Lines a face stops no click (2.45, V448): a small box inside a large one is picked by its line, by a second click on the same
+// In the wireframe a face stops no click (2.45, V448): a small box inside a large one is picked by its line, by a second click on the same
 // place, and by a window round it. In a look with faces the large one hides it.
 
 import { check } from './common.mjs';
@@ -53,8 +53,8 @@ try {
   await none();
   await until(tab, () => window.pad.solids.stale, (s) => !s, 'through: it is drawn there');
   await on(tab, () => window.pad.windows.show(window.pad.solids.eye, { place: 1 }));
-  const wears = async (style) => {
-    await on(tab, (style) => window.pad.solids.wears(window.pad.solids.eye, { style }), style);
+  const wears = async (style, xray) => {
+    await on(tab, (style, xray) => window.pad.solids.wears(window.pad.solids.eye, { style, xray }), style, xray);
     await drawn(tab);
   };
   const click = async (dx, dy) => {
@@ -74,7 +74,7 @@ try {
   const tabs = [await key(false), await key(false), await key(true)];
   check(tabs.join(' ') === 'Small,true Large,false Small,true', `through: Tab takes what a face hides, and Shift Tab goes back: ${tabs}`);
   await none();
-  await wears('lines');
+  await wears('x-ray', [0, 0, 50]);
   const edge = await on(tab, half);
   check(edge > 20, `through: the small box is found by its line: ${edge}`);
   check((await click(edge, 30)) === 'Small', `through: a click on its line picks it: ${await on(tab, picked)}`);

@@ -74,8 +74,8 @@ try {
     await on(tab, () => window.pad.windows.zoomEach('zoom_all'));
     await menu(tab);
     const first = await on(tab, row);
-    check(first === (name === 'top' ? 'Paper,White,See-through,Lines*,By element' : 'Paper,White,See-through,Lines,By element*'), `drawn-looks: ${shown} has the one list: ${first}`);
-    if (name !== 'top') await look(tab, 'Lines');
+    check(first === (name === 'top' ? 'Drawing*,Model,White,X-ray,By element' : 'Drawing,Model,White,X-ray,By element*'), `drawn-looks: ${shown} has the one list: ${first}`);
+    if (name !== 'top') await look(tab, 'Drawing');
     await until(tab, at, ([[edge]]) => edge < 160, `drawn-looks: the lines of ${shown} are on the screen`, [[0, h / 2]]);
     await on(tab, other, true);
     await look(tab, 'By element');
@@ -88,9 +88,9 @@ try {
     // What a section cuts is white, as its drawing has it.
     check(there.every(name === 'section_front' ? (c) => !coloured(c) : coloured), `drawn-looks: ${shown}, the box where its lines are: ${JSON.stringify(there)}`);
     check(!none.some(coloured), `drawn-looks: ${shown}, and nothing round it: ${JSON.stringify(none)}`);
-    // Every look is another picture of it, and Lines is the drawing as it was.
+    // Every look is another picture of it, and Drawing is the drawing as it was.
     const off = [];
-    for (const one of ['Paper', 'White', 'See-through', 'Lines']) {
+    for (const one of ['Model', 'White', 'X-ray', 'Drawing']) {
       await look(tab, one);
       await until(tab, painted, (all) => all.every(Boolean), `drawn-looks: ${shown} in ${one}`);
       off.push(await on(tab, other));
@@ -151,7 +151,7 @@ try {
   const styles = () => window.pad.windows.now.parts.map((p) => p.dress?.style).join();
   const asks = (asked) => JSON.parse(window.pad.answer(JSON.stringify({ ask: 'views', ...asked })));
   await on(tab, asks, { shape: 'beside', show: [sheet, 'Axonometric'], look: 'see-through' });
-  await until(tab, styles, (t) => t === 'see-through,see-through', 'drawn-looks: a call gives a drawing and 3D one look');
+  await until(tab, styles, (t) => t === 'x-ray,x-ray', 'drawn-looks: a call gives a drawing and 3D one look');
   await until(tab, () => { const { canvas } = window.pad.solids; return canvas.width / canvas.clientWidth / devicePixelRatio; }, (n) => Math.abs(n - 1) < 0.01, 'drawn-looks: 3D has its size again after pictures');
   await on(tab, asks, { show: [sheet], look: 'element' });
   await until(tab, styles, (t) => t === 'element', 'drawn-looks: and the drawing it names another');

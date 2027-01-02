@@ -1,5 +1,6 @@
 // The window of commands at the pointer (T7, V246, V438): the wheel clicked opens it where it happened, with the usual commands of the mode
-// as pictures, what fits what is chosen in groups (V557), then the last command and the latest ones as rows (V393), and Properties at the bottom. Two fingers tapped bring it too. By Change they are the person's own: a picture pressed goes out, a row pressed comes in. While a tool looks for
+// as pictures, over them what hides and locks (V621), under them what fits what is chosen in groups (V557), then the last command and the latest ones as rows (V393); at
+// the foot what chooses all that is alike, and the windows of what is chosen. Two fingers tapped bring it too. By Change they are the person's own: a picture pressed goes out, a row pressed comes in. While a tool looks for
 // a place it has the snaps for that one place instead (V402). The pad says which (crates/sketchbook/src/pad/fitting.rs, own_keys.rs);
 // this file paints them.
 
@@ -19,19 +20,27 @@ const row = (e, last, run) =>
 const WORDS = {
   put_on_layer: 'Put on', work_on_layer: 'Work on', hide_layer: 'Hide', lock_layer: 'Lock', layer_alone: 'Alone', show_layers: 'Show all',
 };
-const SHORT = { hide_others: 'Hide others', lock_others: 'Lock others', make_block: 'Block', take_apart: 'Unblock', to_front: 'To front', to_back: 'To back', restore: 'Restore' };
-/** A group over what is chosen (V557): a key that would change nothing is grey, and keeps its place. */
-const grouped = ({ name, keys, idle }, does) => {
-  const all = keys.map((k) => {
+const SHORT = {
+  swap_hidden: 'Swap hidden', swap_locked: 'Swap locks', same_layer: 'Layer', same_type: 'Type', same_material: 'Material',
+  hide_others: 'Hide others', lock_others: 'Lock others', make_block: 'Block', take_apart: 'Unblock', to_front: 'To front', to_back: 'To back', restore: 'Restore',
+};
+/** The group that stands on top, without its name: what hides and locks (V621). */
+const TOP = 'Show';
+/** The keys of a group (V557): one that would change nothing is grey, and keeps its place. */
+const words = ({ keys, idle }, does) =>
+  keys.map((k) => {
     const word = WORDS[k.id] ?? SHORT[k.id] ?? k.name;
     return h('button', { class: 'tile word', 'data-run': k.id, title: k.by ? `${k.name} (${k.by})` : k.name, 'aria-label': k.name, disabled: idle.includes(k.id) ? '' : null, onclick: does(k.id) }, word);
   });
+/** A group over what is chosen, its name before it. */
+const grouped = (group, does) => {
+  const [{ name }, all] = [group, words(group, does)];
   const el = h('div', { class: 'tiles named', role: 'group', 'aria-label': name });
   el.append(h('span', { class: 'of', style: `grid-row:1/span ${Math.ceil(all.length / 3)}` }, name), ...all);
   return el;
 };
 const tile = (e, run) =>
-  h('button', { class: WORDS[e.id] ? 'tile word' : 'tile', 'data-run': e.id, title: e.by ? `${e.name} (${e.by})` : e.name, 'aria-label': e.name, onclick: run }, WORDS[e.id] ?? icon(e.id, 24));
+  h('button', { class: WORDS[e.id] ? 'tile word' : 'tile', 'data-run': e.id, title: e.by ? `${e.name} (${e.by})` : e.name, 'aria-label': e.name, onclick: run }, WORDS[e.id] ?? icon(LIKE[e.id] ?? e.id, 24));
 
 const snap = (id, name, inside, run) => h('button', { class: 'tile snap', 'data-snap': id, title: `${name}, for the next place`, onclick: run }, `${inside}<span>${esc(name)}</span>`);
 
@@ -82,7 +91,8 @@ export class Fits extends Popup {
     this.shown = now;
     this.gone();
     if (!now) return void (this.changing = false);
-    const { at, chosen, again, groups, keys, usual, latest, own, snaps } = s.fits;
+    const { at, chosen, again, groups: every, same, keys, usual, latest, own, snaps } = s.fits;
+    const [top, groups] = [every.find((g) => g.name === TOP), every.filter((g) => g.name !== TOP)];
     const whole = usual.length > 0 || own;
     const zero = this.zero();
     const [x, y] = [zero.left + at[0], zero.top + at[1]];
@@ -93,11 +103,11 @@ export class Fits extends Popup {
     const does = (id, on) => () => (changing ? this.send({ do: 'own_key', id, on }) : (this.close(), this.act(id)));
     // What stands in a group or a row is not there twice, and over what is chosen the layers have their group or nothing to do.
     // While the window is changed all of it is there: then it is what the person put in.
-    const below = new Set([...groups.flatMap((g) => g.keys), ...keys].map((k) => k.id));
+    const below = new Set([...every.flatMap((g) => g.keys), ...keys].map((k) => k.id));
     const twice = (k) => !changing && (below.has(k.id) || (chosen > 0 && k.id in WORDS));
     const all = usual.filter((k) => !twice(k)).map((k) => tile(k, does(k.id, false)));
-    const words = all.findIndex((t) => t.classList.contains('word'));
-    if (words >= 0) all.splice(words, 0, h('span', { class: 'of' }, 'Layers'));
+    const layers = all.findIndex((t) => t.classList.contains('word'));
+    if (layers >= 0) all.splice(layers, 0, h('span', { class: 'of' }, 'Layers'));
     tiles.append(...all);
     const once = (kind) => () => this.send({ do: 'once', kind });
     if (snaps) tiles.append(...snaps.map((k) => snap(k.id, k.name, sign(k.lines), once(k.id))), snap('none', 'None', '', once('none')));
@@ -108,15 +118,20 @@ export class Fits extends Popup {
       this.render(s);
     };
     const foot = h('div', { class: 'own' });
-    foot.append(h('button', { 'data-own': 'change', 'aria-pressed': String(changing), onclick: change }, changing ? 'Done' : 'Change'));
+    if (!changing && !snaps) foot.append(...keys.map((k) => tile(k, does(k.id))));
+    if (whole) foot.append(h('button', { 'data-own': 'change', 'aria-pressed': String(changing), onclick: change }, changing ? 'Done' : 'Change'));
     if (changing && own) foot.append(h('button', { 'data-own': 'usual', onclick: () => this.send({ do: 'own_key' }) }, 'Usual ones'));
+    const over = top && !snaps && !changing && h('div', { class: 'tiles top', role: 'group', 'aria-label': top.name });
+    if (over) over.append(...words(top, does));
     this.rows = () => [
+      over,
       (usual.length > 0 || snaps) && tiles,
       ...(snaps || changing ? [] : groups.map((g) => grouped(g, does))),
       ...(snaps ? [] : changing
         ? [again, ...latest].filter((k) => k && !has(k.id)).map((k) => row(k, false, does(k.id, true)))
-        : [again && row(again, true, () => (this.close(), this.send({ do: 'again' }))), ...[...latest, ...keys].map((k) => row(k, false, does(k.id)))]),
-      whole && foot,
+        : [again && row(again, true, () => (this.close(), this.send({ do: 'again' }))), ...latest.map((k) => row(k, false, does(k.id)))]),
+      same && !snaps && !changing && grouped(same, does),
+      foot.childElementCount > 0 && foot,
     ];
     this.at = { left: x + 4, right: x - 4, top: y - 8 };
     this.el.classList.add('on');

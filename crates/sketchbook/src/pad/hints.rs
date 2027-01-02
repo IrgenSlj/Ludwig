@@ -45,7 +45,7 @@ impl Pad {
         });
         let unseen = self.exchange.in_sight.iter().filter(|v| v.dress.hides(&self.book, to)).map(|v| {
             let look = v.dress.style.name();
-            let says = format!("{} does not show this colour, as its look is {look}: paper shows it", v.name);
+            let says = format!("{} does not show this colour, as its look is {look}: the look model shows it", v.name);
             Hint { key: format!("{look} in {}", v.name), says }
         });
         flat.into_iter().chain(unseen).collect()

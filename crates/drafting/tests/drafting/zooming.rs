@@ -76,7 +76,7 @@ fn z_typed_and_a_letter_shows_all_the_extents_or_the_selection() {
     typed(&mut r, "z");
     assert_eq!(view(&r), near, "it waits for the letter");
     let takes = r.pad.chrome().line.takes;
-    for way in ["window", "A all", "E extents", "S selection", "H home", "P previous"] {
+    for way in ["window", "A all", "page", "S selection", "H home", "P previous"] {
         assert!(takes.contains(way), "and says so: {takes}");
     }
     typed(&mut r, "a");
@@ -92,7 +92,8 @@ fn z_typed_and_a_letter_shows_all_the_extents_or_the_selection() {
     }
 }
 
-/// On a page all is its paper too, and the extents only what is drawn; an empty page shows its paper for both.
+/// On a page all is what is drawn, as the extents are (V625), and the word page shows its paper too; an empty page shows its paper
+/// for each.
 #[test]
 fn the_extents_of_a_page_are_what_is_drawn_on_it() {
     let mut r = drawn(&[]);
@@ -109,8 +110,13 @@ fn the_extents_of_a_page_are_what_is_drawn_on_it() {
     r.pad.commit_proposal(base, &id).unwrap();
     typed(&mut r, "ze");
     assert!(fills(&view(&r), [100.0, 100.0, 200.0, 150.0]), "{:?}", view(&r));
-    typed(&mut r, "za");
-    assert!((view(&r).px_per_unit / paper.px_per_unit - 1.0).abs() < 1e-9);
+    for word in ["page", "paper"] {
+        typed(&mut r, "z");
+        typed(&mut r, word);
+        assert!((view(&r).px_per_unit / paper.px_per_unit - 1.0).abs() < 1e-9, "{word}: {}", answer(&r));
+        typed(&mut r, "za");
+        assert!(fills(&view(&r), [100.0, 100.0, 200.0, 150.0]), "{:?}", view(&r));
+    }
 }
 
 /// With a view of 3D in hand each way is the page's to go, and the drawing behind it stays.
@@ -150,10 +156,14 @@ fn a_look_is_typed_for_the_view_in_hand() {
     for space in ["false", "true"] {
         r.cmd(&format!(r#"{{"do":"in_view","space":{space}}}"#));
         for (text, id) in [
+            ("look drawing", "look_drawing"),
+            ("look model", "look_paper"),
             ("look paper", "look_paper"),
             ("Look white", "look_white"),
-            ("look see", "look_see_through"),
-            ("look lines", "look_lines"),
+            ("look x-ray", "look_see_through"),
+            ("look wireframe", "look_lines"),
+            ("wireframe", "look_lines"),
+            ("xray", "look_see_through"),
             ("look by element", "look_element"),
         ] {
             typed(&mut r, text);

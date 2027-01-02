@@ -34,7 +34,7 @@ export class Materials {
     this.el = h('div', { id: 'materials', class: 'panel', role: 'dialog', 'aria-label': 'Materials' });
     document.body.append(this.key, this.el);
     this.frame = new PanelFrame(side, this.el, {
-      id: 'materials', name: 'Materials', sign: keyIcon('materials'), key: this.key, toggle: () => this.toggle(),
+      id: 'materials', name: 'Materials', sign: keyIcon('materials'), key: this.key, toggle: () => this.toggle(), thirds: 3,
       at: () => 4, // over the one of the scenes
     });
     holds(this);

@@ -3,7 +3,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { check } from './common.mjs';
-import { hands, on, ready, served, until, wait } from './page.mjs';
+import { hands, on, ready, rested, served, until, wait } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -54,8 +54,7 @@ try {
   await on(tab, send, { do: 'run', id: 'properties' }); // nothing is chosen: it waits
   await tab.click(...(await middle('#choose-key')));
   await until(tab, reads, (t) => t === 'Everything 4 | Kind: Lines 3, Circles 1', 'sift: it opens with what is there');
-  await wait(400);
-  const window_ = await on(tab, box, '#sift');
+  const window_ = await rested(tab, box, '#sift');
   check(window_.right < at.left && window_.bottom <= 800 && window_.height > 100, `sift: its window stands beside the corner's keys: ${JSON.stringify([at, window_])}`);
   check((await on(tab, chosen)) === 0, 'sift: opening it chooses nothing');
   check(await on(tab, () => document.querySelector('#sift .f-last button').disabled), 'sift: nothing to clear yet');
@@ -168,8 +167,7 @@ try {
 
   // On a phone it is a window at the foot like the others, with a title.
   await tab.size(390, 780);
-  await wait(400);
-  const low = await on(tab, box, '#sift');
+  const low = await rested(tab, box, '#sift');
   check(low.left === 10 && low.right <= 390 && Math.abs(low.bottom - 770) < 1, `sift: at the foot of a phone: ${JSON.stringify(low)}`);
   check(await on(tab, () => document.querySelector('#sift .f-head').checkVisibility()), 'sift: with a title there');
   await shot(tab, 'SHOT_NARROW');

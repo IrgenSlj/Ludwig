@@ -153,7 +153,7 @@ impl Pane {
             let held = [s::ZOOM_SELECTION.id, s::ZOOM_FIT.id].contains(&id);
             let lit = pad.held_things().seen_on(&pad.book, &pad.sheet, &self.sheet);
             let picked = held.then(|| picked::bounds(&pad.book, &self.sheet, &lit, &mut self.cache)).flatten();
-            let paper = [s::ZOOM_ALL.id, s::ZOOM_HOME.id].contains(&id);
+            let paper = id == s::ZOOM_HOME.id;
             let marks = picked.or_else(|| drawn(&pad.book, &self.sheet, &mut self.cache).filter(|_| !paper));
             if let Some(b) = marks.or_else(|| extent(&pad.book, &self.sheet, &mut self.cache)) {
                 self.fit(b);
@@ -178,9 +178,12 @@ impl Pane {
 impl Pad {
     /// Goes a way of Zoom in the drawing in hand, as the panes do: home, where none is kept, asks for nothing here.
     pub fn zoom_too(&mut self, id: &str) -> Effects {
-        let bare = id == s::ZOOM_HOME.id && !self.has_home(&self.sheet);
-        // A word that is no command moves nothing.
-        let _ = self.run_id(if bare { s::ZOOM_ALL.id } else { id }, "");
+        if id == s::ZOOM_HOME.id && !self.has_home(&self.sheet) {
+            self.show_sheet();
+        } else {
+            // A word that is no command moves nothing.
+            let _ = self.run_id(id, "");
+        }
         self.finish_call()
     }
 

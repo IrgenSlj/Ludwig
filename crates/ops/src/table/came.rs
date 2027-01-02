@@ -220,4 +220,8 @@ pub const CAME: &[&str] = &[
     "show_all",
     "unlock_all",
     "hidden",
+    "look_drawing",
+    "same_layer",
+    "same_type",
+    "same_material",
 ];

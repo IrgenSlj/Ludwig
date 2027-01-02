@@ -72,7 +72,7 @@ const fn seconds(low: f64, high: f64) -> Kind {
     Kind::Number { low, high, unit: "s", apart: Some(Apart::Zero("never")) }
 }
 
-use crate::display::{GROUP_S, IDLE_S, NEAR};
+use crate::display::{GROUP_S, IDLE_S, NEAR, TURN};
 use Kind::{Choice, Number, Step, Switch};
 
 pub static SETTINGS: &[Setting] = &[
@@ -196,6 +196,13 @@ pub static SETTINGS: &[Setting] = &[
         "How quick this device opens and moves a view",
         Switch,
         "display.shown.speed",
+    ),
+    row(
+        ("turning", "Turning in 3D", PEN),
+        "orbit rotate speed sensitivity mouse trackpad stiff slow fast",
+        "How far a drag or a slide turns the view, 1 is the usual",
+        Number { low: TURN.0, high: TURN.1, unit: "times", apart: None },
+        "display.hand.turn",
     ),
     row(("command_line", "Command line", LINE), "type cli", "It is open in 2D and 3D", Switch, "line.open"),
     row(

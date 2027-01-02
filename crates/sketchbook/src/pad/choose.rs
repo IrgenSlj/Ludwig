@@ -13,11 +13,25 @@ use ludwig_book::json::{Out, ToJson};
 use ludwig_book::model::{Item, ItemId, PartId, PlaceId};
 use ludwig_book::paint::{Geom, Part, SELECT};
 use ludwig_book::sift::{self, Asked, Kept, Sifted, Thing};
-use ludwig_ops::REST;
 use ludwig_ops::table::ludwig as l;
+use ludwig_ops::{CommandSpec, REST};
 
-pub(super) static CHOOSE: &[Instant] =
-    &[(&l::CHOOSE, Some(|p, _| p.show_choose())), (&l::SELECT_ALL, Some(|p, _| p.choose_all()))];
+pub(super) static CHOOSE: &[Instant] = &[
+    (&l::CHOOSE, Some(|p, _| p.show_choose())),
+    (&l::SELECT_ALL, Some(|p, _| p.choose_all())),
+    (&l::SAME_LAYER, Some(|p, _| p.choose_alike(&l::SAME_LAYER))),
+    (&l::SAME_TYPE, Some(|p, _| p.choose_alike(&l::SAME_TYPE))),
+    (&l::SAME_MATERIAL, Some(|p, _| p.choose_alike(&l::SAME_MATERIAL))),
+];
+
+/// What a line and a solid are asked for each, as the steps call it.
+fn by(row: &CommandSpec) -> &'static [&'static str] {
+    match row.id {
+        id if id == l::SAME_LAYER.id => &["layer"],
+        id if id == l::SAME_TYPE.id => &["kind", "role"],
+        _ => &["material"],
+    }
+}
 
 /// What is chosen: items of the open sheet, or solids.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -97,10 +111,7 @@ impl Pad {
         // All there is, is what the view in hand works on; what is held may be both.
         let (solids, items) =
             held.map_or((self.in_space, !self.in_space), |h| (!h.solids.is_empty(), !h.items.is_empty()));
-        let mut all = if solids { sift::solids(&self.book) } else { Vec::new() };
-        if let Some(sheet) = self.book.sheet(&self.sheet).filter(|_| items) {
-            all.extend(sift::on(&self.book, sheet));
-        }
+        let mut all = self.in_reach(solids, items);
         if let Some(held) = held {
             all.retain(|t| match t {
                 Thing::Item(item) => held.items.iter().any(|id| id.0 == item.meta.id),
@@ -110,6 +121,39 @@ impl Pad {
             });
         }
         all.into_iter().partition(|t| !t.locked(&self.book))
+    }
+
+    /// The solids, the lines of the open sheet, or both.
+    fn in_reach(&self, solids: bool, items: bool) -> Vec<Thing<'_>> {
+        let mut all = if solids { sift::solids(&self.book) } else { Vec::new() };
+        if let Some(sheet) = self.book.sheet(&self.sheet).filter(|_| items) {
+            all.extend(sift::on(&self.book, sheet));
+        }
+        all
+    }
+
+    /// All that could be chosen and is as what is chosen, by what this command asks.
+    pub(super) fn alike(&self, row: &CommandSpec) -> Held {
+        let now = self.at_hand();
+        let (free, locked) = self.among(Some(&now));
+        let all = self.in_reach(!now.solids.is_empty(), !now.items.is_empty());
+        let all = all.into_iter().filter(|t| !t.locked(&self.book)).collect();
+        held(sift::alike(&self.book, all, &[free, locked].concat(), by(row)).into_iter())
+    }
+
+    fn choose_alike(&mut self, row: &CommandSpec) {
+        if self.at_hand().len() == 0 {
+            return self.refuse("Choose something first: this adds all that is like it".into());
+        }
+        let gives = self.alike(row);
+        if gives.len() == 0 {
+            return self.refuse(format!("What is chosen says no {}", by(row)[0]));
+        }
+        let n = gives.len();
+        match self.gets(gives) {
+            Ok(()) => self.report(format!("{n} chosen")),
+            Err(why) => self.refuse(why.to_string()),
+        }
     }
 
     /// What the steps leave of it.

@@ -19,6 +19,7 @@ import { Player } from './play.js';
 import { stopped } from './stopped.js';
 import { AtPointer } from './atpointer.js';
 import { reliefFrom } from './ground.js';
+import { turning } from './scroll.js';
 import { clockFrom, loadPaint, paintWanted } from './dry.js';
 
 const DRAFTING_WASM = new URL('./drafting.wasm', import.meta.url);
@@ -425,6 +426,7 @@ async function main() {
       chrome.render(s);
       palette.render(s);
       readings(s.display.shown.speed);
+      turning.by = s.display.hand.turn;
       const zero = s.sheets.find((sh) => sh.id === s.sheet)?.zero;
       if (JSON.stringify(zero) !== JSON.stringify(painter.zero)) (painter.zero = zero), painter.again();
       keep(s.prefs);

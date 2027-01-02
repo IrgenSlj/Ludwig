@@ -78,14 +78,14 @@ fn a_material_is_kept_with_the_book_and_an_older_book_is_written_as_it_was() {
 fn a_changed_material_changes_all_that_is_of_it_as_one_step() {
     let (mut book, mut history) = oak();
     let was = book.clone();
-    let steel = tones(&book, Style::Paper)[2];
+    let steel = tones(&book, Style::Model)[2];
     let dark = MatterDef { look: Look { colour: 0x50_3020, ..library("Oak").look }, ..library("Oak") };
     commit(&mut book, &mut history, vec![Edit::SetMaterial { id: mid("m1"), def: dark }], st(4)).unwrap();
-    let now = tones(&book, Style::Paper);
+    let now = tones(&book, Style::Model);
     assert_eq!(now.iter().filter(|t| t.colour == Colour(0x50_3020)).count(), 4);
     assert_eq!(now[2], steel);
     assert!(undo(&mut book, &mut history, st(5)));
-    assert_eq!(tones(&book, Style::Paper), tones(&was, Style::Paper));
+    assert_eq!(tones(&book, Style::Model), tones(&was, Style::Model));
 }
 
 /// A part, a place of it that differs and a type for the next part: each that said the old one says the new one, and no other.
@@ -119,7 +119,7 @@ fn one_is_put_for_another_wherever_that_is_said() {
 #[test]
 fn paper_shows_what_a_part_is_of_and_the_other_looks_do_not() {
     let (mut book, mut history) = oak();
-    let paper = tones(&book, Style::Paper);
+    let paper = tones(&book, Style::Model);
     assert_eq!(paper[0], Tone { colour: Colour(0xc9_a578), cover: 1.0, hides: true, gloss: 0.2, metal: false });
     assert_eq!(paper[2].colour, Colour(Material::Metal.look().colour));
     assert_eq!(
@@ -130,8 +130,8 @@ fn paper_shows_what_a_part_is_of_and_the_other_looks_do_not() {
     let mut painted = def(&book, "columns");
     painted.about.colour = Some(Colour(0x1e_1e1e));
     commit(&mut book, &mut history, vec![Edit::SetPart { id: pid("columns"), def: painted }], st(4)).unwrap();
-    assert!(tones(&book, Style::Paper).iter().all(|t| t.colour == Colour(0x1e_1e1e)));
-    assert!(!tones(&book, Style::Paper)[5].hides, "painted glass is seen through all the same");
+    assert!(tones(&book, Style::Model).iter().all(|t| t.colour == Colour(0x1e_1e1e)));
+    assert!(!tones(&book, Style::Model)[5].hides, "painted glass is seen through all the same");
 }
 
 #[test]
@@ -221,7 +221,7 @@ fn a_material_that_another_copy_removed_is_still_seen_where_it_was_given() {
     merge(&mut other, &ours);
     merge(&mut ours, &theirs);
     assert_eq!(ours, other);
-    assert_eq!(tones(&ours, Style::Paper)[0].colour, Colour(0xc9_a578));
+    assert_eq!(tones(&ours, Style::Model)[0].colour, Colour(0xc9_a578));
     assert_eq!(Fact::Material.of(&ours, ours.part(&pid("columns")).unwrap(), None).unwrap().shown(), "Oak");
     assert_eq!(Book::from_json(&ours.to_json()).unwrap(), ours);
 }

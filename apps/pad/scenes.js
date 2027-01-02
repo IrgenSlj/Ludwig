@@ -56,7 +56,7 @@ export class Scenes {
     this.el = h('div', { id: 'scenes', class: 'panel', role: 'dialog', 'aria-label': 'Scenes' });
     document.body.append(this.key, this.el);
     this.frame = new PanelFrame(side, this.el, {
-      id: 'scenes', name: 'Scenes', sign: keyIcon('scenes'), key: this.key, toggle: () => this.toggle(), busy: () => this.drag.moves,
+      id: 'scenes', name: 'Scenes', sign: keyIcon('scenes'), key: this.key, toggle: () => this.toggle(), thirds: 2, busy: () => this.drag.moves,
       at: () => 3, // over the one of Assist
     });
     holds(this);

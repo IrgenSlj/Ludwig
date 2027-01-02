@@ -5,6 +5,8 @@
 // the part that is drawn in, none (-1) where all are 3D; `own` is its name where a person made it. Of four parts, one of the two lines may be in two pieces, each where it was
 // dragged to: `below` is the upright line under the level one, `right` the level line right of the upright one.
 
+import { renewed } from './looks.js';
+
 /** Each shape: its name, how many parts it has, and which lines part them with the share they start at. */
 export const SHAPES = {
   one: { name: 'One view', count: 1 },
@@ -178,5 +180,5 @@ export function read(setup, views) {
   const right = below === undefined ? piece('right') : undefined;
   const worked = parts[setup.worked] && flat(parts[setup.worked]) ? setup.worked : parts.findIndex(flat);
   const over = Number.isInteger(setup.over?.at) ? setup.over : undefined;
-  return { shape: setup.shape, x: share('x'), y: share('y'), below, right, parts: parts.map((p) => ({ ...p })), worked, own: setup.own, over };
+  return { shape: setup.shape, x: share('x'), y: share('y'), below, right, parts: parts.map((p) => ({ ...p, dress: renewed(p.dress, flat(p)) })), worked, own: setup.own, over };
 }

@@ -162,6 +162,14 @@ A drag on a selection moves it, Alt copies, and Shift keeps the move level, plum
   the same. With nothing chosen it takes the last command at once.
 - **With something chosen too (V438):** a right click is the last command and the wheel is the window, whatever is chosen. So one hand has one
   meaning, and `Move`, then `Move` on the next thing, is one click. Two fingers keep the window, as glass has no other way to it.
+- **What hides and locks is on top (V621):** the owner wants Hide, Swap hidden, Lock and Swap locks there, over the last command; under each pair stand
+  Hide others, Show all, Lock others and Unlock all, so the eight need no name and two rows. At the foot three keys choose all that is as what
+  is chosen: on its layer, of its type, of its material (`sift::alike`). They widen the choice, where Choose by narrows it. Beside Change stand Choose by, Delete and
+  Properties as signs. Swap hidden is grey while nothing is hidden, as it would hide all there is; typed it does that.
+- **How far a drag turns 3D (V623, 2027-01-02):** the owner could spin the model several times with one move. All hands turned it by a quarter of a degree a px:
+  a mouse goes 2,560 px across a wide screen, and a Mac makes of a flick on the trackpad some 3,000 px. Now a mouse turns an eighth of a degree a px, a
+  finger a fifth, and a slide goes the less the faster it is (`turned` in `scroll.js`). A drag stays as far as the hand, so there and back is where it
+  began. The setting Turning in 3D goes from a quarter to three times of that. Rejected: a drag that is quicker when the hand is, as the same way back would end elsewhere.
 - **Rejected:** a menu at the right click (never a menu of commands, C7); the value keys coming up by themselves when the tool starts again.
 - **Would reverse:** people at the owner's tests who miss the value keys on a quick click.
 
@@ -334,6 +342,19 @@ tool or full screen. That press and its tap series draw nothing and never put th
   has its light face and keeps its dark sign. `tools/pad-check/dark.mjs` measures each sign against the paper.
 - **Why:** the owner's wish; one look says "one of these", so a row need not be read to know what a press does.
 - **Would reverse:** a choice that grows past five words, which then becomes a drop-down.
+
+## Windows come in three widths (V620, V622, 2027-01-02)
+
+- **Decision (owner):** a window is one, two or three thirds of 730 px wide: 236, 483 or 730, with 11 px between. Three narrow ones, or a narrow one and a
+  wide one, so fill the same width. One third: Properties, Choose by, Assist, Scale bar, Grid, Settings. Two: Layers and sheets, the command line, the AI chat,
+  Scenes, the settings of a sheet, line types. Three: the file window, the view menu, Materials, Export, Pens and papers. On a phone each is as wide as the phone's column.
+- Heights are free: a window is as high as what it holds, up to the room there is. Each says its thirds to `PanelFrame`; `tokens.css` has the three numbers for the rest.
+- **Tiles (`tiles.js`):** open windows of a corner stand over each other at the keys. One without room there becomes a tile beside them, where it can stand
+  lowest. Only then do they share the height, and last of all the one unused longest folds to its head.
+- A window drawn larger by hand keeps that; a double click on an edge gives back that one size.
+- **Why:** before, a window's width hung on how many were open, so it jumped when another came.
+- **Rejected:** widths of their own for each window (nothing lines up); thirds of the screen (on a wide screen a list of five words is 600 px wide).
+- **Would reverse:** screens so narrow that two thirds and the drawing do not fit beside each other, but are no phone.
 
 ## A sketch over the model stays with the place it was looked at from (V274, V278, ON5 b, 2026-12-27)
 

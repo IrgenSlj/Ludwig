@@ -14,7 +14,7 @@ use crate::tool::{Cx, Things};
 use ludwig_book::json::{Out, ToJson, Value};
 use ludwig_book::model::{Body, ItemId, SheetId};
 use ludwig_book::off::Act;
-use ludwig_ops::modes::{self, AT_CHOSEN, Group, LAYS, Mode, OF_SOLIDS};
+use ludwig_ops::modes::{self, AT_CHOSEN, Group, LAYS, Mode, OF_SOLIDS, SAMES};
 use ludwig_ops::table::{ludwig as l, shared as s};
 use ludwig_ops::{CommandSpec, REST};
 
@@ -34,6 +34,8 @@ pub(super) struct Fitting {
     chosen: usize,
     /// The groups that have something for it, with what each key would do nothing for.
     groups: Vec<(&'static Group, Vec<&'static CommandSpec>)>,
+    /// What would choose nothing more, of those that choose all that is as what is chosen; none where nothing is.
+    same: Option<Vec<&'static CommandSpec>>,
     keys: Vec<&'static CommandSpec>,
     /// With the usual commands of the mode over them, and the latest ones below (V393).
     whole: bool,
@@ -64,7 +66,9 @@ pub struct FitsView {
     pub again: Option<EntryView>,
     /// What can be done with them, in groups that always stand in one order.
     pub groups: Vec<FitGroup>,
-    /// What follows the groups: Choose by, Delete, Properties.
+    /// What chooses all that is as what is chosen (V621).
+    pub same: Option<FitGroup>,
+    /// What stands beside that: Choose by, Delete, Properties.
     pub keys: Vec<EntryView>,
     /// The usual commands of the mode, as pictures.
     pub usual: Vec<EntryView>,
@@ -83,6 +87,7 @@ impl ToJson for FitsView {
             .field("chosen", &self.chosen)
             .field("again", &self.again)
             .field("groups", &self.groups)
+            .field_if(self.same.is_some(), "same", &self.same)
             .field("keys", &self.keys)
             .field("usual", &self.usual)
             .field("latest", &self.latest)
@@ -128,7 +133,9 @@ impl Pad {
         let some = !(keys.is_empty() && groups.is_empty())
             || self.life.again().is_some()
             || whole && (self.has_own_keys() || !self.at_wheel(self.mode).is_empty());
-        self.fitting = some.then_some(Fitting { at, chosen, groups, keys, whole });
+        let more = |row: &&CommandSpec| self.alike(row).len() <= chosen;
+        let same = (rests && chosen > 0).then(|| SAMES.rows.iter().copied().filter(more).collect());
+        self.fitting = some.then_some(Fitting { at, chosen, groups, same, keys, whole });
         self.changed.chrome = true;
     }
 
@@ -236,7 +243,7 @@ impl Pad {
     }
 
     pub(super) fn fits_view(&self) -> Option<FitsView> {
-        let Fitting { at, chosen, groups, keys, whole } = self.fitting.as_ref()?;
+        let Fitting { at, chosen, groups, same, keys, whole } = self.fitting.as_ref()?;
         let bound = self.keys();
         let view = |c: &'static CommandSpec| {
             let (by, alone) = self.reach(c, &bound);
@@ -255,17 +262,23 @@ impl Pad {
         let snaps = if *whole { self.offers_snaps() } else { Vec::new() };
         let usual = if *whole && snaps.is_empty() { self.at_wheel(self.mode) } else { Vec::new() };
         let latest = if *whole { self.life.latest().get(1..).unwrap_or_default() } else { &[] };
-        let grouped: Vec<_> = groups.iter().flat_map(|(group, _)| group.rows.iter().copied()).collect();
-        let grouped_views = groups.iter().map(|(group, idle)| FitGroup {
+        let grouped: Vec<_> = groups
+            .iter()
+            .map(|(group, _)| *group)
+            .chain(same.as_ref().map(|_| &SAMES))
+            .flat_map(|group| group.rows.iter().copied())
+            .collect();
+        let group = |group: &Group, idle: &[&'static CommandSpec]| FitGroup {
             name: group.name,
             keys: views(group.rows, &[]),
             idle: idle.iter().map(|row| row.id).collect(),
-        });
+        };
         Some(FitsView {
             at: [at.x, at.y],
             chosen: *chosen,
             again: self.life.again().map(view),
-            groups: grouped_views.collect(),
+            groups: groups.iter().map(|(of, idle)| group(of, idle)).collect(),
+            same: same.as_ref().map(|idle| group(&SAMES, idle)),
             keys: views(keys, &[]),
             usual: views(&usual, &[]),
             latest: views(latest, &[&usual, keys, &grouped]),

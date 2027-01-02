@@ -1,6 +1,6 @@
 // The windows beside the keys (design system, `Panel`). At the bottom right the command line is lowest, then the AI window,
 // then Assist, the scenes, the materials, Choose by and the properties; at the bottom left the grid's stands over the layers'.
-// One whose key is pressed at the right opens, and those that are open stay so and share the height (V402). At the left one alone
+// One whose key is pressed at the right opens, and those that are open stay so: over each other, then as tiles beside those (V620), then they share the height (V402). At the left one alone
 // stands open, and two fold to a line. One that comes along with a choice is a line beside the one at work.
 // On a phone one is there at a time, whatever its side, and the others are keys. Which one the person keeps open, how large it
 // is and where they put it is kept by the browser.
@@ -31,7 +31,6 @@ export class Frames {
     this.there = {}; // how many stand on each side
     this.lastly = null; // the one used last, which a phone shows
     this.hand = null; // the same, until the sheet is pressed: the one at work
-    this.count = null; // how many the right ones are as wide as, while the one at work must stay as it is
     for (const it of ['resize', 'views']) addEventListener(it, () => this.lay());
     this.low = [...document.querySelectorAll('#bar, #solid-facts, #confirm, #hint')]; // what stands at the foot, over the windows
     addEventListener('words', () => this.lift()); // they come after the windows are laid
@@ -65,7 +64,6 @@ export class Frames {
     const comes = on && !frame.on;
     const still = along && this.hand !== frame && Boolean(this.hand?.open);
     if (on === frame.on && !fresh) return this.lay();
-    if (on !== frame.on && frame.way === 'right') this.count = still ? (this.count ?? this.beside('right').length) : null;
     frame.on = on;
     if (!on) frame.over = frame.stands = frame.held = false;
     if (comes && !still) this.touch(frame);
@@ -141,20 +139,15 @@ export class Frames {
     const on = (way) => shown.filter((w) => w.way === way && (phone || !w.moved));
     const right = on('right');
     const left = on('left');
-    if (!right.some((w) => w.open)) this.count = null;
     const read = right.filter((w) => w.tight).flatMap((w) => [...w.body.querySelectorAll('.f-rows, .talk')].map((el) => [el, el.scrollTop]));
     for (const w of shown) {
-      const wide = width(w.way === 'right' ? (this.count ?? right.length) : 1, w.wide, innerWidth, innerHeight, w.own);
+      const wide = width(w.thirds, w.wide, innerWidth, innerHeight);
       w.el.style.width = `${wide}px`;
       w.el.classList.toggle('wide', wide > 300);
       w.el.classList.toggle('two', wide >= TWO && !phone); // two columns
       w.el.classList.toggle('sized', !phone && Boolean(w.high));
       this.size(w, most((!phone && w.moved?.[1]) || this.home(w)[1], innerWidth, innerHeight));
     }
-    const laid = stack(right.map((w) => ({ at: phone ? 0 : w.at(), tall: w.tall, open: w.open, used: w.used })), innerWidth, innerHeight);
-    const edge = m.edge + m.row + m.key;
-    right.forEach((w, i) => this.put(w, laid[i], { right: `${edge}px`, left: '' }));
-    for (const [el, top] of read) el.scrollTop = top; // measured at its full height, it would have lost its place
     const beside = asides(left.map((w) => ({ open: w.open, aside: w.aside, keyless: !w.key })));
     let next = 0;
     left.forEach((w, i) => {
@@ -164,13 +157,19 @@ export class Frames {
       if (w.aside || !i) next += parseFloat(w.el.style.width) + m.gap;
       this.put(w, { below, tall: w.open ? w.tall : m.row }, { left: `${from + over}px`, right: '' });
     });
+    const wides = (w) => parseFloat(w.el.style.width);
+    const edge = m.edge + m.row + m.key;
+    const taken = left.length ? Math.max(...left.map((w) => parseFloat(w.el.style.left) + wides(w))) + m.gap - edge : 0;
+    const laid = stack(right.map((w) => ({ at: phone ? 0 : w.at(), tall: w.tall, wide: wides(w), open: w.open, used: w.used })), innerWidth, innerHeight, taken);
+    right.forEach((w, i) => this.put(w, laid[i], { right: `${edge + laid[i].off}px`, left: '' }));
+    for (const [el, top] of read) el.scrollTop = top; // measured at its full height, it would have lost its place
     for (const w of shown.filter((w) => w.moved && !phone)) {
       const [x, y] = [Math.min(w.moved[0], innerWidth - w.el.offsetWidth), Math.min(w.moved[1], innerHeight - m.row)].map((n) => Math.max(0, n));
       this.put(w, { below: y, tall: w.open ? w.tall : m.row }, { left: `${x}px`, right: '' });
     }
     const low = phone ? shown : right;
     this.top = Math.max(0, ...low.map((w) => parseFloat(w.el.style.bottom) + parseFloat(w.el.style.height)));
-    this.from = phone ? 0 : innerWidth - edge - Math.max(0, ...right.map((w) => parseFloat(w.el.style.width)));
+    this.from = phone ? 0 : innerWidth - edge - Math.max(0, ...right.map((w, i) => laid[i].off + wides(w)));
     this.lift();
     // The words about a solid are higher than the room under the windows at the left, so they stand beside those.
     const till = phone ? 0 : Math.max(0, ...left.map((w) => parseFloat(w.el.style.left) + parseFloat(w.el.style.width) + m.gap));

@@ -280,6 +280,17 @@ pub fn solids(book: &Book) -> Vec<Thing<'_>> {
     all
 }
 
+/// Those of `all` that say the same as one of `these`, by the first of `by` that such a thing may answer.
+pub fn alike<'a>(book: &Book, mut all: Vec<Thing<'a>>, these: &[Thing], by: &[&str]) -> Vec<Thing<'a>> {
+    let says = |t: &Thing| {
+        let row = by.iter().find(|by| t.rows().iter().any(|(of, _)| of == *by))?;
+        Some((*row, t.says(book, row)?.0))
+    };
+    let wanted: Vec<_> = these.iter().filter_map(says).collect();
+    all.retain(|t| says(t).is_some_and(|said| wanted.contains(&said)));
+    all
+}
+
 /// Those that say what every step wants.
 pub fn left<'a>(book: &Book, mut things: Vec<Thing<'a>>, steps: &Kept) -> Vec<Thing<'a>> {
     for (by, want) in &steps.0 {

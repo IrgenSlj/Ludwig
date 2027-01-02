@@ -8,7 +8,7 @@ use ludwig_book::model::Definition;
 use ludwig_book::section::Side;
 use ludwig_book::{Point3, Vec3};
 use ludwig_engine::solids::{Face, Stood};
-use ludwig_engine::view::{EYE_LEVEL, From, Look, Pick, View};
+use ludwig_engine::view::{EYE_LEVEL, From, Look, Pick, View, stands};
 use ludwig_geometry::DVec3;
 
 const SIZE: [f64; 2] = [800.0, 600.0];
@@ -47,6 +47,12 @@ fn divided(look: &Look, at: [f64; 3]) -> ([f64; 2], f64, f64) {
     let v = [at[0], at[1], at[2], 1.0];
     let [x, y, z, w] = std::array::from_fn(|row| (0..4).map(|c| f64::from(look.clip[c * 4 + row]) * v[c]).sum::<f64>());
     ([(x / w + 1.0) / 2.0 * SIZE[0], (1.0 - y / w) / 2.0 * SIZE[1]], z / w, w)
+}
+
+/// The corners of the boxes of all that stands there.
+fn view_corners(r: &Rig) -> Vec<DVec3> {
+    let placed = r.solids.parts().iter().filter_map(|(_, made)| made.as_ref().ok());
+    placed.flat_map(|p| p.seen().flat_map(|s| stands(p, s)).collect::<Vec<_>>()).collect()
 }
 
 fn from(r: &Rig, at: From) -> View {
@@ -90,6 +96,31 @@ fn from_very_near_what_lies_far_off_is_still_told_apart() {
         };
         let told = (off(3010.0) - off(3000.0)) * f64::from(1 << 23);
         assert!(told > 16.0, "{zoom}: the eye is {away:.1} mm from the middle, and 10 mm are {told:.1} depths");
+    }
+}
+
+/// How far off a point is runs from 0 at the corner nearest the eye to 1 at the farthest, in a parallel view and in perspective, and evenly between: halfway
+/// there is half as far, where a depth in perspective is not (V620).
+#[test]
+fn how_far_off_a_point_is_runs_evenly_from_the_nearest_corner_to_the_farthest() {
+    let (r, mut view) = seen();
+    for perspective in [false, true] {
+        if perspective {
+            view.stand(From::Perspective, r.solids.parts());
+        }
+        let model = Look { clip: view.model(r.solids.parts()), eye: [0.0; 3], foot: [0.0; 16] };
+        let [deep, off, more] = view.distance(r.solids.parts()).map(f64::from);
+        let far = |at: [f64; 3]| {
+            let (_, z, w) = divided(&model, at);
+            z * w * deep + w * off + more
+        };
+        let corners: Vec<[f64; 3]> = view_corners(&r).into_iter().map(|c| [c.x, c.y, c.z]).collect();
+        let (least, most) =
+            corners.iter().map(|c| far(*c)).fold((1.0, 0.0), |(a, b): (f64, f64), n| (a.min(n), b.max(n)));
+        assert!(least.abs() < 0.01 && (most - 1.0).abs() < 0.01, "{perspective}: {least} {most}");
+        let [a, b] = [corners[0], corners[7]];
+        let half = far(std::array::from_fn(|i| (a[i] + b[i]) / 2.0));
+        assert!((half - (far(a) + far(b)) / 2.0).abs() < 1e-6, "{perspective}: {half}");
     }
 }
 

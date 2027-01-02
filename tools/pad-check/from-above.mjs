@@ -1,4 +1,4 @@
-// Soft light comes from above (4.13): on Paper and in White what lies flat is lightest, then the sides, and what looks down is darkest; a corner
+// Soft light comes from above (4.13): in Model and in White what lies flat is lightest, then the sides, and what looks down is darkest; a corner
 // that sees less of the sky is darker than the open. In White all is grey, its glass too. On Paper the outline is wider than an edge within it.
 
 import { check } from './common.mjs';
@@ -107,7 +107,7 @@ try {
   });
   check((await on(tab, dress)) === '{"style":"white","lines":[3,0.5]}', `from-above: the slider says how wide the outline is: ${await on(tab, dress)}`);
   if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}-menu.png`, Buffer.from(await tab.shot(), 'base64'));
-  await on(tab, () => [...document.querySelectorAll('#views .pictured')].find((b) => b.textContent === 'Paper').click());
+  await on(tab, () => [...document.querySelectorAll('#views .pictured')].find((b) => b.textContent === 'Model').click());
   check(!(await on(tab, dress)).includes('lines'), `from-above: another look has its own widths: ${await on(tab, dress)}`);
   await on(tab, () => document.querySelector('.view-key').click());
   const none = await on(tab, seen, 'paper', { top: points.top, corner: points.corner }, [], { shadows: [0, 0] });

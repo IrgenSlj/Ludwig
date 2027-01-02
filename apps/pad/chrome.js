@@ -46,7 +46,7 @@ import { bindZoom } from './zoom.js';
 const ZOOMS = [
   ['zoom_in', 'Closer (=)'],
   ['zoom_out', 'Farther (-)'],
-  ['zoom_all', 'All (ZA)'],
+  ['zoom_all', 'All (ZA, ZE)'],
   ['zoom_selection', 'Selection (ZS)'],
   ['zoom_window', 'Window (ZW)'],
   ['zoom_home', 'Home (ZH)'],

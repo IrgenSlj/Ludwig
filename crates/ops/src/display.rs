@@ -93,6 +93,13 @@ pub struct Rest {
     pub near: f64,
 }
 
+/// How the hand moves a view.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Hand {
+    /// How far a drag or a slide turns 3D, as so many times the usual.
+    pub turn: f64,
+}
+
 /// The display settings.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Display {
@@ -102,6 +109,7 @@ pub struct Display {
     pub motion: Motion,
     pub contrast: Contrast,
     pub shown: Shown,
+    pub hand: Hand,
 }
 
 /// The range of each size factor.
@@ -112,10 +120,18 @@ pub const IDLE_S: (f64, f64) = (3.0, 120.0);
 pub const GROUP_S: (f64, f64) = (2.0, 60.0);
 /// The range of the wake distance, key widths.
 pub const NEAR: (f64, f64) = (0.25, 4.0);
+/// The range of how far a drag turns; 2 is as far as it went before V623.
+pub const TURN: (f64, f64) = (0.25, 3.0);
 
 impl Default for Shown {
     fn default() -> Self {
         Self { letters: true, plotted: true, speed: false, bar: Bar::Blocks, bar_length: BarLength::Medium }
+    }
+}
+
+impl Default for Hand {
+    fn default() -> Self {
+        Self { turn: 1.0 }
     }
 }
 
@@ -175,6 +191,7 @@ impl Display {
                 plain_s: rest_time(self.rest.plain_s, GROUP_S, r.plain_s),
                 near: within(self.rest.near, NEAR, r.near),
             },
+            hand: Hand { turn: within(self.hand.turn, TURN, 1.0) },
             ..self
         }
     }
@@ -199,9 +216,11 @@ mod tests {
         d.scale.tools = 3.0;
         d.scale.all = f64::NAN;
         d.scale.foot = 1.25;
+        d.hand.turn = 0.0;
         d.rest = Rest { idle_s: 0.0, group_s: 1.0, plain_s: 200.0, near: 9.0 };
         let v = d.valid();
         assert_eq!((v.scale.tools, v.scale.all, v.scale.foot), (1.0, 1.0, 1.25));
+        assert_eq!(v.hand.turn, 1.0, "a view that cannot be turned is none");
         assert_eq!(
             (v.rest.idle_s, v.rest.group_s, v.rest.plain_s, v.rest.near),
             (0.0, 12.0, 10.0, 1.0),

@@ -54,7 +54,7 @@ body.solid :is(#values,#at-pointer){display:none}
 @media (max-width:480px){.view-key{margin-top:calc(20px + var(--key-mark))}} /* under the switch of modes, which takes a phone's width */
 .view-key:hover{background:var(--view-key-hover)}
 .view-key.worked{background:var(--pad-ink);color:var(--pill);font-weight:700}
-#view-sets{width:292px;max-height:calc(100vh - 16px);overflow:auto}
+#view-sets{max-height:calc(100vh - 16px);overflow:auto}
 .view-set{display:flex;align-items:center;gap:4px}
 .view-set button:first-child{flex:1;justify-content:flex-start;min-width:0;padding:4px 6px}
 .view-set button[aria-pressed=true]:first-child{background:#fff;box-shadow:inset 0 0 0 1.5px var(--pad-ink)}

@@ -16,10 +16,10 @@ const facts = () => document.getElementById('solid-facts').textContent;
 
 /** Paints the view as the page does, with a new brush, and with one that has no way for many calls in one: how many calls each took,
  * and how many bytes of the two others are not as the page's. */
-const compare = async (style, picks) => {
+const compare = async ({ style, xray }, picks) => {
   const { solids } = window.pad;
   const { Brush } = await import('./brush3d.js');
-  solids.dress(solids.eye, { style });
+  solids.dress(solids.eye, { style, xray });
   await new Promise((r) => setTimeout(r, 100));
   solids.paint(); // the shade on the ground is made once, and is not what is counted
   const own = HTMLCanvasElement.prototype.getContext;
@@ -85,10 +85,10 @@ try {
     eye.shade = undefined;
   });
   await shaded(tab);
-  for (const [style, picks] of [['paper'], ['see-through'], ['lines'], ['paper', true]]) {
-    const got = await on(tab, compare, style, picks);
+  for (const [style, picks, xray] of [['model'], ['x-ray'], ['x-ray', false, [0, 0, 50]], ['model', true]]) {
+    const got = await on(tab, compare, { style, xray }, picks);
     const fine = got.errors === '0,0,0' && got.inked > 10000 && got.fresh === 0 && got.other === 0 && (!got.many || got.calls < 10) && got.calls <= got.each && (!picks || (got.whole === 0 && got.marked > 0));
-    check(fine, `batch: ${style}${picks ? ' with a solid picked, marked all over,' : ''} in few calls, the same each way: ${JSON.stringify(got)}`);
+    check(fine, `batch: ${style}${xray ? ' with no faces' : ''}${picks ? ' with a solid picked, marked all over,' : ''} in few calls, the same each way: ${JSON.stringify(got)}`);
   }
   // What changes goes behind the others in the buffers, again and again, until all are laid anew.
   for (let depth = 100; depth <= 3000; depth += 100) {
@@ -96,7 +96,7 @@ try {
   }
   await on(tab, () => window.pad.solids.changed());
   await until(tab, facts, (t) => t.includes('33 parts · all passed'), 'batch: thirty more stand');
-  const got = await on(tab, compare, 'paper');
+  const got = await on(tab, compare, { style: 'model' });
   check(got.errors === '0,0,0' && got.fresh === 0 && got.other === 0 && (!got.many || got.calls < 10), `batch: and after thirty more: ${JSON.stringify(got)}`);
 } finally {
   await close();

@@ -82,8 +82,7 @@ pub const KNOWN: &[Known] = &[
     // Choosing and asking.
     to(&l::CHOOSE, "qselect selcolor sellayer"),
     to(&l::SELECT_ALL, "selall"),
-    so(&l::MEASURE, "length", "dist distance di"),
-    to(&l::MEASURE, "measuregeom"),
+    to(&l::MEASURE, "dist distance di measuregeom"),
     to(&l::DESCRIBE, "list what"),
     to(&l::LINE_WEIGHTS, "lweight lineweight lwdisplay"),
     to(&l::MATERIAL, "matbrowseropen"),

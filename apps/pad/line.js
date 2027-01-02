@@ -14,8 +14,6 @@ const TITLE = 'Command line: type a command, then Enter or space (Ctrl 9)';
 /** What the window says before anything was typed. */
 const FIRST = 'Type a command, such as line or move.';
 
-/** The least width of its window, px, so that what can be typed next stands in it whole. */
-const ROOM = 340;
 /** What is pasted in several lines, as it would be typed: an empty line is Enter alone, and two columns of a table are places. */
 const lines = (text) => text.replace(/\r\n?/g, '\n').replace(/^(-?[\d.]+)\t(-?[\d.]+)$/gm, '$1,$2').trimStart().split(/\n[ \t]*\n/)
   .map((part) => part.trim().replace(/\s+/g, ' ')).flatMap((part, i) => [...i ? [''] : [], ...part ? [part] : []]);
@@ -94,7 +92,7 @@ export class CommandLine {
     });
     this.key = key(false, { id: 'line-key', title: TITLE, 'aria-label': TITLE, 'aria-controls': el.id, onclick: () => this.toggle() }, keyIcon('command_line'));
     document.body.append(this.key);
-    this.frame = new PanelFrame(side, el, { id: 'line', name: 'Command line', sign: '', key: this.key, toggle: () => this.toggle(), at: () => 0, busy: () => this.inHand, own: ROOM, steady: true });
+    this.frame = new PanelFrame(side, el, { id: 'line', name: 'Command line', sign: '', key: this.key, toggle: () => this.toggle(), at: () => 0, busy: () => this.inHand, thirds: 2, steady: true });
     el.addEventListener('pointerenter', () => el.classList.remove('typed'));
     this.frame.sign.append(this.now);
     this.frame.last.append(this.field);

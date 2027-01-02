@@ -33,7 +33,7 @@ const fn look(id: &'static str, name: &'static str, life: L, alias: &'static str
     C::new(id, name, F::Check, T::Look, life).alias(alias)
 }
 
-/// One of the looks of a view, flat or in 3D: the page gives it to the view in hand. Its id is `look_` and the style's own name.
+/// One of the looks of a view, flat or in 3D: the page gives it to the view in hand, by its id (`apps/pad/looks.js`).
 const fn dress(id: &'static str, name: &'static str, words: &'static str) -> C {
     C::new(id, name, F::View, T::Look, L::Instant).words(words)
 }
@@ -79,10 +79,12 @@ pub static VIEW: C = C::new("view", "Scenes", F::View, T::Look, L::Instant)
     .keys(&[Key::primary("6")])
     .needs(Needs::WRITE)
     .words("view camera perspective 3d look hidden beyond save saved keep show walk through tour");
-pub static LOOK_PAPER: C = dress("look_paper", "Look paper", "style colours textures sketchy usual");
+pub static LOOK_DRAWING: C = dress("look_drawing", "Look drawing", "style drawing lines alone no solids under");
+pub static LOOK_PAPER: C = dress("look_paper", "Look model", "style paper colours textures sketchy usual shaded");
 pub static LOOK_WHITE: C = dress("look_white", "Look white", "style plaster model clay");
-pub static LOOK_SEE_THROUGH: C = dress("look_see_through", "Look see-through", "style xray x-ray ghosted glass");
-pub static LOOK_LINES: C = dress("look_lines", "Look lines", "style wireframe edges drawing");
+pub static LOOK_SEE_THROUGH: C =
+    dress("look_see_through", "Look X-ray", "style xray x-ray seethrough ghosted glass faces");
+pub static LOOK_LINES: C = dress("look_lines", "Look wireframe", "style lines edges x-ray no faces");
 pub static LOOK_ELEMENT: C = dress("look_element", "Look by element", "style kind material layer level colours code");
 pub static WORK_PLANE: C = C::new("work_plane", "Work plane", F::View, T::Make, L::Operator)
     .alias("WP")
@@ -258,6 +260,13 @@ pub static CHOOSE: C = C::new("choose", "Choose by", F::Change, T::Look, L::Inst
     .alias("QS")
     .keys(&[Key::primary("2")])
     .words("quick select filter find similar kind type colour color layer every");
+/// Chooses all that is as what is chosen: on one of its layers, of its kind, or of its material (V621).
+const fn same(id: &'static str, name: &'static str, alias: &'static str, words: &'static str) -> C {
+    C::new(id, name, F::Change, T::Look, L::Instant).alias(alias).words(words)
+}
+pub static SAME_LAYER: C = same("same_layer", "Same layer", "SAL", "select similar quick on layer");
+pub static SAME_TYPE: C = same("same_type", "Same type", "SAT", "select similar quick kind role");
+pub static SAME_MATERIAL: C = same("same_material", "Same material", "SAM", "select similar quick fill");
 /// Holds the hand: every next place is level or upright from the one before, in 3D along x, y or z. Shift turns it round.
 pub static ORTHO: C = C::new("ortho", "Ortho", F::Change, T::Look, L::Instant)
     .keys(&[Key::anywhere("F8")])
@@ -493,6 +502,7 @@ pub static ROWS: &[&C] = &[
     &VERTICAL,
     &REFERENCE,
     &ORBIT,
+    &LOOK_DRAWING,
     &LOOK_PAPER,
     &LOOK_WHITE,
     &LOOK_SEE_THROUGH,
@@ -559,6 +569,9 @@ pub static ROWS: &[&C] = &[
     &PROPERTIES,
     &SELECT_ALL,
     &CHOOSE,
+    &SAME_LAYER,
+    &SAME_TYPE,
+    &SAME_MATERIAL,
     &ORTHO,
     &POLAR,
     &OSNAP,

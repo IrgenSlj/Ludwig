@@ -3,7 +3,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { check } from './common.mjs';
-import { hands, on, ready, served, solid, until, wait } from './page.mjs';
+import { hands, on, ready, rested, served, solid, until, wait } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -15,7 +15,7 @@ const call = (id, args) => {
 const reads = () => {
   const el = document.getElementById('fits');
   if (!el.checkVisibility()) return null;
-  return [el.querySelector('.title').textContent, ...[...el.querySelectorAll('.word:not(:disabled)')].map((b) => b.ariaLabel), ...[...el.querySelectorAll('.fit')].map((b) => [...b.querySelectorAll('span,kbd')].map((x) => x.textContent).join(' '))].join(', ');
+  return [el.querySelector('.title').textContent, ...[...el.querySelectorAll('.word:not(:disabled)')].map((b) => b.ariaLabel), ...[...el.querySelectorAll('.fit')].map((b) => [...b.querySelectorAll('span,kbd')].map((x) => x.textContent).join(' ')), ...[...el.querySelectorAll('.own .tile')].map((b) => b.title)].join(', ');
 };
 const tool = () => window.pad.pad.chrome().tool;
 const chosen = () => window.pad.pad.chrome().status.selected;
@@ -93,6 +93,13 @@ try {
   await wait(400);
   check((await on(tab, chosen)) === 1, 'fits: and does nothing more');
 
+  // All three lie on one layer: from the one that is chosen the key takes all of them.
+  await wheel(up);
+  await until(tab, reads, Boolean, 'fits: they come for the one');
+  await tab.click(...(await on(tab, row, 'same_type')));
+  await until(tab, chosen, (n) => n === 3, 'fits: all of the same type are chosen by one key');
+  await press(up, 'left', 1);
+  await until(tab, chosen, (n) => n === 1, 'fits: one again');
   await press(over, 'left', 1, 8);
   await until(tab, chosen, (n) => n === 2, 'fits: two are chosen');
   await press(apart, 'left', 1, 8);
@@ -100,12 +107,32 @@ try {
   await wheel(free);
   await until(tab, reads, (t) => t?.startsWith('3 chosen') && t.includes('Group') && t.includes('Delete') && !t.includes('Ungroup'), 'fits: beside everything the choice stays');
   await shot('SHOT');
+  // What hides and locks is on top of all, four keys wide; what chooses all alike is over the foot; beside Change stand the windows (V621).
+  const laid = await on(tab, () => {
+    const el = document.getElementById('fits');
+    const at = (css) => [...el.querySelectorAll(css)].map((b) => b.getBoundingClientRect());
+    const ids = (css) => [...el.querySelectorAll(css)].map((b) => b.dataset.run ?? b.dataset.own).join(' ');
+    const [top, last, same, foot] = ['.top button', '.fit', '[aria-label=Same] button', '.own button'].map(at);
+    const row = (all) => all.every((r) => Math.abs(r.top + r.height / 2 - all[0].top - all[0].height / 2) < 1);
+    return {
+      ids: [ids('.top button'), ids('[aria-label=Same] button'), ids('.own button')],
+      rows: row(top.slice(0, 4)) && row(top.slice(4)) && top[0].left === top[4].left && row(same) && row(foot),
+      order: top.at(-1).bottom <= last[0].top && last.at(-1).bottom <= same[0].top && same[0].bottom <= foot[0].top,
+      inside: [...top, ...same, ...foot].every((r) => r.right <= el.getBoundingClientRect().right - 4 && r.width >= 28),
+      cut: [...el.querySelectorAll('.word')].filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent),
+      high: Math.round(el.getBoundingClientRect().height),
+    };
+  });
+  const [first, alike, foot] = laid.ids;
+  check(first === 'hide swap_hidden lock swap_locked hide_others show_all lock_others unlock_all', `fits: what hides and locks on top: ${first}`);
+  check(alike === 'same_layer same_type same_material' && foot === 'choose delete properties change', `fits: what chooses all alike, and the foot: ${alike}; ${foot}`);
+  check(laid.rows && laid.order && laid.inside && !laid.cut.length && laid.high < 480, `fits: in rows, in this order, with room for their words, and compact: ${JSON.stringify(laid)}`);
   await tab.click(...(await on(tab, row, 'group')));
   await until(tab, reads, (t) => t === null, 'fits: a key pressed puts them away');
   await wheel(apart);
   await until(tab, reads, (t) => t?.startsWith('3 chosen') && t.includes('Ungroup'), 'fits: and it grouped them');
   await tab.key('ArrowUp');
-  await until(tab, () => document.activeElement?.dataset.run, (id) => id === 'properties', 'fits: the arrows go round');
+  await until(tab, () => [...document.querySelectorAll('#fits .fit')].indexOf(document.activeElement) - document.querySelectorAll('#fits .fit').length, (n) => n === -1, 'fits: the arrows go round');
   await tab.key('Escape');
   await until(tab, reads, (t) => t === null, 'fits: Escape puts them away');
   check((await on(tab, chosen)) === 3, 'fits: with what is chosen kept');
@@ -119,7 +146,7 @@ try {
   // Its windows are a key away, and by Ctrl 1 without it (V289).
   const about = () => document.getElementById('properties').checkVisibility();
   await wheel(over);
-  await until(tab, reads, (t) => t?.includes('Choose by Ctrl 2, Delete') && t.endsWith('Properties Ctrl 1'), 'fits: Properties and Choose by, with their shortcuts');
+  await until(tab, reads, (t) => t?.includes('Choose by (Ctrl 2), Delete') && t.endsWith('Properties (Ctrl 1)'), 'fits: Properties and Choose by, with their shortcuts');
   await tab.click(...(await on(tab, row, 'properties')));
   await until(tab, about, Boolean, 'fits: Properties opens');
   await tab.key('1', 2);
@@ -210,8 +237,7 @@ try {
   await on(tab, send, { do: 'aside' });
   await hands(tab, 'design');
   await on(tab, send, { do: 'run', id: 'zoom_fit' });
-  await wait(300);
-  await two(await on(tab, place, [0, 1000]));
+  await two(await rested(tab, place, [0, 1000]));
   await until(tab, reads, (t) => t?.startsWith('1 chosen') && t.includes('Delete'), 'fits: two fingers on a line');
   check(await on(tab, small), 'fits: small on a phone');
   await shot('SHOTP');

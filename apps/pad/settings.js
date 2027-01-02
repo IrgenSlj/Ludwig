@@ -56,6 +56,13 @@ export class Settings extends Panel {
     });
     this.stabilization.addEventListener('change', () =>
       send({ do: 'stabilization', percent: this.stabilization.valueAsNumber }));
+    // How far a drag turns 3D, by the percent of the usual (V623).
+    this.turn = h('input', { type: 'range', min: '25', max: '300', step: '5', 'aria-label': 'Turning in 3D' });
+    this.turnRead = h('output');
+    this.turn.addEventListener('input', () => { this.turnRead.value = `${this.turn.value}%`; });
+    this.turn.addEventListener('change', () => set('hand', { turn: this.turn.valueAsNumber / 100 }));
+    const turn = h('div', { class: 'row' });
+    turn.append(this.turn, this.turnRead, h('button', { title: 'As it comes', onclick: () => set('hand', { turn: 1 }) }, 'Usual'));
     this.shown = [['plotted', 'Include instruments when plotting'], ['letters', 'Letters beside the keys'], ['speed', 'Speed readings']].map(([id, name]) => {
       const box = h('input', { type: 'checkbox' });
       box.addEventListener('change', () => set('shown', { [id]: box.checked }));
@@ -77,6 +84,8 @@ export class Settings extends Panel {
       latch,
       h('span', { class: 'label' }, 'A double tap may be'),
       gap,
+      h('span', { class: 'label' }, 'Mouse, trackpad and finger: a drag turns 3D'),
+      turn,
       h('span', { class: 'label' }, 'Keys rest out of sight'),
       rest,
       h('span', { class: 'label' }, 'Ink against instrument edges'),
@@ -110,6 +119,8 @@ export class Settings extends Panel {
     for (const { id, box } of this.shown) box.checked = s.display.shown[id];
     for (const [t, b] of this.rest) b.setAttribute('aria-pressed', String(Object.keys(t).every((k) => t[k] === r[k])));
     for (const [value, b] of this.alignment) b.setAttribute('aria-pressed', String(s.prefs.instrument_edge === value));
+    if (document.activeElement !== this.turn) this.turn.value = String(Math.round(s.display.hand.turn * 100));
+    this.turnRead.value = `${this.turn.value}%`;
     const strength = s.prefs.stabilization;
     this.mediumResponse.setAttribute('aria-pressed', String(strength == null));
     this.raw.setAttribute('aria-pressed', String(strength === 0));

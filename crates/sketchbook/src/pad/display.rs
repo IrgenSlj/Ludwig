@@ -3,7 +3,7 @@
 //! reader of the record (a stored setting, a command) decides what a value out of range means.
 
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value, read_name};
-use ludwig_ops::display::{Bar, BarLength, Contrast, Display, Look, Motion, Rest, Scale, Shown};
+use ludwig_ops::display::{Bar, BarLength, Contrast, Display, Hand, Look, Motion, Rest, Scale, Shown};
 
 /// A part of the shared record in its JSON form. The record belongs to `ludwig_ops` and the form to the document, so
 /// the pad, which knows both, joins them.
@@ -54,9 +54,10 @@ macro_rules! record {
     };
 }
 
-record!(Display { | look, scale, rest, motion, contrast, shown });
+record!(Display { | look, scale, rest, motion, contrast, shown, hand });
 record!(Scale { all, file, tools, values, foot | });
 record!(Shown { letters, plotted, speed | bar, bar_length });
+record!(Hand { turn | });
 record!(Rest { idle_s, group_s, plain_s, near | });
 
 #[cfg(test)]

@@ -3,7 +3,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { check } from './common.mjs';
-import { on, ready, served, until, wait } from './page.mjs';
+import { on, ready, rested, served, until, wait } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -106,9 +106,8 @@ try {
   await until(tab, why, (t) => t?.includes('0.07 mm to 2.11 mm'), 'props: one that no pen draws is refused, with why');
   await on(tab, enter);
   await until(tab, offered, (t) => t.includes('0.35'), 'props: the list is there again');
-  await wait(300); // it slides open
   await shot(tab, 'SHOT_AGAIN');
-  await tab.click(...(await on(tab, () => {
+  await tab.click(...(await rested(tab, () => {
     const r = [...document.querySelectorAll('#properties .list li')].find((li) => li.textContent === '0.35').getBoundingClientRect();
     return [r.x + r.width / 2, r.y + r.height / 2];
   })));

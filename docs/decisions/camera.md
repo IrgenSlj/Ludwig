@@ -60,17 +60,24 @@ What a drawing of the building shows is in [views.md](views.md). The index is [D
 
 ## A view has a look of its own, flat or in 3D (V153, V164, VC2, 2026-12-24; 4.12, V448, V452, 2027-01-02)
 
-- **Decision.** Five looks: paper, as 3D was from the start and as a project opens; white; see-through; lines alone; and by element. By
+- **Decision (V620).** Four looks: Model, as 3D was from the start and as a project opens; White; X-ray; and By element. Lines alone is no look of its own any more but
+  X-ray with no faces. By
   element goes by any fact of a part: its kind, material, layer, level or a property. A place that says its own has its own colour, and
   the key under the model says which is which. The colours follow the order things are first said in, so a new part changes none of them.
-- **A drawing of the solids has the same list (4.12).** Lines is the drawing as it always was, and its usual look. In every other look the painter of 3D
+- **X-ray says by three numbers what it is (V620, 2027-01-02):** how much there is of each face (5 %), how white they are (0), and how much of the farthest is gone (50 %);
+  `xray` in the dress. From 5 % of a face down the edges behind come forward, 18 % strong there and as strong as any other at 0, which is the full wireframe: it paints each edge
+  once and no face, so it is the lightest look there is. The engine gives three numbers that tell for any point in clip space how far off it is, 0 at the solids' nearest
+  corner and 1 at the farthest, evenly in perspective too (`View::distance`); a line there is down to 40 % as wide. What a file, a set-up or a call said before is
+  read as what it is now (`Style::was`): `paper`, `see-through`, `lines`. Rejected: a wireframe beside X-ray, two looks for one scale; and fading by fog of one colour, which
+  shows on any ground that is not of it.
+- **A drawing of the solids has the same list (4.12).** Before it stands Drawing, its own lines alone, as it always was, and its usual look. In every other look the painter of 3D
   lays the solids under its lines, seen straight on and cut where the drawing is cut; the lines, hatches and widths stay the drawing's, as only it has a scale.
   The picture reaches 12 percent past the window; where that is not enough it is painted again at once, and sharp after a rest. Its shade on the ground is kept
   while the model is the same, and the canvas keeps its size: on a house of 197 solids a picture came from 40 to 130 ms down to 15 to 37.
   A drawing made by hand alone has no solids to show, and no looks.
-- **By material a part is as its material looks,** the same as on paper, and not a colour of a code.
-- **A solid has a colour of its own where it was given one (LOOK1, 2026-12-27),** a place before its part, and paper shows it: "front door
-  black". White, see-through and lines stay without colours. By element the colours say a fact, so there an own colour would lie; by layer
+- **By material a part is as its material looks,** the same as in Model, and not a colour of a code.
+- **A solid has a colour of its own where it was given one (LOOK1, 2026-12-27),** a place before its part, and Model shows it: "front door
+  black". White and X-ray stay without colours. By element the colours say a fact, so there an own colour would lie; by layer
   they are the layers' own, where a layer has one. A pane takes the tint and is seen through all the same. A page draws a solid by its lines
   and hatches a cut by its material, so nothing on it changes: painted faces there come with VC3.
 - **It belongs to the view,** not to the project: four views may show four looks. The window's set-up keeps it, and a kept view has it
@@ -84,7 +91,7 @@ What a drawing of the building shows is in [views.md](views.md). The index is [D
   px from the model's zero, so an edge stands still while the view turns and shifts (2.30 a; before, the box was cut to what the screen shows and every edge crawled).
   Sixteen of its px are weighted for each point, which is looked up a little off its face, by their size: a wall that a sun of 5° grazes is clean, and an edge is
   straight to a px (2.30 b; with 2,048 px it was a stair of 1.5 px; a frame of the sample house costs the same). A post's shadow ends within 0.01 px of the formula in Rust, and
-  within 1.5 px as painted. What is seen through and what lies below the ground throw none; see-through and lines, which have no shade, keep the light and do not show it.
+  within 1.5 px as painted. What is seen through and what lies below the ground throw none; X-ray, which has no shade, keeps the light and does not show it.
 - **While a view with a light stands, its picture grows finer (4.11):** after 200 ms of rest the same painter paints it 64 times more (16 under a finger, 10.8), one a frame, each
   moved by a share of a px and lit from another spot of the sun's disc and from four of the sky (`settle3d.js`). The passes are added up in whole
   numbers of 16 bits, so the same view twice is the same to the bit; half-precision sums grow dark. It fades over in half of them, waits while a hand moves
@@ -101,7 +108,7 @@ What a drawing of the building shows is in [views.md](views.md). The index is [D
   agent looks at are painted once, as they are made often and only looked at. The browser's own print command takes what the screen has: it does not wait.
 - **A view says how wide its lines are (4.13, V586, 2027-01-02).** `lines` in its dress: px round the solids and px within them, 0 to 8; without it the look has its own. 0 round
   is no wider than within, 0 within is no edge at all: White with 0 and 0 is the ground that Rendered will stand on. Where no face is painted an edge stays, or nothing would be
-  seen. Another look begins with its own widths, as 3 px chosen for Paper say nothing of White.
+  seen. Another look begins with its own widths, as 3 px chosen for Model say nothing of White.
 - **The sun on computers only (10.11, V586, 2027-01-02).** Where a finger is the hand, a view in the sun is painted in soft light until Sun is pressed (`Solids.sunny`, one for the page,
   gone with it). Only what the module paints with is another: the view keeps the dress of its file, so nothing is saved by it, and an export has the sun. The villa on a phone holds
   10 MB of textures as it opens and paints nothing after a turn, in the sun 57; a view that moves takes 16 more for the sky's map in either. Drawing light, which one chooses by hand, is shown.
@@ -144,9 +151,9 @@ What a drawing of the building shows is in [views.md](views.md). The index is [D
   shadow, and what the light reaches keeps its own. Nothing is counted again when only the light of a look changes, so a step of a held slider costs the sample
   house 6 ms, as a frame does. Rejected: one strength for the ground and one for faces, two sliders for what reads as one thing; a slider that lights the
   faces that the sun only grazes, which changed what lies in no shadow.
-- **What is not painted stops no hand (2.45, V448, 2026-12-31).** In the look Lines a click goes through faces, since one that is not seen cannot be meant.
+- **What is not painted stops no hand (2.45, V448, 2026-12-31).** In the wireframe a click goes through faces, since one that is not seen cannot be meant.
   The engine lists the solids there (`View::under`) and the session steps through them as through lines. With faces painted a click takes the first, as before.
-  See-through keeps its faces, so there a face is still taken. **Tab goes through painted faces too (V511, 2027-01-01):** it asks for what cannot be seen, as a click does not,
+  X-ray with faces keeps them, so there a face is still taken. **Tab goes through painted faces too (V511, 2027-01-01):** it asks for what cannot be seen, as a click does not,
   so the engine tells the hidden solids apart (`View::all_under`) and a second click still stays in front. Lines behind a face are not among them. Evidence: `crates/engine/tests/engine/{sight,window}.rs`, `tools/pad-check/through.mjs`.
 - **What is of glass is seen through in every look,** and has no colour of an element (see `data.md`). A project that says no material looks as before.
 - **The drawing and 3D show one model (owner, V224, V227, 2026-12-25).** A solid that is moved or turned in 3D takes its lines along, so the drawing has

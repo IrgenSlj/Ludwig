@@ -576,6 +576,15 @@ impl View {
         }))
     }
 
+    /// How far off a point of the model is, from 0 at the solids' nearest corner to 1 at the farthest: so many times its depth in clip space, so many
+    /// times what that is divided by, and so much more. What lies farther off is drawn fainter with it.
+    pub fn distance(&self, parts: &Parts) -> [f32; 3] {
+        let Some(away) = self.away() else { return [0.5, 0.0, 0.5] };
+        let [near, far] = self.ends(parts);
+        // A point so much nearer the eye than the middle is divided by 1 less its share of the way there.
+        [0.0, (away / (near - far)) as f32, ((near - away) / (near - far)) as f32]
+    }
+
     /// The depth of a point on the screen, before it is divided by how far off it is: so much for each mm nearer the eye
     /// than the middle, and so much at the middle. It runs from −1 at the solids' nearest corner to 1 at the farthest,
     /// both a little inside. In perspective it begins no nearer the eye than [`View::begins`].

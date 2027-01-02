@@ -11,7 +11,7 @@ pub static ZOOM_FIT: C =
 /// Typed, it waits for a letter, A, E, S, W, H or P, for those below, or for a window drawn by hand; with Enter it is what the
 /// key Z does at once: the selection, or the extents (V423).
 pub static ZOOM: C = C::new("zoom", "Zoom", F::View, T::Look, L::Instant).alias("Z");
-/// All that is on the sheet, a page with its paper.
+/// The same as Zoom extents, by the name that hands know it by (V625).
 pub static ZOOM_ALL: C = C::new("zoom_all", "Zoom all", F::View, T::Look, L::Instant).alias("ZA");
 /// All that is drawn, without the paper of a page.
 pub static ZOOM_EXTENTS: C =

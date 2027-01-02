@@ -56,7 +56,7 @@ fn a_program_keeps_a_view_renames_moves_and_removes_it() {
     call(&mut r, &format!(r#"{{"kept":"From the street",{STAND}}}"#));
     let dress = r.pad.book().eye_named("From the street", None).unwrap().def.dress.clone();
     assert_eq!(dress, Dress { style: Style::Element, by: Fact::Material, ..Dress::default() });
-    call(&mut r, r#"{"kept":"From the street","dress":{"style":"paper","shadows":[150,20]}}"#);
+    call(&mut r, r#"{"kept":"From the street","dress":{"style":"model","shadows":[150,20]}}"#);
     let light = r.pad.book().eye_named("From the street", None).unwrap().def.dress.light;
     assert_eq!(light.shadows, [150.0, 20.0]);
     call(&mut r, r#"{"kept":"From the street","dress":{"style":"white","lines":[3,0]}}"#);
@@ -103,7 +103,7 @@ fn a_program_sets_the_lens_the_format_and_what_is_left_out() {
     commit(&mut r, vec![Edit::AddLayer { id: roof.clone(), def: LayerDef::new("Roof".into()) }]);
     call(&mut r, r#"{"kept":"Street","without":["ROOF"]}"#);
     assert_eq!((kept(&r).without, kept(&r).stand.lens), (vec![roof.clone()], 24.0));
-    call(&mut r, r#"{"kept":"Street","dress":{"style":"lines"}}"#);
+    call(&mut r, r#"{"kept":"Street","dress":{"style":"x-ray"}}"#);
     assert_eq!(kept(&r).without, [roof], "it stays when something else is set");
     call(&mut r, r#"{"kept":"Street","without":[]}"#);
     assert!(kept(&r).without.is_empty());
@@ -122,7 +122,7 @@ fn a_program_sets_the_lens_the_format_and_what_is_left_out() {
 fn what_the_colours_go_by_outlives_another_style_and_the_file() {
     let mut r = framed();
     call(&mut r, &format!(r#"{{"kept":"Street",{STAND}}}"#));
-    call(&mut r, r#"{"kept":"Street","dress":{"style":"paper","by":"material"}}"#);
+    call(&mut r, r#"{"kept":"Street","dress":{"style":"model","by":"material"}}"#);
     let saved = r.pad.book().to_json();
     let opened = Book::from_json(&saved).unwrap();
     assert_eq!(opened.eye_named("Street", None).unwrap().def.dress.by, Fact::Material);

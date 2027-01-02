@@ -110,7 +110,7 @@ fn the_page_reads_a_part_its_measures_and_how_they_were_made() {
     let row = follow(&mut host, &book)["parts"][0].clone();
     assert_eq!((&row["refused"], &row["anew"], row.get("volume")), (&json!("path_gone"), &json!(true), None));
     assert!(row["why"].as_str().unwrap().starts_with("Frame: path opening"), "{row}");
-    assert!(host.mesh(0).is_empty() && host.mesh(7).is_empty() && host.looks().len() == 43 * 4);
+    assert!(host.mesh(0).is_empty() && host.mesh(7).is_empty() && host.looks().len() == 47 * 4);
 }
 
 #[test]
@@ -191,10 +191,10 @@ fn the_view_moves_and_the_face_under_the_pointer_is_named() {
     let looks = numbers(&host.looks());
     assert_eq!(
         looks.len(),
-        2 * 44 + 43,
-        "one for each place, the model, the light, whether it is soft and from above, the outline, whether it is cut open, the picture, how the edges are, and whether the ground is seen"
+        2 * 44 + 47,
+        "one for each place, the model, the light, whether it is soft and from above, the outline, whether it is cut open, the picture, how the edges are, whether the ground is seen, and how what is far fades"
     );
-    assert_eq!(looks.last(), Some(&1.0));
+    assert_eq!(looks[looks.len() - 5..looks.len() - 3], [1.0, 0.0], "the ground is seen, and nothing fades");
     let pick = |host: &Host, x: f64, y: f64| -> Value {
         let text = host.pick(x, y, 6.0);
         if text.is_empty() { Value::Null } else { serde_json::from_str(&text).unwrap() }
@@ -333,9 +333,9 @@ fn a_view_is_kept_and_looked_from_again() {
     host.turn(Move::of(0, 30.0, 12.0, 0.0).unwrap());
     let stand = json::from_str::<Stand>(&host.stand()).ok().unwrap();
     assert!(stand.perspective);
-    host.dress(Some(Dress { style: Style::Lines, ..Dress::default() }));
+    host.dress(Some(Dress { style: Style::Xray, ..Dress::default() }));
     let looks = host.looks();
-    let dress = Dress { style: Style::Lines, ..Dress::default() };
+    let dress = Dress { style: Style::Xray, ..Dress::default() };
     let def = EyeDef { name: "Street".into(), stand, dress, without: Vec::new(), walk: None, folder: None };
     edit(&mut book, vec![Edit::AddEye { id: EyeId("e".into()), def }]);
     host.turn(Move::of(5, 0.0, 0.0, 0.0).unwrap());
@@ -373,14 +373,14 @@ fn a_view_looks_through_a_camera_and_leaves_layers_out() {
     let usual = json!({"lens": 28.0, "upright": false, "without": [], "layers": ["roof"]});
     assert_eq!(ask(&mut host, "").unwrap(), usual);
     let whole = numbers(&host.looks());
-    assert_eq!(whole[whole.len() - 5..whole.len() - 3], [800.0, 600.0], "the picture fills the window");
+    assert_eq!(whole[whole.len() - 9..whole.len() - 7], [800.0, 600.0], "the picture fills the window");
 
     let set = ask(&mut host, r#"{"lens":50,"upright":true,"format":[1,1],"without":["roof"]}"#).unwrap();
     assert_eq!((&set["lens"], &set["upright"], &set["without"]), (&json!(50.0), &json!(true), &json!(["roof"])));
     let looks = numbers(&host.looks());
     let cover = |looks: &[f32]| [looks[38], looks[82]].map(|n| n >= 0.0);
     assert_eq!((cover(&whole), cover(&looks)), ([true, true], [true, false]), "the second place is not painted");
-    assert_eq!(looks[looks.len() - 5..looks.len() - 3], [600.0, 600.0]);
+    assert_eq!(looks[looks.len() - 9..looks.len() - 7], [600.0, 600.0]);
     let kept = json::from_str::<Stand>(&host.stand()).ok().unwrap();
     assert_eq!((kept.lens, kept.upright, kept.format), (50.0, true, Some([1.0, 1.0])));
 
@@ -665,7 +665,8 @@ fn each_view_dresses_the_solids_its_own_way() {
     let dressed = |host: &mut Host, text: &str| -> Value {
         serde_json::from_str(&host.dress(Some(ludwig_book::json::from_str(text).unwrap()))).unwrap()
     };
-    assert_eq!(dressed(&mut host, r#"{"style": "lines"}"#), json!({"dress": {"style": "lines"}, "key": []}));
+    let wires = json!({"dress": {"style": "x-ray", "xray": [0.0, 0.0, 50.0]}, "key": []});
+    assert_eq!(dressed(&mut host, r#"{"style": "lines"}"#), wires, "as it was called before V620");
     assert!(tones(&host).iter().all(|t| t[3..] == [0.0, 1.0]));
 
     // One of the two frames is of glass.
@@ -893,7 +894,7 @@ fn in_a_look_without_faces_a_pick_tells_what_lies_behind() {
     assert_eq!((&met["part"], met.get("behind")), (&json!("over"), None), "{met}");
     assert_eq!(met["hidden"], json!([{"part": "frame", "place": 0}]), "Tab goes on to it (V511)");
     assert!(met.get("at").is_some() && met.get("out").is_some());
-    host.dress(wears(Style::Lines));
+    host.dress(Some(Dress { style: Style::Xray, xray: [0.0; 3], ..Dress::default() }));
     host.turn(Move::Keep);
     let met = amid(&host);
     assert_eq!((&met["part"], &met["behind"]), (&json!("over"), &json!([{"part": "frame", "place": 0}])), "{met}");

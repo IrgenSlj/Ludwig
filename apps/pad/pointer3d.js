@@ -6,7 +6,7 @@
 // A click beside all that shows is the first corner of a window that picks, the next one closes it.
 
 import { Frame } from './frame.js';
-import { scrolled } from './scroll.js';
+import { scrolled, turned } from './scroll.js';
 
 /** The moves of the view, by the number the module takes (`Move::of`). */
 export const MOVE = { ORBIT: 0, PAN: 1, ZOOM: 2, RESIZE: 3, FIT: 4, STAND: 5, KEPT: 6, TURN: 7, NEXT: 8, KEEP: 9, BACK: 10, LEAVE: 11, ROUND: 12, ALONG: 13, NEAR: 14, ABOUT: 15, WALK: 16, LEND: 17 };
@@ -124,7 +124,8 @@ export function listen(solids, el) {
         if (press.drags) solids.moved = performance.now();
         press.drags = true;
         if (press.does === 'zooms') solids.move(MOVE.ZOOM, ...press.at, Math.exp(-dy / 160)); // as fast as the zoom key (`zoom.js`)
-        else solids.move(press.does === 'moves' ? MOVE.PAN : MOVE.ORBIT, dx, dy);
+        else if (press.does === 'moves') solids.move(MOVE.PAN, dx, dy);
+        else solids.move(MOVE.ORBIT, ...turned(e, dx, dy));
       }
     }
     pointers.set(e.pointerId, now);
@@ -186,6 +187,7 @@ export function listen(solids, el) {
     const { dx, dy, notched } = scrolled(e, el.clientHeight);
     if (notched || e.ctrlKey) return solids.move(MOVE.ZOOM, ...here(e), Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0015)));
     solids.drop();
-    solids.move(e.shiftKey ? MOVE.PAN : MOVE.ORBIT, -dx, -dy);
+    if (e.shiftKey) solids.move(MOVE.PAN, -dx, -dy);
+    else solids.move(MOVE.ORBIT, ...turned(e, -dx, -dy));
   }, { passive: false });
 }

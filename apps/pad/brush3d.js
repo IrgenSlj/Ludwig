@@ -11,15 +11,15 @@ import { standing } from './zerocross.js';
 
 /** Floats after them all: the matrix from the model to clip space, and from there to the light's (`View::falls`); whether a section cuts the view open; how far aside a
  * shade falls for each mm of height, and whether there is a light; how wide and high the picture is, px; how wide the edges are, how strong those behind, and whether
- * the shade on the ground is seen. */
-export const [MODEL, LIGHT, REST] = [16, 16, 11];
+ * the shade on the ground is seen; how much of the farthest is gone, and the three numbers that tell how far off a point is (`View::distance`). */
+export const [MODEL, LIGHT, REST] = [16, 16, 15];
 export const TAIL = MODEL + LIGHT + REST;
 /** Where among the rest it stands how far aside a shade falls. */
 export const ASIDE = 3;
 /** The rest by name. */
 export function says(looks) {
-  const [above, outline, open, east, north, light, wide, high, line, behind, ground] = looks.subarray(-REST);
-  return { above, outline, open, east, north, light, wide, high, line, behind, ground };
+  const [above, outline, open, east, north, light, wide, high, line, behind, ground, fades, ...off] = looks.subarray(-REST);
+  return { above, outline, open, east, north, light, wide, high, line, behind, ground, fades, off };
 }
 /** Whether a finger is the hand here: a phone or a tablet, which has little memory, a battery, and no fan. */
 export const FINGER = globalThis.matchMedia?.('(pointer: coarse)').matches ?? false;
@@ -33,6 +33,12 @@ export const SEES = FINGER && Math.max(screen.width, screen.height) <= PHONE ? F
 
 /** A line of this width, px, or less is as thin as the screen has (`dress.rs`). */
 const THIN = 0.5;
+
+/** How much of a point in clip space is gone for how far off it is (`View::distance`): none at the solids' nearest corner. */
+const OFF = `
+uniform vec4 off;
+out float keeps;
+float gone(vec4 p) { return off.w * clamp(dot(vec3(p.zw, 1.0), off.xyz), 0.0, 1.0); }`;
 
 /** What a command has in hand, towards us and away. */
 const HELD = 'vec3(0.663, 0.761, 0.941), vec3(0.361, 0.51, 0.78)';
@@ -54,7 +60,7 @@ export const SPOTS = 4;
 // the whole sky (sky3d.js) or, with `sky`, of a few spots of it.
 // `Batch.head` goes before it.
 const faces = (sees, sky, whole, soft) => `
-${soft ? 'uniform mat4 falls;' : ''}${sees ? 'uniform mat4 falls;\nout vec3 inlight;\nout float sunny;\nout vec3 mirrors;\nflat out vec2 shine;' : ''}
+${sees || soft ? '' : OFF}${soft ? 'uniform mat4 falls;' : ''}${sees ? 'uniform mat4 falls;\nout vec3 inlight;\nout float sunny;\nout vec3 mirrors;\nflat out vec2 shine;' : ''}
 ${sky ? `uniform mat4 skies[${SPOTS}];\nout vec3 insky[${SPOTS}];\nout vec4 open;` : whole || soft ? CORNERS : ''}
 uniform vec3 tone;
 uniform float much;
@@ -84,6 +90,7 @@ void main() {
   facing = dot(normal, texel(4).xyz);
   if (colour < ${FALLEN}) {
     gl_Position = seen(at);
+    ${sees || soft ? '' : 'keeps = 1.0 - gone(gl_Position);'}
     ${soft ? 'mat4 own = falls * mat4(texel(0), texel(1), texel(2), texel(3));\n    vec4 ownFar = falls * gl_Position;' : ''}
     ${sees ? LIT('own', 'falls', 'sunny', 'inlight', sees) + MIRRORS : ''}
     ${sky ? each((i) => LIT(`over${i}`, `skies[${i}]`, `open[${i}]`, `insky[${i}]`, SKY)) : whole || soft ? STANDS('ownFar.xyz / ownFar.w', 'own') : ''}
@@ -94,6 +101,7 @@ void main() {
   for (int c = 0; c < 4; c++) foot[c] = vec4(texel(4 + c).w, texel(5 + c).xyz);
   gl_Position = foot * vec4(at, 1.0);
   gl_Position.z -= gl_Position.w;
+  ${sees || soft ? '' : 'keeps = 1.0;'}
 }`;
 // The way to the light, in the part's own coordinates, stands in the matrix that takes them to what the light sees.
 const each = (of) => Array.from({ length: SPOTS }, (_, i) => of(i)).join('\n    ');
@@ -124,10 +132,11 @@ void main() {}`;
 const FRAGMENT = `#version 300 es
 precision mediump float;
 in float facing;
+in float keeps;
 flat in vec4 lit;
 flat in vec4 dark;
 out vec4 colour;
-void main() { colour = mix(dark, lit, clamp(facing, 0.0, 1.0)); }`;
+void main() { colour = mix(dark, lit, clamp(facing, 0.0, 1.0)) * keeps; }`;
 // Four times the mean, as a face sees any spot of the whole ball with a quarter of its strength.
 const CLOSES = `float shut = 0.0;
   ${each((i) => `shut += max(open[${i}], 0.0) * (1.0 - texture(heights, vec3((clamp(insky[${i}].xy, 0.001, 0.999) + vec2(${i % 2}, ${i >> 1})) * 0.5, insky[${i}].z)));`)}
@@ -165,8 +174,11 @@ void main() {
 }`;
 // An edge as thin as there is: its ends are read from the list of them all.
 const EDGES = `
-uniform highp sampler2D ends;
-void main() { gl_Position = seen(texelFetch(ends, spot(gl_VertexID), 0).xyz); }`;
+uniform highp sampler2D ends;${OFF}
+void main() {
+  gl_Position = seen(texelFetch(ends, spot(gl_VertexID), 0).xyz);
+  keeps = 1.0 - gone(gl_Position);
+}`;
 // Lines that lie in the view already.
 const PLAIN = `#version 300 es
 layout(location=0) in vec3 at;
@@ -177,7 +189,7 @@ layout(location=0) in vec3 at;
 uniform mat4 clip;
 void main() { gl_Position = clip * vec4(at, 1.0); }`;
 // An edge wider than a px of the screen, which is all a line can be here: a strip between its two ends.
-const strip = (more, first, [a, b], last) => `${more}
+const strip = (more, first, [a, b], last, wide = 'px') => `${more}
 uniform vec2 size;
 uniform float px;
 void main() {${first}
@@ -190,16 +202,18 @@ void main() {${first}
   vec2 aside = vec2(-along.y, along.x) * (float(corner & 1) * 2.0 - 1.0);
   bool end = corner > 1;
   gl_Position = end ? b : a;
-  gl_Position.xy += (aside + along * (end ? 0.5 : -0.5)) * px / size * gl_Position.w;${last}
+  gl_Position.xy += (aside + along * (end ? 0.5 : -0.5)) * ${wide} / size * gl_Position.w;${last}
 }`;
 // That of a place, in two triangles.
 const STRIP = strip(
-  '\nuniform highp sampler2D ends;\nuniform float far;',
+  `\nuniform highp sampler2D ends;\nuniform float far;${OFF}`,
   `
   int corner = int[](0, 1, 2, 2, 1, 3)[gl_VertexID % 6], edge = gl_VertexID / 6 * 2;
+  float away;
   vec3 from = texelFetch(ends, spot(edge), 0).xyz, to = texelFetch(ends, spot(edge + 1), 0).xyz;`,
   ['seen(from)', 'seen(to)'],
-  '\n  gl_Position.z = min(gl_Position.z + far * gl_Position.w, max(gl_Position.z, gl_Position.w));',
+  '\n  keeps = 1.0 - away;\n  gl_Position.z = min(gl_Position.z + far * gl_Position.w, max(gl_Position.z, gl_Position.w));',
+  '(px * (1.0 - 0.6 * (away = gone(end ? b : a))))',
 );
 // One that lies in the model as `DRAWN` does.
 const LAID = strip(
@@ -235,6 +249,13 @@ precision mediump float;
 uniform vec4 ink;
 out vec4 colour;
 void main() { colour = ink; }`;
+// The ink of an edge, the less of it the farther off it is.
+const FADED = `#version 300 es
+precision mediump float;
+uniform vec4 ink;
+in float keeps;
+out vec4 colour;
+void main() { colour = ink * keeps; }`;
 const INK = [0.118, 0.125, 0.149, 1];
 /** Of the cross at 0,0,0 (`--mark-red`). */
 const RED = [0.769, 0.251, 0.122, 1];
@@ -297,11 +318,11 @@ export class Brush {
     this.sees = {};
     this.casts = null;
     const lists = ['looks', 'calls', 'call'];
-    this.at = made(this.batch.head() + faces(0), FRAGMENT, [...lists, 'tone', 'much']);
+    this.at = made(this.batch.head() + faces(0), FRAGMENT, [...lists, 'tone', 'much', 'off']);
     this.softer = this.shaded = this.adding = null;
     this.lights = new Map(); // made with the first light, and with the first picture that grows finer
-    this.thin = made(this.batch.head() + EDGES, FLAT, [...lists, 'ends', 'ink']);
-    this.strip = made(this.batch.head() + STRIP, FLAT, [...lists, 'ends', 'size', 'px', 'far', 'ink']);
+    this.thin = made(this.batch.head() + EDGES, FADED, [...lists, 'ends', 'ink', 'off']);
+    this.strip = made(this.batch.head() + STRIP, FADED, [...lists, 'ends', 'size', 'px', 'far', 'ink', 'off']);
     this.plain = made(PLAIN, FLAT, ['ink']);
     this.flat = made(LEVEL, FLAT, ['clip', 'ink']);
     this.pens = made(DRAWN, DEEP, ['clip', 'open']);
@@ -502,9 +523,12 @@ export class Brush {
     const lies = into?.lies ?? this.lies(box, dpr);
     this.onto = into?.frame ?? null;
     const went = [...(grid?.went() ?? []), ...sight.marks.went()];
-    const { above, outline, open, east, north, light, wide, high, line, behind, ground } = says(looks);
+    const { above, outline, open, east, north, light, wide, high, line, behind, ground, fades, off: [deep, far, more] } = says(looks);
     let falls = looks.subarray(-LIGHT - REST, -REST);
     const { placed, clip } = this.going(rows, looks, went, [east, north], open);
+    // Where something is on its way the depths have room before and behind (`roomy`).
+    const off = went.length ? [10 * deep, far + 9 * open * deep, more, fades] : [deep, far, more, fades];
+    const wires = behind === 1; // no face hides an edge, so all are as strong
     const whole = bare || this.pace.whole;
     const shade = ground && this.ground.made(v, solids, went, whole);
     // A machine that is too slow to look this shade up in every frame paints it only for a picture that is kept.
@@ -520,6 +544,10 @@ export class Brush {
     if (light || above) {
       gl.useProgram(lit.program);
       gl.uniform3fv(lit.takes, takes);
+    }
+    for (const one of [at, this.thin, this.strip]) {
+      gl.useProgram(one.program);
+      gl.uniform4f(one.off, ...off);
     }
     gl.enable(gl.SCISSOR_TEST);
     gl.scissor(...lies);
@@ -548,14 +576,14 @@ export class Brush {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
     gl.polygonOffset(...FLUSH);
-    faces((p) => cover(p) < 1);
+    faces((p) => cover(p) < 1 && (cover(p) || !wires || marked(p) || p.went));
     gl.polygonOffset(1, 1);
     gl.depthMask(true);
     gl.colorMask(false, false, false, false);
-    faces((p) => cover(p) < 1 && p.look[TONE + 4]);
+    if (!wires || outline) faces((p) => cover(p) < 1 && p.look[TONE + 4]);
     gl.colorMask(true, true, true, true);
     gl.disable(gl.POLYGON_OFFSET_FILL);
-    if (behind) {
+    if (behind && !wires) {
       gl.depthFunc(gl.GREATER);
       gl.depthMask(false);
       this.edges(0, thin(INK, behind), lies);
@@ -565,10 +593,15 @@ export class Brush {
     const all = Boolean(dress?.figures);
     if (!inked) this.lines(all ? this.drawn : this.loose, () => figures(all), clip, open);
     this.laying(grid?.lines() ?? [], clip, dpr, lies, open);
-    gl.disable(gl.BLEND);
+    if (!fades) gl.disable(gl.BLEND);
+    if (wires) gl.disable(gl.DEPTH_TEST);
     if (line) this.edges(line > THIN || (bare && dpr > 1) ? line * dpr : 0, INK, lies); // in a large picture the thinnest is as thin as on a fine screen
+    gl.enable(gl.DEPTH_TEST);
     if (outline && !inked) this.edges(Math.max(1, outline * dpr), INK, lies, () => true, FAR);
-    if (covered) gl.disable(gl.DEPTH_TEST); // what Tab took behind a face is seen all the same
+    gl.disable(gl.BLEND);
+    if (covered || wires) gl.disable(gl.DEPTH_TEST); // what Tab took behind a face is seen all the same
+    gl.useProgram(this.strip.program);
+    gl.uniform4f(this.strip.off, 0, 0, 0, 0); // a mark is as strong wherever it is
     if (marks.length && !works) this.edges(WIDE * dpr, PICKED, lies, (p) => !p.went && marked(p));
     gl.enable(gl.DEPTH_TEST);
     const cross = clip && !bare && standing(clip, [w, h], open);

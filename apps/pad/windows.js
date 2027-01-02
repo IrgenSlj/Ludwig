@@ -12,6 +12,7 @@ import { GridNames, sameLine } from './gridnames.js';
 import { GridSpace } from './gridspace.js';
 import { scrolls } from './input.js';
 import { h } from './dom.js';
+import { dressed } from './looks.js';
 import { Live } from './live.js';
 import { DISPLAY } from './screen.js';
 import { Beneath } from './under3d.js';
@@ -175,7 +176,7 @@ export class Windows {
     return inSpace(part) || Boolean(this.s.sheets.find((sh) => sh.id === part.sheet)?.shows);
   }
 
-  /** Dresses the solids in one part, for now or, to be `kept`, until it is dressed otherwise. A drawing has them under its lines, and in Lines alone none. */
+  /** Dresses the solids in one part, for now or, to be `kept`, until it is dressed otherwise. A drawing has them under its lines, and without a dress none. */
   wears(part, dress, kept = false) {
     if (inSpace(part)) return kept ? this.solids.dress(part, dress) : this.solids.wears(part, dress);
     part.dress = dress;
@@ -394,7 +395,7 @@ export class Windows {
       for (const [part, at] of goes) this.solids.go(part, at.kept ?? at.place, turns || to !== undefined ? undefined : seconds, part === v ? then : undefined);
       if (!goes.some(([part]) => part === v)) then();
       const dressed = look === undefined ? [] : this.now.parts.filter((p) => this.looks(p) && (!show || parts.includes(p)));
-      for (const p of dressed) this.wears(p, { ...p.dress, style: look }, true);
+      for (const p of dressed) this.wears(p, dressed(look, p.dress, flat(p)), true);
       this.keep();
     };
     // What only moves in a view of 3D that is in sight touches nothing the person draws in: it waits for nobody.

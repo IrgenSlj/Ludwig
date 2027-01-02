@@ -590,7 +590,8 @@ impl Host {
     /// 16 numbers from the model to clip space, those from there to the light's ([`View::falls`]), or to straight above where there is none, 1 where
     /// soft light comes from above, else 0, how wide an outline is, 1 where a section cuts the view open, else 0, how far aside a shade
     /// falls for each mm of height, 1 where there is a light, else 0, how wide and high the picture in the middle is in px, how wide the edges are and
-    /// how strong those behind a face, and 1 where the shade on the ground is seen, else 0.
+    /// how strong those behind a face, and 1 where the shade on the ground is seen, else 0; then how much of the farthest is gone, and the three
+    /// numbers that tell how far off a point is ([`View::distance`]).
     pub fn looks(&self) -> Vec<u8> {
         let Sight { view, dress, .. } = &self.views[self.at];
         self.painted(view, &dress.shines())
@@ -627,7 +628,7 @@ impl Host {
         let looks = view.looks_in(self.shown(), light);
         let (all, drawn) = (looks.iter().flatten().zip(tones.iter().flatten()), dress.drawn());
         let one = |yes: bool| f32::from(u8::from(yes));
-        let mut numbers: Vec<f32> = Vec::with_capacity(all.size_hint().0 * 44 + 43);
+        let mut numbers: Vec<f32> = Vec::with_capacity(all.size_hint().0 * 44 + 47);
         for (look, tone) in all {
             numbers.extend(look.clip.iter().chain(&look.eye).chain(&look.foot));
             let part = |shift: u32| (tone.colour.0 >> shift & 0xff) as f32 / 255.0;
@@ -651,7 +652,8 @@ impl Host {
         numbers.push(one(light.is_some()));
         numbers.extend(view.picture().map(|px| px as f32));
         let ground = light.map_or(view.from_above(), |light| view.throws(light));
-        numbers.extend([drawn.line, drawn.behind, one(drawn.shade && ground)]);
+        numbers.extend([drawn.line, drawn.behind, one(drawn.shade && ground), drawn.fades]);
+        numbers.extend(view.distance(self.shown()));
         numbers.iter().flat_map(|x| x.to_le_bytes()).collect()
     }
 

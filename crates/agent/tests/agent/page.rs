@@ -278,7 +278,7 @@ fn a_colour_that_the_view_in_sight_does_not_show_is_told_once() {
     doc.page_mut().in_sight = json!([{"name": "3D"}, {"name": "Perspective", "dress": {"style": "white"}}]);
     let mut notes =
         |colour: &str, doc: &mut PageDocument<Link>| draw(doc, "describe", paint(colour), json!([]))["notes"].clone();
-    let why = "Perspective does not show this colour, as its look is white: paper shows it";
+    let why = "Perspective does not show this colour, as its look is white: the look model shows it";
     assert_eq!(notes("#aa3311", &mut doc), json!(["Box is #aa3311", why]));
     assert_eq!(notes("#1133aa", &mut doc), json!(["Box is #1133aa"]), "once");
     doc.page_mut().in_sight = json!([{"name": "3D"}]);
@@ -590,8 +590,9 @@ fn an_agent_sets_the_views_of_the_window() {
     let question = json!({"ask": "views", "shape": null, "show": null, "picture": "Top", "size": [1200, 800]});
     assert_eq!(doc.page_mut().asked.last().unwrap().0, question);
 
-    // The solids look so in the views it names, by each name that a look has (4.12).
-    for look in <ludwig_book::dress::Style as ludwig_book::json::Named>::NAMES {
+    // The solids look so in the views it names, by each name that a look has (4.12) or had (V620).
+    let named = <ludwig_book::dress::Style as ludwig_book::json::Named>::NAMES;
+    for look in named.iter().chain(&["wireframe", "drawing", "see-through"]) {
         call(&mut doc, json!({"show": ["sheet-1"], "look": look})).unwrap();
         let question = json!({"ask": "views", "shape": null, "show": ["sheet-1"], "look": look});
         assert_eq!(doc.page_mut().asked.last().unwrap().0, question);

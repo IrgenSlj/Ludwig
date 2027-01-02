@@ -36,13 +36,14 @@ is a value. A key, a menu, a typed word and a tool call bind an id; none gives i
   with Shift it scrolls up and down, with Alt sideways (V287, V288, V318).
 - **The wheel clicked,** not dragged, opens the window of commands at the pointer, whatever is chosen or in hand, which both stay (V393): the usual commands of the mode as pictures, then groups and blocks, and the layer commands as words. Below them stand the last
   command and the latest ones (V394, V396).
-- **Over what is chosen** it has groups that always stand in one order (V557): Show (hide and lock, the others too, show or unlock all), Layer, Together (group, block,
-  join, what lies over what), then Choose by, Delete, and Properties at the bottom. A group with nothing for what is chosen is left out; in one that stands a key that would
-  change nothing is grey. With nothing chosen, Show is there while something is hidden or locked. Two fingers tapped bring the groups on glass.
+- **Over what is chosen** it has keys that always stand in one order (V557, V621): on top hide, swap hidden, lock, swap locks, under them the others and all; then Layer and Together
+  (group, block, join, what lies over what); then Same, which chooses all that is on the same layer, of the same type or of the same material; at the foot Choose by, Delete and Properties, beside Change.
+  A group with nothing for what is chosen is left out; in one that stands a key that would change nothing is grey. With nothing chosen, the top is there while something is
+  hidden or locked. Two fingers tapped bring all this on glass.
 - **That window is one's own** (V402): Change, at its foot, takes a picture out by a press and puts one of the latest commands in, 36 at most, for each mode apart; Usual ones brings back what was there. It is kept with the settings.
 - **A snap for one place** (V402): while a tool looks for a place, the wheel clicked brings the kinds of snap in place of the commands. The one pressed holds for the next place alone: a press with nothing of that kind near takes none, None takes the place
   just where the pointer is, and Esc lets it go. What is on in Assist stays.
-- **A trackpad** slides the drawing, turns 3D, and zooms with a pinch. **A finger** picks and, held, turns; two move and zoom.
+- **A trackpad** slides the drawing, turns 3D, and zooms with a pinch. **A finger** picks and, held, turns; two move and zoom. How far a drag turns is set in the settings, "Turning in 3D" (V623).
 - **A quick right click** finishes what is in progress and puts the tool down. At rest it is the last command again, in every mode, on what is chosen and also over a thing (V418, V438). It opens the window only where there is no command to repeat.
 - **Two fingers tapped,** as glass has no wheel, open that window: over what is chosen only what fits that, else as the wheel does. In Sketch, with nothing chosen, they start the last command.
 - **A right click on a zoom key** goes that way in every view of the window, on the key of the foot to all that is drawn (V437). Previous goes back in each, Next forward again. A window to zoom to is drawn on one view.

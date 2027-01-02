@@ -144,6 +144,19 @@ export const hands = (tab, mode) => on(tab, async (mode) => {
   if (mode === '3d') await window.pad.solids.load();
   return took;
 }, mode);
+/** What `find` answers in the page once it is the same for six frames on end: a place to press, on a window that slides or a view that still moves. A wait of so
+ * many ms was too short on a busy computer (2027-01-02). */
+export const rested = async (tab, find, ...args) => {
+  let [was, same] = [null, 0];
+  for (let i = 0; i < 400 && same < 6; i++) {
+    const now = await on(tab, find, ...args);
+    const text = JSON.stringify(now);
+    [was, same] = [text, now && text === was ? same + 1 : 0];
+    await on(tab, () => new Promise((done) => requestAnimationFrame(() => done(true))));
+  }
+  check(same === 6, `it comes to rest: ${was}`);
+  return JSON.parse(was);
+};
 /** A click on the key or field of the hint whose middle `find` answers: the pointer rests on it first, for one that passes goes through to
  * the drawing (V440), and goes after it while the hint still moves to its place. */
 export const pressed = async (tab, find, ...args) => {

@@ -2,7 +2,7 @@
 // held scrolls a drawing and turns 3D, and with Shift zooms both (V518); the left one only picks. First how a wheel is told from a trackpad, by what each browser and system
 // says of the two (`apps/pad/scroll.js`), then the page.
 
-import { scrolled } from '../../apps/pad/scroll.js';
+import { scrolled, turned, turning } from '../../apps/pad/scroll.js';
 import { check } from './common.mjs';
 import { hands, on, ready, served, solid, until } from './page.mjs';
 
@@ -36,6 +36,25 @@ for (const [what, e, want] of [
 }
 told({ deltaY: SLOW, wheelDeltaY: -120 });
 check(told({ deltaY: 40, wheelDeltaY: -120 }, 100) === 'wheel 0 60', 'mouse: within one movement of the hand it stays a wheel');
+
+// How far a hand turns 3D, in degrees: the engine takes a quarter of one for each px (V623).
+const degrees = (e, dx, dy = 0) => turned({ timeStamp: (t += 16), ...e }, dx, dy)[0] / 4;
+const mouse = { type: 'pointermove', pointerType: 'mouse' };
+check(degrees(mouse, 2560) < 360, `mouse: a drag across a wide screen is less than a whole turn: ${degrees(mouse, 2560)}`);
+check(degrees(mouse, 1) === -degrees(mouse, -1), 'mouse: a drag there and back ends where it began');
+check(degrees({ type: 'pointermove', pointerType: 'touch' }, 390) > 70, 'mouse: a finger across a phone still goes round a corner');
+const slide = (...far) => far.map((dx) => degrees({ type: 'wheel' }, dx));
+const sum = (all) => all.reduce((a, b) => a + b, 0);
+t += 1000;
+const [slow, flick] = [sum(slide(...Array(60).fill(3))), Array.from({ length: 90 }, (_, i) => 200 * 0.93 ** i)];
+check(slow > 15 && slow < 25, `mouse: 180 px of a slow slide turn by about 20 degrees: ${slow}`);
+t += 1000;
+const spun = slide(...flick);
+check(sum(flick) / 4 > 700 && sum(spun) > 45 && sum(spun) < 180, `mouse: a flick of the trackpad is no spin: ${sum(spun)} of ${sum(flick) / 4}`);
+check(spun.every((d, i) => !i || Math.abs(d - spun[i - 1]) < 1), `mouse: and runs out without a jerk: ${spun.slice(0, 12)}`);
+turning.by = 2;
+check(degrees(mouse, 100) === 25, 'mouse: twice as far is as far as it went before');
+turning.by = 1;
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -242,8 +261,27 @@ try {
   check((await kinds()) === '', 'mouse: nothing of that moved the view');
 
   // The right button turns the view, and the wheel moves it: what is picked stays. A right click that trembles is a click.
-  await tab.turn([600, 700], [700, 660]);
-  check((await kinds()) === '0', 'mouse: held, the right button turns the view');
+  const turns = async () => {
+    await tab.turn([600, 700], [700, 660]);
+    const all = await on(tab, moved);
+    return all.every(([how]) => how === 0) ? [1, 2].map((i) => Math.round(sum(all.map((m) => m[i])))).join() : String(all);
+  };
+  const usual = await turns();
+  check(usual === '50,-20', `mouse: held, the right button turns the view, by half a px for each: ${usual}`);
+  // How far is set in the settings (V623).
+  check((await on(tab, () => document.querySelector('[aria-label="Turning in 3D"]').value)) === '100', 'mouse: the settings say 100 %');
+  await on(tab, () => {
+    const el = document.querySelector('[aria-label="Turning in 3D"]');
+    el.value = '200';
+    for (const type of ['input', 'change']) el.dispatchEvent(new Event(type, { bubbles: true }));
+  });
+  await until(tab, () => window.pad.pad.chrome().display.hand.turn, (k) => k === 2, 'mouse: set to twice as far');
+  const twiceAsFar = await turns();
+  check(twiceAsFar === '100,-40', `mouse: it turns twice as far: ${twiceAsFar}`);
+  await on(tab, () => {
+    const { pad } = window.pad;
+    window.pad.send({ do: 'display', display: { ...pad.chrome().display, hand: { turn: 1 } } });
+  });
   await shift([600, 700], [640, 620]);
   const zooms = await on(tab, moved);
   check(zooms.length && zooms.every(([how, x, y]) => how === 2 && Math.hypot(x - zooms[0][1], y - zooms[0][2]) < 0.01), `mouse: with Shift it zooms about one place: ${zooms[0]}`);
@@ -266,12 +304,12 @@ try {
   // A trackpad has no other button to turn with: two fingers do, with Shift they move the view, and a pinch comes closer.
   await on(tab, pause);
   for (const [e, how, what] of [
-    [{ deltaX: 8, deltaY: 20, wheelDeltaX: -24, wheelDeltaY: -60 }, '0,-8,-20', 'two fingers on a trackpad turn it'],
+    [{ deltaX: 8, deltaY: 20, wheelDeltaX: -24, wheelDeltaY: -60 }, '0,-2.1,-5.3', 'two fingers on a trackpad turn it, stiffly'],
     [{ deltaX: 8, deltaY: 20, wheelDeltaX: -24, wheelDeltaY: -60, shiftKey: true }, '1,-8,-20', 'with Shift they move it'],
   ]) {
     await on(tab, roll, [600, 300], e);
     const [to] = await on(tab, moved);
-    check(String(to) === how, `mouse: ${what}: ${to}`);
+    check(String(to.map((n) => Math.round(n * 10) / 10)) === how, `mouse: ${what}: ${to}`);
   }
   await on(tab, roll, [600, 300], { deltaY: -2.5, wheelDeltaY: 7.5, ctrlKey: true });
   check((await kinds()) === '2', 'mouse: and a pinch comes closer');

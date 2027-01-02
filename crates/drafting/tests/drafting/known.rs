@@ -75,6 +75,27 @@ fn a_name_known_for_one_way_of_a_command_starts_it_so() {
     assert!(ways.len() > 4);
 }
 
+/// The four names for how far it is between two places are one command in one way (V625).
+#[test]
+fn di_me_measure_and_distance_are_the_same() {
+    for picked in [false, true] {
+        let of = |word: &str| {
+            let mut r = framed();
+            r.cmd(r#"{"do":"line","open":true}"#);
+            if picked {
+                r.cmd(r#"{"do":"run","id":"select_all"}"#);
+            }
+            typed(&mut r, word);
+            (r.pad.chrome().current.to_string(), talk(&r))
+        };
+        let first = of("di");
+        assert_eq!(first.0, "measure");
+        for word in ["me", "measure", "distance", "dist", "DI"] {
+            assert_eq!(of(word), first, "{word}, something selected: {picked}");
+        }
+    }
+}
+
 #[test]
 fn no_name_is_known_twice_or_is_a_command_of_ours() {
     let ours: BTreeSet<String> = all()
