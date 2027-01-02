@@ -9,7 +9,7 @@ references and values, never points of the screen. Everything works without an a
 ## The port
 
 `ludwig_agent::port::Document` is what every host speaks to. `PadDocument` is a session in this process, over a saved file. `PageDocument` is a
-drawing open in a page: the page holds the session and makes every change, this side asks it (`Pad::answer`) and keeps a copy to read from.
+drawing open in a page: the page holds the session and makes every change, this side asks it (`Pad::answer`) and keeps a copy to read from. The page sends its drawings of the solids as they are; the copy cuts none again but the one in hand.
 The same tests run on both.
 
 | Call | What it does |

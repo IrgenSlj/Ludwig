@@ -14,7 +14,9 @@ use crate::since::Told;
 use ludwig_book::{inspect, json as own};
 use ludwig_sketchbook::pad::{Command, Pad, PadError, ProposalRefusal};
 use ludwig_sketchbook::tool::catalogue::FileText;
+use serde_json::value::RawValue;
 use serde_json::{Map, Value, json};
+use std::collections::BTreeMap;
 
 /// The way to the open page.
 pub trait Page {
@@ -97,7 +99,8 @@ struct Known {
 
 impl<P: Page> PageDocument<P> {
     /// `copy` is a pad with the rows the page has; its book is replaced at the first read.
-    pub fn new(page: P, copy: Pad) -> Self {
+    pub fn new(page: P, mut copy: Pad) -> Self {
+        copy.cuts_what_shows(); // the page sends its own up to date
         let session = next_session();
         Self {
             page,
@@ -136,20 +139,34 @@ impl<P: Page> PageDocument<P> {
     }
 
     fn ask(&mut self, question: &Value) -> Result<Value, Refusal> {
+        self.asks(question).map(|(answer, _)| answer)
+    }
+
+    /// The same, and apart from it the book, where the answer has one: a large one is read once alone, and by nobody twice.
+    fn asks(&mut self, question: &Value) -> Result<(Value, Option<String>), Refusal> {
         let mut question = question.clone();
         if let Some(name) = &self.program {
             question["program"] = json!({"name": name, "heard": self.heard});
         }
         let answer = self.page.ask(&question.to_string())?;
-        let mut answer: Value = serde_json::from_str(&answer).map_err(|e| garbled(&e.to_string()))?;
+        let (mut answer, book) = apart(&answer).map_err(|e| garbled(&e.to_string()))?;
         if let Some(mut words) = answer.as_object_mut().and_then(|a| a.remove("words")) {
             self.heard = words["heard"].take();
             self.words
                 .extend(words["said"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned));
         }
-        let Some(refused) = answer.get("refused") else { return Ok(answer) };
+        let Some(refused) = answer.get("refused") else { return Ok((answer, book)) };
         let code = CODES.into_iter().find(|&c| refused["code"] == c).unwrap_or("refused");
         Err(refuse(code, refused["message"].as_str().unwrap_or("the page refused")))
+    }
+
+    /// Has the copy show another book or sheet, with all of a drawing of the solids that is then in hand.
+    fn shows(&mut self, what: Command) -> Result<(), PadError> {
+        self.copy.command(what)?;
+        while self.copy.has_more() {
+            self.copy.follow();
+        }
+        Ok(())
     }
 
     /// Where the agent works now, with the copy brought up to the page.
@@ -160,8 +177,7 @@ impl<P: Page> PageDocument<P> {
     /// The same, with the sheet the person has open and what their hand holds there.
     fn read_both(&mut self) -> Result<(Scope, (String, Value)), Refusal> {
         let known = self.known.as_ref().map(|k| json!({"session": k.session, "revision": k.revision}));
-        let mut now = self.ask(&json!({"ask": "read", "known": known, "on": self.on, "person": self.person}))?;
-        let book = now["book"].take();
+        let (mut now, book) = self.asks(&json!({"ask": "read", "known": known, "on": self.on, "person": self.person}))?;
         let text = |key: &str| now[key].as_str().map(str::to_owned).ok_or_else(|| garbled(key));
         let (session, open) = (text("session")?, text("sheet")?);
         let revision = now["revision"].as_u64().ok_or_else(|| garbled("revision"))?;
@@ -175,9 +191,9 @@ impl<P: Page> PageDocument<P> {
         self.rules.hold(rules::lines(&now["rules"]));
         self.open.hold(now["faults"].take());
         self.pace.hold(&now["pace"]);
-        if !book.is_null() {
+        if let Some(book) = book {
             self.known = None;
-            self.copy.command(Command::Load { book: book.to_string() }).map_err(|e| garbled(&e.to_string()))?;
+            self.shows(Command::Load { book }).map_err(|e| garbled(&e.to_string()))?;
             self.known = Some(Known { session, revision });
         } else if self.known.as_ref().is_none_or(|k| k.session != session || k.revision != revision) {
             return Err(garbled("no book"));
@@ -185,7 +201,7 @@ impl<P: Page> PageDocument<P> {
         self.on = self.on.take().filter(|on| inspect::sheet(self.copy.book(), on).is_some());
         let sheet = self.on.clone().unwrap_or_else(|| open.clone());
         if self.copy.active_sheet().0 != sheet {
-            self.copy.command(Command::Select { sheet: sheet.clone() }).map_err(|e| garbled(&e.to_string()))?;
+            self.shows(Command::Select { sheet: sheet.clone() }).map_err(|e| garbled(&e.to_string()))?;
         }
         Ok((Scope { session: self.session, revision, sheet }, (open, now["hand"].take())))
     }
@@ -322,7 +338,7 @@ impl<P: Page> Document for PageDocument<P> {
         // The person may have turned to another sheet since: what was read is measured all the same.
         if now.sheet != scope.sheet {
             let there = Command::Select { sheet: scope.sheet.clone() };
-            self.copy.command(there).map_err(|_| no_sheet(&scope.sheet))?;
+            self.shows(there).map_err(|_| no_sheet(&scope.sheet))?;
         }
         measured(&mut self.copy, scope, row, args)
     }
@@ -461,6 +477,14 @@ impl<P: Page> Document for PageDocument<P> {
     fn effects(&mut self, asked: &str) -> Map<String, Value> {
         self.told.effects(asked)
     }
+}
+
+/// An answer of the page without its book, and that as the text it is.
+fn apart(answer: &str) -> serde_json::Result<(Value, Option<String>)> {
+    let mut parts: BTreeMap<String, &RawValue> = serde_json::from_str(answer)?;
+    let book = parts.remove("book").map(|book| book.get().to_owned()).filter(|book| book != "null");
+    let rest = parts.into_iter().map(|(key, part)| Ok((key, serde_json::from_str(part.get())?)));
+    Ok((Value::Object(rest.collect::<serde_json::Result<_>>()?), book))
 }
 
 fn garbled(what: &str) -> Refusal {

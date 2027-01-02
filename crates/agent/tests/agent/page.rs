@@ -5,9 +5,13 @@ use ludwig_agent::pad::PadDocument;
 use ludwig_agent::page::{Page, PageDocument};
 use ludwig_agent::port::{Document, Query, Refusal, Scope};
 use ludwig_agent::tools::{CallError, Table};
+use ludwig_book::edit::follower;
 use ludwig_book::model::SheetKind;
+use ludwig_book::section::Built;
 use ludwig_sketchbook::pad::{Ask, Command, Config, Pad};
 use serde_json::{Value, json};
+use std::cell::RefCell;
+use std::rc::Rc;
 
 /// What happens to the next question.
 #[derive(Default, PartialEq)]
@@ -279,6 +283,40 @@ fn a_colour_that_the_view_in_sight_does_not_show_is_told_once() {
     assert_eq!(notes("#1133aa", &mut doc), json!(["Box is #1133aa"]), "once");
     doc.page_mut().in_sight = json!([{"name": "3D"}]);
     assert_eq!(notes("#11aa33", &mut doc), json!(["Box is #11aa33"]), "paper shows it");
+}
+
+/// The page sends its book with the drawings of the solids in it. The program's copy has its engine cut none of them again but the one
+/// it works on: of a large project all of them took four times the memory, and as long again (10.6).
+#[test]
+fn of_the_views_only_the_one_that_is_read_is_cut_in_the_copy() {
+    let mut page = pad();
+    page.command(Command::NewFigure { name: "Plan".into() }).unwrap();
+    let mut draws = |row: &str, args: Value| {
+        let made = page.call(row, &ludwig_book::json::parse(&args.to_string()).unwrap(), Vec::new()).unwrap();
+        let (base, id) = (made.base, made.id.clone());
+        page.commit_proposal(base, &id).unwrap();
+        page.book().sheets.iter().flat_map(|s| &s.items).last().map(|i| i.meta.id.clone())
+    };
+    let outline = draws("rectangle", json!({"corners": [[10, -20], [50, 20]]}));
+    draws("extrude", json!({"outline": outline, "depth": 50, "name": "Box"}));
+    for name in ["A", "B"] {
+        draws("section", json!({"from": [0, 0], "to": [100, 0], "name": name}));
+    }
+    let asked: Rc<RefCell<Vec<Option<Vec<String>>>>> = Rc::default();
+    let (told, mut copy) = (asked.clone(), pad());
+    copy.follow_with(follower(move |_, asked| {
+        let views = asked.and_then(|a| a.views.as_ref());
+        told.borrow_mut().push(views.map(|ids| ids.iter().map(|id| id.0.clone()).collect()));
+        Some(Built::default())
+    }));
+    let link = Link { page: Open(page), way: Way::Clear, asked: Vec::new(), person: None, in_sight: json!([]) };
+    let mut doc = PageDocument::new(link, copy);
+    read(&mut doc);
+    assert!(asked.take().iter().all(|views| views.as_ref().is_some_and(Vec::is_empty)), "the plan shows no solid");
+    let view = live(&mut doc).book().sheets.iter().find(|s| s.head.name == "B").unwrap().head.meta.id.clone();
+    let mut table = Table::new(&ludwig_drafting::ARGUMENTS).in_one();
+    table.call(&mut doc, "inspect", &json!({"what": "items", "sheet": view})).unwrap();
+    assert_eq!(asked.take().into_iter().flatten().flatten().collect::<Vec<_>>(), [view]);
 }
 
 /// Another book opened in the window is no change of the one that was read: it is another drawing, whose sheets may have
