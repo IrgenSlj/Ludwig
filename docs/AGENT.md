@@ -20,7 +20,7 @@ The same tests run on both.
 | `propose` | A call run dry on what was inspected, with a verdict for each check, and in `reach` the edges it moves and the solids and sheets that follow |
 | `commit` | That proposal, on its revision |
 | `draw` | `propose` and `commit` in one, with the same rules. It answers with what was made, changed (`was`, and now) and removed, and with the revision and sheet for the next call |
-| `views` | Beside a window only: what its one to four views show, soft moves, `orbit`, and a clean `picture` of a view of 3D or of a sheet |
+| `views` | Beside a window only: what its one to four views show, soft moves, `orbit`, their `look`, and a clean `picture` of a view of 3D or of a sheet |
 | `settings` | Beside a window only: the person's settings from the one table ([why](decisions/settings.md)), read, set or put back; never what is the person's alone |
 | `talk` | Beside a window only: says something to the person there, and with `wait` hears for up to 40 s what they write next. `steps` is a plan of 1 to 8 named things, which the person starts. `choices` are 2 to 4 answers to press under what it says, the best first: a press is the person's own line, never a yes to a proposal, and either's next line takes them away |
 

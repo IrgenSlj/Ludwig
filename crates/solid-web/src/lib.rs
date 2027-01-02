@@ -13,7 +13,7 @@ mod camera;
 mod host;
 mod walk;
 
-pub use host::{Host, Move};
+pub use host::{Host, Move, Through};
 use ludwig_book::json::from_str;
 use ludwig_book::model::PlaceId;
 use std::cell::RefCell;
@@ -213,7 +213,7 @@ pub extern "C" fn solid_frame() -> u32 {
     put(HOST.with(|h| h.borrow().frame()))
 }
 
-/// Looks from where a sheet over the model does, as the JSON in the buffer's first `n` bytes says ([`Host::through`]), and leaves what
+/// Looks from where a sheet over the model does, or straight at a drawing of it, as the JSON in the buffer's first `n` bytes says ([`Host::through`]), and leaves what
 /// to paint with ([`Host::looks`]); its length, or [`REFUSED`] plus the length of the reason.
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
@@ -221,9 +221,9 @@ pub extern "C" fn solid_through(n: u32) -> u32 {
     let mut said = IO.with(|io| std::mem::take(&mut *io.borrow_mut()));
     said.truncate(n as usize);
     match from_str(std::str::from_utf8(&said).unwrap_or("not text")).map_err(|e| e.to_string()) {
-        Ok(framed) => HOST.with(|h| {
+        Ok(by) => HOST.with(|h| {
             let mut host = h.borrow_mut();
-            if host.through(framed) { put(host.looks()) } else { REFUSED | put("no view of 3D looks so".to_owned()) }
+            if host.through(by) { put(host.looks()) } else { REFUSED | put("no view of 3D looks so".to_owned()) }
         }),
         Err(why) => REFUSED | put(why),
     }

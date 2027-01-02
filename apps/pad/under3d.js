@@ -1,5 +1,6 @@
-// What lies under a sketch over the model (ON5 b): the model as it is now, from where the sketch was laid. Each painter that shows such
-// a sketch draws it behind the sheets. It is a picture of the screen alone: the project keeps the place, not the picture.
+// What lies under a sketch over the model (ON5 b): the model as it is now, from where the sketch was laid. And what lies under a drawing of
+// the model in a look with faces (4.12): the model seen straight on, cut where the drawing is, in all of the window and a little round it.
+// Each painter that shows such a sheet draws it behind the sheets. It is a picture of the screen alone: the project keeps the place, not the picture.
 
 import { fits, picture } from './picture3d.js';
 
@@ -7,45 +8,70 @@ import { fits, picture } from './picture3d.js';
 const REST = 150;
 /** One this much larger or smaller than it is shown is painted anew. */
 const OFF = 1.25;
+/** So much more than the window shows of a drawing is painted, to each side: it may be drawn along so far. */
+const ROUND = 0.12;
 /** So many are kept: one for each of the four views and one that was just left. */
 const KEPT = 5;
 /** Until the model is there. */
 const PAPER = '#FBFCFE';
 
 export class Beneath {
-  /** `read()` gives the bytes that the model is made of, `dress()` how it looks, and `again()` has the painters draw. */
+  /** `read(all)` gives the bytes that the model is made of, without one all of what is drawn on it left out; `dress()` how it looks in 3D, and so
+   * under a sketch; and `again()` has the painters draw. */
   constructor(solids, { read, dress, again }) {
     Object.assign(this, { solids, read, dress, again });
-    this.places = new Map(); // by what the pad says of the place: `{ under, seen, px, dpr, made, at, wants }`
+    // Each `{ under, sheet, dress, rect, seen, shown, px, dpr, made, at, wants }`: `shown` is what of its plane the picture `seen` has, `[x, y, half the
+    // width, half the height]`, which for a sketch is always its `rect`.
+    this.places = new Map();
     this.at = 0; // how often the book changed
     this.timer = 0;
   }
 
   /** What draws the model from there, for a painter; null for a sheet that lies over none. */
   of(under) {
-    if (!under) return null;
-    const key = JSON.stringify(under);
-    const place = this.places.get(key) ?? { under, seen: null, px: 0, dpr: 0, made: null, at: 0, wants: null };
+    return under ? this.place(JSON.stringify(under), { under, dress: this.dress, rect: [0, 0, ...under.half] }) : null;
+  }
+
+  /** What draws it under the drawing `sheet` in the view `at` of the window, in the look `dress`; null in lines alone, which the drawing has. */
+  drawing(at, sheet, dress) {
+    if (!dress || dress.style === 'lines') return null;
+    return this.place(`${at} ${sheet}`, { sheet, dress: () => dress });
+  }
+
+  place(key, is) {
+    const place = Object.assign(this.places.get(key) ?? { seen: null, shown: null, px: 0, dpr: 0, made: null, at: 0, wants: null }, is);
     this.places.delete(key);
     this.places.set(key, place); // the last one asked for is the last to go
     for (const old of [...this.places.keys()].slice(0, -KEPT)) this.places.delete(old);
-    return (place.draws ??= { draw: (g, m, dpr) => this.draw(place, g, m, dpr) });
+    return (place.draws ??= { draw: (...on) => this.draw(place, ...on) });
   }
 
-  draw(place, g, [a, b, c, d, e, f], dpr) {
-    const [x, y] = place.under.half;
+  /** Draws it; `see` is what of the plane the window shows, as the least x and y and the most, or null for a lens, which takes what there is. */
+  draw(place, g, [a, b, c, d, e, f], dpr, see) {
     const px = Math.hypot(a, b);
-    if (!place.seen && this.stands) this.paint(place, { px, dpr });
-    const off = place.px / px;
-    const old = () => place.at !== this.at || !place.made.startsWith(`${JSON.stringify(this.dress() ?? null)} `);
-    if (!place.seen || place.dpr !== dpr || off > OFF || off * OFF < 1 || old()) this.soon(place, px, dpr);
+    if (place.under || see) this.follows(place, px, dpr, see);
     g.setTransform(dpr * a, dpr * b, dpr * c, dpr * d, dpr * e, dpr * f);
     g.scale(1, -1);
-    if (place.seen) g.drawImage(place.seen, -x, -y, 2 * x, 2 * y);
-    else {
+    if (!place.under || !place.seen) {
       g.fillStyle = PAPER;
-      g.fillRect(-x, -y, 2 * x, 2 * y);
+      const [x, y, w, h] = place.under ? place.rect : around(see ?? [0, 0, 0, 0], 0);
+      g.fillRect(x - w, -y - h, 2 * w, 2 * h);
     }
+    if (!place.seen) return;
+    const [x, y, w, h] = place.shown;
+    g.drawImage(place.seen, x - w, -y - h, 2 * w, 2 * h);
+  }
+
+  /** Has the picture be as the window wants it: at once where there is none, and where a part of a drawing has nothing under it or it
+   * got another look; else after a rest. */
+  follows(place, px, dpr, see) {
+    const off = place.px / px;
+    const fine = place.dpr === dpr && (place.under ? off <= OFF && off * OFF >= 1 : off === 1);
+    const worn = place.made?.startsWith(`${JSON.stringify(place.dress() ?? null)} `);
+    const bare = !place.seen || (!place.under && !(worn && holds(place.shown, see)));
+    const rect = place.under ? place.rect : bare || !fine ? around(see, ROUND) : place.shown;
+    if (bare && this.stands) this.paint(place, { px, dpr, rect });
+    else if (bare || !fine || !worn || place.at !== this.at) this.soon(place, px, dpr, rect);
   }
 
   /** Whether the model stands painted under a sketch there, for a picture to be kept of it. */
@@ -64,8 +90,11 @@ export class Beneath {
     if (this.places.size) this.again();
   }
 
-  soon(place, px, dpr) {
-    place.wants = { px, dpr };
+  soon(place, px, dpr, rect) {
+    // Drawn again as it was, it waits no longer for that.
+    const asks = [px, dpr, rect, this.at].join();
+    if (place.wants?.asks === asks) return;
+    place.wants = { px, dpr, rect, asks };
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.anew(), place.seen ? REST : 0);
   }
@@ -87,33 +116,41 @@ export class Beneath {
   }
 
   /** What the picture is made of: the model and its look. */
-  made() {
-    const dress = this.dress();
-    return `${JSON.stringify(dress ?? null)} ${print(this.read(Boolean(dress?.figures)))}`;
+  made(place) {
+    const dress = place.dress();
+    return `${JSON.stringify(dress ?? null)} ${print(this.read(place.under ? Boolean(dress?.figures) : undefined))}`;
   }
 
   /** Whether the picture is that one already. */
-  same(place, { px, dpr }) {
-    return Boolean(place.seen) && place.px === px && place.dpr === dpr && place.made === this.made();
+  same(place, { px, dpr, rect }) {
+    return Boolean(place.seen) && place.px === px && place.dpr === dpr && place.shown === rect && place.made === this.made(place);
   }
 
   /** Paints the picture; whether it is another one now. */
-  paint(place, { px, dpr }) {
+  paint(place, { px, dpr, rect }) {
     place.wants = null;
-    const [dress, made] = [this.dress(), this.made()];
-    const [w, h] = place.under.half.map((n) => 2 * n * px);
+    const { under, sheet } = place;
+    const [dress, made] = [place.dress(), this.made(place)];
+    const [x, y, ...half] = rect;
+    const [w, h] = half.map((n) => 2 * n * px);
     let k = dpr;
     while (k > dpr / 64 && fits(Math.round(w * k), Math.round(h * k))) k *= 0.8; // as fine as the graphics can
     try {
-      place.seen = picture(this.solids, { through: place.under, size: [w, h], dress }, Math.round(w * k), Math.round(h * k));
+      place.seen = picture(this.solids, { through: under ?? { sheet, middle: [x, y], half }, size: [w, h], dress, of: sheet && `${sheet} ${made}` }, Math.round(w * k), Math.round(h * k));
     } catch (e) {
       console.error(e);
       return false;
     }
-    Object.assign(place, { px, dpr, made, at: this.at });
+    Object.assign(place, { px, dpr, made, at: this.at, shown: rect });
     return true;
   }
 }
+
+/** The middle and the half sides of a box, grown by a share of its own size to each side. */
+const around = ([x0, y0, x1, y1], by) => [(x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) * (0.5 + by), (y1 - y0) * (0.5 + by)];
+
+/** Whether all of a box lies in such a one. */
+const holds = ([x, y, w, h], [x0, y0, x1, y1]) => x - w <= x0 && x + w >= x1 && y - h <= y0 && y + h >= y1;
 
 /** A number for these bytes: others have another. */
 function print(parts) {

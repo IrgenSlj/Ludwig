@@ -19,6 +19,8 @@ pub struct Views<'a> {
     pub shape: Option<&'a str>,
     /// Each a sheet's id or a view's name.
     pub show: Option<Vec<&'a str>>,
+    /// What the solids look like in them, by `ludwig_book::dress::Style`; or in all that are in sight.
+    pub look: Option<&'a str>,
     /// The first view of 3D goes round so many degrees, about the part `about` or about all of them.
     pub orbit: Option<f64>,
     pub about: Option<&'a str>,

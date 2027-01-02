@@ -52,7 +52,7 @@ export class Painter {
     this.pictures = null; // kept pictures' bitmaps (pictures.js), set by the page
     this.names = null; // those of the building's grid (gridnames.js), set by the page
     this.zero = null; // where the drawing has 0,0,0 and its axes (zerocross.js), set by the page; a snapshot has none
-    this.model = null; // what draws the model under a sketch over it (under3d.js), set by the page
+    this.model = null; // what draws the model under a sketch over it or a drawing of it (under3d.js), set by the page
   }
 
   /** CSS size of the canvas; returns it for the pad's resize command. */
@@ -226,7 +226,7 @@ export class Painter {
   /** Compose the paper stack first, with an independent ink pass for overlapping sheets. */
   sheets(m, see) {
     const { g, og, canvas, layers } = this;
-    this.model?.draw(g, m, this.dpr);
+    this.model?.draw(g, m, this.dpr, m === this.m ? see : null);
     const px = 1 / Math.hypot(m[0], m[1]); // one CSS px in sheet units
     const base = layers.findLastIndex(layer => layer.covers && !layer.shape.length);
     const shown = layers.slice(Math.max(0, base));
@@ -317,8 +317,8 @@ export class Painter {
   }
 
   ground(layer, m) {
-    // A live screen lies under the canvas: paper without an end is left out, as it would hide all of it.
-    const clear = (this.screenLive || this.plotVideo) && layer.covers && !layer.shape.length;
+    // A live screen lies under the canvas, or the model under the drawing: paper without an end is left out, as it would hide all of it.
+    const clear = (this.screenLive || this.plotVideo || this.model) && layer.covers && !layer.shape.length;
     if (!layer.opacity || clear) return;
     const { g, og, canvas, dpr } = this;
     const faded = layer.opacity < 1;

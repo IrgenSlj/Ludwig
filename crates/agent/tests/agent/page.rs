@@ -552,6 +552,13 @@ fn an_agent_sets_the_views_of_the_window() {
     let question = json!({"ask": "views", "shape": null, "show": null, "picture": "Top", "size": [1200, 800]});
     assert_eq!(doc.page_mut().asked.last().unwrap().0, question);
 
+    // The solids look so in the views it names, by each name that a look has (4.12).
+    for look in <ludwig_book::dress::Style as ludwig_book::json::Named>::NAMES {
+        call(&mut doc, json!({"show": ["sheet-1"], "look": look})).unwrap();
+        let question = json!({"ask": "views", "shape": null, "show": ["sheet-1"], "look": look});
+        assert_eq!(doc.page_mut().asked.last().unwrap().0, question);
+    }
+
     // Near a part or a box, in the window or in a picture.
     for near in [
         json!({"about": "Court"}),
@@ -570,6 +577,7 @@ fn an_agent_sets_the_views_of_the_window() {
     let sent = doc.page_mut().asked.len();
     let many = json!({"shape": "beside", "show": ["sheet-1", "Top", "Front"]});
     let odd = [
+        json!({"look": "glass"}),
         json!({"orbit": "round"}),
         json!({"orbit": 1e9}),
         json!({"orbit": 90, "seconds": -1}),

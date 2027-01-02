@@ -56,11 +56,17 @@ What a drawing of the building shows is in [views.md](views.md). The index is [D
 - **Rejected:** a record of its own beside the views (two lists to sort and two shows), a time for each scene (the pace gives it), and a walk that steers round walls (the person draws the way).
 - **Would reverse:** one walk with a different pace on its parts.
 
-## A 3D view has a look of its own (V153, V164, VC2, 2026-12-24)
+## A view has a look of its own, flat or in 3D (V153, V164, VC2, 2026-12-24; 4.12, V448, V452, 2027-01-02)
 
 - **Decision.** Five looks: paper, as 3D was from the start and as a project opens; white; see-through; lines alone; and by element. By
   element goes by any fact of a part: its kind, material, layer, level or a property. A place that says its own has its own colour, and
   the key under the model says which is which. The colours follow the order things are first said in, so a new part changes none of them.
+- **A drawing of the solids has the same list (4.12).** Lines is the drawing as it always was, and its usual look. In every other look the painter of 3D
+  lays the solids under its lines, seen straight on and cut where the drawing is cut; the lines, hatches and widths stay the drawing's, as only it has a scale.
+  The picture reaches 12 percent past the window; where that is not enough it is painted again at once, and sharp after a rest. Its shade on the ground is kept
+  while the model is the same, and the canvas keeps its size: on the steel house a picture came from 40 to 130 ms down to 15 to 37.
+  A drawing made by hand alone has no solids to show, and no looks.
+- **By material a part is as its material looks,** the same as on paper, and not a colour of a code.
 - **A solid has a colour of its own where it was given one (LOOK1, 2026-12-27),** a place before its part, and paper shows it: "front door
   black". White, see-through and lines stay without colours. By element the colours say a fact, so there an own colour would lie; by layer
   they are the layers' own, where a layer has one. A pane takes the tint and is seen through all the same. A page draws a solid by its lines
@@ -124,7 +130,7 @@ What a drawing of the building shows is in [views.md](views.md). The index is [D
 - **All that is drawn is one switch beside the looks** (`figures` in `dress`), off as a project opens: areas, dimensions, texts and the cut views too. Every line of a plan, section or elevation
   then stands where it lies in the model, in its colour and with its dashes, and hidden by what is before it. A dot, a picture and hand
   lettering have no line, so they are not there. The 2D module gives the points, as it has the whole book; the 3D module knows only the parts.
-- **Evidence:** `crates/book/tests/book/dress.rs`, `crates/book/tests/book/figures.rs`, `crates/drafting/tests/drafting/same_model.rs`, `crates/solid-web/tests/host.rs`, `tools/pad-check/looks.mjs`. Four views of the glass house
+- **Evidence:** `crates/book/tests/book/dress.rs`, `crates/book/tests/book/figures.rs`, `crates/drafting/tests/drafting/same_model.rs`, `crates/solid-web/tests/host.rs`, `tools/pad-check/looks.mjs`, `drawn-looks.mjs`. Four views of the glass house
   in four looks paint in 9 to 15 ms, one in about 5.5 ms, the same with its figures.
 - **Rejected:** looks made of loose switches for faces, lines and shade (sixty mixes, most of them ugly); a tint for smoke that is sorted by depth
   (one tint looks the same in any order).

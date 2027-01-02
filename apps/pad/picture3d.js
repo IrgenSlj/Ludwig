@@ -18,10 +18,10 @@ const [MOST, SIDE] = [24e6, 8192];
 export const fits = (w, h) => (w >= 16 && h >= 16 && w <= SIDE && h <= SIDE && w * h <= MOST ? null : `a picture is 16 to ${SIDE} px wide and high, and at most ${MOST / 1e6} million px in all`);
 
 /** A canvas of `w` by `h` px with what `view` shows, all of its part of the window and more at the sides where the shape is another;
- * or, for a `place` (its number, or a kept view's name), all of the solids as seen from there; or what a sketch over the model lies on,
- * `through` its place, as a window of `size` px shows it. With `near`, what that names alone (`Solid.name`); with `ends`, the lines of the grid that
+ * or, for a `place` (its number, or a kept view's name), all of the solids as seen from there; or what a sketch over the model or a drawing of it lies
+ * on, `through` its place (`Solids.through`), as a window of `size` px shows it. `of` says what it is made of, where the next is likely of the same. With `near`, what that names alone (`Solid.name`); with `ends`, the lines of the grid that
  * have their names there. */
-export function picture(solids, { view, place, through, near, size: shown, dress, ends = [] }, w, h) {
+export function picture(solids, { view, place, through, near, size: shown, dress, of = null, ends = [] }, w, h) {
   const why = fits(w, h);
   if (why) throw new Error(why);
   const { brush, canvas, trips, x } = solids;
@@ -39,8 +39,11 @@ export function picture(solids, { view, place, through, near, size: shown, dress
     } else if (through) {
       solids.view(v, MOVE.RESIZE, ...size);
       solids.view(v, MOVE.STAND, 0); // whatever camera it had before
-      solids.wear(v);
+      // Of one drawing in one look, only the part that is seen is another: its shades stay, which cost more than all else of the picture.
+      solids.wear(v, true, Boolean(of) && v.shade.of === of);
+      v.shade.of = of;
       solids.through(v, through);
+      if (through.sheet !== undefined) Object.assign(v, { cut: through.sheet, inked: true });
     } else {
       const kept = typeof place === 'string';
       solids.view(v, MOVE.RESIZE, ...size);
@@ -49,7 +52,7 @@ export function picture(solids, { view, place, through, near, size: shown, dress
       solids.view(v, kept ? MOVE.PAN : MOVE.STAND, kept ? 0 : place);
     }
     if (near !== undefined) solids.name(near), solids.view(v, MOVE.NEAR);
-    Object.assign(canvas, { width: w, height: h });
+    if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
     if (brush.gl.drawingBufferWidth !== w || brush.gl.drawingBufferHeight !== h) throw new Error('the graphics have no room for a picture of this size');
     brush.clear();
     const bare = { grid: null, picked: null, lit: [], looked: [], works: false, sight: { marks: { went: () => [] } }, bare: true };
@@ -66,7 +69,7 @@ export function picture(solids, { view, place, through, near, size: shown, dress
     }
     return out;
   } finally {
-    [canvas.width, canvas.height] = was;
+    if (solids.on) [canvas.width, canvas.height] = was; // else 3D sizes it where it opens; to size it costs as much as the picture
     if (view && near !== undefined) solids.view(v, MOVE.BACK);
     if (view) solids.view(v, MOVE.RESIZE, ...view.box.slice(2));
     if (trip) trips.step(view, trip, performance.now());

@@ -55,7 +55,9 @@ export class Sitter {
     painter.setView(pad.paneView(SITTER));
     const scene = pad.paneScene(SITTER);
     if (scene.byteLength) painter.apply(scene);
-    this.windows.named(painter, SITTER, { sheet, box: [0, 0, width, height] });
+    const dress = this.windows.now.parts.find((p) => p.sheet === sheet)?.dress; // as the person has it
+    if (dress) await this.windows.solids.ready();
+    this.windows.named(painter, SITTER, { sheet, dress, box: [0, 0, width, height] });
     painter.zero = null; // no picture has the cross at 0,0,0
     painter.frame();
     if (painter.pictures?.coming.size) {

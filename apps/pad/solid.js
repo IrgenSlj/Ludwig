@@ -324,6 +324,7 @@ export class Solids {
     if (this.eye) this.anew = false;
     if (home) this.go(this.eye, home);
     for (const v of this.views) stale(v), this.stand(v);
+    stale(this.spare);
     this.tell(true);
     if (names) this.named();
     this.followed?.();
@@ -351,10 +352,10 @@ export class Solids {
     return this.json(this.x?.solid_frame() ?? 0);
   }
 
-  /** Has a view look from where a sketch over the model lies. */
-  through(v, { frame, half }) {
+  /** Has a view look from where a sketch over the model lies, its `frame`; or straight at a drawing of it, `sheet`, with its point `middle` in the midst. */
+  through(v, { frame, sheet, middle, half }) {
     this.x.solid_look(v.n);
-    v.looks = new Float32Array(served(this.x, 'solid_through', new TextEncoder().encode(JSON.stringify({ frame, half: half[1] }))).buffer);
+    v.looks = new Float32Array(served(this.x, 'solid_through', new TextEncoder().encode(JSON.stringify({ frame, sheet, middle, half: half[1] }))).buffer);
   }
 
   /** Has the view's section cut it open, and with `before` the view look straight at it; one that is gone cuts nothing more. */

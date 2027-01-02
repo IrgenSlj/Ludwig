@@ -363,9 +363,12 @@ impl<P: Page> Document for PageDocument<P> {
 
     fn views(&mut self, asked: &Views) -> Result<Value, Refusal> {
         let mut question = json!({"ask": "views", "shape": asked.shape, "show": asked.show});
-        for (key, v) in
-            [("orbit", json!(asked.orbit)), ("about", json!(asked.about)), ("seconds", json!(asked.seconds))]
-        {
+        for (key, v) in [
+            ("look", json!(asked.look)),
+            ("orbit", json!(asked.orbit)),
+            ("about", json!(asked.about)),
+            ("seconds", json!(asked.seconds)),
+        ] {
             if !v.is_null() {
                 question[key] = v;
             }

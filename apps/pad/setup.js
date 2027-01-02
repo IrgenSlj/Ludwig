@@ -1,7 +1,7 @@
 // The set-ups of the window (W3): how many views it shows, how they lie and what each shows. No page here, only the
 // arithmetic of it. A part is what one view shows: `{ sheet }`, a sheet's id; `{ place }`, a place 3D is looked at from,
 // by its number in the session's table of views; `{ kept }`, a kept view's name; or `{ live: true }`, what the person shares from another
-// tab or window, in one part at most and never alone. One of 3D may say its `dress`, what the solids look like. A set-up is `{ shape, x, y, parts, worked }`: where its upright and its level line lie, as shares of the window, and
+// tab or window, in one part at most and never alone. Each of a sheet or of 3D may say its `dress`, what the solids look like there. A set-up is `{ shape, x, y, parts, worked }`: where its upright and its level line lie, as shares of the window, and
 // the part that is drawn in, none (-1) where all are 3D; `own` is its name where a person made it. Of four parts, one of the two lines may be in two pieces, each where it was
 // dragged to: `below` is the upright line under the level one, `right` the level line right of the upright one.
 

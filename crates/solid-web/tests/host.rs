@@ -11,13 +11,13 @@ use ludwig_book::model::{
     Anchor, Body, Book, By, Definition, How, ItemId, PartId, Path, Pen, PlaceId, SheetId, SheetKind, With,
 };
 use ludwig_book::placed::Seen;
-use ludwig_book::section::{Built, Shows};
+use ludwig_book::section::{Built, Shows, Side};
 use ludwig_book::walk::{Rail, Walk};
 use ludwig_book::{Point2, Point3, Vec3};
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::Circle;
 use ludwig_plane::path::{self, Span};
-use ludwig_solid_web::{Host, Move};
+use ludwig_solid_web::{Host, Move, Through};
 use serde_json::{Value, json};
 
 fn edit(book: &mut Book, edits: Vec<Edit>) {
@@ -792,6 +792,42 @@ fn a_section_cuts_a_view_open_until_it_looks_from_a_place() {
     edit(&mut book, vec![Edit::DeleteSheet { sheet: id }]);
     follow(&mut host, &book);
     assert!(!open(&host), "without the section nothing is cut");
+}
+
+/// A drawing of the solids has them under its lines (4.12): seen straight on, at its scale, and cut where the drawing is; an elevation by its
+/// line too, and Top, which lies on the ground, not at all.
+#[test]
+fn a_drawing_looks_through_at_the_solids_that_it_shows() {
+    let (mut host, mut book) = (Host::default(), book());
+    let front = |y: f64| Frame::Plane {
+        origin: Point3::new(0.0, y, 0.0),
+        u: Vec3::new(1.0, 0.0, 0.0),
+        v: Vec3::new(0.0, 0.0, 1.0),
+    };
+    let view = |id: &str, frame: Frame, seen: Seen| {
+        let shows = Shows { seen, beyond: true, hidden: false };
+        Edit::AddView { id: SheetId(id.into()), name: id.into(), frame, shows }
+    };
+    edit(&mut book, vec![view("across", front(700.0), Seen::Section), view("from", front(-9000.0), Seen::Elevation)]);
+    let top = view("top", Frame::plan(Point3::ORIGIN), Seen::Plan);
+    edit(&mut book, vec![top, Edit::StandView { sheet: SheetId("top".into()), side: Side::Top }]);
+    follow(&mut host, &book);
+    host.turn(Move::Resize { width: 800.0, height: 600.0 });
+    let open = |host: &Host| numbers(&host.looks())[2 * 44 + 32] == 1.0;
+    let over = |sheet: &str| {
+        json::from_str::<Through>(&format!(r#"{{"sheet":"{sheet}","middle":[500,250],"half":1500}}"#)).ok().unwrap()
+    };
+    for (sheet, deep) in [("across", 700.0), ("from", -9000.0)] {
+        assert!(host.through(over(sheet)) && open(&host), "{sheet}");
+        let seen: Value = serde_json::from_str(&host.frame()).unwrap();
+        assert_eq!(seen["half"].as_f64().map(f64::round), Some(1500.0), "{seen}");
+        let stood: Stand = json::from_str(&host.stand()).ok().unwrap();
+        assert!(!stood.perspective && stood.tilt == 0.0, "straight on: {stood:?}");
+        let at = stood.middle;
+        assert!((at.x - 500.0).hypot(at.z - 250.0) < 1e-6 && (at.y - deep).abs() < 1e-6, "{stood:?}");
+    }
+    assert!(!host.through(over("nowhere")));
+    assert!(host.through(over("top")) && !open(&host), "the ground cuts nothing");
 }
 
 /// In the look Lines no face hides what lies behind it (V448): a click is told every solid there, and no face of the first that would hide

@@ -77,7 +77,7 @@ export class Windows {
     this.keys = new ViewKeys(doc, this);
     this.turned = false; // a sketch was laid over the model, and is to be painted at once
     this.beneath = new Beneath(solids, {
-      read: (all) => [pad.parts(), pad.figures(all)],
+      read: (all) => [pad.parts(), ...(all === undefined ? [] : [pad.figures(all)])],
       dress: () => [this.deep, ...(this.now?.parts ?? []), ...(this.last?.parts ?? [])].find((p) => p && inSpace(p))?.dress,
       again: () => {
         for (const p of [painter, ...this.panes.map((pane) => pane.painter)]) p.again();
@@ -162,9 +162,27 @@ export class Windows {
       this.set(this.now);
     }
     this.keys.render();
+    this.again();
+    this.ground();
+  }
+
+  /** What each drawing in sight has over it and under it ({@link named}). */
+  again() {
     this.named(this.painter, -1, this.worked);
     this.panes.forEach(({ painter, part }, at) => part && this.named(painter, at, part));
-    this.ground();
+  }
+
+  /** Whether a part has a look of the solids (4.12): 3D, and each drawing that is made from them. */
+  looks(part) {
+    return inSpace(part) || Boolean(this.s.sheets.find((sh) => sh.id === part.sheet)?.shows);
+  }
+
+  /** Dresses the solids in one part, for now or, to be `kept`, until it is dressed otherwise. A drawing has them under its lines, and in Lines alone none. */
+  wears(part, dress, kept = false) {
+    if (inSpace(part)) return kept ? this.solids.dress(part, dress) : this.solids.wears(part, dress);
+    part.dress = dress;
+    this.again();
+    this.fx(1);
   }
 
   /** Lays a sketch over the model as the view of 3D last touched shows it, or goes on with the one from there; `anew` lays another.
@@ -256,11 +274,12 @@ export class Windows {
     this.lit(ends.filter((end) => end.grid === grid && called.includes(end.name)));
   }
 
-  /** The names on the lines of the grid that a part shows, and the model under a sketch over it: of the drawing worked on, with -1, or
-   * of a pane. */
+  /** The names on the lines of the grid that a part shows, and the model under a sketch over it or under a drawing of it: of the drawing
+   * worked on, with -1, or of a pane. */
   named(painter, at, part) {
-    painter.model = this.beneath.of(part && this.s.sheets.find((sh) => sh.id === part.sheet)?.under);
-    if (at >= 0) painter.zero = this.s.sheets.find((sh) => sh.id === part?.sheet)?.zero;
+    const sheet = part && this.s.sheets.find((sh) => sh.id === part.sheet);
+    painter.model = sheet?.shows ? this.beneath.drawing(at, sheet.id, part.dress) : this.beneath.of(sheet?.under);
+    if (at >= 0) painter.zero = sheet?.zero;
     const names = (painter.names ??= new GridNames());
     names.next = () => {
       painter.again();
@@ -335,11 +354,11 @@ export class Windows {
 
   /**
    * A program asks what is in sight, or for other views (docs/AGENT.md): `shape`, one of SHAPES, and `show`, what its
-   * parts show by name; and to have the first view of 3D go round so many degrees (`orbit`), about what is named (`about`, or the box
+   * parts show by name; the `look` of the solids in those, or in all; and to have the first view of 3D go round so many degrees (`orbit`), about what is named (`about`, or the box
    * `within`), or come near that, and all of it in so many `seconds`. With a `picture` alone those are of the picture, and the
    * window stays. Answers the same of what is in sight, with a `note` where that is not what it asked for.
    */
-  asked({ shape, show, orbit, about, seconds, picture: only, within }) {
+  asked({ shape, show, look, orbit, about, seconds, picture: only, within }) {
     if (show) this.solids.reads(); // it may have kept the view just now
     const stays3d = only !== undefined && !show && orbit === undefined;
     const to = stays3d ? undefined : (about ?? within);
@@ -376,6 +395,8 @@ export class Windows {
       }
       for (const [part, at] of goes) this.solids.go(part, at.kept ?? at.place, turns || to !== undefined ? undefined : seconds, part === v ? then : undefined);
       if (!goes.some(([part]) => part === v)) then();
+      const dressed = look === undefined ? [] : this.now.parts.filter((p) => this.looks(p) && (!show || parts.includes(p)));
+      for (const p of dressed) this.wears(p, { ...p.dress, style: look }, true);
       this.keep();
     };
     // What only moves in a view of 3D that is in sight touches nothing the person draws in: it waits for nobody.

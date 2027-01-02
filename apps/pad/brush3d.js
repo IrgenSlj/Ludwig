@@ -464,7 +464,7 @@ export class Brush {
    * in the shade of spots of the `sky`: for each the `way` there, and `falls`, the matrix to what is seen from it. */
   view(v, solids, dpr = this.canvas.width / this.canvas.clientWidth, into = null) {
     const { gl, at, batch } = this;
-    const { box, looks, dress, cut } = v;
+    const { box, looks, dress, cut, inked } = v; // `inked`: its drawing lies over the picture and has the lines
     const { rows, lit: chosen, looked, picked, works, figures, section, sight, grid, bare, covered } = solids;
     const [, , w, h] = box;
     const { width, height } = this.canvas;
@@ -530,7 +530,7 @@ export class Brush {
       gl.depthFunc(gl.LESS);
     }
     const all = Boolean(dress?.figures);
-    this.lines(all ? this.drawn : this.loose, () => figures(all), clip, open);
+    if (!inked) this.lines(all ? this.drawn : this.loose, () => figures(all), clip, open);
     this.laying(grid?.lines() ?? [], clip, dpr, lies, open);
     gl.disable(gl.BLEND);
     this.edges(line * dpr || (bare && dpr > 1 ? dpr / 2 : 0), INK, lies); // in a large picture the thinnest is as thin as on a fine screen
@@ -546,7 +546,7 @@ export class Brush {
       gl.bufferData(gl.ARRAY_BUFFER, cross, gl.DYNAMIC_DRAW);
       gl.drawArrays(gl.TRIANGLES, 0, cross.length / 3);
     }
-    if (open && cut) this.opened(cut, section, clip);
+    if (open && cut) this.opened(cut, section, clip, inked);
     if (!bare && (wide < w - 1 || high < h - 1)) this.frames(lies, wide * dpr, high * dpr, Math.max(1, Math.round(dpr)));
   }
 
@@ -587,8 +587,9 @@ export class Brush {
     gl.drawArrays(gl.TRIANGLES, 0, count);
   }
 
-  /** Where a section cuts the view open: its faces, as white as its drawing, and on them what is drawn there. All that is left lies behind them. */
-  opened(id, section, clip) {
+  /** Where a section cuts the view open: its faces, as white as its drawing, and on them what is drawn there, unless the drawing itself has it
+   * `inked` over the picture. All that is left lies behind them. */
+  opened(id, section, clip, inked) {
     const { gl } = this;
     let cut = this.cuts.get(id);
     if (!cut) this.cuts.set(id, (cut = this.cutting()));
@@ -601,9 +602,11 @@ export class Brush {
       gl.bufferData(gl.ARRAY_BUFFER, data.subarray(4, 4 + count * 12), gl.STATIC_DRAW);
     }
     this.level(cut.faces, cut.count, deeper(clip, 0, 0), [1, 1, 1, 1]);
-    gl.enable(gl.BLEND);
-    this.lines(cut.pen, () => cut.lines, clip, 0);
-    gl.disable(gl.BLEND);
+    if (!inked) {
+      gl.enable(gl.BLEND);
+      this.lines(cut.pen, () => cut.lines, clip, 0);
+      gl.disable(gl.BLEND);
+    }
     gl.enable(gl.DEPTH_TEST);
   }
 

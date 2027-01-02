@@ -285,8 +285,8 @@ export class Ground {
   }
 }
 
-/** The solids that a view shows changed, so its square is made again, and its map of the sky. */
+/** The solids that a view shows changed, so its square is made again, and its map of the sky; `of` was what the two are of, where a picture says it. */
 export function stale({ shade, skies }) {
-  if (shade) shade.over = null;
+  if (shade) shade.over = shade.of = null;
   if (skies) skies.without = null;
 }

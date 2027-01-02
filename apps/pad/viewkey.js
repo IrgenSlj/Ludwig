@@ -11,7 +11,7 @@ import { PERSPECTIVE, SHAPES, drawings, flat, inSpace, places, standing } from '
 import { ViewSets, picture } from './viewsets.js';
 
 const KINDS = [['plan', 'Plans'], ['section', 'Sections'], ['elevation', 'Elevations'], [undefined, 'Other']];
-/** What the solids look like in 3D, by `dress::Style`. */
+/** What the solids look like, by `dress::Style`: one list for 3D and for each drawing made from them, which has its own lines over all (4.12). */
 const LOOKS = [
   ['paper', 'Paper', 'Paper and ink'], ['white', 'White', 'White, with thin edges'], ['see-through', 'See-through', 'All seen through, the edges behind faint'],
   ['lines', 'Lines', 'Edges alone, those behind faint'], ['element', 'By element', 'Coloured by what each part says'],
@@ -125,7 +125,7 @@ export class ViewKeys {
     const seen = inSpace(at);
     return {
       sub: windows.name(at),
-      rows: [this.split(), ...(seen ? [this.looks(), this.colours(), ...this.lights(), this.places(), ...this.camera()] : []), ...this.drawn(), this.shows(), this.picked()],
+      rows: [this.split(), ...(windows.looks(at) ? [this.looks(), this.colours(), ...this.lights()] : []), ...(seen ? [this.places(), ...this.camera()] : []), ...this.drawn(), this.shows(), this.picked()],
       foot: this.foot(seen),
     };
   }
@@ -152,15 +152,15 @@ export class ViewKeys {
     return Boolean(tried) && JSON.stringify(tried.at.dress) === tried.wears;
   }
 
-  /** What the view wears; while a look is only pointed at, what it wore before. */
+  /** What the view wears; while a look is only pointed at, what it wore before. As it comes 3D is on paper, and a drawing has its lines alone. */
   get dress() {
-    return (this.tries() ? this.tried.was : this.at.dress) ?? {};
+    return (this.tries() ? this.tried.was : this.at.dress) ?? { style: flat(this.at) ? 'lines' : 'paper' };
   }
 
   wear(dress) {
     const { at, windows } = this;
     this.leave();
-    windows.solids.dress(at, dress);
+    windows.wears(at, dress, true);
     windows.keep();
     this.render();
   }
@@ -169,7 +169,7 @@ export class ViewKeys {
   point(dress) {
     this.leave();
     this.tried = { at: this.at, was: this.at.dress };
-    this.windows.solids.wears(this.at, dress);
+    this.windows.wears(this.at, dress);
     this.tried.wears = JSON.stringify(this.at.dress);
   }
 
@@ -177,7 +177,7 @@ export class ViewKeys {
     const { tried } = this;
     const still = this.tries();
     this.tried = null;
-    if (still) this.windows.solids.wears(tried.at, tried.was);
+    if (still) this.windows.wears(tried.at, tried.was);
   }
 
   /** A small picture of the model. */
@@ -189,20 +189,24 @@ export class ViewKeys {
 
   looks() {
     const { style = 'paper', by = 'role', ...rest } = this.dress;
+    const pictures = inSpace(this.at); // only 3D on the screen has the small ones
     return row('Look', LOOKS.map(([id, name, title]) => {
       const dress = { ...rest, style: id, ...(id === 'element' && { by }) };
       const point = (e) => id !== style && (e.pointerType ?? 'mouse') === 'mouse' && this.point(dress);
-      const el = this.look(PERSPECTIVE, dress, { name, title, on: id === style, run: () => this.wear(dress), more: { onpointerenter: point, onpointerleave: () => this.leave(), onblur: () => this.leave() } });
+      const [run, more] = [() => this.wear(dress), { onpointerenter: point, onpointerleave: () => this.leave(), onblur: () => this.leave() }];
+      const el = pictures ? this.look(PERSPECTIVE, dress, { name, title, on: id === style, run, more }) : key(name, run, { title, 'aria-pressed': String(id === style), ...more });
       // The keyboard's focus does as the pointer does; the focus that a press gives does not.
       el.addEventListener('focus', (e) => el.matches(':focus-visible') && point(e));
       return el;
-    }), true);
+    }), pictures);
   }
 
   /** What the colours go by, where the solids have some. */
   colours() {
     const { style, by = 'role', ...rest } = this.dress;
     if (style !== 'element') return null;
+    // A drawing may be the first to need the solids: what they can go by is known when those are there.
+    if (!this.windows.solids.labels.length) this.windows.solids.ready().then(() => this.render(), () => {});
     return row('Colours', this.windows.solids.labels.map(({ id, name }) => key(name, () => this.wear({ ...rest, style, by: id }), { 'aria-pressed': String(by === id), title: `Coloured by ${name}` })));
   }
 
@@ -212,7 +216,7 @@ export class ViewKeys {
       const to = (e) => lit({ [name]: now.with(i, Math.min(max, Math.max(min, Number(e.target.value)))) });
       const own = { min, max, step: 1, value: String(Math.round(now[i])), title, onchange: (e) => this.wear(to(e)) };
       const typed = h('input', { type: 'number', ...own, 'aria-label': `${says(label)}, ${unit}` });
-      const oninput = (e) => ((typed.value = e.target.value), this.windows.solids.wears(this.at, to(e)));
+      const oninput = (e) => ((typed.value = e.target.value), this.windows.wears(this.at, to(e)));
       return row(label, [h('input', { type: 'range', ...own, 'aria-label': says(label), oninput }), typed, h('span', { class: 'unit' }, unit)]);
     });
   }

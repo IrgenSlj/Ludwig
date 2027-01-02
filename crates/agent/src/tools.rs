@@ -26,6 +26,8 @@ pub use schema::{COMMIT, DRAW, INSPECT, MEASURE, PROPOSE, ROWS, SETTINGS, TALK, 
 
 use crate::check;
 use crate::port::{Document, Query, Refusal, Scope, Views};
+use ludwig_book::dress::Style;
+use ludwig_book::json::Named;
 use ludwig_ops::table;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
@@ -660,7 +662,7 @@ fn talk(doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
 }
 
 fn views(doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
-    let a = Args::of(args, &["shape", "show", "orbit", "about", "seconds", "picture", "size", "within"])?;
+    let a = Args::of(args, &["shape", "show", "look", "orbit", "about", "seconds", "picture", "size", "within"])?;
     let shape = a.text("shape")?;
     let room = shape.map_or(Ok(4), |shape| {
         let known = SHAPES.iter().find(|(s, _)| *s == shape).map(|(_, room)| *room);
@@ -675,6 +677,10 @@ fn views(doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
             ))
         })
     });
+    let look = a.text("look")?;
+    if let Some(look) = look.filter(|look| !Style::NAMES.contains(look)) {
+        return Err(bad(format!("`look`: `{look}` is not {}", Style::NAMES.join(", "))));
+    }
     let number = |key: &str, least: f64, most: f64| {
         let read = |v: &Value| v.as_f64().filter(|x| (least..=most).contains(x));
         let read =
@@ -709,7 +715,7 @@ fn views(doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
         return Err(bad("`about` or `within`, not both"));
     }
     let picture = picture.map(|name| (name, size.unwrap_or([1200, 800])));
-    doc.views(&Views { shape, show: show.transpose()?, orbit, about, seconds, picture, within })
+    doc.views(&Views { shape, show: show.transpose()?, look, orbit, about, seconds, picture, within })
 }
 
 /// The forms a check has: the fields that make it one, and no others.

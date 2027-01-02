@@ -11,11 +11,11 @@ use ludwig_book::frame::Frame;
 use ludwig_book::hit::Window;
 use ludwig_book::json::{self, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::layer::LayerId;
-use ludwig_book::model::{Book, End, How, Part, PartId, PlaceId, SheetId, With};
+use ludwig_book::model::{Book, End, How, Part, PartId, PlaceId, Sheet, SheetId, With};
 use ludwig_book::pen::Colour;
-use ludwig_book::section::{self, Asked};
+use ludwig_book::section::{self, Asked, Shows, Side};
 use ludwig_book::shine::Shine;
-use ludwig_book::{Point2, Point3};
+use ludwig_book::{Point2, Point3, Vec2};
 use ludwig_engine::Refusal;
 use ludwig_engine::beside::{Beside, Standing};
 use ludwig_engine::exchange::Exchange;
@@ -123,9 +123,14 @@ impl Sight {
     }
 }
 
-/// The plane of a section of the book.
+/// A drawing of the book that an engine fills.
+fn view<'a>(book: &'a Book, id: &SheetId) -> Option<(&'a Sheet, &'a Frame, Shows)> {
+    section::views(book).find(|(sheet, ..)| sheet.head.meta.id == id.0)
+}
+
+/// Its plane.
 fn plane<'a>(book: &'a Book, id: &SheetId) -> Option<&'a Frame> {
-    section::views(book).find(|(sheet, ..)| sheet.head.meta.id == id.0).map(|(_, frame, _)| frame)
+    view(book, id).map(|(_, frame, _)| frame)
 }
 
 impl Default for Host {
@@ -267,6 +272,24 @@ impl FromJson for Named {
 pub struct Framed {
     frame: Frame,
     half: f64,
+}
+
+/// Where a window over the model is looked through from.
+pub enum Through {
+    /// Where a sketch was laid.
+    Sketch(Framed),
+    /// Straight at a drawing that an engine fills, with the point `middle` of it in the midst and `half` of its mm from there up.
+    Drawing { sheet: SheetId, middle: Vec2, half: f64 },
+}
+
+impl FromJson for Through {
+    fn read(v: &Value) -> Result<Self, json::Error> {
+        let f = Fields::of(v)?;
+        Ok(match f.opt::<String>("sheet")? {
+            Some(sheet) => Self::Drawing { sheet: SheetId(sheet), middle: f.req("middle")?, half: f.req("half")? },
+            None => Self::Sketch(Framed::read(v)?),
+        })
+    }
 }
 
 impl ToJson for Framed {
@@ -411,10 +434,21 @@ impl Host {
         json::to_string(&Framed { frame, half })
     }
 
-    /// Looks from where such a sheet does; whether it can.
-    pub fn through(&mut self, Framed { frame, half }: Framed) -> bool {
-        let Sight { view, shown, .. } = &mut self.views[self.at];
-        view.look_through(&frame, half, shown.as_deref().unwrap_or(self.solids.parts()))
+    /// Looks from where such a sheet does, or straight at a drawing of the solids, cut by its plane as that is; whether it can.
+    pub fn through(&mut self, by: Through) -> bool {
+        let (frame, half, section) = match by {
+            Through::Sketch(Framed { frame, half }) => (frame, half, None),
+            Through::Drawing { sheet, middle, half } => {
+                let Some((on, &Frame::Plane { origin, u, v }, _)) = view(&self.book, &sheet) else { return false };
+                // Top lies on the ground and looks from over all there is.
+                let cut = on.head.stands != Some(Side::Top);
+                (Frame::Plane { origin: origin + u * middle.x + v * middle.y, u, v }, half, cut.then_some(sheet))
+            }
+        };
+        let sight = &mut self.views[self.at];
+        sight.section = section;
+        sight.open(&self.book);
+        sight.view.look_through(&frame, half, sight.shown.as_deref().unwrap_or(self.solids.parts()))
     }
 
     /// Has the plane of the section `id` cut this view open until it looks from another place; with `before` it looks straight at that
