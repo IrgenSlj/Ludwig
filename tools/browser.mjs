@@ -196,7 +196,7 @@ export function launch() {
       };
       const tabKey = () => key('Tab');
       const shot = async () => (await send('Page.captureScreenshot', { format: 'png' }, sessionId)).data;
-      return { open, run, size, still, handheld, fingers, touch, tap, pinch, enlarged, mouse, click, twice, drag, turn, pan, type, key, tabKey, shot, close: () => send('Target.closeTarget', { targetId }) };
+      return { raw: (method, params) => send(method, params, sessionId), open, run, size, still, handheld, fingers, touch, tap, pinch, enlarged, mouse, click, twice, drag, turn, pan, type, key, tabKey, shot, close: () => send('Target.closeTarget', { targetId }) };
     },
   });
   const end = () => {
