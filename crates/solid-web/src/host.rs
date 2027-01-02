@@ -49,7 +49,7 @@ pub struct Host {
     /// The book as it was last read, and what [`Host::cut`] has answered of it: its views, and the last question beside them.
     text: Vec<u8>,
     cuts: Option<String>,
-    told: Option<(Vec<u8>, String)>,
+    told: Option<(Vec<u8>, Vec<u8>)>,
     /// The sign of the book it follows, empty where nobody said it or that is only tried; then also the last that stood, to go back to and to be told
     /// changes of.
     sign: MadeFrom,

@@ -1,6 +1,7 @@
 //! The least of a book that its solids are made from and cut by, and how one tells without writing it out that it is still the same.
 
 use crate::eye::Eye;
+use crate::layer::Layer;
 use crate::model::{Book, Item, Meta, Sheet};
 use crate::part::Part;
 use crate::section;
@@ -77,7 +78,7 @@ impl Book {
             parts: parts.into_iter().cloned().collect(),
             part_types: self.part_types.clone(),
             materials: self.materials.clone(),
-            layers: self.layers.clone(),
+            layers: self.layers_of_parts().cloned().collect(),
             prints: Vec::new(),
             eyes: eyes.into_iter().cloned().collect(),
             levels: self.levels.clone(),
@@ -103,10 +104,15 @@ impl Book {
         of.all(eyes.iter().map(|e| &e.meta));
         of.all(self.part_types.iter().map(|t| &t.meta));
         of.all(self.materials.iter().map(|m| &m.meta));
-        of.all(self.layers.iter().map(|l| &l.meta));
+        of.all(self.layers_of_parts().map(|l| &l.meta));
         of.all(self.levels.iter().map(|l| &l.meta));
         of.all(self.grids.iter().map(|g| &g.meta));
         of
+    }
+
+    /// The layers that a part can lie on: not those of a sketch, as the one its background has, which comes each time the sketch is left.
+    fn layers_of_parts(&self) -> impl Iterator<Item = &Layer> {
+        self.layers.iter().filter(|layer| layer.def.of.is_none())
     }
 
     fn least<'a>(&'a self) -> Least<'a> {

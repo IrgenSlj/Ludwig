@@ -23,6 +23,12 @@ The index is [DECISIONS.md](../DECISIONS.md). Sizes: [size.md](size.md).
   each other and not in time, so every machine stops at the same place and the lines are the same bits. What it found stays with the view (`seen/scene.rs`); asked again, it goes
   on there. The press that opens a drawing is one go, and the page asks for the next ones between two hands (`behind.js`). Until the last one the drawing stands as it was last
   seen: half the lines of a house say something false. The villa's heaviest sheet held a phone for 1 s at its first look, 0.3 now. Rejected: a clock, which stops elsewhere each time; the lines as they are found, for that reason; a worker first (10.4).
+- **Only what changed travels (10.3).** Each side says what it has by a sign, and the session sends the records that are new to the other (`book/least/travel.rs`); where the
+  two signs disagree, all of it. A book that is only tried is never what the next message is told against. The lines of the views come back as numbers and not as text
+  (`section/sent.rs`), and one view is brought up in a go. A wall of the villa moved with four views open held the window for 101 to 120 ms, and now 51 to 77: a frame of 3D some 60,
+  a view 50 to 65, the save 55 (10.5). What belongs to a sketch alone, as the layer of its background, is no part of the sign.
+- **A machine that is too slow for the fine picture is left in peace** (`settle3d.js`). Without a graphics card each of the 64 paintings of the villa takes 4 s, and for minutes the
+  page answered nobody. Now none is begun where one spot of the sky takes half of its room, or after two paintings of over 0.3 s. There a line beside 3D held the window for 17 s, and now 55 ms.
 - **A picture is as fine as an eye sees (10.8, V576).** What bends both ways was cut to 0.05 mm whatever its size: the crowns of nine trees were 1.57 of the 1.63 million
   triangles of the villa, painted in each frame and for each spot of the sky, and the browser of a phone gave up. They lie within 1/1500 of the radius now
   (`Body::looked_at`), some 7,000 for a ball of any size. What is measured is as exact as before. 3D has two px to a point at most, where a phone has three. On a screen of

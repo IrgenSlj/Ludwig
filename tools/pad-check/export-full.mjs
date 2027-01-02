@@ -2,7 +2,7 @@
 // phone's screen as from a desk's, whether painted whole or in parts; and what it took is free again after it, while the window answered all along.
 
 import { check } from './common.mjs';
-import { painted as carded, hands, on, ready, served, until } from './page.mjs';
+import { painted as carded, hands, on, patient, ready, served, until } from './page.mjs';
 
 // Each in a browser of its own: a tab that is not in front has no frames.
 const [{ url, browser, close }, hand] = [await served(), await served()];
@@ -58,6 +58,7 @@ const opened = async (tab, small, size) => {
   }
   await until(tab, () => document.getElementById('solid-facts').textContent, (s) => s.includes('all passed'), 'export-full: the solids stand');
   await on(tab, () => window.pad.solids.arriving);
+  await patient(tab);
   // The same view on both, whatever room the keys leave it.
   await on(tab, ([w, h]) => {
     const { solids } = window.pad;

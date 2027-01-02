@@ -25,11 +25,14 @@ export class Behind {
   async goes() {
     try {
       if (!document.hidden) await pause(0); // who asked is answered first
-      for (let more = true; more; ) {
+      for (let all = false; ; ) {
         while (this.first() && !document.hidden) await pause(20);
-        more = this.next(false) || (!FINGER && this.next(true));
+        if (!this.next(all)) {
+          if (all || FINGER) break;
+          all = true; // those in sight are done: the others follow, not in the same go
+        }
         // Nobody waits for a page out of sight, where a timer takes a second: there it is one go.
-        if (more && !document.hidden) await this.rests();
+        if (!document.hidden) await this.rests();
       }
     } finally {
       this.coming = null;

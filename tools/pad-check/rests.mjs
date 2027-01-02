@@ -2,7 +2,7 @@
 // and a solid that is dragged away leaves none of it behind.
 
 import { check } from './common.mjs';
-import { drawn, hands, on, ready, served, until } from './page.mjs';
+import { drawn, hands, on, patient, ready, served, until } from './page.mjs';
 import { shaded } from './shade.mjs';
 
 const { url, browser, close } = await served();
@@ -49,6 +49,7 @@ try {
   await on(tab, () => window.pad.solids.settle.drop());
   const moving = await on(tab, seen, [TALL, EASTS]);
   check(moving.at[0] < moving.at[1] - 8, `rests: the floor is darker at the box's foot while the view moves: ${moving.at}`);
+  await patient(tab);
   await on(tab, () => window.pad.solids.settle.again());
   await until(tab, () => window.pad.solids.settle.says, (s) => s.startsWith('Fine'), 'rests: the picture has grown fine');
   const fine = await on(tab, seen, [TALL, EASTS]);

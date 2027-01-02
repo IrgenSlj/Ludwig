@@ -376,6 +376,17 @@ fn change(sheet: &Sheet, before: Option<&Item>, after: Item) -> Change {
 
 /// The line as it now is; `None` when it already is so.
 fn next(was: &Item, (drawn, high): (Drawn, Option<f64>), scale: f64, stamp: Stamp) -> Option<Item> {
+    // The view goes with the solids, and what that rounds is no change.
+    let level = was.high.zip(high).is_some_and(|(was, now)| (was - now).abs() <= RESOLUTION);
+    // Most lines of a cut are as they were: those are only looked at.
+    let drawn_so = match (&was.body, drawn) {
+        (Body::Path(p), Drawn::Line(path)) => p.scale == scale && p.path == *path,
+        (Body::Hatch(was), Drawn::Fill(hatch)) => was == hatch,
+        _ => false,
+    };
+    if drawn_so && !was.meta.deleted && was.place == Place::IDENTITY && (level || was.high == high) {
+        return None;
+    }
     let body = match (&was.body, drawn) {
         (Body::Path(p), Drawn::Line(path)) if p.path == *path => Body::Path(Path { scale, ..p.clone() }),
         (Body::Path(p), Drawn::Line(path)) => {
@@ -386,9 +397,7 @@ fn next(was: &Item, (drawn, high): (Drawn, Option<f64>), scale: f64, stamp: Stam
         }
         _ => drawn.body(scale),
     };
-    // The view goes with the solids, and what that rounds is no change.
-    let same = was.high.zip(high).is_some_and(|(was, now)| (was - now).abs() <= RESOLUTION);
-    let mut item = Item { body, place: Place::IDENTITY, high: if same { was.high } else { high }, ..was.clone() };
+    let mut item = Item { body, place: Place::IDENTITY, high: if level { was.high } else { high }, ..was.clone() };
     item.meta.deleted = false;
     (item != *was).then(|| {
         bump(&mut item.meta, stamp);

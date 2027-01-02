@@ -535,7 +535,7 @@ fn it_cuts_the_sections_and_the_view_still_hears_what_is_new() {
     edit(&mut book, vec![Edit::AddView { id: id.clone(), name: "Section 1".into(), frame: level, shows }]);
     let cut = |host: &mut Host, book: &Book| {
         let text = host.cut(book.of_parts().to_json().as_bytes()).unwrap().to_owned();
-        ludwig_book::json::from_str::<Built>(&text).unwrap().cuts
+        Built::of_bytes(&text).unwrap().cuts
     };
     let first = cut(&mut host, &book);
     assert_eq!((first.len(), &first[0].sheet, first[0].loops.len()), (1, &id, 4), "two rings in two places");
@@ -544,7 +544,7 @@ fn it_cuts_the_sections_and_the_view_still_hears_what_is_new() {
     for (asked, all) in [(vec![id.clone()], first.clone()), (vec![], vec![])] {
         let asked = Asked { views: Some(asked), ..Asked::default() };
         let text = format!("{}\n{}", book.of_parts().to_json(), asked.lines());
-        let some = ludwig_book::json::from_str::<Built>(host.cut(text.as_bytes()).unwrap()).unwrap();
+        let some = Built::of_bytes(host.cut(text.as_bytes()).unwrap()).unwrap();
         assert_eq!((some.cuts, some.solids.len()), (all, 0), "what was asked for alone");
     }
     assert_eq!(cut(&mut host, &book), first);
@@ -569,7 +569,7 @@ fn a_view_that_takes_more_than_one_go_is_answered_when_it_is_done() {
     let ask = |host: &mut Host, effort| {
         let asked = Asked { views: Some(vec![id.clone()]), effort, ..Asked::default() };
         let text = format!("{}\n{}", book.of_parts().to_json(), asked.lines());
-        ludwig_book::json::from_str::<Built>(host.cut(text.as_bytes()).unwrap()).unwrap().cuts
+        Built::of_bytes(host.cut(text.as_bytes()).unwrap()).unwrap().cuts
     };
     let whole = ask(&mut Host::default(), None);
     assert!(!whole[0].lines.is_empty());
@@ -599,9 +599,7 @@ fn it_counts_how_often_it_read_another_book() {
 fn it_tells_what_lies_at_the_points_asked_for() {
     let (mut host, book) = (Host::default(), book());
     let text = book.of_parts().to_json();
-    let ask = |host: &mut Host, text: &str| {
-        ludwig_book::json::from_str::<Built>(host.cut(text.as_bytes()).unwrap()).unwrap().held
-    };
+    let ask = |host: &mut Host, text: &str| Built::of_bytes(host.cut(text.as_bytes()).unwrap()).unwrap().held;
     assert_eq!(ask(&mut host, &text), []);
     // In the frame's second place, in its opening, and on its lower face.
     let held = ask(&mut host, &format!("{text}\n[[1400,100,45],[600,700,45],[50,100,0]]"));

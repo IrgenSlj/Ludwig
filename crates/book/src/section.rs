@@ -24,6 +24,8 @@ use ludwig_plane::curve::Curve;
 use ludwig_plane::path::Path;
 use ludwig_plane::snap::On;
 
+mod sent;
+
 /// What the anchor of a view is called, before its sheet's id.
 const VIEW: &str = "view:";
 /// What it was called before 2026-12-24, when the name alone said what is drawn.
@@ -581,17 +583,27 @@ impl From<Vec<Cut>> for Built {
 
 impl ToJson for Built {
     fn write(&self, out: &mut Out) {
+        Told(self, &self.cuts).write(out);
+    }
+}
+
+/// The same with these for its cuts.
+struct Told<'a>(&'a Built, &'a Vec<Cut>);
+
+impl ToJson for Told<'_> {
+    fn write(&self, out: &mut Out) {
+        let Told(all, cuts) = *self;
         let mut o = out.obj();
-        o.field("cuts", &self.cuts).field_if(!self.left.is_empty(), "left", &self.left);
-        o.field_if(!self.solids.is_empty(), "solids", &self.solids);
-        o.field_if(!self.apart.is_empty(), "apart", &self.apart);
-        o.field_if(!self.held.is_empty(), "held", &self.held);
-        let against: Vec<&str> = self.against.iter().map(|id| &*id.0).collect();
+        o.field("cuts", cuts).field_if(!all.left.is_empty(), "left", &all.left);
+        o.field_if(!all.solids.is_empty(), "solids", &all.solids);
+        o.field_if(!all.apart.is_empty(), "apart", &all.apart);
+        o.field_if(!all.held.is_empty(), "held", &all.held);
+        let against: Vec<&str> = all.against.iter().map(|id| &*id.0).collect();
         o.field_if(!against.is_empty(), "against", &against);
-        let (on, looks): (Vec<&str>, Vec<u32>) = self.looks.iter().map(|(sheet, look)| (&*sheet.0, *look)).unzip();
+        let (on, looks): (Vec<&str>, Vec<u32>) = all.looks.iter().map(|(sheet, look)| (&*sheet.0, *look)).unzip();
         o.field_if(!on.is_empty(), "on", &on).field_if(!on.is_empty(), "looks", &looks);
-        o.field_if(!self.behind.is_empty(), "behind", &self.behind);
-        let (stand, frames): (Vec<&str>, Vec<&Frame>) = self.stands.iter().map(|(id, frame)| (&*id.0, frame)).unzip();
+        o.field_if(!all.behind.is_empty(), "behind", &all.behind);
+        let (stand, frames): (Vec<&str>, Vec<&Frame>) = all.stands.iter().map(|(id, frame)| (&*id.0, frame)).unzip();
         o.field_if(!stand.is_empty(), "stand", &stand).field_if(!stand.is_empty(), "frames", &frames);
     }
 }

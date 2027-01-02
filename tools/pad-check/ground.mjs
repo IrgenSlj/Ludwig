@@ -2,7 +2,7 @@
 // one looks and wherever from, and a sun's picture that moves has the same shade as the one that has grown finer. A slow machine counts it when no hand moves.
 
 import { check } from './common.mjs';
-import { drawn, hands, on, ready, served, until } from './page.mjs';
+import { drawn, hands, on, patient, ready, served, until } from './page.mjs';
 import { shaded } from './shade.mjs';
 
 const { url, browser, close } = await served();
@@ -59,6 +59,7 @@ try {
   await above(8000, 'sun');
   const moving = await on(tab, dark, [8000, EASTS.map((x) => -x), 0]);
   check(moving[0] > 20, `ground: in a sun it stands on the ground too: ${moving}`);
+  await patient(tab);
   await until(tab, () => window.pad.solids.settle.says, (s) => s.startsWith('Fine'), 'ground: the picture has grown fine');
   const fine = await on(tab, dark, [8000, EASTS.map((x) => -x), 0]);
   check(fine.every((a, i) => Math.abs(a - moving[i]) <= 3), `ground: the picture that moves has the same: ${moving}, not ${fine}`);

@@ -3,7 +3,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { check } from './common.mjs';
-import { hands, on, ready, served, until } from './page.mjs';
+import { hands, on, painted, patient, ready, served, until } from './page.mjs';
 
 /** All textures and what is painted into, in the sun and before the view moves, which takes 16 more for the sky: MB, 120 before. */
 const HELD = 60;
@@ -75,6 +75,10 @@ try {
   };
   const soft = await on(tab, megabytes);
   check((await on(tab, light)) === 'sun' && soft > 1 && soft <= SOFT, `pocket: in soft light, and its file still says the sun: textures hold ${soft.toFixed(1)} MB, at most ${SOFT}`);
+  // What is painted into at three px a point, a processor without a graphics card is at for a minute: there only the rest is checked.
+  await patient(tab);
+  const card = await painted(tab);
+  if (!card) await tab.raw('Emulation.setDeviceMetricsOverride', { width: 393, height: 852, deviceScaleFactor: 1, mobile: true });
   await on(tab, () => {
     const { solids } = window.pad;
     solids.sunny = true; // as the press on Sun below

@@ -11,6 +11,9 @@ const PASSES = FINGER ? 16 : 64;
 const OVER = PASSES / 2;
 /** So long nothing changes and no hand moves before a pass, ms: whoever draws or moves the view has the computer for themselves. */
 export const QUIET = 200;
+/** A machine that takes longer for one, twice running, ms, has no graphics card that is worth the name: it would be at it for minutes, and answer nobody. It is left in peace for so long. */
+const SLOW = 300;
+const PEACE = 60_000;
 
 export class Settle {
   constructor(solids) {
@@ -20,6 +23,9 @@ export class Settle {
     this.held = null; // the paintings so far, while the view stands
     this.tells = () => {}; // the window that shows how far it is
     this.began = this.took = 0;
+    this.last = this.slow = 0; // when the last pass began, and how many were slow one after another
+    this.peace = 0; // until then none is begun
+    this.patient = false; // all of them, whatever it takes: for a check that reads the finished picture
     this.hand = -QUIET; // when one last moved or pressed
     for (const kind of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventListener(kind, () => (this.hand = performance.now()), { capture: true, passive: true });
   }
@@ -54,6 +60,7 @@ export class Settle {
     cancelAnimationFrame(this.due);
     this.waits = this.due = 0;
     this.view = null;
+    this.last = this.slow = 0;
     this.tells('');
     this.held?.free();
     this.held = null;
@@ -65,14 +72,24 @@ export class Settle {
       this.due = 0;
       const { solids } = this;
       if (!solids.views.includes(v) || solids.gl.isContextLost()) return this.drop();
-      if (performance.now() - this.hand < QUIET) return void (this.waits = setTimeout(() => this.next(v), QUIET));
+      if (performance.now() - this.hand < QUIET) {
+        this.last = 0;
+        return void (this.waits = setTimeout(() => this.next(v), QUIET));
+      }
       const { ground } = solids.brush;
       if (ground.lacks(v.shade)) {
         if (ground.more(v, solids)) solids.paint();
         return this.next(v);
       }
       if (!says(v.looks).light) return;
-      if (!this.count) this.began = performance.now();
+      const now = performance.now();
+      if (this.tires(now)) {
+        this.peace = now + PEACE;
+        this.drop();
+        return solids.paint();
+      }
+      if (now < this.peace || (solids.brush.pace.slow && !this.patient)) return; // the shade was timed already, and tells it before the first
+      if (!this.count) this.began = now;
       const [, , wide, high] = solids.brush.lies(v.box);
       this.held ??= new Sum(solids.brush, { passes: PASSES, wide, high, sees: SEES });
       this.view = v;
@@ -82,6 +99,14 @@ export class Settle {
       solids.paint();
       if (this.count < PASSES) this.next(v);
     });
+  }
+
+  /** Whether this machine is too slow for it. A page asks for its next frame when the graphics have taken the last ones, so the time between two tells it. */
+  tires(now) {
+    const slow = this.last && now - this.last > SLOW;
+    this.slow = slow ? this.slow + 1 : 0;
+    this.last = now;
+    return this.slow > 1 && !this.patient;
   }
 
   /** How much of a view's picture the sum has, 0 to 1. */

@@ -45,6 +45,19 @@ impl<K: Ord, V> Keyed<K, V> {
         self.find(key).ok().map(|i| &mut self.entries[i].1)
     }
 
+    /// The value at `key`, for whoever asks for many in turn: `at` starts at 0 and holds where the next one is looked for first. Keys that come in
+    /// order, as the lines of a cut do, are found with one comparison each.
+    pub fn next_mut<Q: Ord + ?Sized>(&mut self, key: &Q, at: &mut usize) -> Option<&mut V>
+    where
+        K: Borrow<Q>,
+    {
+        if self.entries.get(*at).is_none_or(|(k, _)| k.borrow() != key) {
+            *at = self.find(key).ok()?;
+        }
+        *at += 1;
+        Some(&mut self.entries[*at - 1].1)
+    }
+
     pub fn contains_key<Q: Ord + ?Sized>(&self, key: &Q) -> bool
     where
         K: Borrow<Q>,
@@ -169,6 +182,17 @@ mod tests {
         assert_eq!(*m.get_or_insert_with("e", || ("e".to_string(), 0)), 0);
         assert_eq!(*m.get_or_insert_with("b", || unreachable!()), 21);
         assert_eq!(m.len(), 3);
+    }
+
+    #[test]
+    fn many_in_turn_are_found_in_any_order() {
+        let mut m = Keyed::new();
+        m.extend([1, 3, 5, 7].map(|k| (k, k * 10)));
+        let mut at = 0;
+        for key in [1, 3, 4, 5, 7, 8, 1, 7, 3, 3, 5, 0] {
+            let there = [1, 3, 5, 7].contains(&key).then_some(key * 10);
+            assert_eq!(m.next_mut(&key, &mut at).copied(), there, "{key}");
+        }
     }
 
     #[test]

@@ -182,6 +182,20 @@ struct SheetSlot {
     pass: u32,
 }
 
+impl SheetSlot {
+    /// Forgets the items that the last pass did not find, and says what they were.
+    fn swept(&mut self) -> Vec<Handle> {
+        let (mut gone, pass) = (Vec::new(), self.pass);
+        self.items.retain(|_, s| {
+            if s.pass != pass {
+                gone.push(s.handle);
+            }
+            s.pass == pass
+        });
+        gone
+    }
+}
+
 /// What has been sent to the painter, and what is queued for it.
 #[derive(Clone, Debug, Default)]
 pub struct Scene {
@@ -284,7 +298,7 @@ impl Scene {
             {
                 order.push(self.screen_ink(&mut slot, "\u{0}face", std::slice::from_ref(part)));
             }
-            let mut fresh = Vec::new();
+            let (mut fresh, mut at) = (Vec::new(), 0);
             let suggested = all_suggested.as_ref().filter(|s| s.sheet == sid);
             // Geometry for the whole sheet first, so new items are sorted into the cache once; the loop then reads it
             // only for what it sends.
@@ -297,15 +311,19 @@ impl Scene {
             for (nth, item) in live().enumerate() {
                 let (version, nonce) = (item.meta.version, item.meta.nonce);
                 // Asked again only when the stroke or its paper changed.
-                let known = slot.items.get(&item.meta.id).map(|s| s.look);
-                let cut = match known.filter(|l| same_ground && (l.version, l.nonce) == (version, nonce)) {
+                let sent = slot.items.next_mut(&item.meta.id, &mut at);
+                let cut = match sent
+                    .as_ref()
+                    .map(|s| s.look)
+                    .filter(|l| same_ground && (l.version, l.nonce) == (version, nonce))
+                {
                     Some(look) => look.cut,
                     None => matches!(&cache.get(book, &sid, item).shape, Shape::Stretches(all) if ground.cuts(all)),
                 };
                 let faded = suggested.is_some_and(|s| s.faded.contains_key(&item.meta.id));
                 let (seen, taped) = (placed::seen(book, on, item), tapes.state(nth, item));
                 let look = Look { version, nonce, dark: slot.dark, cut, faded, seen, taped };
-                let (handle, send) = match slot.items.get_mut(&item.meta.id) {
+                let (handle, send) = match sent {
                     Some(s) => {
                         let send = s.look != look;
                         (s.look, s.pass) = (look, pass);
@@ -334,15 +352,7 @@ impl Scene {
                 order.push(self.screen_ink(&mut slot, SUGGESTED, &s.parts));
             }
             slot.items.extend(fresh);
-            let mut gone = Vec::new();
-            slot.items.retain(|_, s| {
-                let kept = s.pass == pass;
-                if !kept {
-                    gone.push(s.handle);
-                }
-                kept
-            });
-            self.remove(gone);
+            self.remove(slot.swept());
             if order != slot.order {
                 slot.order = order.clone();
                 self.pending.orders.retain(|(h, _)| *h != slot.handle);

@@ -42,7 +42,7 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 - New fields in a file are optional: an older file is written back unchanged.
 - A step's number is its name. It stays when the order changes and is not given twice. In brackets: its name in older notes, or the owner's comment (V).
 
-## The order (sharpened 2027-01-02, V565 to V587)
+## The order (sharpened 2027-01-02, V565 to V591)
 
 The core first, then what one draws with every day, then the parts of a building, then how it looks. Hours are an estimate.
 
@@ -50,7 +50,7 @@ The core first, then what one draws with every day, then the parts of a building
 
 | | Steps, in this order | What one can do after it | Hours |
 |---|---|---|---|
-| 1 | 10.8, 10.9, 10.2, 10.3, 10.5, 10.12, 10.4, 10.6, 10.7 | The villa opens at once, on a phone too, and nothing one does in it waits; a light file | 28 |
+| 1 | 10.3, 10.5, the rest of 10.2, 10.8, 10.9, 10.12 and 10.6 | The villa opens at once, on a phone too, and nothing one does in it waits; a light file | 10 |
 | 2 | the rest of 2.62, 2.63, 2.64, 2.60 | What is hidden is hidden in all standing views; the window at the pointer has hide, lock, layer, group, block, type and properties in groups; names known from a drafting program or a modeller work; sketches, drawings, layers and scenes lie in folders | 13 |
 | 4 | 8.7, 2.56, 2.67, 2.68 | A part says what it is, by a type and a number; a door in a wall by one command, and a list of the doors; what is on one floor is found and shown alone | 9 |
 | 5 | 3.23, 8.8, 2.57, 2.58, 2.59, 4.25 | A solid in one call; a house taken out of a file; a whole project moved; a stair with its walls and its opening; cabinets to measure; a floor in tiles | 14 |
@@ -63,8 +63,10 @@ The core first, then what one draws with every day, then the parts of a building
 | 12 | 3.1, 3.5, 3.6, 3.13, 3.17 | Agents, once the commands are settled: small models, a diagnosis of a project | 10 |
 | 13 | 6.14, 6.15, 6.16 | Draw on a face, round one picked edge, open a part of another program; when the second lane has them ready | 5 |
 
-**Two sessions share lines 1 to 3** (V587). First: 10.8, 10.9, 10.2, 10.3, 10.4, 10.7 then line 2. Second: 10.12, 10.6,
-and 10.5 once 10.8 is on `main`; then the second lane.
+**Two sessions share the work** (V587). First: the phone's longest hold with what is left of 10.3, beside line 2. Second: 10.12, 10.6 and 10.5, then the second lane.
+
+**Sharpened after the first night (V591):** the public page goes up once it builds, and GitHub's page checks warn (V592); while it is behind `main`, nobody can try what was built. Line 2 begins now, beside 10.5; doors, types and floors follow it (V592).
+10.4, a worker for the solids, waits for numbers from a real phone and the tablet: on this computer a cut is now a third of a hold. 10.7 goes along with each file that is touched, no round of its own.
 
 After each of the lines 2 to 7 the villa is brought up to date with what is new, by call; before that nothing is modelled on it (V552).
 
@@ -102,7 +104,7 @@ What loads, is worked out and is painted when (V565 to V567). Code: `sketchbook/
 | 10.2 | **What is in sight first** (with 6.18). Built: a heavy drawing comes in goes, the press is answered first. Left: the longest hold on a phone; what is for a passed revision is dropped | The villa stands in 3D in under 1.5 s; a first look at its heaviest sheet holds a phone 100 ms (305 now); a page or an export never holds an old cut |
 | 10.8 | **A phone first** (V575 to V581). Built: lighter trees, maps of 16 bits, a still picture of 16 paintings under a finger; a drawing is cut when a window, page, export or call asks for it. Left: the longest hold on opening | Phone's screen, half this speed: stands in 3 s (1.6 now), holds 80 MB (49), no hold over 100 ms (156; the first look at a heavy drawing, 1 s, is 10.2), in the check; then the owner's phone |
 | 10.9 | **First what the first look needs.** Built: modules when used, scripts without comments, a second visit from the browser's store, without a net too. Left: the project itself (10.5) and the drawing module | The villa stands after 2,500 KiB packed (3,070 now, 3,722 before), in the check |
-| 10.3 | **Only what changed travels.** A changed solid still sends the whole model as text, which is read anew. It becomes the changed records with their sign, and all of it where the two disagree | A wall of the villa moved with four views open holds the window under 50 ms, in the check of the limits; after a thousand random changes the solids are the same bits as from the whole book |
+| 10.3 | **Only what changed travels.** Built: the changed records with a sign, the lines back as numbers, one view a go. Left: a frame of 3D after a change (60 ms), a view of the villa (50 to 65); the save is 10.5 | A wall of the villa moved with four views open holds the window under 50 ms, in the check of the limits (77 at most now) |
 | 10.4 | **Heavy work off the hand's thread:** the solids in a worker of their own, a trial first. It stays only if the numbers win on this computer, on the tablet and on the phone, and if the page still works where there is none | The trial's numbers before and after; then a union that takes a second leaves every frame at 17 ms |
 | 10.5 | **Light saving** (findings 2, 3 and 8; V586): lines worked out from the model are not saved, keys of order stay short, and a change is saved as a change, the whole file at rest. The file stays unpacked for daily use; **a packed copy** when asked for, by hand and by call, and a file that came packed stays so. Both are read. Its round stands alone | The villa saved from a window is under 1.5 MB unpacked and 0.3 packed, and not 10; a program killed while it saves loses nothing that was said to be saved; an older file is written back unchanged |
 | 10.12 | **A sketch opens without a hold:** one frame of 97 to 175 ms just after opening, cause not found; the first paint of the largest drawing takes 408 ms at half speed | No frame over 50 ms after the first paint, which comes within 250, in the check |

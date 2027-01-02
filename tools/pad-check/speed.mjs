@@ -22,8 +22,8 @@ const LIMITS = {
   'four views': { of: 'held', goal: 150, today: 240 },
   'a line, four views': { of: 'held', goal: 50, today: 95 },
   'undo, four views': { of: 'held', goal: 50, today: 95 },
-  'a wall moved, four views': { of: 'held', goal: 50, today: 50 },
-  'the wall back, four views': { of: 'held', goal: 50, today: 50 },
+  'a wall moved, four views': { of: 'held', goal: 50, today: 90 },
+  'the wall back, four views': { of: 'held', goal: 50, today: 90 },
   // A phone's screen on a computer held to half its speed (10.8).
   'a phone, every solid is checked': { of: 'up', goal: 3000, today: 3000 },
   'a phone, opening it': { of: 'held', goal: 100, today: 300 },

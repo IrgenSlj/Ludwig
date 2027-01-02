@@ -649,7 +649,7 @@ impl Bridge {
         self.put(text.as_bytes())
     }
 
-    /// Has the sections cut by `ask`: the least of the book in, what the engine says of it out ([`ludwig_book::section::Built`]), both as JSON;
+    /// Has the sections cut by `ask`: the least of the book in, what the engine says of it out (`Built::of_bytes`);
     /// `None` while nobody can answer. To no question it says the sign of the book it has, and is then sent only what changed
     /// ([`Book::travels`]). What else is asked ([`ludwig_book::section::Asked`]) follows the book on lines of its own. Only what the window shows is cut.
     pub fn cut_by(mut self, ask: fn(&[u8]) -> Option<Vec<u8>>) -> Self {
@@ -672,7 +672,7 @@ impl Bridge {
             let had = ask(&[]);
             let again = had.as_ref().is_some_and(|had| !had.is_empty());
             let answer = say(had).or_else(|| if again { say(Some(Vec::new())) } else { None })?;
-            json::from_str::<Built>(std::str::from_utf8(&answer).ok()?).ok()
+            Built::of_bytes(&answer).ok()
         }));
         self
     }

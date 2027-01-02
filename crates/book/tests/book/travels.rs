@@ -1,11 +1,18 @@
-//! Only what changed travels to the solids: put together there, it is the book that would have been sent whole.
+//! What travels between the session and the solids' module: only what changed of the book, put together there as the book that would have been sent
+//! whole; and back the lines of the views, bit for bit.
 
 use crate::common::p;
 use crate::parts::{add, frame, line, pid, scene, st};
 use ludwig_book::edit::{Edit, History, commit, redo, undo};
+use ludwig_book::json;
+use ludwig_book::layer::{LayerDef, LayerId};
 use ludwig_book::least::MadeFrom;
 use ludwig_book::least::travel::{lines, sign, tried};
-use ludwig_book::model::{Book, Definition};
+use ludwig_book::model::{Book, Definition, PlaceId, SheetId, SheetKind};
+use ludwig_book::section::{Built, Cut, Line, Loop};
+use ludwig_math::tol::Tol;
+use ludwig_plane::curve::{Circle, Way};
+use ludwig_plane::path::{Path, Span};
 
 /// What the other side has: the least of a book, and its sign.
 fn sent(book: &Book) -> (Book, MadeFrom) {
@@ -98,5 +105,71 @@ fn a_message_cut_short_is_refused() {
     for end in (0..message.len()).step_by(7) {
         let read = Book::new("").arrived(&none, &message[..end]);
         assert!(!matches!(read, Ok(Some(_))), "{end} bytes");
+    }
+}
+
+/// The background of a sketch has a layer of its own, made as the sketch is left. No solid is another by it.
+#[test]
+fn a_layer_of_a_sketch_is_not_among_what_the_solids_are_made_from() {
+    let (mut book, mut h) = two();
+    let (plan, over) = (SheetId("plan".into()), SheetId("over".into()));
+    let on = book.sheet(&plan).unwrap().head.anchor.clone();
+    let trace = Edit::AddSheet { id: over.clone(), name: "Over".into(), kind: SheetKind::Trace, anchor: on };
+    commit(&mut book, &mut h, vec![trace], st(3)).unwrap();
+    let (was, sent) = (book.made_from(), book.of_parts().to_json());
+    let layer = |id: &str, of: Option<&SheetId>| Edit::AddLayer {
+        id: LayerId(id.into()),
+        def: LayerDef { of: of.cloned(), ..LayerDef::new(id.into()) },
+    };
+    commit(&mut book, &mut h, vec![layer("behind", Some(&over))], st(4)).unwrap();
+    assert!(book.made_from() == was && book.of_parts().to_json() == sent);
+    commit(&mut book, &mut h, vec![layer("walls", None)], st(5)).unwrap();
+    assert!(book.made_from() != was && book.of_parts().to_json() != sent, "a part may lie on this one");
+}
+
+#[test]
+fn the_lines_of_a_view_go_over_bit_for_bit() {
+    let new = |spans: &[Span]| Path::new(p(0.1, 1.0 / 3.0), spans, Tol::RESOLUTION).unwrap();
+    let straight = Span::Line { to: p(1e6 / 7.0, -0.2) };
+    let way = Way::Cubic { a: p(10.0, 20.0), b: p(30.0, -20.0) };
+    let paths = [
+        new(&[straight]),
+        new(&[
+            straight,
+            Span::Line { to: p(5.0, 5.0) },
+            Span::Arc { center: p(7.5, 5.0), to: p(10.0, 5.0), ccw: false },
+        ]),
+        new(&[Span::Arc { center: p(5.1, 1.0 / 3.0), to: p(10.1, 1.0 / 3.0), ccw: true }]),
+        new(&[Span::Free { way, to: p(40.0, 0.0) }]),
+        Path::from_circle(Circle::new(p(3.0, 4.0), 5.5, Tol::RESOLUTION).unwrap(), Tol::RESOLUTION).unwrap(),
+    ];
+    let line = |(n, path): (usize, &Path)| Line {
+        part: pid("wall/é"),
+        place: PlaceId(n as u32),
+        faces: ["top", "side \"a\""][..n % 3 % 2 + n % 2].iter().map(|f| (*f).to_owned()).collect(),
+        hidden: n % 2 == 1,
+        depth: (n > 1).then_some(-0.1 * n as f64),
+        path: path.clone(),
+    };
+    let cut = Cut {
+        sheet: SheetId("front".into()),
+        frame: None,
+        loops: paths.iter().map(|path| Loop { part: pid("a"), place: PlaceId(7), path: path.clone() }).collect(),
+        lines: paths.iter().enumerate().map(line).collect(),
+        why: None,
+    };
+    let empty = Cut {
+        sheet: SheetId("side".into()),
+        loops: vec![],
+        lines: vec![],
+        why: Some("no solid".into()),
+        ..cut.clone()
+    };
+    let built = Built { looks: vec![(SheetId("front".into()), 9)], ..Built::from(vec![cut, empty]) };
+    let bytes = built.to_bytes();
+    assert_eq!(Built::of_bytes(&bytes).unwrap(), built);
+    assert_eq!(Built::of_bytes(json::to_string(&built).as_bytes()).unwrap(), built, "or as text");
+    for end in 0..bytes.len() {
+        assert!(Built::of_bytes(&bytes[..end]).is_err(), "{end} bytes");
     }
 }

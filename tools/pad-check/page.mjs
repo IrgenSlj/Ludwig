@@ -230,6 +230,9 @@ export const post = (place) => {
   return null;
 };
 
+/** The picture of 3D grows fine to its end, whatever it takes: without a graphics card the page would leave it (settle3d.js). */
+export const patient = (tab) => on(tab, () => void (window.pad.solids.settle.patient = true));
+
 /** Whether a graphics card paints the solids. Where the processor does, as on the check's own machine, a time says nothing about a person's: it is only told. */
 export const painted = async (tab) => {
   const painter = await on(tab, () => {

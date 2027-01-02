@@ -130,9 +130,9 @@ impl Cache {
     /// Builds what is missing or stale for `items` of `sheet` in one go: new entries are sorted in once.
     pub fn fill<'a>(&mut self, book: &Book, sheet: &SheetId, items: impl IntoIterator<Item = &'a Item>) {
         let map = self.map.get_or_insert_with(sheet.0.as_str(), || (sheet.0.clone(), Keyed::new()));
-        let (mut fresh, on) = (Vec::new(), book.drawn_on(sheet));
+        let (mut fresh, on, mut at) = (Vec::new(), book.drawn_on(sheet), 0);
         for item in items {
-            match map.get_mut(item.meta.id.as_str()) {
+            match map.next_mut(item.meta.id.as_str(), &mut at) {
                 Some(d) if d.is_for(book, on, item) => {}
                 Some(d) => *d = Derived::on(book, on, item),
                 None => fresh.push((item.meta.id.clone(), Derived::on(book, on, item))),

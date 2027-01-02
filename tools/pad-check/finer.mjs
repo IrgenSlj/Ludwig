@@ -2,7 +2,7 @@
 // the bit; what they add up to lies where the picture lay, with softer edges and the shade of the sky; a move drops it; and without a light there is none.
 
 import { check } from './common.mjs';
-import { hands, on, ready, served, until } from './page.mjs';
+import { hands, on, patient, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const call = (id, args) => {
@@ -60,6 +60,7 @@ try {
   await on(tab, () => window.pad.solids.changed());
   await until(tab, () => document.getElementById('solid-facts').textContent, (t) => t.includes('1 part · passed'), 'finer: the post stands');
   await go(tab, 'sun');
+  await patient(tab);
   await until(tab, () => window.pad.solids.eye.dress?.light, (l) => l === 'sun', 'finer: the view has its light');
   await rests(tab);
   const one = await on(tab, sum);
@@ -134,6 +135,29 @@ try {
   await rests(tab);
   const foot = (await on(tab, sum)).line[Math.floor(one.width / 2 + (4000 * one.high) / TALL) - 3];
   check(Math.abs(foot - CLOSED / 2) <= 0.02 * CLOSED, `finer: at the foot of a wall the ground is ${foot} dark, and half of the sky is ${CLOSED / 2}`);
+
+  // A machine that takes long for each pass is left in peace, with the picture as it was: here one that needs 400 ms.
+  const tired = await on(tab, async () => {
+    const { solids } = window.pad, { settle } = solids;
+    const sums = Object.getPrototypeOf(settle.held), { add } = sums;
+    let n = 0;
+    sums.add = function (...a) {
+      n++;
+      for (const from = performance.now(); performance.now() - from < 400; );
+      return add.apply(this, a);
+    };
+    settle.patient = false;
+    const counts = [];
+    for (let i = 0; i < 2; i++) {
+      solids.draw();
+      await new Promise((r) => setTimeout(r, 2500));
+      counts.push(n, settle.count, settle.held === null, settle.due + settle.waits);
+    }
+    Object.assign(settle, { patient: true, peace: 0 });
+    sums.add = add;
+    return counts;
+  });
+  check(tired[0] > 1 && tired[0] < 5 && tired.slice(1).join() === `0,true,0,${tired[0]},0,true,0`, `finer: a slow machine is left in peace: ${tired}`);
 
   // Without a light the picture is as it was.
   await go(tab, 'soft');

@@ -168,7 +168,7 @@ fn the_engine_that_has_just_come_and_who_saves_the_book_bring_up_what_is_behind(
             break;
         }
     }
-    assert_eq!(seen, [3], "as many as the engine is done with in a go, and then there are no more");
+    assert_eq!(seen, [2, 3], "one in a go, and then there are no more");
     assert_eq!(r.pad.follow_all().bits() & MORE, 0);
 }
 

@@ -15,14 +15,17 @@ impl Host {
         Ok(json::to_string(&Report { host: self, anew }))
     }
 
-    /// The sections of the book in `text`, cut, and its parts that have no solid, as JSON (`ludwig_book::section::Built`). The same book again gives the same
-    /// answer at once.
-    pub fn cut(&mut self, text: &[u8]) -> Result<&str, String> {
+    /// The sections of the book in `text`, cut, and its parts that have no solid, as JSON (`ludwig_book::section::Built`), or what else is asked of it, for
+    /// `Built::of_bytes`. The same book again gives the same answer at once.
+    pub fn cut(&mut self, text: &[u8]) -> Result<&[u8], String> {
         // A book is one line; what else is asked follows.
         let at = travel::lines(text);
         if at == text.len() {
             self.read(text)?;
-            return Ok(self.cuts.get_or_insert_with(|| json::to_string(&self.solids.built(&self.book, None))));
+            return Ok(self
+                .cuts
+                .get_or_insert_with(|| json::to_string(&self.solids.built(&self.book, None)))
+                .as_bytes());
         }
         let (book, lines) = (&text[..at], &text[at + 1..]);
         self.read(book)?;
@@ -34,7 +37,7 @@ impl Host {
                 let built = self.solids.built(&self.book, Some(&asked));
                 // The same question goes on with a view that took more work than it might.
                 let whole = asked.views.iter().flatten().all(|id| built.cuts.iter().any(|cut| cut.sheet == *id));
-                (if whole { lines.to_vec() } else { Vec::new() }, json::to_string(&built))
+                (if whole { lines.to_vec() } else { Vec::new() }, built.to_bytes())
             }
         };
         Ok(&self.told.insert(told).1)

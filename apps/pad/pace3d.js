@@ -28,7 +28,7 @@ export class Pace {
    * machine is timed again with more, as the start alone takes longer than a few spots there. */
   tries(count, solids) {
     if (solids > 1.5 * this.of) Object.assign(this, { of: solids, times: [] });
-    if (this.times.length === KEPT) return;
+    if (this.times.length === KEPT || this.slow) return; // once is enough where each time holds the hand for seconds
     if (!this.times.length) count(TRIED);
     const [few, more] = [TRIED, 4 * TRIED];
     let took = this.takes(count, few);
@@ -52,6 +52,11 @@ export class Pace {
     count(many);
     this.ends();
     return Math.max(0, performance.now() - began - (began - idle)) / many;
+  }
+
+  /** Whether one spot alone takes half of the room: a machine without a graphics card, or with a house too large for it. */
+  get slow() {
+    return this.times.length > 0 && Math.min(...this.times) > ROOM / 2;
   }
 
   /** How many spots fit into a frame, where they are smoothed in it too if `smoothed`; 0 where the smoothing alone is too much. */
