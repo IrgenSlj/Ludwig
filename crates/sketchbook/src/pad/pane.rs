@@ -20,6 +20,8 @@ pub struct Pane {
     view: Viewport,
     room: Vec2,
     fitted: Option<Fitted>,
+    /// Its sheet was opened before its lines of the solids were there.
+    early: bool,
     scene: Scene,
     cache: Cache,
     /// The revision of the book its scene was made from; none after a change of its sheet.
@@ -39,6 +41,7 @@ impl Default for Pane {
             view: Viewport::new(Point2::default(), Point2::default(), CSS_PX_PER_MM),
             room: Vec2::ZERO,
             fitted: None,
+            early: false,
             scene: Scene::new(),
             cache: Cache::default(),
             seen: None,
@@ -75,6 +78,7 @@ impl Pane {
             if let Some(b) = opening(&pad.book, &id, &mut self.cache) {
                 self.fit(b);
             }
+            self.early = pad.awaits_lines(&id);
             self.sheet = id;
             self.seen = None;
             self.before = Trail::default();
@@ -115,10 +119,13 @@ impl Pane {
         if fresh {
             self.seen = Some(pad.revision);
             self.scene.sync(&pad.book, &self.sheet, &mut self.cache);
-            if (self.fitted.is_none() || Fitted::again(self.fitted, &self.view).is_some())
-                && let Some(b) = standing(&pad.book, &self.sheet, &mut self.cache)
-            {
-                self.fit(b);
+            let came = self.early && !pad.awaits_lines(&self.sheet);
+            self.early &= !came;
+            if self.fitted.is_none() || Fitted::again(self.fitted, &self.view).is_some() {
+                let whole = if came { opening } else { standing };
+                if let Some(b) = whole(&pad.book, &self.sheet, &mut self.cache) {
+                    self.fit(b);
+                }
             }
         }
         let lit = pad.held_things().seen_on(&pad.book, &pad.sheet, &self.sheet);
@@ -214,6 +221,8 @@ impl Pad {
             self.changed.view = true;
             (pane.sheet, pane.view) = (was.0, Viewport { at: pane.view.at, ..was.1 });
             std::mem::swap(&mut pane.fitted, &mut self.fitted);
+            let early = std::mem::replace(&mut pane.early, self.awaits_lines(&pane.sheet));
+            self.early = early.then(|| (self.sheet.clone(), self.view));
             pane.seen = None;
             pane.before = Trail::default();
         }

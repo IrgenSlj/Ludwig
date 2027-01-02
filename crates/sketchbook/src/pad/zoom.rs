@@ -169,7 +169,8 @@ impl Pad {
             if let Some(b) = there {
                 self.fit(b);
             }
-            self.early = (self.changed.more || there.is_none()).then(|| (self.sheet.clone(), self.view));
+            let early = self.changed.more || there.is_none() || self.awaits_lines(&self.sheet);
+            self.early = early.then(|| (self.sheet.clone(), self.view));
         }
     }
 

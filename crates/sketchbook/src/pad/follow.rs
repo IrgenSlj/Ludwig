@@ -23,6 +23,8 @@ pub(super) struct InSight {
     read: bool,
     /// 3D was in hand after the last call.
     space: bool,
+    /// The engine has cut what was in sight since the book was loaded, to the end.
+    cut: bool,
 }
 
 impl Pad {
@@ -77,6 +79,18 @@ impl Pad {
             let views = sight::views(&self.book, [sheet]);
             self.brings_up(Views::These(&views, Some(GO)));
         }
+    }
+
+    /// Another book was loaded: none of its views were cut here yet.
+    pub(super) fn cuts_afresh(&mut self) {
+        if let Some(shows) = &mut self.shows {
+            shows.cut = false;
+        }
+    }
+
+    /// Whether lines of this view are still to come, as a file leaves them out ([`Book::to_saved`]).
+    pub(super) fn awaits_lines(&self, sheet: &SheetId) -> bool {
+        self.shows.as_ref().is_some_and(|shows| !shows.cut) && self.book.sheet(sheet).is_some_and(section::follows)
     }
 
     /// Whether a drawing that came in sight since the last call is still behind: [`Pad::follow`] goes on with it.
@@ -155,6 +169,9 @@ impl Pad {
         let history: Option<&mut History> = step.map(|_| &mut self.history);
         let mut done = follower.follow(&mut self.book, history, views, stamp);
         self.changed.more |= done.more;
+        if let Some(shows) = self.shows.as_mut().filter(|_| done.changed || done.more) {
+            shows.cut = !done.more;
+        }
         if let Some(why) = done.notice.take() {
             self.refuse(why);
         }

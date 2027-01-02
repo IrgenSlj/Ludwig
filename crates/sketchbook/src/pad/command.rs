@@ -927,6 +927,7 @@ impl Pad {
         self.away.clear();
         self.along = Default::default();
         self.places.forget();
+        self.cuts_afresh();
         match self.top() {
             Some(top) => self.sheet = top,
             None => self.first_sheet(),

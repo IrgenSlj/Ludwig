@@ -1,12 +1,16 @@
 //! A window has only those drawings cut that are in sight; the others follow when they are opened, or when someone reads the whole book.
 
 use crate::rig::Rig;
-use crate::rig::framed::sid;
+use crate::rig::framed::{commit, sid};
 use crate::section_line::{cut, rig, run, widen};
-use ludwig_book::edit::follower;
+use ludwig_book::edit::{Edit, follower};
 use ludwig_book::json;
-use ludwig_book::model::{Body, SheetId};
+use ludwig_book::model::{Body, ItemId, Path, SheetId};
 use ludwig_book::section::{Built, views};
+use ludwig_drafting::refs::TOL;
+use ludwig_plane::path::{self, Span};
+use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::pad::{Command, Pane};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -251,4 +255,51 @@ fn a_heavy_drawing_comes_in_goes_and_is_placed_when_it_is_there() {
     assert_eq!(bars(&r)[0], Some(1100.0), "what it showed last stands meanwhile");
     r.pad.follow();
     assert_eq!(bars(&r)[0], Some(1300.0));
+}
+
+/// A file leaves out what a cut makes again, and the engine comes after the page. What a person drew there is no reason to show that alone.
+#[test]
+fn a_drawing_with_a_line_of_one_s_own_is_in_sight_whole_when_the_engine_comes_after_it() {
+    let (mut r, _) = window();
+    let a = SheetId(id(&r, "A"));
+    let own = path::Path::new(Point2::new(0.0, 200.0), &[Span::Line { to: Point2::new(150.0, 200.0) }], TOL).unwrap();
+    let (pen, body) = (r.pad.style().pen, Body::Path(Path::new(own, 1.0)));
+    commit(&mut r, vec![Edit::Add { sheet: a.clone(), id: ItemId("own".into()), pen, layer: None, body }]);
+    let book = r.pad.book().to_json();
+    let opened = |engine: bool| {
+        let (mut r, _) = window();
+        if !engine {
+            r.pad.follow_with(follower(|_, _| None::<Built>));
+        }
+        r.pad.command(Command::Load { book: book.clone() }).unwrap();
+        r.pad.command(Command::Select { sheet: a.0.clone() }).unwrap();
+        let mut beside = Pane::default();
+        beside.resize(300.0, 200.0);
+        beside.show(&r.pad, &a.0);
+        beside.take_scene(&r.pad);
+        (r, beside)
+    };
+    let comes = |r: &mut Rig| {
+        r.pad.follow_with(follower(|book, _| Some(Built { cuts: cut(book), ..Built::default() })));
+        r.pad.follow();
+    };
+    let (whole, whole_beside) = opened(true);
+    let (mut r, mut beside) = opened(false);
+    assert_ne!(r.pad.view(), whole.pad.view(), "its own line alone is there");
+    comes(&mut r);
+    beside.take_scene(&r.pad);
+    assert_eq!((r.pad.view(), beside.view()), (whole.pad.view(), whole_beside.view()));
+
+    // The one beside is worked in before they come.
+    let (mut r, mut beside) = opened(false);
+    r.cmd(r#"{"do":"select","sheet":"frame"}"#);
+    r.pad.work_in(&mut beside);
+    comes(&mut r);
+    assert_eq!((r.pad.active_sheet(), r.pad.view()), (&a, whole.pad.view()));
+
+    let (mut r, _) = opened(false);
+    r.cmd(r#"{"do":"pan_view","dx":-60,"dy":40}"#);
+    let moved = r.pad.view();
+    comes(&mut r);
+    assert_eq!(r.pad.view(), moved, "a hand was on it");
 }
