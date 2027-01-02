@@ -5,7 +5,7 @@ use crate::parts::{add, frame, iid, line, pid, scene, st};
 use ludwig_book::edit::{Edit, commit};
 use ludwig_book::format::clean;
 use ludwig_book::layer::{LayerDef, LayerId};
-use ludwig_book::model::{Book, SheetId};
+use ludwig_book::model::{Book, SheetId, Strokes};
 
 fn sid(id: &str) -> SheetId {
     SheetId(id.into())
@@ -17,6 +17,7 @@ fn live(book: &Book) -> String {
     book.sheets.retain(|s| !s.head.meta.deleted);
     book.sheets.iter_mut().for_each(|s| s.items.retain(|i| !i.meta.deleted));
     book.parts.retain(|part| !part.meta.deleted);
+    book.strokes = Strokes::Steps;
     book.to_json()
 }
 

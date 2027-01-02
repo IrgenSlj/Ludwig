@@ -5,19 +5,28 @@ use super::ToJson;
 
 /// Text being written.
 #[derive(Debug, Default)]
-pub struct Out(String);
+pub struct Out {
+    text: String,
+    /// The samples of strokes are written in steps, as the book says that is being written ([`crate::model::Strokes`]).
+    pub(crate) in_steps: bool,
+}
 
 impl Out {
+    /// For samples in steps.
+    pub(crate) fn in_steps() -> Out {
+        Out { text: String::new(), in_steps: true }
+    }
+
     pub fn into_string(self) -> String {
-        self.0
+        self.text
     }
 
     pub fn null(&mut self) {
-        self.0.push_str("null");
+        self.text.push_str("null");
     }
 
     pub fn bool(&mut self, b: bool) {
-        self.0.push_str(if b { "true" } else { "false" });
+        self.text.push_str(if b { "true" } else { "false" });
     }
 
     pub fn uint(&mut self, mut n: u64) {
@@ -31,12 +40,12 @@ impl Out {
                 break;
             }
         }
-        self.0.extend(digits[i..].iter().map(|&d| char::from(d)));
+        self.text.extend(digits[i..].iter().map(|&d| char::from(d)));
     }
 
     pub fn int(&mut self, n: i64) {
         if n < 0 {
-            self.0.push('-');
+            self.text.push('-');
         }
         self.uint(n.unsigned_abs());
     }
@@ -44,7 +53,7 @@ impl Out {
     /// The shortest decimal that reads back as `x`; `null` for NaN and the infinities, which JSON has no form for.
     pub fn float(&mut self, x: f64) {
         if x.is_finite() {
-            self.0.push_str(zmij::Buffer::new().format_finite(x));
+            self.text.push_str(zmij::Buffer::new().format_finite(x));
         } else {
             self.null();
         }
@@ -52,7 +61,7 @@ impl Out {
 
     pub fn str(&mut self, s: &str) {
         const HEX: &[u8; 16] = b"0123456789abcdef";
-        self.0.push('"');
+        self.text.push('"');
         let mut run = 0;
         for (i, b) in s.bytes().enumerate() {
             let short = match b {
@@ -67,36 +76,36 @@ impl Out {
                 _ => continue,
             };
             // `b` is ASCII, so the run before it is whole characters: `get` never fails here.
-            self.0.push_str(s.get(run..i).unwrap_or_default());
+            self.text.push_str(s.get(run..i).unwrap_or_default());
             if short.is_empty() {
-                self.0.push_str("\\u00");
-                self.0.push(char::from(HEX[usize::from(b >> 4)]));
-                self.0.push(char::from(HEX[usize::from(b & 0xf)]));
+                self.text.push_str("\\u00");
+                self.text.push(char::from(HEX[usize::from(b >> 4)]));
+                self.text.push(char::from(HEX[usize::from(b & 0xf)]));
             } else {
-                self.0.push_str(short);
+                self.text.push_str(short);
             }
             run = i + 1;
         }
-        self.0.push_str(s.get(run..).unwrap_or_default());
-        self.0.push('"');
+        self.text.push_str(s.get(run..).unwrap_or_default());
+        self.text.push('"');
     }
 
     /// Starts an object; it is closed when the returned writer is dropped.
     pub fn obj(&mut self) -> Obj<'_> {
-        self.0.push('{');
+        self.text.push('{');
         Obj { out: self, first: true }
     }
 
     /// Writes an array.
     pub fn list<T: ToJson>(&mut self, items: &[T]) {
-        self.0.push('[');
+        self.text.push('[');
         for (i, item) in items.iter().enumerate() {
             if i > 0 {
-                self.0.push(',');
+                self.text.push(',');
             }
             item.write(self);
         }
-        self.0.push(']');
+        self.text.push(']');
     }
 }
 
@@ -109,11 +118,11 @@ pub struct Obj<'a> {
 impl Obj<'_> {
     pub fn field(&mut self, key: &str, v: &dyn ToJson) -> &mut Self {
         if !self.first {
-            self.out.0.push(',');
+            self.out.text.push(',');
         }
         self.first = false;
         self.out.str(key);
-        self.out.0.push(':');
+        self.out.text.push(':');
         v.write(self.out);
         self
     }
@@ -126,7 +135,7 @@ impl Obj<'_> {
 
 impl Drop for Obj<'_> {
     fn drop(&mut self) {
-        self.out.0.push('}');
+        self.out.text.push('}');
     }
 }
 

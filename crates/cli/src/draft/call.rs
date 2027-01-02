@@ -8,6 +8,7 @@ use super::help;
 use ludwig_agent::port::{Document, Proposed, Query, Scope};
 use ludwig_agent::tools::Table;
 use ludwig_book::file::{File, Handed};
+use ludwig_book::format;
 use ludwig_book::model::Book;
 use ludwig_local::saved_file::{OpenedFile, SaveError};
 use ludwig_sketchbook::pad::Command;
@@ -49,12 +50,14 @@ pub fn clean(args: &[String]) -> Done {
     Ok(())
 }
 
-/// Writes a copy of a book that is `packed`, or one that is not. All that is beside the book goes along.
+/// Writes a copy of a book that is `packed`, its strokes in steps then, or one that is not. All that is beside the book goes along.
 pub fn pack(args: &[String], packed: bool) -> Done {
     let [from, to] = args else { return Err(Fail::usage(if packed { "pack" } else { "unpack" })) };
     let bytes = std::fs::read(from).map_err(|e| Fail::file(format!("reading {from:?}: {e}")))?;
-    let (file, _) = whole(&bytes).map_err(|why| Fail::file(format!("{from:?}: {why}")))?;
-    make(Path::new(to), File { packed, ..file })
+    let unread = |why: String| Fail::file(format!("{from:?}: {why}"));
+    let (file, _) = whole(&bytes).map_err(unread)?;
+    let book = if packed { format::in_steps(&file.book).map_err(|e| unread(e.to_string()))?.into() } else { file.book };
+    make(Path::new(to), File { packed, book, ..file })
 }
 
 /// Writes a file where none is.

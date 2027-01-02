@@ -74,6 +74,7 @@ impl Book {
         Book {
             format: self.format.clone(),
             project: self.project.clone(),
+            strokes: self.strokes,
             sheets: sheets.into_iter().map(copied).collect(),
             parts: parts.into_iter().cloned().collect(),
             part_types: self.part_types.clone(),

@@ -792,11 +792,24 @@ impl Sheet {
     }
 }
 
+/// How the samples of the strokes are written in a book's file (10.5).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Strokes {
+    /// Each sample as a list of its numbers, as all books were before.
+    Listed,
+    /// Each number in steps from one sample to the next, about a quarter as long.
+    Steps,
+}
+
+names!(Strokes { Listed: "listed", Steps: "steps" });
+
 /// A project's sketchbook.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Book {
     pub format: String,
     pub project: String,
+    /// How its strokes are written. What came with lists is saved with them, so that an older file stays as it is.
+    pub strokes: Strokes,
     pub sheets: Vec<Sheet>,
     /// Solids made from its figures.
     pub parts: Vec<Part>,
@@ -826,6 +839,7 @@ impl Book {
         Self {
             format: FORMAT.to_owned(),
             project: project.into(),
+            strokes: Strokes::Steps,
             sheets,
             parts,
             part_types: Vec::new(),

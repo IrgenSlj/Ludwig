@@ -2,6 +2,7 @@
 //! […]}`); a field at its default is left out when written and taken as the default when absent.
 
 use super::fill::{read_way, write_way};
+use super::samples;
 use crate::across;
 use crate::collage::Cutout;
 use crate::family::{Fit, Values};
@@ -11,7 +12,7 @@ use crate::layer::{LayerId, Layered, Own};
 use crate::model::{
     Anchor, Body, Book, Construction, DEFAULT_VEIL, Dash, Dimension, DimensionKind, Edge, EdgeInk, Fill, GroupId,
     Guide, GuideTurn, Hatch, Hid, Image, Item, ItemId, Line, MEASURES, Meta, Note, Number, Path, Place, Rect, Sample,
-    Sheet, SheetHead, SheetId, Size, Stroke, USUAL_SUN, View,
+    Sheet, SheetHead, SheetId, Size, Stroke, Strokes, USUAL_SUN, View,
 };
 use crate::off::Mark;
 use crate::pen::{Opacity, Outline, StoredMedium};
@@ -30,9 +31,11 @@ use ludwig_plane::snap::On;
 
 impl ToJson for Book {
     fn write(&self, out: &mut Out) {
+        out.in_steps = self.strokes == Strokes::Steps;
         out.obj()
             .field("format", &self.format)
             .field("project", &self.project)
+            .field_if(self.strokes == Strokes::Steps, "strokes", &self.strokes)
             .field("sheets", &self.sheets)
             .field_if(!self.part_types.is_empty(), "part_types", &self.part_types)
             .field_if(!self.materials.is_empty(), "materials", &self.materials)
@@ -45,6 +48,7 @@ impl ToJson for Book {
             .field_if(!self.grids.is_empty(), "grids", &self.grids)
             .field_if(!self.recipes.is_empty(), "recipes", &self.recipes)
             .field_if(!self.uses.is_empty(), "uses", &self.uses);
+        out.in_steps = false;
     }
 }
 
@@ -54,6 +58,7 @@ impl FromJson for Book {
         Ok(Self {
             format: f.req("format")?,
             project: f.req("project")?,
+            strokes: f.or("strokes", Strokes::Listed)?,
             sheets: f.req("sheets")?,
             part_types: f.or("part_types", Vec::new())?,
             materials: f.or("materials", Vec::new())?,
@@ -596,7 +601,7 @@ fn read_path(f: &Fields) -> Result<path::Path, Error> {
 fn stroke<'o, 'a>(o: &'o mut Obj<'a>, s: &Stroke) -> &'o mut Obj<'a> {
     o.field("pressure", &s.pressure)
         .field("scale", &s.scale)
-        .field("samples", &s.samples)
+        .field("samples", &samples::Samples(&s.samples))
         .field_if(!s.guide.is_hand(), "guide", &s.guide)
         .field_if(!s.turns.is_empty(), "turns", &s.turns)
         .field_if(s.edge_ink.is_some(), "edge_ink", &s.edge_ink)
@@ -644,7 +649,7 @@ impl FromJson for Body {
             BodyKind::Stroke => Body::Stroke(Stroke {
                 pressure: f.req("pressure")?,
                 scale: scale(&f)?,
-                samples: f.req("samples")?,
+                samples: f.need("samples").and_then(|v| samples::read(v).map_err(|e| e.in_field("samples")))?,
                 guide: f.or("guide", Guide::Hand)?,
                 turns: f.or("turns", Vec::new())?,
                 edge_ink: f.opt("edge_ink")?,

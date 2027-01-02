@@ -6,7 +6,7 @@ use ludwig_book::cache::Derived;
 use ludwig_book::dry::Dry;
 use ludwig_book::edit::{Edit, History, Stamp, commit};
 use ludwig_book::model::{
-    Anchor, Body, Book, Guide, Item, ItemId, Place, Pressure, Sample, SheetId, SheetKind, Stroke,
+    Anchor, Body, Book, Guide, Item, ItemId, Place, Pressure, Sample, SheetId, SheetKind, Stroke, Strokes,
 };
 use ludwig_book::paint::{Geom, Part};
 use ludwig_book::pen::{Medium, Pen};
@@ -66,11 +66,14 @@ fn lean(dry: &Dry) -> Vec2 {
 #[test]
 fn how_a_can_is_held_is_saved_and_only_where_it_says_something() {
     let askew = book(held(60.0, 90.0));
-    assert!(askew.to_json().contains("60.0,500.0,90.0]"), "{}", askew.to_json());
+    assert!(askew.to_json().contains(r#""t":[0,0,500],"toward":90.0}"#), "{}", askew.to_json());
     assert_eq!(Book::from_json(&askew.to_json()).unwrap(), askew);
     let upright = book(held(0.0, 0.0));
-    assert!(upright.to_json().contains("[20.0,20.0,0.5,0.0,500.0]"), "five numbers, as in every book before");
-    let more = askew.to_json().replace("60.0,500.0,90.0]", "60.0,500.0,90.0,1.0]");
+    assert!(!upright.to_json().contains("toward"), "five numbers, as in every book before");
+    let listed = |book: &Book| Book { strokes: Strokes::Listed, ..book.clone() };
+    assert!(listed(&upright).to_json().contains("[20.0,20.0,0.5,0.0,500.0]"), "and so they were written");
+    assert_eq!(Book::from_json(&listed(&askew).to_json()).unwrap(), listed(&askew));
+    let more = listed(&askew).to_json().replace("60.0,500.0,90.0]", "60.0,500.0,90.0,1.0]");
     assert!(Book::from_json(&more).is_err());
 }
 

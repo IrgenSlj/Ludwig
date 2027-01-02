@@ -2,7 +2,7 @@ use std::io::{ErrorKind, Write};
 use std::process::{Command, Output, Stdio};
 
 use ludwig_book::file::{self, Part};
-use ludwig_book::model::Book;
+use ludwig_book::model::{Book, Strokes};
 use serde_json::Value;
 
 const BOOK: &str = include_str!("../../../book/tests/golden/book.json");
@@ -571,7 +571,9 @@ fn a_packed_copy_stays_packed_until_it_is_unpacked() {
     let of = |path: &str| std::fs::read(path).unwrap();
     assert!(of(&small).len() * 2 < of(&plain).len());
     done(&["unpack", &small, &back]);
-    assert!(of(&back) == of(&plain));
+    let book = |path: &str| Book::from_json(&file::read(&of(path)).unwrap().book).unwrap();
+    assert_eq!((book(&plain).strokes, book(&back).strokes), (Strokes::Listed, Strokes::Steps));
+    assert!(Book { strokes: Strokes::Listed, ..book(&back) } == book(&plain));
 
     done(&["call", &small, "circle", r#"{"center": [0, 0], "radius": 5}"#]);
     let bytes = of(&small);

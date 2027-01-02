@@ -4,8 +4,9 @@
 mod clean;
 mod fill;
 mod records;
+mod samples;
 
-pub use clean::{Clean, clean};
+pub use clean::{Clean, clean, in_steps};
 
 use crate::Point2;
 use crate::json::{self, FromJson, Value};

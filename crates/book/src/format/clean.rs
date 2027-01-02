@@ -4,8 +4,9 @@
 //! What is deleted stays where something that stays names it: the items of a deleted layer keep its look, and a run of a recipe knows what of it
 //! was taken away. It works on the text, by the ids alone, so a kind of thing that comes later is clean without a word here.
 
-use super::{FormatError, SAVED_COMMITS};
-use crate::json::{self, Value};
+use super::{FormatError, SAVED_COMMITS, samples};
+use crate::json::{self, Named, Value};
+use crate::model::Strokes;
 use ludwig_math::sorted::sort_by;
 
 /// The text of a book without what was deleted, and how many things that were.
@@ -32,6 +33,7 @@ pub fn clean(text: &str) -> Result<Clean, FormatError> {
     let mut stay = stay.into_iter();
     // In the order in which [`records`] goes through them.
     let mut next = || stay.next().unwrap_or(true);
+    steps(&mut file)?;
     if let Value::Obj(fields) = &mut file {
         fields.retain(|(name, _)| *name != *SAVED_COMMITS);
         for (_, all) in fields {
@@ -50,7 +52,30 @@ pub fn clean(text: &str) -> Result<Clean, FormatError> {
     Ok(Clean { text: json::to_string(&file), left_out })
 }
 
+/// The same book with its strokes in steps ([`Strokes::Steps`]), as a copy has them. The book itself keeps the form it came in.
+pub fn in_steps(text: &str) -> Result<String, FormatError> {
+    let mut file = json::parse(text).map_err(FormatError::Json)?;
+    steps(&mut file)?;
+    Ok(json::to_string(&file))
+}
+
+fn steps(file: &mut Value) -> Result<(), FormatError> {
+    let Value::Obj(fields) = file else { return Ok(()) };
+    let mut any = false;
+    for (_, all) in fields.iter_mut().filter(|(name, _)| *name != *SAVED_COMMITS) {
+        any |= samples::in_steps(all).map_err(FormatError::Json)?;
+    }
+    if !any {
+        return Ok(());
+    }
+    fields.retain(|(name, _)| *name != *STROKES);
+    let after = fields.iter().position(|(name, _)| *name == *"project").map_or(0, |i| i + 1);
+    fields.insert(after, (STROKES.into(), Value::Str(Strokes::Steps.name().into())));
+    Ok(())
+}
+
 const ITEMS: &str = "items";
+const STROKES: &str = "strokes";
 
 /// What is told of every record: of a sheet it stands in its head.
 fn meta(of: &Value) -> Option<&Value> {

@@ -2,6 +2,7 @@
 
 use crate::rig::Rig;
 use crate::sticks::{dry, kept, sent};
+use ludwig_book::model::Body;
 use ludwig_paint::ask::Runs;
 use ludwig_paint::grain::Grain;
 use ludwig_paint::run::Run;
@@ -57,7 +58,13 @@ fn a_can_held_askew_leans_on_the_sheet_as_on_the_screen() {
     let (cloud, _) = kept(&r).remove(0);
     let lean = cloud.ways[0].last().unwrap().lean;
     assert!((lean.y + 0.7).abs() < 0.01 && lean.x.abs() < 1e-6, "{lean:?}");
-    let ways = |r: &Rig| r.pad.book().to_json().matches(",270.0]").count();
+    let ways = |r: &Rig| {
+        let strokes = r.pad.book().sheets.iter().flat_map(|s| &s.items).filter_map(|i| match &i.body {
+            Body::Stroke(s) => Some(&s.samples),
+            _ => None,
+        });
+        strokes.flatten().filter(|s| s.toward_deg == 270.0).count()
+    };
     assert_eq!(ways(&r), 12, "each point: the press, ten moves and the end");
     r.cmd(r#"{"do":"pick","tool":"chalk"}"#);
     r.drag((200.0, 400.0), (400.0, 400.0));

@@ -264,6 +264,7 @@ fn book() -> Book {
     Book {
         format: FORMAT.into(),
         project: "golden ✓".into(),
+        strokes: Strokes::Listed,
         sheets,
         parts: Vec::new(),
         part_types: Vec::new(),
@@ -277,6 +278,24 @@ fn book() -> Book {
         recipes: Vec::new(),
         uses: Vec::new(),
     }
+}
+
+/// An older file keeps its lists and is the same to the byte; a new book has steps, which say the same in less.
+#[test]
+fn strokes_are_written_in_steps_where_the_book_says_so() {
+    let listed = book();
+    let steps = Book { strokes: Strokes::Steps, ..book() };
+    let text = steps.to_json();
+    assert!(text.contains(r#""strokes":"steps""#) && text.contains(r#""samples":{"x":["#));
+    assert!(!listed.to_json().contains(r#""strokes""#));
+    let back = Book::from_json(&text).unwrap();
+    assert_eq!(back.to_json(), text);
+    let same = Book { strokes: Strokes::Listed, ..back };
+    assert_eq!(same, Book::from_json(&listed.to_json()).unwrap());
+    assert_eq!(Book::new("new").strokes, Strokes::Steps);
+    // A copy of an older one has steps, and what was saved beside the book stays as it was.
+    assert_eq!(ludwig_book::format::in_steps(&listed.to_json()).unwrap(), text);
+    assert_eq!(ludwig_book::format::in_steps(&text).unwrap(), text);
 }
 
 #[test]

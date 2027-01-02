@@ -288,6 +288,18 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Evidence:** `book/tests/book/file.rs`, the tests in `file/zip.rs` and `file/flate.rs` (each bit of a packed file turned), `a_packed_copy_stays_packed_until_it_is_unpacked` (cli).
 - **Would reverse:** nothing foreseen.
 
+## The strokes of a book are written in steps (10.5, 2027-01-02)
+
+- **Decision.** A new book writes what the pen gave as one list for each thing (x, y, pressure, lean, time): its decimals, the first number, and then
+  the whole steps from each to the next. A thing that is the same all along is one number. Every number comes back to the bit; one that no such step
+  holds stands as it is.
+- **The book says so** in one field, `"strokes": "steps"`. A book without it has a list of numbers for each sample, and is saved so again, to the byte.
+  It gets steps in a copy: a clean one or a packed one. A Ludwig from before this cannot open a book with steps, and says so.
+- **Cost:** of the owner's house the strokes were over half: 2,992,279 bytes before, 1,462,613 now, and 208,230 packed. Its 576 strokes came back to
+  the bit, by a reader written apart from this one.
+- **Rejected:** samples thinned or rounded, as what the pen gave is the record; bytes in a text, which no tool could read.
+- **Evidence:** `strokes_are_written_in_steps_where_the_book_says_so` (golden), `any_stroke_comes_back_to_the_bit` (`format/samples.rs`).
+
 ## A clean copy is made on demand, by the ids alone (8.6, V539, 2027-01-02)
 
 - **Decision.** The project keeps what is deleted, as Restore needs it. A copy to hand on leaves it out (`book::format::clean`), by Save as,

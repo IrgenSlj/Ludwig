@@ -203,6 +203,7 @@ impl Book {
             grids: gather(of(grids), &self.grids, change.grids, &has, |g| &g.meta)?,
             format: change.format,
             project: change.project,
+            strokes: change.strokes,
             prints: Vec::new(),
             line_types: Vec::new(),
             recipes: Vec::new(),
