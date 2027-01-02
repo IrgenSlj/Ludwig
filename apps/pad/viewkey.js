@@ -146,9 +146,15 @@ export class ViewKeys {
     return row('Window', [joined(shapes, true), ...own, more, ...(inSpace(this.at) ? [this.figures('small')] : [])]);
   }
 
+  /** Whether the view still wears the look that is pointed at, and got no other in another way since, as from a kept view. */
+  tries() {
+    const { tried } = this;
+    return Boolean(tried) && JSON.stringify(tried.at.dress) === tried.wears;
+  }
+
   /** What the view wears; while a look is only pointed at, what it wore before. */
   get dress() {
-    return (this.tried ? this.tried.was : this.at.dress) ?? {};
+    return (this.tries() ? this.tried.was : this.at.dress) ?? {};
   }
 
   wear(dress) {
@@ -164,12 +170,14 @@ export class ViewKeys {
     this.leave();
     this.tried = { at: this.at, was: this.at.dress };
     this.windows.solids.wears(this.at, dress);
+    this.tried.wears = JSON.stringify(this.at.dress);
   }
 
   leave() {
     const { tried } = this;
+    const still = this.tries();
     this.tried = null;
-    if (tried) this.windows.solids.wears(tried.at, tried.was);
+    if (still) this.windows.solids.wears(tried.at, tried.was);
   }
 
   /** A small picture of the model. */

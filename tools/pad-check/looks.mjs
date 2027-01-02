@@ -142,6 +142,15 @@ try {
   await press(tab, '#views [aria-label=Look] button', 'White');
   await until(tab, () => document.querySelector('.view-key').textContent, (t) => t !== 'Coloured', 'looks: dressed otherwise it is not the kept view');
   await until(tab, () => Boolean(document.querySelector('#views [aria-label=Colours]')), (is) => !is, 'looks: the row of colours goes with the look');
+  // While the pointer rests on a look the view goes to a kept one: when the pointer leaves, that one's look stays.
+  await tab.mouse('mouseMoved', ...(await on(tab, middle, '#views [aria-label=Look] button', 'Lines')));
+  await until(tab, () => window.pad.solids.eye.dress?.style, (s) => s === 'lines', 'looks: pointed at again');
+  await on(tab, () => void window.pad.solids.go(window.pad.solids.eye, 'Coloured'));
+  await until(tab, () => window.pad.solids.eye.dress.style, (s) => s === 'element', 'looks: the kept look comes while another is pointed at');
+  await tab.mouse('mouseMoved', 300, 700);
+  await wait(100);
+  check((await on(tab, () => window.pad.solids.eye.dress.style)) === 'element', 'looks: and the pointer takes nothing of it away');
+  await press(tab, '#views [aria-label=Look] button', 'White');
   await press(tab, '#views [aria-label=Kept] button', 'Coloured');
   await until(tab, () => window.pad.solids.eye.dress.style, (s) => s === 'element', 'looks: which comes back as it was kept');
   await press(tab, '#views [aria-label=From] button', 'Front');
