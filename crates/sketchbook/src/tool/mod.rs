@@ -31,6 +31,7 @@ mod things;
 pub(crate) mod writer;
 
 pub(crate) use aim::along;
+pub(crate) use aim::steady_step;
 pub use aim::{Aim, Hold, Sight, polar, steady};
 pub use assist::{Assist, SIGNS, STEPS, Sign, strokes};
 pub use compass::Compass;

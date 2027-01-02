@@ -8,7 +8,7 @@ use crate::gesture::Point;
 use crate::tool::catalogue::Kind;
 use crate::tool::{Aim, Event};
 use ludwig_book::model::SheetId;
-use ludwig_book::pen::{Change, Opacity};
+use ludwig_ops::values::{OPACITY, SMOOTHING};
 
 /// Within this of a digit the next one makes a percent of both, ms.
 const FAST_MS: f64 = 600.0;
@@ -67,14 +67,12 @@ impl Pad {
         match of {
             Of::Opacity => {
                 // Fainter than the faintest is the faintest.
-                if let Some(o) = Opacity::new(f64::from(percent.max(10)) / 100.0) {
-                    self.change(Change::Opacity(o));
-                }
+                let _ = self.set_value(&OPACITY, f64::from(percent.max(10)));
             }
             Of::Steadiness => {
-                self.stabilization = Some(percent);
-                self.changed.chrome = true;
-                self.report(format!("Smoothing {percent} %"));
+                if let Ok(said) = self.set_value(&SMOOTHING, f64::from(percent)) {
+                    self.report(said);
+                }
             }
         }
     }

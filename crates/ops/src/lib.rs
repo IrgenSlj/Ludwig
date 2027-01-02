@@ -23,6 +23,7 @@ pub mod modes;
 pub mod settings;
 pub mod spec;
 pub mod table;
+pub mod values;
 
 pub use display::Display;
 pub use life::{Input, Lifecycle, REST, Step, Steps};

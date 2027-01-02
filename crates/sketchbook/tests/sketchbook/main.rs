@@ -31,6 +31,7 @@ mod taps;
 mod title;
 mod tools;
 mod tuning;
+mod values;
 mod view_commands;
 mod views;
 mod washes;

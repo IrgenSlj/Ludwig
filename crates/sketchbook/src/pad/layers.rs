@@ -192,8 +192,16 @@ impl Pad {
     /// (V103).
     pub(super) fn on_paper(&self, px: f64) -> f64 {
         if self.to_scale() {
-            let mm = px / CSS_PX_PER_MM;
-            return if self.entry.kind.words() { lettering(mm * CAPITAL) } else { mm };
+            let mm = self.measured(px);
+            return if self.entry.kind.words() { lettering(mm) } else { mm };
+        }
+        self.measured(px)
+    }
+
+    /// The same, before letters are brought to a height that drawings have.
+    pub(super) fn measured(&self, px: f64) -> f64 {
+        if self.to_scale() {
+            return px / CSS_PX_PER_MM * if self.entry.kind.words() { CAPITAL } else { 1.0 };
         }
         let scope = self.scope();
         px * scope.paper_per_unit * scope.units_per_px

@@ -70,6 +70,12 @@ pub struct Aim {
 
 /// How far the pointer says, to a step of at least 2 px, so that the hand can hold still on it.
 pub fn steady(by: f64, units_per_px: f64) -> f64 {
+    let step = steady_step(units_per_px);
+    (by / step).round() * step
+}
+
+/// That step: 1, 5, 10, 50, 100 and so on.
+pub(crate) fn steady_step(units_per_px: f64) -> f64 {
     let mut step = 1.0;
     for times in [5.0, 2.0].into_iter().cycle().take(12) {
         if step >= 2.0 * units_per_px {
@@ -77,7 +83,7 @@ pub fn steady(by: f64, units_per_px: f64) -> f64 {
         }
         step *= times;
     }
-    (by / step).round() * step
+    step
 }
 
 impl Aim {

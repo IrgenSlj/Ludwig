@@ -97,6 +97,10 @@ when at least twice as horizontal as vertical, opacity when more than three time
 restyles that, once. Esc puts the values back and keeps the rest of the contact from the tool. Shift with `[` `]` steps the opacity by tenths.
 The right button with Alt does the same, as painters have it on Windows; an Alt press that does not move takes the colour under it (`pad/painter.rs`, V624, 2027-01-02).
 
+A command that reads no size has its own numbers turned by the same hand (`pad/turn.rs`, V628): sideways the first, up and down the second, a length as far as the
+pointer goes on round steps, Shift ten times finer. What is set goes the way of a typed number. The values of a stroke are rows of one table
+(`crates/ops/src/values.rs`); `pad/reads.rs` alone says which the tool reads and sets them, and one test walks every tool with every value.
+
 - **Range:** the size keeps C3's ladder, an eighth to sixteen times the medium's own width; opacity keeps C6's 10 to 100 %. The research's
   absolute 0.1 to 40 mm and 5 % floor predate both; widening to them changes the file format for little.
 - **Rejected:** Shift + drag (Shift draws on the quick rule, D1); the size following the pointer's distance (a 2 px pencil passes its largest

@@ -138,7 +138,7 @@ impl Pad {
                 && !now.in_book
                 && now.takes(n)
             {
-                self.type_number(i, n);
+                self.type_number(i, Some(n));
             }
         }
     }
@@ -170,14 +170,14 @@ impl Pad {
         Ok(())
     }
 
-    /// Types a number for a setting. A tool that has several takes them all, in their order.
-    fn type_number(&mut self, at: usize, n: f64) {
+    /// Types a number for a setting, or none. A tool that has several takes them all, in their order.
+    pub(super) fn type_number(&mut self, at: usize, n: Option<f64>) {
         let numbers = self.talk().settings.into_iter().enumerate().filter_map(|(i, s)| match s.value {
-            Val::Number(number) => Some(if i == at { Some(n) } else { number.now }),
+            Val::Number(number) => Some(if i == at { n } else { number.now }),
             _ => None,
         });
         let numbers: Vec<Option<f64>> = numbers.collect();
-        let text = if numbers.len() == 1 { digits(n) } else { json::to_string(&numbers) };
+        let text = if numbers.len() == 1 { n.map(digits).unwrap_or_default() } else { json::to_string(&numbers) };
         let out = self.tell(&Act::Text { text, width: None });
         self.apply(out);
     }
@@ -185,6 +185,14 @@ impl Pad {
     /// Takes a word or a number typed for the tool in hand and says what it is set to now; `None` where it means
     /// nothing to the tool. A number's name alone asks for the number, and says nothing yet.
     pub(super) fn answered(&mut self, text: &str) -> Option<Told> {
+        self.setting_answered(text).or_else(|| self.value_typed(text))
+    }
+
+    fn setting_answered(&mut self, text: &str) -> Option<Told> {
+        // A value of the pen was asked for: the number is not the command's.
+        if self.line.asks.as_deref().is_some_and(|name| ludwig_ops::values::find(name).is_some()) {
+            return None;
+        }
         let talk = self.talk();
         // A scale is typed as it is written, 1:50, or by its number alone.
         let scale = text.strip_prefix("1:");
@@ -236,7 +244,7 @@ impl Pad {
     pub(super) fn set_number(&mut self, talk: &Talk, i: usize, Worked { n, length }: Worked) -> Told {
         let Setting { name, value: Val::Number(number), .. } = &talk.settings[i] else { return Ok(String::new()) };
         if number.takes(n) && (!length || number.unit == Unit::Length) {
-            self.type_number(i, n);
+            self.type_number(i, Some(n));
             let now = self.talk().settings.get(i).map(|s| s.value.clone());
             if matches!(now, Some(Val::Number(now)) if now.now == Some(n)) {
                 self.line.counted = Some(name.clone());
@@ -244,8 +252,8 @@ impl Pad {
                 return Ok(self.set_to(i));
             }
             // The tool has bounds of its own: it goes on with the number it had.
-            if let Some(was) = number.now {
-                self.type_number(i, was);
+            if number.now.is_some() {
+                self.type_number(i, number.now);
             }
             return Err(format!("{name} cannot be {}.", digits(n)));
         }
@@ -274,7 +282,7 @@ impl Pad {
 }
 
 /// A number as a person writes it, a whole one without a point.
-fn digits(n: f64) -> String {
+pub(super) fn digits(n: f64) -> String {
     let text = json::to_string(&n);
     text.strip_suffix(".0").map(str::to_owned).unwrap_or(text)
 }

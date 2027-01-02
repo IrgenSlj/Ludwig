@@ -263,7 +263,10 @@ impl Pad {
     /// `[` or `]`: the size the tool in hand reads (the pen's, the circle eraser's) a ladder stop down or up.
     fn resize(&mut self, up: bool) {
         let mut style = self.style();
-        let Some((control, _)) = self.entry.kind.sized(&style) else { return };
+        let Some((control, _)) = self.entry.kind.sized(&style) else {
+            self.step_number(up);
+            return;
+        };
         let size = style.size(control);
         *size = size.step(up);
         self.wear(style);
@@ -403,7 +406,7 @@ impl Pad {
         {
             return;
         }
-        if self.tune_restore() || self.values_home() {
+        if self.tune_restore() || self.turn_restore() || self.values_home() {
             return;
         }
         if (self.presenting || self.full) && !self.tool.busy() {

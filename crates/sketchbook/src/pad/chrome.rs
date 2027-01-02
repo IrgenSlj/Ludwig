@@ -13,6 +13,7 @@ use super::materials::MaterialsView;
 use super::mode::{ModeView, Offer, OwnView};
 use super::paper::{cut_of, size_name};
 use super::points::PointsView;
+use super::reads::ReadView;
 use super::sketch::{Behind, Under};
 use super::zooming::WAYS;
 use super::{LayersView, Pad, Prefs, PrintsView};
@@ -346,6 +347,8 @@ pub struct Chrome {
     pub px_per_mm: f64,
     /// The size wheel of the tool in hand, if it reads a size.
     pub wheel: Option<WheelView>,
+    /// The values of a stroke that it reads, as they are now.
+    pub values: Vec<ReadView>,
     /// Where the value keys were brought, screen px `[x, y]`: a secondary click or a two-finger tap (C7).
     pub values_at: Option<[f64; 2]>,
     /// Paper stocks, sizes and the standard scales on offer.
@@ -637,6 +640,7 @@ impl ToJson for Chrome {
             .field("bar", &self.bar)
             .field("px_per_mm", &self.px_per_mm)
             .field("wheel", &self.wheel)
+            .field("values", &self.values)
             .field("values_at", &self.values_at)
             .field("stocks", &self.stocks)
             .field("views", &self.views)
@@ -902,6 +906,7 @@ impl Pad {
             bar: self.bar(),
             px_per_mm: self.px_per_mm,
             wheel: self.wheel_view(),
+            values: self.values_view(),
             values_at: self.values_at.map(|p| [p.x, p.y]),
             stocks: stocks(),
             views: VIEWS,
