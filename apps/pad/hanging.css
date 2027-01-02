@@ -47,7 +47,7 @@
 #views .keys{display:flex;flex-wrap:wrap;align-items:center;gap:1px;min-width:0}
 #views .keys:has([type=range]){flex:1;flex-wrap:nowrap;gap:8px;padding:0 8px}
 #views [type=range]{flex:1;min-width:0;height:var(--button);margin:0;accent-color:var(--pad-graphite)}
-#views [type=number]{box-sizing:border-box;width:3.4em;padding:3px 5px;text-align:right;font-variant-numeric:tabular-nums;appearance:textfield}
+#views [type=number]{box-sizing:border-box;width:3.6em;padding:3px 5px;text-align:right;font-variant-numeric:tabular-nums;appearance:textfield}
 #views .unit{width:1em}
 #views .finer{display:block;width:auto;text-align:left;color:var(--win-quiet);font-size:12px}
 #views .finer:empty{display:none}
@@ -67,8 +67,8 @@
 #views .over .looks .pictured{grid-row:2;width:auto}
 /* Beside the row's name, where it makes the menu no taller. */
 #views .over{position:relative}
-#views .round{position:absolute;top:-4px;right:6px;height:20px;padding:0 7px;font-size:12px}
-#views .round::after{content:"";position:absolute;inset:-7px 0}
+#views :is(.round,.told){position:absolute;top:-4px;right:6px;height:20px;padding:0 7px;font-size:12px}
+#views .round::after,#views .told::before{content:"";position:absolute;inset:-7px 0}
 #views .of{margin:1px -3px 0;padding:0 0 0 4px;font-size:12px;line-height:18px;overflow:visible}
 #views .pictured[aria-pressed=true]{color:var(--win-ink)}
 #views .pictured[aria-pressed=true]::before{display:none}

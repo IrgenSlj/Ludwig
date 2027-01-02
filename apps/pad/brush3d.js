@@ -31,6 +31,9 @@ export const FINEST = 4096;
 const SKY = 1024;
 export const SEES = FINGER && Math.max(screen.width, screen.height) <= PHONE ? FINEST / 2 : FINEST;
 
+/** A line of this width, px, or less is as thin as the screen has (`dress.rs`). */
+const THIN = 0.5;
+
 /** What a command has in hand, towards us and away. */
 const HELD = 'vec3(0.663, 0.761, 0.941), vec3(0.361, 0.51, 0.78)';
 /** What is picked at rest: blue edges, so many px wide, and this much blue over its own colour, which is still told (V408). */
@@ -564,8 +567,8 @@ export class Brush {
     if (!inked) this.lines(all ? this.drawn : this.loose, () => figures(all), clip, open);
     this.laying(grid?.lines() ?? [], clip, dpr, lies, open);
     gl.disable(gl.BLEND);
-    this.edges(line * dpr || (bare && dpr > 1 ? dpr / 2 : 0), INK, lies); // in a large picture the thinnest is as thin as on a fine screen
-    if (outline && !inked) this.edges(outline * dpr, INK, lies, () => true, FAR);
+    if (line) this.edges(line > THIN || (bare && dpr > 1) ? line * dpr : 0, INK, lies); // in a large picture the thinnest is as thin as on a fine screen
+    if (outline && !inked) this.edges(Math.max(1, outline * dpr), INK, lies, () => true, FAR);
     if (covered) gl.disable(gl.DEPTH_TEST); // what Tab took behind a face is seen all the same
     if (marks.length && !works) this.edges(WIDE * dpr, PICKED, lies, (p) => !p.went && marked(p));
     gl.enable(gl.DEPTH_TEST);

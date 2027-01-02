@@ -21,6 +21,9 @@ const LOOKS = [['To show', [['paper', 'Paper', 'Paper and ink'], ['white', 'Whit
 /** The light of those that cast a shade, by `shine::Kind`; and the sun's two numbers, degrees. */
 const LIGHTS = [['soft', 'Soft', 'Light from everywhere, a shade on the ground'], ['drawing', 'Drawing', 'From the upper left, as shadows are drawn'], ['sun', 'Sun', 'From where you put the sun']];
 const SUN = [['Round', 0, 360, 'Where the sun stands, round the model'], ['Height', 1, 90, 'How high it stands: low, and shadows are long']];
+/** How wide the lines of a look are, px, and what each look has of its own. */
+const LINES = [['Outline', 0, 8, 'How wide the line round the solids is: 0 is no wider than the edges within', 0.5], ['Edges', 0, 8, 'How wide the edges within the solids are: 0.5 is the thinnest, 0 is none', 0.5]];
+const WIDE = { paper: [2, 0.5], element: [2, 0.5], lines: [0, 1.5] };
 /** And of the shadows in any light, percent. */
 const SHADOWS = [['Shadows', 0, 200, 'How strong shadows are: 100 is the usual'], ['Warmth', -100, 100, 'The colour of shadows: below 0 blue, above it brown']];
 const SHADES = ['paper', 'white', 'element'];
@@ -134,7 +137,7 @@ export class ViewKeys {
     const seen = inSpace(at);
     return {
       sub: windows.name(at),
-      rows: [this.split(), ...(windows.looks(at) ? [this.looks(), this.colours(), ...this.lights()] : []), ...(seen ? [this.places(), ...this.camera()] : []), ...this.drawn(), this.shows(), this.picked()],
+      rows: [this.split(), ...(windows.looks(at) ? [...this.looks(seen), this.colours(), ...this.lights()] : []), ...(seen ? [this.places(), ...this.camera()] : []), ...this.drawn(), this.shows(), this.picked()],
       foot: this.foot(seen),
     };
   }
@@ -193,7 +196,7 @@ export class ViewKeys {
   typed(id) {
     const at = this.windows.worked;
     if (!at || !this.windows.looks(at)) return false;
-    const { by, ...rest } = at.dress ?? {};
+    const { by, lines, ...rest } = at.dress ?? {}; // each look has its own widths
     this.leave();
     this.windows.wears(at, { ...rest, style: id.slice('look_'.length).replaceAll('_', '-'), ...(by && { by }) }, true);
     this.render();
@@ -208,11 +211,11 @@ export class ViewKeys {
     return el;
   }
 
-  looks() {
-    const { style = 'paper', by = 'role', ...rest } = this.dress;
+  looks(seen) {
+    const { style = 'paper', by = 'role', lines, ...rest } = this.dress;
     const pictures = inSpace(this.at); // only 3D on the screen has the small ones
     const one = ([id, name, title]) => {
-      const dress = { ...rest, style: id, ...(id === 'element' && { by }) };
+      const dress = { ...rest, style: id, ...(id === 'element' && { by }), ...(id === style && lines && { lines }) }; // each look has its own widths
       const point = (e) => id !== style && (e.pointerType ?? 'mouse') === 'mouse' && this.point(dress);
       const [run, more] = [() => this.wear(dress), { onpointerenter: point, onpointerleave: () => this.leave(), onblur: () => this.leave() }];
       const el = pictures ? this.look(PERSPECTIVE, dress, { name, title, on: id === style, run, more }) : key(name, run, { title, 'aria-pressed': String(id === style), ...more });
@@ -220,11 +223,15 @@ export class ViewKeys {
       el.addEventListener('focus', (e) => el.matches(':focus-visible') && point(e));
       return el;
     };
-    return row('Look', LOOKS.map(([what, looks]) => {
+    const all = row('Look', LOOKS.map(([what, looks]) => {
       const group = h('div', { class: 'looks', role: 'group', 'aria-label': what }, `<small>${what}</small>`);
       group.append(...looks.map(one));
       return group;
     }), pictures);
+    if (!seen) return [all];
+    const [told, ...rows] = this.widths();
+    all.append(told); // in the line of the word, as a row of its own made the window longer than a phone
+    return [all, ...rows];
   }
 
   /** What the colours go by, where the solids have some. */
@@ -236,11 +243,21 @@ export class ViewKeys {
     return row('Colours', this.windows.solids.labels.map(({ id, name }) => key(name, () => this.wear({ ...rest, style, by: id }), { 'aria-pressed': String(by === id), title: `Coloured by ${name}` })));
   }
 
+  /** How wide the lines of its look are, round the solids and within them. */
+  widths() {
+    const { style = 'paper', lines = WIDE[style] ?? [0, 0.5], ...rest } = this.dress;
+    const told = this.fold('lines', `Lines ${lines[0] ? `${lines[0]} · ` : ''}${lines[1]} px`, 'How wide the lines are, round the solids and within them');
+    told.classList.add('told');
+    if (!this.unfolded.has('lines')) return [told];
+    const rows = SHADES.includes(style) ? LINES : LINES.map((of) => of.with(1, of[0] === 'Edges' ? 0.5 : 0)); // without a shade the edges are all there is to see
+    return [told, ...this.pair('lines', rows, lines, (more) => ({ style, lines, ...rest, ...more }), 'px', (name) => (name === 'Outline' ? 'How wide the outline is' : 'How wide the edges are'))];
+  }
+
   /** A slider for each of the two numbers of `name` in a look, with the number beside it to type: the view follows while one is drawn. */
   pair(name, rows, now, lit, unit, says) {
-    return rows.map(([label, min, max, title], i) => {
+    return rows.map(([label, min, max, title, step = 1], i) => {
       const to = (e) => lit({ [name]: now.with(i, Math.min(max, Math.max(min, Number(e.target.value)))) });
-      const own = { min, max, step: 1, value: String(Math.round(now[i])), title, onchange: (e) => this.wear(to(e)) };
+      const own = { min, max, step, value: String(Math.round(now[i] / step) * step), title, onchange: (e) => this.wear(to(e)) };
       const typed = h('input', { type: 'number', ...own, 'aria-label': `${says(label)}, ${unit}` });
       const oninput = (e) => ((typed.value = e.target.value), this.windows.wears(this.at, to(e)));
       return row(label, [h('input', { type: 'range', ...own, 'aria-label': says(label), oninput }), typed, h('span', { class: 'unit' }, unit)]);

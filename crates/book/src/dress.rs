@@ -34,20 +34,28 @@ pub struct Dress {
     pub by: Fact,
     /// Seen in a style whose solids cast a shade ([`Dress::shines`]).
     pub light: Shine,
+    /// How wide its lines are, px, where it has not the widths of its style: round the solids, where 0 is no wider than within, and within them, where 0
+    /// is none (V586).
+    pub lines: Option<[f64; 2]>,
     /// Whether what is drawn on the views of the building is seen in its place ([`crate::figures`]).
     pub figures: bool,
 }
 
+/// The widest line of a look, px.
+pub const WIDEST: f64 = 8.0;
+/// A line of this width, px, or less is as thin as the screen has.
+pub const THIN: f32 = 0.5;
+
 impl Default for Dress {
     fn default() -> Self {
-        Self { style: Style::Paper, by: Fact::Role, light: Shine::default(), figures: false }
+        Self { style: Style::Paper, by: Fact::Role, light: Shine::default(), lines: None, figures: false }
     }
 }
 
 /// What a view paints all its solids with.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Drawn {
-    /// How wide the edges are, px; 0 is as thin as the screen has.
+    /// How wide the edges are, px; [`THIN`] is as thin as the screen has, and with 0 there are none.
     pub line: f32,
     /// How strong the edges behind a face are, from 0, not there, to 1.
     pub behind: f32,
@@ -102,12 +110,15 @@ const LABELS: [(Fact, &str); 4] =
 
 impl Dress {
     pub fn drawn(&self) -> Drawn {
-        match self.style {
-            Style::Paper | Style::Element => Drawn { line: 0.0, behind: 0.0, outline: 2.0, shade: true },
-            Style::White => Drawn { line: 0.0, behind: 0.0, outline: 0.0, shade: true },
-            Style::Clear => Drawn { line: 0.0, behind: 0.18, outline: 0.0, shade: false },
+        let own = match self.style {
+            Style::Paper | Style::Element => Drawn { line: THIN, behind: 0.0, outline: 2.0, shade: true },
+            Style::White => Drawn { line: THIN, behind: 0.0, outline: 0.0, shade: true },
+            Style::Clear => Drawn { line: THIN, behind: 0.18, outline: 0.0, shade: false },
             Style::Lines => Drawn { line: 1.5, behind: 0.14, outline: 0.0, shade: false },
-        }
+        };
+        let Some([outline, line]) = self.lines.map(|px| px.map(|n| n as f32)) else { return own };
+        // Without a shade the lines are all there is to see.
+        Drawn { outline, line: if own.shade { line } else { line.max(THIN) }, ..own }
     }
 
     /// Whether no face is painted: then none hides what lies behind it from a hand (V448).
@@ -213,8 +224,8 @@ pub fn labels(book: &Book) -> Vec<(String, String)> {
     all
 }
 
-/// `{"style": "element", "by": "material", "light": "sun", "sun": [200, 45], "shadows": [150, 20], "figures": true}`; `by` is a fact, or else the name of a
-/// property.
+/// `{"style": "element", "by": "material", "light": "sun", "sun": [200, 45], "shadows": [150, 20], "lines": [2, 0.5], "figures": true}`; `by` is a fact,
+/// or else the name of a property.
 impl ToJson for Dress {
     fn write(&self, out: &mut Out) {
         let mut o = out.obj();
@@ -225,6 +236,7 @@ impl ToJson for Dress {
         o.field_if(light.kind != usual.kind, "light", &light.kind);
         o.field_if(light.kind == Kind::Sun || light.sun != usual.sun, "sun", &light.sun);
         o.field_if(light.shadows != usual.shadows, "shadows", &light.shadows);
+        o.field_if(self.lines.is_some(), "lines", &self.lines.unwrap_or_default());
         o.field_if(self.figures, "figures", &self.figures);
     }
 }
@@ -234,6 +246,10 @@ impl FromJson for Dress {
         let f = Fields::of(v)?;
         let by = f.opt::<String>("by")?.map_or(Fact::Role, |name| Fact::named(&name));
         let (style, light) = (f.or("style", Style::Paper)?, Shine::read(&f)?);
-        Ok(Self { style, by, light, figures: f.or("figures", false)? })
+        let lines = f.opt::<[f64; 2]>("lines")?;
+        if lines.is_some_and(|px| px.iter().any(|n| !(0.0..=WIDEST).contains(n))) {
+            return Err(Error::new("`lines` is [outline, edges] in px, each from 0 to 8"));
+        }
+        Ok(Self { style, by, light, lines, figures: f.or("figures", false)? })
     }
 }

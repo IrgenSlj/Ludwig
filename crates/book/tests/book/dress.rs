@@ -2,7 +2,7 @@
 
 use crate::facts::columns;
 use crate::parts::{pid, st};
-use ludwig_book::dress::{Dress, Style, Tone, labels};
+use ludwig_book::dress::{Dress, Style, THIN, Tone, labels};
 use ludwig_book::edit::{Edit, History, commit};
 use ludwig_book::facts::Fact;
 use ludwig_book::json;
@@ -101,6 +101,28 @@ fn a_look_says_how_wide_its_outline_is() {
     let outline = |style| Dress { style, ..Dress::default() }.drawn().outline;
     let all = [Style::Paper, Style::Element, Style::White, Style::Clear, Style::Lines];
     assert_eq!(all.map(outline), [2.0, 2.0, 0.0, 0.0, 0.0]);
+}
+
+/// A look has widths of its own until one says others (4.13, V586). With 0 and 0 there are no lines at all, but where nothing else shows a solid.
+#[test]
+fn lines_are_as_wide_as_a_look_says() {
+    let wide = |style, lines| {
+        let drawn = Dress { style, lines, ..Dress::default() }.drawn();
+        [drawn.outline, drawn.line]
+    };
+    assert_eq!(wide(Style::White, None), [0.0, THIN]);
+    assert_eq!(wide(Style::White, Some([3.0, 1.0])), [3.0, 1.0]);
+    assert_eq!(wide(Style::Paper, Some([0.0, 0.0])), [0.0, 0.0]);
+    for style in [Style::Clear, Style::Lines] {
+        assert_eq!(wide(style, Some([0.0, 0.0])), [0.0, THIN], "{style:?}");
+    }
+    let (dress, text) =
+        (Dress { lines: Some([3.5, 0.0]), ..Dress::default() }, r#"{"style":"paper","lines":[3.5,0.0]}"#);
+    assert_eq!(json::to_string(&dress), text);
+    assert_eq!(json::from_str::<Dress>(text).unwrap(), dress);
+    for wrong in ["[-1,0]", "[0,8.5]", "[2]"] {
+        assert!(json::from_str::<Dress>(&format!(r#"{{"style":"paper","lines":{wrong}}}"#)).is_err(), "{wrong}");
+    }
 }
 
 /// By the layer of the one place, the others stay seen.

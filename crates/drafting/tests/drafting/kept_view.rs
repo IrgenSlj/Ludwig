@@ -59,6 +59,9 @@ fn a_program_keeps_a_view_renames_moves_and_removes_it() {
     call(&mut r, r#"{"kept":"From the street","dress":{"style":"paper","shadows":[150,20]}}"#);
     let light = r.pad.book().eye_named("From the street", None).unwrap().def.dress.light;
     assert_eq!(light.shadows, [150.0, 20.0]);
+    call(&mut r, r#"{"kept":"From the street","dress":{"style":"white","lines":[3,0]}}"#);
+    let lines = r.pad.book().eye_named("From the street", None).unwrap().def.dress.lines;
+    assert_eq!(lines, Some([3.0, 0.0]));
     let said = call(&mut r, r#"{"kept":"From the street","remove":true}"#);
     assert!(said.contains("removes a kept view"), "{said}");
     assert!(names(&r).is_empty());

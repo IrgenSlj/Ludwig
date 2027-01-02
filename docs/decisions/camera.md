@@ -99,6 +99,9 @@ What a drawing of the building shows is in [views.md](views.md). The index is [D
   model that changes begins it anew. All spots of the sky are asked for at once (`View::falls_each`), which walks the solids once: 46 ms for the
   villa's 3,670 places where one by one took 0.9 s, and a pass of the view at rest asks 3.7 ms and not 14. Small pictures in lists and those that an
   agent looks at are painted once, as they are made often and only looked at. The browser's own print command takes what the screen has: it does not wait.
+- **A view says how wide its lines are (4.13, V586, 2027-01-02).** `lines` in its dress: px round the solids and px within them, 0 to 8; without it the look has its own. 0 round
+  is no wider than within, 0 within is no edge at all: White with 0 and 0 is the ground that Rendered will stand on. Where no face is painted an edge stays, or nothing would be
+  seen. Another look begins with its own widths, as 3 px chosen for Paper say nothing of White.
 - **The sun on computers only (10.11, V586, 2027-01-02).** Where a finger is the hand, a view in the sun is painted in soft light until Sun is pressed (`Solids.sunny`, one for the page,
   gone with it). Only what the module paints with is another: the view keeps the dress of its file, so nothing is saved by it, and an export has the sun. The villa on a phone holds
   10 MB of textures as it opens and paints nothing after a turn, in the sun 57; a view that moves takes 16 more for the sky's map in either. Drawing light, which one chooses by hand, is shown.

@@ -64,6 +64,27 @@ try {
       check(Math.abs(outline - within) < 0.35, `from-above: with thin edges alone: ${[outline, within]}`);
     }
   }
+  // The widths that a view has of its own (4.13): an outline alone, the edges within alone, and no lines at all.
+  for (const [lines, says] of [[[4, 0], ([within, outline]) => within < 0.3 && outline > 2], [[0, 4], ([within, outline]) => within > 2 && outline > 2], [[0, 0], ([within, outline]) => within < 0.3 && outline < 0.3]]) {
+    const { lines: ink } = await on(tab, seen, 'white', points, edges, { lines });
+    check(says(ink), `from-above: the lines are ${lines} px wide, round and within: ${ink}`);
+  }
+  // By hand, in the view's menu: a slider each, kept with the view, and another look begins with its own.
+  const dress = () => JSON.stringify(window.pad.solids.eye.dress);
+  await on(tab, () => {
+    const { solids } = window.pad;
+    solids.dress(solids.eye, { style: 'white' });
+    document.querySelector('.view-key').click();
+    document.querySelector('#views [title^="How wide the lines"]').click();
+    const slider = document.querySelector('#views [aria-label="How wide the outline is"]');
+    slider.value = '3';
+    slider.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  check((await on(tab, dress)) === '{"style":"white","lines":[3,0.5]}', `from-above: the slider says how wide the outline is: ${await on(tab, dress)}`);
+  if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}-menu.png`, Buffer.from(await tab.shot(), 'base64'));
+  await on(tab, () => [...document.querySelectorAll('#views .pictured')].find((b) => b.textContent === 'Paper').click());
+  check(!(await on(tab, dress)).includes('lines'), `from-above: another look has its own widths: ${await on(tab, dress)}`);
+  await on(tab, () => document.querySelector('.view-key').click());
   const none = await on(tab, seen, 'paper', { top: points.top, corner: points.corner }, [], { shadows: [0, 0] });
   check(light(none.corner) === light(none.top), `from-above: with shadows at 0 a corner has none: ${JSON.stringify(none)}`);
   // What looks down is darkest: the first block from below.
