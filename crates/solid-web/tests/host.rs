@@ -541,6 +541,8 @@ fn it_cuts_the_sections_and_the_view_still_hears_what_is_new() {
     assert_eq!((first.len(), &first[0].sheet, first[0].loops.len()), (1, &id, 4), "two rings in two places");
     assert_eq!(first[0].loops[1].path.spans().map(|s| s.to().x).fold(0.0, f64::max), 1090.0);
     assert_eq!(cut(&mut host, &book), first);
+    assert!(host.ahead(0) && !host.ahead(1), "one view to work out");
+    assert_eq!(cut(&mut host, &book), first);
     assert_eq!(follow(&mut host, &book)["parts"][0]["anew"], true, "built for the cut, and not told of before");
     assert_eq!(follow(&mut host, &book)["parts"][0]["anew"], false);
     let path = rectangle([100.0, 200.0], [1100.0, 1380.0]);
@@ -873,4 +875,11 @@ fn in_a_look_without_faces_a_pick_tells_what_lies_behind() {
     host.dress(wears(Style::White));
     host.turn(Move::Back);
     assert_eq!(amid(&host).get("behind"), None);
+}
+
+#[test]
+fn the_ways_to_the_sky_are_those_it_is_seen_from() {
+    let (host, n) = (Host::default(), 64);
+    let each: Vec<u8> = (0..n).flat_map(|k| host.sky(k, n)[..12].to_vec()).collect();
+    assert_eq!(Host::ways(n), each);
 }

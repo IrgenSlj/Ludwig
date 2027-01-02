@@ -85,6 +85,13 @@ pub extern "C" fn solid_cut(n: u32) -> u32 {
     })
 }
 
+/// Works out view `nth` of the book read last ([`Host::ahead`]); 0 where there is none.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn solid_ahead(nth: u32) -> u32 {
+    HOST.with(|h| h.borrow_mut().ahead(nth as usize)).into()
+}
+
 /// The solids as a STEP file ([`Host::step`]). The buffer's first `n` bytes are the time as 19 letters, then the book. The length
 /// of the answer's JSON, or [`REFUSED`] plus the length of the reason.
 #[allow(unsafe_code)]
@@ -197,6 +204,13 @@ pub extern "C" fn solid_stand() -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn solid_sky(k: u32, of: u32) -> u32 {
     put(HOST.with(|h| h.borrow().sky(k, of)))
+}
+
+/// The ways to all `of` spots of the sky ([`Host::ways`]); their length.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn solid_ways(of: u32) -> u32 {
+    put(Host::ways(of))
 }
 
 /// The solids on the ground from straight above, for their shade from the sky ([`Host::over`]); its length.

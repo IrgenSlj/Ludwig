@@ -216,9 +216,33 @@ export class Solids {
   /** Has a module again: the sections are asked for anew, and the views in sight are drawn. */
   fresh() {
     this.load().then(
-      () => (this.came(), this.again()),
+      () => (this.again(), (this.arriving = this.arrived())),
       (e) => this.say(`3D did not open: ${e.message}`),
     );
+  }
+
+  /** The module is here, and the drawings of the solids are to be cut (`came`), which takes long in a large project. What they showed last stands meanwhile, so
+   * 3D comes first where it is in sight; then they are worked out one at a time while no hand moves, and `came` finds them ready. Nobody waits for
+   * a page out of sight, where a timer takes a second: there it is one go. */
+  async arrived() {
+    const { x } = this;
+    const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+    while (this.on && (this.opening || (this.stale && this.gl)) && !document.hidden) await pause(20);
+    const book = this.x === x ? this.parts() : [];
+    const asked = new Uint8Array(book.length + 3);
+    asked.set(book);
+    asked.set([10, 91, 93], book.length); // a second line that asks for nothing: the book is read, and no drawing is cut
+    try {
+      if (this.x === x && !document.hidden) served(x, 'solid_cut', asked);
+      for (let nth = 0; this.x === x && !document.hidden; ) {
+        await pause(0);
+        if (performance.now() - this.settle.hand < QUIET) await pause(QUIET);
+        else if (this.x !== x || !x.solid_ahead(nth++)) break;
+      }
+    } catch (e) {
+      console.error(e); // the module that takes its place says so itself (`stopped`)
+    }
+    if (this.x === x) this.came();
   }
 
   /** The sections of the book in `question` (`Pad.parts`), cut; null while the module is on its way (`came`). It is sent
@@ -238,7 +262,7 @@ export class Solids {
     const live = ({ meta }) => !meta.deleted;
     // Top stands in every new project, and has nothing to show before the first solid.
     if (!JSON.parse(points ?? '[]').length && !(parts?.some(live) && sheets.some(({ head }) => head.shows && live(head)))) return null;
-    this.load().then(this.came, (e) => this.say(`The sections are not cut: ${e.message}`));
+    this.load().then(() => (this.arriving = this.arrived()), (e) => this.say(`The sections are not cut: ${e.message}`));
     return null;
   };
 

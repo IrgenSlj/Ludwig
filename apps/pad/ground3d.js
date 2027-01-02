@@ -140,7 +140,8 @@ export class Ground {
 
   /** The spots of the sky: the `way` there, the `sum` each is added to, and its `count` in that. */
   spots(solids, read) {
-    const ways = Array.from({ length: SPOTS }, (_, i) => [...read(solids.x.solid_sky(i, SPOTS)).subarray(0, 3)]).filter(([, , z]) => z > 0);
+    const told = read(solids.x.solid_ways(SPOTS));
+    const ways = Array.from({ length: SPOTS }, (_, i) => [...told.subarray(3 * i, 3 * i + 3)]).filter(([, , z]) => z > 0);
     const sums = Array.from({ length: SUMS }, (_, sum) => ways.filter((_, i) => i % SUMS === sum));
     const all = sums.flatMap((of, sum) => shares(of).map((count, i) => ({ way: of[i], sum, count })));
     return all.map((_, i) => all[(i * FURTHER) % all.length]);

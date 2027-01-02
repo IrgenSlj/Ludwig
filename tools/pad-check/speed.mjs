@@ -9,7 +9,9 @@ import { drawn, on, painted, ready, served, until, wait } from './page.mjs';
  * `up` is from the address. */
 const LIMITS = {
   'the page answers': { of: 'up', goal: 500, today: 700 },
-  'every solid is checked': { of: 'up', goal: 1500, today: 6500 },
+  'every solid is checked': { of: 'up', goal: 1500, today: 3500 },
+  'every drawing of them is cut': { of: 'up', goal: 2500, today: 5500 },
+  'opening it': { of: 'held', goal: 50, today: 2500 },
   'turn in 3D': { of: 'frame', goal: 17, today: 21 },
   'zoom in 3D': { of: 'frame', goal: 17, today: 21 },
   'pan on the plan': { of: 'frame', goal: 17, today: 21 },
@@ -52,6 +54,11 @@ try {
   const took = { 'the page answers': Date.now() - from };
   await until(tab, () => document.getElementById('solid-facts').textContent, (f) => /all passed/.test(f), 'speed: the villa stands');
   took['every solid is checked'] = Date.now() - from;
+  took['opening it'] = await on(tab, async () => {
+    await window.pad.solids.arriving;
+    return new Promise((told) => new PerformanceObserver((list) => told(Math.max(...list.getEntries().map((e) => e.duration)))).observe({ type: 'longtask', buffered: true }));
+  });
+  took['every drawing of them is cut'] = Date.now() - from;
   await on(tab, watch);
 
   const during = async (act, rest) => {

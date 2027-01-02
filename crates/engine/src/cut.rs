@@ -2,9 +2,9 @@
 
 use ludwig_book::edit::{self, Follower};
 use ludwig_book::frame::Frame;
-use ludwig_book::model::{Book, PartId, SheetId};
+use ludwig_book::model::{Book, PartId, Sheet, SheetId};
 use ludwig_book::placed::Seen;
-use ludwig_book::section::{self, Asked, Built, Bulk, Cut, Left, Loop, Side, views};
+use ludwig_book::section::{self, Asked, Built, Bulk, Cut, Left, Loop, Shows, Side, views};
 use ludwig_book::{Point2, Vec2};
 use ludwig_geometry::kernel::{CurveKind, KernelAdapter, SectionPlane};
 use ludwig_geometry::placement::Placement;
@@ -53,33 +53,40 @@ impl Solids {
 
     /// Every live view of `book`, drawn from the solids as of the last [`Solids::follow`].
     pub fn cuts(&mut self, book: &Book) -> Vec<Cut> {
-        let all = views(book).map(|(sheet, frame, shows)| {
-            let side = section::standing(book, sheet);
-            let out = Out::of(book, &sheet.head.without);
-            let stood = side.and_then(|side| self.stands(side, shows.seen, &out));
-            let (sheet, ground, frame) = (sheet.id(), frame, stood.as_ref().unwrap_or(frame));
-            let none = |why: Refusal| (Vec::new(), Some(why.detail));
-            let (loops, uncut) = self.cut(frame, shows.beyond, &out).map_or_else(none, |loops| (loops, None));
-            // What lies beyond may be refused where the cut is not: then the cut is there, and why the rest is not.
-            let (mut lines, unseen) = match &uncut {
-                None if shows.beyond => {
-                    self.elevation(&sheet, frame, &out).map_or_else(|e| (Vec::new(), Some(e.detail)), |l| (l, None))
-                }
-                _ => (Vec::new(), None),
-            };
-            lines.retain(|l| shows.hidden || !l.hidden);
-            if side == Some(Side::Top) {
-                // Its drawing lies on the ground, however high the eye is.
-                let high = |frame: &Frame| frame.to_world(Point2::ORIGIN).map_or(0.0, |p| p.z);
-                let eye = high(frame) - high(ground);
-                lines.iter_mut().filter_map(|l| l.depth.as_mut()).for_each(|depth| *depth += eye);
-            }
-            let moves = stood.filter(|_| side != Some(Side::Top));
-            Cut { sheet, frame: moves, loops, lines, why: uncut.or(unseen) }
-        });
-        let all = all.collect();
+        let all = views(book).map(|view| self.one(book, view)).collect();
         self.elevations.retain(|id, _| book.sheet(id).is_some_and(|s| !s.head.meta.deleted));
         all
+    }
+
+    /// Works out view `nth` of `book` ahead of [`Solids::cuts`], which then has its lines at hand; whether there is one. So a host makes them one at a
+    /// time, and the hand may come between.
+    pub fn ahead(&mut self, book: &Book, nth: usize) -> bool {
+        views(book).nth(nth).map(|view| self.one(book, view)).is_some()
+    }
+
+    fn one(&mut self, book: &Book, (sheet, frame, shows): (&Sheet, &Frame, Shows)) -> Cut {
+        let side = section::standing(book, sheet);
+        let out = Out::of(book, &sheet.head.without);
+        let stood = side.and_then(|side| self.stands(side, shows.seen, &out));
+        let (sheet, ground, frame) = (sheet.id(), frame, stood.as_ref().unwrap_or(frame));
+        let none = |why: Refusal| (Vec::new(), Some(why.detail));
+        let (loops, uncut) = self.cut(frame, shows.beyond, &out).map_or_else(none, |loops| (loops, None));
+        // What lies beyond may be refused where the cut is not: then the cut is there, and why the rest is not.
+        let (mut lines, unseen) = match &uncut {
+            None if shows.beyond => {
+                self.elevation(&sheet, frame, &out).map_or_else(|e| (Vec::new(), Some(e.detail)), |l| (l, None))
+            }
+            _ => (Vec::new(), None),
+        };
+        lines.retain(|l| shows.hidden || !l.hidden);
+        if side == Some(Side::Top) {
+            // Its drawing lies on the ground, however high the eye is.
+            let high = |frame: &Frame| frame.to_world(Point2::ORIGIN).map_or(0.0, |p| p.z);
+            let eye = high(frame) - high(ground);
+            lines.iter_mut().filter_map(|l| l.depth.as_mut()).for_each(|depth| *depth += eye);
+        }
+        let moves = stood.filter(|_| side != Some(Side::Top));
+        Cut { sheet, frame: moves, loops, lines, why: uncut.or(unseen) }
     }
 
     /// The view and the number of what it shows of the solids, which stand before what is drawn there; `None` where none is seen.

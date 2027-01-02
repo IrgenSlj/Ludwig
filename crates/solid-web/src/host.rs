@@ -393,6 +393,11 @@ impl Host {
         Ok(&self.told.insert(told).1)
     }
 
+    /// Works out view `nth` of the book read last, for [`Host::cut`] to have at hand; whether there is one.
+    pub fn ahead(&mut self, nth: usize) -> bool {
+        self.solids.ahead(&self.book, nth)
+    }
+
     /// The solids of the book in `text` as a STEP file made at `when`, as JSON: the file's `text`, and why each part `left` out is.
     pub fn step(&mut self, when: &str, text: &[u8]) -> Result<String, String> {
         self.read(text)?;
@@ -681,6 +686,11 @@ impl Host {
         let way = spot(k, of.max(1));
         let falls = self.view().falls(self.shown(), way);
         way.to_array().iter().map(|n| *n as f32).chain(falls).flat_map(f32::to_le_bytes).collect()
+    }
+
+    /// The ways to all `of` spots of the sky ([`spot`]), three `f32` each, for what needs no more of them.
+    pub fn ways(of: u32) -> Vec<u8> {
+        (0..of).flat_map(|k| spot(k, of).to_array()).flat_map(|n| (n as f32).to_le_bytes()).collect()
     }
 
     /// The tool takes exact references. Only picking and the faint outline use the display mesh.
