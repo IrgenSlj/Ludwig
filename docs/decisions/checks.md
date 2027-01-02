@@ -17,7 +17,8 @@
 - **A full check** took 421 s before, without the page check. Now it takes 160 s with it when `kernel` and `drafting` are built again,
   and 419 s from nothing with the comparison kernel's tests.
 - **One set of compiler flags** for the tests, the program and the browsers' part. With two, the program was built again in the middle
-  of the browsers' part, and checks that read times or wait for a frame failed.
+  of the browsers' part, and checks that read times or wait for a frame failed. Since 2027-01-02 it is the everyday set, none: with
+  `-D warnings` here alone, each checkout built every crate twice, its dependencies too. Warnings are refused by the lints' part.
 - **On CI** the Rust run and the site's build stay at level 0: each builds from nothing, where level 1 costs more than it saves. So the
   tests also run unoptimised at every push. The wasm run is at level 1.
 - **No documentation tests** (`doctest = false` in each crate): there are none, and looking for them took 38 s.

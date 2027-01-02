@@ -18,7 +18,7 @@ part fmt cargo fmt --all --check
 # In a folder of its own: in one folder cargo lets the lints and the tests build only one after the other.
 [[ ${1:-} == rest ]] || ( part clippy cargo clippy -j 4 --target-dir target/clippy --workspace --all-targets --locked -q -- -D warnings ) &
 (
-  export RUSTFLAGS="-D warnings" # one set of flags, so that the tests and the program share one build
+  # No flags of its own: then it takes up what everyday work has built. That nothing warns is the lints' part.
   [[ ${1:-} == rest ]] || part test cargo nextest run --build-jobs 6 --workspace --locked --no-fail-fast --status-level fail
   [[ ${1:-} == code ]] && exit
   part cli cargo build -q --locked -p ludwig-cli
@@ -34,9 +34,9 @@ part fmt cargo fmt --all --check
   wait
 ) &
 wait
-# It measures times: so alone, at the end. The same flags as above, or it builds the program again in the middle of that.
+# It measures times: so alone, at the end.
 if [[ ${1:-} != code ]]; then
-  RUSTFLAGS="-D warnings" AT_ONCE=4 part padcheck node tools/pad-check.mjs
+  AT_ONCE=4 part padcheck node tools/pad-check.mjs
   part page page
 fi
 
