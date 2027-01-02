@@ -252,7 +252,8 @@ proptest! {
         for b in [&common, &cut].into_iter().flatten() {
             parts += area(b)?;
         }
-        prop_assert!((parts - whole).abs() < 1e-6 * (1.0 + whole), "{parts} of {whole}");
+        // A corner may lie off by the resolution, 10 km from 0,0,0 it does: so an area is right to that times the way round it.
+        prop_assert!((parts - whole).abs() < 1e-6 * (r + high + whole), "{parts} of {whole}");
     }
 }
 
