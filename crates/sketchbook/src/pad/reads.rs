@@ -5,6 +5,7 @@ use super::Pad;
 use super::line::Told;
 use super::settings::digits;
 use crate::tool::catalogue::{Control, Kind};
+use crate::tool::talk::plain;
 use ludwig_book::json::{Out, ToJson};
 use ludwig_book::measure::{Worked, worked_out};
 use ludwig_book::pen::{Change, Opacity, Size};
@@ -58,7 +59,7 @@ impl Pad {
     /// Sets a value and says what it is now, or why it cannot be that.
     pub(super) fn set_value(&mut self, of: &'static Value, n: f64) -> Told {
         let Some(ReadView { range: [low, high], .. }) = self.value(of) else {
-            return Err(format!("{} has no {}.", self.entry.name, of.name.to_lowercase()));
+            return Err(format!("{} has no {}.", self.entry.name, of.name.to_ascii_lowercase()));
         };
         if !(low..=high).contains(&n) {
             return Err(format!("{}: {} to {} {}.", of.name, digits(low), digits(high), of.unit.sign()));
@@ -108,10 +109,12 @@ impl Pad {
     /// A value typed for the tool in hand: `size 2`, `opacity=45 %`; its name alone asks for the number and says how it stands. None
     /// where the words name no value that the tool reads.
     pub(super) fn value_typed(&mut self, text: &str) -> Option<Told> {
-        let name: String = text.chars().take_while(|c| c.is_alphabetic()).collect();
+        // No cut at an index and no letters but ASCII: either brings its tables into the page.
+        let rest = text.trim_start_matches(|c: char| c.is_ascii_alphabetic());
+        let name = text.strip_suffix(rest).unwrap_or_default();
         let (of, rest) = match self.line.asks.as_deref().and_then(find) {
             Some(of) if name.is_empty() => (of, text),
-            _ => (find(&name.to_lowercase())?, text[name.len()..].trim_start_matches([' ', '=', ':'])),
+            _ => (find(&plain(name))?, rest.trim_start_matches([' ', '=', ':'])),
         };
         let now = self.value(of)?;
         if rest.is_empty() {
