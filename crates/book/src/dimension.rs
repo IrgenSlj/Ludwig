@@ -146,6 +146,22 @@ fn straight(d: &Dimension) -> (Reading, Marks) {
     (reading, Marks { lines, ticks: vec![tick(from), tick(to)], ..Marks::default() })
 }
 
+/// Takes the lines away that lead from a distance's points to its line: it is then measured where its line is, with a short mark at each end.
+pub(crate) fn simple(d: &mut Dimension) {
+    let along = match d.kind {
+        DimensionKind::Linear(along) => along,
+        DimensionKind::Aligned => d.b - d.a,
+        _ => return,
+    };
+    let (Some(at), long) = (d.at, along.length()) else { return };
+    if long > 0.0 {
+        let t = along * (1.0 / long);
+        let foot = |p: Point2| at + t * (p - at).dot(t);
+        (d.a, d.b, d.at) = (foot(d.a), foot(d.b), None);
+        d.kind = DimensionKind::Linear(t);
+    }
+}
+
 /// The marks a radius or a diameter draws, and how it reads: the number where the placement's foot lies on the
 /// line, at the middle of a radius or the centre of a diameter without one.
 fn radial(d: &Dimension) -> (Reading, Marks) {

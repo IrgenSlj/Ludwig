@@ -6,13 +6,16 @@ use crate::linked::{Rig, frame, iid, pid, sid};
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::manner::Manner;
-use ludwig_book::model::{Anchor, Body, Definition, Edge, Pen, Rect, SheetKind, View};
+use ludwig_book::model::{
+    Anchor, Body, Definition, Dimension, DimensionKind, Edge, Number, Pen, Rect, SheetKind, View,
+};
 use ludwig_book::page::{Ink, Page};
 use ludwig_book::pen::Colour;
 use ludwig_book::placed::Seen;
 use ludwig_book::prints::{Base, But, Of, PrintDef, PrintId};
 use ludwig_book::section::Shows;
-use ludwig_book::{Point2, Point3, Vec3};
+use ludwig_book::view::CSS_PX_PER_MM;
+use ludwig_book::{Point2, Point3, Vec2, Vec3};
 use ludwig_math::sorted::sort_by;
 
 /// Upright through the openings of the frames: it cuts their posts, and the beam behind is seen.
@@ -104,6 +107,70 @@ fn a_concept_drawing_is_solid_where_it_is_cut_and_thin_elsewhere() {
     assert_eq!(concept("LW-MASONRY"), solid(0));
     assert_eq!(concept("LW-GROUND"), solid(0xe2_e2e0));
     assert_eq!(concept("LW-GLASS"), solid(0xff_ffff));
+}
+
+/// How far apart the parallel lines of the page's hatches are at the least, mm on paper.
+fn apart(r: &Rig) -> f64 {
+    let page = Page::of(&r.book, r.book.sheet(&sid("page")).unwrap()).unwrap();
+    let segs: Vec<_> = page
+        .marks
+        .iter()
+        .filter_map(|m| if let Ink::Segments { segs, .. } = &m.ink { Some(segs) } else { None })
+        .flatten()
+        .collect();
+    let way = segs[0][1] - segs[0][0];
+    let way = way * (1.0 / way.length());
+    let along = segs.iter().filter(|s| (s[1] - s[0]).cross(way).abs() < 1e-6 * (s[1] - s[0]).length());
+    let mut off: Vec<f64> = along.map(|s| (s[0] - segs[0][0]).cross(way)).collect();
+    sort_by(&mut off, |a, b| a.total_cmp(b));
+    off.windows(2).map(|w| w[1] - w[0]).filter(|gap| *gap > 1e-6).fold(f64::INFINITY, f64::min)
+}
+
+#[test]
+fn hatch_lines_are_as_close_on_paper_at_any_scale() {
+    for material in ["LW-RC", "LW-MASONRY", "LW-TIMBER"] {
+        let all = [50.0, 20.0, 5.0, 1.0].map(|scale| apart(&rig(material, scale, Some(Manner::Technical))));
+        assert!(all.iter().all(|gap| (gap - all[0]).abs() < 1e-6), "{material}: {all:?}");
+        assert!((0.5..4.0).contains(&all[0]), "{material}: {} mm", all[0]);
+    }
+}
+
+/// A concept drawing's dimension has its line, its number and a short mark at each end, all fine; the drawing keeps what was drawn.
+#[test]
+fn a_dimension_is_simple_in_a_concept_drawing() {
+    let lines = |manner| {
+        let mut r = rig("LW-RC", 100.0, manner);
+        let p = Point2::new;
+        let body = Body::Dimension(Dimension {
+            kind: DimensionKind::Linear(Vec2::new(1.0, 0.0)),
+            a: p(20.0, 20.0),
+            b: p(80.0, 30.0),
+            c: None,
+            at: Some(p(20.0, 60.0)),
+            on: Box::default(),
+            through: None,
+            unresolved: false,
+            text: "6000".into(),
+            number: Number::Typed,
+            em: 2.5,
+            scale: 1.0 / CSS_PX_PER_MM,
+        });
+        r.edit(vec![Edit::Add { sheet: sid("page"), id: iid("dim"), pen: Pen::default(), layer: None, body }]);
+        let page = Page::of(&r.book, r.book.sheet(&sid("page")).unwrap()).unwrap();
+        let of = page.marks.iter().filter_map(|m| {
+            if let Ink::Segments { segs, width } = &m.ink { Some((segs.clone(), *width)) } else { None }
+        });
+        of.filter(|(segs, _)| segs.iter().any(|s| s.iter().all(|q| q.y > 10.0 && q.x < 90.0))).collect::<Vec<_>>()
+    };
+    let longest = |all: &[(Vec<[Point2; 2]>, f64)]| {
+        let upright = all.iter().flat_map(|(segs, _)| segs).filter(|s| (s[1].x - s[0].x).abs() < 1e-9);
+        upright.map(|s| (s[1].y - s[0].y).abs()).fold(0.0, f64::max)
+    };
+    let (usual, simple) = (lines(None), lines(Some(Manner::Concept)));
+    assert!(longest(&usual) > 30.0, "{usual:?}");
+    assert!(longest(&simple) < 5.0, "{simple:?}");
+    let wide: Vec<u32> = simple.iter().map(|(_, width)| (width * 100.0).round() as u32).collect();
+    assert!(wide.contains(&13) && wide.iter().all(|w| *w <= 26), "{wide:?}");
 }
 
 /// Only the page changes, it follows a material at once, and a line of the look beats the manner's colour.

@@ -2,6 +2,7 @@
 //! A line or a hatch of a view knows by its id what it is ([`crate::section`]), and its solid says what it is made of. Only how wide it prints, in
 //! which colour, and whether a cut is hatched or solid comes from here; where it lies stays as the engine gave it.
 
+use crate::dimension;
 use crate::facts;
 use crate::json::names;
 use crate::layer;
@@ -16,7 +17,7 @@ use ludwig_material::catalogue::Material;
 pub enum Manner {
     /// Hatched by material and coloured by it; a cut line as heavy as what it bounds, all else fine.
     Technical,
-    /// What is cut is solid, the ground a light grey; few lines, and thin ones.
+    /// What is cut is solid, the ground a light grey; few lines, and thin ones; a dimension has no lines to what it measures.
     Concept,
 }
 
@@ -49,6 +50,11 @@ impl Manner {
                     }
                 }
             };
+        }
+        if let (Body::Dimension(d), Manner::Concept) = (&mut item.body, self) {
+            dimension::simple(d);
+            item.size = layer::size(FINE, item.medium).unwrap_or(item.size);
+            return None;
         }
         let wide = match (section::role(item)?, self) {
             (Role::Cut, Manner::Technical) => bound(material(book, item)),
