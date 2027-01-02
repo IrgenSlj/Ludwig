@@ -515,3 +515,16 @@ fn a_corner_on_a_ball_and_a_block_a_hair_apart() {
         "the block beside it is taken, the other left out"
     );
 }
+
+/// A ring and a ball in a wedge that ends at the axis: on its flat side the ball's arc goes over the axis, so it has a part on either side.
+#[test]
+fn an_arc_over_the_axis_is_judged_against_a_ring() {
+    let side = |degrees| Shape::Side { degrees };
+    let ball = Shape::Ball { z: 2.0, r: 2.0 };
+    for steps in [
+        [(Shape::Ring { z: 4.0, wide: 2.0, r: 1.0 }, Join::Union), (ball, Join::Cut), (side(270.0), Join::Union)],
+        [(Shape::Ring { z: 1.0, wide: 3.0, r: 2.0 }, Join::Cut), (ball, Join::Union), (side(90.0), Join::Union)],
+    ] {
+        assert_eq!(agrees(&side(270.0), &steps, &Transform::IDENTITY, |_| false).unwrap(), 3);
+    }
+}

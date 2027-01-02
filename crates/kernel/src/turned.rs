@@ -6,7 +6,7 @@ use crate::body::Course;
 use crate::cone::Slope;
 use crate::draft::{Cylinder, Meridian, Surface, Turned};
 use crate::surface::{SLANT, parallel};
-use ludwig_math::curve::{Circle2, Line2};
+use ludwig_math::curve::{Arc3, Circle2, Line2};
 use ludwig_math::intersect::{Hits2, LineLine2, circle_circle_2d, line_circle_2d, line_line_2d};
 use ludwig_math::num::{atan2, bracketed_root, cos, sin};
 use ludwig_math::tol::Tol;
@@ -258,7 +258,7 @@ impl Turned {
         [(0.0, 1.0, 1.0), (0.0, 1.0, -1.0), (PI, -1.0, 1.0), (PI, -1.0, -1.0)].into_iter().filter_map(top).collect()
     }
 
-    /// Where an edge meets it, for one that lies level or in a half plane of its axis; `None` for any other. The inner
+    /// Where an edge meets it, for one that lies level or in a plane through its axis; `None` for any other. The inner
     /// `None` is one that keeps to it all along.
     pub(crate) fn meets(&self, edge: &Course, limit: f64, tol: Tol) -> Option<Option<Vec<Point3>>> {
         let (axis, z) = (&self.axis, self.axis.z().vec());
@@ -295,9 +295,34 @@ impl Turned {
             }
             return Some(Some(all.into_iter().map(|q| axis.to_world(Point3::new(q.x, q.y, height))).collect()));
         }
-        let (curve, angle) = self.upright(edge, limit)?;
+        let Some((curve, angle)) = self.upright(edge, limit) else {
+            let Course::Round(arc) = edge else { return None };
+            return self.across(arc, limit, tol);
+        };
         let hits = self.meridian.meets(&curve, tol);
         Some(hits.map(|all| all.into_iter().map(|q| lifted(axis, q, angle)).collect()))
+    }
+
+    /// Where an arc that goes over the axis in a plane through it meets it: on either side of the axis, as in a half plane. `None` for an arc
+    /// in another plane, and as [`Turned::meets`] for the inner one.
+    fn across(&self, arc: &Arc3, limit: f64, tol: Tol) -> Option<Option<Vec<Point3>>> {
+        let (axis, circle) = (&self.axis, &arc.circle);
+        let (front, z, center) = (circle.frame.z().vec(), axis.z().vec(), circle.frame.origin - axis.origin);
+        if front.dot(z).abs() * 2.0 * circle.radius > limit || center.dot(front).abs() > limit {
+            return None;
+        }
+        let aside = front.cross(z);
+        let angle = atan2(aside.dot(axis.y().vec()), aside.dot(axis.x().vec()));
+        let out = center.dot(spoke(axis, angle));
+        let mut all = vec![];
+        for (x, angle) in [(out, angle), (-out, angle + PI)] {
+            let own = Circle2 { center: Point2::new(x, center.dot(z)), radius: circle.radius };
+            let Some(hits) = self.meridian.meets(&Meridian::Arc { circle: own, ccw: true }, tol) else {
+                return Some(None);
+            };
+            all.extend(hits.into_iter().filter(|q| q.x >= -limit).map(|q| lifted(axis, q, angle)));
+        }
+        Some(Some(all))
     }
 
     /// An edge that lies in a half plane of the axis, there, and the angle of that.
