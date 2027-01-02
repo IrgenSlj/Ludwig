@@ -27,14 +27,20 @@ const browser = launch();
 
 // What the page measures, in the page itself: its size in mm, then for each stroke its length, samples along it and
 // whether each curve's middle is on its stroke (unless it is dashed, where a middle may fall in a gap). An element
-// may carry its own transform: its points are taken to the root's units, then to mm.
-const measure = (strokes) => `(() => {
+// may carry its own transform: its points are taken to the root's units, then to mm. With `paper` the first shape is
+// the white paper under it all (5.11), told by its box in mm and its colour and not counted as a stroke.
+const measure = (strokes, paper) => `(() => {
   const root = document.documentElement, w = root.width.baseVal, h = root.height.baseVal;
   w.convertToSpecifiedUnits(SVGLength.SVG_LENGTHTYPE_MM);
   h.convertToSpecifiedUnits(SVGLength.SVG_LENGTHTYPE_MM);
   const unit = w.valueInSpecifiedUnits / root.viewBox.baseVal.width;
   const out = { size: [w.valueInSpecifiedUnits, h.valueInSpecifiedUnits], unit, strokes: [] };
   const shapes = [...root.children].filter((e) => e instanceof SVGGeometryElement);
+  if (${paper}) {
+    const el = shapes.shift(), { left, top, right, bottom } = el.getBoundingClientRect(), all = root.getBoundingClientRect();
+    const mm = w.valueInSpecifiedUnits / all.width;
+    out.paper = { box: [left - all.left, top - all.top, right - all.left, bottom - all.top].map((n) => n * mm), fill: getComputedStyle(el).fill };
+  }
   for (const [i, curves] of ${JSON.stringify(strokes)}) {
     const el = shapes[i], m = root.getScreenCTM().inverse().multiply(el.getScreenCTM()), back = m.inverse();
     const uniform = m.b === 0 && m.c === 0 && Math.abs(m.a - m.d) <= 1e-6 * Math.abs(m.a);
@@ -57,9 +63,9 @@ const check = (ok, what) => ok || fails.push(what);
 
 // Opens one SVG file and measures it.
 let tab;
-const open = async (file) => {
+const open = async (file, paper = false) => {
   await tab.open('file://' + file);
-  return tab.run(measure(expect.strokes));
+  return tab.run(measure(expect.strokes, paper));
 };
 
 // How far a point is from a curve, each given with its middle last: a segment [L, ax, ay, bx, by, mx, my], an arc
@@ -77,6 +83,10 @@ const off = ([kind, ...v], [x, y]) => {
 const judge = (what, page, slack, unit) => {
   check(page.size.every((s, k) => Math.abs(s - expect.size[k]) < slack), `${what}: page ${page.size} mm`);
   check(Math.abs(page.unit - unit) <= 1e-6 * unit, `${what}: ${page.unit} mm a unit, not ${unit}`);
+  if (page.paper) {
+    const { box, fill } = page.paper;
+    check(fill === 'rgb(255, 255, 255)' && [0, 0, ...expect.size].every((n, k) => Math.abs(box[k] - n) < 0.01), `${what}: white paper lies under it all: ${fill} ${box}`);
+  }
   const line = page.strokes.find((s) => s.i === expect.line);
   check(Math.abs(line.length - 20) < slack, `${what}: the line reads ${line.length} paper mm`);
   for (const [s, [, curves]] of page.strokes.map((s, k) => [s, expect.strokes[k]])) {
@@ -119,7 +129,7 @@ try {
     const out = join(work, 'page.svg');
     const made = spawnSync('cargo', [...READER, name + '.pdf', out]);
     if (made.status !== 0) check(false, `pdf: the reader failed: ${made.error ?? made.stderr}`);
-    else report.pdf = judge('pdf', await open(out), 2e-3, mmPerPoint);
+    else report.pdf = judge('pdf', await open(out, true), 2e-3, mmPerPoint);
   }
   console.log(JSON.stringify({ ...report, fails }, null, 2));
 } finally {

@@ -46,8 +46,8 @@ line.body.spans[0].to = [1, 0];
 line.place = [0.0000005, 0, 209.999998, 297];
 made.command({ do: 'load', book: JSON.stringify(scaled) });
 for (const kind of ['svg', 'pdf']) {
-  const why = await refused(made, kind);
-  check(/line.*paper resolution/.test(why), `the module refuses the tiny placed line in ${kind}: ${why}`);
+  const { bytes: file, told } = await written(made, kind);
+  check(file.length > 0 && told === 'Too short to print at this scale: 1', `the module leaves out the tiny placed line in ${kind} and says so: ${told}`);
 }
 made.command({ do: 'new_sheet', kind: 'trace', name: 'No page' });
 const why = await refused(made, 'pdf');
