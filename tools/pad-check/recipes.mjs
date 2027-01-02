@@ -47,6 +47,7 @@ try {
   // The list of drawings has them, and a row takes its recipe in hand.
   await press(tab, '#layers-key');
   await press(tab, '[data-list=drawings]');
+  await press(tab, '#layers .pin'); // a window that nobody points at folds away, and then no field in it takes the focus
   await until(tab, rows, (all) => all === 'Recipe 1,Post', 'the list of drawings has the recipes');
   await press(tab, '[data-recipe=Post] .name');
   await until(tab, rows, (all) => all === 'Recipe 1,Post in hand', 'a row takes its recipe in hand');
