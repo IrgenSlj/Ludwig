@@ -23,30 +23,56 @@ try {
   await on(tab, call, 'describe', { part: slab, material: 'LW-STONE' });
   await tab.key('Escape');
   await hands(tab, '3d');
-  /** The pictures from many places, each way the same, or how many px of each are not as in the ones before. */
-  const round = async (material) => {
-    if (material) await on(tab, call, 'describe', { part: water, material });
-    await until(tab, () => !window.pad.solids.stale && window.pad.solids.rows.filter((r) => r.places?.length).length, (n) => n === 2, 'flush: both stand in 3D');
-    return on(tab, async () => {
-      const { picture } = await import('./picture3d.js');
-      const { solids } = window.pad;
-      const now = [];
-      for (let i = 0; i < 12; i++) {
-        solids.keys.orbit(30, i % 2 ? 7 : -7);
-        const seen = picture(solids, { view: solids.eye }, 600, 400);
-        now.push(seen.getContext('2d').getImageData(0, 0, 600, 400).data);
-      }
-      const was = window.seen;
-      window.seen = now;
-      return was && now.map((data, n) => data.reduce((sum, v, i) => sum + (i % 4 === 0 && Math.abs(v - was[n][i]) > 2), 0));
-    });
-  };
-  await round('LW-STONE');
-  const same = await round();
+  const stands = (many) => until(tab, () => !window.pad.solids.stale && window.pad.solids.rows.filter((r) => r.places?.length).length, (n) => n === many, `flush: ${many} stand in 3D`);
+  /** The pictures from many places, each time the same ones, in a look; or how many px of each are not as in the ones taken before. */
+  const round = (style, keeps) => on(tab, async (style, keeps) => {
+    const { picture } = await import('./picture3d.js');
+    const { solids } = window.pad;
+    solids.wears(solids.eye, { style });
+    const now = [];
+    for (let i = 0; i < 12; i++) {
+      solids.keys.orbit(30, i % 2 ? 7 : -7);
+      const seen = picture(solids, { view: solids.eye }, 600, 400);
+      now.push(seen.getContext('2d').getImageData(0, 0, 600, 400).data);
+    }
+    const was = window.seen?.[style];
+    if (keeps) return void ((window.seen ??= {})[style] = now);
+    return now.map((data, n) => data.reduce((sum, v, i) => sum + (i % 4 === 0 && Math.abs(v - was[n][i]) > 2), 0));
+  }, style, keeps);
+
+  await on(tab, call, 'describe', { part: water, material: 'LW-STONE' });
+  await stands(2);
+  await round('paper', true);
+  const same = await round('paper');
   check(same.every((n) => n === 0), `flush: twelve places, twice the same: ${same}`);
-  const flat = await round('LW-GLASS');
+  await on(tab, call, 'describe', { part: water, material: 'LW-GLASS' });
+  await stands(2);
+  const flat = await round('paper');
   // The line of its far edge may be another tone of grey; two faces in turn were up to 13,487 px of a picture.
   check(flat.every((n) => n < 250), `flush: the pane in the slab shows nothing of itself: ${flat}`);
+
+  // Water against a wall looks as water that ends a millimetre before it, in each look (4.17).
+  const looks = ['paper', 'white', 'see-through', 'lines', 'element'];
+  const pool = async (to) => {
+    await on(tab, call, 'box', { corners: [[1000, 7000], [5000, to]], height: 600 });
+    const part = (await on(tab, parts)).at(-1);
+    await on(tab, call, 'describe', { part, material: 'LW-GLASS' });
+    await tab.key('Escape');
+    return part;
+  };
+  await on(tab, call, 'box', { corners: [[0, 10000], [6000, 10300]], height: 900 });
+  await on(tab, call, 'describe', { part: (await on(tab, parts)).at(-1), material: 'LW-STONE' });
+  const near = await pool(9999);
+  await stands(4);
+  await on(tab, () => window.pad.solids.keys.zoom_all());
+  for (const look of looks) await round(look, true);
+  await on(tab, call, 'delete_solid', { parts: [near] });
+  await pool(10000);
+  await stands(4);
+  for (const look of looks) {
+    const off = await round(look);
+    check(off.every((n) => n < 250), `flush: in ${look}, water against a wall: ${off}`);
+  }
 } finally {
   await close();
 }
