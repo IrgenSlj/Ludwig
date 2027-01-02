@@ -42,7 +42,7 @@ is a value. A key, a menu, a typed word and a tool call bind an id; none gives i
 - **A trackpad** slides the drawing, turns 3D, and zooms with a pinch. **A finger** picks and, held, turns; two move and zoom.
 - **A quick right click** finishes what is in progress and puts the tool down. At rest it is the last command again, in every mode, on what is chosen and also over a thing (V418, V438). It opens the window only where there is no command to repeat.
 - **Two fingers tapped,** as glass has no wheel, open that window: over what is chosen only what fits that, else as the wheel does. In Sketch, with nothing chosen, they start the last command.
-- **A right click on a zoom key** goes that way in every view of the window, on the key of the foot to all that is drawn (V437). Previous goes back in each. A window to zoom to is drawn on one view.
+- **A right click on a zoom key** goes that way in every view of the window, on the key of the foot to all that is drawn (V437). Previous goes back in each, Next forward again. A window to zoom to is drawn on one view.
 - **What is picked is blue in every view that shows it,** a solid by its lines on a plan, a section or an elevation, with no box round it (V433, V437). A picture, and a solid that the drawing has no line of, has a dashed box.
 - **The sign at the pointer says what a click does:** an arrow selects, blue over a thing it would take; an arrow with a command's sign picks for that command; a cross with the sign takes a place; a hand holds the view.
 

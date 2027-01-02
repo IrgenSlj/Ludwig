@@ -9,7 +9,7 @@ import { Frame } from './frame.js';
 import { scrolled } from './scroll.js';
 
 /** The moves of the view, by the number the module takes (`Move::of`). */
-export const MOVE = { ORBIT: 0, PAN: 1, ZOOM: 2, RESIZE: 3, FIT: 4, STAND: 5, KEPT: 6, TURN: 7, KEEP: 9, BACK: 10, LEAVE: 11, ROUND: 12, ALONG: 13, NEAR: 14, ABOUT: 15, WALK: 16 };
+export const MOVE = { ORBIT: 0, PAN: 1, ZOOM: 2, RESIZE: 3, FIT: 4, STAND: 5, KEPT: 6, TURN: 7, NEXT: 8, KEEP: 9, BACK: 10, LEAVE: 11, ROUND: 12, ALONG: 13, NEAR: 14, ABOUT: 15, WALK: 16, LEND: 17 };
 /** Px a press may wander and still be a tap. */
 export const TAP = 4;
 /** Ms a press of the right button, or of two fingers, may last and still be a quick one. */

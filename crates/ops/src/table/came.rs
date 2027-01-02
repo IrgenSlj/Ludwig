@@ -208,4 +208,5 @@ pub const CAME: &[&str] = &[
     "look_see_through",
     "look_lines",
     "look_element",
+    "zoom_next",
 ];

@@ -26,8 +26,13 @@ pub static ZOOM_WINDOW: C = C::new("zoom_window", "Zoom window", F::View, T::Loo
 /// The view a drawing opens with: what the person set, else a page whole, or the main drawing of a model.
 pub static ZOOM_HOME: C = C::new("zoom_home", "Zoom home", F::View, T::Look, L::Instant).alias("ZH");
 /// The view before this one, and again the one before that.
-pub static ZOOM_PREVIOUS: C =
-    C::new("zoom_previous", "Zoom previous", F::View, T::Look, L::Instant).alias("ZP").words("back last view before");
+pub static ZOOM_PREVIOUS: C = C::new("zoom_previous", "Zoom previous", F::View, T::Look, L::Instant)
+    .alias("ZP")
+    .words("back last view before undo view undo zoom");
+/// The view that Zoom previous left, and again the one after that.
+pub static ZOOM_NEXT: C = C::new("zoom_next", "Zoom next", F::View, T::Look, L::Instant)
+    .alias("ZN")
+    .words("forward view after redo view redo zoom");
 /// Keeps how the sheet stands now as the view it opens with and Zoom fit goes to; the same again lets it go.
 pub static SET_HOME: C = C::new("set_home", "Set home view", F::View, T::Look, L::Instant)
     .alias("HV")
@@ -128,6 +133,7 @@ pub static ROWS: &[&C] = &[
     &ZOOM_WINDOW,
     &ZOOM_HOME,
     &ZOOM_PREVIOUS,
+    &ZOOM_NEXT,
     &SET_HOME,
     &FULL_SCREEN,
     &PRESENT,

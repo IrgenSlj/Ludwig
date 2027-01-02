@@ -16,6 +16,7 @@ use ludwig_book::model::{Book, End, How, Part, PartId, PlaceId, Sheet, SheetId, 
 use ludwig_book::pen::Colour;
 use ludwig_book::section::{self, Shows, Side};
 use ludwig_book::shine::Shine;
+use ludwig_book::trail::Trail;
 use ludwig_book::{Point2, Point3, Vec2};
 use ludwig_engine::Refusal;
 use ludwig_engine::beside::{Beside, Standing};
@@ -76,7 +77,9 @@ type Parts = [(PartId, Result<Placed, Refusal>)];
 struct Sight {
     view: View,
     /// How it stood before, the last at the end.
-    before: Vec<Stand>,
+    before: Trail<Stand>,
+    /// How it stands for its person, while a picture is painted from elsewhere with its camera.
+    lent: Option<Stand>,
     /// Where it set out from, and the way it is on.
     left: Option<Stand>,
     trip: Option<Trip>,
@@ -97,7 +100,8 @@ impl Sight {
     fn new() -> Self {
         Self {
             view: View::new(1.0, 1.0),
-            before: Vec::new(),
+            before: Trail::default(),
+            lent: None,
             left: None,
             trip: None,
             section: None,
@@ -201,6 +205,10 @@ pub enum Move {
     Keep,
     /// Back to how it stood when it was last kept.
     Back,
+    /// Forward to how it stood when it went back.
+    Next,
+    /// Its camera is lent to a picture from elsewhere, or comes back from it: no view to come back to.
+    Lend(bool),
     /// It sets out from how it stands: the move that comes next says where to, and [`Move::Along`] how much of the way it went.
     /// That move is made from the end of the way it is `still` on.
     Leave {
@@ -241,7 +249,9 @@ impl Move {
             6 => Move::Kept(nth(a)?),
             7 => Move::Turn { right: a, up: b },
             9 => Move::Keep,
+            8 => Move::Next,
             10 => Move::Back,
+            17 => Move::Lend(a != 0.0),
             11 => Move::Leave { still: a != 0.0 },
             12 => Move::Round { part: nth(a), right: b },
             13 => Move::Along { gone: a, even: b != 0.0 },
@@ -458,7 +468,7 @@ impl Host {
             sight.section = None;
             sight.open(&self.book);
         }
-        let Sight { view, before, left, trip, shown, lines, .. } = sight;
+        let Sight { view, before, lent, left, trip, shown, lines, .. } = sight;
         let parts = shown.as_deref().unwrap_or(self.solids.parts());
         match by {
             Move::Orbit { dx, dy } => view.orbit(dx, dy, parts),
@@ -471,16 +481,20 @@ impl Host {
                 view.stand(at, parts);
                 view.fit_with(parts, lines);
             }
-            Move::Keep => {
-                let now = view.kept();
-                if before.last() != Some(&now) {
-                    before.push(now);
-                }
-                // So many are kept.
-                before.drain(..before.len().saturating_sub(30));
-            }
+            Move::Keep => before.leave(view.kept()),
             Move::Back => {
-                if let Some(was) = before.pop() {
+                if let Some(was) = before.back(view.kept()) {
+                    view.look_from(&was);
+                }
+            }
+            Move::Next => {
+                if let Some(next) = before.forward(view.kept()) {
+                    view.look_from(&next);
+                }
+            }
+            Move::Lend(true) => *lent = Some(view.kept()),
+            Move::Lend(false) => {
+                if let Some(was) = lent.take() {
                     view.look_from(&was);
                 }
             }

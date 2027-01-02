@@ -352,6 +352,7 @@ DRAWN = {
     "zoom_window": (LENS + f'<path d="M5.4 7.6H16.6V14.4H5.4Z"{ACT}/>', BLUE),
     "zoom_home": (LENS + f'<path d="M6.8 15.8V9.8L11 5.8L15.2 9.8V15.8Z"{ACT}/>', BLUE),
     "zoom_previous": (LENS + f'<path d="M16.2 15.4C16.8 11 13.4 9 9 9.2"{ACT}/>' f'<path d="M10 5.4L5 9.3L10.2 13Z"{ACT} fill="currentColor"/>', BLUE),
+    "zoom_next": (LENS + f'<path d="M5.8 15.4C5.2 11 8.6 9 13 9.2"{ACT}/>' f'<path d="M12 5.4L17 9.3L11.8 13Z"{ACT} fill="currentColor"/>', BLUE),
     "calibrate": (LENS + f'<path d="M5.6 6.8H16.4V13H5.6ZM8.2 15.8H13.8"{ACT}/>', BLUE),
     # The layer rows' keys.
     "eye": ('<path d="M2.6 12.2C6 6.9 9 5.6 12.1 5.6C15.4 5.6 18.4 7.2 21.4 12.1C18.2 16.9 15.2 18.4 12 18.4C8.8 18.4 5.6 16.8 2.6 12.2Z"/><circle cx="12" cy="12.1" r="3.1" fill="currentColor"/>', INK),

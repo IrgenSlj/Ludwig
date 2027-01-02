@@ -85,7 +85,7 @@ function stood(solids, { view, place, through, near, size: shown, dress, of = nu
   try {
     if (view) {
       if (trip && !trip.round) solids.view(v, MOVE.ALONG, 1);
-      if (near !== undefined) solids.view(v, MOVE.KEEP);
+      if (near !== undefined) solids.view(v, MOVE.LEND, 1);
       solids.view(v, MOVE.RESIZE, ...size);
     } else if (through) {
       solids.view(v, MOVE.RESIZE, ...size);
@@ -105,7 +105,7 @@ function stood(solids, { view, place, through, near, size: shown, dress, of = nu
     if (near !== undefined) solids.name(near), solids.view(v, MOVE.NEAR);
     return then(v, size, ratio);
   } finally {
-    if (view && near !== undefined) solids.view(v, MOVE.BACK);
+    if (view && near !== undefined) solids.view(v, MOVE.LEND, 0);
     if (view) solids.view(v, MOVE.RESIZE, ...view.box.slice(2));
     if (trip) trips.step(view, trip, performance.now());
     if (solids.eye) x.solid_look(solids.eye.n);

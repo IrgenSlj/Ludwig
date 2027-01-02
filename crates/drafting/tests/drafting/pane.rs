@@ -268,4 +268,7 @@ fn every_view_goes_a_way_of_zoom_with_the_others() {
     assert_eq!(other.view(), home, "each step back is its own");
     other.zoom(&r.pad, "zoom_previous");
     assert_eq!(other.view(), home, "and before the first there is none");
+    other.zoom(&r.pad, "zoom_next");
+    other.zoom(&r.pad, "zoom_next");
+    assert_eq!(other.view(), all, "and forward again");
 }

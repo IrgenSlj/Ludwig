@@ -1,0 +1,43 @@
+// The view before this one and the one after, in 3D by typed commands (V238, V595); and with `numbers` in its address the page says how
+// quick it is on this device (10.4).
+
+import { check } from './common.mjs';
+import { hands, on, ready, served, until } from './page.mjs';
+
+const { url, browser, close } = await served();
+const call = (id, args) => window.pad.pad.commit(window.pad.pad.call({ id, args }));
+const run = (id) => window.pad.send({ do: 'run', id });
+const stands = () => window.pad.solids.brush.seen(window.pad.solids.eye).map((n) => n.toPrecision(4)).join();
+const says = () => document.getElementById('numbers')?.textContent;
+
+try {
+  const tab = await browser.tab();
+  await tab.size(900, 600);
+  await tab.still();
+  await tab.open(`${url()}&numbers`);
+  await ready(tab);
+  await on(tab, call, 'rectangle', { corners: [[0, 0], [4000, 3000]] });
+  await on(tab, call, 'extrude', { outline: await on(tab, () => JSON.parse(window.pad.pad.book()).sheets.flatMap((s) => s.items).at(-1).meta.id), depth: 2700, name: 'Box' });
+  await hands(tab, '3d');
+  await until(tab, () => window.pad.solids.rows.length, (n) => n === 1, 'back-forth: the box stands');
+  const first = await on(tab, stands);
+  await tab.turn([450, 300], [520, 320], [600, 330]);
+  const second = await on(tab, stands);
+  check(first !== second, 'back-forth: a turn moves the view');
+  const goes = async (id, to, what) => {
+    await on(tab, run, id);
+    await until(tab, stands, (is) => is === to, `back-forth: ${what}`);
+  };
+  await goes('zoom_previous', first, 'back to where it stood before the turn');
+  await goes('zoom_next', second, 'and forward again');
+  await goes('zoom_previous', first, 'and back once more');
+  await tab.turn([450, 300], [450, 360], [450, 400]);
+  const third = await on(tab, stands);
+  await on(tab, run, 'zoom_next');
+  check((await on(tab, stands)) === third, 'back-forth: a turn goes on from there: there is none after');
+
+  const told = await until(tab, says, (t) => /^3D stood after [\d.]+ s · longest hold \d+ ms\n1 {2}\d+ frames · \d+ ms each · longest \d+ ms/.test(t), 'back-forth: it says its numbers');
+  check(told.split('\n').length <= 5, `back-forth: the last moves only: ${told}`);
+} finally {
+  await close();
+}

@@ -117,6 +117,7 @@ mod stroke;
 pub mod tape;
 pub mod terrain;
 pub mod title;
+pub mod trail;
 pub mod turned;
 pub mod twin;
 pub mod typed;

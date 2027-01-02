@@ -1,22 +1,20 @@
-//! The views before this one, for `P` after Zoom (V238). One that stood a moment is kept when the hand goes on from it, so a turn
-//! of the wheel is one view and not twenty; what a command shows is always one of its own.
+//! The views before this one, for `P` after Zoom (V238), and those one came back from, for `N` (V595). One that stood a moment is kept
+//! when the hand goes on from it, so a turn of the wheel is one view and not twenty; what a command shows is always one of its own.
 
 use super::Pad;
 use ludwig_book::model::SheetId;
+use ludwig_book::trail::Trail;
 use ludwig_book::view::Viewport;
 
 /// How long a view stands before it counts as one, ms.
 const STOOD_MS: f64 = 500.0;
-
-/// So many are kept.
-const MOST: usize = 30;
 
 #[derive(Debug, Default)]
 pub(super) struct Been {
     now: Option<(SheetId, Viewport)>,
     /// When it came to stand so.
     since: f64,
-    before: Vec<Viewport>,
+    trail: Trail<Viewport>,
 }
 
 impl Pad {
@@ -33,13 +31,12 @@ impl Pad {
                     return;
                 }
                 if whole || self.now_ms - been.since > STOOD_MS {
-                    been.before.push(*was);
-                    if been.before.len() > MOST {
-                        been.before.remove(0);
-                    }
+                    been.trail.leave(*was);
+                } else {
+                    been.trail.goes_on();
                 }
             }
-            _ => been.before.clear(),
+            _ => been.trail = Trail::default(),
         }
         been.now = Some((self.sheet.clone(), self.view));
         been.since = self.now_ms;
@@ -54,8 +51,22 @@ impl Pad {
 
     /// Goes back to the view before.
     pub(super) fn view_before(&mut self) {
-        let Some(was) = self.been.before.pop() else { return self.refuse("there is no view before this one".into()) };
-        self.view = Viewport { at: self.view.at, ..was };
+        match self.been.trail.back(self.view) {
+            Some(was) => self.stand_as(was),
+            None => self.refuse("there is no view before this one".into()),
+        }
+    }
+
+    /// Goes forward to the view that [`Pad::view_before`] left.
+    pub(super) fn view_after(&mut self) {
+        match self.been.trail.forward(self.view) {
+            Some(next) => self.stand_as(next),
+            None => self.refuse("there is no view after this one".into()),
+        }
+    }
+
+    fn stand_as(&mut self, view: Viewport) {
+        self.view = Viewport { at: self.view.at, ..view };
         self.stands_anew();
         self.changed.view = true;
         self.changed.chrome = true;

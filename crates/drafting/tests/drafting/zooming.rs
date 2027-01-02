@@ -127,6 +127,7 @@ fn in_3d_the_letters_are_for_the_view_of_the_solids() {
         ("", "zoom_selection"),
         ("h", "zoom_home"),
         ("p", "zoom_previous"),
+        ("n", "zoom_next"),
     ] {
         typed(&mut r, "z");
         let before = r.pad.chrome().line.ask.map(|a| a.0);
@@ -375,6 +376,35 @@ fn p_goes_back_through_the_views_that_stood() {
         run(&mut r, "zoom_previous");
     }
     assert!(r.pad.chrome().notice.is_some_and(|n| n.text.contains("no view before")), "and says when there is none");
+}
+
+/// N goes forward again through what P went back from, until the hand goes on from there (V595).
+#[test]
+fn n_goes_forward_to_what_p_left() {
+    let mut r = drawn(&[HOUSE, ANNEX]);
+    run(&mut r, "zoom_all");
+    let all = view(&r);
+    r.pick(Point2::new(14000.0, 3000.0));
+    run(&mut r, "zoom_selection");
+    let annex = view(&r);
+    run(&mut r, "zoom_in");
+    let near = view(&r);
+    typed(&mut r, "zp");
+    typed(&mut r, "zp");
+    assert_eq!(view(&r), all);
+    typed(&mut r, "zn");
+    assert_eq!(view(&r), annex);
+    run(&mut r, "zoom");
+    key(&mut r, "n");
+    assert_eq!(view(&r), near);
+    run(&mut r, "zoom_next");
+    assert!(r.pad.chrome().notice.is_some_and(|n| n.text.contains("no view after")), "and says when there is none");
+    typed(&mut r, "zp");
+    r.t += 16.0;
+    r.pad.wheel(Point2::new(300.0, 200.0), Point2::new(0.0, -40.0), Mods::default(), r.t);
+    let on = view(&r);
+    run(&mut r, "zoom_next");
+    assert_eq!(view(&r), on, "a turn of the wheel went on from there, however soon");
 }
 
 /// Two plans far apart open on one of them, the one with more in it; all is a letter away.

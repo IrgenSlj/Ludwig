@@ -51,6 +51,7 @@ const ZOOMS = [
   ['zoom_window', 'Window (ZW)'],
   ['zoom_home', 'Home (ZH)'],
   ['zoom_previous', 'Previous (ZP)'],
+  ['zoom_next', 'Next (ZN)'],
   ['calibrate', 'Screen size'],
 ];
 

@@ -96,6 +96,7 @@ export class Solids {
       zoom_selection: () => this.move(this.x && this.name({ solids: this.lit, lines: this.sight.space()?.edges ?? [] }) ? MOVE.NEAR : MOVE.FIT),
       zoom_home: () => (this.names.includes(HOME) ? this.go(this.eye, HOME) : fit()),
       zoom_previous: () => this.move(MOVE.BACK),
+      zoom_next: () => this.move(MOVE.NEXT),
       orbit: (right = CORNER, up = 0) => this.move(MOVE.TURN, right, up),
     };
     this.x = null; // the module's exports, once it was needed
@@ -613,13 +614,14 @@ export class Solids {
     const v = this.eye;
     if (!this.x || !v) return;
     const whole = [MOVE.FIT, MOVE.NEAR, MOVE.TURN].includes(by[0]);
-    const softly = whole || by[0] === MOVE.BACK;
+    const again = [MOVE.BACK, MOVE.NEXT].includes(by[0]);
+    const softly = whole || again;
     v.held ||= by[0] !== MOVE.FIT;
     if (!softly || this.trips.rounds(v)) this.trips.stop(v);
     // One that stood a moment, or that a command leaves, is a view to come back to (`pad/been.rs`).
     const now = performance.now();
-    if (by[0] !== MOVE.BACK && (whole || now - (this.moved ?? 0) > 500)) this.view(v, MOVE.KEEP);
-    this.moved = now;
+    if (!again && (whole || now - (this.moved ?? 0) > 500)) this.view(v, MOVE.KEEP);
+    this.moved = again ? 0 : now; // what the hand does next goes on from here
     softly ? this.trips.go(v, () => this.view(v, ...by)) : this.view(v, ...by);
     this.strayed(v, by[0] === MOVE.ORBIT || by[0] === MOVE.TURN);
     this.again();

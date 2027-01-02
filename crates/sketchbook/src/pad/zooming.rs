@@ -28,15 +28,16 @@ pub(super) static WAYS: &[(&str, Instant)] = &[
     ("window", (&s::ZOOM_WINDOW, Some(|p, _| p.zoom_waits()))),
     ("home", (&s::ZOOM_HOME, Some(|p, _| p.zoom_home()))),
     ("previous", (&s::ZOOM_PREVIOUS, Some(|p, _| p.view_before()))),
+    ("next", (&s::ZOOM_NEXT, Some(|p, _| p.view_after()))),
 ];
 
 /// What it says while it waits.
-const WANTS: &str = "Draw a window, or A all · E extents · S selection · H home · P previous";
+const WANTS: &str = "Draw a window, or A all · E extents · S selection · H home · P previous · N next";
 const HOME_WANTS: &str =
     "No home yet: draw its window · A all · Enter as it is · 80 for 80 % of all · A3 or 600x400 a sheet";
 /// A number and a sheet are typed, so with the line closed or by finger there are these.
 const HOME_TAPS: &str = "No home yet: draw its window · A all · Enter as it is";
-const TAPS: &str = "Draw a window · A all · E extents · S selection · H home · P previous";
+const TAPS: &str = "Draw a window · A all · E extents · S selection · H home · P previous · N next";
 
 /// It waits: the first corner of the window, on the sheet, once there is one.
 #[derive(Clone, Copy, Debug, Default)]

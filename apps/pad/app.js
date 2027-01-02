@@ -598,6 +598,7 @@ function chord(e) {
   return [(e.ctrlKey || e.metaKey) && 'primary', e.shiftKey && named && 'shift', key].filter(Boolean).join('+');
 }
 
+if (new URLSearchParams(location.search).has('numbers')) import('./numbers.js').then(({ numbers }) => numbers());
 main().catch((e) => {
   document.getElementById('toast').textContent = `Ludwig did not start: ${e.message}`;
   document.getElementById('toast').classList.add('on');

@@ -250,7 +250,7 @@ fn the_view_moves_and_the_face_under_the_pointer_is_named() {
     assert_ne!(host.looks(), was, "turned by degrees, as typed");
     host.turn(Move::of(7, -30.0, -15.0, 0.0).unwrap());
     assert_eq!(host.looks(), was, "and back");
-    assert_eq!(Move::of(17, 0.0, 0.0, 0.0), None);
+    assert_eq!(Move::of(18, 0.0, 0.0, 0.0), None);
 }
 
 /// Everything in sight is the lines too, which the session has and tells (2.32): beside a solid, and alone.
@@ -501,7 +501,7 @@ fn one_part_fills_the_view_and_one_that_is_not_there_is_all_of_them() {
     };
     assert_eq!(near("far"), (Some(json!("far")), false));
     assert!(near("gone").1, "one that is not there");
-    assert_eq!(Move::of(8, 1.0, 0.0, 0.0), None, "a number that no move has any more");
+    assert_eq!(Move::of(18, 1.0, 0.0, 0.0), None, "a number that no move has");
 }
 
 #[test]
@@ -900,6 +900,27 @@ fn in_a_look_without_faces_a_pick_tells_what_lies_behind() {
     host.dress(wears(Style::White));
     host.turn(Move::Back);
     assert_eq!(amid(&host).get("behind"), None);
+}
+
+/// Back through the views and forward again (V595); a picture painted from elsewhere with the same camera is none of them.
+#[test]
+fn a_view_is_gone_back_to_and_forward_again() {
+    let (mut host, _) = opened();
+    let first = host.stand();
+    host.turn(Move::Keep);
+    host.turn(Move::Orbit { dx: 80.0, dy: 0.0 });
+    let second = host.stand();
+    assert_ne!(first, second);
+    host.turn(Move::Back);
+    assert_eq!(host.stand(), first);
+    host.turn(Move::Lend(true));
+    host.turn(Move::Near);
+    host.turn(Move::Lend(false));
+    assert_eq!(host.stand(), first);
+    host.turn(Move::Next);
+    assert_eq!(host.stand(), second);
+    host.turn(Move::Next);
+    assert_eq!(host.stand(), second, "there is none after");
 }
 
 #[test]

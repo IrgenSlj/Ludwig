@@ -430,6 +430,7 @@ pub static SOLID: Profile = Profile {
         &s::ZOOM_WINDOW,
         &s::ZOOM_HOME,
         &s::ZOOM_PREVIOUS,
+        &s::ZOOM_NEXT,
         &l::PREVIOUS,
         &l::SELECT_ALL,
         &s::DELETE,

@@ -11,6 +11,7 @@ use crate::{Point2, Vec2};
 use ludwig_book::cache::Cache;
 use ludwig_book::hit::Bounds;
 use ludwig_book::model::SheetId;
+use ludwig_book::trail::Trail;
 use ludwig_book::view::{CSS_PX_PER_MM, Viewport};
 use ludwig_ops::table::shared as s;
 
@@ -28,7 +29,7 @@ pub struct Pane {
     /// How many sheet units a px was as the points of that were drawn; none where they do not show.
     points: Option<f64>,
     /// How it stood before each zoom that all views made together.
-    before: Vec<Viewport>,
+    before: Trail<Viewport>,
 }
 
 impl Default for Pane {
@@ -43,7 +44,7 @@ impl Default for Pane {
             seen: None,
             lit: Things::default(),
             points: None,
-            before: Vec::new(),
+            before: Trail::default(),
         }
     }
 }
@@ -76,7 +77,7 @@ impl Pane {
             }
             self.sheet = id;
             self.seen = None;
-            self.before.clear();
+            self.before = Trail::default();
         }
         true
     }
@@ -135,9 +136,10 @@ impl Pane {
     /// Goes a way of Zoom, as all views do together (V437). Home, where none is kept, is all that is there.
     pub fn zoom(&mut self, pad: &Pad, id: &str) {
         let was = self.view;
-        if id == s::ZOOM_PREVIOUS.id {
-            if let Some(before) = self.before.pop() {
-                self.view = Viewport { at: self.view.at, ..before };
+        if id == s::ZOOM_PREVIOUS.id || id == s::ZOOM_NEXT.id {
+            let to = if id == s::ZOOM_NEXT.id { self.before.forward(was) } else { self.before.back(was) };
+            if let Some(to) = to {
+                self.view = Viewport { at: self.view.at, ..to };
             }
             return;
         }
@@ -158,7 +160,7 @@ impl Pane {
             }
         }
         if self.view != was {
-            self.before.push(was);
+            self.before.leave(was);
         }
     }
 
@@ -210,7 +212,7 @@ impl Pad {
             (pane.sheet, pane.view) = (was.0, Viewport { at: pane.view.at, ..was.1 });
             std::mem::swap(&mut pane.fitted, &mut self.fitted);
             pane.seen = None;
-            pane.before.clear();
+            pane.before = Trail::default();
         }
         self.finish_call()
     }
