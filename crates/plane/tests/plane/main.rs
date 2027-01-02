@@ -33,4 +33,5 @@ mod spiral;
 mod straight_shapes;
 mod tangent_radius;
 mod tangent_three;
+mod terrain;
 mod track;

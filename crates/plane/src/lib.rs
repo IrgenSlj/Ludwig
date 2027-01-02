@@ -26,6 +26,7 @@
 //! - [`nest`]: what lies inside a closed outline.
 //! - [`gap`]: how far two curves are apart.
 //! - [`roof`]: the faces over an outline whose sides lean in, each by a slope of its own.
+//! - [`terrain`]: the faces of ground between the heights one gives.
 //! - [`region`]: the face under a point as closed paths with its moments, and its question and answer as exact bytes
 //!   for the page's analysis module.
 //!
@@ -63,3 +64,4 @@ pub mod snap;
 pub mod snip;
 pub mod spiral;
 pub mod tangent;
+pub mod terrain;
