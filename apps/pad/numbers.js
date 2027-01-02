@@ -35,7 +35,7 @@ export function numbers(doc = document) {
     last = now;
     if (!stood) {
       hold = Math.max(hold, took);
-      if (/all passed/.test(doc.getElementById('solid-facts')?.textContent)) (stood = now), say();
+      if (/· (all )?passed/.test(doc.getElementById('solid-facts')?.textContent)) (stood = now), say();
     }
     move?.push(took);
     if (move && now > until) {

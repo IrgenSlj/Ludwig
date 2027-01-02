@@ -6,7 +6,8 @@ import { hands, on, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const call = (id, args) => window.pad.pad.commit(window.pad.pad.call({ id, args }));
-const run = (id) => window.pad.send({ do: 'run', id });
+/** As the keys and the typed words do it while a view of 3D is in hand. */
+const run = (id) => window.pad.solids.keys[id]();
 const stands = () => window.pad.solids.brush.seen(window.pad.solids.eye).map((n) => n.toPrecision(4)).join();
 const says = () => document.getElementById('numbers')?.textContent;
 
