@@ -255,8 +255,11 @@ proptest! {
             Err(e) => return Err(TestCaseError::fail(format!("{e}"))),
         };
         let one = join(&a, &b, Join::Union).map_err(|e| TestCaseError::fail(format!("{e}")))?.body.measures();
-        let (sum, want) = (a.measures().volume + b.measures().volume, bar.within(shape, 160));
-        prop_assert!((core.volume - want).abs() <= 1e-3 * want + 1e-4 * r * r * r, "{} for {want}", core.volume);
+        let sum = a.measures().volume + b.measures().volume;
+        // A flat cone in a wide bar takes finer lines: with these few its volume is two in a thousand short.
+        let far = |want: f64| (core.volume - want).abs() > 1e-3 * want + 1e-4 * r * r * r;
+        let want = Some(bar.within(shape, 160)).filter(|&want| !far(want)).unwrap_or_else(|| bar.within(shape, 1280));
+        prop_assert!(!far(want), "{} for {want}", core.volume);
         prop_assert!((one.volume - (sum - core.volume)).abs() <= 2e-6 * one.area + 1e-9 * sum, "{}", one.volume);
     }
 
