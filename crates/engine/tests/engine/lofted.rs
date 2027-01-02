@@ -137,7 +137,7 @@ fn what_would_be_twisted_or_is_unlike_is_told() {
     let dent = dent.map(|(x, y)| p(x, y));
     let round = ludwig_plane::curve::Circle::new(p(2000.0, 1000.0), 500.0, Tol::RESOLUTION).unwrap();
     for (top, why) in [
-        (polyline(&turned), "would be twisted by"),
+        (polyline(&turned), "mm; where both outlines change, change them in one step"),
         (polyline(&dent), "not as many corners"),
         (path::Path::from_circle(round, Tol::RESOLUTION).unwrap(), "path top has an arc or a curve"),
     ] {

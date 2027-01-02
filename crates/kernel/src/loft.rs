@@ -58,7 +58,7 @@ impl fmt::Display for Unlofted {
             Unlofted::Twisted { ring, span, off } => {
                 write!(
                     f,
-                    "{} does not run beside its like above: the face between would be twisted by {off:.2} mm",
+                    "{} does not run beside its like above: the face between would be twisted by {off:.2} mm; where both outlines change, change them in one step",
                     side(*ring, *span)
                 )
             }

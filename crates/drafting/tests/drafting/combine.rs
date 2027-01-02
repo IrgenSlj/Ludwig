@@ -75,6 +75,23 @@ fn the_hand_and_the_call_take_one_part_out_of_another_in_one_step() {
     assert_eq!((r.pad.chrome().tool, step(&r)), ("select", 0), "Escape ends it as any operator");
 }
 
+/// The other places may stand in other solids, so both the answer and the words at the pointer say which one counts.
+#[test]
+fn a_cut_of_a_solid_in_several_places_says_that_the_first_counts() {
+    let (mut r, leaf, glass) = rig();
+    let cut = format!(r#"{{"part":"{}","with":["{}"]}}"#, leaf.0, glass.0);
+    let said = propose(&mut r, "subtract", &cut).unwrap();
+    assert!(!said.contains("first place"), "one place needs no word: {said}");
+    call(&mut r, "array", &format!(r#"{{"part":"{}","columns":3,"rows":1,"spacing":[3000,0]}}"#, leaf.0));
+    let said = propose(&mut r, "subtract", &cut).unwrap();
+    assert!(said.contains("as Leaf stands at its first place, and all its 3 places show the same"), "{said}");
+
+    r.cmd(r#"{"do":"pick","tool":"subtract"}"#);
+    r.pick(p(1200.0, 700.0));
+    let hint = r.pad.chrome().talk.wants;
+    assert!(hint.contains("Leaf (the first of its 3 places counts for all)"), "{hint}");
+}
+
 #[test]
 fn another_way_takes_the_place_of_the_one_before_and_apart_ends_it() {
     let (mut r, leaf, glass) = rig();

@@ -76,6 +76,13 @@ fn with(of: &Part, others: &[PartId], by: Option<(By, bool)>) -> Vec<Edit> {
     (def != of.def).then(|| Edit::SetPart { id: of.id(), def }).into_iter().collect()
 }
 
+/// That all places of a solid show what was done to it at the first, where it stands in several: easy to miss, as the others may stand in other solids.
+fn everywhere(of: &Part) -> Option<String> {
+    let places = of.def.places.len();
+    (places > 1)
+        .then(|| format!("as {} stands at its first place, and all its {places} places show the same", of.def.name))
+}
+
 /// What is done, for the person who is asked.
 fn said(by: Option<By>, of: &str, other: &str) -> String {
     match by {
@@ -120,6 +127,9 @@ fn call(args: &Value, cx: &mut Cx, by: By) -> Result<Vec<Edit>, String> {
         cx.notes.push(said(by.map(|(by, _)| by), &of.def.name, &name));
         ids.push(PartId(other.clone()));
     }
+    if by.is_some() {
+        cx.notes.extend(everywhere(of));
+    }
     Ok(with(of, &ids, by))
 }
 
@@ -151,7 +161,7 @@ pub(crate) fn intersect() -> Box<dyn Tool> {
 struct Combine {
     by: By,
     of: Option<PartId>,
-    /// Its name, for the words: of two on one line the person sees which one it is.
+    /// Its name, for the words: of two on one line the person sees which one it is; and where it stands in several places, that the first counts.
     called: String,
     /// What a cut takes out stays a solid of its own.
     kept: bool,
@@ -222,6 +232,15 @@ pub(crate) fn outline(cx: &Cx, p: &Part) -> Vec<paint::Part> {
     own.and_then(crate::extrude::closed).into_iter().chain(seen.filter_map(crate::extrude::laid)).map(marked).collect()
 }
 
+/// What a part is called while it is changed.
+fn called(of: &Part) -> String {
+    let name = &of.def.name;
+    match of.def.places.len() {
+        0 | 1 => name.clone(),
+        places => format!("{name} (the first of its {places} places counts for all)"),
+    }
+}
+
 impl Combine {
     fn show(&self, cx: &Cx, hover: Option<&Part>) -> Outcome {
         let of = self.of.as_ref().and_then(|id| cx.book.part(id));
@@ -231,7 +250,7 @@ impl Combine {
     /// Several are joined at once. Of the other two ways the part to change comes first, and a window has no first.
     fn hold(&mut self, parts: &[PartId], cx: &mut Cx) -> Outcome {
         if let Some(first) = parts.first().and_then(|id| cx.book.part(id)) {
-            self.called.clone_from(&first.def.name);
+            self.called = called(first);
         }
         match (parts, self.by) {
             ([], _) => Outcome::default(),
@@ -251,7 +270,7 @@ impl Combine {
     fn choose(&mut self, picked: &Part, cx: &mut Cx) -> Outcome {
         let Some(of) = self.of.as_ref().and_then(|id| live(cx).find(|p| p.meta.id == id.0)) else {
             self.of = Some(picked.id());
-            self.called.clone_from(&picked.def.name);
+            self.called = called(picked);
             return self.show(cx, None);
         };
         if of.meta.id == picked.meta.id {
