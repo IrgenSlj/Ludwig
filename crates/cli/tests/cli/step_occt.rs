@@ -442,12 +442,9 @@ fn what_another_kernel_cuts_anyhow_is_read() {
                 let told = (what == "a ball" && name == "plate").then_some(told);
                 let off = if what == "a ball" && name == "corner" { 3e-4 } else { 1e-6 };
                 match misread(o, &format!("{what} less a {name} {i}"), made, LengthUnit::Millimetre, told, off) {
-                    // Refused by name: an edge that is no line, circle or ellipse, a plane too near a cone's side to judge,
-                    // and an ellipse some 100 m long and more, of which the file has too few digits.
-                    Some(e)
-                        if ["B_SPLINE", "HYPERBOLA", "PARABOLA", "too near to tell", "does not join"]
-                            .iter()
-                            .any(|w| e.contains(w)) => {}
+                    // Refused by name: a plane too near a cone's side to judge, and an ellipse some 100 m long and more, of which
+                    // the file has too few digits.
+                    Some(e) if ["too near to tell", "does not join"].iter().any(|w| e.contains(w)) => {}
                     Some(e) => wrong.push(e),
                     None => read += 1,
                 }
