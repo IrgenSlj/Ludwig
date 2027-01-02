@@ -2,20 +2,20 @@
 
 The one list of open work. A finished step leaves this file: git has its commit, and [the decisions](docs/DECISIONS.md) say why it is as it is.
 
-## Where it stands (2027-01-01)
+## Where it stands (2027-01-02)
 
-Ludwig is one program on one page, with an agent beside the hand if one wants it.
-
-- **Sketch:** pens, pencils, markers and instruments on paper, over a drawing or over the model; chalk, pastel and charcoal with an eraser that rubs them, paper tape and stencils, spray, ink wash, coffee and watercolour, two ink brushes, oil, acrylic and the palette knife.
+- **Sketch:** pens, pencils, markers and instruments on paper, over a drawing or over the model; chalk, pastel, charcoal, tape and stencils, spray, washes, watercolour, ink brushes, oil, acrylic and the palette knife.
 - **2D:** exact lines, arcs, ellipses and smooth curves, snapped, cut, dimensioned, hatched, placed on pages; SVG, PDF and DXF out, DXF in.
 - **3D:** solids drawn up, turned, swept, joined, cut, hollowed, rounded, scaled and stretched by our own kernel; plans, sections and elevations of them; STEP out.
 - **One model:** elevations, sections, perspective and axonometric show the same model live; a command works in the view in hand, and what is picked is picked in all of them.
 - **Its picture:** materials, light, shadows; kept views as cameras, scenes and walks.
 - **Agents:** the same checked commands over MCP, in a saved file or in the open window, where a step waits for a yes.
 
-55 steps of this plan are done. What each left behind stands in the documents, which were read against them on 2027-01-01 (V488).
+Villa Vergon, the owner's own house, comes with it. What each finished step left behind stands in the documents, which were read against them on 2027-01-01 (V488).
 
-Check Rust, advice and site publication separately at the pushed commit. A failed publish leaves an older site online. `crates/cli/tests/cli/odd_input.rs` feeds the program random calls and damaged files, 400,000 of them each night; what it finds comes before all else.
+**Speed comes first now** (V565 to V567). In the villa (391 parts, 15,875 lines) 3D turned and a plan panned at 20 frames a second; both run at the screen's 60 since one list is worked out once a revision. Its largest plan still takes 600 ms to open, a line with four views open holds the window for 267 ms, and its solids are all checked after 4.8 s.
+
+Check Rust, advice and site publication separately at the pushed commit. A failed publish leaves the older site. `crates/cli/tests/cli/odd_input.rs` feeds the program random calls and damaged files, 400,000 of them each night; what it finds comes before all else.
 
 ## Scope (V338 to V340, V346)
 
@@ -28,8 +28,8 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 **A group is work that shares code and checks**, not a subject. It runs in rounds of one to three hours (V459):
 
 1. What its steps share comes first, as one commit. Then one small commit each, its test before it, and `tools/check.sh code` once before it.
-2. A step is at most three commits. A larger one is split into rows when its round begins, so that each part can be tried by hand
-   (now 2.8, 4.14, 4.15, 4.16, 4.20 and 4.21). What only the owner can judge goes to `lab/TESTS.md` and holds no step.
+2. A step is at most three commits. A larger one is split into rows when its round begins, so that each part can be tried by hand.
+   What only the owner can judge goes to `lab/TESTS.md` and holds no step.
 3. After at most six commits: `tools/check.sh`, one push, a build for the owner's tab and one card. A step that is half done never holds the push.
    A change of documents alone goes along with the next round.
 4. Then `lab/NEXT.md` says where it stands.
@@ -43,29 +43,30 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 - New fields in a file are optional: an older file is written back unchanged.
 - A step's number is its name. It stays when the order changes and is not given twice. In brackets: its name in older notes, or the owner's comment (V).
 
-## The order (sharpened 2027-01-01, V487 to V496)
+## The order (sharpened 2027-01-02, V565 to V569)
 
-Hours are an estimate, from what steps have cost since 26 December: about half an hour for a small one, two to three for a large one.
-
-Each line is one to five rounds.
+The core first, then what one draws with every day, then the parts of a building, then how it looks. Hours are an estimate: half an hour for a
+small step, two to three for a large one.
 
 **First lane**
 
 | | Steps, in this order | What one can do after it | Hours |
 |---|---|---|---|
-| 3 | 2.56, 4.25 | A door in a wall by one command; a floor laid in tiles round an opening | 6 |
-| 4 | 2.57, 2.58, 2.59 | A whole project moved; a stair with its walls and its opening; cabinets and furniture to measure | 7 |
-| | 2.60, 2.62 to 2.64 | Sketches, drawings, layers and scenes lie in folders, named, hidden and removed as one likes; what is hidden is hidden in all standing views; the window at the pointer has hide, lock, layer, group, block, type and properties in groups; names known from a drafting program or a modeller work | 13 |
-| 5 | 5.7, once the owner has said yes to the result | That house comes with Ludwig, and the old one leaves | 4 |
-| | the rest of 3.3 once the owner has chosen | A value has a name that one gives by hand | 1 |
-| 6 | 4.13, 4.14, 4.22, 4.20, 4.15, 4.23, 4.24, 4.21 | Each look chosen from two pictures (V452); then materials that are deep, made from words or a photo, aged by the weather and laid to measure; and your own pictures on them (V495, V498) | 23 |
-| 7 | 5.10, 4.18 | People, trees and signs as stamps (V513); then the site at 1:1000, which uses them | 7 |
+| 1 | 10.1, 10.2, 10.3, 10.5, 10.4, 10.6, 10.7 | The villa opens at once, and nothing one does in it waits; a file of 3 MB and not 10 | 20 |
+| 2 | the rest of 2.62, 2.63, 2.64, 2.60 | What is hidden is hidden in all standing views; the window at the pointer has hide, lock, layer, group, block, type and properties in groups; names known from a drafting program or a modeller work; sketches, drawings, layers and scenes lie in folders | 13 |
+| 3 | 5.11, 7.8, 2.65, 2.66 | Small faults found on the villa are gone: a page that gives no PDF, a sketch without what it lies on, a floor plan by call, a name without end | 4 |
+| 4 | 8.7, 2.56, 2.67, 2.68 | A part says what it is, by a type and a number; a door in a wall by one command, and a list of the doors; what is on one floor is found and shown alone | 9 |
+| 5 | 3.23, 8.8, 2.57, 2.58, 2.59, 4.25 | A solid in one call; a house taken out of a file; a whole project moved; a stair with its walls and its opening; cabinets to measure; a floor in tiles | 14 |
+| 6 | 5.10, the rest of 5.7 | People, trees and signs as stamps (V513); the villa with real trees, its slope, its recipes and the steps it was made with | 6 |
+| 7 | 4.13, 4.14, 4.22, 4.20, 4.15, 4.23, 4.24, 4.21, 4.18 | Each look chosen from two pictures (V452); then materials that are deep, made from words or a photo, aged by the weather; your own pictures on them (V495, V498); the site at 1:1000 | 27 |
 | 8 | 8.2, 8.4 | Two options of one house side by side, and what differs in numbers | 5 |
-| 9 | 2.9 with 3.7, 2.12 | The window of settings, dark | 8 |
+| 9 | 2.9 with 3.7, 2.12, the rest of 3.3 | The window of settings, dark; a value with a name that one gives by hand | 9 |
 | 10 | the rest of 2.8, 4.10, 4.19 | What the agent does is seen, and shown to others | 5 |
 | 11 | 5.1, 5.2, 5.3, 5.4, 5.5 | Pages: views with their own look, sets to plot, pictures to trace, marks, shade | 12 |
 | 12 | 3.1, 3.5, 3.6, 3.13, 3.17 | Agents, once the commands are settled: small models, a diagnosis of a project | 10 |
 | 13 | 6.14, 6.15, 6.16 | Draw on a face, round one picked edge, open a part of another program; when the second lane has them ready | 5 |
+
+After each of the lines 2 to 7 the villa is brought up to date with what is new, by call; before that nothing is modelled on it (V552).
 
 **Second lane**
 
@@ -73,7 +74,7 @@ Each line is one to five rounds.
 |---|---|---|---|
 | 1 | 7.6, 7.4 | **All that is left of Sketch** (V496): papers that measure true in a print; how long a page of washes takes to open on the tablet | 5 |
 | 2 | 7.7 | A project of sketches that comes with Ludwig and shows what Sketch can do (V513); once 7.6 and 7.4 are done | 6 |
-| 3 | 2.47 | It makes every later round quicker. While it is open, the first lane puts new checks in files of their own | 4 |
+| 3 | 2.47, with 10.7 | It makes every later round quicker. While it is open, the first lane puts new checks in files of their own | 4 |
 | 4 | 6.18, 6.17 | Many springs or ramps drawn without a wait; beams that cross | 5 |
 | 5 | 6.11, 6.7, 6.9, 6.8 | The hard part of the kernel (V373); 6.11 is half built | 12 |
 
@@ -85,12 +86,26 @@ What the plan leaves open. No step waits: what stands in the second column is bu
 |---|---|---|
 | How do the window of settings and the dark windows look? | Two pictures of each before they are built | 2.9, 2.12 |
 | How do Paper, White, Technical, Concept and Rendered look? | Two pictures of each, when its step comes | 4.13 to 4.15 |
-| When is your house of 4 x 4 finished, to come with Ludwig? | The old steel house stays until you say so | 5.7 |
+| On the villa: concrete smooth or with board marks and where, the roof, a garage or not, the south edge of the plot, the bay beside the steel stair, a hearth, and the sizes that still come from a reference | It stays as it is | 5.7 |
 | May this computer show a drawing to your phone, over your own network? | Off until you switch it on | 4.10 |
 | How do the papers, and each new medium, look? | Two pictures of each, and a card to try it by hand | 7.6 |
 | Which stamps come first, and in which hand are they drawn? | Two pictures of one person, one tree and one car: as an outline and in solid black | 5.10 |
 | What do the sketches that come with Ludwig show? | The 4 x 4 house, a street, a tree, a still life and a figure; three sheets to choose from first | 7.7 |
 | Which of the later steps come after these? | None is begun | Later |
+
+## 10. The core: fast, small, lasting
+
+What loads, is worked out and is painted when (V565 to V567). Code: `sketchbook/pad`, `book/edit/recut.rs`, `solid-web`, `apps/pad`. Check: the villa, by 10.1. Every later step keeps within its limits, and says what it costs.
+
+| Step | Work | Done when |
+|---|---|---|
+| 10.1 | **Limits that a check holds**, on the villa: a frame while one turns, pans or zooms 17 ms; the window held after a change 50 ms at most; a drawing opened in 150 ms; 3D to work with in 1.5 s. And one page of the documents: what loads and is painted when, for what is built and what is planned | The check is red on the version before the list was kept, and green at the end of this group; until then it holds the numbers of the day, which may only fall |
+| 10.2 | **What is in sight first** (finding 1, with 6.18): 3D and the open views at once, each other drawing when the hand rests, in slices of under 50 ms. What was worked out for a revision that has passed is dropped | The villa stands in 3D in under 1.5 s with all its drawings; a page or an export waits for what it needs and never holds an old cut |
+| 10.3 | **Only what changed travels.** After each change the whole model goes to the solids as text and is read anew, and is compared as text. It becomes the changed records with their revision, and all of it again where the two disagree | A line with four views open holds the window under 50 ms; after a thousand random changes the solids are the same bits as from the whole book |
+| 10.4 | **Heavy work off the hand's thread:** the solids in a worker of their own, a trial first. It stays only if the numbers win on this computer, on the tablet and on the phone, and if the page still works where there is none | The trial's numbers before and after; then a union that takes a second leaves every frame at 17 ms |
+| 10.5 | **Light saving** (findings 2, 3 and 8): lines worked out from the model are not saved, keys of order stay short, and a change is saved as a change, with the whole file at rest. Its round stands alone | The villa saved from a window is under 3.5 MB and not 10; a program killed while it saves loses nothing that was said to be saved; an older file is written back unchanged |
+| 10.6 | **Memory** (finding 25): the program with the villa open held 450 MB in a build for testing. Measured in a release build with a window, at the start and after an hour of work, then a limit | The number stands in 10.1's check, and an hour of work does not raise it |
+| 10.7 | **The large modules by what they answer for:** the session's `pad/mod.rs`, the 3D `host.rs` and its tests, `in_space.rs`; fewer circles between modules | No file over 1,000 lines in what this group touched, and the five numbers lower than before it |
 
 ## 2. Hand aids and windows
 
@@ -107,6 +122,10 @@ Code: `plane/src/snap.rs`, `sketchbook` (tool, instrument, pad), `apps/pad`. Che
 | 2.62 | **Hidden is hidden in all standing views** (V555, V556): a layer or a thing that is hidden is hidden in 3D and in every plan and elevation that each project has. A drawing of one's own (a section, a detail, a page, a placed view) keeps what it hides to itself: it begins as the model looks when it is made, and hiding in one does not reach the other. A scene keeps what it left out. The title says which of the two holds. Turns round what the decision "the eye hides in the drawing in hand" chose, for the reason it names itself. **One core for hide, lock, isolate, invert and bring back**, of things and of layers: the mark lies on the thing and says whether a hand set it or isolating, and how deep, so undo, save and isolating twice lose nothing. New for things: hide, lock, others hidden, others locked, invert either, show or unlock some or all; for layers: unlock by picking, invert, walk from one to the next. In four parts: the core with the layer commands on it (built: `book/src/off.rs`), things, where it holds, the window. Before 2.60, whose folders use it | A layer hidden in 3D is gone in the eight standing views and still there in a section made before; hidden in that section, 3D still shows it; the same for one wall, by hand and by call, each one undo. Isolate twice and go back one at a time; what was hidden before stays hidden; the same after undo, and after save and reopen; a locked thing is snapped to and not changed, and isolating hides it too |
 | 2.63 | **The window at the pointer, in groups** (V557): the wheel clicked, or two fingers tapped, over what is chosen shows the commands in groups that always stand in one order: Show (hide, lock, others hidden or locked, show or unlock all), Layer (put on, work on, hide, lock, alone, show all), Together (group, ungroup, block, unblock, open the block), Type (which it is, another one, choose all of it), then Choose by and Delete, and Properties at the bottom. A group that has nothing for what is chosen is left out; inside a group a key that does nothing now is grey, so none moves. The usual and the latest commands stay above and below with nothing chosen, and there Show has what brings things back. The groups are one list beside the modes, read by the page and by the tests; the keys are those of 2.62 and no second code | Over a wall, a line, a block and three things together, on a drawing and in 3D, each key shown does what its command does; a hidden thing is brought back from the window with nothing chosen; on the phone the whole window is on the screen and each key is wide enough for a finger |
 | 2.64 | **Both worlds' names work** (V560): a person who knows a drafting program or a modeller types the name they know, whole, and the right command starts in the right way: each name leads to one command and one of its options, so there is one code behind two names. A new letter never takes one that is standard in drafting; where a letter of ours means something else than there, the list says so, and it goes back to the standard unless the owner chose ours. Part of 2.62 for its own names | One table of the usual names of both, each with what must start; a test runs every row in 2D and in 3D, and a new command that takes a standard letter fails it |
+| 2.65 | **A floor plan by call** of a plan that holds only the outlines of solids (finding 26): refused now with "cut over a plan, open the one the parts are drawn on" | The villa's floor plan is made anew by one call, and its refusal, where there is a reason, names the way on |
+| 2.66 | **A longest name.** One of thousands of letters fills the list of sheets, and an agent is refused it from then on | A name past the limit is refused with the limit said, by hand and by call; an older file with one still opens |
+| 2.67 | **By floor** (finding 22): a list, Choose by, and what a view shows take a level as they take a layer | The villa's upper floor alone in 3D and in a list by two clicks or one call, and no layer made for it |
+| 2.68 | **Each place its own cut** (finding 21): a cut counts in the first place of a part that stands in several, and is repeated in all; one may belong to one place alone | One of four equal walls gets a hole, by hand and by call; the other three keep their volume |
 | 2.12 | Dark, by one switch in the settings: light, dark, or as the computer has it. Windows, 3D and the screen of every drawing turn dark together; what is printed or saved as a file stays as it is (V383). With 2.9 | One press turns all of it, both ways; a PDF is the same byte for byte |
 | 2.8 | One sees what the agent does: its proposal in 3D too; what it reads lights up; its last steps are a list; it points at things; after a step everyone hears the same short record. With it the command Ask (N3.7g, N3.7h, OC17) | A person asks, sees and answers in one place; no module keeps a list of changes of its own |
 | 2.47 | One way to test the page, first step (V453). A table of every command by view and by way of asking; then about ten page checks become scripts in one format. Most run without a browser, on the session itself; two or three also in the page, for what only a page shows. The note is `one-test-system` in the research folder. A part that takes three times its last time counts as red. An old check goes when its new one was seen red on a fault put in on purpose. It ends there if the new ones catch less, or if more than two of the ten need code of their own | The time of the ten before and after, shown to the owner. Only after their word: the other page checks, running only what a change can affect, and their test cards played by the machine first |
@@ -117,7 +136,7 @@ Code: `agent`, `mcp`, `llm`, `cli/src/draft`. Check: those crates and `fixtures/
 
 | Step | Work | Done when |
 |---|---|---|
-| 3.3 | **Recipes, first part: by hand and by example** (V463, V475, V489). By call and by hand they are kept, listed and run, and by call a value is shown by example. What is left: by hand, Ludwig offers the numbers in it, and those that shall change get a name and a range (V314, FH6), once the owner has chosen how from two pictures | A bay of the steel house, picked and kept, gives the same bits by hand and by call; a small model runs what a strong one saved |
+| 3.3 | **Recipes, first part: by hand and by example** (V463, V475, V489). By call and by hand they are kept, listed and run, and by call a value is shown by example. Left: by hand, Ludwig offers the numbers in it, and those that shall change get a name and a range (V314, FH6), once the owner has chosen how from two pictures | A bay of the villa, picked and kept, gives the same bits by hand and by call; a small model runs what a strong one saved |
 | 3.7 | An installed Ludwig fits its user: recipes, key sets and defaults as data, never code, by hand or by an agent's proposal (V295). With 2.9 | One file takes it to another computer |
 | 3.1 | One table, two sizes. Small, for a local model: few tools, one thing a step, commands found by a word, sheet and revision remembered. Full, for a strong one: many rows a step, wide answers, pictures. The host chooses (V312) | Over five rounds of the bench's twelve jobs a local model does more than the 18 of 60 of 2026-12-27; a strong one needs fewer calls for the small house; tried with two programs at once |
 | 3.5 | Our own loop minds small models: a thought without end is cut short, the request's words choose the commands, time by the computer, quick or thorough by a key. Solids told in words, how they stand to each other: branch `relations` (OC11c, OC11g) | Over five rounds of the bench 4B, 9B and 12B models are each right more often than on 2026-12-24 |
@@ -157,7 +176,8 @@ Code: `book` (page, pdf, dxf, format), `drafting`, `material`. Check: `book`, `d
 | 5.4 | Marks: the scale bar on a page, north, revision cloud, arrows bound to what they point at (S7, V285) | Each follows its thing and leaves in SVG, PDF and DXF |
 | 5.5 | Shade in elevations, a scene on a page, joints and courses in true size (V291) | An eave of 1 m throws 10 mm at 1:100; lines stay lines |
 | 5.10 | **Stamps** (V513): people, trees, plants, cars, furniture and signs, drawn by us as lines and faces, in true size, for every flat drawing and for Sketch. A stamp is a block (one drawing, placed many times), so what blocks do it does: turn, mirror, scale, DXF. (a) The command Stamp: pick one from small pictures, click to place, and it stands on the level or line under it; a run of trees differs a little in size and turn, and comes out the same each time. (b) Each has the views it needs, from above, from the front and from the side, and a simple and a fine drawing, chosen by the scale of the view. (c) It follows the look of the view: outline, white, solid black, or the pen in hand. Signs such as north keep their size on paper. (d) One's own: what is picked becomes a stamp, kept in the project. About thirty to begin with | One street at 1:200 and one room at 1:50, by hand and by call, in each flat look: nobody floats, nobody has another size than they should; the page's first load is no slower |
-| 5.7 | The houses that come with Ludwig: the owner's own designs. First their house of 4 x 4 (V478): a new file with it alone, its steps, its pictures, its tests and page checks in the old one's place, and nothing of the old one left in the repository. It is the full show of what Ludwig can do (V526): solids with real joints, plans, sections and elevations to scale, sheets, materials, kept views, sketches over it, recipes, and the steps it was drawn with, to play. Before it goes in, its file is read for anything private. It moves tests of both lanes, so both stand still for it. A concrete one later (V175, V193, V373) | It opens from the list, and a build can leave it out; each of those things is in it, by a test; no old name, size list or picture is found by a search |
+| 5.11 | **A page always becomes a PDF** (findings 6 and 7): one line shorter than the paper can show stops a page at 1:200; and one page of two came out black in a converter, which is looked into first | The villa's page at 1:200 on A3 leaves, and says how many lines were too short to print; both pages open alike in three readers |
+| 5.7 | The houses that come with Ludwig: the owner's own designs (V526). Villa Vergon is in (V549), and the older house is out. Left: its recipes and the steps it was made with, to play; real trees (5.10) and its slope (Site); then, later, a concrete one (V175, V193, V373) | It is built before one's eyes from the list; each of those things is in it, by a test |
 
 ## 6. The engine
 
@@ -165,7 +185,7 @@ Code: `kernel`, `geometry`, `math`, `plane`. Check: native and wasm, and the com
 
 | Step | Work | Done when |
 |---|---|---|
-| 6.18 | One limit for all the views of a project together. Each may take some 5 s (`seen::MOST`) and a project has nine: what is not on screen is worked out after what is, and the hand waits for neither. Lines are counted against the limit, faces that rise are not | Sixteen springs in a row (`odd/sixteen-springs.json`, 7 s on 2027-01-01, 19 before): the view in hand in under 1 s, the others follow |
+| 6.18 | One limit for all the views of a project together, once 10.2 has the one in sight first. Each may take some 5 s (`seen::MOST`) and a project has nine. Lines count against the limit, faces that rise do not | Sixteen springs in a row (`odd/sixteen-springs.json`, 7 s on 2027-01-01, 19 before): the view in hand in under 1 s, the others follow |
 | 6.11 | One new kind of edge, a fitted curve that tells how far off it is: unequal pipes, a cone cut along its side or steeper, a ramp between two paths that widens on a turn (B4, B5, OC15h c) | A tapered column in a wall; no gap wider than the bound it tells |
 | 6.7 | Reading STEP: fitted curves and surfaces, after 6.11 (flat, cylinder, cone, ball and ring faces are read already, ours and others') | A part with a fitted edge comes back with the volume its file tells |
 | 6.16 | The command for it: what an opened part is in a book, and where it stands | A part of another program is opened, placed, cut and undone, by hand and by call |
@@ -184,6 +204,7 @@ Code: `paint`, `sketchbook` (media), `apps/pad/paint.js`. Exact tools stay in `d
 | 7.4 | How long a page of washes takes to open on the tablet; the washes themselves are in (A11, A12) | A number from the tablet, and a page of them opens as it was left |
 | 7.6 | The look of each paper, chosen from two pictures; then a test that a sheet measures true in a print. The papers, their grain and a sketch on any of them are in (S6) | The owner has chosen; a sheet measures true in a print |
 | 7.7 | **A project of sketches that comes with Ludwig** (V513), to show what Sketch can do. Its drawings and its model are there only to be traced: under each sheet lies a view of them. Some ten sheets, each another hand: pencil, ink, marker, chalk and charcoal, ink wash and coffee, watercolour, spray with stencils, oil and knife, a collage, and a free illustration with no building in it. All strokes are Ludwig's own tools, no picture from outside. First three sheets as pictures for the owner, then the rest | The owner has chosen the sheets; each opens as it was left and prints as it shows; the tracing view can be switched off; the file stays under a size set before it is drawn |
+| 7.8 | **A sketch and what it lies on** (findings 4 and 23): in 2D Sketches 1 and 2 lie on empty paper though they are tied to the floor plan; and the picture kept behind a sketch keeps what stood there then, until one asks for it anew | Both sketches show the plan under them in 2D; a picture that is older than the model says so, and is made anew by one press |
 
 ## 8. The project and its file
 
@@ -193,17 +214,17 @@ Code: `book` (format, edit). Check: `book`, `cli`, every older file in `fixtures
 |---|---|---|
 | 8.2 | Options of one design, side by side in one project (V455, V490): models as a list, the one in hand live, a locked one frozen, an eye shows another faint beside it (ON8) | Freeze, look, go on from an old one and come back, each one undo |
 | 8.4 | The commands Option and Compare on them (X14): what differs, in the picture and in numbers: areas, volumes, parts | Two options of one house compared by hand and by call, with the same numbers |
+| 8.7 | **What a part is** (findings 17 to 19): roles for plates and bolts, sun shading, plants, sanitary things and machines; types for stairs, doors, windows, railings and furniture, and a wall's type without its height; numbers for doors and windows by a rule, and a list of them on a page. A change of the file: its round stands alone | No part of the villa is without a role that fits; its doors are numbered by one call and listed with their sizes; an older file is written back unchanged |
+| 8.8 | **A selection as a file** (finding 5): what is picked, or on chosen layers, saved as a project of its own with what belongs to it | The villa's stair alone in a new file: it opens, stands where it stood, and holds nothing else |
 
 ## The code, in every round
 
 A round leaves five numbers no higher than it found them: files over 1,000 lines, functions over 100, the share of code in them, copied lines, uses against the order of the modules. Known:
 
 - Keep shared test helpers in one place per crate.
-  The long tests walk the steel house's chapters instead of shapes of their own (V223, FH7).
 - Split functions over 100 lines by responsibility when touching their code.
 - Two random kernel tests (`slanting_bodies_add_up`, `turned_shapes_anywhere`) may rarely fail: `repeat.yml` finds the case, and it becomes a fixed test.
 - Circles between modules (111 on 2027-01-01, 92 the day before; `agora health` names them, 71 are in `book`): none added, and those in a file that is touched go. The second lane takes the rest between its steps, in files that no open round has.
-- A name has no longest length: one of thousands of letters fills the list of sheets, and an agent is refused it from then on.
 
 ## Later (V350)
 
@@ -219,7 +240,7 @@ Steps that nobody builds until the owner says so. They keep their numbers and th
 | 5.6 | Any language, by a font of one's own that fills in what our lettering lacks (V102, D1d) | Its outlines are kept in the file; a font that forbids it is refused by name |
 | 5.8 | Building files (IFC): first which ones a studio is sent most | Link two revisions. Keep units, origin, external ids and local annotations. Identify changed and removed parts |
 | 6.10 | Free surfaces, only when a building needs them: a twisted panel, a smooth loft, ground over points (K6) | Each says how far it is from what it was given |
-| 8.1 | A smaller file: lines worked out from the live model are made again and not saved; a frozen model is a packed part, read when opened. Research first (ON7) | The steel house with five frozen models is smaller than it is alone today, and opens as fast; one damaged part never closes the project |
+| 8.1 | Frozen models as packed parts, read when opened (ON7); lines that are worked out are 10.5's | The villa with five frozen models is smaller than it is alone today, and opens as fast; one damaged part never closes the project |
 | 8.3 | Phases as headings over the models, and the command Check: an agent gives the types that are clear and reports what is unidentified, missing or extra (ON9) | A model without types gets them by one request |
 | 8.5 | The last commands with nothing behind them: Setback, Envelope, Floors (X14). All are built, none is taken out (V336) | Each works by hand and by call, and the list `WAITING` in `drafting/tests/drafting/table.rs` holds only what the page itself runs |
 
