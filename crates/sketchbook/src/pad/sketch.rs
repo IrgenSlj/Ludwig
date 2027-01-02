@@ -11,7 +11,8 @@ use ludwig_book::hung::Hung;
 use ludwig_book::json::{Out, ToJson};
 use ludwig_book::layer::{Layer, LayerDef, LayerId};
 use ludwig_book::model::{Anchor, Body, Book, Image, Item, ItemId, Pen, Place, Rect, Sheet, SheetId, SheetKind};
-use ludwig_book::placed::{BEHIND, behind, eye_anchor, eye_under, is_block, listed};
+use ludwig_book::placed::{BEHIND, behind, eye_anchor, eye_under, is_block, listed, stack};
+use ludwig_book::section::follows;
 use ludwig_book::twin;
 use ludwig_book::view::Viewport;
 use ludwig_ops::modes::{self, Mode};
@@ -54,18 +55,26 @@ pub struct Behind {
     pub layer: LayerId,
     pub hidden: bool,
     pub locked: bool,
+    /// A solid changed since it was kept, and the sketch lies over the model or a drawing that follows it (7.8).
+    pub old: bool,
 }
 
 impl Behind {
     pub(super) fn of(book: &Book, sheet: &Sheet) -> Option<Self> {
-        let l = kept(book, sheet).find_map(|(_, l)| (l.def.system.as_deref() == Some(BEHIND)).then_some(l))?;
-        Some(Self { layer: l.id(), hidden: l.def.hidden, locked: l.def.locked })
+        let (picture, l) = kept(book, sheet).find(|(_, l)| l.def.system.as_deref() == Some(BEHIND))?;
+        let of_solids = || eye_under(sheet).is_some() || stack(book, &sheet.id()).is_some_and(|(on, _)| follows(on));
+        let old = book.parts.iter().any(|p| p.meta.at_ms > picture.meta.at_ms) && of_solids();
+        Some(Self { layer: l.id(), hidden: l.def.hidden, locked: l.def.locked, old })
     }
 }
 
 impl ToJson for Behind {
     fn write(&self, out: &mut Out) {
-        out.obj().field("layer", &self.layer.0).field("hidden", &self.hidden).field("locked", &self.locked);
+        out.obj()
+            .field("layer", &self.layer.0)
+            .field("hidden", &self.hidden)
+            .field("locked", &self.locked)
+            .field_if(self.old, "old", &self.old);
     }
 }
 

@@ -35,6 +35,14 @@ const like = (a, b, by = 0) => {
   return xy / Math.sqrt(xx * yy);
 };
 const seen = async (tab) => on(tab, tones, await tab.shot());
+/** The same without the list, whose rows say more once the model changed. */
+const bare = async (tab) => {
+  const shows = (is) => (document.getElementById('layers').style.display = is);
+  await on(tab, shows, 'none');
+  const all = await seen(tab);
+  await on(tab, shows, '');
+  return all;
+};
 const steady = () => !window.pad.solids.stale && window.pad.solids.rows.filter((r) => r.places?.length).length;
 const under = () => {
   const { places } = window.pad.windows.beneath;
@@ -92,12 +100,23 @@ try {
   const image = () => JSON.parse(window.pad.pad.book()).sheets.at(-1).items.filter((i) => i.body.kind === 'image' && !i.meta.deleted).length;
   await until(tab, image, (n) => n === 1, 'over3d: what is behind is kept on the sketch');
   await until(tab, () => document.querySelector('.toast')?.textContent ?? '', (s) => !s, 'over3d: what the key said is gone');
-  const kept3d = await seen(tab);
+  const kept3d = await bare(tab);
   await on(tab, call, 'delete_solid', { parts: ['Post'] });
   await wait(400);
-  const still = like(kept3d, await seen(tab));
+  const still = like(kept3d, await bare(tab));
   check(still > 0.995, `over3d: and stays when the model changes: ${still.toFixed(3)}`);
-  for (let i = 0; i < 2; i++) await on(tab, send, { do: 'undo' });
+  // It says that it is older than the model, and one press keeps the model as it is now (7.8).
+  const row = () => document.querySelector('#layers [data-behind]').textContent;
+  check((await on(tab, row)) === 'BackgroundolderAnew', `over3d: the picture says that it is older: ${await on(tab, row)}`);
+  if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}-older.png`, Buffer.from(await tab.shot(), 'base64'));
+  await until(tab, steady, (n) => n === 1, 'over3d: the post is gone from the model');
+  await wait(300);
+  await on(tab, () => document.querySelector('#layers [data-behind] .anew').click());
+  await until(tab, row, (t) => t === 'Background', 'over3d: made anew, it is as old as the model');
+  await until(tab, () => document.querySelector('.toast')?.textContent ?? '', (s) => !s, 'over3d: what the key said is gone again');
+  const anew = like(kept3d, await bare(tab));
+  check(anew < 0.99 && (await on(tab, image)) === 1, `over3d: and shows the model without the post: ${anew.toFixed(3)}`);
+  for (let i = 0; i < 3; i++) await on(tab, send, { do: 'undo' });
   await until(tab, image, (n) => n === 0, 'over3d: undone, the picture is gone and the post is back');
   await on(tab, () => document.getElementById('layers-key').click());
   await until(tab, steady, (n) => n === 2, 'over3d: both solids stand again');

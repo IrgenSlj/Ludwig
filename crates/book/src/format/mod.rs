@@ -105,6 +105,7 @@ impl Book {
         }
         book.sort();
         crate::views::let_go(&mut book);
+        crate::views::lay_over(&mut book);
         bring(&mut book);
         check_constructions(&mut book);
         crate::edit::recall(&mut book);

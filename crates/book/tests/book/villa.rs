@@ -86,3 +86,14 @@ fn nothing_of_the_work_around_it_is_left() {
         assert!(!text.contains(trace), "{trace}");
     }
 }
+
+/// 7.8: two sketches over the floor plan lay on empty paper, as their 0,0 was 35 m beside the plan's.
+#[test]
+fn the_sketches_over_the_plan_show_it() {
+    let book = book();
+    let named = |name: &str| book.sheets.iter().find(|s| s.head.name == name).expect("a sheet of the villa").id();
+    for sketch in ["Sketch 1", "Sketch 2"] {
+        let seen: Vec<_> = book.shown(&named(sketch)).map(|s| s.head.name.as_str()).collect();
+        assert!(seen.contains(&"Floor plan"), "{sketch} lies on {seen:?}");
+    }
+}

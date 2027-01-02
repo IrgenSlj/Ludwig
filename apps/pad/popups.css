@@ -176,6 +176,8 @@ body:is([data-ground=blueprint],[data-ground=blackboard]) :is(#grid,#layers) .ib
 #layers .f-rows{padding-right:6px}
 #layers .layer{display:flex;align-items:center;height:var(--layer-row);touch-action:pan-y}
 #layers .inside{padding-left:14px}
+#layers .inside small{margin-left:6px;color:var(--win-quiet);white-space:nowrap}
+#layers .anew{height:24px;min-height:0;padding:0 7px;white-space:nowrap;box-shadow:inset 0 0 0 1px var(--win-ink)}
 #layers .inside.fresh{animation:spread .22s cubic-bezier(.2,.8,.3,1)}
 #layers .name{flex:0 1 auto;min-width:0;height:26px;margin:0 auto 0 0;padding:0 8px;justify-content:flex-start}
 #layers .name span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

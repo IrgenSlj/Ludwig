@@ -2,8 +2,11 @@
 //! over it, and the next ones go on with it.
 
 use crate::rig::Rig;
+use crate::rig::framed::{commit, framed};
+use ludwig_book::edit::Edit;
+use ludwig_book::frame::Frame;
 use ludwig_book::json;
-use ludwig_book::model::{Body, Image, Item, Sheet, SheetId, SheetKind};
+use ludwig_book::model::{Body, Definition, How, Image, Item, ItemId, PartId, Sheet, SheetId, SheetKind};
 use ludwig_book::view::Viewport;
 use ludwig_drafting::ENTRIES;
 use ludwig_sketchbook::Point2;
@@ -517,4 +520,39 @@ fn the_eraser_rubs_the_chalk_of_every_layer_that_is_not_locked() {
     assert!(said.contains("Kept") && said.contains("locked"), "{said}");
     r.cmd(r#"{"do":"undo"}"#);
     assert!(marks(&r).iter().all(|m| !m.0), "one undo takes the rubber back from both");
+}
+
+/// 7.8: the picture kept behind a sketch over the model says when a solid changed after it, and a new one is as old as the model again.
+#[test]
+fn a_picture_behind_says_that_the_model_changed_since() {
+    let mut r = framed();
+    r.cmd(r#"{"do":"resize","width":800,"height":600}"#);
+    r.cmd(r#"{"do":"program","program":"ludwig"}"#);
+    r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
+    let on =
+        |r: &Rig| r.pad.chrome().sheets.iter().filter_map(|s| s.behind.as_ref()).map(|b| b.old).collect::<Vec<_>>();
+    let def = Definition {
+        name: "Frame".into(),
+        of: SheetId("frame".into()),
+        outline: ItemId("outline".into()),
+        holes: vec![],
+        how: How::Depth(90.0),
+        places: vec![Frame::plan(Default::default())].into(),
+        with: vec![],
+        finish: Default::default(),
+        halves: vec![],
+        about: Default::default(),
+    };
+    commit(&mut r, vec![Edit::AddPart { id: PartId("frame".into()), def }]);
+    over(&mut r, CAMERA, 1.0, "");
+    let sketch = r.pad.active_sheet().clone();
+    r.pad.command(keep(&r, &sketch, 'a')).unwrap();
+    assert_eq!(on(&r), [false]);
+    r.pad.tick(r.t + 5_000.0);
+    let gone = r.pad.call("delete_solid", &json::parse(r#"{"parts":["Frame"]}"#).unwrap(), vec![]).unwrap();
+    let (base, id) = (gone.base, gone.id.clone());
+    r.pad.commit_proposal(base, &id).unwrap();
+    assert_eq!(on(&r), [true], "the frame went after it");
+    r.pad.command(keep(&r, &sketch, 'b')).unwrap();
+    assert_eq!(on(&r), [false]);
 }

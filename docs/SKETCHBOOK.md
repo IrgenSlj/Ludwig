@@ -127,6 +127,7 @@ paper itself. The next new sketch is on tracing paper again.
 
 An opacity belongs to a sheet's paper; marks have their own. A sketch's opacity fades its marks too, as one, and "Under it" says how strong
 what lies below shows where the sketch lies. Both are full in a new sketch; "Move both together" links their sliders. Hiding a sheet hides both. A sketch over the model stays with the place it was looked at from, and a sketch over a drawing with the drawing.
+Its background, the picture kept behind it, says "older" once a solid changed after it; **Anew** keeps the model as it is now in its place.
 
 ## Assist
 
@@ -148,6 +149,7 @@ Ctrl 4 opens Assist. The choices stay with the person across books and modes.
   of them. Which layers a view leaves out is switched in the window of the layers alone.
 - Every view made from solids has the one list of looks, flat or in 3D: to show, Paper and White; to model, See-through, Lines and By element; in the menu of the view or
   typed, as `look white`. A drawing begins in Lines; in the others the solids lie under its lines.
+- Lines, in the menu of a view of 3D, says how wide the lines round the solids and within them are, and is kept with the view.
 - A phone or tablet shows a view that is kept in the sun in soft light, until one presses Sun there. Neither changes the view: a computer, and what is exported or plotted, have the sun.
 - In the look Lines a face stops no click (V448): the solid whose line is under the pointer comes first, then those whose faces lie there, the nearest first;
   one more click there, or Tab, goes one deeper, and a window touches a solid by its lines (`engine/src/view/pick.rs`).

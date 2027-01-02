@@ -169,10 +169,11 @@ export class SheetList {
 
   /** The picture kept behind a sketch, in a row under it: on a layer of its own, and hidden and locked with the sketch as well. */
   behind(sh) {
-    const { layer, hidden } = sh.behind;
+    const { layer, hidden, old } = sh.behind;
     const row = h('div', { class: `sheet inside${hidden || sh.hidden ? ' hidden' : ''}`, role: 'listitem', 'data-behind': sh.id });
     row.append(
-      h('span', { class: 'name', title: 'What showed behind the sketch, kept as a picture: unlocked, it is moved, sized or deleted as any other' }, '<span>Background</span>'),
+      h('span', { class: 'name', title: 'What showed behind the sketch, kept as a picture: unlocked, it is moved, sized or deleted as any other' }, `<span>Background</span>${old ? '<small title="The model changed since it was kept">older</small>' : ''}`),
+      ...(old && !this.solid && sh.id === this.state.sheet ? [h('button', { class: 'anew', title: 'Keeps the model as it is now in its place', onclick: () => this.lists.behind() }, 'Anew')] : []),
       ...this.states(`the background of ${sh.name}`, sh.behind, (more) => ({ do: 'set_layer', layer, ...more })),
     );
     return row;

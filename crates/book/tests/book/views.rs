@@ -520,3 +520,31 @@ fn a_sheet_shows_with_those_it_can_lie_on() {
     let shown = |on: &str| book.shown(&sid(on)).map(|s| s.id().0).collect::<Vec<_>>();
     assert_eq!((shown("p"), shown("plan")), (vec!["p".to_string()], vec!["plan".to_string()]));
 }
+
+/// A sketch over a cut names the cut's view. Where another program left its 0,0 elsewhere in the plane, a book puts it on the cut's as it is
+/// read, and every mark stays where it was in the model (7.8). In another plane, or with a solid made from it, it stays.
+#[test]
+fn a_sketch_beside_its_drawing_is_laid_over_it_as_the_book_is_read() {
+    let read = |origin: &str| {
+        let text = format!(
+            r#"{{"format":"ludwig.sketch/1","project":"p","sheets":[
+            {{"head":{{"meta":{{"id":"cut","version":1,"nonce":1,"order":"V","at_ms":1}},"name":"Plan","kind":"paper","anchor":{{"on":"view","view":"view:cut","frame":{{"kind":"plane","origin":[0,0,1000],"u":[1,0,0],"v":[0,1,0]}}}},"shows":{{"seen":"plan"}}}},"items":[]}},
+            {{"head":{{"meta":{{"id":"over","version":1,"nonce":1,"order":"W","at_ms":1}},"name":"Sketch","kind":"trace","anchor":{{"on":"view","view":"view:cut","frame":{{"kind":"plane","origin":{origin},"u":[1,0,0],"v":[0,1,0]}}}},"rect":[0,0,500,400]}},
+            "items":[{{"meta":{{"id":"line","version":1,"nonce":1,"order":"V","at_ms":1}},"medium":"pencil","size":1,"body":{{"kind":"path","scale":1,"start":[100,200],"spans":[{{"to":[300,200]}}]}}}}]}}]}}"#
+        );
+        Book::from_json(&text).unwrap()
+    };
+    let at = |book: &Book| {
+        let sheet = book.sheet(&sid("over")).unwrap();
+        let Anchor::View { frame, .. } = &sheet.head.anchor else { panic!("a view") };
+        frame.to_world(sheet.items[0].place.apply(p(100.0, 200.0))).unwrap()
+    };
+    let book = read("[-4000,2500,1000]");
+    let shown = |book: &Book| book.shown(&sid("over")).count();
+    assert_eq!(shown(&book), 2, "the drawing shows under it");
+    assert_eq!(at(&book), Point3::new(-3900.0, 2700.0, 1000.0), "and the mark stays where it is");
+    let rect = book.sheet(&sid("over")).unwrap().head.rect.unwrap();
+    assert_eq!((rect.min, rect.max), (p(-4000.0, 2500.0), p(-3500.0, 2900.0)));
+    assert!(Book::from_json(&book.to_json()).unwrap() == book, "once is enough");
+    assert_eq!(shown(&read("[0,0,1500]")), 1, "one in another plane stays there");
+}
