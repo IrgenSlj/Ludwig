@@ -163,7 +163,8 @@ try {
   await new Promise((r) => setTimeout(r, 900)); // the book is kept 400 ms after a change
   await tab.open(url());
   await ready(tab);
-  check((await on(tab, cut)) === before && before.length > 0, 'section: a reload has it');
+  check(before.length > 0, 'section: there is a cut to keep');
+  await until(tab, cut, (now) => now === before, 'section: a reload has it'); // cut anew, as the file leaves its lines out
   sectionReport = { change_ms: Number(ms.toFixed(2)) };
 } finally {
   await close();
