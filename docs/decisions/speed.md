@@ -8,6 +8,7 @@ The index is [DECISIONS.md](../DECISIONS.md). Sizes: [size.md](size.md).
 - **Decision.** In this order:
   1. What follows from the book is worked out once and kept until the book changes (`sketchbook/pad/once.rs`). A test build works it out each time and compares.
   2. What is in sight comes first, in the frame of the hand. All else waits until the hand rests, in slices under 50 ms, and is dropped when it is outdated.
+     While 3D is in hand, a drawing is in sight only if it lies beside it; the sheet in hand follows as 3D is left.
   3. Only what changed goes from the session to the solids, to the screen and to the file.
   4. Only then work goes to a thread of its own: after the first three there may be none left for it.
 - **The limits**, held by `tools/pad-check/speed.mjs` on Villa Vergon (391 parts, 15,875 lines), with what holds today beside the goal. Today's may only fall:
