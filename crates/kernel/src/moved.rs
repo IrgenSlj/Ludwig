@@ -222,18 +222,22 @@ impl Body {
         Some(if on > 0.0 { curve } else { curve.reversed() })
     }
 
-    /// Of each vertex at the end of a seam, the plane through the seam and the axis: the two halves of a cylinder leave open
+    /// Of each vertex at the end of a seam, the plane through the seam and the axis: the two halves of a cylinder or a cone leave open
     /// where along the round they meet, and the seam stays straight only when both its ends stay in that plane.
     fn seams(&self) -> Vec<Option<Surface>> {
         let mut all = vec![None; self.vertices.len()];
         for j in self.joints().filter(|j| j.arc.is_none()) {
-            let [Surface::Cylinder(c), Surface::Cylinder(d)] = j.faces.map(|f| self.faces[f].surface) else { continue };
-            if c != d {
-                continue;
-            }
-            let out = self.vertices[j.ends[0]].at - c.axis.origin;
-            if let Some(n) = Dir3::new(c.axis.z().vec().cross(out)) {
-                let plane = Surface::Plane(Plane::new(c.axis.origin, n));
+            let [one, two] = j.faces.map(|f| self.faces[f].surface);
+            let axis = match (one, two) {
+                (Surface::Cylinder(c), Surface::Cylinder(d)) if c == d => c.axis,
+                (Surface::Turned(t), Surface::Turned(u)) if t == u => t.axis,
+                _ => continue,
+            };
+            // A cone's tip looks no way out of the axis, the other end does.
+            let outs = j.ends.map(|v| axis.z().vec().cross(self.vertices[v].at - axis.origin));
+            let out = if outs[0].length() > outs[1].length() { outs[0] } else { outs[1] };
+            if let Some(n) = Dir3::new(out) {
+                let plane = Surface::Plane(Plane::new(axis.origin, n));
                 j.ends.iter().for_each(|v| all[*v] = Some(plane));
             }
         }

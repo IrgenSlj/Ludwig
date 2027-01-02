@@ -75,6 +75,9 @@ pub(super) fn common(
             if let Shared::Rim(rim) = Rim::of(&one, &two, limit) {
                 return Ok(round(&rim, both, at));
             }
+            if let Stand::Cross(pipes) = Pipes::of(&one, &two, limit) {
+                return crossing(&pipes, &both, nodes, limit).map_or_else(slanting, Ok);
+            }
             let s = usize::from(!matches!(one, Surface::Turned(_)));
             let chart = sides[s].chart(faces[s]);
             let along = |t: &Turned, rings: Vec<Point2>| Ok(circles(t, both.clone(), at, &chart, &rings));
@@ -138,12 +141,7 @@ pub(super) fn common(
                 return Ok(ellipses(&crossing, both, nodes, &sides[0].chart(faces[0]), limit));
             }
             if let Stand::Cross(pipes) = Pipes::of(&one, &two, limit) {
-                let Some(turns) = pipes.turns() else { return slanting() };
-                let order = (0..turns.len()).flat_map(|arc| {
-                    let near = both.iter().map(|n| (*n, at(*n), 2.0 * nodes[*n].tol + limit));
-                    pipes.along(arc, near).into_iter().map(move |n| (arc, n))
-                });
-                return Ok(Common { order: order.collect(), turns: turns.map(Some).into() });
+                return crossing(&pipes, &both, nodes, limit).map_or_else(slanting, Ok);
             }
             // Others that slant never come here.
             let to = c.axis.to_uv(d.axis.origin).to_vec();
@@ -162,6 +160,16 @@ fn lines(both: Vec<usize>, at: impl Fn(usize) -> Point3, o: Point3, along: Vec3,
     let far = |n: usize| (at(n) - o).dot(along);
     sort_by(&mut order, |a, b| a.0.cmp(&b.0).then(far(a.1).total_cmp(&far(b.1))));
     Common { order, turns: vec![None, None] }
+}
+
+/// Nodes on the arcs in which two round bodies meet; `None` where one cannot be told.
+fn crossing(pipes: &Pipes, both: &[usize], nodes: &[Node], limit: f64) -> Option<Common> {
+    let turns = pipes.turns()?;
+    let order = (0..turns.len()).flat_map(|arc| {
+        let near = both.iter().map(|n| (*n, nodes[*n].at, 2.0 * nodes[*n].tol + limit));
+        pipes.along(arc, near).into_iter().map(move |n| (arc, n))
+    });
+    Some(Common { order: order.collect(), turns: turns.into_iter().map(Some).collect() })
 }
 
 /// Nodes on the two ellipses of equal cylinders, those where the two cross on both.

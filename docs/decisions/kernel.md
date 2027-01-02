@@ -396,13 +396,17 @@ a reflected place reverses its edge order, keeping the outside and holes wound a
   how far along the level line through the point nearest the tip. So a fit is checked against the curve itself, never against points.
 - **Two bars meet in four arcs,** parted where the curve turns back round the axis of either: between two such corners it runs one way on
   both faces, so unrolled it is a wave like the others. The join makes those corners, and the check of a body looks at them.
+- **A bar through a cone, at any slant,** is seen along the bar: the cone is a wedge there, or all of the plane when the bar is steeper than
+  its side, and the bar is a circle. Where the circle leaves the wedge the curve turns back round the bar; where a line from the tip touches
+  the circle it turns back round the cone. So every corner comes from a line and a circle, and each place between from a quadratic.
 - **A piece goes less than a third round its axis.** One cubic can hold a parabola all round a cone, and how far round it goes could then not
   be told from its ends.
 - **Two pieces with one node between them** are one edge where they go on the same way, as each holds its own part alone.
 - **A moved face** moves the curve: it is told anew between the two bodies' new surfaces, from the old one's arc.
-- **Refused by name:** two bars that touch from within, so that the curve crosses itself in an eight; a plane within 0.0001 mm of a cone's tip.
-- **Evidence:** volumes against integrals for any two bars anywhere, slices at any slant, cuts of cones against their formulas, lines against
+- **Refused by name:** two bars that touch from within, so that the curve crosses itself in an eight; a plane or the
+  skin of a bar within 0.0001 mm of a cone's tip; a bar that touches a cone's side.
+- **Evidence:** volumes against integrals for any two bars and any bar and cone anywhere, slices at any slant, cuts of cones against their formulas, lines against
   rays, and the independent kernel reads the files back as sound bodies of
   the same faces. Its own sums over such faces are rough, up to 1 % off.
-- **Left:** a ramp that widens on a turn, a bar through a cone or beside a ball's middle, and what crosses a ring.
+- **Left:** a ramp that widens on a turn, a bar beside a ball's middle, two cones with two axes, and what crosses a ring.
 - **Would reverse:** a closed form for one of these; the kinds of edge are a closed list, so it would be one more.

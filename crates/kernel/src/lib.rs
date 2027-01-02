@@ -31,6 +31,7 @@ mod band;
 mod between;
 mod body;
 mod boolean;
+mod bores;
 mod carried;
 mod cells;
 mod check;

@@ -90,21 +90,24 @@ impl Finder<'_, '_> {
             [On::Face(f), On::Edge(e)] => self.edge_face(1, e, f, pair, limit),
             [On::Face(f), On::Face(g)] => {
                 let [one, two] = [self.sides[0].body.faces[f].surface, self.sides[1].body.faces[g].surface];
-                let pipes = || if let Stand::Cross(pipes) = Pipes::of(&one, &two, limit) { Some(pipes) } else { None };
                 if let Some(crossing) = Crossing::of(&one, &two, limit) {
                     self.touches(crossing.touches, pair, limit);
                     self.found.faces.push([f, g]);
                 } else if let Shared::Rim(rim) = Rim::of(&one, &two, limit) {
                     self.touches(rim.corners(), pair, limit);
                     self.found.faces.push([f, g]);
-                } else if let Some(pipes) = pipes() {
-                    self.touches(pipes.corners(), pair, limit);
-                    self.found.faces.push([f, g]);
-                } else if ends(&one, &two, limit) {
-                    self.found.faces.push([f, g]);
-                } else if !apart(&self.sides[0], f, &self.sides[1], g, limit) {
-                    // They may meet in a loop that no edge finds.
-                    return self.slanting(pair);
+                } else {
+                    match Pipes::of(&one, &two, limit) {
+                        Stand::Apart => {}
+                        Stand::Cross(pipes) => {
+                            self.touches(pipes.corners(), pair, limit);
+                            self.found.faces.push([f, g]);
+                        }
+                        _ if ends(&one, &two, limit) => self.found.faces.push([f, g]),
+                        _ if apart(&self.sides[0], f, &self.sides[1], g, limit) => {}
+                        // They may meet in a loop that no edge finds.
+                        _ => return self.slanting(pair),
+                    }
                 }
                 Ok(())
             }

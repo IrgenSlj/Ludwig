@@ -18,7 +18,7 @@ use std::sync::Arc;
 /// How near such an edge is made to the curve it stands for.
 pub(crate) const NEAR: f64 = 0.5 * RESOLUTION;
 /// Nearer than this to a cone's tip a plane counts as through it, mm: the curve would turn in a point there.
-const TIP: f64 = 100.0 * RESOLUTION;
+pub(crate) const TIP: f64 = 100.0 * RESOLUTION;
 /// Two edges lie along each other over a stretch where they do at so many places of it and are both this smooth.
 const PLACES: u32 = 7;
 
@@ -235,6 +235,13 @@ pub(crate) fn crossings(curve: &Fitted, other: &Course, limit: f64) -> Vec<Point
     settled(curve, joined).unwrap_or_else(|| vec![curve.middle()])
 }
 
+/// Whether a cubic may go a third round an axis or more. One may hold a parabola all round a cone, and how far round it goes is told piece
+/// by piece, from its ends.
+pub(crate) fn wide(axis: &Frame, piece: &Piece) -> bool {
+    let [a, b, c, d] = piece.map(|p| axis.to_uv(p).to_vec());
+    [b, c, d].iter().any(|p| a.dot(*p) < 0.5 * a.length() * p.length())
+}
+
 /// The curve in which a plane as steep as a cone's side or steeper cuts it, from its point nearest to the tip: a step `u` along the
 /// level way there goes `v` up the plane, where `v² · bend = 2 wide v - u²`. So told it is one curve whether the plane is a little
 /// steeper than the side or a little less, where the ellipse is as good as open.
@@ -311,11 +318,6 @@ impl Opened {
         if low >= high {
             return None;
         }
-        // One cubic may hold a parabola all round the axis, and how far round it goes is told piece by piece.
-        let wide = |piece: &Piece| {
-            let [a, b, c, d] = piece.map(|p| self.axis.to_uv(p).to_vec());
-            [b, c, d].iter().any(|p| a.dot(*p) < 0.5 * a.length() * p.length())
-        };
-        Fitted::to(|u| self.at(u), [low, high], NEAR)?.parted(wide)
+        Fitted::to(|u| self.at(u), [low, high], NEAR)?.parted(|piece| wide(&self.axis, piece))
     }
 }

@@ -5,6 +5,7 @@ mod along;
 mod balls;
 mod between;
 mod booleans;
+mod bores;
 mod chained;
 mod climbs;
 mod coils;

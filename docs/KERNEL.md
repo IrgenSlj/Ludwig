@@ -60,7 +60,7 @@ z = 45 mm, the opening from (110, 200) to (1090, 1380) mm. The edit moves the ja
 | `piped` | An outline carried along lines, arcs and a helix in space, square to the way all along | Lines meet in a mitre; an arc or a helix goes on smoothly from what is before it. Refused by name: an outline that reaches the middle of an arc, a coil that meets itself, pieces that cross |
 | `loft` | An outline to another, or to a point; a taper | Flat faces only: an arc, a twisted side and a side used up before the top are refused. With another number of corners neither outline may have an inward one, and some faces have three corners (`math::between`) |
 | `roof` | An outline and courts in it, a slope for each side | Straight sides; the plan's own method (`plane::roof`) says the corners, one flat face a side |
-| `boolean` | Union, cut, common | Flat faces with everything, a cylinder at any slant; round ones about one axis or along each other; two cylinders at any angle, equal or not; a ball with flat faces and with balls, anyhow; a cone with flat faces, anyhow. Not yet: two cylinders that touch from within, what crosses a ring or a cone at a slant or beside its axis, a cylinder beside a ball's middle, a rising face |
+| `boolean` | Union, cut, common | Flat faces with everything, a cylinder at any slant; round ones about one axis or along each other; two cylinders at any angle, equal or not; a ball with flat faces and with balls, anyhow; a cone with flat faces and with cylinders, anyhow. Not yet: two round faces that touch where they cross, two cones with two axes, what crosses a ring, a cylinder beside a ball's middle, a rising face |
 | `section` | The closed loops of any plane, each piece with its face | Exact; a ring, a rising face and a hyperbola as cubics, within 0.002 mm |
 | `seen` | The lines of any number of bodies seen from anywhere, with what is hidden | In closed form, no triangles; a ring or a rising face at a slant within 0.002 mm |
 | `moved` | Each face out or in by its own distance; a layer is one copy cut out of another | What would shrink to nothing is refused |
@@ -103,7 +103,7 @@ A yes names a part of a building that needs it. What is only usual in such kerne
 | To be built | For | Plan |
 |---|---|---|
 | One picked edge as a value of a part, with a name that lasts | A worktop, a step's nose | 6.9 |
-| The fitted edge on a ramp that widens on a turn, and where a bar goes through a cone or beside a ball's middle | A ramp round a corner, a pipe into a hopper | 6.11 |
+| The fitted edge on a ramp that widens on a turn, and where a bar goes beside a ball's middle | A ramp round a corner, a flue beside the top of a dome | 6.11 |
 | Reading fitted curves and surfaces from STEP | A consultant's part, a maker's window | 6.7 |
 | Free surfaces, with a use | A twisted panel, a shell roof, ground over points | 6.10 |
 

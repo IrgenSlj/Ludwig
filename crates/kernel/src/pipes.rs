@@ -5,6 +5,7 @@
 //! On an arc the angle round either axis only grows or only falls, so each is an edge; where one ends the whole curve turns back round
 //! one of the axes.
 
+use crate::bores::{Bore, Bored};
 use crate::draft::{Cylinder, Surface};
 use crate::fitted::NEAR;
 use crate::oval::{STEEP, Turn};
@@ -19,9 +20,9 @@ use std::f64::consts::PI;
 /// On which side of each axis an arc lies.
 const SIDES: [[f64; 2]; 4] = [[1.0, 1.0], [1.0, -1.0], [-1.0, 1.0], [-1.0, -1.0]];
 
-/// How two such bodies stand to each other.
+/// How two round bodies stand to each other.
 pub(crate) enum Stand {
-    /// No two round bodies with axes at an angle.
+    /// No two bars with axes at an angle, and no bar and a cone with two axes.
     Other,
     Apart,
     /// They touch in a point, or cross in a figure of eight, or nearly so; or they lean too little to be told.
@@ -36,8 +37,15 @@ struct Beyond {
     end: f64,
 }
 
+/// The curve two round bodies meet in, parted into arcs that go one way round both axes.
+#[derive(Clone, Debug)]
+pub(crate) enum Pipes {
+    Bars(Bars),
+    Bore(Box<Bore>),
+}
+
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Pipes {
+pub(crate) struct Bars {
     /// On the first axis, nearest to the second.
     origin: Point3,
     /// Square to both axes, from the first to the second by the way they turn.
@@ -53,9 +61,8 @@ pub(crate) struct Pipes {
     beyond: [Beyond; 2],
 }
 
-impl Pipes {
-    pub fn of(one: &Surface, two: &Surface, limit: f64) -> Stand {
-        let (Surface::Cylinder(c), Surface::Cylinder(d)) = (one, two) else { return Stand::Other };
+impl Bars {
+    fn of(c: &Cylinder, d: &Cylinder, limit: f64) -> Stand {
         // The same bits whichever is asked about first.
         let own = |c: &Cylinder| {
             let (o, z) = (c.axis.origin, c.axis.z().vec());
@@ -86,7 +93,7 @@ impl Pipes {
         if half <= limit || sine * STEEP < 1.0 || eight(|b| b.start) || eight(|b| b.end) {
             return Stand::Untold;
         }
-        Stand::Cross(Pipes {
+        Stand::Cross(Pipes::Bars(Bars {
             origin: c.axis.origin + u * (to.cross(v).dot(across) / sine),
             across,
             beside: u.cross(across),
@@ -96,7 +103,7 @@ impl Pipes {
             middle: 0.5 * (low + high),
             half,
             beyond,
-        })
+        }))
     }
 
     /// Where an arc is at `t`, from 0 to π: so told, it leaves each of its ends as smoothly as it passes between them.
@@ -133,30 +140,95 @@ impl Pipes {
     }
 
     /// The ends of the arcs, two at each end of the stretch: there the curve turns back, and no edge of either body finds them.
-    pub fn corners(&self) -> [Point3; 4] {
+    fn corners(&self) -> Vec<Point3> {
         let end = |t: f64, which: fn(&Beyond) -> f64| {
             // The body that ends there is on neither side of its own axis.
             let first = which(&self.beyond[0]) == 0.0;
             [1.0, -1.0].map(|s| self.at(if first { [1.0, s] } else { [s, 1.0] }, t).at)
         };
-        let ([a, b], [c, d]) = (end(0.0, |b| b.start), end(PI, |b| b.end));
-        [a, b, c, d]
+        [end(0.0, |b| b.start), end(PI, |b| b.end)].concat()
+    }
+}
+
+impl Pipes {
+    pub fn of(one: &Surface, two: &Surface, limit: f64) -> Stand {
+        match (one, two) {
+            (Surface::Cylinder(c), Surface::Cylinder(d)) => Bars::of(c, d, limit),
+            (Surface::Cylinder(c), Surface::Turned(t)) | (Surface::Turned(t), Surface::Cylinder(c)) => {
+                match Bore::of(c, t, limit) {
+                    None => Stand::Other,
+                    Some(Bored::Apart) => Stand::Apart,
+                    Some(Bored::Untold) => Stand::Untold,
+                    Some(Bored::Through(bore)) => Stand::Cross(Pipes::Bore(bore)),
+                }
+            }
+            _ => Stand::Other,
+        }
     }
 
-    /// The four arcs, as near as edges are made. `None` when one is too sharp or too long to be told.
-    pub fn turns(&self) -> Option<[Turn; 4]> {
-        let [a, b, c, d] = SIDES.map(|s| Fitted::to(|t| self.at(s, t), [0.0, PI], NEAR).map(Turn::fitted));
-        Some([a?, b?, c?, d?])
+    fn arcs(&self) -> std::ops::Range<usize> {
+        match self {
+            Pipes::Bars(_) => 0..SIDES.len(),
+            Pipes::Bore(b) => 0..b.arcs(),
+        }
+    }
+
+    /// How far its own measure goes along an arc.
+    fn whole(&self) -> f64 {
+        if let Pipes::Bars(_) = self { PI } else { 1.0 }
+    }
+
+    fn at(&self, arc: usize, t: f64) -> Place {
+        match self {
+            Pipes::Bars(b) => b.at(SIDES[arc], t),
+            Pipes::Bore(b) => b.at(arc, t),
+        }
+    }
+
+    /// Where on an arc a point comes nearest.
+    fn place(&self, arc: usize, p: Point3) -> f64 {
+        match self {
+            Pipes::Bars(b) => b.place(SIDES[arc], p),
+            Pipes::Bore(b) => b.place(arc, p),
+        }
+    }
+
+    /// The same, for a point of the arc.
+    fn holds(&self, arc: usize, p: Point3, limit: f64) -> Option<f64> {
+        let t = self.place(arc, p);
+        (self.at(arc, t).at.distance(p) <= limit).then_some(t)
+    }
+
+    /// A part of an arc, as near as edges are made. `None` when it is too sharp or too long to be told.
+    fn fitted(&self, arc: usize, ends: [f64; 2]) -> Option<Fitted> {
+        let curve = Fitted::to(|t| self.at(arc, t), ends, NEAR)?;
+        if let Pipes::Bore(b) = self { curve.parted(|piece| b.wide(piece)) } else { Some(curve) }
+    }
+
+    /// The ends of the arcs: there the curve turns back, and no edge of either body finds them.
+    pub fn corners(&self) -> Vec<Point3> {
+        if let Pipes::Bars(b) = self {
+            return b.corners();
+        }
+        let mut all: Vec<Point3> = vec![];
+        for p in self.arcs().flat_map(|arc| [0.0, 1.0].map(|t| self.at(arc, t).at)) {
+            // Two arcs go on into each other there.
+            if all.iter().all(|q| q.distance(p) > NEAR) {
+                all.push(p);
+            }
+        }
+        all
+    }
+
+    /// The arcs, as near as edges are made.
+    pub fn turns(&self) -> Option<Vec<Turn>> {
+        self.arcs().map(|arc| self.fitted(arc, [0.0, self.whole()]).map(Turn::fitted)).collect()
     }
 
     /// The points near one arc, by how far along it they are.
     pub fn along(&self, arc: usize, points: impl Iterator<Item = (usize, Point3, f64)>) -> Vec<usize> {
-        let mut all: Vec<(f64, usize)> = points
-            .filter_map(|(n, p, limit)| {
-                let t = self.place(SIDES[arc], p);
-                (self.at(SIDES[arc], t).at.distance(p) <= limit).then_some((t, n))
-            })
-            .collect();
+        let mut all: Vec<(f64, usize)> =
+            points.filter_map(|(n, p, limit)| Some((self.holds(arc, p, limit)?, n))).collect();
         sort_by(&mut all, |a, b| a.0.total_cmp(&b.0));
         all.into_iter().map(|a| a.1).collect()
     }
@@ -165,29 +237,22 @@ impl Pipes {
     /// it would run the other way.
     pub fn between(&self, [p, q]: [Point3; 2], old: &Fitted, limit: f64) -> Option<Fitted> {
         let was = old.at(0.5 * old.whole());
-        let on = |arc: [f64; 2]| {
-            let [s, t] = [p, q].map(|p| self.place(arc, p));
-            let holds = [(s, p), (t, q)].iter().all(|(t, p)| self.at(arc, *t).at.distance(*p) <= limit);
-            holds.then(|| (self.at(arc, 0.5 * (s + t)).at.distance(was), arc, s, t))
+        let on = |arc: usize| {
+            let (s, t) = (self.holds(arc, p, limit)?, self.holds(arc, q, limit)?);
+            Some((self.at(arc, 0.5 * (s + t)).at.distance(was), arc, s, t))
         };
-        let (_, arc, s, t) = SIDES.into_iter().filter_map(on).min_by(|a, b| a.0.total_cmp(&b.0))?;
+        let (_, arc, s, t) = self.arcs().filter_map(on).min_by(|a, b| a.0.total_cmp(&b.0))?;
         let along = self.at(arc, 0.5 * (s + t)).speed * (t - s);
         if along.dot(old.speed(0.5 * old.whole())) <= 0.0 {
             return None;
         }
-        let curve = Fitted::to(|t| self.at(arc, t), [s.min(t), s.max(t)], NEAR)?;
+        let curve = self.fitted(arc, [s.min(t), s.max(t)])?;
         Some(if t > s { curve } else { curve.reversed() })
     }
 
     /// The places half way from one point to another on each arc that has both.
     pub fn middles(&self, a: Point3, b: Point3, limit: f64) -> Vec<Point3> {
-        let on = |arc: [f64; 2]| {
-            let [s, t] = [a, b].map(|p| {
-                let t = self.place(arc, p);
-                (self.at(arc, t).at.distance(p) <= limit).then_some(t)
-            });
-            Some(self.at(arc, 0.5 * (s? + t?)).at)
-        };
-        SIDES.into_iter().filter_map(on).collect()
+        let on = |arc: usize| Some(self.at(arc, 0.5 * (self.holds(arc, a, limit)? + self.holds(arc, b, limit)?)).at);
+        self.arcs().filter_map(on).collect()
     }
 }
