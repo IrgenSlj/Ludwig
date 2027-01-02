@@ -77,6 +77,8 @@ impl Program {
 
     fn folder(name: &str, book: &str) -> PathBuf {
         let folder = std::env::temp_dir().join(format!("ludwig-draft-open-{name}-{}", std::process::id()));
+        // A process number comes round again, and a folder of a run that broke off may lie there.
+        let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
         for (file, text) in [
             ("index.html", "<p>page"),
@@ -648,6 +650,7 @@ fn a_drawing_shows_itself_once_and_ends_with_its_window() {
     let last = links(4).pop().unwrap();
     assert!(!last.contains(&format!(":{port}/")) && !last.contains(&another.token), "its own window");
     assert!(ended(&mut fourth, 10).is_some() && another.child.try_wait().unwrap().is_none());
+    let _ = std::fs::remove_dir_all(&folder);
 }
 
 #[cfg(unix)]

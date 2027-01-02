@@ -11,9 +11,15 @@ pub(super) struct Shop {
     pub(super) figure: String,
 }
 
+impl Drop for Shop {
+    fn drop(&mut self) {
+        let _ = self.book.parent().map(std::fs::remove_dir_all);
+    }
+}
+
 impl Shop {
     pub(super) fn new(name: &str) -> Self {
-        let folder = std::env::temp_dir().join(format!("ludwig-no-solid-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("ludwig-no-solid-{}-{name}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let mut shop = Self { book: folder.join(format!("{name}.json")), figure: "sheet-1".into() };
         let _ = std::fs::remove_file(&shop.book);
