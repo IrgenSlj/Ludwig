@@ -4,78 +4,55 @@ The one list of open work. A finished step leaves this file: git has its commit,
 
 ## Where it stands (2027-01-02)
 
-- **Sketch:** pens, pencils, markers and instruments on paper, over a drawing or over the model; chalk, pastel, charcoal, tape and stencils, spray, washes, watercolour, ink brushes, oil, acrylic and the palette knife.
-- **2D:** exact lines, arcs, ellipses and smooth curves, snapped, cut, dimensioned, hatched, placed on pages; SVG, PDF and DXF out, DXF in.
-- **3D:** solids drawn up, turned, swept, joined, cut, hollowed, rounded, scaled and stretched by our own kernel; plans, sections and elevations of them; STEP out.
-- **One model:** elevations, sections, perspective and axonometric show the same model live; a command works in the view in hand, and what is picked is picked in all of them.
-- **Its picture:** materials, light, shadows; kept views as cameras, scenes and walks.
-- **Agents:** the same checked commands over MCP, in a saved file or in the open window, where a step waits for a yes.
+What Ludwig does today is on the [front page](README.md) and, command by command, in [EACH-COMMAND](docs/EACH-COMMAND.md). Villa Vergon, the owner's own house, comes with it and is what all is measured on.
 
-Villa Vergon, the owner's own house, comes with it.
+**Speed comes first** (V565 to V567; [the rules and limits](docs/decisions/speed.md)). On a computer that is reached: 3D turns at 60 frames and a line holds the window for 56 ms. **On the owner's phone it is not:** the villa stands after 9.0 s and one hold lasts 1.1 s (10.8).
 
-**Speed comes first now** (V565 to V567; [the rules and limits](docs/decisions/speed.md)). On the villa 3D turns and a plan moves at 60 frames, its largest plan opens in 182 ms, and a line holds the window for 56. Its solids are checked after 2 s; the goal is 1.5.
-
-A failed publish leaves the older site: read each of the three runs at the pushed commit. `crates/cli/tests/cli/odd_input.rs` feeds the program random calls and damaged files, 400,000 of them each night; what it finds comes before all else.
-
-## Scope (V338 to V340, V346)
-
-Proceed with decided plan items only. Ideas still under discussion wait for the owner. Preserve the command and interaction contracts
-in [Product](docs/PRODUCT.md#what-to-preserve-when-improving-the-tools-v338). A choice about the feel of a tool
-belongs to the owner. Bring a worked comparison, leaving familiar sequences usable.
+`crates/cli/tests/cli/odd_input.rs` feeds the program random calls and damaged files, 400,000 of them each night; what it finds comes before all else.
 
 ## How the work runs
 
-**A group is work that shares code and checks**, not a subject. It runs in rounds of one to three hours (V459):
-
-1. What its steps share comes first, as one commit. Then one small commit each, its test before it, and `tools/check.sh code` once before it.
-2. A step is at most three commits. A larger one is split into rows when its round begins, so that each part can be tried by hand.
-   What only the owner can judge goes to `lab/TESTS.md` and holds no step.
-3. After at most six commits: `tools/check.sh`, one push, a build for the owner's tab and one card. A step that is half done never holds the push.
-   A change of documents alone goes along with the next round.
-4. Then `lab/NEXT.md` says where it stands.
-
-- **Two lanes** (V487), each in a tree and a session of its own. Neither touches a file of the other's open round; what each builds is a round of its own; a step
-  that changes the saved file is alone in its round, in one lane only.
-- A comment is mended at once when that takes minutes or a test stands still. Else it gets its row here, in the group whose code it touches. What the owner
-  says twice goes next. A basic command that fails by hand or by typing comes before any new one (V398).
-- A step that waits for the owner never holds the next one. What waits for their hand or eye is one page, `lab/TESTS.md`.
+- **Only what is decided here is built** (V338 to V340). An idea still under discussion waits for the owner, and so does a choice about the feel of a tool: bring two worked pictures or sequences, and leave the familiar one usable. What to preserve: [Product](docs/PRODUCT.md#what-to-preserve-when-improving-the-tools-v338).
+- **A step** is at most three commits, each with its test before it, and can be tried by hand. A larger one is split when it begins. What only the owner can judge goes to `lab/TESTS.md` and holds no step.
+- **A round** is what goes to `main` together: finished steps of one or both sessions, the full check once, one push. So a full check serves several steps (30 of them took 165 minutes on 2027-01-02). A step that is half done never holds a push.
+- **Two sessions**, each in trees of its own; neither touches a file of the other's open step.
+- A comment is mended at once when that takes minutes or a test stands still; else it gets its row here. What the owner says twice goes next. A basic command that fails comes before any new one (V398).
 - New fields in a file are optional: an older file is written back unchanged.
 - A step's number is its name. It stays when the order changes and is not given twice. In brackets: its name in older notes, or the owner's comment (V).
 
-## The order (sharpened 2027-01-02, V565 to V591)
+## The order (sharpened 2027-01-02, V565 to V619)
 
-The core first, then what one draws with every day, then the parts of a building, then how it looks. Hours are an estimate.
+The core first, then what one draws with every day, then the parts of a building, then how it looks. Hours are an estimate, some 140 in all.
 
-**First lane**
+**First session: what one draws with**
 
 | | Steps, in this order | What one can do after it | Hours |
 |---|---|---|---|
-| 1 | 10.3, 10.5, the rest of 10.2, 10.8, 10.9, 10.12 and 10.6 | The villa opens at once, on a phone too, and nothing one does in it waits; a light file | 10 |
-| 2 | the rest of 2.62, 7.9, 7.10 | What is hidden is hidden in all standing views; a paper is chosen from its close-up; chalk, pastel and charcoal told apart at a glance | 12 |
-| 4 | 8.7, 2.56, 2.63, 2.67, 2.68 | A part says what it is, by a type and a number; a door in a wall by one command, and a list of the doors; what is on one floor is found and shown alone | 9 |
-| 5 | 3.23, 8.8, 2.57, 2.58, 2.59, 4.25 | A solid in one call; a house taken out of a file; a whole project moved; a stair with its walls and its opening; cabinets to measure; a floor in tiles | 14 |
-| 6 | 5.10, the rest of 5.7 | People, trees and signs as stamps (V513); the villa with real trees, its slope, its recipes and the steps it was made with | 6 |
-| 7 | 4.22, 4.20, 4.15, 4.23, 4.24, 4.21, 4.18 | Each look chosen from two pictures (V452); then materials that are deep, made from words or a photo, aged by the weather; your own pictures on them (V495, V498); the site at 1:1000 | 27 |
-| 8 | 8.2, 8.4 | Two options of one house side by side, and what differs in numbers | 5 |
-| 9 | 2.9 with 3.7, 2.12, the rest of 3.3 | The window of settings, dark; a value with a name that one gives by hand | 9 |
-| 10 | the rest of 2.8, 4.10, 4.19 | What the agent does is seen, and shown to others | 5 |
-| 11 | 5.1, 5.2, 5.3, 5.4, 5.12, 5.5 | Pages: views with their own look, sets to plot, pictures to trace, marks, shade | 12 |
-| 12 | 3.1, 3.5, 3.6, 3.13, 3.17 | Agents, once the commands are settled: small models, a diagnosis of a project | 10 |
-| 13 | 6.14, 6.15, 6.16 | Draw on a face, round one picked edge, open a part of another program; when the second lane has them ready | 5 |
+| 1 | 7.10, 7.6, 7.9, the rest of 2.62 | Chalk, pastel and charcoal told apart at a glance; a paper chosen from its close-up; a scene keeps what it hides | 4 |
+| 2 | 8.7 a, 2.68, 8.7 b, 2.56, 8.7 c, 2.67, 2.63 | A part says what it is, by a type and a number; a door in a wall by one command, and a list of the doors; one floor found and shown alone | 9 |
+| 3 | 3.23, 8.8, 2.57, 2.58, 2.59, 4.25 | A solid in one call; a house taken out of a file; a whole project moved; a stair with its walls and its opening; cabinets to measure; a floor in tiles | 14 |
+| 4 | 5.10, the rest of 5.7 | People, trees and signs as stamps (V513); the villa with board marks, real trees, its slope and its phases (V611) | 8 |
+| 5 | 4.22, 4.20, 4.15, 4.23, 4.24, 4.21, 4.18 | Materials that are deep, made from words or a photo, aged by the weather; the rendered look; your own pictures on them (V495, V498); the site at 1:1000 | 27 |
+| 6 | 8.2, 8.4 | Two options of one house side by side, and what differs in numbers | 5 |
+| 7 | 2.9 with 3.7, 2.12, the rest of 3.3 | The window of settings, dark; a value with a name that one gives by hand | 9 |
+| 8 | the rest of 2.8, 4.10, 4.19 | What the agent does is seen, and shown to others; the drawing on one's own phone | 5 |
+| 9 | 5.1, 5.2, 5.3, 5.4, 5.12, 5.5 | Pages: views with their own look, sets to plot, pictures to trace, marks, shade | 12 |
+| 10 | 3.1, 3.5, 3.6, 3.13, 3.17 | Agents, once the commands are settled: small models, a diagnosis of a project | 10 |
+| 11 | 6.14, 6.15, 6.16 | Draw on a face, round one picked edge, open a part of another program; when 6.7 and 6.9 are there | 5 |
 
-The public page goes up once it builds; GitHub's page checks warn (V592). 10.4, a worker for the solids, waits for a trial: on this computer a cut is a third of a hold. 10.7 goes along with each file that is touched, no round of its own.
-
-After each of the lines 2 to 7 the villa is brought up to date with what is new, by call; before that nothing is modelled on it (V552).
-
-**Second lane**
+**Second session: what it stands on**
 
 | | Steps, in this order | Why | Hours |
 |---|---|---|---|
-| 1 | 7.6, 7.4 | **All that is left of Sketch** (V496): papers that measure true in a print; how long a page of washes takes to open on the tablet | 5 |
-| 2 | 7.7 | A project of sketches that comes with Ludwig and shows what Sketch can do (V513); once 7.6 and 7.4 are done | 6 |
-| 3 | 2.47, with 10.7 | It makes every later round quicker. While it is open, the first lane puts new checks in files of their own | 4 |
-| 4 | 6.18, 6.17 | Many springs or ramps drawn without a wait; beams that cross | 5 |
-| 5 | 6.11, 6.7, 6.9, 6.8 | The hard part of the kernel (V373); 6.11 is half built | 12 |
+| 1 | 10.5, 10.6 | What a cut makes again is not saved; then the limit for memory | 3 |
+| 2 | 10.8, 10.4 | **The phone opens the villa** (V575 to V581): a main bid of the project, and now its weakest place | 7 |
+| 3 | 7.4, 7.7 | The sketches that come with Ludwig, each another hand and another board (V513, V611); after line 1 of the first session | 8 |
+| 4 | 2.47, with 10.7 | Quicker rounds: page checks without a browser, large modules apart, fewer circles | 4 |
+| 5 | 6.18, 6.7, 6.9, 6.8, 6.17, 6.11 | The kernel: many springs without a wait, parts of other programs, names that last, and the comparison kernel goes (V373) | 13 |
+
+The public page goes up once it builds; GitHub's page checks warn (V592). 10.7 also goes along with each file that is touched.
+
+After each of the lines 2 to 5 of the first session the villa is brought up to date with what is new, by call; before that nothing is modelled on it (V552).
 
 ## To talk about with the owner
 
@@ -95,15 +72,11 @@ What loads, is worked out and is painted when (V565 to V567). Code: `sketchbook/
 
 | Step | Work | Done when |
 |---|---|---|
-| 10.2 | **What is in sight first** (with 6.18). Built: a heavy drawing comes in goes, the press is answered first. Left: the longest hold on a phone; what is for a passed revision is dropped | The villa stands in 3D in under 1.5 s; a first look at its heaviest sheet holds a phone 100 ms (305 now); a page or an export never holds an old cut |
-| 10.8 | **A phone first** (V575 to V581). Built: lighter trees, maps of 16 bits, a still picture of 16 paintings under a finger; a drawing is cut when a window, page, export or call asks for it. Left: the longest hold on opening | Phone's screen, half this speed: stands in 3 s (1.6 now), holds 80 MB (49), no hold over 100 ms (156; the first look at a heavy drawing, 1 s, is 10.2), in the check; then the owner's phone |
-| 10.9 | **First what the first look needs.** Built: modules when used, scripts without comments, a second visit from the browser's store, without a net too. Left: the project itself (10.5) and the drawing module | The villa stands after 2,500 KiB packed (3,112 now, 3,722 before), in the check |
-| 10.3 | **Only what changed travels.** Built: the changed records with a sign, the lines back as numbers, one view a go. Left: a frame of 3D after a change (60 ms), a view of the villa (50 to 65); the save is 10.5 | A wall of the villa moved with four views open holds the window under 50 ms, in the check of the limits (77 at most now) |
-| 10.4 | **Heavy work off the hand's thread:** the solids in a worker of their own, a trial first. It stays only if the numbers win on this computer, on the tablet and on the phone, and if the page still works where there is none | The trial's numbers before and after; then a union that takes a second leaves every frame at 17 ms |
-| 10.5 | **Light saving** (findings 2, 3 and 8; V586): lines worked out from the model are not saved, keys of order stay short, and a change is saved as a change, the whole file at rest. The file stays unpacked for daily use; **a packed copy** when asked for, by hand and by call, and a file that came packed stays so. Both are read. Its round stands alone | The villa saved from a window is under 1.5 MB unpacked and 0.3 packed, and not 10; a program killed while it saves loses nothing that was said to be saved; an older file is written back unchanged |
-| 10.12 | **A sketch opens without a hold:** one frame of 97 to 175 ms just after opening, cause not found; the first paint of the largest drawing takes 408 ms at half speed | No frame over 50 ms after the first paint, which comes within 250, in the check |
-| 10.6 | **Memory** (finding 25): the program with the villa open held 450 MB in a build for testing. Measured in a release build with a window, at the start and after an hour of work, then a limit | The number stands in the check of the limits, and an hour of work does not raise it |
-| 10.7 | **The large modules by what they answer for:** the session's `pad/mod.rs`, the 3D `host.rs` and its tests, `in_space.rs`; fewer circles between modules | No file over 1,000 lines in what this group touched, and the five numbers lower than before it |
+| 10.8 | **The villa opens on a real phone** (V575 to V581; with it all that is left of 10.2, 10.3, 10.9 and 10.12). From the address to 3D, and the longest hold on the way, on 2027-01-02: the owner's iPhone 9.0 s and 1.1 s, their tablet 4.5 s and 0.6 s, this computer 2.6 s and 0.08 s. Our check calls itself a phone and says 3 s and 0.26 s: so it is none, and its limits prove nothing there. Speed readings tells the parts of the opening now, each with what was fetched and its longest hold: one photo of the iPhone says which is the longest. Then the check is made to agree with the devices; then the longest part is shortened, one at a time. The first move into Sketch, 0.6 s on the tablet, is one of them | The check agrees with the three devices to a fifth. On the iPhone 3D stands within 5 s, 3 s at the second visit, and no hold is over 200 ms; going into Sketch holds the tablet under 100 ms. On this computer every goal in `speed.mjs` is its limit |
+| 10.4 | **Heavy work off the hand's thread:** the solids in a worker of their own, a trial, once 10.8 has shown how much of a phone's hold is theirs (on this computer a cut is a third of one). It stays only if the numbers win on all three devices, and if the page still works where there is none | The trial's numbers before and after; then a union that takes a second leaves every frame at 17 ms |
+| 10.5 | **Light saving** (findings 2, 3 and 8; V586). Built: short keys of order, a packed copy when asked for, strokes in steps: the villa 1.46 MB (2.99 before), 0.21 packed. Left: **what a cut makes again is not saved**, in a round of its own: an agent's first change brings the file to 8 MB. Then one save is measured; only if it still holds the page over 16 ms at half speed is a change saved as a change, the whole file at rest | The villa saved after an agent's change is under 1.5 MB; an older file is written back unchanged; a dimension on a line of a cut lives on; a program killed while it saves loses nothing that was said to be saved |
+| 10.6 | **Memory** (finding 25). Measured in a release build: under 50 MB without an agent, 134 with one (272 before), 300 to 440 after many changes, nearly all of it for saves of 8.9 MB. Left, after 10.5: measure again, then a limit | The number stands in the check of the limits, and an hour of work does not raise it |
+| 10.7 | **The large modules by what they answer for.** Over 40 KB or 1,000 lines on 2027-01-02: `solid-web`'s `host.rs` and its tests, `engine`'s `solids.rs`, the page's `solid.js`, `in_space.rs` of `drafting`'s tests; next to it `pad/mod.rs`. Seven functions over 100 lines, and 128 circles between modules, 88 of them in `book` | None of these files or functions over its size; fewer circles than before the round, none of them new |
 
 ## 2. Hand aids and windows
 
@@ -116,7 +89,7 @@ Code: `plane/src/snap.rs`, `sketchbook` (tool, instrument, pad), `apps/pad`. Che
 | 2.57 | **Move everything** (V524, notes 81 and 82): the whole project by a vector, or a point of it to 0,0,0, with cuts, drawings, sketches and kept views | The house of 4 x 4 moved by one call and one Undo; every distance in it is as before, and a sketch lies over the model where it lay |
 | 2.58 | **A stair with what belongs to it** (V539): the opening in the floor over it, and walls along it, round a corner too. The stair itself turns already | The stair of the house of 4 x 4 by two calls; clear height told |
 | 2.59 | **Cabinets and furniture to measure** (V539): cabinet, wardrobe, shelf, bed, table, as solids with sizes one changes later. The flat ones are 5.10 | The rooms of the house of 4 x 4 furnished by one call for each piece; a changed width keeps the thickness of the boards |
-| 2.62 | **Hidden is hidden in all standing views** (V555, V556): a layer or a thing that is hidden is hidden in 3D and in every plan and elevation that each project has. A drawing of one's own (a section, a detail, a page, a placed view) keeps what it hides to itself: it begins as the model looks when it is made, and hiding in one does not reach the other. A scene keeps what it left out. The title says which of the two holds. **One core for hide, lock, isolate, invert and bring back**, of things and of layers: the mark lies on the thing and says whether a hand set it or isolating, and how deep, so undo, save and isolating twice lose nothing. New for things: hide, lock, others hidden or locked, invert, show or unlock some or all; for layers: unlock by picking, invert, walk from one to the next. Built: the core (`book/src/off.rs`), with layers and things on it, and where it holds: a drawing of one's own keeps its own list. Left: a placed view and a scene that keep things too, not layers alone; in the window of layers turn about and walk | A layer hidden in 3D is gone in the eight standing views and still there in a section made before; hidden in that section, 3D still shows it; the same for one wall, by hand and by call, each one undo. Isolate twice and go back one at a time; what was hidden before stays hidden; the same after undo, and after save and reopen; a locked thing is snapped to and not changed, and isolating hides it too |
+| 2.62 | **Hidden is hidden in all standing views** (V555, V556), and a drawing of one's own keeps what it hides to itself. Built: one core for hide, lock, isolate, invert and bring back, of things and of layers (`book/src/off.rs`), and each drawing's own list. Left: a placed view and a scene keep things too, not layers alone; in the window of layers turn about, and walk from one to the next | A wall hidden in a scene is back in the next one and hidden again on return, also after save and reopen; each one undo, by hand and by call |
 | 2.63 | **The group Type in the window at the pointer** (V557). The window stands in groups: Show, Layer and Together, always in one order, then Choose by and Delete, and Properties at the bottom; a key that does nothing now is grey, and a group with nothing for what is chosen is left out. Type is the one still to come, with 8.7 and 2.56: which it is, another one, choose all of it | Over a wall of a type the window names it, gives it another and chooses all of it, on a drawing and in 3D |
 | 2.67 | **By floor** (finding 22): a list, Choose by, and what a view shows take a level as they take a layer | The villa's upper floor alone in 3D and in a list by two clicks or one call, and no layer made for it |
 | 2.68 | **Each place its own cut** (finding 21): a cut counts in the first place of a part that stands in several, and is repeated in all; one may belong to one place alone | One of four equal walls gets a hole, by hand and by call; the other three keep their volume |
@@ -177,8 +150,8 @@ Code: `kernel`, `geometry`, `math`, `plane`. Check: native and wasm, and the com
 
 | Step | Work | Done when |
 |---|---|---|
-| 6.18 | One limit for all the views of a project together, once 10.2 has the one in sight first. Each may take some 5 s (`seen::MOST`) and a project has nine. Lines count against the limit, faces that rise do not | Sixteen springs in a row (`odd/sixteen-springs.json`, 7 s on 2027-01-01, 19 before): the view in hand in under 1 s, the others follow |
-| 6.11 | One new kind of edge, a fitted curve that tells how far off it is: unequal pipes, a cone cut along its side or steeper, a ramp between two paths that widens on a turn (B4, B5, OC15h c) | A tapered column in a wall; no gap wider than the bound it tells |
+| 6.18 | One limit for all the views of a project together; the one in sight comes first already. Each may take some 5 s (`seen::MOST`) and a project has nine. Lines count against the limit, faces that rise do not | Sixteen springs in a row (`odd/sixteen-springs.json`, 7 s on 2027-01-01, 19 before): the view in hand in under 1 s, the others follow |
+| 6.11 | The fitted edge where it is still missing: a ramp between two paths that widens on a turn, and a bar beside a ball's middle (B4, B5, OC15h c). Unequal pipes, a bar through a cone and a cone cut at any slant are built | A ramp widens round a corner; no gap wider than the bound it tells |
 | 6.7 | Reading STEP: fitted curves and surfaces, after 6.11 (flat, cylinder, cone, ball and ring faces are read already, ours and others') | A part with a fitted edge comes back with the volume its file tells |
 | 6.16 | The command for it: what an opened part is in a book, and where it stands | A part of another program is opened, placed, cut and undone, by hand and by call |
 | 6.9 | Names of faces and edges that last through a cut or a join, in the kernel | A name that stands for two stops the write and says so; cut, join and round keep the names of what stays |
@@ -207,7 +180,7 @@ Code: `book` (format, edit). Check: `book`, `cli`, every older file in `fixtures
 |---|---|---|
 | 8.2 | Options of one design, side by side in one project (V455, V490): models as a list, the one in hand live, a locked one frozen, an eye shows another faint beside it (ON8) | Freeze, look, go on from an old one and come back, each one undo |
 | 8.4 | The commands Option and Compare on them (X14): what differs, in the picture and in numbers: areas, volumes, parts | Two options of one house compared by hand and by call, with the same numbers |
-| 8.7 | **What a part is** (findings 17 to 19): roles for plates and bolts, sun shading, plants, sanitary things and machines; types for stairs, doors, windows, railings and furniture, and a wall's type without its height; numbers for doors and windows by a rule, and a list of them on a page. A change of the file: its round stands alone | No part of the villa is without a role that fits; its doors are numbered by one call and listed with their sizes; an older file is written back unchanged |
+| 8.7 | **What a part is** (findings 17 to 19), in three rounds, as the file changes. (a) Roles for plates, fasteners, sun shading, plants, sanitary things and machines. (b) Types for stairs, doors, windows, railings and furniture, and a wall's type without its height. (c) Numbers by a rule: letters, by level or through all, in reading order; given ones stay | No part of the villa is without a role that fits; its doors are numbered by one call and listed with their sizes; an older file is written back unchanged |
 | 8.8 | **A selection as a file** (finding 5): what is picked, or on chosen layers, saved as a project of its own with what belongs to it | The villa's stair alone in a new file: it opens, stands where it stood, and holds nothing else |
 
 ## The code, in every round
@@ -217,7 +190,7 @@ A round leaves five numbers no higher than it found them: files over 1,000 lines
 - Keep shared test helpers in one place per crate.
 - Split functions over 100 lines by responsibility when touching their code.
 - Two random kernel tests (`slanting_bodies_add_up`, `turned_shapes_anywhere`) may rarely fail: `repeat.yml` finds the case, and it becomes a fixed test.
-- Circles between modules (111 on 2027-01-01, 92 the day before; `agora health` names them, 71 are in `book`): none added, and those in a file that is touched go. The second lane takes the rest between its steps, in files that no open round has.
+- Circles between modules grow each day (92, 111, 128 on 2027-01-02; `agora health` names them): none is added, and those in a file that is touched go. The rest is 10.7.
 
 ## Later (V350)
 
