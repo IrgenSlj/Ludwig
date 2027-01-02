@@ -148,6 +148,8 @@ loft 0: 0fc3f 0fc3f b9ecc 4f8a8 4fd03 4fd03 62926 ad4c1 6c612 6c612 2183a
 loft 1: bcc07 bcc07 f46f4 cceb0 bad8e bad8e 8de57 c4a8b de768 de768 2183a
 loft 2: b7f6d b7f6d 4d390 d004e 082c5 082c5 020ab 020bb 1a465 1a465 2183a
 roof 0: 6f8f3 6f8f3 477a2 e745b 01ac8 01ac8 88d01 9f83d 5c11d 5c11d 78fa3
+site 0: 9ddef 9ddef ea0bc f2a1a 69ef0 69ef0 483ec 7c3de 887fe 887fe 4ff01
+site 1: 812ef 812ef 4c4f1 f78f4 ec213 ec213 563bb b2397 371d7 371d7 4ff01
 panel 0: fbb14 641e4 8539a 3ca23 6d5f1 07af3 3607d 55b60 4dbd6 4dbd6 bb8de
 panel 1: 66218 dbee7 4f44a 917f0 f78e9 012a6 df328 df37d f55e7 f55e7 bb8de
 sweep 0: 8dd70 8dd70 32361 2247f 8d527 8d527 470f9 047e5 d3221 d3221 d99c2

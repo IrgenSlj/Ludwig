@@ -372,6 +372,12 @@ pub static LOFT: C = op("loft", "Loft", F::Solid, T::Make, "LO")
 pub static ROOF: C = op("roof", "Roof", F::Solid, T::Make, "RF")
     .words("hip gable ridge valley eaves pitched pitch slope attic shed lean 3d solid")
     .low();
+/// Ground between heights over an outline, or water in it.
+pub static SITE: C = op("site", "Site", F::Solid, T::Make, "SITE")
+    .words(
+        "ground terrain earth soil land plot slope topography contour garden landscape water pond pool lake 3d solid",
+    )
+    .low();
 /// A flat pane by its corners in the model.
 pub static PANEL: C = op("panel", "Panel", F::Solid, T::Make, "PNL")
     .words("pane glass glazing sheet plate slope roof facet corners flat 3d solid");
@@ -416,7 +422,6 @@ pub static SCALE: C =
     on_selection("scale", "Scale", "SC").keys(&[Key::canvas_shift("s")]).words("resize enlarge shrink bigger smaller");
 pub static ALIGN: C = on_selection("align", "Align", "AL").keys(&[Key::canvas_shift("q")]).words("match line up fit");
 
-pub static SITE: C = op("site", "Site", F::Building, T::Make, "SITE");
 pub static SETBACK: C = op("setback", "Setback", F::Building, T::Make, "SB");
 pub static ENVELOPE: C = op("envelope", "Envelope", F::Building, T::Make, "ENV");
 pub static FLOORS: C = op("floors", "Floors", F::Building, T::Make, "FL");
@@ -560,6 +565,7 @@ pub static ROWS: &[&C] = &[
     &STAIR,
     &LOFT,
     &ROOF,
+    &SITE,
     &PANEL,
     &SWEEP,
     &SHELL,
@@ -575,7 +581,6 @@ pub static ROWS: &[&C] = &[
     &ROTATE,
     &SCALE,
     &ALIGN,
-    &SITE,
     &SETBACK,
     &ENVELOPE,
     &FLOORS,

@@ -8,9 +8,9 @@ use ludwig_book::refs::CurveRef;
 use ludwig_book::{Point2, Point3, Vec2, Vec3};
 use ludwig_engine::solids::{Face, Placed, Shape, Solids, Stood};
 use ludwig_geometry::kernel::{
-    BackendInfo, Bounds, Combine, Combined, Deflection, DisplayMesh, Ease, Eased, EdgeInfo, FaceInfo, KernelAdapter,
-    KernelError, KernelErrorCode, MassProps, NotSeen, RoofFace, SectionLoop, SectionPlane, SeenLine, ShapeKey, Shown,
-    Standing, StepPart, StepRead, StepWrite, Top, Validity,
+    BackendInfo, Bounds, Combine, Combined, Cover, Deflection, DisplayMesh, Ease, Eased, EdgeInfo, FaceInfo,
+    KernelAdapter, KernelError, KernelErrorCode, MassProps, NotSeen, RoofFace, SectionLoop, SectionPlane, SeenLine,
+    ShapeKey, Shown, Standing, StepPart, StepRead, StepWrite, Top, Validity,
 };
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Profile, Segment};
@@ -497,6 +497,11 @@ impl KernelAdapter for Counted {
         faces: &[RoofFace],
     ) -> Result<ShapeKey, KernelError> {
         let made = self.kernel.roof(o, h, corners, faces)?;
+        self.held.set(self.held.get() + 1);
+        Ok(made)
+    }
+    fn ground(&mut self, cover: &Cover, bottom: f64) -> Result<ShapeKey, KernelError> {
+        let made = self.kernel.ground(cover, bottom)?;
         self.held.set(self.held.get() + 1);
         Ok(made)
     }

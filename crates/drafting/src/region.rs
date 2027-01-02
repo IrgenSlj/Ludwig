@@ -45,7 +45,7 @@ pub(crate) const BOUNDARY_COMMAND: Command = Command::new(
 );
 
 pub(crate) const AREA_COMMAND: Command = Command::new(
-    "Reads the exact area, perimeter and middle round a point.",
+    "Exact area, perimeter and middle round a point.",
     Entry::tool(&ludwig::AREA, area_tool, Call::read(area_read, r#"{"at":[50,50]}"#)).controls(CONTROLS),
     &[fields::AT, fields::GAP],
 );

@@ -57,7 +57,7 @@ const COPIES: Field = (
 const KEEP: Field = ("copy", r#"{"type":"boolean","description":"Keep the originals."}"#);
 
 pub(crate) const ROTATE_COMMAND: Command = Command::new(
-    "Turns items or solids about a point, or an axis in space.",
+    "Turns items or solids about a point or an axis in space.",
     Entry::tool(
         &ludwig::ROTATE,
         rotate_tool,

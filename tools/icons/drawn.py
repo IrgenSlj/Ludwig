@@ -459,6 +459,8 @@ DRAWN = {
     "loft": ('<path d="M2.500 17l9.500-4 9.500 4L12 21z"/><path d="M2.500 17L8.500 6.500M21.500 17L15.500 6.500M12 21V9"/>' f'<path d="M8.500 6.500L12 5l3.500 1.500L12 9z"{ACT}/>', BLUE),
     # A roof over its plan: one end hipped, the other a gable in the accent.
     "roof": ('<path d="M2 17.500L8.500 14H22.500L16 17.500z"/><path d="M8.500 14L10 6.500L19 6.500L22.500 14M19 6.500L16 17.500"/>' f'<path d="M2 17.500L10 6.500"{ACT}/>', BLUE),
+    # Ground cut open: its surface, the level bottom, and a height at a place in the accent.
+    "site": ('<path d="M2 15.500L8.500 12L14 14L22 7.500V20.500H2z"/>' f'<path d="M8.500 12V4M5.500 4h6"{ACT}/>', BLUE),
     "panel": ('<path d="M3 20.500L7.500 6 21 3.500 17 18z"/>' f'<path d="M3 20.500L17 18"{ACT}/><path d="M9.500 14.500l3.500-6M13 14l2.500-4.500"/>', BLUE),
     "sweep": (f'<path d="M3.500 20.500V13A7.500 7.500 0 0 1 11 5.500h9.500"/>' f'<path d="M1.500 17h4v3.500h-4z"{ACT}/>' f'<path d="M17.500 2.500l3 3-3 3"{ACT}/>', BLUE),
     # A wall seen from above its end, with its thickness in the accent.
@@ -590,4 +592,4 @@ TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "
 TOOLS += ["dimension", "leader", "level_mark", "polyline", "move", "copy", "rotate", "mirror", "scale", "align", "array"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]
 TOOLS += ["rectangle", "polygon", "construction_line", "grid", "circle", "ellipse", "spiral", "smooth_curve", "trim", "extend", "break", "join", "equal_parts", "combine", "cut_paper", "scissors", "screen_print", "laser", "neon", "leds", "typewriter", "fillet", "chamfer", "offset", "move_edge", "stretch", "boundary", "area", "measure", "paper", "edit_paper", "place_view", "part_list", "issue"]
-TOOLS += ["modify", "extrude", "revolve", "bar", "box", "cylinder", "cone", "sphere", "ring", "helix", "types", "stair", "loft", "roof", "panel", "sweep", "union", "subtract", "intersect", "split", "shell", "rim", "delete_solid", "make_block", "place_block", "named_value", "take_apart", "restore", "section", "elevation", "floor_plan", "group", "ungroup", "to_front", "to_back"]
+TOOLS += ["modify", "extrude", "revolve", "bar", "box", "cylinder", "cone", "sphere", "ring", "helix", "types", "stair", "loft", "roof", "site", "panel", "sweep", "union", "subtract", "intersect", "split", "shell", "rim", "delete_solid", "make_block", "place_block", "named_value", "take_apart", "restore", "section", "elevation", "floor_plan", "group", "ungroup", "to_front", "to_back"]

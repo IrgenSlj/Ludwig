@@ -38,9 +38,9 @@ use ludwig_sketchbook::tool::{Act, Cx, Edge, GUIDE, InSpace, Outcome, Tool};
 use std::borrow::Cow;
 use std::mem::discriminant;
 
-const DEPTH: Field = (
+pub(crate) const DEPTH: Field = (
     "depth",
-    r#"{"type":"number","exclusiveMinimum":0,"description":"How far the solid goes from the figure's plane, in model mm."}"#,
+    r#"{"type":"number","exclusiveMinimum":0,"description":"In mm.","for":{"extrude":"How far the solid goes from the figure's plane.","site":"How far down it goes: ground under its lowest place, water under its level."}}"#,
 );
 
 pub(crate) const COMMAND: Command = Command::new(

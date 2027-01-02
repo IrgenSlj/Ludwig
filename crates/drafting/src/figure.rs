@@ -13,7 +13,7 @@ use ludwig_sketchbook::tool::Cx;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Adds a figure: a sheet in model mm, for plans and outlines.",
+    "Adds a figure in model mm, for plans and outlines.",
     Entry::program(&ludwig::NEW_FIGURE, Call::new(call, r#"{"name":"Frame"}"#)),
     &[fields::NAME],
 );

@@ -80,7 +80,7 @@ fn every_command_that_begins_with_a_size_is_typed() {
 #[test]
 fn a_nought_alone_is_the_first_place() {
     // What each of these asks for may be nought, and is set to it.
-    const MAY_BE: [&str; 11] = [
+    const MAY_BE: [&str; 12] = [
         "spiral",
         "extend",
         "fillet",
@@ -92,6 +92,7 @@ fn a_nought_alone_is_the_first_place() {
         "rim",
         "sweep",
         "move_drawing",
+        "site",
     ];
     // These want an outline first or a corner first, and say so.
     const OWN: [&str; 2] = ["extrude", "grid"];

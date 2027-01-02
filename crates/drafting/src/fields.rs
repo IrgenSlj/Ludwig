@@ -74,7 +74,7 @@ pub(crate) const FRAME: Field = (
 );
 pub(crate) const LEVEL: Field = (
     "level",
-    r#"{"type":"number","minimum":-10000000,"maximum":10000000,"description":"In mm.","for":{"floor_plan":"How high over the figure's plane the parts are cut: 1000 when left out.","level move_drawing":"How high over the model's zero it lies.","box cylinder cone sphere ring helix":"How high over the figure's plane it stands: 0 when left out."}}"#,
+    r#"{"type":"number","minimum":-10000000,"maximum":10000000,"description":"In mm.","for":{"floor_plan":"How high over the figure's plane the parts are cut: 1000 when left out.","level move_drawing":"How high over the model's zero it lies.","site":"How high water stands over the figure's plane, in place of `heights`.","box cylinder cone sphere ring helix":"How high over the figure's plane it stands: 0 when left out."}}"#,
 );
 pub(crate) const STOREY: Field = (
     "storey",
@@ -103,7 +103,7 @@ pub(crate) const REMOVE: Field = (
 );
 pub(crate) const NAME: Field = (
     "name",
-    r#"{"type":"string","minLength":1,"for":{"named_value":"Which named value.","recipe":"Which recipe.","keep_recipe":"What it is called. One of that name is changed in what is given; `inspect` it by this name, as an `item`, for what it has.","layer print_look":"Another name for it.","view":"Another name for the kept view.","new_figure work_plane new_sheet import_dxf make_block section elevation floor_plan extrude revolve loft roof panel bar stair box cylinder cone sphere ring helix sweep split level describe line_type":"What it is called."}}"#,
+    r#"{"type":"string","minLength":1,"for":{"named_value":"Which named value.","recipe":"Which recipe.","keep_recipe":"What it is called. One of that name is changed in what is given; `inspect` it by this name, as an `item`, for what it has.","layer print_look":"Another name for it.","view":"Another name for the kept view.","new_figure work_plane new_sheet import_dxf make_block section elevation floor_plan extrude revolve loft roof site panel bar stair box cylinder cone sphere ring helix sweep split level describe line_type":"What it is called."}}"#,
 );
 pub(crate) const ORIGINS: Field = (
     "origins",

@@ -78,6 +78,10 @@ What holds for all of them, and their keys, stands in [COMMANDS](COMMANDS.md). `
 - Roof: the outline is the edge of the roof, and every side leans in by one slope until it meets the others in hips, valleys and ridges, which show
   in the plan and in 3D before it is made. A click on a side makes it a gable and a second one slopes it again; with a number for "A picked side" it
   takes that slope instead of 90°. Enter, or a click beside the sides, makes it. Closed paths inside are courts. Of straight sides only, 256 at most.
+- Site: ground over a closed outline, and water in one. For ground, pick the outline, then click places; a typed number is how high the ground lies at
+  the last place, and at those that come until another is typed. Between the places it is even, and its faces show before it is made. A place that is
+  clicked again gets the new height. Enter makes it, going down by "Depth" under its lowest place. Tab turns to water: a level, and how deep.
+  Ground that is there already is changed by picking its outline again, or by a call with `part`.
 - Panel: a flat pane by its corners in the model, picked in 3D on what stands there, and its thickness. A corner off the plane of the others by
   more than 0.01 mm is refused, with how far; Tab puts the thickness on the other side.
 - Union, Subtract, Intersect: the part to change first, then the others; `apart` in a call makes each whole again. Split cuts along a line that is there, or through two places, whose line it draws; the name stays on the side picked. Shell and Rim: the size, Tab for the way, then the parts; zero takes it off.

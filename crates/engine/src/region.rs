@@ -3,7 +3,7 @@
 use std::fmt;
 
 use ludwig_geometry::DVec2;
-use ludwig_geometry::kernel::{RoofFace, Top};
+use ludwig_geometry::kernel::{Cover, RoofFace, Top};
 use ludwig_geometry::profile::{Profile, Segment};
 use ludwig_geometry::units::PositiveDepthMm;
 use ludwig_math::curve::Way3;
@@ -80,6 +80,11 @@ pub(crate) enum How {
     Roof {
         corners: Vec<[f64; 3]>,
         faces: Vec<RoofFace>,
+    },
+    /// From a level bottom up to this surface.
+    Ground {
+        cover: Cover,
+        bottom: f64,
     },
 }
 

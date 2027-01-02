@@ -73,6 +73,7 @@ mod selection;
 mod shapes;
 mod sheet;
 mod simple;
+mod site;
 mod sizes;
 mod solids;
 mod spiral;
@@ -119,7 +120,7 @@ impl Command {
 }
 
 /// Every command, in the order they are offered. Only the lists made from it are kept in a module.
-static COMMANDS: [Command; 96] = [
+static COMMANDS: [Command; 97] = [
     tool::LINE_COMMAND,
     tool::POLYLINE_COMMAND,
     construction_line::COMMAND,
@@ -214,6 +215,7 @@ static COMMANDS: [Command; 96] = [
     stair::COMMAND,
     loft::COMMAND,
     roof::COMMAND,
+    site::COMMAND,
     panel::COMMAND,
     sweep::COMMAND,
 ];

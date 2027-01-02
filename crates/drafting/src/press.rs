@@ -23,7 +23,7 @@ use crate::paper::{EMPTY, points, shape};
 use crate::refs::{Ref, TOL};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "A flat or dotted tone in an outline, as screen printed.",
+    "A flat or dotted tone in an outline, as printed.",
     Entry::tool(
         &ludwig::SCREEN_PRINT,
         tool,

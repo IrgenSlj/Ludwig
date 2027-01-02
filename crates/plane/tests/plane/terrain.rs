@@ -1,6 +1,7 @@
 //! Ground between heights (4.16): plots whose volume a formula says, and many others by what all ground must be.
 
 use ludwig_math::area::polygon_area;
+use ludwig_math::sorted::sort_by;
 use ludwig_math::vec::Point2;
 use ludwig_plane::terrain::{MOST_HEIGHTS, Terrain, Ungrounded, terrain};
 use proptest::prelude::*;
@@ -55,8 +56,8 @@ fn fault(outline: &[Point2], t: &Terrain) -> Option<String> {
         }
     });
     let mut open: Vec<(usize, usize)> = edges.keys().copied().filter(|(a, b)| !edges.contains_key(&(*b, *a))).collect();
-    round.sort_unstable();
-    open.sort_unstable();
+    sort_by(&mut round, Ord::cmp);
+    sort_by(&mut open, Ord::cmp);
     if round != open {
         return Some(format!("its edge is {open:?}, its sides say {round:?}"));
     }

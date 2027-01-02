@@ -33,7 +33,7 @@ const SHIFT: Field = (
 );
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Goes up from an outline to another, to a point or leaning.",
+    "From an outline up to another, to a point or leaning.",
     Entry::tool(&ludwig::LOFT, tool, Call::new(call, r#"{"outline":"room","height":1500,"at":[2000,1500]}"#)),
     &[
         fields::OUTLINE,

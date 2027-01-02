@@ -4,13 +4,13 @@
 //! The heights alone are joined first, each to its neighbours (Delaunay). That says how high the corners of the outline lie:
 //! between the heights on a triangle of them, and beyond the outermost as high as the nearest place on their edge, so ground
 //! never climbs or falls further than one said. Then the outline is filled with triangles over its corners and the heights in
-//! it. Every choice is an exact predicate, so the same heights give the same ground everywhere.
+//! it. Which side of a line a corner lies on is exact, and which of two diagonals is the better one is worked out in the same few
+//! sums everywhere, so the same heights give the same ground.
 
 use ludwig_math::area::polygon_area;
-use ludwig_math::predicates::{Containment, Orientation, in_circle, orient2d};
+use ludwig_math::predicates::{Orientation, orient2d};
 use ludwig_math::sorted::sort_by;
 use ludwig_math::vec::Point2;
-use std::collections::BTreeMap;
 use std::fmt;
 
 /// The most heights of one ground: the work grows with their square.
@@ -63,8 +63,23 @@ struct Net {
     at: Vec<Point2>,
     /// Counter-clockwise.
     all: Vec<[usize; 3]>,
-    /// The triangle to the left of each edge as it runs.
-    left: BTreeMap<(usize, usize), usize>,
+    /// For each corner the edges that run from it: where each ends, and the triangle to its left.
+    left: Vec<Vec<(usize, usize)>>,
+}
+
+/// Whether `d` surely lies inside the circle through `a`, `b` and `c`, which run counter-clockwise. What lies on it, or nearer to it
+/// than these sums can tell, does not: either diagonal is as good there. An exact answer costs each module of the page 17 KB.
+fn inside(a: Point2, b: Point2, c: Point2, d: Point2) -> bool {
+    /// More than the sums can be off, as a share of what they add up (Shewchuk 1997: 10 roundings and a little).
+    const OFF: f64 = 11.0 * f64::EPSILON;
+    let [a, b, c] = [a, b, c].map(|p| p - d);
+    let mut whole = (0.0, 0.0);
+    for (p, q, r) in [(a, b, c), (b, c, a), (c, a, b)] {
+        let (one, other) = (q.x * r.y, r.x * q.y);
+        whole.0 += p.length_squared() * (one - other);
+        whole.1 += p.length_squared() * (one.abs() + other.abs());
+    }
+    whole.0 > OFF * whole.1
 }
 
 impl Net {
@@ -78,14 +93,25 @@ impl Net {
         } else {
             self.all[t] = [a, b, c];
         }
-        for edge in [(a, b), (b, c), (c, a)] {
-            self.left.insert(edge, t);
+        self.left.resize(self.at.len(), Vec::new());
+        for (a, b) in [(a, b), (b, c), (c, a)] {
+            self.cut(a, b);
+            self.left[a].push((b, t));
         }
+    }
+
+    /// Takes an edge away.
+    fn cut(&mut self, a: usize, b: usize) {
+        self.left[a].retain(|edge| edge.0 != b);
+    }
+
+    fn edges(&self) -> impl Iterator<Item = (usize, usize)> {
+        self.left.iter().enumerate().flat_map(|(a, to)| to.iter().map(move |edge| (a, edge.0)))
     }
 
     /// The corner across from an edge of the triangle to its left.
     fn across(&self, a: usize, b: usize) -> Option<(usize, usize)> {
-        let t = *self.left.get(&(a, b))?;
+        let t = self.left.get(a)?.iter().find(|edge| edge.0 == b)?.1;
         let c = self.all[t].into_iter().find(|k| *k != a && *k != b)?;
         Some((t, c))
     }
@@ -112,7 +138,7 @@ impl Net {
     fn split(&mut self, a: usize, b: usize, p: usize) {
         for (a, b) in [(a, b), (b, a)] {
             if let Some((t, c)) = self.across(a, b) {
-                self.left.remove(&(a, b));
+                self.cut(a, b);
                 self.set(t, [a, p, c]);
                 self.set(self.all.len(), [p, b, c]);
             }
@@ -142,15 +168,15 @@ impl Net {
         self.set(self.all.len(), [c, a, p]);
     }
 
-    /// Turns edges until no triangle's circle holds the corner across.
+    /// Turns edges until no triangle's circle surely holds the corner across.
     fn settle(&mut self) {
-        let mut open: Vec<(usize, usize)> = self.left.keys().copied().collect();
+        let mut open: Vec<(usize, usize)> = self.edges().collect();
         while let Some((a, b)) = open.pop() {
             let (Some((t, c)), Some((s, d))) = (self.across(a, b), self.across(b, a)) else { continue };
             let [pa, pb, pc, pd] = [a, b, c, d].map(|k| self.at[k]);
-            if in_circle(pa, pb, pc, pd) == Some(Containment::Inside) {
-                self.left.remove(&(a, b));
-                self.left.remove(&(b, a));
+            if inside(pa, pb, pc, pd) {
+                self.cut(a, b);
+                self.cut(b, a);
                 self.set(t, [a, d, c]);
                 self.set(s, [d, b, c]);
                 open.extend([(a, d), (d, b), (b, c), (c, a)]);
@@ -160,7 +186,7 @@ impl Net {
 
     /// The edges that have a triangle on one side alone.
     fn rim(&self) -> impl Iterator<Item = (usize, usize)> {
-        self.left.keys().copied().filter(|(a, b)| !self.left.contains_key(&(*b, *a)))
+        self.edges().filter(|(a, b)| self.across(*b, *a).is_none())
     }
 }
 

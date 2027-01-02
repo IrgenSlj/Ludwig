@@ -24,9 +24,10 @@ use ludwig_book::roof::{NoRoof, Roof};
 use ludwig_book::section::Apart;
 use ludwig_book::section::{Held, Line};
 use ludwig_book::spans::SpanNames;
+use ludwig_book::terrain::{NoGround, Terrain};
 use ludwig_geometry::kernel::{
-    DisplayMesh, EdgeInfo, FaceSource, KernelAdapter, LaidLine, RoofFace, SectionPlane, SeenLine, ShapeKey, Shown,
-    Standing, StepPart, Top,
+    Cover, DisplayMesh, EdgeInfo, FaceSource, KernelAdapter, LaidLine, RoofFace, SectionPlane, SeenLine, ShapeKey,
+    Shown, Standing, StepPart, Top,
 };
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Curve, Profile, Segment, SegmentId};
@@ -599,7 +600,7 @@ fn inputs(figure: Option<&Items>, def: &Definition) -> Inputs {
     let way = match &def.how {
         How::Along(along) => Some(read(&along.path)),
         How::Loft(loft) => loft.path().map(read),
-        How::Depth(_) | How::Turn(_) | How::Pipe(_) | How::Roof(_) => None,
+        How::Depth(_) | How::Turn(_) | How::Pipe(_) | How::Roof(_) | How::Ground(_) => None,
     };
     let paths = def.paths().map(|id| (id.clone(), read(id))).collect();
     Inputs { how: def.how.clone(), finish: def.finish.clone(), axis, way, figure: figure.is_some(), paths }
@@ -657,6 +658,7 @@ fn make(kernel: &mut dyn KernelAdapter, from: &Inputs, policy: Policy) -> Made {
             region::How::Loft { height, top }
         }
         How::Roof(up) => roof(up, &from.paths)?,
+        How::Ground(ground) => grounded(ground, &from.paths[0])?,
         How::Pipe(pipe) => region::How::Pipe(pipe.way().map_err(|why| refused("way_unusable", why))?),
     };
     check_region(&outer, &openings, |i| format!("hole {}", from.paths[i + 1].0.0), policy)?;
@@ -746,6 +748,17 @@ fn roof(up: &Roof, paths: &[(ItemId, Input)]) -> Result<region::How, Refusal> {
         corners: up.roof.corners.iter().map(|(p, high)| [p.x, p.y, *high]).collect(),
         faces: up.roof.faces.iter().map(face).collect(),
     })
+}
+
+/// The ground over this outline where it lies.
+fn grounded(ground: &Terrain, (id, input): &(ItemId, Input)) -> Result<region::How, Refusal> {
+    let laid = ground.over(&path(id, input)?).map_err(|e| {
+        let code = if e == NoGround::Round { "curve_unsupported" } else { "no_ground" };
+        Refusal::new(code, e.to_string())
+    })?;
+    let corners = laid.top.corners.iter().map(|(p, high)| [p.x, p.y, *high]).collect();
+    let cover = Cover { corners, faces: laid.top.faces, sides: laid.top.sides };
+    Ok(region::How::Ground { cover, bottom: laid.bottom })
 }
 
 /// Where a loft from this outline goes.

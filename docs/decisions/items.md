@@ -212,3 +212,16 @@ Not taken: a looser tolerance for the arrangement. It would join points that are
 - **Why no command:** the question comes with looking at a part, and a second pick would only be needed to ask about one far away.
 - **Refused by name:** how much is in both, when the kernel does not make their common shape (two pins that cross).
 - **Left:** an agent works on the book, where no solid is, so it cannot ask this yet.
+
+## Ground is heights at places over an outline; water is a solid up to a level (4.16, V476, V489, 2027-01-02)
+
+- **Decision.** A solid may be `ground`: places on its drawing, each with a height over its plane, and how far it goes down under the lowest. Water is no
+  new kind: it is a solid by its depth with the role Water, standing so that its top is the level.
+- **Why.** Ground changes by its heights, so those are what is kept; its faces are worked out each time and never kept. Water is flat on top, and all that
+  works on a solid by its depth works on it.
+- **How.** `plane::terrain` lays triangles between the places and the corners of the outline, and joins those that lie in one plane to one face. The kernel
+  closes them with upright sides and a level bottom, and checks the body as any other.
+- **Refused by reason:** two heights at one place, a curved side, and more than 500 heights. No guess is drawn.
+- **Evidence:** `crates/engine/tests/engine/grounded.rs` (volumes against the formula, a basement cut out), `crates/drafting/tests/drafting/site.rs`,
+  `tools/pad-check/site.mjs`.
+- **Would reverse:** ground from a survey of many thousand points, which needs a form of its own in the file.

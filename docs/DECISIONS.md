@@ -103,6 +103,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - A simple shape is a usual solid, and its sizes are read from its lines (1.4, V320, V336, 2026-12-29)
 - A loft and a climb are records of their own, a panel is not (1.5, V367, 2026-12-29)
 - A roof is a record of its own: one slope, and the sides that differ (6.2, V373, 2026-12-31)
+- Ground is heights at places over an outline; water is a solid up to a level (4.16, V476, V489, 2027-01-02)
 - A way in space is kept as it is said, from the solid's own place (6.3, V320, 2026-12-29)
 - Views lay themselves out on a page (V161, G1, 2026-12-24)
 - A placed view says its name and its scale (V160, G1, 2026-12-24)
