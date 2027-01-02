@@ -18,6 +18,7 @@ mod write;
 
 pub use read::parse;
 use std::cell::Cell;
+use std::sync::Arc;
 pub use values::Short;
 pub use write::{Obj, Out};
 
@@ -39,22 +40,29 @@ pub enum Value {
     Obj(Vec<(Key, Value)>),
 }
 
-/// The name of a field, which remembers whether a record asked for it.
+/// The name of a field, which remembers whether a record asked for it. A text has few names and each of them many times, so those
+/// that are read share one.
 #[derive(Clone, Debug)]
 pub struct Key {
-    name: String,
+    name: Arc<str>,
     asked: Cell<bool>,
+}
+
+impl From<Arc<str>> for Key {
+    fn from(name: Arc<str>) -> Self {
+        Self { name, asked: Cell::new(false) }
+    }
 }
 
 impl From<String> for Key {
     fn from(name: String) -> Self {
-        Self { name, asked: Cell::new(false) }
+        Arc::<str>::from(name).into()
     }
 }
 
 impl From<&str> for Key {
     fn from(name: &str) -> Self {
-        name.to_owned().into()
+        Arc::<str>::from(name).into()
     }
 }
 
@@ -68,7 +76,7 @@ impl std::ops::Deref for Key {
 
 impl PartialEq<str> for Key {
     fn eq(&self, other: &str) -> bool {
-        self.name == other
+        *self.name == *other
     }
 }
 
@@ -158,7 +166,7 @@ impl Value {
     /// The first field named `key`, for a loose look into an object.
     pub fn get(&self, key: &str) -> Option<&Value> {
         match self {
-            Value::Obj(fields) => fields.iter().find(|(k, _)| k.name == key).map(|(_, v)| v),
+            Value::Obj(fields) => fields.iter().find(|(k, _)| *k.name == *key).map(|(_, v)| v),
             _ => None,
         }
     }
@@ -382,7 +390,7 @@ impl<'a> Fields<'a> {
     pub fn get(&self, key: &str) -> Result<Option<&'a Value>, Error> {
         let mut found = None;
         for (k, v) in self.0 {
-            if k.name == key {
+            if *k.name == *key {
                 k.asked.set(true);
                 if found.is_some() {
                     return Err(Error::new(format!("duplicate field `{key}`")));

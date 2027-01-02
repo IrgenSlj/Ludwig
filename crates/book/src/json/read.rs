@@ -3,13 +3,17 @@
 //! Nesting is limited, so hostile input cannot exhaust the stack.
 
 use super::{Error, Value};
+use std::sync::Arc;
 
 /// How deep arrays and objects may nest.
 const DEPTH: u32 = 128;
 
+/// How many names of fields are remembered.
+const NAMES: usize = 64;
+
 /// Reads one value, with nothing but whitespace around it.
 pub fn parse(text: &str) -> Result<Value, Error> {
-    let mut r = Reader { text, at: 0, depth: 0 };
+    let mut r = Reader { text, at: 0, depth: 0, names: [const { None }; NAMES] };
     let v = r.value()?;
     r.space();
     if r.at < text.len() {
@@ -23,6 +27,8 @@ struct Reader<'a> {
     /// Byte offset of the next character.
     at: usize,
     depth: u32,
+    /// The names of fields read last, each at the place that its bytes give.
+    names: [Option<Arc<str>>; NAMES],
 }
 
 impl Reader<'_> {
@@ -110,7 +116,7 @@ impl Reader<'_> {
             if self.peek() != Some(b'"') {
                 return Err(self.fail("expected a field name"));
             }
-            let key = self.string()?;
+            let key = self.name()?;
             self.space();
             if !self.eat(b':') {
                 return Err(self.fail("expected `:`"));
@@ -123,6 +129,21 @@ impl Reader<'_> {
             if !self.eat(b',') {
                 return Err(self.fail("expected `,` or `}`"));
             }
+        }
+    }
+
+    /// The name of a field, from its opening quote: the same copy as where it was read before.
+    fn name(&mut self) -> Result<Arc<str>, Error> {
+        let (from, text) = (self.at + 1, self.text);
+        let end = text.as_bytes().iter().skip(from).position(|b| matches!(b, b'"' | b'\\' | 0..0x20));
+        let plain = end.and_then(|len| text.get(from..from + len)).filter(|n| text.as_bytes()[from + n.len()] == b'"');
+        let Some(plain) = plain else { return self.string().map(Arc::from) };
+        self.at = from + plain.len() + 1;
+        let place = plain.bytes().fold(plain.len(), |n, b| n.wrapping_mul(31).wrapping_add(usize::from(b))) % NAMES;
+        let known = &mut self.names[place];
+        match known {
+            Some(name) if **name == *plain => Ok(name.clone()),
+            _ => Ok(known.insert(plain.into()).clone()),
         }
     }
 
@@ -308,6 +329,24 @@ mod tests {
         }
         assert_eq!(bad("[1,]"), "expected a value at byte 3");
         assert_eq!(bad("1e999"), "number out of range at byte 0");
+    }
+
+    /// More names than are remembered, each twice, so that many share a place; and one that is written in two ways.
+    #[test]
+    fn a_name_is_read_the_same_wherever_it_stands() {
+        let names: Vec<String> = (0..3 * NAMES).map(|n| format!("name{n}")).collect();
+        let one = names.iter().enumerate().map(|(n, name)| format!("\"{name}\":{n}")).collect::<Vec<_>>().join(",");
+        let v = parse(&format!("[{{{one}}},{{{one}}}]")).unwrap();
+        for object in v.as_array().unwrap() {
+            for (n, name) in names.iter().enumerate() {
+                assert_eq!(object.get(name), Some(&Value::Uint(n as u64)), "{name}");
+            }
+        }
+        let v = parse(r#"[{"é":1,"":2},{"\u00e9":3,"":4}]"#).unwrap();
+        let [a, b] = v.as_array().unwrap() else { panic!("two objects") };
+        assert_eq!([a.get("é"), a.get("")], [Some(&Value::Uint(1)), Some(&Value::Uint(2))]);
+        assert_eq!([b.get("é"), b.get("")], [Some(&Value::Uint(3)), Some(&Value::Uint(4))]);
+        assert!(parse("{\"a\tb\":1}").is_err() && parse("{\"a").is_err() && parse("{\"a\\\":1}").is_err());
     }
 
     #[test]
