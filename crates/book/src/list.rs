@@ -70,6 +70,8 @@ pub fn kind(of: &Question) -> &'static str {
         Some(Role::Opening) => "Openings",
         Some(Role::Covering) => "Coverings",
         Some(Role::Furniture) => "Furniture",
+        Some(Role::Ground) => "Ground",
+        Some(Role::Water) => "Water",
     }
 }
 

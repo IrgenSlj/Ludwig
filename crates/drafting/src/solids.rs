@@ -438,7 +438,7 @@ fn renamed(def: &mut Definition, now: impl Fn(&mut ItemId)) {
     now(&mut def.outline);
     def.holes.iter_mut().for_each(&now);
     match &mut def.how {
-        How::Depth(_) | How::Pipe(_) => {}
+        How::Depth(_) | How::Pipe(_) | How::Ground(_) => {}
         How::Roof(roof) => roof.sides.iter_mut().for_each(|s| now(&mut s.of.item)),
         How::Turn(turn) => now(&mut turn.about.item),
         How::Along(along) => now(&mut along.path),
@@ -472,6 +472,7 @@ fn with_lines(cx: &Cx, was: &Definition, lines: &[ItemId], by: &By) -> Definitio
             Flat::Scale(_) | Flat::Pull(_) => {}
         },
         How::Loft(loft) if lines.contains(&was.outline) => loft.carried(|p| by.point(p)),
+        How::Ground(ground) if lines.contains(&was.outline) => ground.carried(|p| by.point(p)),
         _ => {}
     }
     for half in &mut def.halves {

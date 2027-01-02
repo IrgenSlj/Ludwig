@@ -81,6 +81,7 @@ fn shell(cx: &mut Cx, of: &Part, thick: f64, open: Vec<End>) -> Result<Vec<Edit>
             return Err("a solid that ends in a point has no end there to open");
         }
         How::Roof(_) if open.contains(&End::Front) => return Err("a roof has no flat end over it to open"),
+        How::Ground(_) => return Err("ground is not hollowed out: subtract what stands in it"),
         _ => {}
     }
     let mut def = of.def.clone();

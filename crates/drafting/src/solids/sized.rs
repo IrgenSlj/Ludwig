@@ -257,6 +257,12 @@ impl Seen {
                     side.slope = steeper(side.slope)?;
                 }
             }
+            How::Ground(ground) => {
+                ground.depth *= tall;
+                for (at, high) in &mut ground.heights {
+                    (*at, *high) = (rest.point(*at), *high * tall);
+                }
+            }
             How::Pipe(pipe) => {
                 pipe.scale(self.even().ok_or(PIPE)?);
                 lines.region = about(self.flat, figure.middle(def).ok_or(GONE)?);

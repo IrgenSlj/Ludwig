@@ -59,6 +59,7 @@ fn body(how: &How) -> String {
             };
             format!("{} mm up {to}", short(loft.height))
         }
+        How::Ground(ground) => format!("ground between {}", count(ground.heights.len(), "height")),
         How::Roof(roof) => match roof.sides.len() {
             0 => format!("a roof with every side at {} degrees", short(roof.slope)),
             n => format!("a roof at {} degrees, {} otherwise", short(roof.slope), count(n, "side")),

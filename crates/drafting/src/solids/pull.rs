@@ -33,6 +33,7 @@ const LEVEL: f64 = 1e-10;
 const NOTHING: &str = "that changes nothing";
 const SKEW: &str = "it stands at an angle to that: pull it along its figure or square to it";
 const ROUND: &str = "it is turned about an axis: it gets longer along that axis alone";
+const GROUND: &str = "its heights say how it lies: change those with Site";
 const ROOFED: &str = "its height follows from its slopes: change those";
 const SWEPT: &str = "it runs along a path: pull it along its figure";
 const COILED: &str = "it winds round an axis: scale it, or change its turns";
@@ -400,6 +401,7 @@ impl Pull {
                 How::Loft(loft) => &mut loft.height,
                 How::Turn(_) => return Err(ROUND),
                 How::Roof(_) => return Err(ROOFED),
+                How::Ground(_) => return Err(GROUND),
                 How::Along(_) | How::Pipe(_) => return Err(SWEPT),
             };
             let was = *high;
@@ -449,7 +451,7 @@ impl Pull {
                 }
                 Top::Lean(_) => {}
             },
-            How::Depth(_) | How::Pipe(_) | How::Roof(_) => {}
+            How::Depth(_) | How::Pipe(_) | How::Roof(_) | How::Ground(_) => {}
         }
         for path in
             region.iter().filter(|(_, by)| matches!(by.flat, Flat::Pull(_))).filter_map(|(line, _)| figure.path(line))

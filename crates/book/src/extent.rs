@@ -202,6 +202,16 @@ fn told(book: &Book, part: &Part, at: Pose, way: Vec3, (outline, sides): (&Path,
             let on = origin.to_vec().dot(way);
             return (sides.is_empty() && low <= high).then_some([on + low, on + high]);
         }
+        How::Ground(ground) => {
+            // Where its surface has a corner, and at the bottom under that.
+            let laid = ground.over(outline).ok()?;
+            let [low, high] = laid.top.corners.iter().fold([f64::INFINITY, f64::NEG_INFINITY], |all, (p, top)| {
+                let n = [*top, laid.bottom].map(|h| p.to_vec().dot(up) + h * z.dot(way));
+                [all[0].min(n[0]).min(n[1]), all[1].max(n[0]).max(n[1])]
+            });
+            let on = origin.to_vec().dot(way);
+            return sides.is_empty().then_some([on + low, on + high]);
+        }
         How::Pipe(pipe) => {
             if !sides.is_empty() {
                 return None;

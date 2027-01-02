@@ -103,6 +103,7 @@ fn system_of(role: Role) -> Option<&'static str> {
         Role::Wall | Role::Slab | Role::Roof | Role::Column | Role::Beam | Role::Stair => "Structure",
         Role::Window => "Facade",
         Role::Door | Role::Railing | Role::Covering | Role::Furniture => "Interior",
+        Role::Ground | Role::Water => "Site",
         Role::Opening => return None,
     })
 }

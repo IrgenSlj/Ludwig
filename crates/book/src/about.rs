@@ -25,6 +25,8 @@ pub enum Role {
     Opening,
     Covering,
     Furniture,
+    Ground,
+    Water,
 }
 
 names!(Role {
@@ -40,6 +42,8 @@ names!(Role {
     Opening: "opening",
     Covering: "covering",
     Furniture: "furniture",
+    Ground: "ground",
+    Water: "water",
 });
 
 /// What a property says.

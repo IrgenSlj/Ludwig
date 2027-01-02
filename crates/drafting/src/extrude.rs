@@ -304,12 +304,13 @@ pub(crate) fn changed_by(how: &How) -> &'static str {
         How::Pipe(pipe) if pipe.coiled().is_some() => "it winds round a line: `helix` changes it",
         How::Pipe(_) => "it goes from point to point in space: `bar` makes it anew",
         How::Roof(_) => "it is a roof: `roof` changes it",
+        How::Ground(_) => "it is ground between heights: `site` changes it",
     }
 }
 
 /// Whether a solid made so can have holes: what ends in another outline or a point has none.
 fn holed(how: &How) -> bool {
-    !matches!(how, How::Loft(loft) if !matches!(loft.top, Top::Lean(_)))
+    !matches!(how, How::Ground(_)) && !matches!(how, How::Loft(loft) if !matches!(loft.top, Top::Lean(_)))
 }
 
 /// One part of each of these outlines, as `how` says for it. The one solid that an outline has already is changed.
@@ -369,7 +370,11 @@ fn about(cx: &Cx, outline: &Item, how: &How) -> About {
         Kind::Furniture => Some(Role::Furniture),
         _ => None,
     });
-    let role = role.or(matches!(how, How::Roof(_)).then_some(Role::Roof));
+    let role = role.or(match how {
+        How::Roof(_) => Some(Role::Roof),
+        How::Ground(_) => Some(Role::Ground),
+        _ => None,
+    });
     About { role, ..About::default() }
 }
 

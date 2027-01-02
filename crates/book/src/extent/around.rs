@@ -61,7 +61,7 @@ fn at_most(book: &Book, part: &Part, at: Pose, way: Vec3) -> Option<[f64; 2]> {
             let [low, high] = ends.map(|n| a.to_vec().dot(flat) + n * as_far);
             [low.min(high) - out[0].max(out[1]) * square, low.max(high) + out[0].max(out[1]) * square]
         }
-        How::Depth(_) | How::Pipe(_) | How::Roof(_) => return None,
+        How::Depth(_) | How::Pipe(_) | How::Roof(_) | How::Ground(_) => return None,
     };
     let on = origin.to_vec().dot(way);
     Some([on + low, on + high]).filter(|all| all.iter().all(|n| n.is_finite()))
