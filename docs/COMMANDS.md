@@ -129,7 +129,9 @@ Moving the view changes no scene: Save, beside the one it came from, does, as on
 **+ Walk** (4.5) makes a scene that goes along: on the line that is picked, at the height of an eye, or without one through the kept views in their order. A tap on it goes there and then along, at one speed, soft at both ends; a touch stops it. Its row says how long it
 takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it has its pace, the height of the eye and which end it starts from, or the views it goes through. The line changed, the walk follows. By call `view` takes `walk`.
 
-**Layer commands** go by pointing or by name: alone (`LI`, again to bring back), others faded (`LF`), hide (`LH`), lock (`LK`), work on (`LW`), put on layer (`LP`), show and unlock all (`LS`). Each is one step.
+**Layer commands** go by pointing or by name: alone (`LI`, again to bring back), others faded (`LF`), hide (`LH`), lock (`LK`), work on (`LW`), put on layer (`LP`), show and unlock all (`LS`). Each is one step, and works in every drawing.
+
+**The eye in the window of layers** goes from shown to faded to hidden. It hides in one view alone, which the title names: the drawing in hand, the view of 3D last touched, or the placed view that is selected. With Shift it hides in every drawing, as Hide everywhere in the layer's settings does. A call hides in one drawing with that drawing's id as the `view` of `layer`.
 
 **A line's dashes** have lengths of their own in mm on paper, tied to each other or not (V240). A call says them in line widths, `dashed 10 5`.
 

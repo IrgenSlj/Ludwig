@@ -46,6 +46,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - One modelling space, and the sheets apart (2026-12-22)
 - 2D and 3D each have the whole window (2026-12-23)
 - Layers hold kind, look and visibility (2026-12-22)
+- The eye of a layer works in one view, and the window's title names it (V274, ON3, 2027-01-02)
 - The project is a book, and a page shows a figure through a placed view (V93, 2026-12-22)
 - One transaction for a linked project (V53, V65, 2026-12-19)
 - A book is read whole or not at all (O11, 2026-12-24)

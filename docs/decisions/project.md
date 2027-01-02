@@ -109,6 +109,21 @@ The index is [DECISIONS.md](../DECISIONS.md).
   (`lab/research/layers`); the owner prefers layers that hold them. Visibility by view and the kind are what it kept.
 - **Would reverse:** drawings that need two looks for one layer, such as existing and new, more often than a second layer can bear.
 
+## The eye of a layer works in one view, and the window's title names it (V274, ON3, 2027-01-02)
+
+- **Status:** built. The plan asked for it; the three steps and Shift are ours.
+- **Decision.** The eye hides a layer in the drawing in hand, in the view of 3D last touched, or in the placed view that is selected, and
+  the title says in which. Fading, the lock and the look stay those of the project. Shift with the eye, or **Hide everywhere** in the
+  layer's settings, hides it in every drawing. An eye that opens a layer makes sure it is seen: it is hidden and faded nowhere then.
+- **Where it is kept.** A drawing keeps its own list (`without`, left out where it hides nothing, so an older file is unchanged). A view of
+  3D has the list its camera had before, and a kept view keeps it. A placed view keeps its own and does not follow the drawing's, so a
+  sheet that was issued stays as it is. A block goes by the drawing it is put in. 3D does not follow the list of a drawing.
+- **Solids.** What lies on a layer that a drawing hides is not cut or seen there, and what it covered shows.
+- **The commands** alone, hide and lock by pointing, and a call without `view`, work in every drawing as before.
+- **Limit.** A block in a DXF is one for all drawings, so it has the layers that a drawing hides in it.
+- **Would reverse it:** people who hide a layer and wonder that it still shows elsewhere, though the title says where.
+- **Tests:** `crates/drafting/tests/drafting/layers.rs`, `crates/engine/tests/engine/elevations.rs`, `tools/pad-check/layers.mjs`.
+
 ## The project is a book, and a page shows a figure through a placed view (V93, 2026-12-22)
 
 - **Status:** decided 2026-12-22. It changes how "One transaction for a linked project" is built, not what it promises.

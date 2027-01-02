@@ -38,7 +38,9 @@ const shown = () => [...document.querySelectorAll('#layers .layer:not(.smart)')]
   return `${r.classList.contains('on') ? '*' : ''}${name.textContent} ${r.querySelector('output').textContent}`;
 });
 const list = () => window.pad.pad.chrome().layers;
-const states = () => window.pad.pad.chrome().layers.list.map((l) => (l.hidden ? 'hidden' : l.faded ? 'faded' : 'shown'));
+const states = () => window.pad.pad.chrome().layers.list.map((l) => (l.hidden || l.out ? 'hidden' : l.faded ? 'faded' : 'shown'));
+/** What the eye of a layer says. */
+const eye = (name) => [...document.querySelectorAll('#layers .layer')].find((r) => r.ariaLabel === name).querySelector('.eye').title;
 const sub = () => document.querySelector('#layers .f-head span').textContent;
 const call = (id, args) => {
   const { pad, send } = window.pad;
@@ -104,6 +106,20 @@ try {
     await on(tab, row, 'Walls', '.eye');
     await until(tab, states, (s) => s.join() === step, `layers: the eye makes it ${step}`);
   }
+  // Hidden is hidden in this drawing alone; with Shift in every one, and one press shows it again.
+  const hides = () => ({ everywhere: window.pad.pad.chrome().layers.list[0].hidden, here: JSON.parse(window.pad.pad.book()).sheets[0].head.without?.length ?? 0 });
+  await on(tab, row, 'Walls', '.eye');
+  await on(tab, row, 'Walls', '.eye');
+  await until(tab, hides, (h) => !h.everywhere && h.here === 1, 'layers: the eye hides it in this drawing alone');
+  await until(tab, eye, (t) => t === 'Walls: Hidden in Top. Press to show', 'layers: and says so', 'Walls');
+  await on(tab, row, 'Walls', '.eye');
+  await until(tab, hides, (h) => !h.everywhere && h.here === 0, 'layers: and shows it there again');
+  await until(tab, eye, (t) => t.startsWith('Walls: Shown.'), 'layers: and its eye is open', 'Walls');
+  await on(tab, () => document.querySelector('#layers .layer.on .eye').dispatchEvent(new MouseEvent('click', { shiftKey: true, bubbles: true })));
+  await until(tab, hides, (h) => h.everywhere && h.here === 0, 'layers: with Shift the eye hides it everywhere');
+  await until(tab, eye, (t) => t === 'Walls: Hidden in every drawing. Press to show', 'layers: and says that too', 'Walls');
+  await on(tab, row, 'Walls', '.eye');
+  await until(tab, states, (s) => s.join() === 'shown', 'layers: one press shows it');
   await on(tab, row, 'Walls', '.lock');
   await until(tab, list, (l) => l.list[0].locked, 'layers: locked');
   await on(tab, row, 'Walls', '.lock');
@@ -127,7 +143,7 @@ try {
   check((await on(tab, () => [...document.querySelectorAll('#layers .list li')].map((l) => l.textContent))).length === 7, 'layers: seven names are on offer');
   await on(tab, type, '#layers .naming input', 'Facade');
   await until(tab, shown, (s) => s.join() === 'No layer –,Walls 2,▾Facade 2,Glass –,*Frames –', 'layers: the system has both');
-  check((await on(tab, sub)) === '1 system, 3 layers', 'layers: and the title counts it');
+  check((await on(tab, sub)) === 'in Top', 'layers: and the title names the drawing that the eyes work in');
   await on(tab, row, 'Glass', '.eye');
   await on(tab, row, 'Glass', '.eye');
   await until(tab, shown, (s) => s[2] === '▾Facade 1 of 2', 'layers: one of the two is hidden');

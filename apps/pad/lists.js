@@ -16,10 +16,10 @@ const FIRST = { sketch: 'sketches', design: 'drawings', '3d': 'layers' };
 
 export class Lists {
   /** `side` holds the window; `send(cmd)` runs a pad command; `held()` tells how much lies on each layer; `grid()` opens the
-   * window of the grid; `draw(sheet)` shows a sheet to draw on, also from 3D;
+   * window of the grid; `space(change)` is the view of 3D last touched (layerlist.js); `draw(sheet)` shows a sheet to draw on, also from 3D;
    * `over()` lays a sketch over the model, if it is what one sees; `behind()` keeps what shows behind the sketch
    * in hand as a picture on it; `screen` is what is shared under the drawing; `hung` is what keeps the files of a sketch (hung.js). */
-  constructor(side, send, { held, grid, draw, over, behind, screen, hung }) {
+  constructor(side, send, { held, grid, space, draw, over, behind, screen, hung }) {
     Object.assign(this, { draw, over, behind, on: false, state: null, mode: 'design', last: { ...FIRST }, told: null });
     const toggle = () => this.toggle();
     this.key = key(false, { id: 'layers-key', title: TITLE, 'aria-label': TITLE, 'aria-controls': 'layers', onclick: toggle }, keyIcon('layers'));
@@ -32,7 +32,7 @@ export class Lists {
     this.signs.ariaLabel = 'Lists';
     this.frame.rows.after(this.signs); // at the foot, where they stay as the lists grow
     const sheets = new SheetList(this, send, screen, hung);
-    this.of = { sketches: sheets, drawings: sheets, layers: new LayerList(this, send, held, grid) };
+    this.of = { sketches: sheets, drawings: sheets, layers: new LayerList(this, send, held, grid, space) };
     this.el.addEventListener('keydown', (e) => e.stopPropagation()); // a key typed here is not a tool's
   }
 
@@ -63,6 +63,11 @@ export class Lists {
     if (this.on) this.fill();
     else this.told = null;
     this.frame.show(this.on);
+  }
+
+  /** Another view was touched, or is called otherwise. */
+  again() {
+    if (this.on && this.state) this.render(this.state);
   }
 
   fill() {

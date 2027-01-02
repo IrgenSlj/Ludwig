@@ -59,8 +59,10 @@ export class Solids {
     this.alone = false; // no 2D view is in sight
     this.touched = false; // the last press on a view was on one of 3D's
     doc.addEventListener('pointerdown', ({ target }) => {
+      const was = this.touched;
       if (target.closest?.('.eye')) this.touched = true;
       else if (target.closest?.('canvas')) this.touched = false;
+      if (this.touched !== was && this.on) this.named();
     }, true);
     this.aims = false; // a tap is a place for the tool in hand, and picks no solid
     this.works = false; // a command is in hand: what it takes is lit all over, not by its face

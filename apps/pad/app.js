@@ -270,8 +270,13 @@ async function main() {
     painter.plot(seen, false, video);
     return cutOut(seen, box, seen.width / canvas.clientWidth);
   };
+  /** The view of 3D last touched, and the layers it is without, which `change` sets; null while a drawing was touched last. */
+  const space = (change) => {
+    const has = solids?.near && solids.eye && solids.camera(solids.eye, change);
+    return has ? { name: windows.name(solids.eye), without: has.without } : null;
+  };
   const chrome = new Chrome(document, send, pad, canvas, screen, {
-    solids: () => Boolean(solids?.on), views: () => windows, act, zoomEach, steer, files, fx, beyond: () => changed(), step: () => solids.step(), built: () => solids.built(), pictures: painter.pictures, book: program ? null : STORE, shown: SHOWN && !SHOWN.given ? SHOWN : shown.show, beside: program && shown.beside, view, draw: (sheet) => windows.draw(sheet), over: () => windows.solid && windows.sketch(true), behind: keepBehind, sized: () => Boolean(solids?.near), slot: STORE,
+    solids: () => Boolean(solids?.on), views: () => windows, act, zoomEach, steer, files, fx, beyond: () => changed(), step: () => solids.step(), built: () => solids.built(), pictures: painter.pictures, book: program ? null : STORE, shown: SHOWN && !SHOWN.given ? SHOWN : shown.show, beside: program && shown.beside, view, draw: (sheet) => windows.draw(sheet), over: () => windows.solid && windows.sketch(true), behind: keepBehind, space, sized: () => Boolean(solids?.near), slot: STORE,
   });
 
   solids = new Solids(document, {
@@ -282,7 +287,7 @@ async function main() {
   solids.sight.confirms = (place) => chrome.confirm.has({ place });
   windows = new Windows(document, { pad, painter, solids, send, fx, row, apart: APART, lines: (lines) => chrome.grid.lit(lines) });
   chrome.grid.points = (...at) => windows.litBy(...at);
-  windows.told = () => chrome.scenes.fill();
+  windows.told = () => (chrome.scenes.fill(), chrome.lists.again());
   solids.followed = () => chrome.scenes.came();
 
   /** The project's steps, played on an empty drawing: 3D above the figure drawn on, or 3D alone in a narrow window. */

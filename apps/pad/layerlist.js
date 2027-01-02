@@ -1,7 +1,8 @@
 // The project's layers, one of the lists of the window (lists.js; design system, `Layers`; R2b, V237): each in the system it is listed
 // under, with its colour, how much lies on it, an eye of three steps and a lock. The one in hand is dark: what is drawn goes
 // there. A layer that is dragged onto another makes a system of both. Every change is a pad command, undone like a stroke.
-// While one placed view is selected, the eyes show and hide the layers in that view alone.
+// An eye hides in one view alone, and the title says in which: the drawing in hand, the view of 3D last touched, or the placed
+// view that is selected. With Shift it hides in every drawing.
 // While a sketch is in hand they are the layers of its own (2.7): in no system, without a colour or a line, for each mark has its own.
 
 import { h, esc, rename } from './dom.js';
@@ -15,13 +16,12 @@ import { keys, note } from './popup.js';
 const GRID = 'Grid';
 /** The system of the layer that holds the picture kept behind a sketch; it is called as its sketch, and listed as what it is. */
 const BEHIND = 'Behind';
-/** What the eye says of each step, and what a press does. */
-const EYES = [['eye', 'Shown', 'fade'], ['eye_faded', 'Faded', 'hide'], ['eye_shut', 'Hidden', 'show']];
+/** The sign of each step of the eye. */
+const EYES = ['eye', 'eye_faded', 'eye_shut'];
 const STEPS = [{ hidden: false, faded: false }, { hidden: false, faded: true }, { hidden: true, faded: false }];
 /** On offer as the name of a system (V256): a person takes one, or types another. */
 const SYSTEMS = ['Structure', 'Facade', 'Circulation', 'Electrical', 'Mechanical', 'Landscape', 'Interior'];
 
-const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 /** The first of `Layer 1`, `Layer 2` that is not in use. */
 const free = (word, used) => {
   let n = 1;
@@ -30,9 +30,10 @@ const free = (word, used) => {
 };
 
 export class LayerList {
-  /** `lists` is the window; `send(cmd)` runs a pad command; `held()` tells how much lies on each layer; `grid()` opens the grid's window. */
-  constructor(lists, send, held, grid) {
-    Object.assign(this, { lists, frame: lists.frame, el: lists.el, send, held, grid, state: null, spread: new Set(), naming: null, soon: null, shown: '' });
+  /** `lists` is the window; `send(cmd)` runs a pad command; `held()` tells how much lies on each layer; `grid()` opens the grid's window;
+   * `space(change)` is the view of 3D last touched, if it was touched after the drawings: its `name` and the layers it is `without`, which a change sets. */
+  constructor(lists, send, held, grid, space) {
+    Object.assign(this, { lists, frame: lists.frame, el: lists.el, send, held, grid, space, state: null, spread: new Set(), naming: null, soon: null, shown: '' });
     this.settings = new LayerSettings(send, this, SYSTEMS);
     this.el.addEventListener('keydown', (e) => this.pressed(e));
     // A layer is dragged by its name.
@@ -46,10 +47,16 @@ export class LayerList {
     return this.lists.on && this.lists.now === 'layers';
   }
 
-  /** The layers it lists: the project's, or in Sketch those of the sketch in hand. */
+  /** The layers it lists: the project's, or in Sketch those of the sketch in hand. Those a view of 3D is without are out while it was
+   * touched last. */
   listing({ layers, in_sketch }) {
     const all = in_sketch ?? layers;
-    if (!all?.sketch) return all;
+    if (!all?.sketch) {
+      const space = all && this.on ? this.space() : null;
+      if (!space) return all;
+      const list = all.list.map((l) => ({ ...l, out: space.without.includes(l.id) }));
+      return { ...all, list, view: null, titled: undefined, here: `3D: ${space.name}`, space: true };
+    }
     return { ...all, list: all.list.map((l) => (l.system === BEHIND ? { ...l, name: 'Background', system: undefined, behind: true } : l)) };
   }
 
@@ -89,11 +96,9 @@ export class LayerList {
     if (!anew && this.el.contains(document.activeElement) && document.activeElement.matches('input')) return;
     this.shown = now;
     const rows = this.rowsOf(all.list);
-    const systems = rows.filter((r) => r.system);
     const inHand = all.list.find((l) => l.id === (all.picked ?? null)) ?? null;
-    const layers = plural(all.list.length, 'layer');
     const sketch = all.sketch ? this.state.sheets.find((sh) => sh.id === this.state.sheet) : null;
-    this.frame.sub.textContent = sketch ? `of ${sketch.name}` : all.view !== null ? `in the view of ${all.view}` : systems.length ? `${plural(systems.length, 'system')}, ${layers}` : all.list.length ? layers : '';
+    this.frame.sub.textContent = sketch ? `of ${sketch.name}` : all.view !== null ? `in the view of ${all.view}` : all.here ? `in ${all.here}` : '';
     const box = this.frame.rows;
     const { scrollTop } = box;
     const stops = [...this.el.querySelectorAll('button')];
@@ -153,12 +158,18 @@ export class LayerList {
     const name = h('button', {
       class: 'name', 'aria-current': on ? 'true' : null,
       title: !on ? 'Draw on this layer, and lay what is selected on it' : l.id && !l.behind ? 'Drawing on it · press to rename' : l.id ? 'In hand' : 'Drawing on no layer',
-      onclick: () => (!on ? this.send({ do: 'pick_layer', layer: l.id }) : l.id && !l.behind && ((this.naming = { layer: l.id }), this.fill(true))),
+      onclick: () => (!on ? this.pick(l) : l.id && !l.behind && ((this.naming = { layer: l.id }), this.fill(true))),
     }, `<span>${esc(l.name)}</span>${l.holds ? '<b class="holds" title="Something selected lies on it"></b>' : ''}`);
     if (l.id !== null) this.watch(name, [l.id]);
     const lines = this.all.sketch ? (l.id === null ? [] : [this.more(l)]) : l.name === GRID ? [h('button', { class: 'ib more', title: 'The grid: its lines, the floors and the look', 'aria-label': 'Set up the grid', onclick: this.grid }, icon('grid', 16))] : [];
     el.prepend(this.square(l), name, ...lines);
     return el;
+  }
+
+  /** Takes a layer in hand: what is drawn on is seen, in 3D too. */
+  pick(l) {
+    this.send({ do: 'pick_layer', layer: l.id });
+    if (this.all.space && l.out) this.step([l.id], 2);
   }
 
   /** While no grid is drawn, its row opens the window that makes one. */
@@ -191,24 +202,60 @@ export class LayerList {
   }
 
   states(name, ids, at, alike, locked) {
-    const [sign, says, next] = EYES[at];
-    const inView = this.all.view !== null;
-    const press = inView
-      ? () => this.send({ do: 'leave_out', layers: ids, out: alike && at === 0 })
-      : () => this.send({ do: 'set_layer', layers: ids, ...STEPS[alike ? (at + 1) % 3 : 0] });
-    const does = !alike ? 'show all' : inView ? (at ? 'show it in this view' : 'leave it out of this view') : next;
-    const eye = `${name}: ${says}. Press to ${does}`;
+    const { view, here, space } = this.all;
+    const where = view !== null ? 'in this view' : space ? 'in this view of 3D' : here ? `in ${here}` : '';
+    const wide = where && 'in every drawing';
+    const everywhere = this.all.list.some((l) => ids.includes(l.id) && l.hidden);
+    const says = ['Shown', `Faded ${wide}`, `Hidden ${everywhere ? wide : where}`][at].trim();
+    const next = !alike ? 'show all' : at === 2 ? 'show' : view === null && at === 0 ? 'fade' : `hide ${where}`.trim();
+    const shift = where && !(alike && at === 2);
+    const eye = `${name}: ${says}. Press to ${next}${shift ? `, with Shift to hide ${wide}` : ''}`;
+    const press = (e) => (shift && e.shiftKey ? this.send({ do: 'set_layer', layers: ids, ...STEPS[2] }) : this.step(ids, alike ? at : 2));
     const lock = `${locked ? 'Unlock' : 'Lock'} ${name}`;
     return [
-      h('button', { class: 'ib eye', title: eye, 'aria-label': eye, onclick: press }, icon(sign, 18)),
+      h('button', { class: 'ib eye', title: eye, 'aria-label': eye, onclick: press }, icon(EYES[at], 18)),
       h('button', { class: 'ib lock', title: lock, 'aria-label': lock, 'aria-pressed': String(locked), onclick: () => this.send({ do: 'set_layer', layers: ids, locked: !locked }) }, icon('lock', 14)),
     ];
   }
 
-  /** The step a layer's eye is at: shown, faded or hidden; in a view, shown or left out. */
+  /** Takes the eye of these layers from the step it is `at` to the next: shown, faded in every drawing, hidden in the view it works in. */
+  step(ids, at) {
+    const { all } = this;
+    if (at === 0 && all.view === null) return this.send({ do: 'set_layer', layers: ids, ...STEPS[1] });
+    const out = at < 2;
+    if (all.view === null && !all.here) return this.send({ do: 'set_layer', layers: ids, ...STEPS[out ? 2 : 0] });
+    if (!all.space) return this.send({ do: 'leave_out', layers: ids, out });
+    const was = all.list.filter((l) => l.out).map((l) => l.id);
+    this.without(out ? [...new Set([...was, ...ids])] : was.filter((id) => !ids.includes(id)), ids);
+  }
+
+  /** Has the view of 3D leave out just these; `seen` are hidden and faded nowhere else then, as the session does it for a drawing. */
+  without(out, seen) {
+    this.space({ without: out });
+    const shut = this.all.list.filter((l) => seen.includes(l.id) && (l.hidden || l.faded)).map((l) => l.id);
+    if (shut.length) this.send({ do: 'set_layer', layers: shut, ...STEPS[0] });
+  }
+
+  /** Shows one layer alone in every drawing, or all as they were before. */
+  alone(l) {
+    const shut = this.all.space && l.out && !this.all.alone;
+    this.send({ do: 'layer_alone', layer: l.id });
+    if (shut) this.step([l.id], 2);
+  }
+
+  /** Shows and unlocks every layer. */
+  showAll() {
+    const { all } = this;
+    if (!all.space) return this.send({ do: 'run', id: 'show_layers' });
+    this.space({ without: [] });
+    const shut = all.list.filter((l) => l.hidden || l.faded || l.locked).map((l) => l.id);
+    if (shut.length) this.send({ do: 'set_layer', layers: shut, ...STEPS[0], locked: false });
+  }
+
+  /** The step a layer's eye is at: shown, faded or hidden; in a placed view, shown or left out. */
   eye(l) {
     if (this.all.view !== null) return l.out ? 2 : 0;
-    return l.hidden ? 2 : l.faded ? 1 : 0;
+    return l.hidden || l.out ? 2 : l.faded ? 1 : 0;
   }
 
   open(system, on) {
@@ -229,9 +276,9 @@ export class LayerList {
     const idle = !l || much.items + much.solids === 0 ? { disabled: '' } : {};
     does.append(
       run('Select', 'Choose all that lies on the dark layer', () => this.send({ do: 'choose_on', layers: [l.id] }), idle),
-      run('Only this', 'Hide all other layers; once more brings them back as they were', () => this.send({ do: 'layer_alone', layer: l.id }), { 'aria-pressed': String(Boolean(this.all.alone)), ...(l && this.all.list.length > 1 ? {} : { disabled: '' }) }),
+      run('Only this', 'Hide all other layers, in every drawing; once more brings them back as they were', () => this.alone(l), { 'aria-pressed': String(Boolean(this.all.alone)), ...(l && this.all.list.length > 1 ? {} : { disabled: '' }) }),
       run('Add', this.all.sketch ? 'A new layer of this sketch' : 'A new layer, in the system of the dark one', () => this.add(), { 'aria-label': 'Add layer' }),
-      ...(this.all.list.some((x) => x.hidden || x.faded) && !this.all.alone ? [h('button', { class: 'ib', title: 'Show and unlock every layer', 'aria-label': 'Show all', onclick: () => this.send({ do: 'run', id: 'show_layers' }) }, icon('eye', 18))] : []),
+      ...(this.all.list.some((x) => this.eye(x) || x.hidden || x.faded) && !this.all.alone ? [h('button', { class: 'ib', title: 'Show and unlock every layer', 'aria-label': 'Show all', onclick: () => this.showAll() }, icon('eye', 18))] : []),
     );
     return [folded, does];
   }

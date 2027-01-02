@@ -5,7 +5,7 @@
 use crate::across;
 use crate::json::{Out, ToJson};
 use crate::layer::{Layer, LayerId};
-use crate::model::{Body, Book, Item, ItemId, Part, PartId, Sheet, SheetId, View};
+use crate::model::{Body, Book, Item, ItemId, Part, PartId, Sheet, SheetHead, SheetId, View};
 use crate::placed;
 use crate::refs::{CurveRef, Curves};
 use ludwig_math::tol::Tol;
@@ -58,10 +58,14 @@ impl Reach {
                 out.edges.extend(moved(a, b).into_iter().map(|key| (id.clone(), key)));
                 paths.push((id.clone(), ItemId(a.meta.id.clone())));
             }
-            touched.push((id, was.head.meta.deleted != now.head.meta.deleted));
+            // What a drawing hides it hides in itself: a view of it, or a copy, goes by another list.
+            let without = now.head.without.clone();
+            let as_was = SheetHead { without, meta: now.head.meta.clone(), ..was.head.clone() } == now.head;
+            let alone = differ.is_empty() && as_many(was, now) && was.head.without != now.head.without && as_was;
+            touched.push((id, was.head.meta.deleted != now.head.meta.deleted, alone));
         }
         let reached = |was: &&Part| {
-            let gone = |s: &SheetId| touched.iter().any(|(t, whole)| t == s && *whole);
+            let gone = |s: &SheetId| touched.iter().any(|(t, whole, _)| t == s && *whole);
             let names = |(s, i): &(SheetId, ItemId)| *s == was.def.of && was.def.drawn().any(|p| p == i);
             let now = after.part(&was.id());
             now.is_none_or(|now| now.meta.deleted || !now.def.stands_as(&was.def))
@@ -87,11 +91,12 @@ impl Reach {
         let shows = |sheet: &Sheet| {
             let seen = |i: &Item| match &i.body {
                 Body::View(v) => {
-                    touched.iter().any(|(t, _)| placed::shows_sheet(after, &v.of, t)) || layers.shows(after, v)
+                    touched.iter().any(|(t, _, alone)| !alone && placed::shows_sheet(after, &v.of, t))
+                        || layers.shows(after, v)
                 }
                 _ => false,
             };
-            touched.iter().any(|(t, _)| *t == sheet.id())
+            touched.iter().any(|(t, ..)| *t == sheet.id())
                 || reprinted(sheet)
                 || !layers.layers.is_empty() && sheet.live().any(|i| layers.on(i).is_some())
                 || sheet.live().any(seen)

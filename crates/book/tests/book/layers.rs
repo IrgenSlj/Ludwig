@@ -212,6 +212,9 @@ fn a_layer_hidden_in_one_drawing_shows_in_the_others() {
     commit(&mut book, &mut h, vec![hide(&plan(), vec![lid("walls")])], st(3)).unwrap();
     assert_eq!(all(&book), [0, 1, 1, 2, 2], "nor does what is made from that drawing lose it");
     assert_eq!(taken(&book), 1, "no hand takes what is not there to see");
+    let before = Book::from_json(&was).unwrap();
+    assert_eq!(Reach::between(&before, &book, &plan()).sheets, [], "no other sheet looks different");
+    assert_eq!(Reach::between(&before, &book, &section).sheets, [plan()]);
     let again = Book::from_json(&book.to_json()).unwrap();
     assert!(again == book && again.sheet(&plan()).unwrap().head.without == [lid("walls")]);
 
