@@ -13,10 +13,11 @@ use crate::model::{
     Anchor, Body, Book, Hatch, Item, ItemId, PartId, Path, Pen, Place, PlaceId, Sheet, SheetHead, SheetId,
 };
 use crate::off::{Mark, Off};
+use crate::order::OrderKey;
 use crate::pen::{Dash, Medium, Size};
 use crate::placed::PAPER;
 use crate::scale::STOPS;
-use crate::section::{self, Asked, Built, Cut, Loop};
+use crate::section::{self, Asked, Built, Cut, Loop, Role};
 use crate::veil::Veils;
 use ludwig_material::catalogue::Material;
 use ludwig_math::tol::RESOLUTION;
@@ -47,10 +48,10 @@ pub fn recut<'a, 'h>(
     for cut in cuts {
         let sheet = book.sheet(&cut.sheet).filter(|s| !s.head.meta.deleted && section::follows(s));
         for c in sheet.map(|s| changes(book, s, cut, stamp)).unwrap_or_default() {
-            // Each new line goes over the one before it, and each new hatch under all there is.
+            // Each new line goes over the one before it, and each new hatch under the last, so what a person drew on them stays there.
             let c = match c {
                 Change { before: None, after: State::Item(id, mut item) } => {
-                    let end = if section::is_fill(&item) { writer::bottom } else { writer::top };
+                    let end = if section::is_fill(&item) { under } else { over };
                     let Some(Ok(order)) = book.sheet(&id).map(end) else { continue };
                     item.meta.order = order;
                     Change { before: None, after: State::Item(id, item) }
@@ -67,6 +68,22 @@ pub fn recut<'a, 'h>(
     follow_up(book, &mut done, &[], stamp);
     join(history.into(), done);
     true
+}
+
+/// Over the highest line of a cut that is there, or over all.
+fn over(sheet: &Sheet) -> Result<OrderKey, EditError> {
+    let line = |i: &&Item| section::is_cut(sheet, i) && !section::is_fill(i);
+    let Some(highest) = sheet.items.iter().rev().find(line).map(|i| &i.meta.order) else { return writer::top(sheet) };
+    let next = sheet.items.iter().rev().map(|i| &i.meta.order).take_while(|order| *order > highest).last();
+    Ok(OrderKey::between(Some(highest), next)?)
+}
+
+/// Under the lowest hatch of a cut that is there, or under all.
+fn under(sheet: &Sheet) -> Result<OrderKey, EditError> {
+    let hatch = |i: &&Item| section::is_cut(sheet, i) && section::is_fill(i);
+    let Some(lowest) = sheet.items.iter().find(hatch).map(|i| &i.meta.order) else { return writer::bottom(sheet) };
+    let next = sheet.items.iter().map(|i| &i.meta.order).take_while(|order| *order < lowest).last();
+    Ok(OrderKey::between(next, Some(lowest))?)
 }
 
 /// Has it undone with the last step.
@@ -263,13 +280,52 @@ struct Look {
     on: Option<LayerId>,
 }
 
+/// How each kind of line that a cut has is drawn until someone says otherwise.
+pub(crate) struct Looks {
+    heavy: Look,
+    seen: Look,
+    hidden: Look,
+    fine: Look,
+}
+
+impl Looks {
+    pub(crate) fn of(book: &Book) -> Self {
+        let look = |weight| Look { def: LayerDef { weight, ..LayerDef::new(String::new()) }, on: None };
+        let hidden = match book.layer_named(section::HIDDEN_LAYER, None) {
+            Some(layer) => Look { def: layer.def.clone(), on: Some(layer.id()) },
+            None => Look { def: LayerDef { dash: Dash::Dashed, ..look(HIDDEN).def }, on: None },
+        };
+        Self { heavy: look(CUT), seen: look(SEEN), hidden, fine: look(FILL) }
+    }
+
+    /// Whether a line or a hatch of a cut is as the cut alone makes it, so that it would be the same made anew. What its spans are called is no matter: what names one names the line too, and it stays for that.
+    pub(crate) fn made(&self, item: &Item) -> bool {
+        let look = match section::role(item) {
+            Some(Role::Cut) => &self.heavy,
+            Some(Role::Seen) => &self.seen,
+            Some(Role::Hidden) => &self.hidden,
+            None => &self.fine,
+        };
+        // On a layer with nothing of its own it is drawn as the layer says.
+        let drawn = match (&item.on, &look.on) {
+            (Some(on), Some(layer)) => on.layer == *layer && on.own == Own::default(),
+            (None, None) => item.pen() == look.pen(),
+            _ => false,
+        };
+        drawn && item.tied.is_none() && item.mark == Mark::default() && item.place == Place::IDENTITY
+    }
+}
+
+impl Look {
+    fn pen(&self) -> Pen {
+        let (def, medium) = (&self.def, Medium::TechnicalPen);
+        let (size, dash, colour) = (def.size(medium), def.dash, def.colour);
+        Pen { medium, size, dash, colour, light: None, burn: None, rubs: false, ..Pen::default() }
+    }
+}
+
 fn changes(book: &Book, sheet: &Sheet, cut: &Cut, stamp: Stamp) -> Vec<Change> {
-    let look = |weight| Look { def: LayerDef { weight, ..LayerDef::new(String::new()) }, on: None };
-    let hidden = match book.layer_named(section::HIDDEN_LAYER, None) {
-        Some(layer) => Look { def: layer.def.clone(), on: Some(layer.id()) },
-        None => Look { def: LayerDef { dash: Dash::Dashed, ..look(HIDDEN).def }, on: None },
-    };
-    let (heavy, seen, fine) = (look(CUT), look(SEEN), look(FILL));
+    let Looks { heavy, seen, hidden, fine } = Looks::of(book);
     let scale = scale(cut);
     let mut count: HashMap<String, usize> = HashMap::new();
     let mut nth = |of: String| {

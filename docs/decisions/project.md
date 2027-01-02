@@ -288,6 +288,22 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Evidence:** `book/tests/book/file.rs`, the tests in `file/zip.rs` and `file/flate.rs` (each bit of a packed file turned), `a_packed_copy_stays_packed_until_it_is_unpacked` (cli).
 - **Would reverse:** nothing foreseen.
 
+## A file leaves out the lines that a cut makes again (10.5, 2027-01-02)
+
+- **Decision.** `Book::to_saved` is the book as a file keeps it: a line or a hatch of a view that is still as the engine made it is left out. The view is cut when it
+  comes in sight, as one that was never opened. The page's own save, Save, Save as, Share and the program's file use it. `to_json` stays the whole, for agents,
+  for exports and for a clean copy, as what reads those may have no engine.
+- **What stays:** a line that someone gave a look, a layer, a group or a mark, and one that anything in the file names, as a dimension does. That is looked up in
+  the text itself, so no kind of thing that names a line can be forgotten.
+- **Order.** A new line of a cut goes over the highest one there, a new hatch under the lowest. So where a person drew on a view, one line and one hatch stay to hold the
+  place, and what was drawn lies over or under the cut as it did. Among themselves the lines of a cut come back in the order in which a cut makes them: one that
+  someone brought to the front of the others, and left as it was else, loses that.
+- **The command line cuts first:** `svg`, `pdf`, `dxf`, `laser`, `issue`, `items`, `item` and `serve` have the views cut that the sheet shows. Before, a view that no window
+  had opened was printed as an empty frame, without a word.
+- **Rejected:** keeping them (a file three times as long once an agent had read the book, and each save with it); leaving out also what was touched, by a list of looks
+  (a second record of the same thing).
+- **Evidence:** `crates/cli/tests/cli/saved.rs`, `a_view_that_was_never_open_is_cut_before_it_is_written`.
+
 ## The strokes of a book are written in steps (10.5, 2027-01-02)
 
 - **Decision.** A new book writes what the pen gave as one list for each thing (x, y, pressure, lean, time): its decimals, the first number, and then

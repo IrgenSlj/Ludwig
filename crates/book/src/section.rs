@@ -321,6 +321,11 @@ pub(crate) fn is_of_cut(id: &str) -> bool {
     [CUT, SEEN, HIDDEN, FILL].iter().any(|kind| id.starts_with(kind))
 }
 
+/// The line of a view that a word of a book's text names, by itself or within the name of what stands for it elsewhere.
+pub(crate) fn names_cut(word: &str) -> Option<&str> {
+    [CUT, SEEN, HIDDEN, FILL].iter().find_map(|kind| word.get(word.find(kind)?..))
+}
+
 /// Whether it is a line that is hidden there.
 pub fn hidden(sheet: &Sheet, item: &Item) -> bool {
     item.meta.id.starts_with(HIDDEN) && follows(sheet)

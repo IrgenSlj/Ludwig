@@ -170,7 +170,7 @@ async function main() {
             if (name) (chrome.file.named = name), (document.title = `${name} · Ludwig`);
             return reply;
           }),
-        pack: () => chrome.file.mies.pack(pad.book()),
+        pack: () => chrome.file.mies.pack(pad.saved()),
         unpack: async (bytes) => {
           const { book, beside, packed } = await chrome.file.mies.read(bytes);
           chrome.file.mies.keep(beside, packed);
@@ -182,7 +182,7 @@ async function main() {
         store: new BookStore(STORE),
         former: slot(STORE),
         last: slot(`${STORE}:last`),
-        snapshot: () => pad.book(),
+        snapshot: () => pad.saved(),
         report,
       });
   const store = () => {

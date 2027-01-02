@@ -1,7 +1,8 @@
 //! A pad with our own engine, worked by hand and by call: what the tests of a whole job share.
 
+use ludwig_book::edit::{Stamp, Views};
 use ludwig_book::json;
-use ludwig_book::model::Part;
+use ludwig_book::model::{Book, Part};
 use ludwig_kernel::SolidKernel;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::gesture::{Phase, PointerInput};
@@ -20,6 +21,14 @@ pub fn pad(engine: bool) -> Pad {
     let figure = pad.book().sheets.last().unwrap().id().0;
     pad.command(Command::Select { sheet: figure }).unwrap();
     pad
+}
+
+/// The book as it is once its file was opened and its views were cut.
+pub fn opened(text: &str) -> Book {
+    let mut book = Book::from_json(text).unwrap();
+    let mut follower = ludwig_engine::cut::follower(Box::new(SolidKernel::default()));
+    follower.follow(&mut book, None, Views::All, Stamp { nonce: 5, at_ms: 5 });
+    book
 }
 
 pub fn call(pad: &mut Pad, row: &str, args: &str) {

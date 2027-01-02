@@ -20,6 +20,7 @@ mod no_solid;
 mod odd_input;
 mod pulled;
 mod refusals;
+mod saved;
 mod scaled;
 mod simple;
 mod stair_opening;

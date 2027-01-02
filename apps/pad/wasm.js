@@ -437,6 +437,10 @@ export class Pad {
   book() {
     return dec.decode(this.bytes(this.x.pad_book()));
   }
+  /** The book as its file keeps it: without what a cut of the solids makes again. */
+  saved() {
+    return dec.decode(this.bytes(this.x.pad_saved()));
+  }
   matrix() {
     return Array.from(new Float64Array(this.x.memory.buffer.slice(this.x.io_ptr(), this.x.io_ptr() + 48)));
   }

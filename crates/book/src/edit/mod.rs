@@ -51,6 +51,7 @@ pub(crate) use across::all as bring_lines;
 use change::change_for;
 use index::Index;
 pub(crate) use own::recall;
+pub(crate) use recut::Looks;
 pub use recut::{Followed, Follower, Views, follower, recut, stale};
 
 /// Steps kept for undo.

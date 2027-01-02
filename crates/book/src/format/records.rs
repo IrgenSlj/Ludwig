@@ -31,12 +31,19 @@ use ludwig_plane::snap::On;
 
 impl ToJson for Book {
     fn write(&self, out: &mut Out) {
+        self.write_with(&self.sheets, out);
+    }
+}
+
+impl Book {
+    /// The same with these in the place of its sheets.
+    pub(super) fn write_with(&self, sheets: &[impl ToJson], out: &mut Out) {
         out.in_steps = self.strokes == Strokes::Steps;
         out.obj()
             .field("format", &self.format)
             .field("project", &self.project)
             .field_if(self.strokes == Strokes::Steps, "strokes", &self.strokes)
-            .field("sheets", &self.sheets)
+            .field("sheets", &sheets)
             .field_if(!self.part_types.is_empty(), "part_types", &self.part_types)
             .field_if(!self.materials.is_empty(), "materials", &self.materials)
             .field_if(!self.parts.is_empty(), "parts", &self.parts)
@@ -78,8 +85,19 @@ impl FromJson for Book {
 impl ToJson for Sheet {
     fn write(&self, out: &mut Out) {
         // What stands for a line of another drawing is made again as the book is read.
-        let items: Vec<&Item> = across::saved(self).collect();
-        out.obj().field("head", &self.head).field("items", &items);
+        Less { sheet: self, items: across::saved(self).collect() }.write(out);
+    }
+}
+
+/// A sheet with some of its items.
+pub(super) struct Less<'a> {
+    pub sheet: &'a Sheet,
+    pub items: Vec<&'a Item>,
+}
+
+impl ToJson for Less<'_> {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("head", &self.sheet.head).field("items", &self.items);
     }
 }
 

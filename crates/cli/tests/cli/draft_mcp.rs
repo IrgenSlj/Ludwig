@@ -210,9 +210,11 @@ fn each_change_has_the_time_it_was_made_at() {
     assert_eq!(made.len(), 2);
 }
 
-/// The lines of the book's one section, each as long as it is wide.
+/// The lines of the book's one section once the file is opened, each as long as it is wide; the file itself has none of them.
 fn cut_on(path: &Path) -> Vec<f64> {
-    let book = Book::from_json(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let text = std::fs::read_to_string(path).unwrap();
+    let (bare, book) = (Book::from_json(&text).unwrap(), crate::bench::opened(&text));
+    assert_eq!(ludwig_book::section::views(&bare).next().unwrap().0.live().count(), 0);
     let (sheet, ..) = ludwig_book::section::views(&book).next().unwrap();
     let wide = |i: &ludwig_book::model::Item| {
         let Body::Path(line) = &i.body else { panic!() };

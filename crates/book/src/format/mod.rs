@@ -5,6 +5,7 @@ mod clean;
 mod fill;
 mod records;
 mod samples;
+mod worked;
 
 pub use clean::{Clean, clean, in_steps};
 

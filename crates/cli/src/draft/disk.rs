@@ -88,7 +88,7 @@ impl Beside {
     /// The bytes of the file at `path` with `book` in it.
     pub fn encode(&self, path: &Path, book: &Book) -> Result<Vec<u8>, String> {
         let receipts = serde_json::to_string(&self.receipts).expect("receipts are plain data");
-        let text = book.to_json();
+        let text = book.to_saved();
         if !own(path, &self.parts, self.packed) {
             let fields = text.strip_suffix('}').expect("the book codec writes an object");
             return Ok(format!("{fields},\"{SAVED_COMMITS}\":{receipts}}}\n").into_bytes());

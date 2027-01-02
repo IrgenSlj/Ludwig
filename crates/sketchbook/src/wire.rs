@@ -540,6 +540,12 @@ impl Bridge {
         self.put(json.as_bytes())
     }
 
+    /// Writes the book as its file keeps it ([`Book::to_saved`]); returns its length.
+    pub fn saved(&mut self) -> u32 {
+        let json = self.pad.book().to_saved();
+        self.put(json.as_bytes())
+    }
+
     /// Writes the parts and the paths they are made from, where they are other than in the book whose sign is in the first `len` bytes
     /// ([`Book::travels`]); returns the length.
     pub fn parts_since(&mut self, len: usize) -> u32 {
