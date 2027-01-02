@@ -65,6 +65,13 @@ pub extern "C" fn solid_follow(n: u32) -> u32 {
     }
 }
 
+/// How often it read another book ([`Host::reads`]).
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn solid_reads() -> u32 {
+    HOST.with(|h| h.borrow().reads())
+}
+
 /// Cuts the sections of the book in the buffer's first `n` bytes ([`Host::cut`]); the length of the cuts' JSON, or
 /// [`REFUSED`] plus the length of the reason.
 #[allow(unsafe_code)]

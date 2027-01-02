@@ -195,8 +195,8 @@ export class Ground {
     gl.disable(gl.SCISSOR_TEST);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const clip = this.counted(shade, solids, went, (count) => {
-      if (!went.length && !whole) pace.tries(count);
+    const clip = this.counted(shade, solids, went, whole, (count) => {
+      if (!went.length && !whole) pace.tries(count, solids.rows.length);
       count(Math.min(went.length ? FEW : this.sky.length, whole ? Infinity : pace.fits(true)) - shade.spots);
     });
     const [low, high] = [-1, 1].map((n) => [0, 1].map((k) => (n - clip[12 + k]) / clip[5 * k]));
@@ -223,13 +223,13 @@ export class Ground {
   more({ shade }, solids) {
     this.brush.onto = null; // what was painted last may have gone into a frame that is no more
     if (this.of !== shade || !shade.spots) this.begin(shade, solids, [], false);
-    else this.counted(shade, solids, [], (count) => count(this.brush.pace.fits(!this.slow)));
+    else this.counted(shade, solids, [], false, (count) => count(this.brush.pace.fits(!this.slow)));
     this.brush.gl.bindVertexArray(null); // or a mesh that comes now is written into it
     return shade.laid;
   }
 
-  /** Has `counts` add spots to the sums, by a function that takes how many, and smooths them into the square. The matrix from the model to it. */
-  counted(shade, solids, went, counts) {
+  /** Has `counts` add spots to the sums, by a function that takes how many, and smooths them into the square: a picture is not waited for to time it. The matrix from the model to it. */
+  counted(shade, solids, went, whole, counts) {
     const { gl, batch } = this.brush;
     const { placed, clip } = this.brush.going(solids.rows, shade.over, went, [0, 0], 0);
     const casts = (p) => p.look[TONE + 4]; // through the others light goes
@@ -258,7 +258,7 @@ export class Ground {
     if (!this.slow || shade.spots === sky.length) {
       const all = sky.slice(0, shade.spots).reduce((sum, { count }) => sum + count, 0) / 255;
       const ease = () => this.eased(shade.spots, Array(SUMS).fill(1 / all), shade);
-      if (went.length || this.brush.pace.whole) ease();
+      if (went.length || whole || this.brush.pace.whole) ease();
       else this.brush.pace.eases(ease);
       shade.laid = true;
     }

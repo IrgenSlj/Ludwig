@@ -47,6 +47,8 @@ pub struct Host {
     text: Vec<u8>,
     cuts: Option<String>,
     told: Option<(Vec<u8>, String)>,
+    /// How often it read another book than it had: one that a program only tries counts too.
+    reads: u32,
     /// The corners of what was named last, for [`Move::Near`] and [`Move::About`].
     named: Vec<Corners>,
     /// The least of the book that was followed last.
@@ -142,6 +144,7 @@ impl Default for Host {
             text: Vec::new(),
             cuts: None,
             told: None,
+            reads: 0,
             named: Vec::new(),
             book: Book::new(""),
             positions: HashMap::new(),
@@ -397,6 +400,11 @@ impl Host {
         Ok(json::to_string(&File(made)))
     }
 
+    /// A number that is another once it has read another book, by whichever way.
+    pub fn reads(&self) -> u32 {
+        self.reads
+    }
+
     fn read(&mut self, text: &[u8]) -> Result<(), String> {
         if self.text == text {
             return Ok(());
@@ -412,6 +420,7 @@ impl Host {
         }
         self.book = book;
         (self.text, self.cuts, self.told) = (read.to_vec(), None, None);
+        self.reads = self.reads.wrapping_add(1);
         Ok(())
     }
 

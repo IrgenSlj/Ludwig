@@ -550,6 +550,21 @@ fn it_cuts_the_sections_and_the_view_still_hears_what_is_new() {
     assert!(host.cut(b"{").is_err());
 }
 
+/// Whoever follows the book elsewhere knows by it that the solids are still those, and that a call which was only tried left others here.
+#[test]
+fn it_counts_how_often_it_read_another_book() {
+    let (mut host, mut book) = (Host::default(), book());
+    let first = book.of_parts().to_json();
+    let mut reads = |text: &str| {
+        host.cut(text.as_bytes()).unwrap();
+        host.reads()
+    };
+    assert_eq!([reads(&first), reads(&first)], [1, 1]);
+    let path = rectangle([100.0, 200.0], [1100.0, 1380.0]);
+    edit(&mut book, vec![Edit::Reshape { sheet: plan(), id: ItemId("opening".into()), path }]);
+    assert_eq!([reads(&book.of_parts().to_json()), reads(&first)], [2, 3]);
+}
+
 /// Points on a line under the book are answered with the cuts; the same book without them is not that answer.
 #[test]
 fn it_tells_what_lies_at_the_points_asked_for() {

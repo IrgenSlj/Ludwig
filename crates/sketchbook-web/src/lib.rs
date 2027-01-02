@@ -189,6 +189,13 @@ pub extern "C" fn pad_parts() -> u32 {
     with(|b| b.parts())
 }
 
+/// Writes the sign of the book that the solids are made from (`Bridge::made_from`).
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pad_made_from() -> u32 {
+    with(|b| b.made_from())
+}
+
 /// Writes what the tool in hand shows in the model, for the 3D view (`Bridge::space`).
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]

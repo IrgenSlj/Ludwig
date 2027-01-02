@@ -41,19 +41,19 @@ const REFUSED = 0x80000000;
  */
 export class Solids {
   /**
-   * `parts()` gives the book's parts as the module takes them, `figures(all)` the lines that make no solid, or all that is drawn on its views, `reach(all)` their boxes, `section(id)` where that section cuts them; `say(text)` tells the person something; `came()` is called
+   * `parts()` gives the book's parts as the module takes them, `madeFrom()` a sign that stays while those do, `figures(all)` the lines that make no solid, or all that is drawn on its views, `reach(all)` their boxes, `section(id)` where that section cuts them; `say(text)` tells the person something; `came()` is called
    * when the module has come and a section waits to be cut; `named()` when the kept views or a view's name have changed;
    * `pick(picked, { more, touch, seen })` at a click: the part that lies there, `{ part, place }`, or null, with `more` beside the others, by a finger or not, and the point itself, as a line may lie before the part;
    * `meets(seen)` whether a line lies there;
    * `open(part)` when it is pressed twice;
    * `framed()` when the window that Zoom waits for is drawn; `send(command)` and `space()` as `Sight` takes them.
    */
-  constructor(doc, { parts, figures, reach, section, meets, say, wakes, came, named, pick, open, framed, send, space }) {
+  constructor(doc, { parts, madeFrom, figures, reach, section, meets, say, wakes, came, named, pick, open, framed, send, space }) {
     this.canvas = doc.getElementById('solid');
     this.words = doc.getElementById('solid-facts');
     this.facts = new Facts(this.words, () => this.faults());
     this.body = doc.body;
-    Object.assign(this, { parts, figures, reach, section, meets, say, wakes, came, named, pick, open, framed });
+    Object.assign(this, { parts, madeFrom, figures, reach, section, meets, say, wakes, came, named, pick, open, framed });
     this.views = []; // those in sight
     this.eye = null; // the one last touched
     this.alone = false; // no 2D view is in sight
@@ -296,12 +296,22 @@ export class Solids {
     this.stale = false;
     this.portraits.clear();
     this.brush.redrawn();
+    // A line on a drawing makes no solid: they stand as they are, with their shade, and only the lines are others. Unless the module has read
+    // another book since, as it does for a call that is only tried.
+    const from = this.madeFrom();
+    const { read } = this;
+    if (!this.anew && read?.by === this.x && read.nth === this.x.solid_reads() && from.length === read.from.length && from.every((byte, i) => byte === read.from[i])) {
+      for (const v of this.views) this.stand(v);
+      return this.followed?.();
+    }
+    this.read = null;
     const book = this.parts();
     const at = this.x.io_reserve(book.length);
     new Uint8Array(this.x.memory.buffer, at, book.length).set(book);
     const len = this.x.solid_follow(book.length);
     if (len & REFUSED) return this.say(`The solids did not follow: ${new TextDecoder().decode(this.bytes(len & 0x7fffffff))}`);
     const { parts, views, labels } = this.json(len);
+    this.read = { from, by: this.x, nth: this.x.solid_reads() };
     this.labels = labels;
     // A part that has just lost its solid, or never got one: its list says so too, but only when it is open.
     const known = (r) => this.rows.some((was) => was.id === r.id && was.refused);

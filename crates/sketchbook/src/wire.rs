@@ -536,6 +536,12 @@ impl Bridge {
         self.put(json.as_bytes())
     }
 
+    /// Writes the sign of that book ([`ludwig_book::least::MadeFrom`]): while it is the same, so are the solids; returns its length.
+    pub fn made_from(&mut self) -> u32 {
+        let sign = self.pad.book().made_from();
+        self.put(sign.bytes())
+    }
+
     /// Writes what is drawn on the views of the building, in the model ([`ludwig_book::figures::Painted::bytes`]), or of it only
     /// what makes no solid; returns the length.
     pub fn figures(&mut self, all: bool) -> u32 {

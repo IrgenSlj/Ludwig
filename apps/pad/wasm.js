@@ -242,6 +242,11 @@ export class Pad {
     return this.bytes(this.x.pad_parts()).slice();
   }
 
+  /** The drafting module only: the sign of what the solids are made from, another once that has changed. */
+  madeFrom() {
+    return this.bytes(this.x.pad_made_from()).slice();
+  }
+
   /** The drafting module only: what is drawn on the views of the building, in the model (`figures::Painted::bytes`). */
   figures(all) {
     return this.bytes(this.x.pad_figures(all ? 1 : 0)).slice();

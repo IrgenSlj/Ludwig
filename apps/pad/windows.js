@@ -77,7 +77,7 @@ export class Windows {
     this.keys = new ViewKeys(doc, this);
     this.turned = false; // a sketch was laid over the model, and is to be painted at once
     this.beneath = new Beneath(solids, {
-      read: (all) => [pad.parts(), ...(all === undefined ? [] : [pad.figures(all)])],
+      read: (all) => [pad.madeFrom(), ...(all === undefined ? [] : [pad.figures(all)])],
       dress: () => [this.deep, ...(this.now?.parts ?? []), ...(this.last?.parts ?? [])].find((p) => p && inSpace(p))?.dress,
       again: () => {
         for (const p of [painter, ...this.panes.map((pane) => pane.painter)]) p.again();

@@ -18,10 +18,8 @@ use crate::places::Places;
 use crate::refs::CurveRef;
 use crate::refused::EditError;
 use crate::roof::Roof;
-use crate::section;
 use crate::terrain::Terrain;
 use ludwig_math::tol::RESOLUTION;
-use std::collections::{HashMap, HashSet};
 
 /// What is made of a part and another one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -343,57 +341,6 @@ pub fn axis(item: &Item, span: usize) -> Option<[Point2; 2]> {
 /// Whether an outline can be carried along this: a drafted path.
 pub fn carries(item: &Item) -> bool {
     matches!(&item.body, Body::Path(_))
-}
-
-impl Book {
-    /// The least of the book its parts are made from and cut by: the parts, of their figures only the paths they name, and
-    /// the sections without their lines.
-    /// The kept views go with them, to be looked from, and the layers and levels, which a part's colour may go by.
-    /// Following it gives the same solids as following the whole book, however much ink that holds.
-    pub fn of_parts(&self) -> Book {
-        let parts: Vec<Part> = self.parts.iter().filter(|p| !p.meta.deleted).cloned().collect();
-        // A path may be named by many parts. Look it up by figure, but keep the book's order on the wire.
-        let mut paths: HashMap<&str, HashSet<&str>> = HashMap::new();
-        for part in &parts {
-            paths.entry(&part.def.of.0).or_default().extend(part.def.drawn().map(|id| id.0.as_str()));
-        }
-        for (on, line) in self.live_eyes().filter_map(|e| e.def.walk.as_ref()?.by.line()) {
-            paths.entry(&on.0).or_default().insert(&line.0);
-        }
-        let least = |sheet: &Sheet| {
-            let named = paths.get(sheet.head.meta.id.as_str());
-            if sheet.head.meta.deleted || (named.is_none() && !section::follows(sheet)) {
-                return None;
-            }
-            // A view needs its plane even when none of its lines are used.
-            let items = named.map_or_else(Vec::new, |ids| {
-                sheet.live().filter(|i| ids.contains(i.meta.id.as_str())).cloned().collect()
-            });
-            // Its other lines are left out, so whether it stays where it is, is said here; if it does, its own plane is its zero.
-            let mut least = Sheet { head: sheet.head.clone(), items };
-            if sheet.head.stands.is_some() && section::standing(self, sheet).is_none() {
-                section::settle(&mut least);
-            }
-            Some(least)
-        };
-        let sheets = self.sheets.iter().filter_map(least).collect();
-        Book {
-            format: self.format.clone(),
-            project: self.project.clone(),
-            sheets,
-            parts,
-            part_types: self.part_types.clone(),
-            materials: self.materials.clone(),
-            layers: self.layers.clone(),
-            prints: Vec::new(),
-            eyes: self.live_eyes().cloned().collect(),
-            levels: self.levels.clone(),
-            line_types: Vec::new(),
-            grids: self.grids.clone(),
-            recipes: Vec::new(),
-            uses: Vec::new(),
-        }
-    }
 }
 
 fn closed<'a>(book: &Book, figure: &'a Sheet, id: &ItemId) -> Result<&'a Item, EditError> {

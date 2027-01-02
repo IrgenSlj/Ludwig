@@ -1,12 +1,13 @@
 // How much of the sky's shade this machine can count within a frame. It is timed, not guessed from the name of its graphics: a machine without a
 // graphics card needs 100 times as long for a spot of the sky as one with it, and longer still to smooth what it counted. What does not fit waits
-// until the view stands and no hand moves (settle3d.js), so a shade never stops a hand.
+// until the view stands and no hand moves (settle3d.js), so a shade never stops a hand. To time it the page must wait for the graphics, so it
+// is done a few times and then no more, until there is much more to count.
 
 /** The time that the shade may take after a change, ms. */
 const ROOM = 64;
 /** Spots that are timed, and the fewest that are counted at a time. */
 export const TRIED = 8;
-/** So many times are kept, and the shortest counts: one that fell beside other work says nothing of the machine. */
+/** So many times are taken, and the shortest counts: one that fell beside other work says nothing of the machine. */
 const KEPT = 5;
 
 export class Pace {
@@ -14,6 +15,7 @@ export class Pace {
     this.gl = gl;
     this.times = []; // ms for a spot
     this.smooths = []; // ms for a smoothing
+    this.of = 0; // how many solids threw the shade that was timed
     this.whole = false; // all at once, whatever it takes: for a check that reads the finished shade
   }
 
@@ -24,18 +26,21 @@ export class Pace {
 
   /** Times `count`, which counts as many spots as it is told. The first time of all it runs once before, as the graphics make ready then. A quick
    * machine is timed again with more, as the start alone takes longer than a few spots there. */
-  tries(count) {
+  tries(count, solids) {
+    if (solids > 1.5 * this.of) Object.assign(this, { of: solids, times: [] });
+    if (this.times.length === KEPT) return;
     if (!this.times.length) count(TRIED);
     const [few, more] = [TRIED, 4 * TRIED];
     let took = this.takes(count, few);
     if (took * 4 * more < ROOM) took = this.takes(count, more);
-    this.times = [...this.times.slice(1 - KEPT), took];
+    this.times.push(took);
   }
 
   /** Times `ease`, which smooths what was counted. */
   eases(ease) {
+    if (this.smooths.length === KEPT) return ease();
     if (!this.smooths.length) ease(); // the graphics make ready
-    this.smooths = [...this.smooths.slice(1 - KEPT), this.takes(ease, 1)];
+    this.smooths.push(this.takes(ease, 1));
   }
 
   /** How long each of so many spots takes, ms, without what the waiting alone takes. */

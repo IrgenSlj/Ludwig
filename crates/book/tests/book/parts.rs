@@ -334,6 +334,35 @@ fn rising(item: &str, span: usize, degrees: f64, rise: f64) -> Definition {
     Definition { how: How::Turn(turn), ..frame() }
 }
 
+/// The sign of what the solids are made from goes with [`Book::of_parts`]: another one where that is another, the same where it is the same.
+#[test]
+fn what_the_solids_are_made_from_is_known_by_its_sign() {
+    let (mut book, mut h) = scene();
+    let on = |id: &str, def| Edit::AddPart { id: pid(id), def };
+    commit(&mut book, &mut h, vec![on("a", frame()), on("b", turned("open", 1, 90.0))], st(2)).unwrap();
+    let mut was = (book.made_from(), book.of_parts().to_json());
+    let mut alike = Vec::new();
+    for (n, step) in ["line", "undo", "part", "undo", "redo", "named", "gone", "undo"].into_iter().enumerate() {
+        let stamp = st(10 + n as u32);
+        let edit = match step {
+            "line" => add("beside", rectangle(p(50.0, 50.0), p(60.0, 60.0))),
+            "part" => on("c", frame()),
+            "named" => Edit::SetPart { id: pid("a"), def: Definition { name: "Another".into(), ..frame() } },
+            _ => Edit::DeletePart { id: pid("b") },
+        };
+        match step {
+            "undo" => assert!(undo(&mut book, &mut h, stamp)),
+            "redo" => assert!(redo(&mut book, &mut h, stamp)),
+            _ => commit(&mut book, &mut h, vec![edit], stamp).unwrap(),
+        }
+        let now = (book.made_from(), book.of_parts().to_json());
+        assert_eq!(now.0 == was.0, now.1 == was.1, "{step}");
+        alike.push(now.0 == was.0);
+        was = now;
+    }
+    assert_eq!(alike, [true, true, false, false, false, false, false, false], "a line beside them makes no solid");
+}
+
 #[test]
 fn a_turned_part_reads_back_and_takes_its_line_along() {
     let (mut book, mut h) = scene();

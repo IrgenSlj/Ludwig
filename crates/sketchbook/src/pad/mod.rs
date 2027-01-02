@@ -945,9 +945,7 @@ impl Pad {
     /// a note: a part that had none before, or that it is not there yet to answer. The solids there would be come with it, and
     /// what lies at `points`. A call that touches no part does not ask, unless `asked` to.
     fn unbuilt(&mut self, to: &Book, asked: bool, points: &[[f64; 3]]) -> Result<Tried, String> {
-        // As text, for which the code is there already.
-        let made_from = |book: &Book| book.of_parts().to_json();
-        let asks = |_: &&mut Follower| asked || !to.parts.is_empty() && made_from(to) != made_from(&self.book);
+        let asks = |_: &&mut Follower| asked || !to.parts.is_empty() && to.made_from() != self.book.made_from();
         let Some(engine) = self.follower.as_mut().filter(asks) else { return Ok(Default::default()) };
         let Some(Built { left, solids, held, apart, .. }) = engine.built(to, points) else {
             let note = Some("not tried as a solid yet: the engine is still loading".into());

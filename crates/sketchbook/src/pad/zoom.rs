@@ -35,6 +35,7 @@ pub(super) fn extent(book: &Book, id: &SheetId, cache: &mut Cache) -> Option<Bou
 pub(super) fn drawn(book: &Book, id: &SheetId, cache: &mut Cache) -> Option<Bounds> {
     let sheet = book.sheet(id)?;
     let whole = beside::of_figure(book, sheet, None);
+    cache.fill(book, id, sheet.live().chain(&whole));
     let each = sheet.live().chain(&whole).filter_map(|item| cache.get(book, id, item).extent());
     Bounds::of(each.flat_map(|b| [b.min, b.max]))
 }
@@ -52,6 +53,7 @@ pub(super) fn opening(book: &Book, id: &SheetId, cache: &mut Cache) -> Option<Bo
     if sheet.head.rect.is_some() || shown_whole(&sheet.head) {
         return extent(book, id, cache);
     }
+    cache.fill(book, id, sheet.live());
     let drawn = sheet.live().filter_map(|item| cache.get(book, id, item).extent()).collect();
     main_of(drawn).or_else(|| extent(book, id, cache))
 }

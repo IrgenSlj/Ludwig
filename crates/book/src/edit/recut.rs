@@ -7,6 +7,7 @@ use crate::bounds::{Bounds, path_bounds};
 use crate::facts;
 use crate::hatch::{self, PX_PER_MM};
 use crate::layer::{LayerDef, LayerId, Layered, Own};
+use crate::least::MadeFrom;
 use crate::model::{
     Anchor, Body, Book, Hatch, Item, ItemId, PartId, Path, Pen, Place, PlaceId, Sheet, SheetHead, SheetId,
 };
@@ -73,6 +74,8 @@ pub fn stale(book: &Book, cut: &Cut) -> bool {
 /// follows from it are one step and one revision, and it says of a book which parts it has no solid for.
 pub struct Follower {
     ask: Ask,
+    /// Its views as it cut them last, and the book they were cut of: a change that no solid is made from does not ask again.
+    kept: Option<(MadeFrom, Built)>,
     uncut: Vec<(SheetId, String)>,
     veils: Veils,
 }
@@ -91,7 +94,7 @@ pub struct Followed {
 /// The follower whose engine is `ask`.
 pub fn follower<B: Into<Built>>(mut ask: impl FnMut(&Book, Option<&Asked>) -> Option<B> + 'static) -> Follower {
     let ask = Box::new(move |book: &Book, asked: Option<&Asked>| ask(book, asked).map(Into::into));
-    Follower { ask, uncut: Vec::new(), veils: Veils::default() }
+    Follower { ask, kept: None, uncut: Vec::new(), veils: Veils::default() }
 }
 
 impl Follower {
@@ -112,18 +115,26 @@ impl Follower {
         if section::views(book).next().is_none() {
             return Followed::default();
         }
-        let Some(Built { cuts, looks, .. }) = (self.ask)(book, None) else { return Followed::default() };
-        let mut changed = recut(book, history, &cuts, stamp);
-        let ask = &mut self.ask;
+        let from = book.made_from();
+        if self.kept.as_ref().is_none_or(|(of, _)| *of != from) {
+            self.kept = (self.ask)(book, None).map(|built| (from, built));
+        } else {
+            // A change of the solids that forgot to say so is found by any test.
+            debug_assert_eq!((self.ask)(book, None).map(|b| b.cuts).as_ref(), self.kept.as_ref().map(|(_, b)| &b.cuts));
+        }
+        let Self { ask, kept: Some((_, Built { cuts, looks, .. })), uncut, veils } = self else {
+            return Followed::default();
+        };
+        let mut changed = recut(book, history, cuts, stamp);
         let mut behind =
             |book: &Book, lines| ask(book, Some(&Asked { lines, ..Asked::default() })).map(|built| built.behind);
-        changed |= self.veils.tell(book, &looks, &mut behind);
-        let was = std::mem::take(&mut self.uncut);
-        self.uncut.extend(cuts.into_iter().filter_map(|c| {
+        changed |= veils.tell(book, looks, &mut behind);
+        let was = std::mem::take(uncut);
+        uncut.extend(cuts.iter().filter_map(|c| {
             let left = if c.loops.is_empty() { "is empty" } else { "shows only its cut" };
-            Some((c.sheet, format!("{left}: {}", c.why?)))
+            Some((c.sheet.clone(), format!("{left}: {}", c.why.as_ref()?)))
         }));
-        let new = self.uncut.iter().find(|now| !was.contains(now));
+        let new = uncut.iter().find(|now| !was.contains(now));
         let name = |id: &SheetId| book.sheet(id).map_or("", |s| &s.head.name).to_owned();
         Followed { changed, notice: new.map(|(id, why)| format!("{} {why}", name(id))) }
     }
