@@ -59,8 +59,14 @@ fn click(r: &mut Rig, (x, y): (f64, f64)) -> Option<FitsView> {
     r.pad.chrome().fits
 }
 
+/// What can be pressed: the keys of the groups that are not grey, then those after them.
 fn ids(fits: &FitsView) -> Vec<&'static str> {
-    fits.keys.iter().map(|k| k.id).collect()
+    let of_groups = fits.groups.iter().flat_map(|g| g.keys.iter().map(|k| k.id).filter(|id| !g.idle.contains(id)));
+    of_groups.chain(fits.keys.iter().map(|k| k.id)).collect()
+}
+
+fn names(fits: &FitsView) -> Vec<&'static str> {
+    fits.groups.iter().map(|g| g.name).collect()
 }
 
 fn count(r: &Rig) -> usize {
@@ -70,19 +76,88 @@ fn count(r: &Rig) -> usize {
 #[test]
 fn only_what_changes_something_has_a_key() {
     let mut r = rig();
-    let (common, end) = (["make_block", "to_front", "to_back", "put_on_layer"], ["properties", "choose", "delete"]);
+    let show = ["hide", "hide_others", "lock", "lock_others"];
+    let end = ["to_front", "to_back", "choose", "delete", "properties"];
     choose(&mut r, &[A, B]);
     let two = wheel(&mut r, BESIDE).unwrap();
     assert_eq!(two.chosen, 2, "beside everything the choice stays");
-    assert_eq!(ids(&two), [&["join", "group"], &common[..], &end].concat());
+    assert_eq!(ids(&two), [&show[..], &["put_on_layer", "group", "make_block", "join"], &end].concat());
     // The ends of these do not meet, and one of them lies on a layer.
     choose(&mut r, &[A, C]);
     let apart = wheel(&mut r, BESIDE).unwrap();
-    assert_eq!(ids(&apart), [&["group"], &common[..], &["hide_layer", "layer_alone"], &end].concat());
+    // The project has one layer, so to set it alone changes nothing.
+    let layer = ["put_on_layer", "work_on_layer", "hide_layer", "lock_layer"];
+    assert_eq!(ids(&apart), [&show[..], &layer, &["group", "make_block"], &end].concat());
+    assert_eq!((names(&two), names(&apart)), (vec!["Show", "Layer", "Together"], vec!["Show", "Layer", "Together"]));
+    let all = |fits: &FitsView| fits.groups.iter().map(|g| g.keys.len()).collect::<Vec<_>>();
+    assert_eq!(all(&two), all(&apart), "a key that does nothing is grey, and none moves");
     r.cmd(r#"{"do":"run","id":"group"}"#);
     assert_eq!(r.pad.chrome().fits, None, "a command puts the keys away");
     let tied = wheel(&mut r, BESIDE).unwrap();
-    assert_eq!(ids(&tied)[0], "ungroup", "one group is not tied again");
+    let tied = ids(&tied);
+    assert!(tied.contains(&"ungroup") && !tied.contains(&"group"), "one group is not tied again");
+}
+
+/// What is out of sight cannot be chosen: with nothing chosen the window has what brings it back (V557).
+#[test]
+fn what_is_hidden_comes_back_from_the_window_with_nothing_chosen() {
+    let mut r = rig();
+    let none = wheel(&mut r, BESIDE).unwrap();
+    assert!(none.groups.is_empty(), "nothing is hidden or locked: {:?}", names(&none));
+    choose(&mut r, &[A]);
+    r.cmd(r#"{"do":"run","id":"hide"}"#);
+    let shown = wheel(&mut r, BESIDE).unwrap();
+    assert_eq!((shown.chosen, names(&shown), ids(&shown)), (0, vec!["Show"], vec!["show_all"]));
+    r.cmd(r#"{"do":"run","id":"show_all"}"#);
+    assert!(r.pad.book().sheets.iter().flat_map(|s| s.live()).all(|i| !i.mark.off.hidden));
+    choose(&mut r, &[A]);
+    r.cmd(r#"{"do":"run","id":"hide_others"}"#);
+    r.cmd(r#"{"do":"cancel"}"#);
+    let back = ids(&wheel(&mut r, BESIDE).unwrap());
+    assert_eq!(back, ["hide_others", "show_all"], "the same again brings the others back");
+}
+
+/// Each key that is not grey does what its command does, for lines, a group and a solid, on a drawing and in 3D.
+#[test]
+fn each_key_of_the_groups_changes_something_and_a_grey_one_nothing() {
+    let solid = |r: &mut Rig| {
+        r.cmd(r#"{"do":"row","id":"rectangle","sheet":"sill","args":{"corners":[[0,1000],[400,1400]]}}"#);
+        let outline = r.drawn().pop().unwrap().meta.id;
+        r.cmd(&format!(r#"{{"do":"row","id":"extrude","sheet":"sill","args":{{"outline":"{outline}","depth":300,"holes":[],"name":"Block"}}}}"#));
+        let part = r.pad.book().parts.last().unwrap().meta.id.clone();
+        r.in_3d();
+        r.cmd(&format!(r#"{{"do":"part","part":"{part}"}}"#));
+    };
+    type Case<'a> = (&'a str, &'a dyn Fn(&mut Rig));
+    let cases: [Case; 4] = [
+        ("a line", &|r| choose(r, &[A])),
+        ("a line on a layer", &|r| choose(r, &[C])),
+        ("a group", &|r| {
+            choose(r, &[A, B]);
+            r.cmd(r#"{"do":"run","id":"group"}"#);
+        }),
+        ("a solid", &solid),
+    ];
+    for (of, make) in cases {
+        let fresh = || {
+            let mut r = rig();
+            make(&mut r);
+            r.cmd(r#"{"do":"aside","at":[300,200],"wheel":true}"#);
+            r
+        };
+        let fits = fresh().pad.chrome().fits.unwrap();
+        assert!(names(&fits).starts_with(&["Show"]), "{of}");
+        for (group, key) in fits.groups.iter().flat_map(|g| g.keys.iter().map(move |k| (g, k.id))) {
+            // These two ask where, or which layer.
+            if ["make_block", "put_on_layer", "work_on_layer"].contains(&key) {
+                continue;
+            }
+            let mut r = fresh();
+            let was = r.pad.book().clone();
+            r.cmd(&format!(r#"{{"do":"run","id":"{key}"}}"#));
+            assert_eq!(*r.pad.book() != was, !group.idle.contains(&key), "{key} over {of}");
+        }
+    }
 }
 
 /// Properties and Choose by are a key away from what is chosen (V289), and say their shortcut; open already, they have no key

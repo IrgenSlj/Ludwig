@@ -101,8 +101,7 @@ pub fn act(marks: &mut [(Mark, bool)], act: Act) {
             Act::Alone(_) if to == now => {}
             Act::Alone(_) => mark.was.push(Before { at: deep + 1, off: now }),
             Act::SwapHidden | Act::SwapLocked => mark.was.clear(),
-            // What a hand says of it holds from now on, also where it was so already.
-            _ if picked => mark.was.clear(),
+            _ if picked => mark.holds(act),
             _ => {}
         }
     }
@@ -112,6 +111,23 @@ impl Mark {
     /// Nothing is said of it, as of nearly all.
     pub fn is_none(&self) -> bool {
         *self == Self::default()
+    }
+
+    /// What a hand says of it holds from now on, also where it was so already and once the others are back. Of what it says nothing of,
+    /// going back still brings what was: to unlock all leaves it known which are hidden only for now.
+    fn holds(&mut self, said: Act) {
+        let Off { hidden, faded, locked } = self.off;
+        for Before { off, .. } in &mut self.was {
+            if matches!(said, Act::Hide | Act::Show | Act::Free) {
+                (off.hidden, off.faded) = (hidden, faded);
+            }
+            if matches!(said, Act::Lock | Act::Unlock | Act::Free) {
+                off.locked = locked;
+            }
+        }
+        if self.was.iter().all(|b| b.off == self.off) {
+            self.was.clear();
+        }
     }
 
     /// Its fields beside those of the thing it lies on, each where it says something.

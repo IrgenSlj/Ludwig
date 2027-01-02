@@ -261,9 +261,18 @@ impl Pad {
         self.with_layers(way, goes, layers)
     }
 
-    /// Whether what is picked lies on a layer, or some of it.
-    pub(super) fn on_layers(&self) -> bool {
-        self.layers_of(&self.picked_now()).iter().any(Option::is_some)
+    /// Whether the command would change something for the layers that what is picked lies on.
+    pub(super) fn would_by_layer(&self, row: &CommandSpec) -> bool {
+        let on: Vec<LayerId> = self.layers_of(&self.picked_now()).into_iter().flatten().collect();
+        let what = match row.id {
+            id if id == l::LAYER_ALONE.id => Mends::Alone(Others::Hidden),
+            id if id == l::HIDE_LAYER.id => Mends::Hide,
+            id if id == l::LOCK_LAYER.id => Mends::Lock,
+            _ => return !on.is_empty(),
+        };
+        let (of, here) = (self.whose().of(), self.layers_on());
+        let back = matches!(what, Mends::Alone(_)) && self.book.layers_deep(of, here) > 0;
+        !on.is_empty() && (back || !self.book.mend_layers(of, here, what, &on).is_empty())
     }
 
     /// The layers these lie on, each once; `None` for what lies on none.
@@ -356,7 +365,7 @@ impl Pad {
     }
 
     /// The drawing whose layers are meant: with 3D in hand, the model's.
-    fn layers_on(&self) -> Option<&SheetId> {
+    pub(super) fn layers_on(&self) -> Option<&SheetId> {
         (!self.in_space).then_some(&self.sheet)
     }
 

@@ -229,8 +229,12 @@ body:is([data-ground=blueprint],[data-ground=blackboard]) :is(#grid,#layers) .ib
 #fits .tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;padding-bottom:6px}
 #fits .tiles .of{grid-column:1/-1;padding:4px 4px 0;font-size:11px;opacity:.7}
 #fits .word{grid-column:span 2;font-size:12px}
+#fits .named{grid-template-columns:56px repeat(3,1fr);padding:4px 0;border-top:1px solid color-mix(in srgb,var(--win-ink) 16%,transparent)}
+#fits .named .of{grid-column:1;padding:7px 0 0 4px}
+#fits .named .word{grid-column:auto}
 #fits .tile{display:grid;place-items:center;height:40px;padding:0}
 #fits .tile.word{height:28px}
+#fits .tile:disabled{opacity:.35}
 @media (pointer:coarse){#fits .tile,#fits .tile.word{height:44px}}
 #fits .fit:focus-visible{outline-offset:-2px}
 #fits .snap{grid-column:span 3;grid-template-columns:18px 1fr;gap:6px;height:32px;padding:0 6px;font-size:12px;justify-items:start}

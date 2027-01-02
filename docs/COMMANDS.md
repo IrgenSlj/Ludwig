@@ -35,7 +35,10 @@ is a value. A key, a menu, a typed word and a tool call bind an id; none gives i
 - **A mouse:** the left button picks, draws and takes places, and moves no view. The right button, held, turns a view of 3D and scrolls a drawing; with Shift it zooms both, up for closer, about where it went down (V518). The wheel zooms to the pointer, pressed it moves the view, twice it shows all;
   with Shift it scrolls up and down, with Alt sideways (V287, V288, V318).
 - **The wheel clicked,** not dragged, opens the window of commands at the pointer, whatever is chosen or in hand, which both stay (V393): the usual commands of the mode as pictures, then groups and blocks, and the layer commands as words. Below them stand the last
-  command, what would change something of what is chosen, and the latest ones (V394, V396).
+  command and the latest ones (V394, V396).
+- **Over what is chosen** it has groups that always stand in one order (V557): Show (hide and lock, the others too, show or unlock all), Layer, Together (group, block,
+  join, what lies over what), then Choose by, Delete, and Properties at the bottom. A group with nothing for what is chosen is left out; in one that stands a key that would
+  change nothing is grey. With nothing chosen, Show is there while something is hidden or locked. Two fingers tapped bring the groups on glass.
 - **That window is one's own** (V402): Change, at its foot, takes a picture out by a press and puts one of the latest commands in, 36 at most, for each mode apart; Usual ones brings back what was there. It is kept with the settings.
 - **A snap for one place** (V402): while a tool looks for a place, the wheel clicked brings the kinds of snap in place of the commands. The one pressed holds for the next place alone: a press with nothing of that kind near takes none, None takes the place
   just where the pointer is, and Esc lets it go. What is on in Assist stays.

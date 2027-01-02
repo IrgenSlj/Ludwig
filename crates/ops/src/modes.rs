@@ -468,11 +468,39 @@ pub static SOLID: Profile = Profile {
     ]),
 };
 
-/// The commands offered on what is chosen (V246), in the order of their keys: what works on several things at once, or on one. The pad
-/// shows those that would change something, and Delete after them.
-pub static ON_DRAWN: [&C; 8] =
-    [&l::JOIN, &s::GROUP, &s::UNGROUP, &l::MAKE_BLOCK, &l::TAKE_APART, &l::RESTORE, &s::TO_FRONT, &s::TO_BACK];
-pub static ON_SOLIDS: [&C; 1] = [&l::UNION];
+/// Hide and lock in the window at the pointer.
+pub static SHOWS: Group = Group {
+    id: "shows",
+    name: "Show",
+    rows: &[&l::HIDE, &l::HIDE_OTHERS, &l::SHOW_ALL, &l::LOCK, &l::LOCK_OTHERS, &l::UNLOCK_ALL],
+};
+/// The layers there.
+pub static LAYS: Group = Group {
+    id: "lays",
+    name: "Layer",
+    rows: &[&l::PUT_ON_LAYER, &l::WORK_ON_LAYER, &l::LAYER_ALONE, &l::HIDE_LAYER, &l::LOCK_LAYER, &l::SHOW_LAYERS],
+};
+/// What makes one of several there, or several of one, and what lies over what.
+pub static TIES: Group = Group {
+    id: "ties",
+    name: "Together",
+    rows: &[
+        &s::GROUP,
+        &l::MAKE_BLOCK,
+        &l::JOIN,
+        &s::UNGROUP,
+        &l::TAKE_APART,
+        &l::UNION,
+        &s::TO_FRONT,
+        &s::TO_BACK,
+        &l::RESTORE,
+    ],
+};
+/// Those of them that are for several solids.
+pub static OF_SOLIDS: [&C; 1] = [&l::UNION];
+/// The window at the pointer over what is chosen (V246, V557): these groups, always in this order, then Choose by, Delete and Properties.
+/// A group with nothing for what is chosen is left out. In one that stands, a key that would change nothing is grey, so none moves.
+pub static AT_CHOSEN: [&Group; 3] = [&SHOWS, &LAYS, &TIES];
 /// What deletes: whatever is picked, and solids alone.
 pub static DELETES: [&C; 2] = [&s::DELETE, &l::DELETE_SOLID];
 /// What a drag of a solid on a drawing begins, and what with Alt held.

@@ -15,7 +15,7 @@ const call = (id, args) => {
 const reads = () => {
   const el = document.getElementById('fits');
   if (!el.checkVisibility()) return null;
-  return [el.querySelector('.title').textContent, ...[...el.querySelectorAll('.fit')].map((b) => [...b.querySelectorAll('span,kbd')].map((x) => x.textContent).join(' '))].join(', ');
+  return [el.querySelector('.title').textContent, ...[...el.querySelectorAll('.word:not(:disabled)')].map((b) => b.ariaLabel), ...[...el.querySelectorAll('.fit')].map((b) => [...b.querySelectorAll('span,kbd')].map((x) => x.textContent).join(' '))].join(', ');
 };
 const tool = () => window.pad.pad.chrome().tool;
 const chosen = () => window.pad.pad.chrome().status.selected;
@@ -53,7 +53,8 @@ try {
   await on(tab, send, { do: 'cancel' });
   await on(tab, send, { do: 'pick', tool: 'select' });
   await on(tab, send, { do: 'run', id: 'zoom_fit' });
-  const [up, over, apart, free] = [await on(tab, place, [0, 1000]), await on(tab, place, [1500, 2000]), await on(tab, place, [4000, 1000]), await on(tab, place, [1500, 2900])];
+  // `free` is left of all of it, as the window opens to the right of where it was asked for and would lie over it.
+  const [up, over, apart, free] = [await on(tab, place, [0, 1000]), await on(tab, place, [1500, 2000]), await on(tab, place, [4000, 1000]), await on(tab, place, [-800, 2900])];
 
   // Pressed twice between two pictures of a busy page, the wheel shows all and its window stays away.
   await on(tab, () => {
@@ -104,7 +105,7 @@ try {
   await wheel(apart);
   await until(tab, reads, (t) => t?.startsWith('3 chosen') && t.includes('Ungroup'), 'fits: and it grouped them');
   await tab.key('ArrowUp');
-  await until(tab, () => document.activeElement?.dataset.run, (id) => id === 'delete', 'fits: the arrows go round');
+  await until(tab, () => document.activeElement?.dataset.run, (id) => id === 'properties', 'fits: the arrows go round');
   await tab.key('Escape');
   await until(tab, reads, (t) => t === null, 'fits: Escape puts them away');
   check((await on(tab, chosen)) === 3, 'fits: with what is chosen kept');
@@ -118,7 +119,7 @@ try {
   // Its windows are a key away, and by Ctrl 1 without it (V289).
   const about = () => document.getElementById('properties').checkVisibility();
   await wheel(over);
-  await until(tab, reads, (t) => t?.includes('Properties Ctrl 1, Choose by Ctrl 2, Delete'), 'fits: Properties and Choose by, with their shortcuts');
+  await until(tab, reads, (t) => t?.includes('Choose by Ctrl 2, Delete') && t.endsWith('Properties Ctrl 1'), 'fits: Properties and Choose by, with their shortcuts');
   await tab.click(...(await on(tab, row, 'properties')));
   await until(tab, about, Boolean, 'fits: Properties opens');
   await tab.key('1', 2);

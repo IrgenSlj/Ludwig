@@ -3,7 +3,7 @@
 //!
 //! A solid and the lines it is made from are one thing: either picks both, and the lines follow the solid.
 
-use super::{Act, Mark, Marked, Off, act, depth, is_own};
+use super::{Act, Mark, Marked, Off, Others, act, depth, is_own};
 use crate::across;
 use crate::edit::Edit;
 use crate::model::{Book, Item, ItemId, Sheet, SheetId};
@@ -78,6 +78,21 @@ impl Book {
     pub fn things_deep(&self, on: Option<&SheetId>) -> u32 {
         let all = self.things(on);
         depth(all.solids.iter().map(|(.., mark)| mark).chain(all.items.iter().map(|(_, i)| &i.mark)))
+    }
+
+    /// Whether the last to be set alone were so by this: the others are hidden for now, or locked.
+    pub fn things_alone(&self, on: Option<&SheetId>, others: Others) -> bool {
+        let all = self.things(on);
+        let marks: Vec<&Mark> =
+            all.solids.iter().map(|(.., mark)| mark).chain(all.items.iter().map(|(_, i)| &i.mark)).collect();
+        let deep = depth(marks.iter().copied());
+        marks.iter().filter_map(|m| Some((m.off, m.was.last().filter(|b| b.at == deep)?.off))).any(|(now, was)| {
+            match others {
+                Others::Hidden => now.hidden && !was.hidden,
+                Others::Locked => now.locked && !was.locked,
+                Others::Faded => now.faded && !was.faded,
+            }
+        })
     }
 
     /// The edits that do it to what is `chosen` on the drawing `on`, or in 3D. None where all is so already.

@@ -96,3 +96,16 @@ fn swapped_twice_all_are_as_they_were() {
     assert_eq!(done(&mut all, Act::SwapHidden, &[]), ". h l hl");
     assert_eq!(done(&mut all, Act::SwapLocked, &[]), "l hl . h");
 }
+
+/// To unlock all while others are hidden for now says nothing of what is hidden: they still come back (2.63).
+#[test]
+fn unlocking_all_keeps_what_going_back_shows() {
+    let mut all = marks(". .");
+    done(&mut all, Act::Alone(Others::Hidden), &[0]);
+    let was = all.clone();
+    assert_eq!(done(&mut all, Act::Unlock, &[0, 1]), ". h");
+    assert_eq!(all, was, "nothing is locked, so nothing is otherwise");
+    assert_eq!(done(&mut all, Act::Lock, &[0, 1]), "l hl");
+    assert_eq!(done(&mut all, Act::Back, &[]), "l l");
+    assert_eq!(depth(&all), 0);
+}

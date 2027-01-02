@@ -40,6 +40,19 @@ pub(super) fn row(act: Act) -> &'static CommandSpec {
     }
 }
 
+/// What a command of the window at the pointer does to what is picked, or to all.
+pub(super) fn act(row: &CommandSpec) -> Option<Act> {
+    let all = [
+        (&l::HIDE, HIDE),
+        (&l::LOCK, Act::Lock),
+        (&l::HIDE_OTHERS, ALONE),
+        (&l::LOCK_OTHERS, FIXED),
+        (&l::SHOW_ALL, Act::Show),
+        (&l::UNLOCK_ALL, Act::Unlock),
+    ];
+    all.into_iter().find(|(of, _)| of.id == row.id).map(|(_, act)| act)
+}
+
 /// What it says while it waits.
 pub(super) fn wants(act: Act) -> &'static str {
     match act {
@@ -94,6 +107,18 @@ impl Pad {
         }
         self.report(said());
         true
+    }
+
+    /// Whether it would change something: of all things what shows or unlocks, and what sets alone also where it brings back.
+    pub(super) fn would(&self, act: Act, picked: &Things) -> bool {
+        let on = self.things_on();
+        let chosen = match act {
+            Act::Show | Act::Unlock => self.book.all_things(on.as_ref()),
+            Act::Alone(others) if picked.is_empty() => return self.book.things_alone(on.as_ref(), others),
+            _ if picked.is_empty() => return false,
+            _ => self.of_these(picked),
+        };
+        !self.book.mend_things(on.as_ref(), act, &chosen).is_empty()
     }
 
     fn by_thing(&mut self, act: Act) {

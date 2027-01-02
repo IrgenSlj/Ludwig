@@ -1,19 +1,20 @@
 //! The keys that fit what is chosen (V246): a click of the wheel, or two fingers tapped on glass, opens them where it happened, the
-//! last command on top. The right button takes that command at once, on what is chosen (V438). On a drawing each command is tried on what is chosen, as a program's call, and
-//! has a key only where it would change something. Nothing of the trial is kept. The windows that say what is chosen and narrow it
+//! last command on top. The right button takes that command at once, on what is chosen (V438). They stand in groups (V557): show, layer, together. Each command is
+//! tried on what is chosen, and is grey where it would change nothing. Nothing of the trial is kept. The windows that say what is chosen and narrow it
 //! have theirs while they are shut (V289).
 
 use super::assist::SignView;
 use super::chrome::EntryView;
 use super::gather::{By, Solid};
-use super::{Pad, PadError, group};
+use super::{Pad, PadError, by_thing, group};
 use crate::Point2;
-use crate::tool::Cx;
 use crate::tool::catalogue::Run;
 use crate::tool::select::choices;
+use crate::tool::{Cx, Things};
 use ludwig_book::json::{Out, ToJson, Value};
 use ludwig_book::model::{Body, ItemId, SheetId};
-use ludwig_ops::modes::{self, Mode, ON_DRAWN, ON_SOLIDS};
+use ludwig_book::off::Act;
+use ludwig_ops::modes::{self, AT_CHOSEN, Group, LAYS, Mode, OF_SOLIDS};
 use ludwig_ops::table::{ludwig as l, shared as s};
 use ludwig_ops::{CommandSpec, REST};
 
@@ -31,9 +32,26 @@ pub enum Clicked {
 pub(super) struct Fitting {
     at: Point2,
     chosen: usize,
+    /// The groups that have something for it, with what each key would do nothing for.
+    groups: Vec<(&'static Group, Vec<&'static CommandSpec>)>,
     keys: Vec<&'static CommandSpec>,
     /// With the usual commands of the mode over them, and the latest ones below (V393).
     whole: bool,
+}
+
+/// One of the groups, with each of its keys.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FitGroup {
+    pub name: &'static str,
+    pub keys: Vec<EntryView>,
+    /// Those that would change nothing now, which are grey.
+    pub idle: Vec<&'static str>,
+}
+
+impl ToJson for FitGroup {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("name", &self.name).field("keys", &self.keys).field("idle", &self.idle);
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -44,6 +62,9 @@ pub struct FitsView {
     pub chosen: usize,
     /// The command taken last.
     pub again: Option<EntryView>,
+    /// What can be done with them, in groups that always stand in one order.
+    pub groups: Vec<FitGroup>,
+    /// What follows the groups: Choose by, Delete, Properties.
     pub keys: Vec<EntryView>,
     /// The usual commands of the mode, as pictures.
     pub usual: Vec<EntryView>,
@@ -61,6 +82,7 @@ impl ToJson for FitsView {
             .field("at", &self.at)
             .field("chosen", &self.chosen)
             .field("again", &self.again)
+            .field("groups", &self.groups)
             .field("keys", &self.keys)
             .field("usual", &self.usual)
             .field("latest", &self.latest)
@@ -100,12 +122,13 @@ impl Pad {
     }
 
     fn keys_at(&mut self, at: Point2, whole: bool) {
-        let keys = if self.life.current() == REST { self.fitting_keys() } else { Vec::new() };
+        let rests = self.life.current() == REST;
+        let (groups, keys) = if rests { (self.fitting_groups(whole), self.fitting_keys()) } else { Default::default() };
         let chosen = self.at_hand().len();
-        let some = !keys.is_empty()
+        let some = !(keys.is_empty() && groups.is_empty())
             || self.life.again().is_some()
             || whole && (self.has_own_keys() || !self.at_wheel(self.mode).is_empty());
-        self.fitting = some.then_some(Fitting { at, chosen, keys, whole });
+        self.fitting = some.then_some(Fitting { at, chosen, groups, keys, whole });
         self.changed.chrome = true;
     }
 
@@ -143,39 +166,52 @@ impl Pad {
         }
     }
 
+    /// The groups that have something for what is chosen. With nothing chosen, in the `whole` window, what brings things back.
+    fn fitting_groups(&mut self, whole: bool) -> Vec<(&'static Group, Vec<&'static CommandSpec>)> {
+        let picked = self.held_things();
+        if picked.is_empty() && !whole {
+            return Vec::new();
+        }
+        let (on, items, _) = self.free();
+        let mut groups = Vec::new();
+        for group in AT_CHOSEN {
+            let there: Vec<_> = group.rows.iter().copied().filter(|row| self.runs(row)).collect();
+            let idle: Vec<_> = there.iter().copied().filter(|row| !self.has_work(row, &picked, &on, &items)).collect();
+            if idle.len() < there.len() {
+                groups.push((group, idle));
+            }
+        }
+        groups
+    }
+
+    /// Whether the command of a group would change something, with these in hand.
+    fn has_work(&mut self, row: &CommandSpec, picked: &Things, on: &SheetId, items: &[ItemId]) -> bool {
+        if let Some(act) = by_thing::act(row) {
+            return self.would(act, picked);
+        }
+        let some = !picked.is_empty();
+        match row.id {
+            id if id == l::SHOW_LAYERS.id => {
+                let all: Vec<_> = self.listed_layers().map(|l| l.id()).collect();
+                !self.book.mend_layers(self.whose().of(), self.layers_on(), Act::Free, &all).is_empty()
+            }
+            id if id == l::PUT_ON_LAYER.id => some && self.listed_layers().next().is_some(),
+            id if LAYS.rows.iter().any(|row| row.id == id) => some && self.would_by_layer(row),
+            _ if OF_SOLIDS.contains(&row) => picked.solids.len() > 1,
+            _ if items.is_empty() || !picked.solids.is_empty() => false,
+            // Of lines that lie on another drawing these alone are for the view in hand too.
+            _ => (*on == self.sheet || group::ANYWHERE.contains(&row)) && self.changes(row, on, items),
+        }
+    }
+
     fn fitting_keys(&mut self) -> Vec<&'static CommandSpec> {
         let picked = self.held_things();
         if picked.is_empty() {
             return Vec::new();
         }
-        let lines = picked.solids.is_empty();
-        let mut keys = Vec::new();
-        let mut may_go = true;
-        if lines {
-            let (on, items, _) = self.free();
-            may_go = !items.is_empty() || !picked.away.is_empty();
-            // Of lines that lie on another drawing these alone are for the view in hand too.
-            let here = on == self.sheet;
-            let fits = |row: &&'static CommandSpec| here || group::ANYWHERE.contains(row);
-            let keyed: Vec<_> = ON_DRAWN.into_iter().filter(fits).collect();
-            keys.extend(keyed.into_iter().filter(|row| self.changes(row, &on, &items)));
-        } else if picked.solids.len() > 1 {
-            keys.extend(ON_SOLIDS);
-        }
-        if self.mode != Mode::Sketch {
-            if may_go && self.book.live_layers().next().is_some() {
-                keys.push(&l::PUT_ON_LAYER);
-            }
-            if self.on_layers() {
-                keys.extend([&l::HIDE_LAYER, &l::LAYER_ALONE]);
-            }
-        }
-        let shut = [(&l::PROPERTIES, !self.properties), (&l::CHOOSE, !self.choosing.open)];
-        keys.extend(shut.into_iter().filter(|(row, shut)| *shut && self.runs(row)).map(|(row, _)| row));
-        if may_go {
-            keys.push(&s::DELETE);
-        }
-        keys
+        let may_go = !picked.solids.is_empty() || !picked.away.is_empty() || !self.free().1.is_empty();
+        let keys = [(&l::CHOOSE, !self.choosing.open), (&s::DELETE, may_go), (&l::PROPERTIES, !self.properties)];
+        keys.into_iter().filter(|(row, shown)| *shown && self.runs(row)).map(|(row, _)| row).collect()
     }
 
     /// Whether the command would change something of these.
@@ -200,7 +236,7 @@ impl Pad {
     }
 
     pub(super) fn fits_view(&self) -> Option<FitsView> {
-        let Fitting { at, chosen, keys, whole } = self.fitting.as_ref()?;
+        let Fitting { at, chosen, groups, keys, whole } = self.fitting.as_ref()?;
         let bound = self.keys();
         let view = |c: &'static CommandSpec| {
             let (by, alone) = self.reach(c, &bound);
@@ -219,13 +255,20 @@ impl Pad {
         let snaps = if *whole { self.offers_snaps() } else { Vec::new() };
         let usual = if *whole && snaps.is_empty() { self.at_wheel(self.mode) } else { Vec::new() };
         let latest = if *whole { self.life.latest().get(1..).unwrap_or_default() } else { &[] };
+        let grouped: Vec<_> = groups.iter().flat_map(|(group, _)| group.rows.iter().copied()).collect();
+        let grouped_views = groups.iter().map(|(group, idle)| FitGroup {
+            name: group.name,
+            keys: views(group.rows, &[]),
+            idle: idle.iter().map(|row| row.id).collect(),
+        });
         Some(FitsView {
             at: [at.x, at.y],
             chosen: *chosen,
             again: self.life.again().map(view),
+            groups: grouped_views.collect(),
             keys: views(keys, &[]),
             usual: views(&usual, &[]),
-            latest: views(latest, &[&usual, keys]),
+            latest: views(latest, &[&usual, keys, &grouped]),
             own: *whole && self.has_own_keys(),
             snaps,
         })
