@@ -381,8 +381,28 @@ a reflected place reverses its edge order, keeping the outside and holes wound a
   Unrolled, the ellipse is a wave that runs one way, and the cone's lines to its tip stay straight, so the cylinder's drawing serves the cone.
   Area, volume and middle come from the edges alone.
 - **Refused by name:** a face along the side or steeper cuts an open curve, which waits for the fitted edge (6.11); one within a
-  ten-thousandth of that counts as such.
+  ten-thousandth of that counts as such. (It has been built since: the entry on fitted curves, 2027-01-02.)
 - **A short step along an ellipse** is not found by crossing it with a small ball, as rounding could take a place across the ellipse (in cut
   cylinders too). Two places are twice the sine of half their angle apart, times the speed half way, which only grows up to the tightest bend.
 - **Evidence:** tips, stumps and random pairs of cuts against formulas and integrals; the independent kernel reads the files back.
 - **Would reverse:** nothing in the file knows of it.
+
+## An edge may be a fitted curve that tells how far off it is (6.11, 2027-01-02)
+
+- **Decision:** where two surfaces meet in no line, circle or ellipse, the edge is a row of cubics, end to end, within half a millionth of a
+  mm of the true curve (the resolution is one). Only what needs it gets it: two round bars of unlike width, or whose axes pass each other,
+  and a cone cut along its side or steeper. Lines, circles and ellipses stay exact. Nothing in the file knows of it, for a body is worked out.
+- **The curve is told first, then fitted.** Each place of it comes from a formula: on two bars by the angle round one of them, on a cone by
+  how far along the level line through the point nearest the tip. So a fit is checked against the curve itself, never against points.
+- **Two bars meet in four arcs,** parted where the curve turns back round the axis of either: between two such corners it runs one way on
+  both faces, so unrolled it is a wave like the others. The join makes those corners, and the check of a body looks at them.
+- **A piece goes less than a third round its axis.** One cubic can hold a parabola all round a cone, and how far round it goes could then not
+  be told from its ends.
+- **Two pieces with one node between them** are one edge where they go on the same way, as each holds its own part alone.
+- **A moved face** moves the curve: it is told anew between the two bodies' new surfaces, from the old one's arc.
+- **Refused by name:** two bars that touch from within, so that the curve crosses itself in an eight; a plane within 0.0001 mm of a cone's tip.
+- **Evidence:** volumes against integrals for any two bars anywhere, slices at any slant, cuts of cones against their formulas, lines against
+  rays, and the independent kernel reads the files back as sound bodies of
+  the same faces. Its own sums over such faces are rough, up to 1 % off.
+- **Left:** a ramp that widens on a turn, a bar through a cone or beside a ball's middle, and what crosses a ring.
+- **Would reverse:** a closed form for one of these; the kinds of edge are a closed list, so it would be one more.

@@ -12,6 +12,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 
 ## Kernel, base maths and materials: [decisions/kernel.md](decisions/kernel.md)
 
+- An edge may be a fitted curve that tells how far off it is (6.11, 2027-01-02)
 - A cone cut at a slant has edges that are ellipses (6.4, 2026-12-31)
 - A ball's face has any outline of circles (6.4, 2026-12-31)
 - Two equal cylinders cross in two ellipses (6.5, 2026-12-31)

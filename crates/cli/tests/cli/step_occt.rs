@@ -15,7 +15,7 @@ fn round_trip(what: &str, k: &mut SolidKernel, shape: ShapeKey) {
     round_trip_within(what, k, shape, 1e-9);
 }
 
-/// `share`: how far the volumes and the areas may differ, as a share of them.
+/// `share`: how far the volumes and the areas may differ, as a share of them, and the middles as one of 100 mm.
 fn round_trip_within(what: &str, k: &mut SolidKernel, shape: ShapeKey, share: f64) {
     let count = k.faces(shape).unwrap().len();
     let names: Vec<String> = (0..count).map(|i| format!("side {i} of it's own: é, ß, 木 \\ 🪵")).collect();
@@ -32,7 +32,7 @@ fn round_trip_within(what: &str, k: &mut SolidKernel, shape: ShapeKey, share: f6
         "{what}: {n:?} for {m:?}"
     );
     let apart = DVec3::from_array(m.centroid).distance(DVec3::from_array(n.centroid));
-    assert!(apart < 1e-5, "{what}: {apart}");
+    assert!(apart < 1e-5_f64.max(100.0 * share), "{what}: {apart}");
     let (v, w) = (k.validate(shape).unwrap(), occt.validate(read.shape).unwrap());
     let counts = |v: &ludwig_geometry::kernel::Validity| (v.valid, v.solids, v.shells, v.closed_shells, v.faces);
     assert_eq!(counts(&w), counts(&v), "{what}");
@@ -225,6 +225,44 @@ fn cut_cones_come_back_as_they_went() {
         round_trip_within(what, k, made, 1e-6);
         let leant = k.place(made, &lean()).unwrap();
         round_trip_within(&format!("{what} leaning"), k, leant, 1e-6);
+    }
+}
+
+/// The independent kernel sums over faces with such edges roughly: on the cone cut along its side it is this far off, where ours is within
+/// a hundred-millionth of a sum by slices. Asked for a finer sum it came within 2e-5 on all of them (2027-01-02). Their true volumes are
+/// asked in `crates/kernel/tests/kernel/pipes.rs` and `open_cuts.rs`.
+const SUMMED: f64 = 1e-2;
+
+/// Edges that no closed form holds: two round bars of unlike width through each other, and a cone cut along its side or steeper.
+#[test]
+fn fitted_edges_come_back_as_they_went() {
+    let k = &mut SolidKernel::default();
+    let bar = up(k, &pin(0.0, 0.0, 50.0), &[], -200.0, 400.0);
+    let rod = up(k, &pin(0.0, 0.0, 30.0), &[], -200.0, 400.0);
+    // The rod's axis leans over and passes the bar's by this much.
+    let through = |k: &mut SolidKernel, aside: f64| {
+        let (x, z) = (DVec3::X, DVec3::new(0.0, -0.8, 0.6));
+        k.place(rod, &Placement::from_axes(x, z.cross(x), z, DVec3::new(aside, 0.0, 0.0)).unwrap()).unwrap()
+    };
+    let (inside, biting) = (through(k, 9.0), through(k, 40.0));
+    // Its axis lies along y.
+    let side = polygon(&[p(0.0, 0.0), p(30.0, 0.0), p(0.0, 40.0)]);
+    let cone = k.revolve(&side, &[], [p(0.0, 0.0), p(0.0, 1.0)], None).unwrap();
+    let upright = up(k, &rect((7.0, -90.0), (90.0, 90.0)), &[], -90.0, 180.0);
+    // As steep as the cone's side, down 4 for every 3 out, and 10 lower.
+    let along = up(k, &polygon(&[p(-45.0, 90.0), p(82.5, -80.0), p(90.0, 90.0)]), &[], -90.0, 180.0);
+    for (what, body, tool) in [
+        ("a rod in a bar", bar, inside),
+        ("bars that bite", bar, biting),
+        ("an upright cut", cone, upright),
+        ("a cut along its side", cone, along),
+    ] {
+        for (way, how) in [("common", Combine::Common), ("cut", Combine::Cut), ("join", Combine::Join)] {
+            let made = k.combine(body, tool, how).unwrap_or_else(|e| panic!("{what} {way}: {e}")).shape;
+            round_trip_within(&format!("{what} {way}"), k, made, SUMMED);
+            let leant = k.place(made, &lean()).unwrap();
+            round_trip_within(&format!("{what} {way} leaning"), k, leant, SUMMED);
+        }
     }
 }
 

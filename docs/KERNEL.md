@@ -21,7 +21,7 @@ A `Body` has shells, a shell faces, a face loops, a loop directed uses of edges 
 
 | | Kinds |
 |---|---|
-| Edges | Line, arc, part of an ellipse, helix; a cut or a view may also hold cubics, with their distance told |
+| Edges | Line, arc, part of an ellipse, helix; cubics within half a millionth of a mm where no closed form holds; a cut or a view may hold looser ones, with their distance told |
 | Faces | Plane, cylinder; turned (cone, ball, ring: one kind, a line or an arc carried round an axis); rising (a line or an arc that climbs as it turns) |
 
 An edge is at most an arc under a full turn and no face goes right round: a whole turn is two faces.
@@ -60,7 +60,7 @@ z = 45 mm, the opening from (110, 200) to (1090, 1380) mm. The edit moves the ja
 | `piped` | An outline carried along lines, arcs and a helix in space, square to the way all along | Lines meet in a mitre; an arc or a helix goes on smoothly from what is before it. Refused by name: an outline that reaches the middle of an arc, a coil that meets itself, pieces that cross |
 | `loft` | An outline to another, or to a point; a taper | Flat faces only: an arc, a twisted side and a side used up before the top are refused. With another number of corners neither outline may have an inward one, and some faces have three corners (`math::between`) |
 | `roof` | An outline and courts in it, a slope for each side | Straight sides; the plan's own method (`plane::roof`) says the corners, one flat face a side |
-| `boolean` | Union, cut, common | Flat faces with everything, a cylinder at any slant; round ones about one axis or along each other; two equal cylinders whose axes meet, at any angle; a ball with flat faces and with balls, anyhow; a cone with flat faces that lean less than its side. Not yet: a cone with a flat face along its side or steeper, but through its axis; what crosses a ring at a slant or beside its axis, a cylinder beside a ball's middle, other cylinders at an angle, a rising face |
+| `boolean` | Union, cut, common | Flat faces with everything, a cylinder at any slant; round ones about one axis or along each other; two cylinders at any angle, equal or not; a ball with flat faces and with balls, anyhow; a cone with flat faces, anyhow. Not yet: two cylinders that touch from within, what crosses a ring or a cone at a slant or beside its axis, a cylinder beside a ball's middle, a rising face |
 | `section` | The closed loops of any plane, each piece with its face | Exact; a ring, a rising face and a hyperbola as cubics, within 0.002 mm |
 | `seen` | The lines of any number of bodies seen from anywhere, with what is hidden | In closed form, no triangles; a ring or a rising face at a slant within 0.002 mm |
 | `moved` | Each face out or in by its own distance; a layer is one copy cut out of another | What would shrink to nothing is refused |
@@ -103,7 +103,7 @@ A yes names a part of a building that needs it. What is only usual in such kerne
 | To be built | For | Plan |
 |---|---|---|
 | One picked edge as a value of a part, with a name that lasts | A worktop, a step's nose | 6.9 |
-| An edge that is a fitted curve and tells how far off it is | A tapered column or a hopper in a wall, unequal pipes, a round dormer, a ramp that widens on a turn | 6.11 |
+| The fitted edge on a ramp that widens on a turn, and where a bar goes through a cone or beside a ball's middle | A ramp round a corner, a pipe into a hopper | 6.11 |
 | Reading fitted curves and surfaces from STEP | A consultant's part, a maker's window | 6.7 |
 | Free surfaces, with a use | A twisted panel, a shell roof, ground over points | 6.10 |
 
@@ -124,7 +124,7 @@ Later, when a use asks: a sheet laid flat for the workshop, triangles as a file 
 **How the design goes on**
 
 - **Between two paths.** The outline's two ends run on an inner and an outer path of as many pieces, so a ramp may widen on a line. Arcs in pairs round one centre keep to the faces above.
-  One that widens on a turn needs an edge we lack, and waits for 6.11.
+  One that widens on a turn needs a fitted edge on a face that rises (6.11).
 - **Arcs between two outlines.** Two arcs round one axis would give a cylinder or a cone; today a loft takes straight sides alone.
 - **Free surfaces** are fitted: they need a tolerance that is told, and a body that carries it.
 

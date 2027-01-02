@@ -1,7 +1,7 @@
 //! Our kernel's cuts against the independent one's: the same shapes through the same seam give the same measures.
 #![cfg(feature = "occt")]
 
-use ludwig_geometry::kernel::{EdgeInfo, KernelAdapter, KernelErrorCode, SectionPlane, ShapeKey};
+use ludwig_geometry::kernel::{EdgeInfo, KernelAdapter, SectionPlane, ShapeKey};
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Curve, Profile, Segment, SegmentId};
 use ludwig_geometry::units::PositiveDepthMm;
@@ -166,13 +166,34 @@ fn leaning_blocks_cut_round_parts_as_the_independent_kernel_does() {
     }
 }
 
+/// A leaning rail through a column: the edges are curves that no closed form holds. What the rail takes is asked by hand, slice by slice;
+/// the independent kernel sums over such faces roughly, and agrees as far as that goes.
 #[test]
-fn two_round_parts_that_cross_are_refused() {
-    let mut k = SolidKernel::default();
-    let column = made(&mut k, &(pin(0.0, 0.0, 200.0, 0.3), 0.0, 3000.0), &Placement::identity());
+fn a_rail_is_cut_out_of_a_wider_column() {
+    let (ours, occt) =
+        (&mut SolidKernel::default(), &mut *ludwig_geometry_occt::open().expect("the independent kernel"));
     let (s, c) = (0.6, 0.8);
     let origin = DVec3::new(0.0, 0.0, 1500.0);
     let lean = Placement::from_axes(DVec3::X, DVec3::new(0.0, c, s), DVec3::new(0.0, -s, c), origin).unwrap();
-    let rail = made(&mut k, &(pin(0.0, 0.0, 50.0, 0.3), -900.0, 1800.0), &lean);
-    assert_eq!(k.cut(column, rail).unwrap_err().code, KernelErrorCode::Unsupported);
+    let (high, r, wide) = (3000.0, 200.0, 50.0);
+    let cut = |k: &mut dyn KernelAdapter| {
+        let column = made(k, &(pin(0.0, 0.0, r, 0.3), 0.0, high), &Placement::identity());
+        let rail = made(k, &(pin(0.0, 0.0, wide, 0.3), -900.0, 1800.0), &lean);
+        let left = k.cut(column, rail).unwrap();
+        (k.mass(left).unwrap(), k.validate(left).unwrap())
+    };
+    let ((m, v), (w, x)) = (cut(ours), cut(occt));
+    // A slice beside both axes is a parallelogram, as long as the two chords there.
+    let n = 20_000;
+    let slice = |i: i32| {
+        let a = (f64::from(i) + 0.5) * std::f64::consts::PI / f64::from(n);
+        let (x, chord) = (wide * a.cos(), wide * a.sin());
+        4.0 * chord * (r * r - x * x).sqrt() / s * chord
+    };
+    let taken = (0..n).map(slice).sum::<f64>() * std::f64::consts::PI / f64::from(n);
+    let all = std::f64::consts::PI * r * r * high;
+    assert!((all - m.volume_mm3 - taken).abs() < 1e-6 * taken, "{} for {taken}", all - m.volume_mm3);
+    let near = |x: f64, y: f64| (x - y).abs() <= 1e-3 * y;
+    assert!(near(m.volume_mm3, w.volume_mm3) && near(m.surface_area_mm2, w.surface_area_mm2), "{m:?} for {w:?}");
+    assert_eq!((v.solids, v.shells, v.valid), (x.solids, x.shells, x.valid));
 }
