@@ -79,10 +79,7 @@ fn a_legend_names_what_prints_otherwise_and_shows_it_as_it_prints() {
     let add = Edit::Add { sheet: sid("page"), id: mine, pen: Pen::default(), layer: Some(lid("fire")), body: line };
     change(&mut book, vec![add]);
     assert_eq!(names(&book), ["Escape", "glass"]);
-    change(
-        &mut book,
-        vec![Edit::SetLayer { id: lid("fire"), def: LayerDef { hidden: true, ..LayerDef::new("Escape".into()) } }],
-    );
+    change(&mut book, vec![Edit::HideLayers { sheet: sid("page"), without: vec![lid("fire")] }]);
     assert_eq!(names(&book), ["glass"]);
     change(&mut book, vec![Edit::PrintIn { sheet: sid("page"), print: None }]);
     assert!(strip(&book).is_empty());

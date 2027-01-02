@@ -176,7 +176,7 @@ pub fn dxf(book: &Book, sheet: &Sheet) -> Result<Dxf, Unwritten> {
 
 /// What a page shows of its own: what lies on a hidden layer is not on it.
 fn shown<'a>(book: &'a Book, page: &'a Sheet) -> impl Iterator<Item = &'a Item> {
-    page.live().filter(|i| !book.hides(&page.head.without, i))
+    page.live().filter(|i| !book.hides(page.head.left_out(), i))
 }
 
 /// Whether it lies in the model behind a page: a hatch's lines do not, as their spacing belongs to the paper.

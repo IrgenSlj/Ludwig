@@ -58,8 +58,8 @@ fn work(book: &Book, sheet: &Sheet, lost: &mut Vec<(ItemId, &'static str)>) -> V
             _ => {}
         }
     };
-    let on = DrawnOn { print: None, without: &sheet.head.without };
-    for item in sheet.live().filter(|i| !book.hides(on.without, i)) {
+    let on = DrawnOn { print: None, left: sheet.head.left_out() };
+    for item in sheet.live().filter(|i| !book.hides(on.left, i)) {
         let dressed = book.dressed(item, on);
         let Body::View(view) = &dressed.body else {
             take(&dressed, item, lost);
@@ -228,6 +228,8 @@ fn drawing(jobs: [Vec<(ItemId, Body, Place)>; 3]) -> Book {
         hidden: false,
         without: Vec::new(),
         was: Vec::new(),
+        solids: Vec::new(),
+        apart: false,
         locked: false,
         opacity: 1.0,
         title: None,

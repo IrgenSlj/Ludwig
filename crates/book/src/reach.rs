@@ -41,6 +41,11 @@ pub fn untouched(before: &Book, after: &Book, sheet: &SheetId) -> bool {
     was.head.meta.same(&now.head.meta) && as_many(was, now) && pairs(was, now).all(same)
 }
 
+/// Whether a drawing of one's own that was told to keep its own list (V555) hides by it what it did.
+fn hides_the_same(before: &Book, was: &SheetHead, after: &Book, now: &SheetHead) -> bool {
+    !was.apart && now.apart && before.layers_out(was) == after.layers_out(now) && before.solids_out(was) == now.solids
+}
+
 impl Reach {
     /// What goes from `before` to `after`, worked on `on`.
     pub fn between(before: &Book, after: &Book, on: &SheetId) -> Self {
@@ -59,9 +64,13 @@ impl Reach {
                 paths.push((id.clone(), ItemId(a.meta.id.clone())));
             }
             // What a drawing hides it hides in itself: a view of it, or a copy, goes by another list.
-            let without = now.head.without.clone();
-            let as_was = SheetHead { without, meta: now.head.meta.clone(), ..was.head.clone() } == now.head;
-            let alone = differ.is_empty() && as_many(was, now) && was.head.without != now.head.without && as_was;
+            let mut as_was = SheetHead { meta: now.head.meta.clone(), ..was.head.clone() };
+            let other = as_was != now.head;
+            as_was.hides_as(&now.head);
+            let alone = differ.is_empty() && as_many(was, now) && other && as_was == now.head;
+            if alone && hides_the_same(before, &was.head, after, &now.head) {
+                continue;
+            }
             touched.push((id, was.head.meta.deleted != now.head.meta.deleted, alone));
         }
         let reached = |was: &&Part| {
@@ -98,7 +107,7 @@ impl Reach {
             };
             touched.iter().any(|(t, ..)| *t == sheet.id())
                 || reprinted(sheet)
-                || !layers.layers.is_empty() && sheet.live().any(|i| layers.on(i).is_some())
+                || !layers.layers.is_empty() && layers.seen_on(after, sheet)
                 || sheet.live().any(seen)
         };
         out.sheets = live(after).filter(|s| s.id() != *on && shows(s)).map(Sheet::id).collect();
@@ -133,6 +142,16 @@ impl<'a> Relaid<'a> {
     fn on(&self, item: &Item) -> Option<bool> {
         let on = item.on.as_ref()?;
         self.layers.iter().find(|(id, _)| *id == on.layer).map(|(_, same)| !same)
+    }
+
+    /// Whether a drawing shows an item on one of them another way.
+    fn seen_on(&self, after: &Book, now: &Sheet) -> bool {
+        let was = self.before.sheet(&now.id()).map_or_else(Default::default, |was| was.head.left_out());
+        let differs = |i: &Item| {
+            let hides = || self.before.hides(was, i) != after.hides(now.head.left_out(), i);
+            self.on(i).is_some_and(|looks| looks || hides())
+        };
+        now.live().any(differs)
     }
 
     /// Whether a view shows an item on one of them another way.

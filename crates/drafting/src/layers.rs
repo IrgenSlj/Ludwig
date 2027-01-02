@@ -103,6 +103,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     if cx.book.layer_called(of.as_ref(), &def.name, id.as_ref()).is_some() {
         return Err("another layer has that name".into());
     }
+    let hides = def.hidden && !was.hidden;
     let id = match id {
         Some(id) if def == was => id,
         Some(id) => {
@@ -117,11 +118,14 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
             id
         }
     };
+    if hides && cx.book.hides_there_alone(cx.sheet) {
+        cx.notes.push("hidden in the model and its views; this drawing keeps what it shows".into());
+    }
     let all = others.as_deref() == Some("show");
     let told_here = rest.iter().any(|e| matches!(e, Edit::SetAside { .. }));
     edits.extend(rest.into_iter().filter(|e| !matches!(e, Edit::HideLayers { .. })));
     // What is shown is there to see in this drawing too.
-    let here = cx.drawn_on().without;
+    let here = cx.book.hidden_on(cx.sheet);
     let left: Vec<LayerId> = here.iter().filter(|l| if **l == id { !shows } else { !all }).cloned().collect();
     if left != here && !told_here {
         edits.push(Edit::HideLayers { sheet: cx.sheet.clone(), without: left });
@@ -141,13 +145,21 @@ fn set_others(but: Option<&LayerId>, others: &str, cx: &mut Cx) -> Result<(Optio
         _ => return Err("`others`: \"hide\" or \"show\"".into()),
     };
     let (mut own, mut edits) = (None, Vec::new());
-    for edit in cx.book.mend_layers(of, cx.sheet, what, &picked) {
+    for edit in cx.book.mend_layers(of, Some(cx.sheet), what, &picked) {
         match edit {
             Edit::SetLayer { id, def } if but == Some(&id) => own = Some(def),
             edit => edits.push(edit),
         }
     }
-    let count = edits.iter().filter(|e| matches!(e, Edit::SetLayer { .. })).count();
+    let was = cx.book.hidden_on(cx.sheet);
+    let count: usize = edits
+        .iter()
+        .map(|edit| match edit {
+            Edit::SetLayer { .. } => 1,
+            Edit::SetAside { without, .. } => without.iter().filter(|l| !was.contains(l)).count(),
+            _ => 0,
+        })
+        .sum();
     cx.notes.push(format!("{count} other layers {how}"));
     Ok((own, edits))
 }
@@ -184,8 +196,8 @@ fn whole(system: &str, view: Option<String>, change: &Relayer, cx: &mut Cx) -> R
         (def != l.def).then(|| Edit::SetLayer { id: l.id(), def })
     };
     let mut edits: Vec<Edit> = of.iter().filter_map(set).collect();
-    let here = cx.drawn_on().without;
-    let without = leaving(here, &ids, false);
+    let here = cx.book.hidden_on(cx.sheet);
+    let without = leaving(&here, &ids, false);
     if hidden == Some(false) && without != here {
         edits.push(Edit::HideLayers { sheet: cx.sheet.clone(), without });
     }
@@ -201,14 +213,13 @@ fn leave_out(layers: &[LayerId], name: &str, view: String, change: Relayer, cx: 
         return Err("a view changes only whether it shows a layer".into());
     }
     if view == cx.sheet.0 {
-        let here = cx.drawn_on().without;
-        let without = leaving(here, layers, out);
-        if without == here {
-            return Ok(Vec::new());
+        let edits = cx.book.by_eye(cx.sheet, layers, out, false);
+        if !edits.is_empty() {
+            let own = cx.book.hides_there_alone(cx.sheet);
+            let who = if own { "this drawing" } else { "the model, with all its views," };
+            cx.notes.push(format!("{who} {} {name}", if out { "hides" } else { "shows" }));
         }
-        let edit = Edit::HideLayers { sheet: cx.sheet.clone(), without };
-        cx.notes.push(format!("this drawing {} {name}", if out { "hides" } else { "shows" }));
-        return Ok(vec![edit]);
+        return Ok(edits);
     }
     let id = ItemId(view);
     let Some(Body::View(v)) = cx.active().and_then(|s| s.item(&id)).map(|i| &i.body) else {
@@ -257,7 +268,7 @@ pub(crate) fn to_draw_on(
     role: Option<Role>,
     edits: &mut Vec<Edit>,
 ) -> Result<LayerId, String> {
-    match cx.book.layer_named(name, None).and_then(|layer| layer.closed(cx.drawn_on().without)) {
+    match cx.book.layer_named(name, None).and_then(|layer| layer.closed(cx.drawn_on().left)) {
         Some(why) => Err(why),
         None => Ok(named_or_new(cx, name, role, edits)),
     }

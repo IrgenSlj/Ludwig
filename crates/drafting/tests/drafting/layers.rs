@@ -133,7 +133,8 @@ fn a_hidden_layer_gives_no_curve_to_pick() {
         p.x, p.y
     );
     r.pad.call("trim", &json::from_str(&args).unwrap(), vec![]).unwrap();
-    change(&mut r, vec![Edit::SetLayer { id: id(), def: LayerDef { hidden: true, ..walls() } }]);
+    let here = r.sheet().id();
+    change(&mut r, vec![Edit::HideLayers { sheet: here, without: vec![id()] }]);
     let refused = r.pad.call("trim", &json::from_str(&args).unwrap(), vec![]);
     assert!(refused.unwrap_err().to_string().contains("boundary does not resolve"));
 }
@@ -367,7 +368,11 @@ fn a_call_draws_on_the_layer_it_names_in_its_look() {
     assert_eq!(ask(&mut r, "line", line, Some("Doors")).unwrap_err(), "no layer `Doors`");
     let copy = ask(&mut r, "move", r#"{"items":["wall"],"base":[0,0],"target":[5,0]}"#, Some("Walls")).unwrap_err();
     assert!(copy.contains("puts no new mark on a layer"), "{copy}");
-    layer(&mut r, r#"{"layer":"Walls","hidden":true}"#).unwrap();
+    let said = layer(&mut r, r#"{"layer":"Walls","hidden":true}"#).unwrap();
+    assert!(said.contains("this drawing keeps what it shows"), "a drawing of one's own: {said}");
+    ask(&mut r, "line", line, Some("Walls")).unwrap();
+    let here = format!(r#"{{"layer":"Walls","view":"{}","hidden":true}}"#, r.sheet().id().0);
+    layer(&mut r, &here).unwrap();
     let unseen = ask(&mut r, "line", line, Some("Walls")).unwrap_err();
     assert!(unseen.contains("Walls is hidden"), "{unseen}");
 }
@@ -495,10 +500,18 @@ fn the_eye_of_a_layer_hides_it_in_the_drawing_in_hand_alone() {
     r.cmd(r#"{"do":"run","id":"show_layers"}"#);
     assert!(!layers(&r).list[0].out, "every layer is shown, here too");
     set(&mut r, r#""hidden":true"#);
+    assert!(
+        layers(&r).list[0].def.hidden && !layers(&r).list[0].out,
+        "hidden in the model, and the drawing keeps what it shows"
+    );
+    r.cmd(&eye(true));
     r.cmd(&eye(false));
-    assert!(!layers(&r).list[0].def.hidden, "an eye that opens shows what is hidden everywhere");
+    assert!(
+        !layers(&r).list[0].out && layers(&r).list[0].def.hidden,
+        "an eye that opens here leaves the model as it is"
+    );
     r.cmd(r#"{"do":"undo"}"#);
-    assert!(layers(&r).list[0].def.hidden, "each is one step");
+    assert!(layers(&r).list[0].out, "each is one step");
 }
 
 #[test]

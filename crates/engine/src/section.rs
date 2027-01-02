@@ -84,7 +84,7 @@ pub(crate) fn cut<'a>(
     for (part, shape, placed) in parts {
         // The part's own plane, and the loops there, of each distinct cut.
         let mut cuts: Vec<(SectionPlane, Vec<SectionLoop>)> = Vec::new();
-        for Stood { id: place, at: placement, .. } in placed.seen().filter(|s| !out.has(part, s.id)) {
+        for Stood { id: place, at: placement, .. } in placed.places.iter().filter(|s| !out.hides(part, s)) {
             let (lo, hi) = span(placement, &placed.shape.measures, n);
             if offset < lo - tol || offset > hi + tol {
                 continue;

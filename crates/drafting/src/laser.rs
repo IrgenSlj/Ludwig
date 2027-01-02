@@ -174,7 +174,7 @@ impl Laser {
         let all: Vec<&Item> = ids
             .iter()
             .filter_map(|id| sheet.item(id))
-            .filter(|i| takes(i, self.burn()) && !book.passes(&sheet.head.without, i))
+            .filter(|i| takes(i, self.burn()) && !book.passes(sheet.head.left_out(), i))
             .collect();
         all.iter().find(|i| !matches!(i.body, Body::Hatch(_))).or(all.first()).copied()
     }

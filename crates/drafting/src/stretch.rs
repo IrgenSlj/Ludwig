@@ -48,7 +48,7 @@ fn stretched(cx: &Cx, corners: [Point2; 2], by: Vec2) -> Result<Vec<Item>, &'sta
     let inside = Window { from: bounds.min, to: bounds.max }.items(cx.book, sheet);
     let taken = |p: Point2| bounds.min.x <= p.x && p.x <= bounds.max.x && bounds.min.y <= p.y && p.y <= bounds.max.y;
     let mut all = Vec::new();
-    for item in sheet.live().filter(|i| !cx.book.passes(&sheet.head.without, i)) {
+    for item in sheet.live().filter(|i| !cx.book.passes(sheet.head.left_out(), i)) {
         let moved = || Item { place: Place::translate(by).after(&item.place), ..item.clone() };
         match &item.body {
             Body::Path(_) => all.extend(pulled_item(item, taken, by)?),

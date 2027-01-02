@@ -326,10 +326,10 @@ pub fn lasso<'a>(book: &Book, sheet: &'a Sheet, path: &[Point2], mode: Take) -> 
     let crosses = |pts: &[Point2]| {
         pts.windows(2).any(|w| (0..path.len()).any(|i| segments_meet(w[0], w[1], path[i], path[(i + 1) % path.len()])))
     };
-    let on = DrawnOn { print: None, without: &sheet.head.without };
+    let on = DrawnOn { print: None, left: sheet.head.left_out() };
     sheet
         .live()
-        .filter(|item| !book.passes(on.without, item))
+        .filter(|item| !book.passes(on.left, item))
         .filter(|item| {
             let shape = cache::in_sight(book, &book.dressed(item, on));
             let Some(b) = shape.bounds() else { return false };

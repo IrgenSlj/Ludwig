@@ -663,7 +663,7 @@ pub(crate) fn outline_at(cx: &Cx, on: Result<CurveRef, &'static str>, at: Point2
 /// The innermost closed path round a place; of one in 3D only what lies as high.
 pub(crate) fn around(cx: &Cx, sheet: &Sheet, at: Point2) -> Option<ItemId> {
     let reached =
-        sheet.live().filter(|item| !cx.book.passes(&sheet.head.without, item) && section::lies(sheet, item, cx.high));
+        sheet.live().filter(|item| !cx.book.passes(sheet.head.left_out(), item) && section::lies(sheet, item, cx.high));
     innermost(reached, at).filter(|item| closed(item).is_some()).map(|item| ItemId(item.meta.id.clone()))
 }
 

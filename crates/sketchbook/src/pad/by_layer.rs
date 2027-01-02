@@ -307,7 +307,7 @@ impl Pad {
     /// Does it to the layers that are listed, `picked` those meant, as one step; what was so already is no step. Whether it was not
     /// refused.
     fn mend_layers(&mut self, what: Mends, picked: &[LayerId]) -> bool {
-        let edits = self.book.mend_layers(self.whose().of(), &self.sheet, what, picked);
+        let edits = self.book.mend_layers(self.whose().of(), self.layers_on(), what, picked);
         if edits.is_empty() {
             return true;
         }
@@ -319,7 +319,7 @@ impl Pad {
     /// they are alone already, all go back.
     fn alone(&mut self, way: Way, keep: &[LayerId]) -> bool {
         let (others, how) = if way == Way::Alone { (Others::Hidden, "hidden") } else { (Others::Faded, "faded") };
-        let seen = self.listed_layers().filter(|l| !l.def.hidden && !keep.contains(&l.id())).count();
+        let seen = self.listed_layers().filter(|l| !self.layer_off(l) && !keep.contains(&l.id())).count();
         let was = self.revision();
         if !self.mend_layers(Mends::Alone(others), keep) {
             return false;
@@ -328,10 +328,11 @@ impl Pad {
             return true;
         }
         let kept: Vec<&LayerDef> = keep.iter().filter_map(|id| Some(&self.book.layer(id)?.def)).collect();
+        let there = if way == Way::Alone { self.here_alone() } else { "" };
         let said = match seen {
             0 => format!("{} alone: no other is shown", names(&kept)),
-            1 => format!("{} alone: 1 more is {how}", names(&kept)),
-            n => format!("{} alone: {n} more are {how}", names(&kept)),
+            1 => format!("{} alone: 1 more is {how}{there}", names(&kept)),
+            n => format!("{} alone: {n} more are {how}{there}", names(&kept)),
         };
         self.report(said);
         true
@@ -339,7 +340,7 @@ impl Pad {
 
     /// Brings back what was before the last layers were alone; whether some were.
     fn goes_back(&mut self) -> bool {
-        if self.book.layers_deep(self.whose().of()) == 0 {
+        if self.book.layers_deep(self.whose().of(), self.layers_on()) == 0 {
             return false;
         }
         self.layer_ends();
@@ -351,9 +352,22 @@ impl Pad {
 
     /// Whether layers are alone, the others hidden.
     pub(super) fn one_alone(&self) -> bool {
-        let deep = self.book.layers_deep(self.whose().of());
-        let hid = |def: &LayerDef| def.hidden && def.was.last().is_some_and(|b| b.at == deep && !b.off.hidden);
-        self.listed_layers().any(|l| hid(&l.def))
+        self.book.layers_alone(self.whose().of(), self.layers_on())
+    }
+
+    /// The drawing whose layers are meant: with 3D in hand, the model's.
+    fn layers_on(&self) -> Option<&SheetId> {
+        (!self.in_space).then_some(&self.sheet)
+    }
+
+    pub(super) fn layer_off(&self, layer: &Layer) -> bool {
+        self.book.layer_off(self.whose().of(), self.layers_on(), layer)
+    }
+
+    /// Where something is hidden, to say after it: nothing for the model.
+    pub(super) fn here_alone(&self) -> &'static str {
+        let own = !self.in_space && self.book.hides_there_alone(&self.sheet);
+        if own { " in this drawing" } else { "" }
     }
 
     /// The key of a layer in the list: this one alone, or what was before.
@@ -372,7 +386,8 @@ impl Pad {
         }
         let defs: Vec<&LayerDef> = layers.iter().filter_map(|id| Some(&self.book.layer(id)?.def)).collect();
         let (is, how) = (if defs.len() == 1 { "is" } else { "are" }, if hide { "hidden" } else { "locked" });
-        let said = format!("{} {is} {how}", names(&defs));
+        let there = if hide { self.here_alone() } else { "" };
+        let said = format!("{} {is} {how}{there}", names(&defs));
         if hide {
             // Nothing that is out of sight stays picked.
             self.lit.clear();

@@ -99,7 +99,7 @@ impl Building {
                 if let Some(id) = &def.layer {
                     match cx.book.layer(id).filter(|l| !l.meta.deleted) {
                         None => def.layer = cx.layer.clone(),
-                        Some(layer) if layer.closed(cx.drawn_on().without).is_some() => {
+                        Some(layer) if layer.closed(cx.drawn_on().left).is_some() => {
                             return Err("Show and unlock the layer of this type before drawing");
                         }
                         _ => {}

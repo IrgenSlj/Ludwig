@@ -881,7 +881,7 @@ pub(crate) fn within(cx: &mut Cx, p: Point2, reach: f64) -> Vec<ItemId> {
     let all: Vec<_> = sheet.live().collect();
     let tapes = Tapes::among(all.iter().copied());
     for (nth, item) in
-        all.into_iter().enumerate().rev().filter(|(_, i)| !i.rubs && !cx.book.passes(&sheet.head.without, i))
+        all.into_iter().enumerate().rev().filter(|(_, i)| !i.rubs && !cx.book.passes(sheet.head.left_out(), i))
     {
         if tapes.gone(nth, item) {
             continue;

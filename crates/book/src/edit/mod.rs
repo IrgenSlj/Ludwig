@@ -32,7 +32,7 @@ use crate::model::{
     Anchor, Body, Book, Edge, Fill, GroupId, Hatch, Hid, Item, ItemId, Meta, Place, Rect, Sheet, SheetHead, SheetId,
     SheetKind,
 };
-use crate::off::Mark;
+use crate::off::{Mark, Marked};
 use crate::order::OrderKey;
 use crate::paper::Stock;
 use crate::part::{Definition, Part, PartId};
@@ -103,6 +103,11 @@ pub enum Edit {
         sheet: SheetId,
         without: Vec<LayerId>,
         was: Vec<Hid>,
+    },
+    /// The solids that a drawing of one's own hides or locks for itself, all of them.
+    MarkSolids {
+        sheet: SheetId,
+        marks: Vec<Marked>,
     },
     RenameSheet {
         sheet: SheetId,
@@ -796,9 +801,12 @@ pub fn commit(book: &mut Book, history: &mut History, edits: Vec<Edit>, stamp: S
     let mut done: Vec<Change> = Vec::new();
     let mut handed = Vec::new();
     let mut index = Index::default();
-    for (at, mut edit) in edits.into_iter().enumerate() {
+    for mut edit in edits {
+        let apart = heads::set_apart_by(book, &edit, stamp);
+        apart.iter().for_each(|c| put(book, &mut index, c.after.clone()));
+        done.extend(apart);
         if let Edit::RebuildPath { moved, .. } = &mut edit {
-            handed.push((at, std::mem::take(moved)));
+            handed.push((done.len(), std::mem::take(moved)));
         }
         match change_for(book, &mut index, edit, stamp).and_then(Change::named).and_then(|c| recut::hold(book, c)) {
             Ok(c) => {

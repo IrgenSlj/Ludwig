@@ -479,7 +479,7 @@ impl Pad {
     pub(super) fn takes_round(&mut self, at: Point2) -> bool {
         let Some(sheet) = self.book.sheet(&self.sheet).filter(|_| self.gathering) else { return false };
         let held = self.tool.selection();
-        let free = |i: &&Item| !self.book.passes(&sheet.head.without, i) && held.iter().all(|id| id.0 != i.meta.id);
+        let free = |i: &&Item| !self.book.passes(sheet.head.left_out(), i) && held.iter().all(|id| id.0 != i.meta.id);
         let Some(item) = innermost(sheet.live().filter(free), at) else { return false };
         let items = group::whole(sheet, &[ItemId(item.meta.id.clone())]);
         self.adds_things(Things { items, ..Things::default() }, true);

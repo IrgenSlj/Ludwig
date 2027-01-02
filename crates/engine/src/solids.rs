@@ -12,12 +12,12 @@ use std::sync::Arc;
 use ludwig_book::Point2;
 use ludwig_book::facts::FigureItems as Items;
 use ludwig_book::frame::Frame;
-use ludwig_book::layer::LayerId;
 use ludwig_book::loft::{self, Loft};
 use ludwig_book::model::{
     Along, Body, Book, Definition, Finish, How, Item, ItemId, Part, PartId, PartPlace, Path, Place, PlaceId, SheetId,
     WHOLE_TURN,
 };
+use ludwig_book::off::LeftOut;
 use ludwig_book::pipe::Pipe;
 use ludwig_book::refs::CurveRef;
 use ludwig_book::roof::{NoRoof, Roof};
@@ -179,24 +179,31 @@ pub struct Stood {
     pub faded: bool,
 }
 
-/// The places of solids that lie on the layers one drawing hides.
+/// The places of solids that one drawing hides for itself.
 #[derive(Default)]
-pub(crate) struct Out<'a>(HashSet<(&'a str, PlaceId)>);
+pub(crate) struct Out<'a> {
+    places: HashSet<(&'a str, PlaceId)>,
+    /// What is hidden in the model shows in it.
+    apart: bool,
+}
 
 impl<'a> Out<'a> {
-    pub(crate) fn of(book: &'a Book, without: &[LayerId]) -> Self {
-        if without.is_empty() {
-            return Self::default();
+    pub(crate) fn of(book: &'a Book, left: LeftOut<'a>) -> Self {
+        let mut out = Self { apart: left.apart, ..Self::default() };
+        if !left.layers.is_empty() {
+            let on = |part: &'a Part| {
+                let on = |s: &&PartPlace| part.on_layer(book, s).is_some_and(|l| l.is_in(left.layers));
+                part.def.places.iter().filter(on).map(|s| (part.meta.id.as_str(), s.id))
+            };
+            out.places.extend(book.parts.iter().flat_map(on));
         }
-        let out = |part: &'a Part| {
-            let on = |s: &&PartPlace| part.on_layer(book, s).is_some_and(|l| l.is_in(without));
-            part.def.places.iter().filter(on).map(|s| (part.meta.id.as_str(), s.id))
-        };
-        Self(book.parts.iter().flat_map(out).collect())
+        out.places.extend(left.solids.iter().filter(|m| m.mark.off.hidden).map(|m| (m.part.0.as_str(), m.place)));
+        out
     }
 
-    pub(crate) fn has(&self, part: &PartId, place: PlaceId) -> bool {
-        !self.0.is_empty() && self.0.contains(&(part.0.as_str(), place))
+    /// Whether the drawing shows nothing of the part where it stands so.
+    pub(crate) fn hides(&self, part: &PartId, at: &Stood) -> bool {
+        at.hidden && !self.apart || !self.places.is_empty() && self.places.contains(&(part.0.as_str(), at.id))
     }
 }
 

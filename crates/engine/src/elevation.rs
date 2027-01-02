@@ -30,7 +30,7 @@ impl Solids {
     ) -> Option<Result<Vec<Line>, Refusal>> {
         let mut from = (*frame, self.standing());
         for (part, _, places) in &mut from.1 {
-            places.iter_mut().for_each(|s| s.hidden |= out.has(part, s.id));
+            places.iter_mut().for_each(|s| s.hidden = out.hides(part, s));
         }
         if let Some(was) = self.elevations.get(sheet)
             && was.from == from

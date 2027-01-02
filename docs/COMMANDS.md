@@ -136,7 +136,11 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
 bring back, invert what is hidden (`HS`) or locked (`KS`), show or unlock some by pick (`HP`, `KP`) or all (`HA`, `KA`). In 3D and on a plan or elevation of the model
 they hold in all of those; on a drawing of one's own, there alone. Each is one step and is saved with the file. By call it is one command, `hidden`.
 
-**The eye in the window of layers** goes from shown to faded to hidden. It hides in one view alone, which the title names: the drawing in hand, the view of 3D last touched, or the placed view that is selected. With Shift it hides in every drawing, as Hide everywhere in the layer's settings does. A call hides in one drawing with that drawing's id as the `view` of `layer`.
+**A drawing of one's own keeps what it hides to itself** (V555): a section, a detail, a page. It begins as the model looks. What is hidden or shown in the
+model after that does not reach it, and what is hidden in it, a layer or a solid, still shows in the model and in every other drawing. A solid hidden there
+has no line there and hides none. Faint and locked layers are so everywhere. The message says "in this drawing" where it holds for that one alone.
+
+**The eye in the window of layers** goes from shown to faded to hidden. It hides where one works, and its title says where: in 3D and in a view of the model, in the model and all its views; in a drawing of one's own, a scene or a placed view that is selected, there alone. There, with Shift, it hides in the model, as Hide in the model in the layer's settings does. A call hides in the model, and with that drawing's id as the `view` of `layer` as the eye does there.
 
 **The tabs over the layers** are their systems: Structure, Facade, Interior and Services from the start, and one's own. A tab lists its layers alone, and its first row fades, hides, locks or chooses all of them. Add makes a layer there, and a layer dragged onto a tab goes in it. A layer made by name for a part goes in the system of what the part is. By call, `layer` with `system` alone is for all of it.
 

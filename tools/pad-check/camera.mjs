@@ -80,42 +80,58 @@ try {
   const square = await on(tab, painted);
   const [left, right] = [square.frame[0], square.frame.at(-1)];
   check(square.error === 0 && Math.abs(right - left + 1 - square.h) <= 2 && Math.abs(left + right + 1 - square.w) <= 2, `camera: a square frame in the middle: ${JSON.stringify(square)}`);
-  // What a view leaves out is switched in the window of the layers alone.
-  await on(tab, () => (window.pad.chrome.lists.on || window.pad.chrome.lists.toggle(), window.pad.chrome.lists.pick('layers')));
+  // The eye of a layer in 3D hides it in the model, and so in all its views (V555); a drawing of one's own keeps what it shows.
+  const layers = () => on(tab, () => (window.pad.chrome.lists.on || window.pad.chrome.lists.toggle(), window.pad.chrome.lists.pick('layers')));
+  const shut = () => on(tab, () => window.pad.chrome.lists.toggle());
+  const hidden = () => JSON.parse(window.pad.pad.book()).layers.filter((l) => l.hidden).length;
+  await layers();
+  await until(tab, () => document.querySelector('#layers .f-head span').textContent, (t) => t === 'in 3D', 'camera: the title of the layers says where they hide');
   await says('Shown', 'Roof');
   await opens('Roof');
   await says('Faded in every drawing', 'Roof');
   await opens('Roof');
-  await leaves(1);
-  await on(tab, () => window.pad.chrome.lists.toggle());
-  check((await on(tab, painted)).all < square.all, 'camera: what lies on a layer left out is not painted');
-  if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}.png`, Buffer.from(await tab.shot(), 'base64'));
+  await says('Hidden in the model and its views', 'Roof');
+  check((await on(tab, hidden)) === 1, 'camera: hidden in the model');
+  await leaves(0);
+  check((await on(tab, painted)).all < square.all, 'camera: and not painted');
+  await opens('Roof');
+  await says('Shown', 'Roof');
+  await shut();
 
-  // Kept, it has all of it; a place to look from has none of it, and the kept view brings it back.
-  await press(tab, '#views .keep');
-  await tab.type('Garden');
-  await on(tab, () => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
-  const kept = await until(tab, () => JSON.parse(window.pad.pad.book()).eyes?.[0], Boolean, 'camera: it is kept');
+  // Kept, the view is a scene with all of its camera, and there the eye hides in it alone.
+  const keeps = async (name) => {
+    await press(tab, '#views .keep');
+    await tab.type(name);
+    await on(tab, () => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
+    return until(tab, (name) => JSON.parse(window.pad.pad.book()).eyes?.find((e) => e.name === name), Boolean, `camera: ${name} is kept`, name);
+  };
+  await keeps('Garden');
+  await layers();
+  await until(tab, () => document.querySelector('#layers .f-head span').textContent, (t) => t === 'in 3D: Garden', 'camera: the title of the layers names the scene');
+  await opens('Roof');
+  await says('Faded in every drawing', 'Roof');
+  await opens('Roof');
+  await says('Hidden in this scene', 'Roof');
+  await leaves(1);
+  check((await on(tab, hidden)) === 0, 'camera: the model still shows it');
+  if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}.png`, Buffer.from(await tab.shot(), 'base64'));
+  await shut();
+  const kept = await keeps('Terrace');
   check(kept.stand.lens === 50 && kept.stand.upright && kept.stand.format?.join() === '1,1' && kept.without?.length === 1, `camera: with its lens, format and layers: ${JSON.stringify(kept)}`);
   await press(tab, '#views [aria-label=From] button', 'Perspective');
   await leaves(0);
   await reads(tab, 'Lens', '18,24,28*,35,50,85,Upright');
   await press(tab, '#views [aria-label="The next scene"]');
+  await press(tab, '#views [aria-label="The next scene"]');
   await leaves(1);
   await reads(tab, 'Format', 'Window,3:2,16:9,Square*');
   check((await on(tab, camera)).lens === 50, 'camera: the kept view has its lens again');
 
-  // The eye of a layer works in the view of 3D last touched, and the window's title says so (2.20).
-  await on(tab, () => (window.pad.chrome.lists.on || window.pad.chrome.lists.toggle(), window.pad.chrome.lists.pick('layers')));
-  await until(tab, () => document.querySelector('#layers .f-head span').textContent, (t) => t === 'in 3D: Garden', 'camera: the title of the layers names the view');
-  await says('Hidden in this view of 3D', 'Roof');
+  await layers();
+  await says('Hidden in this scene', 'Roof');
   await opens('Roof');
   await leaves(0);
   await says('Shown', 'Roof');
-  await opens('Roof');
-  await says('Faded in every drawing', 'Roof');
-  await opens('Roof');
-  await leaves(1);
   check((await on(tab, () => JSON.parse(window.pad.pad.book()))).sheets.every((s) => !s.head.without), 'camera: no drawing hides it for that');
   await on(tab, () => window.pad.chrome.lists.toggle());
   await press(tab, '#views [aria-label=Lens] button', '35');

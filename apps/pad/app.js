@@ -294,10 +294,12 @@ async function main() {
     painter.plot(seen, false, video);
     return cutOut(seen, box, seen.width / canvas.clientWidth);
   };
-  /** The view of 3D last touched, and the layers it is without, which `change` sets; null while a drawing was touched last. */
+  /** The view of 3D last touched, its scene if it stands in one, and the layers it is without, which `change` sets; null while a drawing was touched last. */
   const space = (change) => {
     const has = solids?.near && solids.eye && solids.camera(solids.eye, change);
-    return has ? { name: windows.name(solids.eye), without: has.without } : null;
+    if (!has) return null;
+    const scene = (solids.eye.kept ?? solids.eye.scene) !== undefined || has.without.length > 0;
+    return { name: windows.name(solids.eye), scene, without: has.without };
   };
   /** Has the next drawing behind the solids cut, of those in sight or of `all`; whether more are left. */
   const follow = (all) => {

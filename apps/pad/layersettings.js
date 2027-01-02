@@ -87,7 +87,7 @@ export class LayerSettings {
     colour.classList.add('wrap');
     const held = new Set([NONE, ...this.systems()]);
     const system = listed('System', { value: l.system ?? NONE, texts: [...held] }, (to) => to !== (l.system ?? NONE) && set({ system: to === NONE ? '' : to }));
-    const hide = { text: 'Hide everywhere', title: 'Hidden in every drawing and in 3D; the eye hides it in one', pressed: l.hidden, run: () => set({ hidden: !l.hidden }) };
+    const hide = { text: 'Hide in the model', title: 'Hidden in 3D and in all views of the model; a drawing of your own keeps what it shows', pressed: l.hidden, run: () => set({ hidden: !l.hidden }) };
     return [kind, KEPT[l.kind] ? note(`New ${KEPT[l.kind]} goes here by itself.`) : null, weight, dash, colour, system, actions([hide, this.remove([l], 'The layer and what lies on it: asks first')])];
   }
 

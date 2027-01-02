@@ -119,11 +119,11 @@ impl Pad {
     pub(super) fn of_things(&mut self, act: Act, picked: &Things) -> bool {
         let chosen = self.of_these(picked);
         self.unpeeks();
-        let n = picked.len();
+        let (n, there) = (picked.len(), self.here_alone());
         let (said, none) = match act {
             Act::Lock => (format!("{} locked", count(n)), "It is locked already"),
             ALONE | Act::Alone(Others::Faded) => (
-                format!("{} alone, the others are hidden: the same again brings them back", count(n)),
+                format!("{} alone{there}, the others are hidden: the same again brings them back", count(n)),
                 "No other is shown",
             ),
             FIXED => {
@@ -131,7 +131,7 @@ impl Pad {
             }
             Act::Show => (format!("{} shown again", count(n)), "It is shown already"),
             Act::Unlock => (format!("{} free again", count(n)), "It is free already"),
-            _ => (format!("{} hidden", count(n)), "It is hidden already"),
+            _ => (format!("{} hidden{there}", count(n)), "It is hidden already"),
         };
         if !self.mend_things(act, &chosen, || said, none) {
             return false;
@@ -161,7 +161,7 @@ impl Pad {
             _ => Chosen::default(),
         };
         let off = |hidden| {
-            let is = self.listed_layers().filter(|l| if hidden { l.def.hidden } else { l.def.locked }).count();
+            let is = self.listed_layers().filter(|l| if hidden { self.layer_off(l) } else { l.def.locked }).count();
             match is {
                 0 => String::new(),
                 1 => "; one layer is not".into(),

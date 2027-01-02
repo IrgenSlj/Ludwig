@@ -68,7 +68,7 @@ impl Solids {
                 built.looks.extend(self.look(&id).filter(|_| view.2.beyond && cut.why.is_none()));
                 built.cuts.push(cut);
             } else if let Some(side) = section::standing(book, view.0).filter(|side| *side != Side::Top) {
-                let stands = self.stands(side, view.2.seen, &Out::of(book, &view.0.head.without));
+                let stands = self.stands(side, view.2.seen, &Out::of(book, view.0.head.left_out()));
                 built.stands.extend(stands.map(|frame| (id, frame)));
             }
         }
@@ -78,7 +78,7 @@ impl Solids {
 
     fn one(&mut self, book: &Book, (sheet, frame, shows): (&Sheet, &Frame, Shows), effort: &mut Effort) -> Option<Cut> {
         let side = section::standing(book, sheet);
-        let out = Out::of(book, &sheet.head.without);
+        let out = Out::of(book, sheet.head.left_out());
         let stood = side.and_then(|side| self.stands(side, shows.seen, &out));
         let (sheet, ground, frame) = (sheet.id(), frame, stood.as_ref().unwrap_or(frame));
         let beyond = if shows.beyond { self.elevation(&sheet, frame, &out, effort)? } else { Ok(Vec::new()) };
@@ -112,7 +112,7 @@ impl Solids {
         for (part, placed) in self.parts().iter().filter_map(|(part, made)| Some((part, made.as_ref().ok()?))) {
             let (low, high) = (placed.shape.measures.min, placed.shape.measures.max);
             for (stood, corner) in
-                placed.seen().filter(|s| !out.has(part, s.id)).flat_map(|s| (0..8).map(move |c| (s, c)))
+                placed.places.iter().filter(|s| !out.hides(part, s)).flat_map(|s| (0..8).map(move |c| (s, c)))
             {
                 let own = std::array::from_fn(|i| if corner >> i & 1 == 0 { low[i] } else { high[i] });
                 let p = stood.at.transform_point(<[f64; 3]>::into(own)).to_array();

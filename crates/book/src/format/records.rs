@@ -126,6 +126,8 @@ impl ToJson for SheetHead {
             .field_if(self.hidden, "hidden", &self.hidden)
             .field_if(!self.without.is_empty(), "without", &self.without.iter().map(|l| &l.0).collect::<Vec<_>>())
             .field_if(!self.was.is_empty(), "was", &self.was)
+            .field_if(!self.solids.is_empty(), "solids", &self.solids)
+            .field_if(self.apart, "apart", &self.apart)
             .field_if(self.locked, "locked", &self.locked)
             .field_if(self.opacity != 1.0, "opacity", &self.opacity)
             .field_if(self.below != 1.0, "below", &self.below)
@@ -175,6 +177,8 @@ impl FromJson for SheetHead {
             hidden: f.or("hidden", false)?,
             without: f.or("without", Vec::new())?.into_iter().map(LayerId).collect(),
             was: f.or("was", Vec::new())?,
+            solids: f.or("solids", Vec::new())?,
+            apart: f.or("apart", false)?,
             locked: f.or("locked", false)?,
             opacity: f.or("opacity", 1.0)?,
             below: f.or("below", 1.0)?,
@@ -724,6 +728,8 @@ impl FromJson for Body {
                     mirrored: f.or("mirrored", false)?,
                     fit: Fit { kind: f.opt("type")?, values: f.or("values", Values::default())? },
                     titled: f.or("titled", false)?,
+                    // A drawing says it, and no view does.
+                    apart: false,
                 };
                 if view.within.is_some_and(|r| !r.is_open()) {
                     return Err(Error::new("[least x, least y, most x, most y]").in_field("within"));
@@ -868,6 +874,7 @@ mod tests {
             mirrored: false,
             fit: Fit { kind: Some("800".into()), values: Values(vec![("width".into(), 820.5)]) },
             titled: true,
+            apart: false,
         }));
     }
 

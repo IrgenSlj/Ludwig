@@ -23,7 +23,7 @@ use crate::line_type::LineType;
 use crate::list::List;
 use crate::matter::Matter;
 pub use crate::note::{BASELINE, CAPITAL, NOTE_LINE, Note, Sticky};
-use crate::off::Mark;
+use crate::off::{Mark, Marked};
 use crate::order::OrderKey;
 use crate::paper::Stock;
 pub use crate::part::{By, Definition, Half, How, Part, PartId, Turn, WHOLE_TURN, With};
@@ -471,6 +471,8 @@ pub struct View {
     pub fit: crate::family::Fit,
     /// On paper: the figure's name and the scale are written under what it shows (see [`crate::view_title`]).
     pub titled: bool,
+    /// Set of a copy only while it is drawn on a drawing that hides for itself: what the model hides shows in it. No file has it.
+    pub apart: bool,
 }
 
 impl Body {
@@ -691,6 +693,10 @@ pub struct SheetHead {
     pub without: Vec<LayerId>,
     /// What it hid before layers were set alone, the deepest last ([`crate::off`]).
     pub was: Vec<Hid>,
+    /// The solids that it alone hides or locks.
+    pub solids: Vec<Marked>,
+    /// Its lists say all that it hides: what the model hides is no matter to it ([`crate::off::LeftOut`]).
+    pub apart: bool,
     /// Drawn, but its items do not change.
     pub locked: bool,
     /// Opacity of the physical sheet over what lies below, [`MIN_OPACITY`] to 1; of a sketch that of its marks too.

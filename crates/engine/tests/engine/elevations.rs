@@ -8,7 +8,7 @@ use ludwig_book::frame::Frame;
 use ludwig_book::json;
 use ludwig_book::layer::{LayerDef, LayerId};
 use ludwig_book::model::{
-    Anchor, Body, Book, Definition, Dimension, How, Item, Number, Pen, Place, Rect, SheetKind, View,
+    Anchor, Body, Book, Definition, Dimension, How, Item, Number, Pen, Place, PlaceId, Rect, SheetKind, View,
 };
 use ludwig_book::off::{Act, Chosen};
 use ludwig_book::pen::Dash;
@@ -406,7 +406,7 @@ fn what_lies_on_a_hidden_layer_is_neither_seen_nor_cut() {
             frame: upright(&PLAN, p(0.0, 1100.0), p(6000.0, 1100.0)).unwrap(),
             shows,
         },
-        Edit::AddLayer { id: layer.clone(), def: def.clone() },
+        Edit::AddLayer { id: layer.clone(), def },
         Edit::Lay {
             sheet: sid("plan"),
             id: iid("wall"),
@@ -419,41 +419,49 @@ fn what_lies_on_a_hidden_layer_is_neither_seen_nor_cut() {
         r.book.sheet(&sid(sheet)).unwrap().live().filter(|i| i.meta.id.starts_with(kind)).count()
     };
     let behind = of(&r, "a", "hidden/house");
-    r.edit(vec![Edit::SetLayer { id: layer, def: LayerDef { hidden: true, ..def } }]);
+    for view in ["a", "s"] {
+        r.edit(r.book.mend_layers(None, Some(&sid(view)), Act::Hide, std::slice::from_ref(&layer)));
+    }
     r.recut();
     assert_eq!((of(&r, "a", "seen/wall"), of(&r, "s", "cut/wall")), (0, 0));
     assert!(of(&r, "a", "hidden/house") < behind);
 }
 
 /// A solid hidden in a drawing of one's own (V555) is its lines there: one that a new shape brings is hidden too, on another drawing not.
-#[test]
-fn a_new_line_of_a_solid_that_is_hidden_there_is_hidden() {
-    let mut r = rig();
-    let hidden = |r: &Rig| -> Vec<(String, bool)> {
-        let on = r.book.sheet(&sid("a")).unwrap();
-        let of = on.live().filter(|i| i.meta.id.split('/').any(|name| name == "house"));
-        of.map(|i| (i.meta.id.clone(), i.mark.off.hidden)).collect()
-    };
-    let some = Chosen { items: vec![(sid("a"), iid(&hidden(&r)[0].0))], ..Chosen::default() };
-    r.edit(r.book.mend_things(Some(&sid("a")), Act::Hide, &some));
-    let before = hidden(&r);
-    assert!(before.iter().all(|(_, off)| *off), "{before:?}");
+/// How many lines the view `a` has of a solid.
+fn of(r: &Rig, solid: &str) -> usize {
+    let on = r.book.sheet(&sid("a")).unwrap();
+    on.live().filter(|i| i.meta.id.split('/').any(|name| name == solid)).count()
+}
 
-    // A corner is cut off the house, to the left.
-    let path = polyline(&[
-        p(2000.0, 2000.0),
-        p(5000.0, 2000.0),
-        p(5000.0, 5000.0),
-        p(1000.0, 5000.0),
-        p(1000.0, 3000.0),
-        p(2000.0, 2000.0),
-    ]);
-    r.edit(vec![Edit::Reshape { sheet: sid("plan"), id: iid("house"), path }]);
-    assert!(r.recut());
-    let after = hidden(&r);
-    assert!(after.iter().any(|(id, _)| before.iter().all(|(was, _)| was != id)), "there is a new one: {after:?}");
-    assert!(after.iter().all(|(_, off)| *off), "{after:?}");
-    let wall =
-        r.book.sheet(&sid("a")).unwrap().live().filter(|i| i.meta.id.contains("/wall") || i.meta.id.contains("wall/"));
-    assert!(wall.into_iter().all(|i| !i.mark.off.hidden));
+#[test]
+fn a_solid_hidden_in_a_drawing_has_no_line_there_and_hides_none() {
+    let mut r = rig();
+    let (house, wall) = (of(&r, "house"), of(&r, "wall"));
+    assert!(house > 0 && wall > 0);
+    let on = r.book.sheet(&sid("a")).unwrap();
+    let line = on.live().find(|i| i.meta.id.split('/').any(|name| name == "wall")).unwrap().meta.id.clone();
+    let some = Chosen { items: vec![(sid("a"), iid(&line))], ..Chosen::default() };
+    r.edit(r.book.mend_things(Some(&sid("a")), Act::Hide, &some));
+    r.recut();
+    assert_eq!(of(&r, "wall"), 0, "its line stands for it");
+    assert!(r.book.part(&pid("wall")).unwrap().def.places.iter().all(|at| at.mark.is_none()), "the model is as it was");
+    let dashed = lines(&r.book, "a").len();
+    r.edit(r.book.mend_things(Some(&sid("a")), Act::Show, &some));
+    r.edit(r.book.mend_things(Some(&sid("a")), Act::SwapHidden, &Chosen::default()));
+    r.recut();
+    assert_eq!((of(&r, "house"), of(&r, "wall")), (0, 0), "both were in sight, so neither is now: {dashed}");
+}
+
+#[test]
+fn what_the_model_hides_stays_in_a_drawing_of_ones_own() {
+    let mut r = rig();
+    let was = lines(&r.book, "a");
+    let wall = Chosen { solids: vec![(pid("wall"), PlaceId(0))], ..Chosen::default() };
+    r.edit(r.book.mend_things(None, Act::Hide, &wall));
+    r.recut();
+    assert_eq!(lines(&r.book, "a"), was);
+    r.edit(r.book.mend_things(None, Act::Show, &wall));
+    r.recut();
+    assert_eq!(lines(&r.book, "a"), was);
 }

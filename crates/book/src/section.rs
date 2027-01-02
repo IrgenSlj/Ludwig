@@ -239,7 +239,7 @@ pub fn lies(sheet: &Sheet, item: &Item, high: Option<f64>) -> bool {
 /// The heights over the zero of a drawing at which something lies that shows there, from the lowest up.
 pub fn heights(book: &Book, sheet: &Sheet) -> Vec<f64> {
     let mut all: Vec<f64> =
-        sheet.live().filter(|i| !book.passes(&sheet.head.without, i)).filter_map(|i| height(sheet, i)).collect();
+        sheet.live().filter(|i| !book.passes(sheet.head.left_out(), i)).filter_map(|i| height(sheet, i)).collect();
     sort_by_number(&mut all, |high| *high);
     all.dedup_by(|next, last| *next - *last <= Tol::RESOLUTION.mm());
     all
@@ -258,7 +258,7 @@ pub fn height_at(book: &Book, sheet: &Sheet, at: Point2) -> Option<f64> {
             .any(|(_, c)| c.point_on(at, tol).is_some() || round(c).is_some_and(|m| m.distance(at) <= tol.mm()))
     };
     let mut nearest = None;
-    for item in sheet.live().filter(|item| !book.passes(&sheet.head.without, item)) {
+    for item in sheet.live().filter(|item| !book.passes(sheet.head.left_out(), item)) {
         let Some(high) = height(sheet, item) else { continue };
         if nearest.is_none_or(|n| high > n) && there(item) {
             nearest = Some(high);

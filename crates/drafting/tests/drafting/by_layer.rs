@@ -143,7 +143,7 @@ fn one_alone_inside_another_goes_back_one_at_a_time_and_a_saved_book_remembers()
     assert_eq!((odd(&r).as_str(), notice(&r).as_str()), (one, "Walls alone: 1 more is hidden"));
     let saved = r.pad.book().to_json();
     let again = ludwig_book::model::Book::from_json(&saved).unwrap();
-    assert_eq!((again.layers_deep(None), again.to_json() == saved), (2, true));
+    assert_eq!((again.layers_deep(None, Some(r.pad.active_sheet())), again.to_json() == saved), (2, true));
     r.cmd(r#"{"do":"cancel"}"#);
     for was in [two, AT_FIRST] {
         run(&mut r, "layer_alone");

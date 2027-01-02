@@ -12,7 +12,7 @@ use crate::least::MadeFrom;
 use crate::model::{
     Anchor, Body, Book, Hatch, Item, ItemId, PartId, Path, Pen, Place, PlaceId, Sheet, SheetHead, SheetId,
 };
-use crate::off::Mark;
+use crate::off::{Mark, Off};
 use crate::pen::{Dash, Medium, Size};
 use crate::placed::PAPER;
 use crate::scale::STOPS;
@@ -294,21 +294,32 @@ fn changes(book: &Book, sheet: &Sheet, cut: &Cut, stamp: Stamp) -> Vec<Change> {
     let mut out = Vec::new();
     out.extend(stands.and_then(|frame| stood(sheet, frame, stamp)));
     let mut now = HashSet::new();
-    let marks = marks(sheet);
+    // A line is locked with its solid, on a drawing of one's own (`off/own.rs`); of one that is hidden there is none.
+    let solids: HashSet<(&str, PlaceId)> =
+        sheet.head.solids.iter().filter(|m| m.mark.off.locked).map(|m| (&*m.part.0, m.place)).collect();
+    let locked = |item: &Item| {
+        let is =
+            !solids.is_empty() && section::solid(item).is_some_and(|(part, place)| solids.contains(&(&*part.0, place)));
+        Mark { off: Off { locked: is, ..Off::default() }, was: Vec::new() }
+    };
     let there: HashMap<&str, &Item> = sheet.items.iter().map(|i| (i.meta.id.as_str(), i)).collect();
     for (of, drawn, look, high) in fills.chain(loops).chain(lines) {
         let id = nth(of);
         let was = there.get(id.as_str()).copied();
-        let there = was.is_some_and(|was| !was.meta.deleted);
         let item = match was {
             Some(was) => next(was, (drawn, high), scale, stamp),
             None => Some(made(&id, (drawn, high), scale, look, stamp)),
         };
         if let Some(mut item) = item {
-            if let Some(mark) = section::solid(&item).and_then(|of| marks.get(&of)).filter(|_| !there) {
-                item.mark = (*mark).clone();
-            }
+            item.mark = locked(&item);
             out.push(change(sheet, was, item));
+        } else if let Some(was) = was
+            && let mark = locked(was)
+            && was.mark != mark
+        {
+            let mut item = Item { mark, ..was.clone() };
+            bump(&mut item.meta, stamp);
+            out.push(change(sheet, Some(was), item));
         }
         now.insert(id);
     }
@@ -319,14 +330,6 @@ fn changes(book: &Book, sheet: &Sheet, cut: &Cut, stamp: Stamp) -> Vec<Change> {
         out.push(change(sheet, Some(item), gone));
     }
     out
-}
-
-/// What is hidden or locked of each solid on a drawing of one's own (`off/things.rs`): a line that comes is as the solid's others are.
-fn marks(sheet: &Sheet) -> HashMap<(PartId, PlaceId), &Mark> {
-    if across::in_model(sheet) {
-        return HashMap::new();
-    }
-    sheet.live().filter(|i| !i.mark.is_none()).filter_map(|i| Some((section::solid(i)?, &i.mark))).collect()
 }
 
 /// What a cut has drawn: a line, or what fills it.

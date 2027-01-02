@@ -111,6 +111,7 @@ const WAYS: &[(&str, Hand, &str)] = &[
     ("Lift", Run("move"), "move"),
     ("HideLayers", Layers("do: 'leave_out'"), "layer"),
     ("SetAside", Run("layer_alone"), "layer"),
+    ("MarkSolids", Run("hide"), "hidden"),
     ("MarkItem", Run("hide"), "hidden"),
     ("MarkPart", Run("hide"), "hidden"),
     ("LeaveOut", Layers("do: 'leave_out'"), "layer"),

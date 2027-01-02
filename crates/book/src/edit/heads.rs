@@ -2,7 +2,7 @@
 
 use super::checks::{NOT_ITS_PAPER, check_fit};
 use super::writer::{Writer, free, live_layer, live_sheet, made, open_sheet};
-use super::{Change, EditError, State, fresh};
+use super::{Change, Edit, EditError, Stamp, State, bump, fresh};
 use crate::Point2;
 use crate::facts::Question;
 use crate::family::Family;
@@ -11,9 +11,10 @@ use crate::hung::{self, Hung};
 use crate::layer::{Layer, LayerId};
 use crate::list::List;
 use crate::model::{
-    Anchor, Body, DEFAULT_VEIL, Edge, Hid, MIN_OPACITY, Rect, SUN_HEIGHTS, Sheet, SheetHead, SheetId, SheetKind,
+    Anchor, Body, Book, DEFAULT_VEIL, Edge, Hid, MIN_OPACITY, Rect, SUN_HEIGHTS, Sheet, SheetHead, SheetId, SheetKind,
     USUAL_SUN,
 };
+use crate::off::{self, Marked};
 use crate::order::OrderKey;
 use crate::paper::Stock;
 use crate::placed;
@@ -28,6 +29,24 @@ type Changed = Result<Change, EditError>;
 /// Refuses what stands on a sheet of paper only.
 fn on_paper(head: &SheetHead, why: &'static str) -> Result<(), EditError> {
     if head.anchor.paper_per_unit() == Some(1.0) { Ok(()) } else { Err(EditError::Invalid(why)) }
+}
+
+/// The drawings of one's own that `edit` has keep what they hide, as the model hides something else from now on.
+pub(super) fn set_apart_by(book: &Book, edit: &Edit, stamp: Stamp) -> Vec<Change> {
+    let apart = |sheet: &Sheet| {
+        let mut head = sheet.head.clone();
+        set_apart(book, sheet, &mut head);
+        bump(&mut head.meta, stamp);
+        Change { before: Some(State::Head(sheet.head.clone())), after: State::Head(head) }
+    };
+    book.apart_by(edit).map(apart).collect()
+}
+
+/// Writes out in `head` all that the drawing hides, where it goes by the model until now.
+fn set_apart(book: &Book, sheet: &Sheet, head: &mut SheetHead) {
+    if !head.apart && off::is_own(sheet) {
+        (head.without, head.solids, head.apart) = (book.layers_out(head), book.solids_out(head), true);
+    }
 }
 
 impl Writer<'_> {
@@ -46,6 +65,8 @@ impl Writer<'_> {
             hidden: false,
             without: Vec::new(),
             was: Vec::new(),
+            solids: Vec::new(),
+            apart: false,
             locked: false,
             opacity: 1.0,
             title: None,
@@ -135,12 +156,13 @@ impl Writer<'_> {
     }
 
     pub fn hide_layers(&self, sheet: &SheetId, without: Vec<LayerId>) -> Changed {
-        let head = self.live_head(sheet)?;
+        let sheet = live_sheet(self.book, sheet)?;
         // One that was hidden before may be gone since.
-        for layer in without.iter().filter(|l| !head.without.contains(l)) {
+        for layer in without.iter().filter(|l| !sheet.head.without.contains(l)) {
             live_layer(self.book, layer)?;
         }
-        Ok(self.head(head, |h| {
+        Ok(self.head(&sheet.head, |h| {
+            set_apart(self.book, sheet, h);
             if h.without != without {
                 h.was.clear();
             }
@@ -149,7 +171,25 @@ impl Writer<'_> {
     }
 
     pub fn set_aside(&self, sheet: &SheetId, without: Vec<LayerId>, was: Vec<Hid>) -> Changed {
-        Ok(self.head(self.live_head(sheet)?, |h| (h.without, h.was) = (without, was)))
+        let sheet = live_sheet(self.book, sheet)?;
+        Ok(self.head(&sheet.head, |h| {
+            set_apart(self.book, sheet, h);
+            (h.without, h.was) = (without, was);
+        }))
+    }
+
+    pub fn mark_solids(&self, sheet: &SheetId, mut marks: Vec<Marked>) -> Changed {
+        let sheet = live_sheet(self.book, sheet)?;
+        if !off::is_own(sheet) || sheet.head.shows.is_none() {
+            return Err(EditError::Invalid("only a drawing of one's own that shows solids hides them for itself"));
+        }
+        // Of one that is gone since nothing is kept.
+        let there = |m: &Marked| self.book.part(&m.part).is_some_and(|p| p.def.places.find(m.place).is_some());
+        marks.retain(|m| !m.mark.is_none() && there(m));
+        Ok(self.head(&sheet.head, |h| {
+            set_apart(self.book, sheet, h);
+            h.solids = marks;
+        }))
     }
 
     pub fn sheet_state(&self, sheet: &SheetId, hidden: bool, locked: bool, opacity: f64) -> Changed {

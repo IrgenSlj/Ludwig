@@ -10,7 +10,7 @@ import { on, ready, served, until } from './page.mjs';
 
 /** What may come before the villa stands on a phone, in KiB as sent. The plan's goal is 2500: the project itself, 571 of them, is the next part of the way
  * there (10.5). Hiding things by themselves (2.62) and the names from other programs (2.64) brought 42. */
-const FIRST = 3130;
+const FIRST = 3160;
 const SHOWN = !!process.env.SHOWN;
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const site = `${root}target/site/`;

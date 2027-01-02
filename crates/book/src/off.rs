@@ -3,8 +3,10 @@
 //! alone inside another goes back one at a time, and undo, save and reopening lose none of it, for it lies on the thing itself.
 
 mod layers;
+mod own;
 mod things;
 
+pub use own::{LeftOut, Marked, is_own};
 pub use things::Chosen;
 
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value};

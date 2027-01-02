@@ -38,7 +38,7 @@ impl Derived {
     pub fn on(book: &Book, on: DrawnOn, item: &Item) -> Self {
         let drawn = book.dressed(item, on);
         let (shape, mut parts) = match &drawn.body {
-            _ if book.hides(on.without, item) => (Shape::Seen(Vec::new()), Vec::new()),
+            _ if book.hides(on.left, item) => (Shape::Seen(Vec::new()), Vec::new()),
             Body::View(view) => {
                 (Shape::of(book, &drawn), placed::parts(book, on.print, view, item.place, drawn.pen(), &[]))
             }

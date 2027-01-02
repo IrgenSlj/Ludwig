@@ -26,6 +26,7 @@ use crate::model;
 use crate::model::{
     Anchor, Body, Book, Dimension, Fill, Item, ItemId, Meta, Path, Pen, Place, Rect, Sheet, SheetId, SheetKind, View,
 };
+use crate::off::LeftOut;
 use crate::outline::line_radius;
 use crate::paint::{self, Geom, Part};
 use crate::pen::Dash;
@@ -308,12 +309,12 @@ impl<'a> Met<'_, 'a> {
         let onto = onto.after(&self.onto);
         let here = family::seen(self.item, self.shift);
         let mut item = if self.by.meta.id == self.item.meta.id {
-            book.dressed(&here, DrawnOn { print, without: &[] }).into_owned()
+            book.dressed(&here, DrawnOn { print, ..DrawnOn::default() }).into_owned()
         } else {
             // What it says itself stays: the copy's layer gives it a colour in print and hides it, no look on screen.
             let own = Own { weight: true, dash: true, colour: true };
             let on = self.on().map(|on| Layered { layer: on.layer.clone(), own });
-            book.dressed(&Item { on, ..here.into_owned() }, DrawnOn { print, without: &[] }).into_owned()
+            book.dressed(&Item { on, ..here.into_owned() }, DrawnOn { print, ..DrawnOn::default() }).into_owned()
         };
         let wide = item.place.scale();
         item.body = match onto.turned(&item.body) {
@@ -365,10 +366,18 @@ struct Inside<'s, 'a> {
 /// holds. What the view or a copy on the way leaves out is passed over, and in a copy what lies on a hidden layer.
 fn walk<'a>(book: &'a Book, view: &View, met: &mut dyn FnMut(Met<'_, 'a>)) {
     let mut left = MOST;
-    into(book, &Inside { view, up: None, by: None, onto: Onto::SELF }, view.copy, &mut left, met);
+    // What a copy is made of shows as the drawing has it that it is on.
+    let hides = view.copy.then(|| LeftOut { apart: view.apart, ..LeftOut::default() });
+    into(book, &Inside { view, up: None, by: None, onto: Onto::SELF }, hides, &mut left, met);
 }
 
-fn into<'a>(book: &'a Book, at: &Inside<'_, 'a>, copy: bool, left: &mut usize, met: &mut dyn FnMut(Met<'_, 'a>)) {
+fn into<'a>(
+    book: &'a Book,
+    at: &Inside<'_, 'a>,
+    hides: Option<LeftOut>,
+    left: &mut usize,
+    met: &mut dyn FnMut(Met<'_, 'a>),
+) {
     let mut above = std::iter::successors(at.up, |i| i.up).enumerate();
     // Two books merged can hold a block in itself, which no edit makes: it shows once.
     if above.any(|(deep, i)| deep >= DEEPEST || i.view.of == at.view.of) {
@@ -379,7 +388,7 @@ fn into<'a>(book: &'a Book, at: &Inside<'_, 'a>, copy: bool, left: &mut usize, m
     for item in figure.live().filter(drawn) {
         let by = at.by.filter(|_| item.on.is_none()).unwrap_or(item);
         let out = std::iter::successors(Some(at), |i| i.up).any(|i| i.view.leaves_out(book, by));
-        if out || item.stood || copy && book.hides(&[], by) {
+        if out || item.stood || hides.is_some_and(|hides| book.hides(hides, by)) {
             continue;
         }
         if *left == 0 {
@@ -389,7 +398,7 @@ fn into<'a>(book: &'a Book, at: &Inside<'_, 'a>, copy: bool, left: &mut usize, m
         met(Met { item, by, onto: at.onto, shift: &shift });
         if let Body::View(view) = &item.body {
             let onto = at.onto.after(&at_scale(view, family::seen(item, &shift).place));
-            into(book, &Inside { view, up: Some(at), by: Some(by), onto }, copy, left, met);
+            into(book, &Inside { view, up: Some(at), by: Some(by), onto }, hides, left, met);
         }
     }
 }
@@ -547,8 +556,8 @@ pub fn views(sheet: &Sheet) -> Vec<&Item> {
 impl View {
     /// All of a figure at 1:`scale`, on paper.
     pub fn whole(of: SheetId, scale: f64) -> Self {
-        let (copy, mirrored, titled) = (false, false, false);
-        Self { of, scale, without: vec![], within: None, copy, mirrored, fit: Fit::default(), titled }
+        let (copy, mirrored, titled, apart) = (false, false, false, false);
+        Self { of, scale, without: vec![], within: None, copy, mirrored, fit: Fit::default(), titled, apart }
     }
 
     /// A copy of a block at its own size.
@@ -603,11 +612,11 @@ pub fn seen(book: &Book, on: DrawnOn, item: &Item) -> u64 {
     });
     let mark = veiled(layer(mark, item), item) ^ u64::from(item.stood) << 32;
     // What the drawing alone hides: the item, or what lies in a block.
-    let mark = mark ^ u64::from(book.layer_of(item).is_some_and(|l| l.is_in(on.without))) << 33;
+    let mark = mark ^ u64::from(book.hides(on.left, item)) << 33 ^ u64::from(on.left.apart) << 34;
     let Body::View(view) = &item.body else { return mark };
     let mut mark = mark ^ 1;
     if view.copy {
-        let ids = on.without.iter().flat_map(|l| l.0.bytes().chain([0]));
+        let ids = on.left.layers.iter().flat_map(|l| l.0.bytes().chain([0]));
         mark = ids.fold(mark, |m, b| (m ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));
     }
     let head = |mark, view: &View| {
@@ -683,7 +692,7 @@ pub(crate) fn each(book: &Book, view: &View, place: Place, out: &mut dyn FnMut(&
 /// the layer.
 pub fn at<'a>(book: &'a Book, sheet: &'a Sheet, p: Point2, reach: f64) -> Option<&'a Item> {
     let under = |item: &Item| cache::in_sight(book, item).touches(p, reach);
-    let on = DrawnOn { print: None, without: &sheet.head.without };
+    let on = DrawnOn { print: None, left: sheet.head.left_out() };
     let shown = |item: &'a Item| {
         let dressed = book.dressed(item, on);
         let Body::View(view) = &dressed.body else { return under(&dressed).then_some(item) };
@@ -700,7 +709,7 @@ pub fn at<'a>(book: &'a Book, sheet: &'a Sheet, p: Point2, reach: f64) -> Option
         });
         top
     };
-    sheet.live().filter(|i| !book.hides(on.without, i)).filter_map(shown).next_back()
+    sheet.live().filter(|i| !book.hides(on.left, i)).filter_map(shown).next_back()
 }
 
 /// What a view covers on its page: the lines and areas it shows, so a press between them misses it.

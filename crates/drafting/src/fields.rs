@@ -22,7 +22,7 @@ pub(crate) const DASH: Field = (
 );
 pub(crate) const HIDDEN: Field = (
     "hidden",
-    r#"{"type":"boolean","description":"Not shown where it is drawn.","for":{"layer":"In every drawing and in 3D; with view: there alone."}}"#,
+    r#"{"type":"boolean","description":"Not shown where it is drawn.","for":{"layer":"In 3D and in every view of the model; a drawing of one's own keeps what it shows. With view: there alone."}}"#,
 );
 pub(crate) const FADED: Field =
     ("faded", r#"{"type":"boolean","description":"Drawn thin, as a guide; no hand takes it."}"#);

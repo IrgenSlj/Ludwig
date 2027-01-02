@@ -450,6 +450,8 @@ mod tests {
             hidden: false,
             without: Vec::new(),
             was: Vec::new(),
+            solids: Vec::new(),
+            apart: false,
             locked: false,
             opacity: 1.0,
             title: None,

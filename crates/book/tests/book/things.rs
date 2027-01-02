@@ -5,8 +5,10 @@ use crate::facts::columns;
 use crate::parts::{add, iid, line, pid, st};
 use ludwig_book::edit::{Edit, EditError, History, commit, undo};
 use ludwig_book::group;
+use ludwig_book::layer::{LayerDef, LayerId};
 use ludwig_book::model::{Book, Definition, How, ItemId, Place, PlaceId, SheetId};
-use ludwig_book::off::{Act, Chosen, Others};
+use ludwig_book::off::{Act, Chosen, LeftOut, Others};
+use ludwig_book::reach::Reach;
 
 fn plan() -> SheetId {
     SheetId("plan".into())
@@ -165,11 +167,107 @@ fn a_drawing_of_ones_own_keeps_what_it_hides_to_itself() {
     room.does(edits).unwrap();
     let hidden = |book: &Book, id| {
         let item = book.sheet(&page).unwrap().item(&iid(id)).unwrap();
-        book.hides(&[], item)
+        book.hides(LeftOut::default(), item)
     };
     assert!(!hidden(&room.book, "a") && hidden(&room.book, "b"));
     assert_eq!(room.said(), ". . . . . . | . .", "the model is as it was");
     assert_eq!((room.book.things_deep(Some(&page)), room.book.things_deep(None)), (1, 0));
     room.mends(Act::Hide, &solid("columns", 0));
     assert!(!hidden(&room.book, "a"), "and the page does not hear of it");
+}
+
+/// Of a page drawing with the marks `a` on Walls and `b` on no layer: which are hidden.
+fn page_room() -> (Room, SheetId, LayerId) {
+    let mut room = Room::new();
+    let (page, walls) = (SheetId("page".into()), LayerId("walls".into()));
+    let body = line(&[p(0.0, 0.0), p(9.0, 9.0)]);
+    let on = |id: &str, layer| Edit::Add {
+        sheet: page.clone(),
+        id: iid(id),
+        pen: Default::default(),
+        layer,
+        body: body.clone(),
+    };
+    let def = LayerDef::new("Walls".into());
+    room.does(vec![Edit::AddLayer { id: walls.clone(), def }]).unwrap();
+    room.does(vec![on("a", Some(walls.clone())), on("b", None)]).unwrap();
+    (room, page, walls)
+}
+
+fn hidden_on(book: &Book, page: &SheetId) -> Vec<String> {
+    let sheet = book.sheet(page).unwrap();
+    let out = sheet.live().filter(|i| book.hides(sheet.head.left_out(), i));
+    out.map(|i| i.meta.id.clone()).collect()
+}
+
+#[test]
+fn what_the_model_hides_later_does_not_reach_a_drawing_of_ones_own() {
+    let (mut room, page, walls) = page_room();
+    let apart = |book: &Book| book.to_json().contains("apart");
+    assert!(!apart(&room.book), "a drawing that follows the model says nothing of it");
+    let hide = room.book.mend_layers(None, Some(&plan()), Act::Hide, std::slice::from_ref(&walls));
+    room.does(hide).unwrap();
+    assert!(room.book.layer(&walls).unwrap().def.hidden, "hidden in the model");
+    assert_eq!(hidden_on(&room.book, &page), Vec::<String>::new(), "the page keeps how it looked");
+    let text = room.book.to_json();
+    let again = Book::from_json(&text).unwrap();
+    assert!(again == room.book && hidden_on(&again, &page).is_empty(), "saved and read");
+    undo(&mut room.book, &mut room.history, st(6));
+    assert!(!apart(&room.book) && !room.book.layer(&walls).unwrap().def.hidden, "one step back takes both");
+}
+
+#[test]
+fn a_layer_hidden_on_a_drawing_of_ones_own_shows_in_the_model() {
+    let (mut room, page, walls) = page_room();
+    let pick = std::slice::from_ref(&walls);
+    let hide = room.book.mend_layers(None, Some(&page), Act::Hide, pick);
+    room.does(hide).unwrap();
+    assert!(!room.book.layer(&walls).unwrap().def.hidden, "the model is as it was");
+    assert_eq!(hidden_on(&room.book, &page), ["a"]);
+    let show = room.book.mend_layers(None, Some(&page), Act::Show, pick);
+    room.does(show).unwrap();
+    assert_eq!(hidden_on(&room.book, &page), Vec::<String>::new());
+
+    // Alone, and back, with what the page hid before.
+    let alone = room.book.mend_layers(None, Some(&page), Act::Alone(Others::Hidden), &[]);
+    room.does(alone).unwrap();
+    assert_eq!((hidden_on(&room.book, &page), room.book.layers_deep(None, Some(&page))), (vec!["a".to_owned()], 1));
+    assert_eq!(room.book.layers_deep(None, Some(&plan())), 0);
+    let back = room.book.mend_layers(None, Some(&page), Act::Back, &[]);
+    room.does(back).unwrap();
+    assert_eq!((hidden_on(&room.book, &page), room.book.layers_deep(None, Some(&page))), (Vec::new(), 0));
+}
+
+/// The eye in the window of layers works where one is: in the model with all its views, or in a drawing of one's own alone (V555).
+#[test]
+fn the_eye_hides_in_the_model_from_a_view_of_it_and_there_alone_on_a_page() {
+    let (mut room, page, walls) = page_room();
+    let pick = std::slice::from_ref(&walls);
+    let hidden = |room: &Room| room.book.layer(&walls).unwrap().def.hidden;
+    let eye = |room: &mut Room, on: &SheetId, out| {
+        let edits = room.book.by_eye(on, pick, out, true);
+        room.does(edits).unwrap();
+    };
+    eye(&mut room, &page, true);
+    assert_eq!((hidden(&room), hidden_on(&room.book, &page)), (false, vec!["a".to_owned()]));
+    eye(&mut room, &page, false);
+    eye(&mut room, &plan(), true);
+    assert_eq!((hidden(&room), hidden_on(&room.book, &page)), (true, Vec::new()));
+    assert!(room.book.by_eye(&plan(), pick, true, true).is_empty(), "it is so already");
+    eye(&mut room, &plan(), false);
+    assert!(!hidden(&room));
+}
+
+/// A page that keeps its own list from now on looks as it did, so nobody is told that it changed.
+#[test]
+fn a_page_that_looks_as_it_did_is_not_reached() {
+    let (room, page, walls) = page_room();
+    let reached = |on: &SheetId| {
+        let mut after = room.book.clone();
+        let edits = room.book.mend_layers(None, Some(&plan()), Act::Hide, std::slice::from_ref(&walls));
+        commit(&mut after, &mut History::default(), edits, st(7)).unwrap();
+        assert!(after.sheet(&page).unwrap().head.apart);
+        Reach::between(&room.book, &after, on).sheets
+    };
+    assert_eq!(reached(&plan()), []);
 }

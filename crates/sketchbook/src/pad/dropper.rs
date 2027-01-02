@@ -143,8 +143,7 @@ impl Pad {
         if of.is_some() {
             return self.wear(to);
         }
-        let free =
-            |l: &&Layer| self.mode != Mode::Sketch && l.closed(self.book.drawn_on(&self.sheet).without).is_none();
+        let free = |l: &&Layer| self.mode != Mode::Sketch && l.closed(self.book.drawn_on(&self.sheet).left).is_none();
         let own = item.on.as_ref().map_or_else(Own::default, |on| on.own);
         let layer = self.book.layer_of(item).filter(free).map(Layer::id);
         if layer.is_some() {

@@ -39,8 +39,8 @@ fn shown<'a>(book: &'a Book, sheet: &'a Sheet) -> Vec<Shown<'a>> {
         *met = true;
         of.area = area.map(|h| (item, on_paper(h, paper.unwrap_or(h.scale * item.place.scale())))).or(of.area.take());
     };
-    let on = DrawnOn { print: None, without: &sheet.head.without };
-    for item in sheet.live().filter(|i| !book.hides(on.without, i)) {
+    let on = DrawnOn { print: None, left: sheet.head.left_out() };
+    for item in sheet.live().filter(|i| !book.hides(on.left, i)) {
         match &book.dressed(item, on).body {
             Body::View(view) => {
                 placed::shows(book, view, &mut |item, on, there| meet(item, on, Some(PAPER), there));

@@ -106,18 +106,32 @@ try {
     await on(tab, row, 'Walls', '.eye');
     await until(tab, states, (s) => s.join() === step, `layers: the eye makes it ${step}`);
   }
-  // Hidden is hidden in this drawing alone; with Shift in every one, and one press shows it again.
-  const hides = () => ({ everywhere: window.pad.pad.chrome().layers.list[0].hidden, here: JSON.parse(window.pad.pad.book()).sheets[0].head.without?.length ?? 0 });
+  // On a view of the model hidden is hidden in the model and all its views; on a page there alone, and with Shift in the model (V555).
+  const hides = () => {
+    const { sheet, layers } = window.pad.pad.chrome();
+    return { model: layers.list[0].hidden, here: JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.meta.id === sheet).head.without?.length ?? 0 };
+  };
+  const model = await on(tab, () => window.pad.pad.chrome().sheet);
   await on(tab, row, 'Walls', '.eye');
   await on(tab, row, 'Walls', '.eye');
-  await until(tab, hides, (h) => !h.everywhere && h.here === 1, 'layers: the eye hides it in this drawing alone');
-  await until(tab, eye, (t) => t === 'Walls: Hidden in Top. Press to show', 'layers: and says so', 'Walls');
+  await until(tab, hides, (h) => h.model && h.here === 0, 'layers: the eye hides it in the model');
+  await until(tab, eye, (t) => t === 'Walls: Hidden in the model and its views. Press to show', 'layers: and says so', 'Walls');
   await on(tab, row, 'Walls', '.eye');
-  await until(tab, hides, (h) => !h.everywhere && h.here === 0, 'layers: and shows it there again');
+  await until(tab, hides, (h) => !h.model, 'layers: and shows it again');
+  await on(tab, () => window.pad.send({ do: 'new_sheet', kind: 'paper', name: 'Page' }));
+  await until(tab, eye, (t) => t.startsWith('Walls: Shown.') && t.endsWith('with Shift to hide in the model and its views'), 'layers: on a page its eye is open', 'Walls');
+  await on(tab, row, 'Walls', '.eye');
+  await on(tab, row, 'Walls', '.eye');
+  await until(tab, hides, (h) => !h.model && h.here === 1, 'layers: there it hides on the page alone');
+  await until(tab, eye, (t) => t === 'Walls: Hidden in Page. Press to show', 'layers: and says that', 'Walls');
+  await on(tab, row, 'Walls', '.eye');
+  await until(tab, hides, (h) => !h.model && h.here === 0, 'layers: and shows it there again');
   await until(tab, eye, (t) => t.startsWith('Walls: Shown.'), 'layers: and its eye is open', 'Walls');
-  await on(tab, () => document.querySelector('#layers .layer.on .eye').dispatchEvent(new MouseEvent('click', { shiftKey: true, bubbles: true })));
-  await until(tab, hides, (h) => h.everywhere && h.here === 0, 'layers: with Shift the eye hides it everywhere');
-  await until(tab, eye, (t) => t === 'Walls: Hidden in every drawing. Press to show', 'layers: and says that too', 'Walls');
+  await on(tab, () => [...document.querySelectorAll('#layers .layer')].find((r) => r.ariaLabel === 'Walls').querySelector('.eye').dispatchEvent(new MouseEvent('click', { shiftKey: true, bubbles: true })));
+  await until(tab, hides, (h) => h.model && h.here === 0, 'layers: with Shift the model hides it, and the page keeps what it shows');
+  await until(tab, eye, (t) => t.startsWith('Walls: Shown.'), 'layers: and its eye there stays open', 'Walls');
+  await on(tab, (id) => window.pad.chrome.lists.draw(id), model);
+  await until(tab, eye, (t) => t.startsWith('Walls: Hidden in the model'), 'layers: back on the view of the model it is hidden', 'Walls');
   await on(tab, row, 'Walls', '.eye');
   await until(tab, states, (s) => s.join() === 'shown', 'layers: one press shows it');
   await on(tab, row, 'Walls', '.lock');

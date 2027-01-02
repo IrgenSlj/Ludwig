@@ -7,7 +7,7 @@ pub use crate::ids::LayerId;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::media;
 use crate::model::{Body, Book, Item, ItemId, Meta, SheetId};
-use crate::off::{Before, Mark, Off};
+use crate::off::{Before, LeftOut, Mark, Off};
 use crate::pen::{Colour, Dash, Medium, Pen, Size};
 use crate::placed::{self, PAPER};
 use crate::prints::Print;
@@ -117,11 +117,11 @@ pub fn leaving(without: &[LayerId], layers: &[LayerId], out: bool) -> Vec<LayerI
     rest.chain(layers.iter().filter(|_| out)).cloned().collect()
 }
 
-/// How things are drawn on a sheet: the look it prints in, and the layers it alone hides. By default as drawn, as in 3D.
+/// How things are drawn on a sheet: the look it prints in, and what it hides. By default as drawn, as in 3D.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct DrawnOn<'a> {
     pub print: Option<&'a Print>,
-    pub without: &'a [LayerId],
+    pub left: LeftOut<'a>,
 }
 
 impl Layer {
@@ -129,11 +129,12 @@ impl Layer {
         LayerId(self.meta.id.clone())
     }
 
-    /// Why nothing is drawn on it in a drawing that hides the layers `without`, if so.
-    pub fn closed(&self, without: &[LayerId]) -> Option<String> {
-        self.def
-            .closed()
-            .or_else(|| self.is_in(without).then(|| format!("{} is hidden in this drawing", self.def.name)))
+    /// Why nothing is drawn on it in a drawing that leaves this out, if so.
+    pub fn closed(&self, left: LeftOut) -> Option<String> {
+        let here = left.layer(self);
+        // Hidden in the model, it may yet show in a drawing that hides for itself.
+        let def = LayerDef { hidden: self.def.hidden && here, ..self.def.clone() };
+        def.closed().or_else(|| here.then(|| format!("{} is hidden in this drawing", self.def.name)))
     }
 
     /// Whether it is one of `layers`.
@@ -365,14 +366,14 @@ impl Book {
 
     /// How things are drawn on a sheet.
     pub fn drawn_on(&self, sheet: &SheetId) -> DrawnOn<'_> {
-        let without = self.sheet(sheet).map_or(&[][..], |s| &s.head.without);
-        DrawnOn { print: self.print_on(sheet), without }
+        let left = self.sheet(sheet).map_or(LeftOut::default(), |s| s.head.left_out());
+        DrawnOn { print: self.print_on(sheet), left }
     }
 
     /// The item as it is drawn there, its pen the one [`Book::pen`] gives, in the colours of the look it prints in. A block leaves
     /// out what its drawing hides.
     pub(crate) fn dressed<'a>(&self, item: &'a Item, on: DrawnOn) -> Cow<'a, Item> {
-        let less = !on.without.is_empty() && matches!(&item.body, Body::View(view) if view.copy);
+        let less = (on.left.apart || !on.left.layers.is_empty()) && matches!(&item.body, Body::View(view) if view.copy);
         if self.under(item).is_none() && on.print.is_none() && !less {
             return Cow::Borrowed(item);
         }
@@ -382,15 +383,16 @@ impl Book {
             print.dress(self, &mut item);
         }
         if let (true, Body::View(view)) = (less, &mut item.body) {
-            view.without.extend_from_slice(on.without);
+            view.without.extend_from_slice(on.left.layers);
+            view.apart = on.left.apart;
         }
         Cow::Owned(item)
     }
 
-    /// Whether an item is not there to see where the layers `without` are hidden, a drawing's own list or none for 3D: its layer is
-    /// one of them or hidden everywhere, it is hidden by itself, or a solid stands for it.
-    pub fn hides(&self, without: &[LayerId], item: &Item) -> bool {
-        item.stood || item.mark.off.hidden || self.layer_of(item).is_some_and(|l| l.def.hidden || l.is_in(without))
+    /// Whether an item is not there to see where this is left out, a drawing's own or nothing for 3D: its layer is, it is hidden by
+    /// itself or with the solid that it is a line of, or a solid stands for it.
+    pub fn hides(&self, left: LeftOut, item: &Item) -> bool {
+        item.stood || item.mark.off.hidden || self.layer_of(item).is_some_and(|l| left.layer(l)) || left.line(item)
     }
 
     /// Whether an item's layer has it drawn thin, as a guide.
@@ -399,8 +401,8 @@ impl Book {
     }
 
     /// Whether a hand goes past an item there: it is not there to see, or its layer is faded.
-    pub fn passes(&self, without: &[LayerId], item: &Item) -> bool {
-        item.stood || item.mark.off.hidden || self.layer_of(item).is_some_and(|l| l.def.passed() || l.is_in(without))
+    pub fn passes(&self, left: LeftOut, item: &Item) -> bool {
+        self.hides(left, item) || self.fades(item)
     }
 
     /// Whether an item stays as it is: it is locked, or its layer is.
