@@ -139,7 +139,7 @@ export class Beneath {
 
   /** Whether the picture is that one already. */
   same(place, { px, dpr, rect }) {
-    return Boolean(place.seen) && place.px === px && place.dpr === dpr && place.shown === rect && place.made === this.made(place);
+    return Boolean(place.seen) && place.px === px && place.dpr === dpr && place.shown.join() === rect.join() && place.made === this.made(place);
   }
 
   /** Paints the picture; whether it is another one now. */

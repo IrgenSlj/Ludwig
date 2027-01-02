@@ -133,9 +133,16 @@ try {
   const without = like(picture, await seen(tab));
   check(without < 0.98, `over3d: and shows it so: ${without.toFixed(3)}`);
   const [after] = (await on(tab, under)).slice(-1);
+  await on(tab, async () => {
+    const { Beneath } = await import('./under3d.js');
+    const { paint } = Beneath.prototype;
+    window.painted = 0;
+    Beneath.prototype.paint = function (...how) { return window.painted++, paint.apply(this, how); };
+  });
   await tab.drag([420, 480], [500, 500], [580, 490]);
   await wait(300);
   check((await on(tab, under)).at(-1) === after, 'over3d: a mark paints no model anew');
+  check((await on(tab, () => window.painted)) === 0, `over3d: nor the same model again: ${await on(tab, () => window.painted)} times`);
 
   // Of the model the project keeps the place alone.
   const kept = await on(tab, () => window.pad.pad.book().length);
