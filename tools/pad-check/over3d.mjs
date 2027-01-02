@@ -107,7 +107,7 @@ try {
   check(still > 0.995, `over3d: and stays when the model changes: ${still.toFixed(3)}`);
   // It says that it is older than the model, and one press keeps the model as it is now (7.8).
   const row = () => document.querySelector('#layers [data-behind]').textContent;
-  check((await on(tab, row)) === 'BackgroundolderAnew', `over3d: the picture says that it is older: ${await on(tab, row)}`);
+  await until(tab, row, (t) => t === 'BackgroundolderAnew', 'over3d: the picture says that it is older');
   if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}-older.png`, Buffer.from(await tab.shot(), 'base64'));
   await until(tab, steady, (n) => n === 1, 'over3d: the post is gone from the model');
   await wait(300);
