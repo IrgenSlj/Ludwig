@@ -33,7 +33,19 @@ try {
   await until(tab, () => window.pad.solids.rows.length, (n) => n === 1, 'back-forth: the box stands');
   await on(tab, rests);
   const first = await on(tab, stands);
+  // The first move comes as soon as the page began, as on a quick machine; and the turn takes longer than the half second after which a
+  // next move keeps the view, as on a slow one or under a hand that rests.
+  await on(tab, () => {
+    const { solids } = window.pad;
+    const began = performance.now();
+    performance.now = () => Performance.prototype.now.call(performance) - began;
+    solids.move = (...by) => {
+      Object.getPrototypeOf(solids).move.apply(solids, by);
+      for (const from = performance.now(); performance.now() - from < 600; );
+    };
+  });
   await tab.turn([450, 300], [520, 320], [600, 330]);
+  await on(tab, () => delete window.pad.solids.move && delete performance.now);
   await on(tab, rests);
   const second = await on(tab, stands);
   check(first !== second, 'back-forth: a turn moves the view');

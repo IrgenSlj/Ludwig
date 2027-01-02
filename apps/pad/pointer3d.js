@@ -120,6 +120,9 @@ export function listen(solids, el) {
       else {
         el.classList.add('held');
         solids.drop();
+        // A drag is one move, also when the hand rests on the way: only where it began is a view to come back to.
+        if (press.drags) solids.moved = performance.now();
+        press.drags = true;
         if (press.does === 'zooms') solids.move(MOVE.ZOOM, ...press.at, Math.exp(-dy / 160)); // as fast as the zoom key (`zoom.js`)
         else solids.move(press.does === 'moves' ? MOVE.PAN : MOVE.ORBIT, dx, dy);
       }

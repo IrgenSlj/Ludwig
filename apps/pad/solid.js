@@ -620,8 +620,8 @@ export class Solids {
     if (!softly || this.trips.rounds(v)) this.trips.stop(v);
     // One that stood a moment, or that a command leaves, is a view to come back to (`pad/been.rs`).
     const now = performance.now();
-    if (!again && (whole || now - (this.moved ?? 0) > 500)) this.view(v, MOVE.KEEP);
-    this.moved = again ? 0 : now; // what the hand does next goes on from here
+    if (!again && (whole || now - (this.moved ?? -Infinity) > 500)) this.view(v, MOVE.KEEP);
+    this.moved = again ? null : now; // what the hand does next goes on from here
     softly ? this.trips.go(v, () => this.view(v, ...by)) : this.view(v, ...by);
     this.strayed(v, by[0] === MOVE.ORBIT || by[0] === MOVE.TURN);
     this.again();
@@ -642,7 +642,7 @@ export class Solids {
   /** What a zoom key does, in every view of 3D; each keeps how it stood, to go back to. */
   everywhere(id) {
     const was = this.eye;
-    for (const v of this.views) (this.eye = v), (this.moved = 0), this.keys[id]?.();
+    for (const v of this.views) (this.eye = v), (this.moved = null), this.keys[id]?.();
     this.eye = was;
   }
 
