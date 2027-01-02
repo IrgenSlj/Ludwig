@@ -2,7 +2,7 @@
 // the model in a look with faces (4.12): the model seen straight on, cut where the drawing is, in all of the window and a little round it.
 // Each painter that shows such a sheet draws it behind the sheets. It is a picture of the screen alone: the project keeps the place, not the picture.
 
-import { fits, picture } from './picture3d.js';
+import { fits, fitsFull, full, picture } from './picture3d.js';
 
 /** So long after a change or a zoom the picture is painted anew, ms: not at each step of either. */
 const REST = 150;
@@ -43,23 +43,34 @@ export class Beneath {
     this.places.delete(key);
     this.places.set(key, place); // the last one asked for is the last to go
     for (const old of [...this.places.keys()].slice(0, -KEPT)) this.places.delete(old);
-    return (place.draws ??= { draw: (...on) => this.draw(place, ...on) });
+    return (place.draws ??= { draw: (...on) => this.draw(place, ...on), full: (...how) => this.full(place, ...how) });
   }
 
   /** Draws it; `see` is what of the plane the window shows, as the least x and y and the most, or null for a lens, which takes what there is. */
   draw(place, g, [a, b, c, d, e, f], dpr, see) {
     const px = Math.hypot(a, b);
     if (place.under || see) this.follows(place, px, dpr, see);
-    g.setTransform(dpr * a, dpr * b, dpr * c, dpr * d, dpr * e, dpr * f);
-    g.scale(1, -1);
+    onto(g, [a, b, c, d, e, f], dpr);
     if (!place.under || !place.seen) {
       g.fillStyle = PAPER;
       const [x, y, w, h] = place.under ? place.rect : around(see ?? [0, 0, 0, 0], 0);
       g.fillRect(x - w, -y - h, 2 * w, 2 * h);
     }
     if (!place.seen) return;
-    const [x, y, w, h] = place.shown;
-    g.drawImage(place.seen, x - w, -y - h, 2 * w, 2 * h);
+    lays(g, [a, b, c, d, e, f], dpr, place.seen, place.shown);
+  }
+
+  /** What draws it once in full, with `px` for each mm, where `see` is seen: an export has the solids as fine as its lines. Null where it was stopped. */
+  async full(place, see, px, how) {
+    await this.solids.ready();
+    const { under, sheet } = place;
+    const [x, y, ...half] = under ? place.rect : around(see, 0);
+    const size = half.map((n) => 2 * n * (place.px || px)); // as the window has it, so a line is as wide
+    let k = px / (place.px || px);
+    while (fitsFull(...size.map((n) => Math.round(n * k))) && k > 1 / 64) k *= 0.8;
+    const ask = { through: under ?? { sheet, middle: [x, y], half }, size, dress: place.dress() };
+    const seen = await full(this.solids, ask, ...size.map((n) => Math.round(n * k)), how);
+    return seen && { draw: (g, m, dpr) => lays(g, m, dpr, seen, [x, y, ...half]) };
   }
 
   /** Has the picture be as the window wants it: at once where there is none, and where a part of a drawing has nothing under it or it
@@ -144,6 +155,16 @@ export class Beneath {
     Object.assign(place, { px, dpr, made, at: this.at, shown: rect });
     return true;
   }
+}
+
+/** The picture `seen` of a plane, where what it shows of that (`shown`) lies in the view `m`. */
+function lays(g, m, dpr, seen, [x, y, w, h]) {
+  onto(g, m, dpr);
+  g.drawImage(seen, x - w, -y - h, 2 * w, 2 * h);
+}
+function onto(g, m, dpr) {
+  g.setTransform(...m.map((n) => dpr * n));
+  g.scale(1, -1);
 }
 
 /** The middle and the half sides of a box, grown by a share of its own size to each side. */

@@ -92,6 +92,13 @@ What a drawing of the building shows is in [views.md](views.md). The index is [D
   The 256 spots of the sky stand evenly on a whole ball (`light::spot`), so what lies open keeps its tone whichever way it looks, and only what
   others hide grows darker, by a quarter at most: at the foot of a long high wall the ground is half as dark, within 1.1 % of the sky. With 64 spots their single
   edges were seen. The sample house at 1,400 by 900 px was done in 1.2 s in the test browser, 4.8 ms a pass.
+- **What leaves Ludwig is in full definition on every device (10.10, V583, 2027-01-02).** An image and a plot have all 64 paintings and a light's map of
+  4,096 px, on a phone too (`full` in `picture3d.js`): of the villa, painted once as before, 16 % of the px were more than 8 of 255 off the view at rest, and
+  now 0.002 %, the same to the bit from a phone's page as from a desk's. It is painted one pass a frame, in parts of 2,048 px (1,024 under a finger), so the
+  page goes on answering and the graphics hold one part at a time; all is given back at the end. A view that is turned meanwhile does not change it, a
+  model that changes begins it anew. All spots of the sky are asked for at once (`View::falls_each`), which walks the solids once: 46 ms for the
+  villa's 3,670 places where one by one took 0.9 s, and a pass of the view at rest asks 3.7 ms and not 14. Small pictures in lists and those that an
+  agent looks at are painted once, as they are made often and only looked at. The browser's own print command takes what the screen has: it does not wait.
 - **The shade on the ground belongs to the model (2.30 c, 2026-12-31).** What the solids take of the sky is counted once in a square of the ground seen from
   above (`Host::over`, `ground3d.js`), by 256 spots, and each view lays the square where it sees it: as wide from near and from afar, in soft light and in a
   sun, moving and at rest. It is made again when a solid changes; while one is dragged, 32 spots stand for all, and on letting go the shade changes by 2 of

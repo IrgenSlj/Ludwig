@@ -49,7 +49,7 @@ The page is ES modules without a build step. The first lines of each file say wh
 | Part | Files |
 |---|---|
 | Wiring | `app.js`, `wasm.js`, `input.js`, `scroll.js`, `scene.js` |
-| Painting | `paint.js`, `ground.js`, `parts.js`, `dry.js` (chalk, washes and spray), `palette.js`, `desk.js`; 3D: `brush3d.js`, `lit3d.js` (how a face looks in a light), `matter3d.js` (what a material is like at a point, as `crates/material/src/recipe.rs` has it), `swatch.js` (the small picture of a material), `batch3d.js`, `ground3d.js`, `sky3d.js`, `pace3d.js`, `marks3d.js`, `picture3d.js`, `settle3d.js` |
+| Painting | `paint.js`, `ground.js`, `parts.js`, `dry.js` (chalk, washes and spray), `palette.js`, `desk.js`; 3D: `brush3d.js`, `lit3d.js` (how a face looks in a light), `matter3d.js` (what a material is like at a point, as `crates/material/src/recipe.rs` has it), `swatch.js` (the small picture of a material), `batch3d.js`, `ground3d.js`, `sky3d.js`, `pace3d.js`, `marks3d.js`, `picture3d.js`, `settle3d.js`, `sum3d.js` (many paintings added up) |
 | Keys | `chrome.js`, `keys.js`, `tools.js`, `values.js`, `atpointer.js`, `modes.js`, `rest.js`, `fits.js`, `makesway.js` (the hint lets a passing pointer through); `icons.js` is written by `tools/icons/pad.py` |
 | Windows at the corners | `panelframe.js`, `frames.js`, `tiles.js`, and in them `line.js`, `agent.js`, `sift.js`, `properties.js` |
 | Lists and pop-ups | `lists.js` with `sheetlist.js` (and in it `recipes.js`) and `layerlist.js`, `popup.js` (the one template), `sheet.js`, `gridwindow.js` |
@@ -195,4 +195,6 @@ picture as the background of the sketch in hand; one undo takes it away again. T
 
 ## Printing
 
-**Plot this view**, in the file window, sends what is on the screen, with paper and ink, to the browser's print dialog, which decides the size. A page at true scale goes out as PDF, SVG or DXF.
+**Plot this view**, in the file window, sends what is on the screen, with paper and ink, to the browser's print dialog, which decides the size. It is painted anew for that, 4,772 px along its longer side: 300 to the inch on A3, more on a
+smaller sheet. **Image** asks how wide it is, in px or in mm on paper, for 150, 300 or 600 px to the inch, which its file then says too, and in 3D whether paper or nothing is behind the solids. Both are in full
+definition on any device, with a word of how far they are and a key that stops them. A page at true scale goes out as PDF, SVG or DXF.

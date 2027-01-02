@@ -7,6 +7,7 @@ import { Hanging, pictured } from './hanging.js';
 import { icon } from './icons.js';
 import { TYPE } from './mies.js';
 import { PART as TALKS } from './talks.js';
+import { INCHES, PLOTTED, atInches, mmOf, pxOf } from './inches.js';
 import { Popup, actions, field, note, oneOf } from './popup.js';
 import { Projects, since, when } from './projects.js';
 import { INCLUDED, read } from './shown.js';
@@ -26,6 +27,8 @@ const FORMATS = {
 const CLEAN = 'clean';
 /** A picture of a project, px, as sharp as a fine screen shows it. */
 const PICTURE = [286, 184];
+/** The widest image, px. */
+const WIDEST = 16384;
 
 const kept = (slot) => {
   try {
@@ -45,7 +48,8 @@ const keep = (slot, value) => {
 export class FileWindow extends Hanging {
   /**
    * `pad.book()` gives the book's text; `files` writes a sheet as a file; `step()` the solids as one, where there are any, and `built()` says how they are now; `send(cmd)` runs a pad command; `toast(text)` tells the user;
-   * `view(wide)` is a canvas with what is worked on, `sized()` whether it can be made as many px `wide` as asked; `settings(anchor)` opens the settings beside the file key; `mies` puts a
+   * `view(wide, how)` is a canvas with what is worked on, as the screen has it, or with `how` (`full` in picture3d.js) the promise of one in full, `wide` px or with its longer side
+   * `how.long`; `sized()` says whether that is 3D; `settings(anchor)` opens the settings beside the file key; `mies` puts a
    * file together and takes one apart, with the pictures and the other parts it carries; `saved` says
    * where the book is kept without asking; `drawing(file)` draws a DXF file into the book. `shown` opens the project that
    * comes with the page; where that is the one open, it is the project itself, to be opened again as it came. `beside(name, bytes)`,
@@ -61,8 +65,10 @@ export class FileWindow extends Hanging {
     this.slots = { project: `${slot}:project`, format: `${slot}:format` };
     // The open one: `{ id, name, at, changed }`; one saved as a file has no `id`, one never saved is null.
     this.project = kept(this.slots.project);
-    const { kind, beam = 0.2, wide = 2400 } = kept(this.slots.format) ?? {};
-    Object.assign(this, { kind, beam, wide, ways: false, asks: null, message: '', recovery: null });
+    const { kind, beam = 0.2, wide = 2400, inch = 300, paper = true } = kept(this.slots.format) ?? {};
+    this.far = null; // how far the picture in full is that is painted now, 0 to 1 in `share`
+    this.plotted = false; // what goes to the printer stands in the page already
+    Object.assign(this, { kind, beam, wide, inch, paper, ways: false, asks: null, message: '', recovery: null });
     this.el.addEventListener('paste', (e) => {
       if (e.target.matches('input')) return;
       e.preventDefault();
@@ -132,7 +138,7 @@ export class FileWindow extends Hanging {
       { text: 'Share', title: 'Hand the drawing to another program of this device', run: () => this.share(), ...wait },
     ]);
     five.children[3].setAttribute('aria-pressed', String(this.ways));
-    const said = [this.message && note(this.message), this.recovery !== null && actions([{ text: 'Download browser copy', run: () => this.book(new Blob([this.recovery]), 'browser-sketch-recovery') }])];
+    const said = [this.far !== null && this.going(), this.message && note(this.message), this.recovery !== null && actions([{ text: 'Download browser copy', run: () => this.book(new Blob([this.recovery]), 'browser-sketch-recovery') }])];
     const middle = asks ? this.asking() : this.ways ? this.formats() : this.pictures();
     const build = document.documentElement.dataset.build;
     return { sub: this.says(), rows: [five, ...said, ...middle, build && note(`Test build ${build}`)], foot: this.last() };
@@ -402,7 +408,7 @@ export class FileWindow extends Hanging {
   formats() {
     const chosen = this.kind ?? 'pdf';
     const list = h('div', { class: 'formats', role: 'group', 'aria-label': 'Formats' });
-    const pick = (kind) => ((this.kind = kind), keep(this.slots.format, { kind, beam: this.beam, wide: this.wide }), this.again());
+    const pick = (kind) => ((this.kind = kind), keep(this.slots.format, { kind, beam: this.beam, wide: this.wide, inch: this.inch, paper: this.paper }), this.again());
     list.append(...Object.entries(FORMATS).filter(([kind]) => this.step || kind !== 'step').map(([kind, [name, what]]) =>
       h('button', { 'aria-pressed': String(kind === chosen), onclick: () => pick(kind) }, `<b>${name}</b><span>${what}</span>`)));
     const beam = chosen === 'laser' && field('Beam', { value: String(this.beam) }, (text) => {
@@ -411,16 +417,78 @@ export class FileWindow extends Hanging {
       pick('laser');
     });
     beam && beam.append('mm');
-    const wide = chosen === 'image' && this.sized?.() && field('Width', { value: String(this.wide) }, (text) => {
-      const n = Math.round(Number(text));
-      if (n >= 16 && n <= 8192) this.wide = n;
-      pick('image');
-    });
-    wide && wide.append('px');
-    return [list, beam, wide, actions([
+    return [list, beam, ...(chosen === 'image' ? this.size(() => pick('image')) : []), actions([
       { text: this.does(chosen), cls: 'yes', run: () => ((this.kind = chosen), this.export()) },
-      { text: 'Plot this view', title: 'To the printer, as it is on the screen', run: () => window.print() },
+      { text: 'Plot this view', title: 'To the printer, as it is on the screen, with 300 px to the inch', run: () => this.plot() },
     ])];
+  }
+
+  /** How large an image is, in px or on paper, how fine, and what lies behind the solids; `kept` after each change. */
+  size(kept) {
+    const sets = (px) => {
+      if (px >= 16 && px <= WIDEST) this.wide = Math.round(px);
+      kept();
+    };
+    const wide = field('Width', { value: String(this.wide) }, (text) => sets(Number(text)));
+    const mm = field('On paper', { value: String(mmOf(this.wide, this.inch)) }, (text) => sets(pxOf(Number(text.replace(',', '.')), this.inch)));
+    wide.append('px');
+    mm.append('mm');
+    // It stays as large on paper, and its px grow finer.
+    const finer = (inch) => {
+      const px = Math.min(WIDEST, Math.round((this.wide * inch) / this.inch));
+      this.inch = inch;
+      sets(px);
+    };
+    const inches = oneOf('Px to the inch', INCHES.map((n) => ({ value: n, text: String(n), pressed: n === this.inch, title: `${n} px to the inch` })), finer);
+    const ground = [[true, 'Paper', 'White behind the solids'], [false, 'None', 'Nothing behind them, to lay the image on another']];
+    return [wide, mm, inches, this.sized?.() && oneOf('Ground', ground.map(([value, text, title]) => ({ value, text, title, pressed: value === this.paper })), (paper) => ((this.paper = paper), kept()))];
+  }
+
+  /** How far a picture in full is, and the key that stops it. */
+  going() {
+    const row = actions([{ text: 'Stop', run: () => ((this.far = null), this.again()) }]);
+    row.prepend((this.goes = h('output', { class: 'note' })));
+    this.tells();
+    return row;
+  }
+
+  tells() {
+    this.goes.textContent = `Painting the picture: ${Math.round(100 * this.far.share)} %`;
+  }
+
+  /** What is worked on, in full; null where it was stopped, or one is on its way already. */
+  async inFull(wide, how) {
+    if (this.far !== null) return null;
+    const far = (this.far = { share: 0 });
+    this.fill();
+    const told = (share) => {
+      if (this.far !== far) return false; // stopped, and another may be on its way
+      far.share = share;
+      if (this.goes?.isConnected) this.tells();
+    };
+    try {
+      return await this.view(wide, { ...how, told });
+    } finally {
+      if (this.far === far) this.far = null;
+      this.fill();
+    }
+  }
+
+  /** To the printer: first the picture, as fine as print is, then the browser's own window. */
+  async plot() {
+    try {
+      const seen = await this.inFull(undefined, { long: PLOTTED });
+      if (!seen) return;
+      seen.id = 'plot';
+      document.getElementById('plot').replaceWith(seen);
+      this.plotted = true;
+      addEventListener('afterprint', () => (this.plotted = false), { once: true });
+      // Its memory goes back with the next touch: a phone says that it has printed while it still reads the picture.
+      addEventListener('pointerdown', () => (seen.width = seen.height = 0), { once: true, capture: true });
+      window.print();
+    } catch (e) {
+      this.toast(`Not plotted: ${e.message}`);
+    }
   }
 
   /** The last format again. */
@@ -495,15 +563,18 @@ export class FileWindow extends Hanging {
     if (missing) this.toast(`${missing} kept picture${missing > 1 ? 's are' : ' is'} not in this browser: saved without`);
   }
 
-  /** The view worked on, without the keys: one of 3D as wide as asked, a drawing at the screen's own resolution. */
-  image() {
-    let view;
+  /** The view worked on, without the keys, as wide as asked. */
+  async image() {
+    const { inch } = this;
     try {
-      view = this.view(this.sized?.() ? this.wide : undefined);
+      const seen = await this.inFull(this.wide, { paper: this.paper });
+      if (!seen) return;
+      const png = await new Promise((done) => seen.toBlob(done));
+      if (!png) throw new Error('this browser has no room for a picture of this size');
+      this.hand(await atInches(png, inch), `${this.called}.png`);
     } catch (e) {
-      return this.toast(`No image: ${e.message}`);
+      this.toast(`No image: ${e.message}`);
     }
-    view.toBlob((blob) => (blob ? this.hand(blob, `${this.called}.png`) : this.toast('The image could not be made')));
   }
 
   /** The open sheet at true size as 'svg', 'pdf' or 'dxf', or its 'laser' jobs as DXF, written by the files module; the page hands

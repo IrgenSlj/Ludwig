@@ -9,6 +9,7 @@ import { build, draw } from './parts.js';
 import { Instruments } from './desk.js';
 import { zeroCross } from './zerocross.js';
 import { Runs, inCells } from './dry.js';
+import { fitsFull } from './picture3d.js';
 
 /** The box of a canvas, given in CSS px of which each is `k` of its own, on the paper's white. */
 export function cutOut(canvas, box, k) {
@@ -162,10 +163,30 @@ export class Painter {
     return { canvas: cutOut(seen, [left, top, across, tall], this.dpr), place };
   }
 
-  /** Plots the committed viewport with the same renderer into a separate canvas; `but` is what differs in it. */
-  plot(canvas, withInstruments, video, but = {}) {
-    canvas.width = this.canvas.width;
-    canvas.height = this.canvas.height;
+  /** What shows in `box` (CSS px) in full, `wide` px: each line as fine as that many px show it, and the model under it painted for it (`Beneath.full`). */
+  async full([x, y, w, h], wide, video, how) {
+    const k = wide / w;
+    const size = [wide, Math.round(h * k)];
+    const why = fitsFull(...size);
+    if (why) throw new Error(why);
+    const [a, b, c, d, e, f] = this.m;
+    const m = [a, b, c, d, e - x, f - y];
+    const { names } = this;
+    const seen = document.createElement('canvas');
+    const model = await this.model?.full?.(this.visible(m, [0, 0, w, h]), k * Math.hypot(a, b), how);
+    if (this.model && model === null) return null;
+    const beside = ([l, t, r, b]) => [l - x, t - y, r - x, b - y];
+    this.plot(seen, false, video, {
+      m, dpr: k, model: model ?? this.model,
+      names: names?.room && Object.assign(Object.create(names), { room: beside(names.room), taken: [], next: () => {} }),
+    }, size);
+    return seen;
+  }
+
+  /** Plots the committed viewport with the same renderer into a separate canvas of its size, or another; `but` is what differs in it. */
+  plot(canvas, withInstruments, video, but = {}, [wide, high] = [this.canvas.width, this.canvas.height]) {
+    canvas.width = wide;
+    canvas.height = high;
     if (!canvas.width || !canvas.height) return;
     const snapshot = new Painter(canvas);
     snapshot.off.width = canvas.width;

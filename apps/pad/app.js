@@ -8,7 +8,7 @@ import { Chrome } from './chrome.js';
 import { BookAutosave, BookStore, late, saveIn } from './autosave.js';
 import { FileBook } from './filebook.js';
 import { ScreenLayer, DISPLAY } from './screen.js';
-import { picture } from './picture3d.js';
+import { full, picture } from './picture3d.js';
 import { Pictures, png, small } from './pictures.js';
 import { Beside, token } from './beside.js';
 import { wheelClicks } from './fits.js';
@@ -262,12 +262,14 @@ async function main() {
 
   const files = new Files(FILES_WASM);
   /** What is worked on, as it is seen, without the keys: the view of 3D last touched, `wide` px or as the screen has it, or the drawing. */
-  const view = (wide) => {
+  const view = (wide, how) => {
     const box = solids?.near ? solids.eye.box : windows?.worked?.box ?? [0, 0, canvas.clientWidth, canvas.clientHeight];
+    const across = how?.long ? Math.round(how.long * Math.min(1, box[2] / box[3])) : wide;
     if (solids?.near && solids.x && solids.gl) {
-      const width = wide ?? Math.round(box[2] * (solids.canvas.width / canvas.clientWidth));
-      return picture(solids, { view: solids.eye }, width, Math.round((width * box[3]) / box[2]));
+      const width = across ?? Math.round(box[2] * (solids.canvas.width / canvas.clientWidth));
+      return (how ? full : picture)(solids, { view: solids.eye }, width, Math.round((width * box[3]) / box[2]), how);
     }
+    if (how) return painter.full(box, across, video, how);
     const seen = document.createElement('canvas');
     painter.plot(seen, false, video);
     return cutOut(seen, box, seen.width / canvas.clientWidth);
@@ -396,6 +398,7 @@ async function main() {
   }
 
   window.addEventListener('beforeprint', () => {
+    if (chrome.file.plotted) return;
     if (scheduled) flush();
     painter.plot(document.getElementById('plot'), chrome.state.display.shown.plotted, video);
   });
