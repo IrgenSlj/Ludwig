@@ -3,3 +3,4 @@
 mod arcs;
 mod hatch;
 mod look;
+mod recipe;
