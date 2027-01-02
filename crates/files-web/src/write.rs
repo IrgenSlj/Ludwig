@@ -44,10 +44,14 @@ pub fn write(request: &str) -> Result<Written, String> {
         return Ok(Written { bytes: file.bytes, told });
     }
     let page = Page::of(&book, sheet).map_err(|e| e.to_string())?;
-    let told = match page.left_out.len() {
-        0 => String::new(),
-        n => format!("Left out: {n} of the sheet's items, as a page carries no picture and no text in the hand's font"),
+    let left = match page.left_out.len() {
+        0 => None,
+        n => Some(format!(
+            "Left out: {n} of the sheet's items, as a page carries no picture and no text in the hand's font"
+        )),
     };
+    let short = (page.short > 0).then(|| format!("Too short to print at this scale: {}", page.short));
+    let told = left.into_iter().chain(short).collect::<Vec<_>>().join(". ");
     let bytes = match kind {
         "svg" => svg(&page).into_bytes(),
         "pdf" => pdf(&page),

@@ -52,7 +52,7 @@ fn the_cli_reads_native_books_and_reports_the_source_frame() {
 }
 
 #[test]
-fn issued_files_refuse_a_placed_vector_that_would_disappear() {
+fn issued_files_say_that_a_placed_vector_is_too_short_to_print() {
     let mut book: Value = serde_json::from_str(include_str!("../../../book/tests/golden/page-a4-book.json")).unwrap();
     let sheet = &mut book["sheets"][0];
     let id = sheet["head"]["meta"]["id"].as_str().unwrap().to_owned();
@@ -62,10 +62,9 @@ fn issued_files_refuse_a_placed_vector_that_would_disappear() {
     line["place"] = serde_json::json!([0.0000005, 0.0, 209.999998, 297.0]);
     for kind in ["svg", "pdf"] {
         let issued = run(&[kind, "-", &id], &book.to_string());
-        assert_eq!(issued.status.code(), Some(1));
-        assert!(issued.stdout.is_empty());
-        let why = String::from_utf8_lossy(&issued.stderr);
-        assert!(why.contains("line") && why.contains("paper resolution"), "{why}");
+        assert!(issued.status.success() && !issued.stdout.is_empty());
+        let said = String::from_utf8_lossy(&issued.stderr);
+        assert!(said.contains("too short to print at this scale: 1"), "{said}");
     }
 }
 

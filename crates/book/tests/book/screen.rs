@@ -111,7 +111,7 @@ fn a_page_says_that_inks_multiply() {
     };
     let toned = square(Some([p(0.0, 0.0), p(60.0, 60.0)]));
     let marks = marks(&square(None), ink(0xf0_c23f)).chain(marks(&toned, ink(0x2f_62ab))).collect();
-    let page = Page { size: Vec2::new(80.0, 80.0), scale: None, marks, left_out: Vec::new() };
+    let page = Page { size: Vec2::new(80.0, 80.0), scale: None, marks, left_out: Vec::new(), short: 0 };
     let text = svg(&page);
     assert_eq!(text.matches("mix-blend-mode:multiply").count(), 2);
     assert_eq!(text.matches("<g").count(), text.matches("</g>").count());

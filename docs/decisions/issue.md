@@ -119,6 +119,11 @@ What leaves Ludwig and what comes in: sheets, DXF, SVG and PDF, and the module t
   it is made of (`manner.rs`), so the drawing, the screen and every file follow without more, and a changed material shows at once. A line of the look
   for a layer or kind beats the manner's colour. Lines drawn by hand keep their layer's weight. This is the reverse named below, for what an
   engine draws only. Rejected: widths typed into each look, as no one could say why a line prints as wide as it does.
+  Hatch lines are as far apart on paper at 1:50 as at 1:200. In Concept a dimension is simple: its line, ends and number, without the lines that lead to what it
+  measures (decided without the owner, who hasn't seen it).
+- **Too short for paper (5.11, 2027-01-02).** What gets shorter than 1e-6 mm at the page's scale leaves no ink, so it is left out and counted ("Too short to print at
+  this scale: 3"); before, one such line stopped the whole page. An arc made larger is put back on its circle. A PDF begins with white paper, as a converter that
+  found none gave a picture clear all over, which many programs show black.
 - **For a person** the page on screen is what prints: one picks a look in the sheet's settings, and touches a thing on the page to set how its
   layer prints. A new look begins as the page's own. **For an agent** one command changes a look, as a proposal. It never recolours the drawing.
 - **Small helps,** each told and undone in one step: a legend drawn from the exceptions; a warning where two layers told apart by colour alone

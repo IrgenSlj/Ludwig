@@ -267,6 +267,9 @@ fn issued(kind: &str, args: &[String]) -> Done {
     if !left.is_empty() {
         eprintln!("left out (no ink on paper yet): {}", left.join(" "));
     }
+    if page.short > 0 {
+        eprintln!("too short to print at this scale: {}", page.short);
+    }
     Ok(())
 }
 

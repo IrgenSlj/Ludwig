@@ -38,6 +38,8 @@ pub struct Page {
     pub marks: Vec<Mark>,
     /// Items with something left out, in paint order.
     pub left_out: Vec<ItemId>,
+    /// How many lines and arcs are too short to be anything on paper ([`Tol::RESOLUTION`]), and are not there.
+    pub short: usize,
 }
 
 /// One thing drawn on the page, in a colour with its opacity.
@@ -105,8 +107,13 @@ impl Page {
             return Err(Unpaged::NotPaper);
         }
         let rect = sheet.head.rect.ok_or(Unpaged::NoSize)?;
-        let mut page =
-            Page { size: rect.max - rect.min, scale: anchor.world_per_unit(), marks: Vec::new(), left_out: Vec::new() };
+        let mut page = Page {
+            size: rect.max - rect.min,
+            scale: anchor.world_per_unit(),
+            marks: Vec::new(),
+            left_out: Vec::new(),
+            short: 0,
+        };
         let (strip, on) = (beside::items(book, sheet), book.drawn_on(&sheet.id()));
         let mut wet = Wet::new(sheet.head.stock().relief(), sheet.head.light());
         let tapes = Tapes::among(sheet.live());
@@ -124,11 +131,12 @@ impl Page {
                 if matches!(item.body, Body::Construction(_)) {
                     continue;
                 }
-                match ink(&part.geom, &rect)
-                    .map_err(|fault| Unpaged::Path { item: ItemId(item.meta.id.clone()), fault })?
-                {
+                let (ink, short) = ink(&part.geom, &rect)
+                    .map_err(|fault| Unpaged::Path { item: ItemId(item.meta.id.clone()), fault })?;
+                page.short += short;
+                match ink {
                     Some(ink) => page.marks.push(Mark { ink, colour: part.colour }),
-                    None => whole = false,
+                    None => whole &= short > 0,
                 }
             }
             if !whole {
@@ -145,14 +153,16 @@ fn flip(rect: &Rect) -> impl Fn(Point2) -> Point2 + '_ {
     |p| Point2::new(p.x - rect.min.x, rect.max.y - p.y)
 }
 
-fn ink(geom: &Geom, rect: &Rect) -> Result<Option<Ink>, Refused> {
+/// What prints of it, and how many of its lines are too short to.
+fn ink(geom: &Geom, rect: &Rect) -> Result<(Option<Ink>, usize), Refused> {
     let f = flip(rect);
     let all = |ps: &[Point2]| ps.iter().map(|&p| f(p)).collect::<Vec<_>>();
-    Ok(Some(match geom {
+    let ink = match geom {
         Geom::Path { path, place, width, dash } => {
             let length = path.curves().iter().map(|c| c.length()).sum::<f64>() * place.scale();
             let dash = dash::stroked(*dash, *width, length).into_iter().map(|l| l * width).collect();
-            Ink::Stroke { path: paged(path, place, &f)?, width: *width, dash }
+            let (path, short) = paged(path, place, &f)?;
+            return Ok((path.map(|path| Ink::Stroke { path, width: *width, dash }), short));
         }
         Geom::Lines { segs, width } => Ink::Segments { segs: segs.iter().map(|s| s.map(&f)).collect(), width: *width },
         Geom::Stretches { rings, .. } => Ink::Fill { rings: rings.iter().map(|r| all(r)).collect(), even_odd: false },
@@ -168,21 +178,25 @@ fn ink(geom: &Geom, rect: &Rect) -> Result<Option<Ink>, Refused> {
         | Geom::Frame(_)
         | Geom::Lens { .. }
         | Geom::Lit(_) => {
-            return Ok(None);
+            return Ok((None, 0));
         }
-    }))
+    };
+    Ok((Some(ink), 0))
 }
 
-/// A path placed and flipped: each arc keeps its centre and radius and turns the other way.
-fn paged(path: &Path, place: &Place, flip: &impl Fn(Point2) -> Point2) -> Result<Path, Refused> {
+/// A path placed and flipped: each arc keeps its centre and radius and turns the other way. A scale makes some of its lines and arcs too short to be
+/// there (5.11): those go, how many is said, and the next one begins where the last one ended. None where nothing stays.
+fn paged(path: &Path, place: &Place, flip: &impl Fn(Point2) -> Point2) -> Result<(Option<Path>, usize), Refused> {
     let f = |p| flip(place.apply(p));
     let tol = Tol::RESOLUTION;
     if let Some(c) = path.circle() {
-        let circle =
-            Circle::new(f(c.center()), c.radius() * place.scale(), tol).map_err(|why| Refused { span: 0, why })?;
-        return Path::from_circle(circle, tol);
+        let circle = match Circle::new(f(c.center()), c.radius() * place.scale(), tol) {
+            Err(Refusal::Degenerate) => return Ok((None, 1)),
+            circle => circle.map_err(|why| Refused { span: 0, why })?,
+        };
+        return Ok((Some(Path::from_circle(circle, tol)?), 0));
     }
-    let spans: Vec<Span> = path
+    let mut spans: Vec<Span> = path
         .spans()
         .map(|s| match s {
             Span::Line { to } => Span::Line { to: f(to) },
@@ -190,5 +204,23 @@ fn paged(path: &Path, place: &Place, flip: &impl Fn(Point2) -> Point2) -> Result
             Span::Free { way, to } => Span::Free { way: way.moved(f, true), to: f(to) },
         })
         .collect();
-    Path::new(f(path.start()), &spans, tol)
+    let (start, all) = (f(path.start()), spans.len());
+    let mut round = None; // the arc that was last put right
+    while !spans.is_empty() {
+        match Path::new(start, &spans, tol) {
+            Err(Refused { span, why: Refusal::Degenerate }) => drop(spans.remove(span)),
+            // It begins elsewhere by less than can be told: its centre is as far from both ends again.
+            Err(Refused { span, why: Refusal::OffCircle }) if round != Some((span, spans.len())) => {
+                round = Some((span, spans.len()));
+                let from = if span == 0 { start } else { spans[span - 1].to() };
+                if let Span::Arc { center, to, .. } = &mut spans[span] {
+                    let across = (*to - from).perp();
+                    let off = *center - from.midpoint(*to);
+                    *center = from.midpoint(*to) + across * (off.dot(across) / across.dot(across));
+                }
+            }
+            path => return Ok((Some(path?), all - spans.len())),
+        }
+    }
+    Ok((None, all))
 }

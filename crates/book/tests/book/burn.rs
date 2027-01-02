@@ -108,7 +108,8 @@ fn a_picture_of_the_three_jobs() {
             Mark { ink, colour: part.colour }
         })
         .collect();
-    let text = svg(&Page { size: ludwig_book::Vec2::new(125.0, 80.0), scale: None, marks, left_out: Vec::new() });
+    let text =
+        svg(&Page { size: ludwig_book::Vec2::new(125.0, 80.0), scale: None, marks, left_out: Vec::new(), short: 0 });
     assert_eq!(text.matches("<clipPath").count(), 3);
     if let Ok(to) = std::env::var("BURN_OUT") {
         std::fs::write(to, text).unwrap();

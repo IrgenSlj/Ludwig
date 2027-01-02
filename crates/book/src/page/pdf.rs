@@ -116,9 +116,11 @@ fn viewport(w: f64, h: f64, scale: f64) -> String {
     )
 }
 
-/// The content stream: paper mm from the top left, y down, round caps and joins; each mark in its own state.
+/// The content stream: paper mm from the top left, y down, round caps and joins; each mark in its own state. White paper comes first: without it a
+/// converter gives a picture that is clear all over, which many programs show black (5.11).
 fn content(page: &Page, alphas: &mut Vec<u32>) -> String {
     let mut out = format!("{} 0 0 {} 0 {} cm 1 J 1 j\n", num(PT), num(-PT), num(page.size.y * PT));
+    let _ = writeln!(out, "1 g 0 0 {} {} re f 0 g", num(page.size.x), num(page.size.y));
     let mut pictures = 0;
     for m in &page.marks {
         mark(&mut out, m, alphas, &mut pictures);

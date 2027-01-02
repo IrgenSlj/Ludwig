@@ -184,19 +184,14 @@ fn only_paper_with_a_size_is_paged() {
 }
 
 #[test]
-fn issuing_refuses_a_placed_path_below_paper_resolution() {
+fn a_placed_path_below_paper_resolution_is_not_there_and_said() {
     let line = path(p(0.0, 0.0), &[Span::Line { to: p(1.0, 0.0) }]);
     let paper = rect(p(0.0, 0.0), A4);
     for (scale, issue) in [(0.000002, true), (0.0000005, false)] {
         let placed = Place::from([scale, 0.0, 209.999_998, 297.0]);
         let source = book(Anchor::PAGE, paper, vec![("edge", Pen::default(), line.clone(), placed)]);
-        let result = page(&source);
-        if issue {
-            assert_eq!(strokes(&result.unwrap()).len(), 1);
-        } else {
-            let why = result.unwrap_err().to_string();
-            assert!(why.contains("edge") && why.contains("paper resolution"), "{why}");
-        }
+        let page = page(&source).unwrap();
+        assert_eq!((strokes(&page).len(), page.short), if issue { (1, 0) } else { (0, 1) });
     }
 }
 
@@ -448,6 +443,11 @@ fn our_own_reader_replays_each_mark_onto_its_curves() {
     let content = stream[stream.find("stream\n").unwrap() + 7..].split("\nendstream").next().unwrap();
     let (first, marks) = content.split_once('\n').unwrap();
     assert_eq!(first, format!("{} 0 0 {} 0 {} cm 1 J 1 j", num(PT), num(-PT), num(297.0 * PT)), "mm, y down");
+    let (paper, marks) = marks.split_once('\n').unwrap();
+    assert_eq!(
+        paper, "1 g 0 0 210 297 re f 0 g",
+        "white paper lies under it all, so no reader shows it clear or black"
+    );
     let marks: Vec<&str> = marks.lines().collect();
     assert_eq!(marks.len(), page.marks.len());
     let (mut cubics, mut worst) = (0, 0.0_f64);
@@ -544,4 +544,42 @@ fn an_ellipse_and_a_cubic_are_written_as_cubics() {
     }
     assert_eq!(at, on.end());
     assert!(!pdf(&page).is_empty());
+}
+
+/// A line that a scale makes shorter than can be told is no reason to have no page (5.11): it goes, the rest stays, and how many went is said.
+#[test]
+fn a_line_too_short_for_paper_stops_no_page() {
+    let (line, far) = (|to| Span::Line { to }, 2000.0);
+    let tiny = 1.5e-4; // mm in the model: at 1:200 three quarters of the resolution
+    let chain = path(
+        p(0.0, 0.0),
+        &[
+            line(p(far, 0.0)),
+            line(p(far, tiny)),
+            Span::Arc { center: p(far, 1000.0 + tiny), to: p(far + 1000.0, 1000.0 + tiny), ccw: true },
+            line(p(0.0, far)),
+        ],
+    );
+    let place = Place { a: 1.0 / 200.0, b: 0.0, t: Vec2::new(50.0, 50.0) };
+    let items = vec![
+        ("chain", Pen::default(), chain, place),
+        ("dot", Pen::default(), path(p(0.0, 0.0), &[line(p(tiny, 0.0))]), place),
+        ("ring", Pen::default(), circle(p(500.0, 500.0), tiny), place),
+    ];
+    let page = page(&book(Anchor::PAGE, rect(p(0.0, 0.0), A4), items)).unwrap();
+    assert_eq!((page.short, page.left_out.len(), page.marks.len()), (3, 0, 1));
+    let Ink::Stroke { path, .. } = &page.marks[0].ink else { panic!("{:?}", page.marks) };
+    assert_eq!(path.spans().count(), 3);
+    assert!(path.curves().iter().map(|c| c.length()).sum::<f64>() > 30.0);
+}
+
+/// An arc may end a little off its circle. Drawn larger than it is, that is more than can be told: its centre is put right.
+#[test]
+fn an_arc_drawn_larger_stays_an_arc() {
+    let quarter = path(p(10.0, 0.0), &[Span::Arc { center: p(0.0, 0.0), to: p(0.0, 10.0 + 8e-7), ccw: true }]);
+    let place = Place { a: 5.0, ..Place::IDENTITY };
+    let page = page(&book(Anchor::PAGE, rect(p(0.0, 0.0), A4), vec![("arc", Pen::default(), quarter, place)])).unwrap();
+    let Ink::Stroke { path, .. } = &page.marks[0].ink else { panic!("{:?}", page.marks) };
+    let Curve::Arc(arc) = &path.curves()[0] else { panic!("{path:?}") };
+    assert!((arc.radius() - 50.0).abs() < 1e-5 && page.short == 0);
 }
