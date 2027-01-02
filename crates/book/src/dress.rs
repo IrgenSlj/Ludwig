@@ -183,9 +183,12 @@ impl Dress {
             let painted = part.def.places.iter().filter(|place| !part.clear(book, place));
             for (place, said) in painted.filter_map(|p| Some((p, self.by.of(book, part, Some(p))?))) {
                 if !key.iter().any(|(of, _)| *of == said) {
-                    // A layer has a colour already, where it was given one.
-                    let layer = part.on_layer(book, place).filter(|_| self.by == Fact::Layer);
-                    let own = layer.and_then(|l| l.def.colour);
+                    // A material looks as it does, and a layer has a colour already where it was given one.
+                    let own = match self.by {
+                        Fact::Material => facts::look(book, part, place).map(|look| Colour(look.colour)),
+                        Fact::Layer => part.on_layer(book, place).and_then(|l| l.def.colour),
+                        _ => None,
+                    };
                     key.push((said, own.unwrap_or(SOFT[key.len() % SOFT.len()])));
                 }
             }

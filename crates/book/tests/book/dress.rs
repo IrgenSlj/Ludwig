@@ -45,6 +45,20 @@ fn elements_are_coloured_by_any_fact_of_them_and_a_place_by_its_own() {
     );
 }
 
+/// By material a part is as its material looks, the same as on paper, and not as a code has it.
+#[test]
+fn by_material_elements_have_the_colours_of_their_materials() {
+    let book = columns();
+    let paper = tones(&book, "columns", &Dress::default());
+    let of: Vec<Colour> = tones(&book, "columns", &by("material")).iter().map(|t| t.colour).collect();
+    assert_eq!(of, paper.iter().map(|t| t.colour).collect::<Vec<_>>());
+    assert!(of[2] != of[0]);
+    assert!(by("material").key(&book).iter().all(|(_, colour)| of.contains(colour)), "the key has the same");
+    // A rating has no colour of its own.
+    let rated = tones(&book, "columns", &by("Fire rating"));
+    assert!(rated.iter().zip(&of).all(|(t, own)| t.colour != *own));
+}
+
 /// White shows no colour that a part is given, and paper does; where the part moves, both show it.
 #[test]
 fn a_look_that_shows_nothing_of_a_new_colour_hides_it() {
