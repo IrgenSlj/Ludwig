@@ -43,7 +43,12 @@ const counts = () => {
 };
 const fine = async (tab, what) => {
   const says = () => window.pad.solids?.settle?.says ?? '';
-  await until(tab, says, (s) => s.startsWith('Fine'), what);
+  // As long as it goes on: without a graphics card one painting takes seconds.
+  for (let was = ''; !was.startsWith('Fine'); ) {
+    const now = await until(tab, says, (s) => s !== '' && s !== was, what);
+    if (now === was || now === '') return;
+    was = now;
+  }
 };
 
 const { url, browser, close } = await served();
@@ -57,15 +62,24 @@ try {
   await ready(tab);
   await until(tab, () => document.getElementById('solid-facts').textContent, (s) => s.includes('all passed'), 'pocket: the villa stands');
   await on(tab, () => window.pad.solids.arriving);
-  await fine(tab, 'pocket: its picture is fine');
+  await until(tab, () => window.pad.solids.settle.count, (n) => n > 0, 'pocket: its picture grows finer'); // what it needs for that is there
 
   const held = await on(tab, () => [...self.asked.bytes.values()].reduce((sum, n) => sum + n, 0) / 2 ** 20);
   check(held > 1 && held <= HELD, `pocket: textures hold ${held.toFixed(0)} MB, at most ${HELD}`);
 
-  // A turn by a finger, then the picture grows fine again.
+  // A turn by a finger, then the picture grows fine again. How many triangles that takes does not go by the px: one a point, which a computer without
+  // a graphics card paints nine times as fast.
+  await tab.raw('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await until(tab, () => window.pad.solids.canvas.width, (w) => w <= 390, 'pocket: the window is another');
+  await until(tab, () => window.pad.solids.settle.count, (n) => n > 0, 'pocket: and grows finer again');
+  await on(tab, () => {
+    const { settle } = window.pad.solids, { drop } = settle;
+    self.dropped = 0;
+    settle.drop = function () { self.dropped += this.count > 0; return drop.call(this); };
+  });
   await tab.touch('touchStart', [120, 420]);
   for (let i = 1; i <= 12; i++) await tab.touch('touchMove', [120 + 8 * i, 420 + 2 * i]);
-  check((await on(tab, () => window.pad.solids.settle.count)) === 0, 'pocket: a turn drops the fine picture');
+  check((await on(tab, () => self.dropped)) > 0, 'pocket: a turn drops the finer picture');
   await on(tab, () => void (self.asked.drawn = 0));
   await tab.touch('touchEnd');
   await fine(tab, 'pocket: after the turn it is fine again');

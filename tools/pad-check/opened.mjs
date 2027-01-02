@@ -115,7 +115,8 @@ try {
   await tab.open(url());
   await ready(tab);
   await until(tab, open, (is) => is === 1, 'opened: a reload finds it open');
-  check((await on(tab, name)) === 'Across in 3D', `opened: and called so: ${await on(tab, name)}`);
+  const found = () => `${document.querySelector('.view-key').textContent}; kept ${localStorage.getItem('ludwig.window/1')}; drawings ${window.pad.pad.chrome().sheets.map((s) => s.name)}`;
+  check((await on(tab, name)) === 'Across in 3D', `opened: and called so: ${await on(tab, found)}`);
 
   // From behind the solids are whole, and so they are from a place of 3D.
   await on(tab, () => window.pad.solids.move(7, 180, 0));
