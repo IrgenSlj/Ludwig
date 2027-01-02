@@ -2,7 +2,8 @@
 //! the common design editors. The press keeps its place and shows what the tool in hand draws there at its size; right makes it
 //! larger, ten times finer with Shift, down more opaque. A drag changes one value, the one its first clear movement points to;
 //! a diagonal changes neither. The whole drag is one change of the pad's style (and, with a selection, one restyle of it); Esc
-//! puts the values back. On the press Shift stays the quick rule's key and Alt is free in every tool that reads a size; only
+//! puts the values back. The right button does it too, and Control beside Alt, as painters' hands know it (V624). An Alt click that does
+//! not move takes the colour of what lies under it. On the press Shift stays the quick rule's key and Alt is free in every tool that reads a size; only
 //! select reads Alt, to copy, and select reads no size.
 
 use super::Pad;
@@ -49,6 +50,8 @@ pub(super) struct Tune {
     /// Where the size stands on its ladder, and the pointer's x that brought it there.
     place: f64,
     x: f64,
+    /// A press of the first button, which as a click takes a colour.
+    first: bool,
     /// Esc ended it: the rest of the contact is kept from the tool and changes nothing.
     spent: bool,
 }
@@ -93,7 +96,7 @@ impl Pad {
         let Some(t) = self.tune else {
             let take = e.phase == Phase::Down
                 && e.mods.alt
-                && e.button == Button::Primary
+                && matches!(e.button, Button::Primary | Button::Secondary)
                 && self.recognizer.idle()
                 && !self.tool.busy()
                 && self.entry.kind.sized(&self.style).is_some();
@@ -108,6 +111,7 @@ impl Pad {
                     axis: None,
                     place,
                     x: e.at.x,
+                    first: e.button == Button::Primary,
                     spent: false,
                 });
                 self.show_tune(e.at);
@@ -117,7 +121,13 @@ impl Pad {
         match e.phase {
             _ if e.id != t.id || t.spent && e.phase == Phase::Move => {}
             Phase::Move => self.tune_to(t, e.at, e.mods.shift),
-            Phase::Up => self.tune_end(true),
+            Phase::Up => {
+                self.tune_end(true);
+                let clicked = t.axis.is_none() && t.from.distance(e.at) <= e.pointer.slop_px();
+                if clicked && t.first && self.painter.on && self.entry.kind.controls().contains(&Control::Colour) {
+                    self.colour_under(e.at);
+                }
+            }
             Phase::Cancel => self.tune_end(false),
             Phase::Down => {}
         }

@@ -555,6 +555,7 @@ async function main() {
     const beside = { 'primary+3': chrome.lists, 'primary+8': chrome.agent, 'primary+9': chrome.line }[k];
     if (beside) return e.preventDefault(), beside.toggle();
     const bound = keys.find((b) => b.chord === k && (free || !b.canvas));
+    if (/\d$/.test(k)) tick(); // the pad tells by its clock whether two digits are one number
     // A letter held a little long starts its command once: C would close the line and then start a circle.
     if (bound) (e.repeat && letter) || act(bound.id, k);
     else if (e.key === 'Enter' && onSheet) send({ do: 'finish' });
@@ -616,6 +617,9 @@ async function main() {
 /** A key press as the command table writes it: `primary+shift+z`. Shift counts only where it is not in the character. */
 // The chord string the command table writes (ops `Key::chord`): Shift counts on named keys and letters only.
 function chord(e) {
+  // With Alt a digit types another character on a Mac, so the key itself is asked (V624).
+  const digit = e.altKey && !e.ctrlKey && !e.metaKey && /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1];
+  if (digit) return `alt+${digit}`;
   const key = e.key.toLowerCase();
   const named = key.length > 1 || /^[a-z]$/.test(key);
   return [(e.ctrlKey || e.metaKey) && 'primary', e.shiftKey && named && 'shift', key].filter(Boolean).join('+');

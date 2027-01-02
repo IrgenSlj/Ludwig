@@ -98,6 +98,14 @@ impl Pad {
         true
     }
 
+    /// The pen takes the colour of what lies on top there, if anything does.
+    pub(super) fn colour_under(&mut self, at: Point2) {
+        let p = self.view.to_sheet(at);
+        if let Some(id) = under(&mut cx!(self, self.entry), p).into_iter().next() {
+            self.look_of(&id, Some(Of::Colour));
+        }
+    }
+
     /// The pen takes the look of the item: all of it and its layer, or only what `of` names.
     pub(super) fn look_of(&mut self, id: &ItemId, of: Option<Of>) {
         let Some(item) = self.book.sheet(&self.sheet).and_then(|s| s.item(id)) else { return };

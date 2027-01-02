@@ -84,7 +84,7 @@ pub static LARGER: C = value("larger", "Larger", &[Key::canvas("]")]);
 /// Shift with [ and ] (the keys give { and }): the opacity a tenth down or up.
 pub static FAINTER: C = value("fainter", "Fainter", &[Key::canvas("{")]);
 pub static STRONGER: C = value("stronger", "Stronger", &[Key::canvas("}")]);
-/// A digit: the opacity in tens, 0 for full.
+/// A digit: the opacity in tens, 0 for full; two typed fast, the percent.
 pub static OPACITY: C = value(
     "opacity",
     "Opacity",
@@ -101,6 +101,32 @@ pub static OPACITY: C = value(
         Key::canvas("0"),
     ],
 );
+/// Alt and a digit: how much strokes are steadied, in tens, 0 for all; two typed fast, the percent.
+pub static STEADINESS: C = value(
+    "steadiness",
+    "Smoothing",
+    &[
+        Key::canvas_alt("1"),
+        Key::canvas_alt("2"),
+        Key::canvas_alt("3"),
+        Key::canvas_alt("4"),
+        Key::canvas_alt("5"),
+        Key::canvas_alt("6"),
+        Key::canvas_alt("7"),
+        Key::canvas_alt("8"),
+        Key::canvas_alt("9"),
+        Key::canvas_alt("0"),
+    ],
+);
+/// , and . with Shift for the ends: the drawing tool before or after the one in hand, as they stand on its key (V624).
+pub static NEXT_MEDIUM: C = medium("next_medium", "Next drawing tool", &[Key::canvas(".").only(&[Mode::Sketch])]);
+pub static LAST_MEDIUM: C = medium("last_medium", "Last drawing tool", &[Key::canvas(">").only(&[Mode::Sketch])]);
+pub static MEDIUM_BEFORE: C = medium("medium_before", "Drawing tool before", &[Key::canvas(",").only(&[Mode::Sketch])]);
+pub static FIRST_MEDIUM: C = medium("first_medium", "First drawing tool", &[Key::canvas("<").only(&[Mode::Sketch])]);
+
+const fn medium(id: &'static str, name: &'static str, keys: &'static [Key]) -> C {
+    C::new(id, name, F::Media, T::Draw, L::Instant).keys(keys)
+}
 
 pub static ROWS: &[&C] = &[
     &FREE,
@@ -145,4 +171,9 @@ pub static ROWS: &[&C] = &[
     &FAINTER,
     &STRONGER,
     &OPACITY,
+    &STEADINESS,
+    &NEXT_MEDIUM,
+    &LAST_MEDIUM,
+    &MEDIUM_BEFORE,
+    &FIRST_MEDIUM,
 ];

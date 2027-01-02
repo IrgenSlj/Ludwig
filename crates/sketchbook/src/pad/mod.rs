@@ -80,6 +80,7 @@ mod mode;
 mod near;
 mod once;
 mod own_keys;
+mod painter;
 mod pane;
 mod paper;
 mod places;
@@ -297,6 +298,7 @@ pub struct Pad {
     zooming: Option<zooming::Zooming>,
     /// The next thing clicked gives the pen its look.
     dropper: Option<dropper::Dropper>,
+    painter: painter::Painter,
     /// The views before this one.
     been: been::Been,
     /// A layer command waits for what tells its layer.
@@ -428,6 +430,7 @@ impl Pad {
             led: None,
             zooming: None,
             dropper: None,
+            painter: painter::Painter::default(),
             been: Default::default(),
             asking: None,
             peeked: None,
@@ -731,7 +734,7 @@ impl Pad {
                     }
                 }
                 let kept_off = (self.barred.is_some() || self.homing) && !matches!(ev, Event::Hover { .. });
-                if !kept_off && self.blocked().is_none() {
+                if !kept_off && self.blocked().is_none() && !self.straight(&ev) {
                     self.feed(ev, Aim::default());
                 }
                 if matches!(ev, Event::End { .. } | Event::Cancel) {

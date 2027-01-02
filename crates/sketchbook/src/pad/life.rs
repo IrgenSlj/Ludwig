@@ -10,6 +10,7 @@ use super::chosen::PROPERTIES;
 use super::gather::PREVIOUS;
 use super::group::{back, front};
 use super::lock::LOCK;
+use super::painter::{Of, To};
 use super::points::POINTS;
 use super::sheets::is_plan;
 use super::zooming::WAYS;
@@ -32,7 +33,7 @@ type Run = Option<fn(&mut Pad, &str)>;
 pub(super) type Instant = (&'static CommandSpec, Run);
 
 /// The commands the pad runs at once, and what each does here. Save and open are the client's: it has the files.
-static INSTANTS: [Instant; 37] = [
+static INSTANTS: [Instant; 42] = [
     (&s::UNDO, Some(|p, _| p.undo(true))),
     (&s::REDO, Some(|p, _| p.undo(false))),
     (
@@ -71,7 +72,12 @@ static INSTANTS: [Instant; 37] = [
     (&p::LARGER, Some(|p, _| p.resize(true))),
     (&p::FAINTER, Some(|p, _| p.step_opacity(false))),
     (&p::STRONGER, Some(|p, _| p.step_opacity(true))),
-    (&p::OPACITY, Some(|p, key| p.digit_opacity(key))),
+    (&p::OPACITY, Some(|p, key| p.digit(Of::Opacity, key))),
+    (&p::STEADINESS, Some(|p, key| p.digit(Of::Steadiness, key))),
+    (&p::NEXT_MEDIUM, Some(|p, _| p.medium(To::Next))),
+    (&p::LAST_MEDIUM, Some(|p, _| p.medium(To::Last))),
+    (&p::MEDIUM_BEFORE, Some(|p, _| p.medium(To::Before))),
+    (&p::FIRST_MEDIUM, Some(|p, _| p.medium(To::First))),
     (&l::ORBIT, None),
     (&s::SAVE, None),
     (&s::OPEN, None),
@@ -272,18 +278,6 @@ impl Pad {
         if let Some(o) = Opacity::new(next.clamp(1.0, 10.0) / 10.0)
             && o != is
         {
-            self.change(Change::Opacity(o));
-        }
-    }
-
-    /// A digit: the opacity in tens, 0 for full (the common design editors' keys).
-    fn digit_opacity(&mut self, key: &str) {
-        let tens = match key.parse::<u8>() {
-            Ok(0) => 10,
-            Ok(d) => d,
-            Err(_) => return,
-        };
-        if let Some(o) = Opacity::new(f64::from(tens) / 10.0) {
             self.change(Change::Opacity(o));
         }
     }

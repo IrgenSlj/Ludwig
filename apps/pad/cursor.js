@@ -16,6 +16,8 @@ const PALM = 'M-5.4 0C-5.4 5 -5.6 6.2 -4 8.4C-2.4 10.7 3 10.9 4.8 8.6C6.5 6.4 6.
 const line = (d, ink, wide, more = '') => `<path d="${d}" fill="none" stroke="${ink}" stroke-width="${wide}"${more}/>`;
 const shape = (d, ink, wide) => `<path d="${d}" fill="${ink}" stroke="${ink}" stroke-width="${wide}" stroke-linejoin="round"/>`;
 const ROUND = ' stroke-linecap="round"';
+/** In the middle of the cross while Caps Lock is on, in place of the sign: the very place (V624). */
+const POINT = `<circle r="2.2" fill="${CASING}"/><circle r="1" fill="${INK}"/>`;
 
 /** The key's sign, small, at the lower right, with a light band round it; nothing where it has none. */
 function sign(id) {
@@ -41,9 +43,9 @@ const [TURN, SIZE] = [ROUND_ARROW, BOTH_WAYS].map((d) => cursor(line(d, CASING, 
 const GRIPS = { '-1': HOLD, '-2': TURN, '-3': SIZE, '-4': HOLD };
 
 /** What the pointer looks like for a state of the pad: over nothing and over a thing, on the drawing and in 3D. */
-export function looks({ current, picks, aims, zooming }) {
+export function looks({ current, picks, aims, zooming }, fine = false) {
   const of = zooming ? sign('zoom_window') : current === 'select' ? '' : sign(current);
-  const places = current === 'pan' && !zooming ? HOLD : cross(of);
+  const places = current === 'pan' && !zooming ? HOLD : cross(fine ? POINT : of);
   const selects = (of) => [arrow(INK, of), arrow(BLUE, of)];
   // A click in 3D picks a solid whatever draws on the drawing: only a command that waits for its things shows its sign there.
   return {
@@ -57,6 +59,8 @@ export class Cursor {
     this.root = root;
     this.over = new Map(); // each element watched, and how it is asked again
     root.style.setProperty('--hold', HOLD);
+    this.fine = false;
+    for (const kind of ['keydown', 'keyup', 'pointerdown']) addEventListener(kind, (e) => this.capped(e.getModifierState?.('CapsLock') ?? false), { capture: true, passive: true });
   }
 
   /** The pointer of `el` is blue where `takes([x, y])` says that a click takes something: asked once a frame, of a mouse or a pen
@@ -86,12 +90,21 @@ export class Cursor {
     this.over.set(el, ask);
   }
 
+  /** Caps Lock went on or off. */
+  capped(on) {
+    if (on === this.fine) return;
+    this.fine = on;
+    this.key = null;
+    if (this.state) this.show(this.state);
+  }
+
   /** The pad's state changed: another command, or it waits for something else. */
   show(state) {
+    this.state = state;
     const key = [state.current, state.picks, state.aims, state.zooming].join();
     if (key !== this.key) {
       this.key = key;
-      for (const [where, [free, over]] of Object.entries(looks(state))) {
+      for (const [where, [free, over]] of Object.entries(looks(state, this.fine))) {
         this.root.style.setProperty(`--${where}`, free);
         this.root.style.setProperty(`--${where}-over`, over);
       }

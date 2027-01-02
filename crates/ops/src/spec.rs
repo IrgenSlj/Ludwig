@@ -92,6 +92,8 @@ pub struct Key {
     pub key: &'static str,
     pub primary: bool,
     pub shift: bool,
+    /// With Alt, Option on a Mac: a digit alone, as what it types there differs from keyboard to keyboard.
+    pub alt: bool,
     /// Only while the drawing area has the focus, not a field or a button.
     pub canvas: bool,
     /// The modes it acts in, of those its row runs in; empty for all of them.
@@ -103,12 +105,17 @@ pub struct Key {
 impl Key {
     /// A plain key, on the drawing area.
     pub const fn canvas(key: &'static str) -> Key {
-        Key { key, primary: false, shift: false, canvas: true, modes: &[], in_hand: false }
+        Key { key, primary: false, shift: false, alt: false, canvas: true, modes: &[], in_hand: false }
     }
 
     /// Shift and the key, on the drawing area.
     pub const fn canvas_shift(key: &'static str) -> Key {
         Key { shift: true, ..Key::canvas(key) }
+    }
+
+    /// Alt and a digit, on the drawing area.
+    pub const fn canvas_alt(key: &'static str) -> Key {
+        Key { alt: true, ..Key::canvas(key) }
     }
 
     /// A key that is no letter, such as `F8`, anywhere.
@@ -146,7 +153,8 @@ impl Key {
         let shift = if self.shift && Self::shift_counts(self.key) { "Shift " } else { "" };
         let ctrl = if self.primary { "Ctrl " } else { "" };
         let key = if self.key.len() > 1 { self.key.into() } else { self.key.to_ascii_uppercase() };
-        format!("{ctrl}{shift}{key}")
+        let alt = if self.alt { "Alt " } else { "" };
+        format!("{ctrl}{alt}{shift}{key}")
     }
 
     /// Whether Shift is part of this key: letters and named keys, not typed characters.
@@ -160,6 +168,9 @@ impl Key {
         let mut s = String::new();
         if self.primary {
             s.push_str("primary+");
+        }
+        if self.alt {
+            s.push_str("alt+");
         }
         if self.shift && Self::shift_counts(self.key) {
             s.push_str("shift+");
@@ -252,5 +263,6 @@ mod tests {
         assert_eq!(Key::canvas("Delete").chord(), "delete");
         assert_eq!(Key { shift: true, ..Key::canvas("+") }.chord(), "+");
         assert_eq!(Key { shift: true, ..Key::canvas("Tab") }.chord(), "shift+tab");
+        assert_eq!((Key::canvas_alt("4").chord(), Key::canvas_alt("4").label()), ("alt+4".into(), "Alt 4".into()));
     }
 }

@@ -240,6 +240,13 @@ pub static SETTINGS: &[Setting] = &[
         Number { low: 0.0, high: 100.0, unit: "%", apart: Some(Apart::None("by medium")) },
         "stabilization",
     ),
+    row(
+        ("painters_keys", "Painter's keys", PEN),
+        "shortcuts brush paint",
+        "Shift and a click draw straight from the last end, Alt and a click take a colour, two digits are one percent",
+        Switch,
+        "painter",
+    ),
     Setting {
         who: Who::Person,
         ..row(

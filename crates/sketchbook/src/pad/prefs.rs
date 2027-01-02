@@ -54,6 +54,8 @@ pub struct Prefs {
     pub desk: Vec<DeskRecord>,
     pub instrument_edge: EdgeAlignment,
     pub stabilization: Option<u32>,
+    /// Whether the keys and clicks that painters know are on ([`super::painter`]).
+    pub painter: bool,
     /// The sheet last worked on, taken back if the book still has it live.
     pub sheet: Option<String>,
     /// The layer picked then, the same way.
@@ -132,6 +134,7 @@ impl Default for Prefs {
             desk: Vec::new(),
             instrument_edge: EdgeAlignment::default(),
             stabilization: None,
+            painter: true,
             sheet: None,
             layer: None,
             display: Display::default(),
@@ -178,6 +181,7 @@ impl Pad {
             desk: self.instruments.desk.records(),
             instrument_edge: self.instruments.alignment,
             stabilization: self.stabilization,
+            painter: self.painter.on,
             sheet: Some(self.sheet.0.clone()),
             layer: self.layer.as_ref().map(|l| l.0.clone()),
             display: self.display,
@@ -267,6 +271,7 @@ impl Pad {
         }
         self.instruments.alignment = p.instrument_edge;
         self.stabilization = p.stabilization.filter(|&n| n <= 100);
+        self.painter.on = p.painter;
     }
 
     /// A book nothing has been done to: one sheet, empty, as the pad made it.
@@ -343,6 +348,7 @@ impl Prefs {
             .field("desk", &self.desk)
             .field("instrument_edge", &self.instrument_edge)
             .field_if(all || self.stabilization.is_some(), "stabilization", &self.stabilization)
+            .field_if(all || !self.painter, "painter", &self.painter)
             .field("sheet", &self.sheet)
             .field_if(all || self.layer.is_some(), "layer", &self.layer)
             .field("display", &Stored(self.display))
@@ -373,6 +379,7 @@ impl FromJson for Prefs {
             desk: f.or("desk", d.desk)?,
             instrument_edge: f.or("instrument_edge", d.instrument_edge)?,
             stabilization: f.opt("stabilization")?,
+            painter: f.or("painter", d.painter)?,
             sheet: f.or("sheet", d.sheet)?,
             layer: f.opt("layer")?,
             display: f.or("display", Stored(d.display))?.0,

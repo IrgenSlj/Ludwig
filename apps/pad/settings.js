@@ -70,6 +70,10 @@ export class Settings extends Panel {
       row.append(box, name);
       return { id, box, row };
     });
+    this.painter = h('input', { type: 'checkbox', id: 'painters-keys' });
+    this.painter.addEventListener('change', () => send({ do: 'typed', text: `set painters keys ${this.painter.checked ? 'on' : 'off'}` }));
+    const painter = h('label', { class: 'row', title: 'Shift and a click: a straight stroke. Alt and a click: the colour there. Two digits: one percent.' });
+    painter.append(this.painter, "Painter's keys");
     this.sizes = [['template', 'Shaper'], ['protractor', 'Protractor']].map(([kind, name]) => {
       const input = h('input', { type: 'number', step: 'any', 'aria-label': `${name} scale percent` });
       input.addEventListener('change', () => {
@@ -93,6 +97,7 @@ export class Settings extends Panel {
       h('span', { class: 'label' }, 'Stroke stabilization'),
       smoothing,
       response,
+      painter,
       ...this.sizes.map(({ row }) => row),
       ...this.shown.map(({ row }) => row),
       h('p', { class: 'note' }, 'Double-tap the small cross to reposition a move or rotate handle.'),
@@ -124,6 +129,7 @@ export class Settings extends Panel {
     const strength = s.prefs.stabilization;
     this.mediumResponse.setAttribute('aria-pressed', String(strength == null));
     this.raw.setAttribute('aria-pressed', String(strength === 0));
+    this.painter.checked = s.prefs.painter !== false;
     if (document.activeElement !== this.stabilization || strength == null) {
       this.stabilization.value = String(strength ?? 0);
     }

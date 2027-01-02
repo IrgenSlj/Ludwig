@@ -1,8 +1,10 @@
 //! Size and opacity by Alt + drag on the paper, and Shift with [ ] for the opacity (C2).
 
 use crate::rig::Rig;
-use ludwig_book::model::{Opacity, Size};
+use ludwig_book::model::Stroke;
+use ludwig_book::model::{Body, Opacity, Size};
 use ludwig_book::paint::Geom;
+use ludwig_sketchbook::gesture::Button;
 
 fn alt_drag(r: &mut Rig, from: (f64, f64), to: (f64, f64)) {
     r.mods.alt = true;
@@ -148,4 +150,166 @@ fn shift_with_the_brackets_steps_the_opacity_by_tenths() {
     r.cmd(r#"{"do":"style","opacity":0.1}"#);
     r.cmd(r#"{"do":"run","id":"fainter"}"#);
     assert_eq!(r.pad.style().pen.opacity, Opacity::new(0.1).unwrap(), "the faintest holds");
+}
+
+#[test]
+fn the_right_button_tunes_as_the_first_does_and_opens_no_window() {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"pick","tool":"brush"}"#);
+    let start = r.pad.style().pen.size;
+    r.mods.alt = true;
+    r.button = Button::Secondary;
+    r.drag((300.0, 300.0), (348.0, 302.0));
+    r.button = Button::Primary;
+    r.mods.alt = false;
+    r.settle();
+    assert_eq!(r.pad.style().pen.size, start.step(true).step(true), "two stops up");
+    assert_eq!((r.items(), r.pad.chrome().tool), (0, "brush"), "it drew nothing and ended nothing");
+}
+
+#[test]
+fn alt_and_a_click_take_the_colour_under_it_and_leave_the_size() {
+    let mut r = Rig::new();
+    r.cmd(r##"{"do":"pick","tool":"marker"}"##);
+    r.cmd(r##"{"do":"style","colour":"#aa3311","size":2}"##);
+    r.drag((300.0, 300.0), (500.0, 300.0));
+    r.settle();
+    r.cmd(r#"{"do":"pick","tool":"pen"}"#);
+    r.cmd(r##"{"do":"style","colour":"#112233","size":1}"##);
+    let before = r.pad.style().pen;
+    r.mods.alt = true;
+    r.click(400.0, 300.0);
+    r.mods.alt = false;
+    r.settle();
+    let pen = r.pad.style().pen;
+    assert_eq!(pen.colour, ludwig_book::pen::Colour::parse("#aa3311"));
+    assert_eq!((pen.size, pen.medium, r.items()), (before.size, before.medium, 1), "the colour alone, and no dot");
+    r.mods.alt = true;
+    r.click(400.0, 600.0);
+    r.mods.alt = false;
+    r.settle();
+    assert_eq!(r.pad.style().pen, pen, "on bare paper nothing changes");
+}
+
+#[test]
+fn two_digits_typed_fast_are_one_percent() {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"pick","tool":"pen"}"#);
+    r.wait(16.0);
+    let digit = |r: &mut Rig, d: char| r.cmd(&format!(r#"{{"do":"run","id":"opacity","key":"{d}"}}"#));
+    digit(&mut r, '4');
+    assert_eq!(percent(&r), 40);
+    r.wait(200.0);
+    digit(&mut r, '5');
+    assert_eq!(percent(&r), 45, "the second came at once");
+    digit(&mut r, '7');
+    assert_eq!(percent(&r), 70, "a third begins anew");
+    r.wait(1000.0);
+    digit(&mut r, '2');
+    assert_eq!(percent(&r), 20, "a slow one too");
+    r.wait(1000.0);
+    digit(&mut r, '0');
+    assert_eq!(percent(&r), 100);
+    digit(&mut r, '4');
+    assert_eq!(percent(&r), 10, "nothing is fainter than a tenth");
+}
+
+fn strokes(r: &Rig) -> Vec<Stroke> {
+    let sheet = r.pad.book().sheet(r.pad.active_sheet()).unwrap();
+    let stroke = |i: &ludwig_book::model::Item| if let Body::Stroke(s) = &i.body { Some(s.clone()) } else { None };
+    sheet.live().filter_map(stroke).collect()
+}
+
+/// How much a stroke drawn now is steadied.
+fn steadied(r: &mut Rig) -> Option<u32> {
+    r.drag((100.0, 100.0), (200.0, 120.0));
+    r.settle();
+    strokes(r).last().unwrap().stabilization
+}
+
+#[test]
+fn alt_and_digits_set_how_much_strokes_are_steadied_and_not_the_opacity() {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"pick","tool":"pen"}"#);
+    let keys = r.pad.chrome().keys;
+    for (chord, id) in [
+        ("alt+4", "steadiness"),
+        (",", "medium_before"),
+        (".", "next_medium"),
+        ("<", "first_medium"),
+        (">", "last_medium"),
+    ] {
+        assert!(keys.iter().any(|k| k.chord == chord && k.id == id && k.canvas), "{chord} runs {id}");
+    }
+    r.cmd(r#"{"do":"run","id":"steadiness","key":"alt+3"}"#);
+    r.cmd(r#"{"do":"run","id":"steadiness","key":"alt+5"}"#);
+    assert_eq!(steadied(&mut r), Some(35));
+    r.cmd(r#"{"do":"run","id":"opacity","key":"5"}"#);
+    assert_eq!((percent(&r), steadied(&mut r)), (50, Some(35)), "a digit for another value joins none");
+}
+
+#[test]
+fn comma_and_point_go_through_the_drawing_tools_and_round() {
+    let mut r = Rig::new();
+    assert_eq!(r.pad.chrome().tool, "pencil", "the first tool in hand");
+    let run = |r: &mut Rig, id: &str| {
+        r.cmd(&format!(r#"{{"do":"run","id":"{id}"}}"#));
+        r.pad.chrome().tool
+    };
+    let next = run(&mut r, "next_medium");
+    assert_ne!(next, "pencil");
+    assert_eq!(run(&mut r, "medium_before"), "pencil");
+    let last = run(&mut r, "last_medium");
+    assert_eq!(run(&mut r, "next_medium"), "pencil", "past the last comes the first");
+    assert_eq!(run(&mut r, "medium_before"), last);
+    assert_eq!(run(&mut r, "first_medium"), "pencil");
+    r.cmd(r#"{"do":"pick","tool":"select"}"#);
+    assert_eq!(run(&mut r, "next_medium"), "pencil", "from a tool that draws nothing the first comes");
+}
+
+#[test]
+fn shift_and_a_click_draw_straight_from_where_the_last_stroke_ended() {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"pick","tool":"pen"}"#);
+    r.mods.shift = true;
+    r.click(200.0, 200.0);
+    r.mods.shift = false;
+    r.settle();
+    assert_eq!(r.items(), 1, "with no stroke before it a click is a dot");
+    r.drag((300.0, 300.0), (400.0, 340.0));
+    r.settle();
+    r.mods.shift = true;
+    r.click(600.0, 500.0);
+    r.click(700.0, 300.0);
+    r.mods.shift = false;
+    r.settle();
+    assert_eq!(r.items(), 4, "two clicks, two lines");
+    let strokes: Vec<_> = strokes(&r).into_iter().map(|s| s.samples).collect();
+    let ends = |n: usize| (strokes[n].first().unwrap().at, strokes[n].last().unwrap().at);
+    for n in [2, 3] {
+        assert!(ends(n).0.distance(ends(n - 1).1) < 0.5, "it starts where the one before ended");
+        let (a, b) = ends(n);
+        let off = |p: ludwig_sketchbook::Point2| ((b - a).cross(p - a) / a.distance(b)).abs();
+        assert!(strokes[n].iter().all(|s| off(s.at) < 0.1), "and is straight");
+    }
+    r.cmd(r#"{"do":"run","id":"undo"}"#);
+    assert_eq!(r.items(), 3, "each is one step back");
+}
+
+#[test]
+fn the_painters_keys_go_off_by_their_setting() {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"typed","text":"set painter's keys off"}"#);
+    r.cmd(r#"{"do":"pick","tool":"pen"}"#);
+    r.drag((300.0, 300.0), (400.0, 340.0));
+    r.settle();
+    r.mods.shift = true;
+    r.click(600.0, 500.0);
+    r.mods.shift = false;
+    r.settle();
+    let dot = &strokes(&r)[1].samples;
+    assert!(dot.first().unwrap().at.distance(dot.last().unwrap().at) < 1.0, "a dot, as ever");
+    r.cmd(r#"{"do":"run","id":"opacity","key":"4"}"#);
+    r.cmd(r#"{"do":"run","id":"opacity","key":"5"}"#);
+    assert_eq!(percent(&r), 50, "each digit stands alone");
 }

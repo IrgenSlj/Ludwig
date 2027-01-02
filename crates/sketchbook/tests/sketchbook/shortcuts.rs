@@ -92,6 +92,7 @@ fn digits_set_the_opacity_and_brackets_step_the_size_the_tool_reads() {
     let mut r = Rig::new();
     r.cmd(r#"{"do":"run","id":"opacity","key":"4"}"#);
     assert_eq!(r.pad.style().pen.opacity, Opacity::new(0.4).unwrap());
+    r.wait(1000.0); // typed at once it would be 40 percent
     r.cmd(r#"{"do":"run","id":"opacity","key":"0"}"#);
     assert_eq!(r.pad.style().pen.opacity, Opacity::FULL, "0 is full");
     r.cmd(r#"{"do":"run","id":"opacity"}"#);

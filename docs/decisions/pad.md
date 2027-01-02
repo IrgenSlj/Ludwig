@@ -95,6 +95,7 @@ While the tool in hand reads a size, an Alt press on the paper (Option on a Mac)
 (a quarter octave every 24 screen px); down is more opaque (the whole range in 400 px). A drag changes one value, chosen by its first 6 px: size
 when at least twice as horizontal as vertical, opacity when more than three times as vertical, neither on a diagonal. With a selection it
 restyles that, once. Esc puts the values back and keeps the rest of the contact from the tool. Shift with `[` `]` steps the opacity by tenths.
+The right button with Alt does the same, as painters have it on Windows; an Alt press that does not move takes the colour under it (`pad/painter.rs`, V624, 2027-01-02).
 
 - **Range:** the size keeps C3's ladder, an eighth to sixteen times the medium's own width; opacity keeps C6's 10 to 100 %. The research's
   absolute 0.1 to 40 mm and 5 % floor predate both; widening to them changes the file format for little.
