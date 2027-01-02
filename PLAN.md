@@ -22,23 +22,24 @@ What Ludwig does today is on the [front page](README.md) and, command by command
 
 ## The order (sharpened 2027-01-02, V565 to V619)
 
-The core first, then what one draws with every day, then the parts of a building, then how it looks. Hours are an estimate, some 140 in all.
+The core first, then what one draws with every day, then the parts of a building, then how it looks. Hours are an estimate, some 160 in all.
 
 **First session: what one draws with**
 
 | | Steps, in this order | What one can do after it | Hours |
 |---|---|---|---|
 | 1 | 7.10, 7.6, 7.9, the rest of 2.62 | Chalk, pastel and charcoal told apart at a glance; a paper chosen from its close-up; a scene keeps what it hides | 4 |
-| 2 | 8.7 a, 2.68, 8.7 b, 2.56, 8.7 c, 2.67, 2.63 | A part says what it is, by a type and a number; a door in a wall by one command, and a list of the doors; one floor found and shown alone | 9 |
-| 3 | 3.23, 8.8, 2.57, 2.58, 2.59, 4.25 | A solid in one call; a house taken out of a file; a whole project moved; a stair with its walls and its opening; cabinets to measure; a floor in tiles | 14 |
-| 4 | 5.10, the rest of 5.7 | People, trees and signs as stamps (V513); the villa with board marks, real trees, its slope and its phases (V611) | 8 |
-| 5 | 4.22, 4.20, 4.15, 4.23, 4.24, 4.21, 4.18 | Materials that are deep, made from words or a photo, aged by the weather; the rendered look; your own pictures on them (V495, V498); the site at 1:1000 | 27 |
-| 6 | 8.2, 8.4 | Two options of one house side by side, and what differs in numbers | 5 |
-| 7 | 2.9 with 3.7, 2.12, the rest of 3.3 | The window of settings, dark; a value with a name that one gives by hand | 9 |
-| 8 | the rest of 2.8, 4.10, 4.19 | What the agent does is seen, and shown to others; the drawing on one's own phone | 5 |
-| 9 | 5.1, 5.2, 5.3, 5.4, 5.12, 5.5 | Pages: views with their own look, sets to plot, pictures to trace, marks, shade | 12 |
-| 10 | 3.1, 3.5, 3.6, 3.13, 3.17 | Agents, once the commands are settled: small models, a diagnosis of a project | 10 |
-| 11 | 6.14, 6.15, 6.16 | Draw on a face, round one picked edge, open a part of another program; when 6.7 and 6.9 are there | 5 |
+| 2 | 2.73, 2.74, 2.75, 2.76 | The values of a stroke as one table, moved by one hand in Sketch, 2D and 3D and typed by name; hardness, flow, tip and line ends on it (V624 to V628) | 20 |
+| 3 | 2.68, 8.7 b, 2.56, 8.7 c, 2.67, 2.63 | A part says what it is, by a type and a number; a door in a wall by one command, and a list of the doors; one floor found and shown alone | 9 |
+| 4 | 3.23, 8.8, 2.57, 2.58, 2.59, 4.25 | A solid in one call; a house taken out of a file; a whole project moved; a stair with its walls and its opening; cabinets to measure; a floor in tiles | 14 |
+| 5 | 5.10, the rest of 5.7 | People, trees and signs as stamps (V513); the villa with board marks, real trees, its slope and its phases (V611) | 8 |
+| 6 | 4.22, 4.20, 4.15, 4.23, 4.24, 4.21, 4.18 | Materials that are deep, made from words or a photo, aged by the weather; the rendered look; your own pictures on them (V495, V498); the site at 1:1000 | 27 |
+| 7 | 8.2, 8.4 | Two options of one house side by side, and what differs in numbers | 5 |
+| 8 | 2.9 with 3.7, 2.12, the rest of 3.3 | The window of settings, dark; a value with a name that one gives by hand | 9 |
+| 9 | the rest of 2.8, 4.10, 4.19 | What the agent does is seen, and shown to others; the drawing on one's own phone | 5 |
+| 10 | 5.1, 5.2, 5.3, 5.4, 5.12, 5.5 | Pages: views with their own look, sets to plot, pictures to trace, marks, shade | 12 |
+| 11 | 3.1, 3.5, 3.6, 3.13, 3.17 | Agents, once the commands are settled: small models, a diagnosis of a project | 10 |
+| 12 | 6.14, 6.15, 6.16 | Draw on a face, round one picked edge, open a part of another program; when 6.7 and 6.9 are there | 5 |
 
 **Second session: what it stands on**
 
@@ -52,7 +53,7 @@ The core first, then what one draws with every day, then the parts of a building
 
 The public page goes up once it builds; GitHub's page checks warn (V592). 10.7 also goes along with each file that is touched.
 
-After each of the lines 2 to 5 of the first session the villa is brought up to date with what is new, by call; before that nothing is modelled on it (V552).
+After each of the lines 3 to 6 of the first session the villa is brought up to date with what is new, by call; before that nothing is modelled on it (V552).
 
 ## To talk about with the owner
 
@@ -92,6 +93,11 @@ Code: `plane/src/snap.rs`, `sketchbook` (tool, instrument, pad), `apps/pad`. Che
 | 2.63 | **The group Type in the window at the pointer** (V557). The window stands in groups: Show, Layer and Together, always in one order, then Choose by and Delete, and Properties at the bottom; a key that does nothing now is grey, and a group with nothing for what is chosen is left out. Type is the one still to come, with 8.7 and 2.56: which it is, another one, choose all of it | Over a wall of a type the window names it, gives it another and chooses all of it, on a drawing and in 3D |
 | 2.67 | **By floor** (finding 22): a list, Choose by, and what a view shows take a level as they take a layer | The villa's upper floor alone in 3D and in a list by two clicks or one call, and no layer made for it |
 | 2.68 | **Each place its own cut** (finding 21): a cut counts in the first place of a part that stands in several, and is repeated in all; one may belong to one place alone | One of four equal walls gets a hole, by hand and by call; the other three keep their volume |
+| 2.72 | **Cut, copy, paste** (V621), with 8.8: what is chosen, as a small project on the clipboard of the system; it hangs at the pointer, Enter puts it in place; in the window at the pointer and by Ctrl C, X, V | A stair copied from one project into another, in 2D and in 3D, by hand and by call |
+| 2.73 | **The painter's keys** (V624): the size drag with the right button too, Alt and a click take a colour, Shift and a click draw straight from the last end, two digits make one percent, Alt and digits steady the hand, comma and point go through the tools, Caps Lock gives a fine cross; one setting turns them off | Each in a test and on the page; the drafting keys in 2D and 3D are as they were |
+| 2.74 | **The values of a stroke, one table** (V627, V628): a value is one row with its name, unit, range and first; keys, drag, typed word, window, file, call and tests read the row, and a tool lists the rows it reads. The same drag and the same words move the numbers of a command in 2D and 3D: a brush's size, a fillet's radius, a depth | No value has code of its own outside its row and the paint that reads it; one test walks every tool and value; old files look the same bit for bit |
+| 2.75 | **Hardness and the tip** (V626, V627): how soft the edge is, each tool by its own matter: a spray can's distance, a stick's wear, how wet a paper is; roundness, angle, flow, spacing, scatter; what pressure, speed, tilt and chance do to them | Low and high of each give another picture; a drawn stroke takes a new value; a frame stays under 8 ms on the phone |
+| 2.76 | **Lines as an illustrator has them** (V627): caps, corners and the limit of a point, the side of a closed line, where dashes start, ends with arrows, a width that changes along the line | Each on a line, in print, PDF and DXF where that format knows it |
 | 2.12 | Dark, by one switch in the settings: light, dark, or as the computer has it. Windows, 3D and the screen of every drawing turn dark together; what is printed or saved as a file stays as it is (V383). With 2.9 | One press turns all of it, both ways; a PDF is the same byte for byte |
 | 2.8 | One sees what the agent does: its proposal in 3D too; what it reads lights up; its last steps are a list; it points at things; after a step everyone hears the same short record. With it the command Ask (N3.7g, N3.7h, OC17) | A person asks, sees and answers in one place; no module keeps a list of changes of its own |
 | 2.47 | One way to test the page, first step (V453). A table of every command by view and by way of asking; then about ten page checks become scripts in one format, most run on the session itself without a browser. A part that takes three times its last time counts as red. An old check goes when its new one was seen red on a fault put in on purpose. It ends there if the new ones catch less, or if more than two of the ten need code of their own | The time of the ten before and after, shown to the owner. Only after their word: the other page checks, running only what a change can affect, and their test cards played by the machine first |
@@ -179,7 +185,7 @@ Code: `book` (format, edit). Check: `book`, `cli`, every older file in `fixtures
 |---|---|---|
 | 8.2 | Options of one design, side by side in one project (V455, V490): models as a list, the one in hand live, a locked one frozen, an eye shows another faint beside it (ON8) | Freeze, look, go on from an old one and come back, each one undo |
 | 8.4 | The commands Option and Compare on them (X14): what differs, in the picture and in numbers: areas, volumes, parts | Two options of one house compared by hand and by call, with the same numbers |
-| 8.7 | **What a part is** (findings 17 to 19), in three rounds, as the file changes. (a) Roles for plates, fasteners, sun shading, plants, sanitary things and machines. (b) Types for stairs, doors, windows, railings and furniture, and a wall's type without its height. (c) Numbers by a rule: letters, by level or through all, in reading order; given ones stay | No part of the villa is without a role that fits; its doors are numbered by one call and listed with their sizes; an older file is written back unchanged |
+| 8.7 | **What a part is** (findings 17 to 19), in two more rounds, as the file changes; the new roles are in. (b) Types for stairs, doors, windows, railings and furniture, and a wall's type without its height. (c) Numbers by a rule: letters, by level or through all, in reading order; given ones stay | No part of the villa is without a role that fits; its doors are numbered by one call and listed with their sizes; an older file is written back unchanged |
 | 8.8 | **A selection as a file** (finding 5): what is picked, or on chosen layers, saved as a project of its own with what belongs to it | The villa's stair alone in a new file: it opens, stands where it stood, and holds nothing else |
 
 ## The code, in every round

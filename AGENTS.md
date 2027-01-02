@@ -70,11 +70,10 @@ leads; their word beats these rules and any tool default.
 
 ## Steps and gates
 
-- `PLAN.md` is the one order of work. Its steps come in groups that share code and checks; build in rounds of 4 to 8 steps of a group.
+- `PLAN.md` is the one order of work, and says what a step and a round are. Build only what it has decided.
 - A commit changes up to about 400 lines, tests and goldens aside; split a bigger step.
-- For Ludwig the green step in the shared rules is a coherent round (V338). Commit each small change after its focused tests.
-  Run the full check once and push the round together. A blocker fix, a change to the saved format or a geometry
-  invariant gets its own round. Build only what PLAN.md has decided.
+- For Ludwig the green step in the shared rules is a round (V338): each small change is committed after its focused tests, then
+  the full check runs once and all is pushed together. A blocker fix, a change to the saved format or a geometry invariant gets its own round.
 - A round is green when `tools/check.sh` ends with `check: green`, before the push. On CI the Rust run must be green; what
   the advice run finds is fixed when that code is next touched.
 
