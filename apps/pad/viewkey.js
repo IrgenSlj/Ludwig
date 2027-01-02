@@ -1,11 +1,12 @@
 // The view key (W3b, V133): at the top right of each part of the window, the name of the view it shows. A tap opens the menu
 // of that view (design system, `ViewMenu`): how the window is split, what the solids look like and from where they are seen, as
-// small pictures of the person's own model, and the project's drawings by their kinds; at its foot the scenes. Two taps give
+// small pictures of the person's own model, and the project's drawings by their kinds; at its foot the scene that stands. Two taps give
 // the part the whole window, and two more bring back the set-up before.
 
 import { h, esc, joined, word } from './dom.js';
 import { Hanging, pictured } from './hanging.js';
-import { askName, keepScene } from './scenes.js';
+import { icon } from './icons.js';
+import { askName, beside, keepScene } from './scenes.js';
 import { DISPLAY } from './screen.js';
 import { PERSPECTIVE, SHAPES, drawings, flat, inSpace, places, standing } from './setup.js';
 import { ViewSets, picture } from './viewsets.js';
@@ -48,6 +49,7 @@ export class ViewKeys {
     this.at = null; // the part whose menu is open
     this.tapped = [null, 0]; // the last tap: its part and its time
     this.tried = null; // a look the pointer only points at: what the view wore before
+    this.unfolded = new Set(); // the rows that stand open: `light`, `camera`
     this.menu = new Hanging('views', 'View');
     this.menu.closed = () => (this.leave(), (this.at = null));
     this.sets = new ViewSets(windows);
@@ -244,7 +246,9 @@ export class ViewKeys {
     settle.tells = (says) => (fine.textContent = says);
     settle.tells(settle.says);
     const sky = light === 'sun' ? this.pair('sun', SUN, sun, lit, '°', (name) => `The sun: ${name.toLowerCase()}`) : [];
-    return [row('Light', [joined(keys)]), ...sky, ...this.pair('shadows', SHADOWS, shadows, lit, '%', (name) => (name === 'Shadows' ? 'How strong shadows are' : 'How warm shadows are')), fine];
+    const more = [...sky, ...this.pair('shadows', SHADOWS, shadows, lit, '%', (name) => (name === 'Shadows' ? 'How strong shadows are' : 'How warm shadows are')), fine];
+    const open = this.unfolded.has('light');
+    return [row('Light', [joined(keys), this.fold('light', 'Adjust', light === 'sun' ? 'The way of the sun, and how strong and warm shadows are' : 'How strong and warm shadows are')]), ...(open ? more : [])];
   }
 
   places() {
@@ -255,22 +259,32 @@ export class ViewKeys {
     return from;
   }
 
-  /** The camera the view looks through, and which layers it leaves out. */
+  /** The camera the view looks through: one key tells it, and opens what sets it. Which layers the view leaves out is the Layers window's. */
   camera() {
     const { at, windows } = this;
     const has = windows.solids.camera(at);
     if (!has) return [];
-    const { lens, upright, format, without, layers } = has;
+    const { lens, upright, format } = has;
     const set = (change) => () => (windows.solids.camera(at, change), windows.keep(), this.menu.again());
-    const names = new Map((windows.s.layers?.list ?? []).map((l) => [l.id, l.name]));
+    const shape = FORMATS.find(([, to]) => String(format) === String(to))?.[0];
+    const says = [lens === undefined ? 'Parallel' : `${lens} mm`, ...(upright && lens !== undefined ? ['upright'] : []), ...(format ? [shape] : [])].join(' · ');
+    const told = row('Camera', [this.fold('camera', says, 'Its lens, and the shape of the picture')]);
+    if (!this.unfolded.has('camera')) return [told];
     return [
+      told,
       row('Lens', [
         joined(LENSES.map((mm) => key(String(mm), set({ lens: mm }), { 'aria-pressed': String(lens === mm), title: `A lens of ${mm} mm: ${mm < 35 ? 'wide' : mm < 70 ? 'as the eye sees' : 'a detail from afar'}` }))),
         key('Upright', set({ upright: !upright }), { 'aria-pressed': String(upright && lens !== undefined), disabled: lens === undefined || null, title: 'Upright lines stay upright, looking up or down' }),
       ]),
       row('Format', [joined(FORMATS.map(([name, to]) => key(name, set({ format: to }), { 'aria-pressed': String(String(format) === String(to)), title: to ? `A picture ${name === 'Square' ? 'as wide as it is high' : name}` : 'As wide as the window' })))]),
-      layers.length ? row('Layers', layers.map((id) => key(names.get(id) ?? id, set({ without: without.includes(id) ? without.filter((l) => l !== id) : [...without, id] }), { 'aria-pressed': String(!without.includes(id)), title: 'Whether this view shows what lies on it' }))) : null,
     ];
+  }
+
+  /** A key that opens the rows `id` under its own, and closes them; they stay so for the next view too. */
+  fold(id, says, title) {
+    const open = this.unfolded.has(id);
+    const turn = () => (this.unfolded[open ? 'delete' : 'add'](id), this.menu.again());
+    return key(says, turn, { class: 'fold', 'aria-expanded': String(open), title });
   }
 
   /** Goes round slowly, until the view is touched or the key is pressed again. */
@@ -336,16 +350,23 @@ export class ViewKeys {
     });
   }
 
-  /** The scenes by name, and the key that keeps the view as one; the rest of them is in their window (scenes.js). */
+  /** The scene that stands, with the one before and the next, and the key that keeps the view as one. All of them by name are in their
+   * window (scenes.js), which the name opens. */
   foot(seen) {
     const { at, windows } = this;
     const { solids } = windows;
     const names = solids.on ? solids.names : this.kept;
-    const kept = h('div', { role: 'group', 'aria-label': 'Kept', class: 'kept' });
-    kept.append(...names.map((name) => key(name, () => windows.show(at, { kept: name }), { 'aria-pressed': String(at.kept === name), title: name })));
+    const now = at.kept ?? at.scene;
+    const go = (by, sign, says) => {
+      const to = beside(names, now, by);
+      return h('button', { class: `step ${sign}`, 'aria-label': says, title: to ? `${says}: ${to}` : says, disabled: to === undefined || to === at.kept || null, onclick: () => windows.show(at, { kept: to }) }, icon('down', 18));
+    };
+    const all = this.away(() => windows.s.scenes || windows.send({ do: 'run', id: 'view' }));
+    const scene = h('div', { role: 'group', 'aria-label': 'Scene', class: 'kept' });
+    if (names.length) scene.append(go(-1, 'left', 'The scene before'), key(now ?? `${names.length} ${names.length === 1 ? 'scene' : 'scenes'}`, all, { class: 'all', title: 'All scenes, in their window' }), go(1, 'right', 'The next scene'));
     const as = (name) => keepScene(windows, at, name) && windows.keep();
     const asks = (e) => askName(e.currentTarget, names, as, () => this.menu.fill());
     const keep = seen && h('button', { class: 'does keep', title: 'Keep this view as a scene', onclick: asks }, `Keep this<span class="wide"> view</span>`);
-    return [kept, keep, h('span', { class: 'gap' }), seen && this.figures('wide')];
+    return [scene, keep, h('span', { class: 'gap' }), seen && this.figures('wide')];
   }
 }

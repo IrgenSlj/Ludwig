@@ -40,6 +40,12 @@ export function askName(button, names, as, done, kind = 'View') {
   input.select();
 }
 
+/** The scene `by` places on from the one that stands, which the ends of the list hold; from none it is the first. */
+export function beside(names, now, by) {
+  const on = names.indexOf(now);
+  return names[on < 0 ? 0 : Math.max(0, Math.min(names.length - 1, on + by))];
+}
+
 export class Scenes {
   /** `side` holds the window; `send(cmd)` runs a pad command; `views()` are the parts of the page's window (windows.js). */
   constructor(side, send, views) {
@@ -163,8 +169,7 @@ export class Scenes {
     const { at } = this;
     const names = by && inSpace(at) ? this.views().keptNames() : [];
     if (!names.length) return false;
-    const on = names.indexOf(at.kept ?? at.scene);
-    const to = names[on < 0 ? 0 : Math.max(0, Math.min(names.length - 1, on + by))];
+    const to = beside(names, at.kept ?? at.scene, by);
     if (to !== at.kept) this.go(to);
     return true;
   }

@@ -151,7 +151,7 @@ try {
   await wait(100);
   check((await on(tab, () => window.pad.solids.eye.dress.style)) === 'element', 'looks: and the pointer takes nothing of it away');
   await press(tab, '#views [aria-label=Look] button', 'White');
-  await press(tab, '#views [aria-label=Kept] button', 'Coloured');
+  await press(tab, '#views [aria-label="The next scene"]');
   await until(tab, () => window.pad.solids.eye.dress.style, (s) => s === 'element', 'looks: which comes back as it was kept');
   await press(tab, '#views [aria-label=From] button', 'Front');
   await press(tab, '#views [aria-label=Look] button', 'Lines');

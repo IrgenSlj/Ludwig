@@ -53,9 +53,17 @@ try {
   await until(tab, () => window.pad.solids.rows.length, (n) => n === 2, 'camera: both stand');
   await press(tab, '.view-key');
   await press(tab, '#views [aria-label=From] button', 'Perspective');
+  // One key tells the camera, and opens what sets it.
+  await reads(tab, 'Camera', '28 mm');
+  await reads(tab, 'Lens', '');
+  await press(tab, '#views [aria-label=Camera] .fold');
   await reads(tab, 'Lens', '18,24,28*,35,50,85,Upright');
   await reads(tab, 'Format', 'Window*,3:2,16:9,Square');
-  await reads(tab, 'Layers', 'Wall*,Roof*');
+  const eye = (name) => [...document.querySelectorAll('#layers .layer')].find((r) => r.ariaLabel === name)?.querySelector('.eye').title.split('.')[0];
+  const says = (want, name) => until(tab, eye, (t) => t === `${name}: ${want}`, `camera: the eye of ${name} says ${want}`, name);
+  const opens = (name) => on(tab, (name) => [...document.querySelectorAll('#layers .layer')].find((r) => r.ariaLabel === name).querySelector('.eye').click(), name);
+  const leaves = (want) => until(tab, () => window.pad.solids.camera(window.pad.solids.eye).without.length, (n) => n === want, `camera: the view leaves out ${want}`);
+  await leaves(0);
   const usual = await on(tab, painted);
   check(usual.error === 0 && usual.frame.length === 0, `camera: as wide as the window it has no frame: ${JSON.stringify(usual)}`);
 
@@ -68,11 +76,18 @@ try {
   await reads(tab, 'Lens', '18,24,28,35,50*,85,Upright*');
   await press(tab, '#views [aria-label=Format] button', 'Square');
   await reads(tab, 'Format', 'Window,3:2,16:9,Square*');
+  await reads(tab, 'Camera', '50 mm · upright · Square');
   const square = await on(tab, painted);
   const [left, right] = [square.frame[0], square.frame.at(-1)];
   check(square.error === 0 && Math.abs(right - left + 1 - square.h) <= 2 && Math.abs(left + right + 1 - square.w) <= 2, `camera: a square frame in the middle: ${JSON.stringify(square)}`);
-  await press(tab, '#views [aria-label=Layers] button', 'Roof');
-  await reads(tab, 'Layers', 'Wall*,Roof');
+  // What a view leaves out is switched in the window of the layers alone.
+  await on(tab, () => (window.pad.chrome.lists.on || window.pad.chrome.lists.toggle(), window.pad.chrome.lists.pick('layers')));
+  await says('Shown', 'Roof');
+  await opens('Roof');
+  await says('Faded in every drawing', 'Roof');
+  await opens('Roof');
+  await leaves(1);
+  await on(tab, () => window.pad.chrome.lists.toggle());
   check((await on(tab, painted)).all < square.all, 'camera: what lies on a layer left out is not painted');
   if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}.png`, Buffer.from(await tab.shot(), 'base64'));
 
@@ -83,27 +98,24 @@ try {
   const kept = await until(tab, () => JSON.parse(window.pad.pad.book()).eyes?.[0], Boolean, 'camera: it is kept');
   check(kept.stand.lens === 50 && kept.stand.upright && kept.stand.format?.join() === '1,1' && kept.without?.length === 1, `camera: with its lens, format and layers: ${JSON.stringify(kept)}`);
   await press(tab, '#views [aria-label=From] button', 'Perspective');
-  await reads(tab, 'Layers', 'Wall*,Roof*');
+  await leaves(0);
   await reads(tab, 'Lens', '18,24,28*,35,50,85,Upright');
-  await press(tab, '#views [aria-label=Kept] button', 'Garden');
-  await reads(tab, 'Layers', 'Wall*,Roof');
+  await press(tab, '#views [aria-label="The next scene"]');
+  await leaves(1);
   await reads(tab, 'Format', 'Window,3:2,16:9,Square*');
   check((await on(tab, camera)).lens === 50, 'camera: the kept view has its lens again');
 
   // The eye of a layer works in the view of 3D last touched, and the window's title says so (2.20).
-  const eye = (name) => [...document.querySelectorAll('#layers .layer')].find((r) => r.ariaLabel === name)?.querySelector('.eye').title.split('.')[0];
-  const says = (want, name) => until(tab, eye, (t) => t === `${name}: ${want}`, `camera: the eye of ${name} says ${want}`, name);
-  const opens = (name) => on(tab, (name) => [...document.querySelectorAll('#layers .layer')].find((r) => r.ariaLabel === name).querySelector('.eye').click(), name);
   await on(tab, () => (window.pad.chrome.lists.on || window.pad.chrome.lists.toggle(), window.pad.chrome.lists.pick('layers')));
   await until(tab, () => document.querySelector('#layers .f-head span').textContent, (t) => t === 'in 3D: Garden', 'camera: the title of the layers names the view');
   await says('Hidden in this view of 3D', 'Roof');
   await opens('Roof');
-  await reads(tab, 'Layers', 'Wall*,Roof*');
+  await leaves(0);
   await says('Shown', 'Roof');
   await opens('Roof');
   await says('Faded in every drawing', 'Roof');
   await opens('Roof');
-  await reads(tab, 'Layers', 'Wall*,Roof');
+  await leaves(1);
   check((await on(tab, () => JSON.parse(window.pad.pad.book()))).sheets.every((s) => !s.head.without), 'camera: no drawing hides it for that');
   await on(tab, () => window.pad.chrome.lists.toggle());
   await press(tab, '#views [aria-label=Lens] button', '35');

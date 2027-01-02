@@ -58,9 +58,10 @@ try {
   await on(tab, () => window.pad.solids.changed());
   await until(tab, () => document.getElementById('solid-facts').textContent, (t) => t.includes('2 parts'), 'shadows: both stand');
   await press(tab, '.view-key');
-  await press(tab, '#views .kept button', 'Plan');
+  await press(tab, '#views [aria-label="The next scene"]');
   await until(tab, () => window.pad.solids.eye.dress?.light, (l) => l === 'sun', 'shadows: the kept view has its light');
   if (!(await on(tab, () => document.getElementById('views').classList.contains('on')))) await press(tab, '.view-key');
+  await press(tab, '#views [aria-label=Light] .fold');
   // Those of the view as it was before have sliders too, but none for the sun.
   await until(tab, () => Boolean(document.querySelector('#views [aria-label^="The sun"]')), Boolean, 'shadows: the sliders are there, of the kept view');
   await shaded(tab); // without a graphics card the shade comes once the view stands

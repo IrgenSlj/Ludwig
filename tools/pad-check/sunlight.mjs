@@ -49,7 +49,7 @@ try {
   await on(tab, () => window.pad.solids.changed());
   await until(tab, () => document.getElementById('solid-facts').textContent, (t) => t.includes('1 part · passed'), 'sunlight: the post stands');
   await press(tab, '.view-key');
-  await press(tab, '#views .kept button', 'Plan');
+  await press(tab, '#views [aria-label="The next scene"]');
   await until(tab, () => window.pad.solids.eye.dress?.light, (l) => l === 'sun', 'sunlight: the kept view has its light');
 
   // By call.
@@ -71,6 +71,8 @@ try {
     input.value = String(to);
     input.dispatchEvent(new Event(kind, { bubbles: true }));
   };
+  check(!(await on(tab, () => Boolean(document.querySelector('#views [type=range]')))), 'sunlight: no slider stands there before it is asked for');
+  await press(tab, '#views [aria-label=Light] .fold');
   await until(tab, () => Boolean(document.querySelector('#views [aria-label="The sun: height"]')), Boolean, 'sunlight: the sun has its sliders');
   await on(tab, slide, 'The sun: height', 50, 'input');
   const { end, high } = await on(tab, line);

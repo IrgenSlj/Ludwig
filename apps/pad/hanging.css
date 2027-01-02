@@ -75,15 +75,18 @@
 #views .names{display:flex;flex-wrap:wrap;gap:0 1px;margin:0 6px 0 62px;padding-top:4px;border-top:1px solid color-mix(in srgb,var(--win-ink) 38%,transparent)}
 #views .names button{max-width:16em;overflow:hidden}
 #views .foot{flex-wrap:wrap;padding-block:5px}
-#views .kept{display:flex;flex-wrap:wrap;gap:2px}
+#views .kept{display:flex;align-items:center;gap:2px;min-width:0}
+#views .step.left svg{rotate:90deg}
+#views .step.right svg{rotate:-90deg}
+#views .all{max-width:13em;overflow:hidden}
+#views .fold::after{content:"";width:5px;height:5px;margin:-3px 2px 0 7px;border:solid;border-width:0 1.5px 1.5px 0;rotate:45deg}
+#views .fold[aria-expanded=true]::after{margin-top:3px;rotate:-135deg}
 #views .foot input{width:11em;height:var(--button);font:inherit;padding:3px 8px;border:0;border-radius:0;box-shadow:0 1px 0 var(--win-ink);background:none;color:inherit;user-select:text;-webkit-user-select:text}
 #views .small{display:none}
 
 @media (max-width:640px){
   #views .wide{display:none}
   #views .small{display:inline-flex}
-  #views [role=group]:not(.names,.kept){display:block}
-  #views .label{display:block;margin:0 0 3px 6px}
   #views .shape{width:46px}
   #views .over .keys{overflow-x:auto;scrollbar-width:none;margin-right:-7px}
   #views .over .pictured{flex:0 0 88px;width:88px}

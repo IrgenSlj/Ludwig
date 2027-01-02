@@ -164,16 +164,16 @@ try {
   // The view at eye level, turned a little, is kept by a name; it is there again from elsewhere, renamed, and after undo.
   await on(tab, () => window.pad.solids.move(0, 30, 12));
   const street = await on(tab, eye);
-  const keptNames = () => [...document.querySelectorAll('#views [aria-label=Kept] button:not(.does)')].map((b) => b.textContent).join();
+  const keptNames = () => window.pad.solids.names.join();
   await tab.click(...(await on(tab, middle, '#views .keep')));
   check((await on(tab, () => document.activeElement.value)) === 'View 1', '3D: a kept view has a name to begin with');
   await tab.type('Street');
   await on(tab, () => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
   await until(tab, keptNames, (n) => n === 'Street', '3D: the view is kept by its name');
-  check(await on(tab, () => document.querySelector('#views [aria-label=Kept] [aria-pressed=true]')?.textContent === 'Street'), '3D: and is the one in sight');
+  check(await on(tab, () => document.querySelector('#views [aria-label=Scene] .all')?.textContent === 'Street'), '3D: and is the one in sight');
   await tab.click(...(await on(tab, middle, '#views [aria-label=From] button:nth-of-type(5)')));
   check((await on(tab, eye)) !== street, '3D: a place is looked from after it');
-  await tab.click(...(await on(tab, middle, '#views [aria-label=Kept] button')));
+  await tab.click(...(await on(tab, middle, '#views [aria-label="The next scene"]')));
   check((await on(tab, eye)) === street, '3D: the kept view is looked from again, exactly');
   // Its name and its place are changed in the window of the scenes (scenes.mjs); the menu goes along.
   await on(tab, () => window.pad.windows.row({ kept: 'Street', remove: true }));
