@@ -46,6 +46,7 @@ export class Mies {
   /** The book in a file's bytes. Its pictures are stored; `keep` its other parts once the book is open. */
   async read(bytes) {
     const { book, parts } = bytes.length < LARGE ? this.pad.apart(bytes) : await this.files.open(bytes);
+    await new Promise((go) => setTimeout(go)); // a hand fits between the file unpacked and the book read
     const beside = [];
     for (const part of parts) {
       if (part.name.startsWith(MEDIA)) await this.pictures.store(part.blob); // a picture is read when it is drawn

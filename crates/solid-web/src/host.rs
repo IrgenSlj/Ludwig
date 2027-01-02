@@ -582,6 +582,15 @@ impl Host {
         self.painted(view, &dress.shines())
     }
 
+    /// The same for another view; this one stays the view of all that comes after.
+    pub fn looks_of(&mut self, i: usize) -> Vec<u8> {
+        let at = self.at;
+        self.look(i);
+        let looks = self.looks();
+        self.at = at;
+        looks
+    }
+
     /// The same for the solids of this view on the ground from straight above ([`View::over`]), without a light: what their shade from
     /// the sky is made with. Nothing where none stands above the ground.
     pub fn over(&self) -> Vec<u8> {

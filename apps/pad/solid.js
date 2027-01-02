@@ -30,6 +30,8 @@ const faulty = (r) => !r.checked || r.apart?.length;
 const CORNER = 45;
 /** The kept view that Home goes to, where a book has one of this name. */
 const HOME = 'Home';
+/** So much larger than the window the canvas may stay (`Solids.room`). */
+const BEYOND = 1.3;
 /** A small picture of the solids, device px, four times as fine as it is shown so that the edges are thin. */
 const PORTRAIT = [276, 188];
 /** How much closer one press of a zoom key comes. */
@@ -391,13 +393,18 @@ export class Solids {
     this.followed?.();
   }
 
-  /** Moves a view and reads what to paint it with. */
+  /** Moves a view. What it is painted with is worked out where that is read: of several moves one after the other, once. */
   view(v, kind, a = 0, b = 0, c = 0) {
-    this.x.solid_look(v.n);
+    const { x } = this;
+    x.solid_look(v.n);
     // Everything it is to show is the lines too, which the session has.
     if (kind === MOVE.FIT || kind === MOVE.STAND) this.lines(v);
-    const len = this.x.solid_view(kind, a, b, c);
-    v.looks = new Float32Array(this.bytes(len).slice().buffer);
+    x.solid_view(kind, a, b, c);
+    const is = (what) => Object.defineProperty(v, 'looks', { configurable: true, enumerable: true, ...what });
+    const set = (value) => is({ value, writable: true });
+    // Nothing of a module that stopped since.
+    const get = () => set(this.x === x ? new Float32Array(this.bytes(x.solid_looks(v.n)).slice().buffer) : undefined).looks;
+    is({ get, set });
   }
 
   /** Tells the module how far the lines go that the view paints. */
@@ -682,14 +689,26 @@ export class Solids {
   }
 
   size() {
-    const { clientWidth: w, clientHeight: h } = this.canvas;
-    if (!w || !h) return;
-    const dpr = Math.min(devicePixelRatio || 1, FINEST);
-    const [width, height] = [Math.round(w * dpr), Math.round(h * dpr)];
-    if (this.canvas.width !== width || this.canvas.height !== height) {
-      [this.canvas.width, this.canvas.height] = [width, height];
-    }
+    if (!this.room(0, 0)) return;
     if (!this.stale) for (const v of this.views) this.stand(v);
+  }
+
+  /** Has the canvas be as large as the window, and as `w` by `h` px where that is a little more: what a picture under a drawing once
+   * took stays, beyond the edge of the window, as a canvas made smaller waits for all that the graphics still do. Whether there is a window. */
+  room(w, h) {
+    const { canvas } = this;
+    const { style, width, height } = canvas;
+    [style.width, style.height] = ['', ''];
+    const window = [canvas.clientWidth, canvas.clientHeight];
+    if (window.includes(0)) return false;
+    const dpr = Math.min(devicePixelRatio || 1, FINEST);
+    // In whole px of the page, or the two sizes are not to each other as `dpr`.
+    const sides = window.map((has, i) => Math.max(has, ...[[w, h], [width, height]].map((of) => Math.ceil(of[i] / dpr)).filter((n) => n <= has * BEYOND)));
+    const [wide, high] = sides.map((n) => Math.round(n * dpr));
+    if (width !== wide) canvas.width = wide;
+    if (height !== high) canvas.height = high;
+    [style.width, style.height] = sides.map((n) => `${n}px`);
+    return true;
   }
 
   // ---- painting

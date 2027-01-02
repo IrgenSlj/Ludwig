@@ -163,17 +163,20 @@ pub extern "C" fn solid_camera(n: u32) -> u32 {
     }
 }
 
-/// Moves the view ([`Move::of`]) and leaves what to paint with ([`Host::looks`]); its length.
+/// Moves the view.
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
-pub extern "C" fn solid_view(kind: u32, a: f64, b: f64, c: f64) -> u32 {
-    put(HOST.with(|h| {
-        let mut host = h.borrow_mut();
-        if let Some(by) = Move::of(kind, a, b, c) {
-            host.turn(by);
-        }
-        host.looks()
-    }))
+pub extern "C" fn solid_view(kind: u32, a: f64, b: f64, c: f64) {
+    if let Some(by) = Move::of(kind, a, b, c) {
+        HOST.with(|h| h.borrow_mut().turn(by));
+    }
+}
+
+/// Leaves what view `i` is painted with as it stands now ([`Host::looks_of`]); its length.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn solid_looks(i: u32) -> u32 {
+    put(HOST.with(|h| h.borrow_mut().looks_of(i as usize)))
 }
 
 /// The lines the view paints beside the solids, by their boxes in the buffer's first `n` bytes ([`Host::lines`]).

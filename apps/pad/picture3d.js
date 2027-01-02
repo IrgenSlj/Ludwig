@@ -41,18 +41,22 @@ export function picture(solids, ask, w, h) {
   const why = fits(w, h);
   if (why) throw new Error(why);
   const { brush, canvas } = solids;
+  // In a corner of what the window has: to size that anew and back takes longer than the picture.
+  const small = () => w > canvas.width || h > canvas.height;
+  if (small() && solids.on) solids.room(w, h);
   const was = [canvas.width, canvas.height];
+  const grows = small();
   try {
     return stood(solids, ask, w, h, (v, size, ratio) => {
-      if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
-      if (brush.gl.drawingBufferWidth !== w || brush.gl.drawingBufferHeight !== h) throw new Error('the graphics have no room for a picture of this size');
+      if (grows) Object.assign(canvas, { width: w, height: h });
+      if (brush.gl.drawingBufferWidth < w || brush.gl.drawingBufferHeight < h) throw new Error('the graphics have no room for a picture of this size');
       brush.clear();
       brush.view({ ...v, box: [0, 0, ...size] }, alone(solids), ratio);
       const out = sheet(w, h);
       const g = out.getContext('2d');
       g.fillStyle = PAPER;
       g.fillRect(0, 0, w, h);
-      g.drawImage(canvas, 0, 0);
+      g.drawImage(canvas, 0, 0, w, h, 0, 0, w, h);
       const { ends = [] } = ask;
       const seen = ends.length && brush.seen(v);
       if (seen) {
@@ -62,7 +66,7 @@ export function picture(solids, ask, w, h) {
       return out;
     });
   } finally {
-    if (solids.on) [canvas.width, canvas.height] = was; // else 3D sizes it where it opens; to size it costs as much as the picture
+    if (solids.on && grows) [canvas.width, canvas.height] = was; // else 3D sizes it where it opens
     if (solids.on) solids.paint();
   }
 }

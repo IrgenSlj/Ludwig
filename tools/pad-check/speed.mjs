@@ -11,7 +11,7 @@ const LIMITS = {
   'the page answers': { of: 'up', goal: 500, today: 700 },
   'every solid is checked': { of: 'up', goal: 1500, today: 2500 },
   'every drawing of them is cut': { of: 'up', goal: 2500, today: 4000 },
-  'opening it': { of: 'held', goal: 50, today: 700 },
+  'opening it': { of: 'held', goal: 50, today: 200 },
   'turn in 3D': { of: 'frame', goal: 17, today: 21 },
   'zoom in 3D': { of: 'frame', goal: 17, today: 21 },
   'pan on the plan': { of: 'frame', goal: 17, today: 21 },
@@ -22,19 +22,21 @@ const LIMITS = {
   'four views': { of: 'held', goal: 150, today: 240 },
   'a line, four views': { of: 'held', goal: 50, today: 95 },
   'undo, four views': { of: 'held', goal: 50, today: 95 },
-  'a wall moved, four views': { of: 'held', goal: 50, today: 90 },
-  'the wall back, four views': { of: 'held', goal: 50, today: 90 },
+  'a wall moved, four views': { of: 'held', goal: 50, today: 70 },
+  'the wall back, four views': { of: 'held', goal: 50, today: 70 },
   // A phone's screen on a computer held to half its speed (10.8).
   'a phone, every solid is checked': { of: 'up', goal: 3000, today: 3000 },
-  'a phone, opening it': { of: 'held', goal: 100, today: 300 },
-  'a phone, its first page': { of: 'held', goal: 100, today: 450 },
-  'a phone, its first page is there': { of: 'up', goal: 1000, today: 2000 },
+  'a phone, opening it': { of: 'held', goal: 100, today: 260 },
+  'a phone, its first page': { of: 'held', goal: 100, today: 150 },
+  'a phone, its first page is there': { of: 'up', goal: 1000, today: 1000 },
 };
 /** What the drawings and the solids hold of a phone's memory once the villa stands, and with all its drawings cut, in MB. */
 const HELD = [80, 240];
 /** How often each is done that holds the window; once where no graphics card paints, as its times are only told. */
 const TRIES = 3;
 const [X, Y] = [800, 500];
+/** A piece of plain work in ms on the computer that the limits are of, with nothing beside it; one that is busy has more time, up to so many times as much. */
+const [PACE, MOST] = [5.1, 1.5];
 
 export const speedReport = {};
 const { url, browser, close } = await served();
@@ -59,6 +61,15 @@ try {
   const tab = await browser.tab();
   await tab.size(1600, 1000);
   const took = {};
+  const paces = [];
+  /** Keeps how much slower than that the computer is right now, in a page held to a `rate` of its speed. */
+  const pace = async (tab, rate = 1) => paces.push((await on(tab, () => {
+    const from = performance.now();
+    let n = 0;
+    for (let i = 0; i < 4e7; i++) n = Math.imul(n ^ i, 0x01000193);
+    window.plain = n; // or nothing is worked out
+    return performance.now() - from;
+  })) / (10 * PACE * rate));
   /** Opens the villa there; `whose` is before the name of each thing that it takes. */
   const opens = async (tab, whose = '') => {
     const from = Date.now();
@@ -74,6 +85,7 @@ try {
     took[`${whose}every drawing of them is cut`] = Date.now() - from;
   };
   await opens(tab);
+  await pace(tab);
   const card = await painted(tab);
   await on(tab, watch);
 
@@ -95,6 +107,7 @@ try {
         if (what in LIMITS) took[what] = Math.min(took[what] ?? Infinity, Math.max(0, ...tasks));
       }
     }
+    await pace(tab);
   };
   const wheel = async () => {
     for (let i = 0; i < 24; i++) await tab.mouse('mouseWheel', X, Y, { deltaX: 0, deltaY: i < 12 ? 60 : -60 });
@@ -156,6 +169,7 @@ try {
   await phone.handheld(393, 852);
   await phone.raw('Emulation.setCPUThrottlingRate', { rate: 2 });
   await opens(phone, 'a phone, ');
+  await pace(phone, 2);
   const held = () => on(phone, () => [window.pad.pad, window.pad.solids].reduce((sum, { x }) => sum + x.memory.buffer.byteLength, 0) / 2 ** 20);
   const stands = await held();
   // The first look at a heavy page: the press is answered at once, and its lines come in goes that a hand fits between (10.2).
@@ -180,13 +194,15 @@ try {
   check(stands <= HELD[0] && all <= HELD[1], `speed: a phone holds ${stands.toFixed(0)} MB and ${all.toFixed(0)} with each drawing cut, at most ${HELD.join(' and ')}`);
   if (process.env.SHOWN) console.log(`speed: a phone holds ${stands.toFixed(0)} MB, and ${all.toFixed(0)} with each drawing cut`);
 
+  const slower = Math.min(MOST, Math.max(1, middle(paces)));
+  if (slower > 1.05) console.log(`speed: this computer is ${slower.toFixed(2)} times slower now than the limits are for, and has so much more time`);
   for (const [what, { of, goal, today }] of Object.entries(LIMITS)) {
     if (!(what in took)) continue;
     const ms = Math.round(took[what]);
     speedReport[what] = { ms, goal };
     const said = `speed: ${what}: ${ms} ms${of === 'frame' ? ' a frame' : ''}, at most ${today} today and ${goal} in the end`;
     if (process.env.SHOWN) console.log(`${ms <= goal ? 'there' : '     '} ${said}`);
-    check(!card || ms <= today, said);
+    check(!card || ms <= today * slower, said);
   }
   speedReport.card = card;
 } finally {

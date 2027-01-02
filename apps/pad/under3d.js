@@ -113,15 +113,15 @@ export class Beneath {
   async anew() {
     for (const place of this.places.values()) if (place.wants && this.same(place, place.wants)) Object.assign(place, { wants: null, at: this.at });
     if (![...this.places.values()].some((place) => place.wants)) return;
-    try {
-      await this.solids.ready();
-    } catch (e) {
-      return console.error(e); // 3D says so itself where it is opened
-    }
     let any = false;
-    for (const place of this.places.values()) {
-      if (!place.wants) continue;
-      any = this.paint(place, place.wants) || any;
+    // One in a go: a hand fits between them.
+    for (let place; (place = [...this.places.values()].find((place) => place.wants)); await new Promise((go) => setTimeout(go))) {
+      try {
+        await this.solids.ready();
+      } catch (e) {
+        return console.error(e); // 3D says so itself where it is opened
+      }
+      if (place.wants) any = this.paint(place, place.wants) || any;
     }
     if (any) this.again();
   }

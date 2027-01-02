@@ -499,7 +499,6 @@ export class Brush {
     const { box, looks, dress, cut, inked } = v; // `inked`: its drawing lies over the picture and has the lines
     const { rows, lit: chosen, looked, picked, works, figures, section, sight, grid, bare, covered } = solids;
     const [, , w, h] = box;
-    const { width, height } = this.canvas;
     const lies = into?.lies ?? this.lies(box, dpr);
     this.onto = into?.frame ?? null;
     const went = [...(grid?.went() ?? []), ...sight.marks.went()];
