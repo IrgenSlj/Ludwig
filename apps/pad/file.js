@@ -9,7 +9,7 @@ import { TYPE } from './mies.js';
 import { PART as TALKS } from './talks.js';
 import { Popup, actions, field, note, oneOf } from './popup.js';
 import { Projects, since, when } from './projects.js';
-import { read } from './shown.js';
+import { INCLUDED, read } from './shown.js';
 
 /** A saved book's name ends in `.mies` (O11); one of before, in `.json`. */
 const BOOK = /\.(mies|json)$/i;
@@ -164,7 +164,7 @@ export class FileWindow extends Hanging {
     const none = [h('p', { class: 'label' }, 'Latest'), note('No projects yet.'), note('What you save shows here as a picture.')];
     return [
       ...(!this.projects ? [note('Ludwig saves this drawing to its file as you draw.')] : latest.length ? row('Latest', ...latest) : none),
-      ...(this.shown ? row('Included', ...this.house(this.shown)) : []),
+      ...(this.shown ? row('Included', ...this.included(this.shown)) : []),
     ];
   }
 
@@ -222,14 +222,17 @@ export class FileWindow extends Hanging {
     await this.gather();
   }
 
-  /** The pictures of the project that comes with the page. */
-  house(shown) {
-    const look = 'steel-house.webp';
-    const one = (name, says, run) => pictured({ name, says, look, run: () => (this.close(), run()) });
-    if (typeof shown === 'function') return [one('Steel house', 'Model and plans', () => shown()), one('See it built', 'Step by step', () => shown(true))];
+  /** The pictures of the projects that come with the page. */
+  included(shown) {
+    const one = (name, says, look, run) => pictured({ name, says, look, run: () => (this.close(), run()) });
+    if (typeof shown === 'function')
+      return INCLUDED.flatMap((p) => [
+        one(p.name, p.says, p.look, () => shown(p)),
+        ...(p.steps ? [one('See it built', 'Step by step', p.look, () => shown(p, true))] : []),
+      ]);
     if (shown.built) return [];
     const again = () => read(shown).then((bytes) => this.replace(shown.name, () => bytes), (e) => this.toast(e.message));
-    return [one('Steel house', 'As it came', again)];
+    return [one(shown.name, 'As it came', shown.look, again)];
   }
 
   /** Saves the open project at once; one without a name asks for it first. Says whether it is saved. */

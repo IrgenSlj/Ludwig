@@ -126,6 +126,19 @@ try {
   });
   await until(tab, told, (t) => t.sheets === 7 && t.key === 'Floor plan', 'house: and it leaves the lists with the next drawing');
 
+  // Villa Vergon stands first in the list, and its file has no lines of its drawings: they are worked out as it opens (V549).
+  const villa = await on(own, opens, 'Villa Vergon');
+  check(villa === `${url()}&book=villa-vergon`, `house: the villa's address: ${villa}`);
+  const since = Date.now();
+  const other = await fresh(villa);
+  await until(other, facts, (f) => /^349 parts · all passed/.test(f), 'house: every part of the villa is there and checked');
+  houseReport.villa_ms = Date.now() - since;
+  await until(other, () => document.querySelector('.view-key').textContent, (k) => k === 'Home', 'house: the villa is seen from Home');
+  const lines = () => JSON.parse(window.pad.pad.book()).sheets.filter((s) => s.head.shows).map((s) => s.items.length);
+  await until(other, lines, (n) => n.length === 4 && n.every((of) => of > 900), 'house: the four drawings of the villa are drawn');
+  check((await on(other, names)).filter((n) => /^Sketch \d$/.test(n)).length === 9, 'house: the nine sketches of the villa are there');
+  await other.close();
+
   await own.open(url());
   await ready(own);
   await until(own, names, (n) => n.includes('Mine'), 'house: the own drawing is as it was');

@@ -227,8 +227,9 @@ fn page(folder: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
     Ok(files)
 }
 
-/// The project that comes with the page: no other file of these kinds in the folder is given out.
-const SHOWN: [&str; 3] = ["steel-house.mies", "steel-house-steps.json", "steel-house.webp"];
+/// The projects that come with the page: no other file of these kinds in the folder is given out.
+const SHOWN: [&str; 5] =
+    ["villa-vergon.mies", "villa-vergon.webp", "steel-house.mies", "steel-house-steps.json", "steel-house.webp"];
 
 fn media(name: &str) -> Option<&'static str> {
     if SHOWN.contains(&name) {

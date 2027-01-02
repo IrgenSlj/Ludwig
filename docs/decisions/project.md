@@ -56,6 +56,14 @@ The index is [DECISIONS.md](../DECISIONS.md).
   of its own, at `?book=steel-house`, which can also be sent to someone. The browser keeps its copy, settings and window apart from
   the person's own. Looked at only, nothing is kept, so the next look is at the newest house; drawn on, it is kept until "The house
   as it came" is pressed. The file is what its chapters build (`crates/cli/tests/house`), and a test holds the two together.
+- **Villa Vergon comes first (V549, owner, 2027-01-02).** The owner's own house is what Ludwig shows itself with, at
+  `?book=villa-vergon`: the whole project, with the sketches it came from. Its file is a clean copy. The lines of its plans,
+  section and elevation are left out, as a page works them out from the solids on opening anyway: 2.99 MB, 0.58 MB as git and the
+  site pack it; 10.0 and 0.92 MB with the lines of eight drawings. It is stored as it is, not packed: git then keeps only what a later version changes.
+  It is letter for letter what Ludwig writes of that book (`crates/book/tests/book/villa.rs`).
+  It grows with the app (V553), so it uses what Ludwig has to say what things are: layers in systems, three levels, a role and a material
+  on every part, and types with the sizes that were measured on it. Plates, bolts and sun shading have no role yet, as there is none for them.
+  Cost: working out the four drawings. Would reverse it: a page that trusts saved lines, so that they save time.
 - **2D views:** plans, sections and elevations stand in the menu of a view, a key for each kind and then their names; one view
   alone is not listed. A figure's kind comes from its plane: a section cuts the parts, a level one is a plan, any other is an
   elevation. No key makes an elevation yet, so that row waits for one. **The view worked on always shows:** two plans share one

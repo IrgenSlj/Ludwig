@@ -79,6 +79,7 @@ mod view_part;
 mod view_table;
 mod view_title;
 mod views;
+mod villa;
 mod walks;
 mod washes;
 mod wet;
