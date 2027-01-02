@@ -78,7 +78,7 @@ export class Beneath {
   follows(place, px, dpr, see) {
     const off = place.px / px;
     const fine = place.dpr === dpr && (place.under ? off <= OFF && off * OFF >= 1 : off === 1);
-    const worn = place.made?.startsWith(`${JSON.stringify(place.dress() ?? null)} `);
+    const worn = place.made?.startsWith(this.look(place));
     const bare = !place.seen || (!place.under && !(worn && holds(place.shown, see)));
     const rect = place.under ? place.rect : bare || !fine ? around(see, ROUND) : place.shown;
     if (bare && this.stands) this.paint(place, { px, dpr, rect });
@@ -126,10 +126,15 @@ export class Beneath {
     if (any) this.again();
   }
 
+  /** Its look: what it wears, and whether a sun in that is shown on this screen. */
+  look(place) {
+    return `${this.solids.sunny ? 'sun' : 'soft'} ${JSON.stringify(place.dress() ?? null)} `;
+  }
+
   /** What the picture is made of: the model and its look. */
   made(place) {
     const dress = place.dress();
-    return `${JSON.stringify(dress ?? null)} ${print(this.read(place.under ? Boolean(dress?.figures) : undefined))}`;
+    return `${this.look(place)}${print(this.read(place.under ? Boolean(dress?.figures) : undefined))}`;
   }
 
   /** Whether the picture is that one already. */

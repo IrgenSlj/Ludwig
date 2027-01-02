@@ -106,6 +106,12 @@ export class Skies {
     return Object.assign(skies, { without });
   }
 
+  /** The map of these goes: the next picture makes another. */
+  free(skies) {
+    if (skies.by === this) this.brush.gl.deleteTexture(skies.texture), this.brush.gl.deleteFramebuffer(skies.frame);
+    for (const name of Object.keys(skies)) delete skies[name];
+  }
+
   /** The program `lit`, in hand, reads the map in `unit`: `falls` takes what `clip` shows to where the sun has it. */
   reads(lit, skies, falls, clip, unit) {
     const { gl } = this.brush;

@@ -1,11 +1,14 @@
-// What Villa Vergon costs a phone (10.8, V575 to V581): the memory of the graphics, what is painted after a turn until the picture is fine, and
+// What Villa Vergon costs a phone (10.8, 10.11, V575 to V586): the memory of the graphics, what is painted after a turn until the picture is fine, and
 // that nothing runs after it. A limit here only falls.
 
+import { writeFileSync } from 'node:fs';
 import { check } from './common.mjs';
-import { on, ready, served, until } from './page.mjs';
+import { hands, on, ready, served, until } from './page.mjs';
 
-/** All textures and what is painted into, MB: 120 before. */
+/** All textures and what is painted into, in the sun and before the view moves, which takes 16 more for the sky: MB, 120 before. */
 const HELD = 60;
+/** The same in soft light, without what the sun sees. */
+const SOFT = 30;
 /** Triangles from the end of a turn until the picture rests, millions: 101 before. */
 const AFTER = 30;
 
@@ -62,9 +65,24 @@ try {
   await ready(tab);
   await until(tab, () => document.getElementById('solid-facts').textContent, (s) => s.includes('all passed'), 'pocket: the villa stands');
   await on(tab, () => window.pad.solids.arriving);
-  await until(tab, () => window.pad.solids.settle.count, (n) => n > 0, 'pocket: its picture grows finer'); // what it needs for that is there
 
-  const held = await on(tab, () => [...self.asked.bytes.values()].reduce((sum, n) => sum + n, 0) / 2 ** 20);
+  // The villa's view is kept in the sun. Here it opens in soft light (10.11, V586), which needs no map of what a sun sees and paints nothing at rest.
+  const megabytes = () => [...self.asked.bytes.values()].reduce((sum, n) => sum + n, 0) / 2 ** 20;
+  const light = () => window.pad.solids.eye.dress?.light;
+  const turn = async () => {
+    await tab.touch('touchStart', [120, 420]);
+    for (let i = 1; i <= 12; i++) await tab.touch('touchMove', [120 + 8 * i, 420 + 2 * i]);
+  };
+  const soft = await on(tab, megabytes);
+  check((await on(tab, light)) === 'sun' && soft > 1 && soft <= SOFT, `pocket: in soft light, and its file still says the sun: textures hold ${soft.toFixed(1)} MB, at most ${SOFT}`);
+  await on(tab, () => {
+    const { solids } = window.pad;
+    solids.sunny = true; // as the press on Sun below
+    solids.wears(solids.eye, solids.eye.dress);
+  });
+  await until(tab, () => window.pad.solids.settle.count, (n) => n > 0, 'pocket: in the sun its picture grows finer'); // what it needs for that is there
+
+  const held = await on(tab, megabytes);
   check(held > 1 && held <= HELD, `pocket: textures hold ${held.toFixed(0)} MB, at most ${HELD}`);
 
   // A turn by a finger, then the picture grows fine again. How many triangles that takes does not go by the px: one a point, which a computer without
@@ -77,8 +95,7 @@ try {
     self.dropped = 0;
     settle.drop = function () { self.dropped += this.count > 0; return drop.call(this); };
   });
-  await tab.touch('touchStart', [120, 420]);
-  for (let i = 1; i <= 12; i++) await tab.touch('touchMove', [120 + 8 * i, 420 + 2 * i]);
+  await turn();
   check((await on(tab, () => self.dropped)) > 0, 'pocket: a turn drops the finer picture');
   await on(tab, () => void (self.asked.drawn = 0));
   await tab.touch('touchEnd');
@@ -93,7 +110,55 @@ try {
     return self.asked.calls - calls;
   });
   check(rests === 0, `pocket: at rest nothing is painted: ${rests} calls`);
-  if (process.env.SHOWN) console.log(`pocket: textures ${held.toFixed(1)} MB, after a turn ${after.toFixed(1)} million triangles`);
+
+  // In soft light nothing at all is painted after a turn: the shade on the ground is the model's, and is counted by then.
+  await on(tab, () => {
+    const { solids } = window.pad;
+    solids.sunny = false;
+    solids.wears(solids.eye, solids.eye.dress);
+  });
+  const calls = () => self.asked.calls;
+  const quiet = async () => {
+    for (let was = -1, now = await on(tab, calls); now !== was; [was, now] = [now, await on(tab, calls)]) await new Promise((r) => setTimeout(r, 600));
+  };
+  await quiet();
+  await turn();
+  await tab.touch('touchEnd');
+  await on(tab, () => new Promise((r) => setTimeout(r, 400))); // the turn itself is over
+  const turned = await on(tab, calls);
+  await on(tab, () => new Promise((r) => setTimeout(r, 1000)));
+  const still = (await on(tab, calls)) - turned;
+  check(still === 0, `pocket: in soft light nothing is painted after a turn: ${still} calls`);
+
+  // A press on Sun brings it, and the view says what it said; a press on Soft takes it away again. On a box: its menu is painted quickly everywhere.
+  const box = await browser.tab();
+  await box.handheld(393, 852);
+  await box.still();
+  await box.open(url());
+  await ready(box);
+  await on(box, () => {
+    const { pad, chrome } = window.pad;
+    chrome.on.fx(pad.commit(pad.call({ id: 'box', args: { corners: [[0, 0], [4000, 3000]], height: 2500 } })));
+  });
+  await hands(box, '3d');
+  await until(box, () => Boolean(window.pad.solids.gl && window.pad.solids.rows.length), Boolean, 'pocket: the box stands');
+  await on(box, () => {
+    const { solids } = window.pad;
+    solids.dress(solids.eye, { style: 'white', light: 'sun', sun: [-150, 42] });
+    document.querySelector('.view-key').click();
+  });
+  const told = () => [[...document.querySelectorAll('#views [aria-label=Light] button')].slice(0, 3).map((b) => b.textContent + (b.ariaPressed === 'true' ? '*' : '')).join(), window.pad.solids.settle.count > 0, JSON.stringify(window.pad.solids.eye.dress)];
+  const press = (name) => on(box, (name) => [...document.querySelectorAll('#views [aria-label=Light] button')].find((b) => b.textContent === name).click(), name);
+  const before = await on(box, told);
+  check(before[0] === 'Soft*,Drawing,Sun' && !before[1] && before[2].includes('"sun"'), `pocket: the menu says what is seen: ${before}`);
+  if (process.env.SHOT) writeFileSync(process.env.SHOT, Buffer.from(await box.shot(), 'base64'));
+  await press('Sun');
+  const sunny = await until(box, told, (now) => now[1], 'pocket: a press on Sun shows it');
+  check(sunny[0] === 'Soft,Drawing,Sun*' && sunny[2] === before[2], `pocket: and the view is what it was: ${sunny}`);
+  await press('Soft');
+  const again = await on(box, told);
+  check(again[0] === before[0] && again[2] === before[2], `pocket: as it is after Soft: ${again}`);
+  if (process.env.SHOWN) console.log(`pocket: in soft light ${soft.toFixed(1)} MB; in the sun textures ${held.toFixed(1)} MB, after a turn ${after.toFixed(1)} million triangles`);
 } finally {
   await close();
 }

@@ -108,6 +108,20 @@ function stood(solids, { view, place, through, near, size: shown, dress, of = nu
   }
 }
 
+/** Does `then` while a sun is shown as the file has it, which a phone else keeps back (`Solids.sunny`): in what leaves Ludwig, in `view` too. */
+function asFiled(solids, view, then) {
+  const { sunny } = solids;
+  const wears = () => !sunny && view?.dress?.light === 'sun' && (solids.wear(view, true, true), solids.view(view, MOVE.PAN));
+  try {
+    solids.sunny = true;
+    wears();
+    return then();
+  } finally {
+    solids.sunny = sunny;
+    wears();
+  }
+}
+
 /** The next frame, or a quarter of a second where the page is out of sight and has none. */
 const frame = () => new Promise((go) => (requestAnimationFrame(go), setTimeout(go, 250)));
 
@@ -130,12 +144,13 @@ export async function full(solids, ask, w, h, { paper = true, told = () => {} } 
   for (let low = 0; low < h; low += high) for (let left = 0; left < w; left += wide) parts.push([left, low]);
   for (let tries = 0; tries < TRIES; tries++) {
     // The view as it stands now: whoever turns it meanwhile, turns another.
-    const { v, ratio, skies } = stood(solids, ask, w, h, (v, size, ratio) => {
+    const { v, ratio, skies } = asFiled(solids, ask.view, () => stood(solids, ask, w, h, (v, size, ratio) => {
       const { light } = says(v.looks);
       const skies = light ? skiesOf(solids, v, 0, PASSES, PASSES) : Array(PASSES).fill(null);
       return { v: { ...v, looks: v.looks.slice(), shade: (v.shade ??= {}), skies: (v.skies ??= {}), box: [0, 0, ...size] }, ratio, skies };
-    });
+    }));
     const { nth } = brush;
+    const had = Object.keys(brush.sees);
     const sum = new Sum(brush, { passes: PASSES, wide, high, sees: FINEST });
     const stays = () => brush.nth === nth && !gl.isContextLost();
     try {
@@ -156,6 +171,7 @@ export async function full(solids, ask, w, h, { paper = true, told = () => {} } 
       if (gl.isContextLost()) throw new Error('the graphics of this computer stopped');
     } finally {
       sum.free();
+      brush.forgets(had);
     }
   }
   throw new Error('the model changed while its picture was painted');

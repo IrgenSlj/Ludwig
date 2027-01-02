@@ -50,7 +50,7 @@ The core first, then what one draws with every day, then the parts of a building
 
 | | Steps, in this order | What one can do after it | Hours |
 |---|---|---|---|
-| 1 | 10.11, 10.8, 10.9, 10.2, 10.3, 10.5, 10.12, 10.4, 10.6, 10.7 | The villa opens at once, on a phone too, and nothing one does in it waits; a light file | 28 |
+| 1 | 10.8, 10.9, 10.2, 10.3, 10.5, 10.12, 10.4, 10.6, 10.7 | The villa opens at once, on a phone too, and nothing one does in it waits; a light file | 28 |
 | 2 | the rest of 2.62, 2.63, 2.64, 2.60 | What is hidden is hidden in all standing views; the window at the pointer has hide, lock, layer, group, block, type and properties in groups; names known from a drafting program or a modeller work; sketches, drawings, layers and scenes lie in folders | 13 |
 | 3 | 5.11, 7.8, 2.65, 2.66 | Small faults found on the villa are gone: a page that gives no PDF, a sketch without what it lies on, a floor plan by call, a name without end | 4 |
 | 4 | 8.7, 2.56, 2.67, 2.68 | A part says what it is, by a type and a number; a door in a wall by one command, and a list of the doors; what is on one floor is found and shown alone | 9 |
@@ -64,7 +64,7 @@ The core first, then what one draws with every day, then the parts of a building
 | 12 | 3.1, 3.5, 3.6, 3.13, 3.17 | Agents, once the commands are settled: small models, a diagnosis of a project | 10 |
 | 13 | 6.14, 6.15, 6.16 | Draw on a face, round one picked edge, open a part of another program; when the second lane has them ready | 5 |
 
-**Two sessions share lines 1 to 3** (V587). First: 10.8, 10.9, 10.2, 10.3, 10.4, 10.7 then line 2. Second: 10.11, what is left of 4.13 and 4.14,
+**Two sessions share lines 1 to 3** (V587). First: 10.8, 10.9, 10.2, 10.3, 10.4, 10.7 then line 2. Second: what is left of 4.13 and 4.14,
 5.11, 7.8, 2.65, 2.66, 10.12, 10.6, and 10.5 once 10.8 is on `main`; then the second lane.
 
 After each of the lines 2 to 7 the villa is brought up to date with what is new, by call; before that nothing is modelled on it (V552).
@@ -106,7 +106,6 @@ What loads, is worked out and is painted when (V565 to V567). Code: `sketchbook/
 | 10.3 | **Only what changed travels.** A changed solid still sends the whole model as text, which is read anew. It becomes the changed records with their sign, and all of it where the two disagree | A wall of the villa moved with four views open holds the window under 50 ms, in the check of the limits; after a thousand random changes the solids are the same bits as from the whole book |
 | 10.4 | **Heavy work off the hand's thread:** the solids in a worker of their own, a trial first. It stays only if the numbers win on this computer, on the tablet and on the phone, and if the page still works where there is none | The trial's numbers before and after; then a union that takes a second leaves every frame at 17 ms |
 | 10.5 | **Light saving** (findings 2, 3 and 8; V586): lines worked out from the model are not saved, keys of order stay short, and a change is saved as a change, the whole file at rest. The file stays unpacked for daily use; **a packed copy** when asked for, by hand and by call, and a file that came packed stays so. Both are read. Its round stands alone | The villa saved from a window is under 1.5 MB unpacked and 0.3 packed, and not 10; a program killed while it saves loses nothing that was said to be saved; an older file is written back unchanged |
-| 10.11 | **The sun on computers only** (V586): a view kept in sun opens in soft light on a phone or tablet; a press on Sun brings it, and the file is not changed by either. The looks in two groups: to show (Paper, White, later Rendered), to model (See-through, Lines, By element) | The villa on a phone's screen: 26 MB of textures and nothing painted after a turn, in the check; on a desk as before |
 | 10.12 | **A sketch opens without a hold:** one frame of 97 to 175 ms just after opening, cause not found; the first paint of the largest drawing takes 408 ms at half speed | No frame over 50 ms after the first paint, which comes within 250, in the check |
 | 10.6 | **Memory** (finding 25): the program with the villa open held 450 MB in a build for testing. Measured in a release build with a window, at the start and after an hour of work, then a limit | The number stands in the check of the limits, and an hour of work does not raise it |
 | 10.7 | **The large modules by what they answer for:** the session's `pad/mod.rs`, the 3D `host.rs` and its tests, `in_space.rs`; fewer circles between modules | No file over 1,000 lines in what this group touched, and the five numbers lower than before it |

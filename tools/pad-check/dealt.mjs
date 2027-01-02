@@ -7,7 +7,7 @@ const LONG = {
   shadows: 121, play: 114, finer: 84, solid: 82, looks: 51, rests: 50, below: 50, program: 47, ground: 39, standing: 36, typed: 34, batch: 33,
   walks: 32, sunlight: 31, grid: 29, 'in-space': 24, section: 23, over3d: 23, start: 20, ai: 20, washes: 18, line: 18, elevation: 18, back: 18,
   opened: 17, sticks: 16, frames: 16, windows: 15, agent: 15,
-  'export-hand': 70, 'export-full': 60, // guessed from 35 and 30 s here without a graphics card (2027-01-02)
+  pocket: 120, 'export-hand': 70, 'export-full': 60, // guessed from 118, 35 and 30 s here without a graphics card (2027-01-02)
 };
 /** Any other, and from where on one is heavy: of those no more than two run beside each other. */
 const [SHORT, HEAVY] = [7, 30];

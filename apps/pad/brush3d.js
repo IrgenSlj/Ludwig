@@ -392,13 +392,14 @@ export class Brush {
     return lit;
   }
 
-  /** Frees what the light sees with `sees` texels each way, where no view of the window is painted from that. */
-  forgets(sees) {
-    const { [`shadows ${sees}`]: map } = this.sees;
-    if (sees === SEES || !map) return;
-    this.gl.deleteTexture(map.texture);
-    this.gl.deleteFramebuffer(map.frame);
-    delete this.sees[`shadows ${sees}`];
+  /** Frees what a light and the sky see but for these, by their names, and what the window's own views read. */
+  forgets(but) {
+    for (const [name, map] of Object.entries(this.sees)) {
+      if (but.includes(name) || name === `shadows ${SEES}`) continue;
+      this.gl.deleteTexture(map.texture);
+      this.gl.deleteFramebuffer(map.frame);
+      delete this.sees[name];
+    }
   }
 
   /** Paints how deep the nearest of `runs` lies into the map of `frame`, once for each matrix of `falls`: squares of `wide` texels, so many `across`. */

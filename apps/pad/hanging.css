@@ -58,6 +58,13 @@
    names give the long ones room. */
 #views .over .pictured{flex:0 1 var(--picture-look);min-width:min-content;width:var(--picture-look)}
 #views .sheet-of{height:47px;border-radius:4px}
+/* The looks in two groups: to show, and to model. */
+#views .looks:is([role=group]){flex-wrap:wrap;align-items:center}
+#views :not(.over)>.keys>.looks{width:100%}
+#views :not(.over)>.keys>.looks small{flex:0 0 58px}
+#views .over .looks:is([role=group]){display:grid;grid-auto-flow:column;gap:0 9px}
+#views .over .looks small{grid-column:1/-1;grid-row:1;padding-left:3px}
+#views .over .looks .pictured{grid-row:2;width:auto}
 /* Beside the row's name, where it makes the menu no taller. */
 #views .over{position:relative}
 #views .round{position:absolute;top:-4px;right:6px;height:20px;padding:0 7px;font-size:12px}
@@ -90,6 +97,8 @@
   #views .shape{width:46px}
   #views .over .keys{overflow-x:auto;scrollbar-width:none;margin-right:-7px}
   #views .over .pictured{flex:0 0 88px;width:88px}
+  #views .over .looks:is([role=group]){flex:none}
+  #views .over .looks .pictured{width:88px}
   #views .sheet-of{height:60px}
   #views .of{font-size:14px;line-height:20px}
   #views .names{margin-left:6px}

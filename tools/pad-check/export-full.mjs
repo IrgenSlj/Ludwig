@@ -67,7 +67,8 @@ const opened = async (tab, small, size) => {
     solids.draw();
   }, size);
 };
-const fine = (tab) => until(tab, () => window.pad.solids.settle.says, (s) => s.startsWith('Fine'), 'export-full: the view rests');
+// A phone keeps the sun back on its own screen, and there nothing grows finer (10.11): what leaves it has the sun all the same.
+const fine = async (tab) => (await on(tab, () => window.pad.solids.sunny)) && until(tab, () => window.pad.solids.settle.says, (s) => s.startsWith('Fine'), 'export-full: the view rests');
 
 try {
   const [desk, pocket] = [await browser.tab(), await hand.browser.tab()];

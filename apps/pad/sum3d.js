@@ -145,7 +145,6 @@ export class Sum {
       gl.deleteFramebuffer(frame);
     }
     gl.deleteRenderbuffer(this.deep);
-    this.brush.forgets(this.sees);
   }
 
   /** From nothing again, for another part. */

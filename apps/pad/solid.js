@@ -5,7 +5,7 @@
 // parts, so the solids are uploaded once (brush3d.js).
 
 import { instantiate, served } from './wasm.js';
-import { Brush } from './brush3d.js';
+import { Brush, FINGER } from './brush3d.js';
 import { Facts } from './facts.js';
 import { esc } from './dom.js';
 import { MOVE } from './pointer3d.js';
@@ -104,6 +104,7 @@ export class Solids {
     this.rows = [];
     this.brush = new Brush(this.canvas);
     this.settle = new Settle(this);
+    this.sunny = !FINGER; // whether a view in the sun shows it: a phone or tablet waits for the press on Sun (V586)
     [this.portraits, this.sitters] = [new Map(), []]; // the small pictures of the views' menu, and those still to be painted
     this.spare = { shade: {}, skies: {} }; // the shades of the view that takes them
     this.met = null; // the face that a click met last, for the words about it: what is picked is the session's alone ([`lit`])
@@ -464,6 +465,7 @@ export class Solids {
       said = ask({ style: 'paper' }); // a set-up kept by another version
     }
     ({ dress: v.dress, key: v.key } = JSON.parse(new TextDecoder().decode(said)));
+    if (!this.sunny && v.dress?.light === 'sun') ask({ ...v.dress, light: 'soft' }); // the view keeps what the file says
     if (v === this.eye && JSON.stringify(v.key) !== this.told) this.tell();
   }
 

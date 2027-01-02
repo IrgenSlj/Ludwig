@@ -3,6 +3,7 @@
 // small pictures of the person's own model, and the project's drawings by their kinds; at its foot the scene that stands. Two taps give
 // the part the whole window, and two more bring back the set-up before.
 
+import { FINGER } from './brush3d.js';
 import { h, esc, joined, word } from './dom.js';
 import { Hanging, pictured } from './hanging.js';
 import { icon } from './icons.js';
@@ -13,10 +14,10 @@ import { ViewSets, picture } from './viewsets.js';
 
 const KINDS = [['plan', 'Plans'], ['section', 'Sections'], ['elevation', 'Elevations'], [undefined, 'Other']];
 /** What the solids look like, by `dress::Style`: one list for 3D and for each drawing made from them, which has its own lines over all (4.12). */
-const LOOKS = [
-  ['paper', 'Paper', 'Paper and ink'], ['white', 'White', 'White, with thin edges'], ['see-through', 'See-through', 'All seen through, the edges behind faint'],
-  ['lines', 'Lines', 'Edges alone, those behind faint'], ['element', 'By element', 'Coloured by what each part says'],
-];
+const LOOKS = [['To show', [['paper', 'Paper', 'Paper and ink'], ['white', 'White', 'White, with thin edges']]], ['To model', [
+  ['see-through', 'See-through', 'All seen through, the edges behind faint'], ['lines', 'Lines', 'Edges alone, those behind faint'],
+  ['element', 'By element', 'Coloured by what each part says'],
+]]];
 /** The light of those that cast a shade, by `shine::Kind`; and the sun's two numbers, degrees. */
 const LIGHTS = [['soft', 'Soft', 'Light from everywhere, a shade on the ground'], ['drawing', 'Drawing', 'From the upper left, as shadows are drawn'], ['sun', 'Sun', 'From where you put the sun']];
 const SUN = [['Round', 0, 360, 'Where the sun stands, round the model'], ['Height', 1, 90, 'How high it stands: low, and shadows are long']];
@@ -51,7 +52,13 @@ export class ViewKeys {
     this.tried = null; // a look the pointer only points at: what the view wore before
     this.unfolded = new Set(); // the rows that stand open: `light`, `camera`
     this.menu = new Hanging('views', 'View');
-    this.menu.closed = () => (this.leave(), (this.at = null));
+    this.menu.closed = () => {
+      this.leave();
+      this.at = null;
+      // What its small pictures took of the sky is a sixth of all that the graphics hold on a phone.
+      const { brush, spare } = windows.solids;
+      brush.skies?.free(spare.skies);
+    };
     this.sets = new ViewSets(windows);
     // A press elsewhere between two taps makes them two single ones.
     doc.addEventListener('pointerdown', (e) => this.keys.includes(e.target) || (this.tapped = [null, 0]), true);
@@ -195,6 +202,7 @@ export class ViewKeys {
 
   /** A small picture of the model. */
   look(place, dress, attrs) {
+    if (this.shown(dress) !== dress.light) dress = { ...dress, light: this.shown(dress) };
     const el = pictured({ ...attrs, look: h('canvas') });
     this.windows.solids.portrait(el.querySelector('canvas'), place, dress);
     return el;
@@ -203,7 +211,7 @@ export class ViewKeys {
   looks() {
     const { style = 'paper', by = 'role', ...rest } = this.dress;
     const pictures = inSpace(this.at); // only 3D on the screen has the small ones
-    return row('Look', LOOKS.map(([id, name, title]) => {
+    const one = ([id, name, title]) => {
       const dress = { ...rest, style: id, ...(id === 'element' && { by }) };
       const point = (e) => id !== style && (e.pointerType ?? 'mouse') === 'mouse' && this.point(dress);
       const [run, more] = [() => this.wear(dress), { onpointerenter: point, onpointerleave: () => this.leave(), onblur: () => this.leave() }];
@@ -211,6 +219,11 @@ export class ViewKeys {
       // The keyboard's focus does as the pointer does; the focus that a press gives does not.
       el.addEventListener('focus', (e) => el.matches(':focus-visible') && point(e));
       return el;
+    };
+    return row('Look', LOOKS.map(([what, looks]) => {
+      const group = h('div', { class: 'looks', role: 'group', 'aria-label': what }, `<small>${what}</small>`);
+      group.append(...looks.map(one));
+      return group;
     }), pictures);
   }
 
@@ -234,21 +247,39 @@ export class ViewKeys {
     });
   }
 
+  /** The light that a look has on this screen: on a phone or tablet the sun waits for a press on it (V586). */
+  shown({ light }) {
+    return light === 'sun' && !this.windows.solids.sunny ? 'soft' : light;
+  }
+
+  /** Another light. Where the view has the sun already, Sun and Soft only show it on this screen or not: the view stays as its file has it. */
+  light(id, lit) {
+    const { at, windows } = this;
+    const { solids } = windows;
+    const was = solids.sunny;
+    if (id !== 'drawing') solids.sunny = id === 'sun' || !FINGER;
+    if (solids.sunny !== was) for (const part of windows.now.parts) if (part !== at && part.dress?.light === 'sun') windows.wears(part, part.dress);
+    if (this.dress.light !== 'sun' || id === 'drawing' || (id === 'soft' && !FINGER)) return this.wear(lit({ light: id }));
+    windows.wears(at, this.dress);
+    this.render();
+  }
+
   /** Where the light comes from, for the sun which way it stands, and how its shadows are. */
   lights() {
     const { style = 'paper', light = 'soft', sun = [200, 45], shadows = [100, 0], ...rest } = this.dress;
     if (!SHADES.includes(style)) return [];
     const lit = (more) => ({ style, light, sun, shadows, ...rest, ...more });
-    const keys = LIGHTS.map(([id, name, title]) => key(name, () => this.wear(lit({ light: id })), { 'aria-pressed': String(id === light), title }));
+    const shown = this.shown({ light });
+    const keys = LIGHTS.map(([id, name, title]) => key(name, () => this.light(id, lit), { 'aria-pressed': String(id === shown), title }));
     // How far the picture is that grows finer in a light, and how long it took.
     const fine = h('output', { class: 'finer' });
     const { settle } = this.windows.solids;
     settle.tells = (says) => (fine.textContent = says);
     settle.tells(settle.says);
-    const sky = light === 'sun' ? this.pair('sun', SUN, sun, lit, '°', (name) => `The sun: ${name.toLowerCase()}`) : [];
+    const sky = shown === 'sun' ? this.pair('sun', SUN, sun, lit, '°', (name) => `The sun: ${name.toLowerCase()}`) : [];
     const more = [...sky, ...this.pair('shadows', SHADOWS, shadows, lit, '%', (name) => (name === 'Shadows' ? 'How strong shadows are' : 'How warm shadows are')), fine];
     const open = this.unfolded.has('light');
-    return [row('Light', [joined(keys), this.fold('light', 'Adjust', light === 'sun' ? 'The way of the sun, and how strong and warm shadows are' : 'How strong and warm shadows are')]), ...(open ? more : [])];
+    return [row('Light', [joined(keys), this.fold('light', 'Adjust', shown === 'sun' ? 'The way of the sun, and how strong and warm shadows are' : 'How strong and warm shadows are')]), ...(open ? more : [])];
   }
 
   places() {
