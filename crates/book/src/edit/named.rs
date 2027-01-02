@@ -60,7 +60,8 @@ impl<'a> Writer<'a> {
         if def.of != layer.def.of {
             return Err(EditError::Invalid("a layer stays with its sketch, or with the project"));
         }
-        Ok(self.rewritten(layer.clone(), State::Layer, |l| l.def = def))
+        let mark = def.mark().over(&layer.def.mark());
+        Ok(self.rewritten(layer.clone(), State::Layer, |l| l.def = def.marked(mark)))
     }
 
     pub fn delete_layer(&self, id: &LayerId) -> Changed {

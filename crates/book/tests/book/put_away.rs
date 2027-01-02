@@ -34,8 +34,7 @@ fn a_drawing_that_carries_outlines_goes_and_they_stay() {
         hidden: false,
         faded: false,
         locked,
-        system: None,
-        of: None,
+        ..LayerDef::new(String::new())
     };
     let note = Edit::Add {
         sheet: sid("plan"),

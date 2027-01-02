@@ -686,6 +686,8 @@ pub struct SheetHead {
     /// The layers that are hidden in this drawing alone, by the order they were (V274). A view of it on a page keeps its own list, and a
     /// block goes by the drawing it is put in.
     pub without: Vec<LayerId>,
+    /// What it hid before layers were set alone, the deepest last ([`crate::off`]).
+    pub was: Vec<Hid>,
     /// Drawn, but its items do not change.
     pub locked: bool,
     /// Opacity of the physical sheet over what lies below, [`MIN_OPACITY`] to 1; of a sketch that of its marks too.
@@ -710,6 +712,13 @@ pub struct SheetHead {
     pub shows: Option<crate::section::Shows>,
     /// The side it is seen from, if it is one of the views that every project has.
     pub stands: Option<crate::section::Side>,
+}
+
+/// The layers a drawing hid alone before others were set alone, and how deep that was.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Hid {
+    pub at: u32,
+    pub without: Vec<LayerId>,
 }
 
 impl SheetHead {

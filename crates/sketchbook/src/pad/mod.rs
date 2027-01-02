@@ -308,8 +308,6 @@ pub struct Pad {
     points: crate::tool::Points,
     /// The keys that fit what is chosen, while they are out.
     fitting: Option<fitting::Fitting>,
-    /// What Layer alone did, for the same key to bring it back.
-    alone: Option<by_layer::Alone>,
     /// Screen px per mm: nominal until the screen is calibrated.
     px_per_mm: f64,
     /// How the next paper sheet and the next trace sheet are cut.
@@ -423,7 +421,6 @@ impl Pad {
             dragged: false,
             points: Default::default(),
             fitting: None,
-            alone: None,
             lift: LiftOn::default(),
             stabilization: None,
             recognizer: Recognizer::new(LiftOn::default()),

@@ -7,6 +7,7 @@ pub use crate::ids::LayerId;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::media;
 use crate::model::{Body, Book, Item, ItemId, Meta, SheetId};
+use crate::off::{Before, Mark, Off};
 use crate::pen::{Colour, Dash, Medium, Pen, Size};
 use crate::placed::{self, PAPER};
 use crate::prints::Print;
@@ -67,6 +68,8 @@ pub struct LayerDef {
     pub faded: bool,
     /// Shown, but its items do not change.
     pub locked: bool,
+    /// How it was before layers were set alone ([`crate::off`]).
+    pub was: Vec<Before>,
     /// The system it is listed under, by the name a person gave it; a system is there while a layer is in it.
     pub system: Option<String>,
     /// The sketch it belongs to and goes with; `None` is a layer of the project.
@@ -170,6 +173,7 @@ impl LayerDef {
             hidden: false,
             faded: false,
             locked: false,
+            was: Vec::new(),
             system: None,
             of: None,
         }
@@ -203,6 +207,16 @@ impl LayerDef {
             .field_if(self.locked, "locked", &self.locked)
             .field_if(self.system.is_some(), "system", &self.system)
             .field_if(self.of.is_some(), "of", &self.of.as_ref().map(|s| &s.0));
+    }
+
+    /// What is hidden, faint or locked of it.
+    pub fn mark(&self) -> Mark {
+        let Self { hidden, faded, locked, .. } = *self;
+        Mark { off: Off { hidden, faded, locked }, was: self.was.clone() }
+    }
+
+    pub fn marked(self, Mark { off: Off { hidden, faded, locked }, was }: Mark) -> Self {
+        Self { hidden, faded, locked, was, ..self }
     }
 
     /// Whether a hand goes past what lies on it: it is hidden, or faded.
@@ -432,7 +446,10 @@ impl FromJson for Own {
 
 impl ToJson for Layer {
     fn write(&self, out: &mut Out) {
-        self.def.fields(out.obj().field("meta", &self.meta));
+        let mut o = out.obj();
+        self.def.fields(o.field("meta", &self.meta));
+        // For the book alone: a list tells how they are now.
+        o.field_if(!self.def.was.is_empty(), "was", &self.def.was);
     }
 }
 
@@ -460,6 +477,7 @@ impl FromJson for LayerDef {
             hidden: f.or("hidden", false)?,
             faded: f.or("faded", false)?,
             locked: f.or("locked", false)?,
+            was: f.or("was", Vec::new())?,
             system: f.opt("system")?,
             of: f.opt("of")?.map(SheetId),
         })

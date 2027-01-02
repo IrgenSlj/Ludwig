@@ -110,6 +110,7 @@ const WAYS: &[(&str, Hand, &str)] = &[
     ("Tie", Run("group"), "group"),
     ("Lift", Run("move"), "move"),
     ("HideLayers", Layers("do: 'leave_out'"), "layer"),
+    ("SetAside", Run("layer_alone"), "layer"),
     ("LeaveOut", Layers("do: 'leave_out'"), "layer"),
     ("ShowWithin", Run("place_view"), "place_view"),
     ("TitleView", Layers("titled: !titled"), "place_view"),

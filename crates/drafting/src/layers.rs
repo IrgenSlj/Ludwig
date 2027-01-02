@@ -8,6 +8,7 @@ use ludwig_book::edit::Edit;
 use ludwig_book::json::{self, Fields, Named, Value};
 use ludwig_book::layer::{Layer, LayerDef, LayerId, Own, leaving, mm};
 use ludwig_book::model::{Body, ItemId};
+use ludwig_book::off::{Act, Others};
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::pad::Relayer;
 use ludwig_sketchbook::tool::Cx;
@@ -94,7 +95,11 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         return Err("a sketch's layer gives no look: its marks take theirs from `look`".into());
     }
     let shows = change.hidden == Some(false);
-    let def = change.onto(&was);
+    let (own, rest) = match &others {
+        Some(others) => set_others(id.as_ref(), others, cx)?,
+        None => (None, Vec::new()),
+    };
+    let def = change.onto(own.as_ref().unwrap_or(&was));
     if cx.book.layer_called(of.as_ref(), &def.name, id.as_ref()).is_some() {
         return Err("another layer has that name".into());
     }
@@ -113,35 +118,38 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         }
     };
     let all = others.as_deref() == Some("show");
-    if let Some(others) = others {
-        edits.extend(set_others(&id, &others, cx)?);
-    }
+    let told_here = rest.iter().any(|e| matches!(e, Edit::SetAside { .. }));
+    edits.extend(rest.into_iter().filter(|e| !matches!(e, Edit::HideLayers { .. })));
     // What is shown is there to see in this drawing too.
     let here = cx.drawn_on().without;
     let left: Vec<LayerId> = here.iter().filter(|l| if **l == id { !shows } else { !all }).cloned().collect();
-    if left != here {
+    if left != here && !told_here {
         edits.push(Edit::HideLayers { sheet: cx.sheet.clone(), without: left });
     }
     edits.extend(lay(items, Some(&id), cx));
     Ok(edits)
 }
 
-/// Hides every layer but this one, or shows and unlocks them.
-fn set_others(but: &LayerId, others: &str, cx: &mut Cx) -> Result<Vec<Edit>, String> {
-    let (hide, how) = match others {
-        "hide" => (true, "hidden"),
-        "show" => (false, "shown and unlocked"),
+/// Hides every layer but this one, as the hand's key does, or shows and unlocks them: what becomes of this one, and the edits of the
+/// others. One that is not there yet is none of them.
+fn set_others(but: Option<&LayerId>, others: &str, cx: &mut Cx) -> Result<(Option<LayerDef>, Vec<Edit>), String> {
+    let of = cx.sketch();
+    let rest = || cx.book.layers.iter().filter(|l| l.def.of.as_ref() == of && but != Some(&l.id()));
+    let (what, picked, how): (_, Vec<LayerId>, _) = match others {
+        "hide" => (Act::Alone(Others::Hidden), but.into_iter().cloned().collect(), "hidden"),
+        "show" => (Act::Free, rest().map(Layer::id).collect(), "shown and unlocked"),
         _ => return Err("`others`: \"hide\" or \"show\"".into()),
     };
-    let set = |l: &Layer| {
-        let def = LayerDef { hidden: hide, faded: hide && l.def.faded, locked: hide && l.def.locked, ..l.def.clone() };
-        (l.id() != *but && def != l.def).then(|| Edit::SetLayer { id: l.id(), def })
-    };
-    let of = cx.sketch();
-    let there = cx.book.layers.iter().filter(|l| !l.meta.deleted && l.def.of.as_ref() == of);
-    let edits: Vec<Edit> = there.filter_map(set).collect();
-    cx.notes.push(format!("{} other layers {how}", edits.len()));
-    Ok(edits)
+    let (mut own, mut edits) = (None, Vec::new());
+    for edit in cx.book.mend_layers(of, cx.sheet, what, &picked) {
+        match edit {
+            Edit::SetLayer { id, def } if but == Some(&id) => own = Some(def),
+            edit => edits.push(edit),
+        }
+    }
+    let count = edits.iter().filter(|e| matches!(e, Edit::SetLayer { .. })).count();
+    cx.notes.push(format!("{count} other layers {how}"));
+    Ok((own, edits))
 }
 
 /// The items on `layer` with all of its look, but for those that are.

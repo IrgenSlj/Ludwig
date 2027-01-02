@@ -1,6 +1,6 @@
 //! The layer commands by hand (V222, V226): a layer is meant by picking what lies on it, or by its name. With something picked they
-//! work at once; else they ask for it, and Enter goes on. Layer alone is a look for a while: the same key again brings
-//! back what it changed, but for what was changed since, and that is kept for the session, not in the file.
+//! work at once; else they ask for it, and Enter goes on. Layer alone is a look for a while: the same key with nothing picked, or with
+//! what is alone already, brings back what it changed, but for what was changed since ([`ludwig_book::off`]).
 
 use super::life::Instant;
 use super::line::Told;
@@ -8,8 +8,9 @@ use super::{Pad, PadError};
 use crate::tool::{Act, Outcome, Select, Things, and};
 use ludwig_book::edit::Edit;
 use ludwig_book::group;
-use ludwig_book::layer::{Layer, LayerDef, LayerId, Own, leaving};
+use ludwig_book::layer::{Layer, LayerDef, LayerId, Own};
 use ludwig_book::model::{Body, ItemId, SheetId};
+use ludwig_book::off::{Act as Mends, Others};
 use ludwig_ops::modes::{DELETES, Mode};
 use ludwig_ops::table::{ludwig as l, shared as s};
 use ludwig_ops::{CommandSpec, Family, Input, REST};
@@ -96,37 +97,6 @@ impl Asking {
     }
 }
 
-/// How a layer shows, and whether it is locked.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct State {
-    hidden: bool,
-    faded: bool,
-    locked: bool,
-}
-
-fn state(def: &LayerDef) -> State {
-    State { hidden: def.hidden, faded: def.faded, locked: def.locked }
-}
-
-/// A layer that was changed so that another one is alone, or that one itself where it was hidden.
-#[derive(Clone, Debug)]
-struct Set {
-    id: LayerId,
-    was: State,
-    to: State,
-    /// It is one of the others.
-    other: bool,
-}
-
-/// What Layer alone did.
-#[derive(Clone, Debug)]
-pub(super) struct Alone {
-    way: Way,
-    set: Vec<Set>,
-    /// What the drawing in hand alone hid before.
-    here: (SheetId, Vec<LayerId>),
-}
-
 fn names(defs: &[&LayerDef]) -> String {
     match defs {
         [one] => one.name.clone(),
@@ -184,10 +154,10 @@ impl Pad {
         if !self.means_layers() {
             return self.refuse("first draw a sketch: its layers are its own".into());
         }
-        if matches!(way, Way::Alone | Way::Fade) && self.goes_back() {
+        let picked = self.picked_now();
+        if matches!(way, Way::Alone | Way::Fade) && picked.things.is_empty() && self.goes_back() {
             return;
         }
-        let picked = self.picked_now();
         self.layer_ends();
         if self.life.current() != REST {
             // The tool in hand keeps what it has in progress, and goes down.
@@ -325,16 +295,10 @@ impl Pad {
         }
     }
 
-    /// Sets the layers to these states, as one step, and has the drawing in hand hide `without` alone where that is given.
-    fn set_states(&mut self, to: &[(LayerId, State)], without: Option<Vec<LayerId>>) -> bool {
-        let edit = |(id, to): &(LayerId, State)| {
-            let was = &self.book.layer(id)?.def;
-            let def = LayerDef { hidden: to.hidden, faded: to.faded, locked: to.locked, ..was.clone() };
-            (def != *was).then(|| Edit::SetLayer { id: id.clone(), def })
-        };
-        let without = without.filter(|w| w != self.book.drawn_on(&self.sheet).without);
-        let here = without.map(|without| Edit::HideLayers { sheet: self.sheet.clone(), without });
-        let edits: Vec<Edit> = to.iter().filter_map(edit).chain(here).collect();
+    /// Does it to the layers that are listed, `picked` those meant, as one step; what was so already is no step. Whether it was not
+    /// refused.
+    fn mend_layers(&mut self, what: Mends, picked: &[LayerId]) -> bool {
+        let edits = self.book.mend_layers(self.whose().of(), &self.sheet, what, picked);
         if edits.is_empty() {
             return true;
         }
@@ -342,64 +306,45 @@ impl Pad {
         self.commit(edits)
     }
 
-    /// These layers alone: the others that are seen are hidden, or faint and locked. One that is named while it is hidden is
-    /// shown.
+    /// These layers alone: the others that are seen are hidden, or faint. One that is named while it is hidden is shown. Where
+    /// they are alone already, all go back.
     fn alone(&mut self, way: Way, keep: &[LayerId]) -> bool {
-        let set = |l: &Layer| {
-            let (id, was) = (l.id(), state(&l.def));
-            let other = !keep.contains(&id);
-            let to = match (other, way) {
-                (false, _) => State { hidden: false, faded: false, ..was },
-                (_, Way::Alone) => State { hidden: true, ..was },
-                _ => State { faded: true, ..was },
-            };
-            (if other { !was.hidden } else { was != to }).then_some(Set { id, was, to, other })
-        };
-        let set: Vec<Set> = self.listed_layers().filter_map(set).collect();
-        let here = self.book.drawn_on(&self.sheet).without.to_vec();
-        let shown = leaving(&here, keep, false);
-        if !self.set_states(&set.iter().map(|s| (s.id.clone(), s.to)).collect::<Vec<_>>(), Some(shown)) {
+        let (others, how) = if way == Way::Alone { (Others::Hidden, "hidden") } else { (Others::Faded, "faded") };
+        let seen = self.listed_layers().filter(|l| !l.def.hidden && !keep.contains(&l.id())).count();
+        let was = self.revision();
+        if !self.mend_layers(Mends::Alone(others), keep) {
             return false;
         }
+        if self.revision() == was && self.goes_back() {
+            return true;
+        }
         let kept: Vec<&LayerDef> = keep.iter().filter_map(|id| Some(&self.book.layer(id)?.def)).collect();
-        let how = if way == Way::Alone { "hidden" } else { "faded" };
-        let said = match set.iter().filter(|s| s.other).count() {
+        let said = match seen {
             0 => format!("{} alone: no other is shown", names(&kept)),
             1 => format!("{} alone: 1 more is {how}", names(&kept)),
             n => format!("{} alone: {n} more are {how}", names(&kept)),
         };
-        self.alone = (!set.is_empty()).then_some(Alone { way, set, here: (self.sheet.clone(), here) });
         self.report(said);
         true
     }
 
-    /// The layers that were set and are still so; none after an undo, for then that is over.
-    fn still_set(&self) -> Vec<&Set> {
-        let Some(alone) = &self.alone else { return Vec::new() };
-        let still = |s: &&Set| self.book.layer(&s.id).is_some_and(|l| !l.meta.deleted && state(&l.def) == s.to);
-        let changed = |s: &Set| s.was != s.to;
-        let still: Vec<&Set> = alone.set.iter().filter(still).collect();
-        let over = alone.set.iter().any(changed) && !still.iter().any(|s| changed(s));
-        if over { Vec::new() } else { still }
-    }
-
-    /// Brings back what was before a layer was alone; whether one was.
+    /// Brings back what was before the last layers were alone; whether some were.
     fn goes_back(&mut self) -> bool {
-        let to: Vec<(LayerId, State)> = self.still_set().into_iter().map(|s| (s.id.clone(), s.was)).collect();
-        let here = self.alone.take().map(|a| a.here).filter(|(sheet, _)| *sheet == self.sheet);
-        if to.is_empty() {
+        if self.book.layers_deep(self.whose().of()) == 0 {
             return false;
         }
         self.layer_ends();
-        if self.set_states(&to, here.map(|(_, without)| without)) {
+        if self.mend_layers(Mends::Back, &[]) {
             self.report("The layers are as they were".into());
         }
         true
     }
 
-    /// Whether a layer is alone, the others hidden.
+    /// Whether layers are alone, the others hidden.
     pub(super) fn one_alone(&self) -> bool {
-        self.alone.as_ref().is_some_and(|a| a.way == Way::Alone) && !self.still_set().is_empty()
+        let deep = self.book.layers_deep(self.whose().of());
+        let hid = |def: &LayerDef| def.hidden && def.was.last().is_some_and(|b| b.at == deep && !b.off.hidden);
+        self.listed_layers().any(|l| hid(&l.def))
     }
 
     /// The key of a layer in the list: this one alone, or what was before.
@@ -413,12 +358,7 @@ impl Pad {
 
     /// Hides these, or locks them.
     fn shut_layers(&mut self, hide: bool, layers: &[LayerId]) -> bool {
-        let to = |id: &LayerId| {
-            let was = state(&self.book.layer(id)?.def);
-            Some((id.clone(), if hide { State { hidden: true, ..was } } else { State { locked: true, ..was } }))
-        };
-        let to: Vec<_> = layers.iter().filter_map(to).collect();
-        if !self.set_states(&to, None) {
+        if !self.mend_layers(if hide { Mends::Hide } else { Mends::Lock }, layers) {
             return false;
         }
         let defs: Vec<&LayerDef> = layers.iter().filter_map(|id| Some(&self.book.layer(id)?.def)).collect();
@@ -436,10 +376,8 @@ impl Pad {
     /// Every layer is shown and free, as one step.
     fn show_layers(&mut self) {
         self.layer_ends();
-        self.alone = None;
-        let to: Vec<_> =
-            self.listed_layers().map(|l| (l.id(), State { hidden: false, faded: false, locked: false })).collect();
-        if self.set_states(&to, Some(Vec::new())) {
+        let all: Vec<LayerId> = self.listed_layers().map(Layer::id).collect();
+        if self.mend_layers(Mends::Free, &all) {
             self.report("All layers are shown and free".into());
         }
     }

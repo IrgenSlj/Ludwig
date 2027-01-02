@@ -11,7 +11,8 @@ use crate::hung::{self, Hung};
 use crate::layer::{Layer, LayerId};
 use crate::list::List;
 use crate::model::{
-    Anchor, Body, DEFAULT_VEIL, Edge, MIN_OPACITY, Rect, SUN_HEIGHTS, Sheet, SheetHead, SheetId, SheetKind, USUAL_SUN,
+    Anchor, Body, DEFAULT_VEIL, Edge, Hid, MIN_OPACITY, Rect, SUN_HEIGHTS, Sheet, SheetHead, SheetId, SheetKind,
+    USUAL_SUN,
 };
 use crate::order::OrderKey;
 use crate::paper::Stock;
@@ -44,6 +45,7 @@ impl Writer<'_> {
             home: None,
             hidden: false,
             without: Vec::new(),
+            was: Vec::new(),
             locked: false,
             opacity: 1.0,
             title: None,
@@ -138,7 +140,16 @@ impl Writer<'_> {
         for layer in without.iter().filter(|l| !head.without.contains(l)) {
             live_layer(self.book, layer)?;
         }
-        Ok(self.head(head, |h| h.without = without))
+        Ok(self.head(head, |h| {
+            if h.without != without {
+                h.was.clear();
+            }
+            h.without = without;
+        }))
+    }
+
+    pub fn set_aside(&self, sheet: &SheetId, without: Vec<LayerId>, was: Vec<Hid>) -> Changed {
+        Ok(self.head(self.live_head(sheet)?, |h| (h.without, h.was) = (without, was)))
     }
 
     pub fn sheet_state(&self, sheet: &SheetId, hidden: bool, locked: bool, opacity: f64) -> Changed {

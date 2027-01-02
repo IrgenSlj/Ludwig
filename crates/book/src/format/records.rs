@@ -10,8 +10,8 @@ use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::layer::{LayerId, Layered, Own};
 use crate::model::{
     Anchor, Body, Book, Construction, DEFAULT_VEIL, Dash, Dimension, DimensionKind, Edge, EdgeInk, Fill, GroupId,
-    Guide, GuideTurn, Hatch, Image, Item, ItemId, Line, MEASURES, Meta, Note, Number, Path, Place, Rect, Sample, Sheet,
-    SheetHead, SheetId, Size, Stroke, USUAL_SUN, View,
+    Guide, GuideTurn, Hatch, Hid, Image, Item, ItemId, Line, MEASURES, Meta, Note, Number, Path, Place, Rect, Sample,
+    Sheet, SheetHead, SheetId, Size, Stroke, USUAL_SUN, View,
 };
 use crate::pen::{Opacity, Outline, StoredMedium};
 use crate::refs::{CurveRef, Ref};
@@ -124,6 +124,7 @@ impl ToJson for SheetHead {
             .field_if(self.home.is_some(), "home", &self.home)
             .field_if(self.hidden, "hidden", &self.hidden)
             .field_if(!self.without.is_empty(), "without", &self.without.iter().map(|l| &l.0).collect::<Vec<_>>())
+            .field_if(!self.was.is_empty(), "was", &self.was)
             .field_if(self.locked, "locked", &self.locked)
             .field_if(self.opacity != 1.0, "opacity", &self.opacity)
             .field_if(self.below != 1.0, "below", &self.below)
@@ -136,6 +137,20 @@ impl ToJson for SheetHead {
             .field_if(self.family.is_some(), "family", &self.family)
             .field_if(self.shows.is_some(), "shows", &self.shows)
             .field_if(self.stands.is_some(), "stands", &self.stands);
+    }
+}
+
+impl ToJson for Hid {
+    fn write(&self, out: &mut Out) {
+        let without: Vec<&String> = self.without.iter().map(|l| &l.0).collect();
+        out.obj().field("at", &self.at).field("without", &without);
+    }
+}
+
+impl FromJson for Hid {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        Ok(Self { at: f.req("at")?, without: f.req::<Vec<String>>("without")?.into_iter().map(LayerId).collect() })
     }
 }
 
@@ -158,6 +173,7 @@ impl FromJson for SheetHead {
             home: f.opt("home")?,
             hidden: f.or("hidden", false)?,
             without: f.or("without", Vec::new())?.into_iter().map(LayerId).collect(),
+            was: f.or("was", Vec::new())?,
             locked: f.or("locked", false)?,
             opacity: f.or("opacity", 1.0)?,
             below: f.or("below", 1.0)?,

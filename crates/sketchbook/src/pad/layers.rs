@@ -133,6 +133,7 @@ impl Relayer {
             hidden: self.hidden.unwrap_or(was.hidden),
             faded: self.faded.unwrap_or(was.faded),
             locked: self.locked.unwrap_or(was.locked),
+            was: was.was.clone(),
             system: match self.system {
                 Some(name) => Some(name.trim().to_owned()).filter(|n| !n.is_empty()),
                 None => was.system.clone(),
@@ -144,14 +145,22 @@ impl Relayer {
 
 /// Whose layers are meant.
 #[derive(Clone, Copy)]
-enum Whose<'a> {
+pub(super) enum Whose<'a> {
     Project,
     Sketch(&'a SheetId),
     /// The pad alone has none in Sketch.
     Nobody,
 }
 
-impl Whose<'_> {
+impl<'a> Whose<'a> {
+    /// The sketch whose they are, or none for the project's.
+    pub(super) fn of(self) -> Option<&'a SheetId> {
+        match self {
+            Self::Sketch(id) => Some(id),
+            Self::Project | Self::Nobody => None,
+        }
+    }
+
     fn has(self, layer: &Layer) -> bool {
         match self {
             Self::Project => layer.def.of.is_none(),
@@ -189,7 +198,7 @@ impl Pad {
     }
 
     /// Whose layers the list shows: in Sketch those of the sketch in hand, else the project's.
-    fn whose(&self) -> Whose<'_> {
+    pub(super) fn whose(&self) -> Whose<'_> {
         if self.mode != Mode::Sketch {
             return Whose::Project;
         }

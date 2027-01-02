@@ -131,6 +131,46 @@ fn after_an_undo_the_key_starts_anew() {
 }
 
 #[test]
+fn one_alone_inside_another_goes_back_one_at_a_time_and_a_saved_book_remembers() {
+    let mut r = rig();
+    r.drag(p(150.0, 600.0), p(450.0, -100.0));
+    run(&mut r, "layer_alone");
+    let two = "Grid hidden and locked, Old hidden";
+    assert_eq!(odd(&r), two, "Walls and Doors");
+    r.pick(p(0.0, 250.0));
+    run(&mut r, "layer_alone");
+    let one = "Doors hidden, Grid hidden and locked, Old hidden";
+    assert_eq!((odd(&r).as_str(), notice(&r).as_str()), (one, "Walls alone: 1 more is hidden"));
+    let saved = r.pad.book().to_json();
+    let again = ludwig_book::model::Book::from_json(&saved).unwrap();
+    assert_eq!((again.layers_deep(None), again.to_json() == saved), (2, true));
+    r.cmd(r#"{"do":"cancel"}"#);
+    for was in [two, AT_FIRST] {
+        run(&mut r, "layer_alone");
+        assert_eq!(odd(&r), was);
+    }
+    assert!(!r.pad.book().to_json().contains(r#""was""#), "nothing is left of it");
+    for was in [two, one] {
+        r.cmd(r#"{"do":"undo"}"#);
+        assert_eq!(odd(&r), was);
+    }
+    run(&mut r, "layer_alone");
+    assert_eq!(odd(&r), two, "after an undo it goes back as before it");
+}
+
+#[test]
+fn what_a_program_set_alone_the_hand_brings_back() {
+    let mut r = rig();
+    let args = json::parse(r#"{"layer":"Old","others":"hide"}"#).unwrap();
+    r.pad.propose(Request { id: "layer".into(), args, checks: vec![], layer: None }).unwrap();
+    let id = r.pad.proposal().unwrap().id.clone();
+    r.pad.commit_proposal(r.pad.revision(), &id).unwrap();
+    assert_eq!(odd(&r), "Walls hidden, Doors hidden, Grid hidden and locked", "one that was hidden is shown");
+    run(&mut r, "layer_alone");
+    assert_eq!(odd(&r), AT_FIRST);
+}
+
+#[test]
 fn faded_the_others_are_seen_and_nothing_takes_them() {
     let mut r = rig();
     run(&mut r, "layer_alone");

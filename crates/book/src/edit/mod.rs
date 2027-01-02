@@ -29,7 +29,7 @@ use crate::level::{Level, LevelDef, LevelId};
 use crate::line_type::{LineType, LineTypeDef, LineTypeId};
 use crate::matter::{Matter, MatterDef, MatterId};
 use crate::model::{
-    Anchor, Body, Book, Edge, Fill, GroupId, Hatch, Item, ItemId, Meta, Place, Rect, Sheet, SheetHead, SheetId,
+    Anchor, Body, Book, Edge, Fill, GroupId, Hatch, Hid, Item, ItemId, Meta, Place, Rect, Sheet, SheetHead, SheetId,
     SheetKind,
 };
 use crate::order::OrderKey;
@@ -95,6 +95,12 @@ pub enum Edit {
     HideLayers {
         sheet: SheetId,
         without: Vec<LayerId>,
+    },
+    /// The same where layers are set alone or come back, with what it hid before ([`crate::off`]).
+    SetAside {
+        sheet: SheetId,
+        without: Vec<LayerId>,
+        was: Vec<Hid>,
     },
     RenameSheet {
         sheet: SheetId,

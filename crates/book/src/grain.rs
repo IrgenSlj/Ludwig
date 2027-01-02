@@ -449,6 +449,7 @@ mod tests {
             home: None,
             hidden: false,
             without: Vec::new(),
+            was: Vec::new(),
             locked: false,
             opacity: 1.0,
             title: None,

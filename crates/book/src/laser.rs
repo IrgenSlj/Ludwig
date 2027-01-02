@@ -225,6 +225,7 @@ fn drawing(jobs: [Vec<(ItemId, Body, Place)>; 3]) -> Book {
         home: None,
         hidden: false,
         without: Vec::new(),
+        was: Vec::new(),
         locked: false,
         opacity: 1.0,
         title: None,
