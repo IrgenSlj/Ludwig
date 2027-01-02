@@ -2,7 +2,7 @@
 // shadow on another; and in soft light all is as it was.
 
 import { check } from './common.mjs';
-import { hands, on, ready, served, until } from './page.mjs';
+import { hands, inTime, on, patient, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -65,6 +65,7 @@ try {
   }
 
   // By hand: the slider moves it while it is drawn.
+  await patient(tab); // without a graphics card the page would leave the finer picture, to be at hand
   await list(tab);
   const slide = (label, to, kind) => {
     const input = document.querySelector(`#views [aria-label="${label}"]`);
@@ -80,7 +81,7 @@ try {
   await on(tab, slide, 'The sun: height', 50, 'change');
 
   // It says how long the picture took that grows finer.
-  await until(tab, () => document.querySelector('#views .finer').textContent, (t) => /^Fine after \d+\.\d s$/.test(t), 'sunlight: it says how long it took');
+  await inTime(tab, () => document.querySelector('#views .finer').textContent, (t) => /^Fine after \d+\.\d s$/.test(t), 'sunlight: it says how long it took');
 
   // A slab under half of the shadow is darker there.
   await on(tab, call, 'rectangle', { corners: [[300, -1500], [3000, 1500]] });

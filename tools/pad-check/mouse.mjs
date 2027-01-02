@@ -227,6 +227,7 @@ try {
   check((await on(tab, numbers)) !== unturned, 'mouse: Alt and a drag in 3D turn it');
   check((await on(tab, () => JSON.stringify([...window.pad.solids.eye.looks.slice(0, 16)]))) === stood, 'mouse: and the view stays as it was');
   await on(tab, send, { do: 'cancel' });
+  await on(tab, send, { do: 'pick', tool: 'line' }); // the last command again, for the right click below
   await on(tab, send, { do: 'pick', tool: 'select' });
   await on(tab, () => {
     const { solids } = window.pad;

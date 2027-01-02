@@ -72,11 +72,9 @@ mod tests {
 
     #[test]
     fn each_word_names_one_value() {
-        let mut words: Vec<&str> = VALUES.iter().flat_map(|v| v.words.iter().copied().chain([v.id])).collect();
-        let all = words.len();
-        words.sort_unstable();
-        words.dedup();
-        assert_eq!(words.len(), all);
+        let words = || VALUES.iter().flat_map(|v| v.words.iter().copied().chain([v.id]));
+        let once: std::collections::BTreeSet<&str> = words().collect();
+        assert_eq!(once.len(), words().count());
         for v in VALUES {
             assert!(v.range.is_none_or(|[low, high]| low < high), "{}", v.id);
             assert!(!v.about.is_empty() && !v.about.ends_with('.'), "{}", v.id);

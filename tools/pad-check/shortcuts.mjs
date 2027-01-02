@@ -176,7 +176,7 @@ try {
   await press('N', 'pen', SHIFT);
 
   // The painter's keys (V624): two digits typed fast are one percent; a digit with Alt is the key, whatever it types on this keyboard; Caps Lock.
-  const style = () => [Math.round(window.pad.pad.chrome().style.opacity * 100), window.pad.pad.chrome().prefs.stabilization].join();
+  const style = () => [Math.round((window.pad.pad.chrome().style.pen.opacity ?? 1) * 100), window.pad.pad.chrome().prefs.stabilization].join();
   const both = (events) => on(tab, (events) => void events.forEach((e) => window.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...e }))), events);
   await both([{ key: '4', code: 'Digit4' }, { key: '5', code: 'Digit5' }]);
   await until(tab, style, (s) => s.startsWith('45,'), 'shortcuts: 4 and 5 are 45 percent');
