@@ -16,12 +16,8 @@ const EDIT_PAPER: Takes = Takes {
 };
 const UNDO: Takes =
     Takes { id: "undo", does: "Takes back your last change, if nothing changed since.", reads: false, fields: &[] };
-const DELETE: Takes = Takes {
-    id: "delete",
-    does: "Takes items off the sheet, on the person's yes.",
-    reads: false,
-    fields: &[fields::ITEMS],
-};
+const DELETE: Takes =
+    Takes { id: "delete", does: "Takes items off the sheet, on a yes.", reads: false, fields: &[fields::ITEMS] };
 const GROUP: Takes = Takes {
     id: "group",
     does: "Ties items, so that they are picked and moved as one.",

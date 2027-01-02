@@ -1,7 +1,7 @@
 // The building's grid in 3D (DS6): its names stand on the ground's near side, a press on one chooses its line, a drag from there
 // moves it with the post that stands on it, and a drag from anywhere else turns the view as ever.
 
-import { seen, stood } from '../../apps/pad/gridspace.js';
+import { seen, sized, stood } from '../../apps/pad/gridspace.js';
 import { check } from './common.mjs';
 import { hands, on, ready, served, until, wait } from './page.mjs';
 
@@ -14,6 +14,9 @@ is('one that begins behind the eye', seen(eye, { from: [0, -30], to: [0, 90] }, 
 is('one all behind it', seen(eye, { from: [0, -30], to: [0, -20] }, whole, [200, 200]), null);
 const rows = stood([0, 1, 2, 3].map((key) => ({ key, name: `${key}`, from: [key / 10, 0], to: [key / 10, 90] })), eye, [200, 200]);
 is('names too near each other stand in three rows, the next one has none', rows.map((n) => n.steps), [0, 1, 2]);
+is('a name is as large as the model is from there', [sized(0.016), sized(0.02)], [7.2, 9]);
+is('at least so large that it can be read, and at most as it is from near by', [sized(0.01), sized(1), sized(1, true)], [6, 10, 11]);
+is('and from very far none stands there', sized(0.005), 0);
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -50,6 +53,8 @@ try {
   await on(tab, () => window.pad.solids.closer(0.25)); // the post fills the view, the grid is larger
   await until(tab, names, (all) => all.map((n) => n.name).join() === '1,2,3,A,B', 'grid-space: every line has its name');
   await on(tab, rested);
+  const large = () => Math.max(...[...window.pad.solids.grid.names.values()].flatMap((n) => n.shown).map((n) => n.r));
+  check((await on(tab, large)) <= 10, 'grid-space: and is smaller than on a drawing, where it is 13');
   const at = async (name) => (await on(tab, names)).find((n) => n.name === name).at;
   const two = await at('2');
   await tab.mouse('mouseMoved', ...two);

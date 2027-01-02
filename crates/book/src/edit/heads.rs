@@ -67,6 +67,7 @@ impl Writer<'_> {
             was: Vec::new(),
             solids: Vec::new(),
             apart: false,
+            folder: None,
             locked: false,
             opacity: 1.0,
             title: None,
@@ -124,6 +125,15 @@ impl Writer<'_> {
 
     pub fn rename_sheet(&self, sheet: &SheetId, name: String) -> Changed {
         Ok(self.head(self.own_head(sheet)?, |h| h.name = name))
+    }
+
+    /// Puts it in a folder of the lists, which is there by its name alone, or in none.
+    pub fn file_sheet(&self, sheet: &SheetId, folder: Option<String>) -> Changed {
+        let folder = folder.map(|name| name.trim().to_owned());
+        if folder.as_ref().is_some_and(String::is_empty) {
+            return Err(EditError::Invalid("a folder needs a name"));
+        }
+        Ok(self.head(self.live_head(sheet)?, |h| h.folder = folder))
     }
 
     pub fn delete_sheet(&self, sheet: &SheetId) -> Changed {

@@ -16,6 +16,7 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
         Edit::MarkSolids { sheet, marks } => w.mark_solids(&sheet, marks),
         Edit::SetShows { sheet, beyond, hidden } => w.set_shows(&sheet, beyond, hidden),
         Edit::RenameSheet { sheet, name } => w.rename_sheet(&sheet, name),
+        Edit::FileSheet { sheet, folder } => w.file_sheet(&sheet, folder),
         Edit::SetHome { sheet, home } => w.set_home(&sheet, home),
         Edit::DeleteSheet { sheet } => w.delete_sheet(&sheet),
         Edit::KeepOutlines { sheet } => w.keep_outlines(&sheet),

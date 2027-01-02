@@ -112,6 +112,8 @@ pub struct SheetView {
     pub under: Option<Under>,
     /// The layer of the picture kept behind it, if it is a sketch that has one.
     pub behind: Option<Behind>,
+    /// The folder it lies in.
+    pub folder: Option<String>,
     pub hidden: bool,
     pub locked: bool,
     /// How opaque the sheet's ground shows ([`ludwig_book::model::MIN_OPACITY`] to 1).
@@ -190,6 +192,7 @@ impl SheetView {
             outlines: is_outlines(sheet),
             under: Under::of(sheet),
             behind: Behind::of(book, sheet),
+            folder: h.folder.clone(),
             hidden: h.hidden,
             locked: h.locked,
             opacity: h.opacity,
@@ -498,6 +501,7 @@ impl ToJson for SheetView {
             .field("hidden", &self.hidden)
             .field("locked", &self.locked)
             .field("opacity", &self.opacity)
+            .field_if(self.folder.is_some(), "folder", &self.folder)
             .field_if(self.below != 1.0, "below", &self.below)
             .field_if(self.sun != USUAL_SUN, "sun", &self.sun)
             .field("title", &self.title)

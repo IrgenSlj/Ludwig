@@ -9,13 +9,18 @@ const ROOM = 64;
 export const TRIED = 8;
 /** So many times are taken, and the shortest counts: one that fell beside other work says nothing of the machine. */
 const KEPT = 5;
+/** The shade that solids give each other is looked up in every frame, which takes as long as 32 spots (3 ms where one takes 0.1, 2.30 d): a quarter of
+ * the room is for it, and an eighth under a finger. */
+const READ = 4 * 32;
 
 export class Pace {
-  constructor(gl) {
+  constructor(gl, finger) {
     this.gl = gl;
+    this.read = finger ? 2 * READ : READ;
     this.times = []; // ms for a spot
     this.smooths = []; // ms for a smoothing
     this.of = 0; // how many solids threw the shade that was timed
+    this.held = undefined; // whether solids shade each other, as it was said first (`reads`)
     this.whole = false; // all at once, whatever it takes: for a check that reads the finished shade
   }
 
@@ -25,15 +30,18 @@ export class Pace {
   }
 
   /** Times `count`, which counts as many spots as it is told. The first time of all it runs once before, as the graphics make ready then. A quick
-   * machine is timed again with more, as the start alone takes longer than a few spots there. */
+   * machine is timed again with more, as the start alone takes longer than a few spots there, and as often as half of the room allows, so that one
+   * try beside other work does not decide. */
   tries(count, solids) {
-    if (solids > 1.5 * this.of) Object.assign(this, { of: solids, times: [] });
+    if (solids > 1.5 * this.of) Object.assign(this, { of: solids, times: [], held: undefined });
     if (this.times.length === KEPT || this.slow) return; // once is enough where each time holds the hand for seconds
     if (!this.times.length) count(TRIED);
     const [few, more] = [TRIED, 4 * TRIED];
-    let took = this.takes(count, few);
-    if (took * 4 * more < ROOM) took = this.takes(count, more);
-    this.times.push(took);
+    const began = performance.now();
+    do {
+      const took = this.takes(count, few);
+      this.times.push(took * 4 * more < ROOM ? this.takes(count, more) : took);
+    } while (this.times.length < KEPT && performance.now() - began < ROOM / 2);
   }
 
   /** Times `ease`, which smooths what was counted. */
@@ -57,6 +65,13 @@ export class Pace {
   /** Whether one spot alone takes half of the room: a machine without a graphics card, or with a house too large for it. */
   get slow() {
     return this.times.length > 0 && Math.min(...this.times) > ROOM / 2;
+  }
+
+  /** Whether the shade that solids give each other fits into every frame. It is said once for a model, by what was timed by then: if a machine that
+   * is found a little quicker later said yes then, the view would grow darker under the hand that turns it (V613). Another look asks anew. */
+  get reads() {
+    if (this.whole || !this.times.length) return true;
+    return (this.held ??= this.fits(false) >= this.read);
   }
 
   /** How many spots fit into a frame, where they are smoothed in it too if `smoothed`; 0 where the smoothing alone is too much. */

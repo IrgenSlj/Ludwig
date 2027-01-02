@@ -1,9 +1,11 @@
 // The project's drawings and its sketches, two of the lists of the window (lists.js), the top of the stack first. A drawing shows
 // the model or is a page with such drawings on it; blocks and recipes (recipes.js) stand under them. A sketch is a trace laid over any of them, and has its
 // settings in its row, as in a sketchbook: how opaque it is, its eye, its lock and its place in the stack. A row picks the sheet
-// to draw on (once more it is renamed), and EDIT opens its settings (sheet.js). Every change is a pad command, undone like a stroke.
+// to draw on (once more it is renamed), and EDIT opens its settings (sheet.js). They lie in folders (folders.js). Every change is a pad command, undone like a stroke.
 
 import { h, esc, rename } from './dom.js';
+import { Drag } from './drag.js';
+import { Folders, inFolders } from './folders.js';
 import { icon } from './icons.js';
 import { Popup, actions } from './popup.js';
 import { Recipes } from './recipes.js';
@@ -27,6 +29,17 @@ export class SheetList {
     this.settings = new SheetSettings(send, () => this.close(), hung);
     this.recipes = new Recipes(send, () => this.fill(true));
     this.more = new Popup('new-drawing', 'New drawing');
+    const all = () => this.listed.map((sh) => ({ id: sh.id, folder: sh.folder, fixed: sh.stands }));
+    const id = (row) => row?.dataset.sheet;
+    this.folders = new Folders('sheet-folder', { el: this.el, of: 'sheets', all, hand: () => this.listed.find((sh) => sh.id === this.state.sheet)?.id, id, fill: () => this.fill(true) }, send);
+    this.frame.head.insertBefore(this.folders.key, this.frame.pin);
+    const onto = (el) => el?.closest?.('#layers .list > [data-sheet], #layers .list > [data-folder]');
+    this.drag = new Drag(this.frame.rows, {
+      take: (el) => this.on && el.closest('.name')?.closest('[data-sheet]'),
+      over: (now, el) => (this.folders.over(now, now.row.dataset.sheet, onto(el)), this.drag.lands(onto(el) ?? this.frame.rows.lastElementChild)),
+      drop: ({ row, onto }) => this.folders.drop(row.dataset.sheet, onto),
+      off: () => this.fill(true),
+    });
     this.share(screen);
   }
 
@@ -56,7 +69,21 @@ export class SheetList {
     return Boolean(this.state.in_space);
   }
 
+  /** Whether it is the list that shows. */
+  get on() {
+    return this.lists.on && this.lists.now !== 'layers';
+  }
+
+  /** What the list that shows holds, from the top, each of its parts for itself. */
+  get listed() {
+    const all = this.state.sheets.toReversed();
+    if (this.lists.now === 'sketches') return all.filter(sketch);
+    const held = all.filter((sh) => !sketch(sh) && !sh.outlines);
+    return [held.filter((sh) => !sh.page && !sh.block), held.filter((sh) => sh.block), held.filter((sh) => sh.page)].flat();
+  }
+
   fill(anew = false) {
+    if (this.drag.moves) return;
     const s = this.state;
     const sketches = this.lists.now === 'sketches';
     const now = JSON.stringify([s.sheets, s.sheet, sketches, this.solid, Recipes.told(s)]);
@@ -70,7 +97,11 @@ export class SheetList {
       el.append(...all);
       return el;
     };
-    const list = (name, held) => listed(name, held.map((sh, i) => [this.row(held, i, sketches), ...(sh.behind ? [this.behind(sh)] : [])]).reverse().flat());
+    const list = (name, held) => {
+      const row = (sh) => [this.row(held, held.indexOf(sh), sketches), ...(sh.behind ? [this.behind(sh)] : [])];
+      const of = ({ folder, held: [first, ...more] }) => (folder ? this.folders.rows(folder, [first, ...more], this.all(folder, [first, ...more]), row) : row(first));
+      return listed(name, inFolders(held.toReversed()).flatMap(of).flat());
+    };
     const head = (text) => h('div', { class: 'section', 'aria-hidden': 'true' }, text);
     const { rows, last, sub } = this.frame;
     const { scrollTop } = rows;
@@ -87,6 +118,7 @@ export class SheetList {
     }
     rows.scrollTop = scrollTop;
     last.replaceChildren(...this.foot(sketches));
+    this.folders.able();
   }
 
   /** The line of the window: folded the sheet that is drawn on, open what can be made. */
@@ -136,9 +168,10 @@ export class SheetList {
     const named = on && !this.solid && !sh.stands; // a view that every project has keeps its name
     const name = h('button', {
       class: 'name', title: `${titled(sh)} · ${named ? 'press to rename' : 'draw on it'}`, 'aria-current': on ? 'true' : null,
-      onclick: () => (named ? this.rename(sh, name) : this.lists.draw(id)),
+      onclick: (e) => this.folders.picks(e, id) || (named ? this.rename(sh, name) : this.lists.draw(id)),
     }, `<span>${esc(titled(sh))}</span>`);
     row.append(name);
+    row.classList.toggle('picked', this.folders.picked.has(id));
     if (sh.outlines) {
       // Open from a solid: it is no drawing to set up, and leaves the list with the next one that is opened.
       Object.assign(name, { title: 'What solids are made from', onclick: null });
@@ -183,6 +216,12 @@ export class SheetList {
     return h('button', { class: 'ib', title, 'aria-label': `${title} ${of}`, onclick: () => this.send(cmd), ...attrs }, icon(sign, 18));
   }
 
+  /** The eye and the lock of a folder: shown while one in it is, and locked when all are. */
+  all(name, held) {
+    const is = { hidden: held.every((sh) => sh.hidden), locked: held.every((sh) => sh.locked) };
+    return this.states(`folder ${name}`, is, (change) => ({ do: 'together', sheets: held.map((sh) => sh.id), ...change }));
+  }
+
   /** The eye and the lock of what is `hidden` and `locked`; `cmd` makes the command that changes one of them. */
   states(of, { hidden, locked }, cmd) {
     return [
@@ -196,7 +235,7 @@ export class SheetList {
   }
 
   close() {
-    const open = [this.more, this.recipes, this.settings].map((win) => win.close());
+    const open = [this.more, this.recipes, this.settings, this.folders].map((win) => win.close());
     return open.some(Boolean);
   }
 }

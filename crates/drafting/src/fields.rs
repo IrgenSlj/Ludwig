@@ -30,6 +30,8 @@ pub(crate) const SYSTEM: Field = (
     "system",
     r#"{"type":"string","description":"The system it is listed under: Structure, Facade, Interior, Services or one's own; empty for none. Without layer: hidden, faded and locked are for all its layers."}"#,
 );
+pub(crate) const FOLDER: Field =
+    ("folder", r#"{"type":"string","description":"The folder it lies in, made by its name; empty for none."}"#);
 pub(crate) const LOCKED: Field =
     ("locked", r#"{"type":"boolean","description":"Shown, but nothing on it can change."}"#);
 pub(crate) const OTHERS: Field = (

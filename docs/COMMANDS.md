@@ -130,6 +130,8 @@ of the choice; a size has a least and a most. With one thing chosen, one key cho
 
 **Scenes** (`V`, V368) are the views of 3D that are kept, each a camera with its look, its light (soft, as a drawing has it, or the sun), how strong and how warm its shadows are, and the layers it leaves out, in the order of the show. A tap goes there; a drag, or Alt with an arrow key, sorts. **+ View** makes a new one. In a light the picture grows finer while the view stands still, and the window of a view says how long that took.
 Moving the view changes no scene: Save, beside the one it came from, does, as one step. **Show** presents, and the arrow keys, Page Up and Down and the space bar go from one to the next. By call `view` keeps, changes, sorts (`nth`) and removes them.
+**Folders** (V545) hold sketches, drawings and scenes, each in its own list. The folder in the title of the window puts what is in hand in a new one; with Ctrl, Cmd or Shift more rows are picked first. A row dragged onto a folder goes in, onto another row it makes a folder of both, and anywhere else it comes out. The eye, the lock and Remove of a folder work on all in it, as one step. A folder is there while something lies in it. By call `sheet` and `view` take `folder`.
+
 **+ Walk** (4.5) makes a scene that goes along: on the line that is picked, at the height of an eye, or without one through the kept views in their order. A tap on it goes there and then along, at one speed, soft at both ends; a touch stops it. Its row says how long it
 takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it has its pace, the height of the eye and which end it starts from, or the views it goes through. The line changed, the walk follows. By call `view` takes `walk`.
 

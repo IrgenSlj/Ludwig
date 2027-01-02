@@ -12,11 +12,12 @@ use ludwig_sketchbook::tool::Cx;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Hides, locks, moves a sheet; on the person's yes deletes it.",
+    "Hides, locks, files, moves a sheet; on a yes deletes it.",
     Entry::program(&ludwig::SHEET, Call::new(call, r#"{"locked":true}"#)),
     &[
         fields::HIDDEN,
         fields::LOCKED,
+        fields::FOLDER,
         (
             "over",
             r#"{"type":"string","description":"The id of the sheet it goes just above in the stack; empty for the bottom."}"#,
@@ -25,19 +26,20 @@ pub(crate) const COMMAND: Command = Command::new(
     ],
 );
 
-/// `{"hidden", "locked", "over": id}`, each as it was when left out; or `{"remove": true}` alone.
+/// `{"hidden", "locked", "folder", "over": id}`, each as it was when left out; or `{"remove": true}` alone.
 fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let read = || {
         let f = Fields::of(args)?;
-        Ok((f.opt::<bool>("hidden")?, f.opt::<bool>("locked")?, f.opt::<String>("over")?, f.or("remove", false)?))
+        let (over, folder) = (f.opt::<String>("over")?, f.opt::<String>("folder")?);
+        Ok((f.opt::<bool>("hidden")?, f.opt::<bool>("locked")?, over, folder, f.or("remove", false)?))
     };
-    let (hidden, locked, over, remove) = read().map_err(|e: Error| e.to_string())?;
+    let (hidden, locked, over, folder, remove) = read().map_err(|e: Error| e.to_string())?;
     let head = cx.active().ok_or("no sheet is open")?.head.clone();
     let sheet = cx.sheet.clone();
     let others: Vec<SheetId> =
         cx.book.sheets.iter().filter(|s| placed::listed(s)).map(|s| s.id()).filter(|id| *id != sheet).collect();
     if remove {
-        if hidden.is_some() || locked.is_some() || over.is_some() {
+        if hidden.is_some() || locked.is_some() || over.is_some() || folder.is_some() {
             return Err("`remove` is given alone".into());
         }
         if others.is_empty() {
@@ -56,6 +58,12 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         let said = [word(now.0, head.hidden, "hides", "shows"), word(now.1, head.locked, "locks", "unlocks")];
         cx.notes.extend(said.into_iter().flatten().map(|does| format!("{does} the sheet {}", head.name)));
         edits.push(Edit::SheetState { sheet: sheet.clone(), hidden: now.0, locked: now.1, opacity: head.opacity });
+    }
+    if let Some(folder) = folder {
+        let folder = Some(folder.trim().to_owned()).filter(|name| !name.is_empty());
+        if folder != head.folder {
+            edits.push(Edit::FileSheet { sheet: sheet.clone(), folder });
+        }
     }
     if let Some(over) = over {
         let above = (!over.is_empty()).then_some(SheetId(over));

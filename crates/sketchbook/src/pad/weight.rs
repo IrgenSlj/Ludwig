@@ -50,6 +50,7 @@ fn takes_out(edit: &Edit) -> bool {
         | Edit::SetAside { .. }
         | Edit::MarkSolids { .. }
         | Edit::RenameSheet { .. }
+        | Edit::FileSheet { .. }
         | Edit::SetHome { .. }
         | Edit::PlaceSheet { .. }
         | Edit::SheetState { .. }
@@ -140,6 +141,7 @@ pub(super) fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         | Edit::MarkSolids { sheet, .. }
         | Edit::StandView { sheet, .. }
         | Edit::RenameSheet { sheet, .. }
+        | Edit::FileSheet { sheet, .. }
         | Edit::TitleSheet { sheet, .. }
         | Edit::Lay { sheet, .. }
         | Edit::Tie { sheet, .. }

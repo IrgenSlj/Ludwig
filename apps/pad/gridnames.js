@@ -1,5 +1,5 @@
-// The names of the building's grid on the screen (design system, `GridOnDrawing`): each in a circle at the end of its line, at
-// one size whatever the zoom. Where the end is out of sight the name slides along its line to the edge of the view; where
+// The names of the building's grid on the screen (design system, `GridOnDrawing`): each in a strong circle at the end of its line, at
+// one size whatever the zoom; in 3D they are smaller and go by the model (gridspace.js). Where the end is out of sight the name slides along its line to the edge of the view; where
 // something lies there, or another name, it steps on along the line. Paper has names of its own, sized for the paper (crates/book/src/grid/shown.rs).
 
 /** The sizes for a mouse and for a finger, px: the circle's radius, the letters, the way to the next row, how near two names come, and the first row from the top and from the left. */
@@ -13,6 +13,8 @@ const DASHES = [16, 4, 2, 4];
 export const ROWS = 3;
 /** A drawing less wide than this has the short words, px. */
 export const NARROW = 600;
+/** How wide the circle's line is on a drawing, and in 3D, where a name brings its own radius, px. */
+const RING = [1.75, 1];
 /** The letters get smaller for a long name, to fit so much of the circle. */
 const FITS = 1.6;
 
@@ -125,7 +127,7 @@ export class GridNames {
       while (this.steps.has(id)) id += ' again'; // on a plan that lies elsewhere
       let { steps = end.steps, off = 0, from = 0 } = was.get(id) ?? {};
       const left = off * (1 - EASE((now - from) / STEP));
-      if (steps !== end.steps) [off, from] = [STILL.matches ? 0 : left + (end.steps - steps) * (this.finger ? FINGER : MOUSE).step, now];
+      if (steps !== end.steps) [off, from] = [STILL.matches ? 0 : left + (end.steps - steps) * (end.step ?? (this.finger ? FINGER : MOUSE).step), now];
       else if (now - from >= STEP) off = 0;
       const rest = off * (1 - EASE((now - from) / STEP));
       end.at = [end.at[0] + end.way[0] * rest, end.at[1] + end.way[1] * rest];
@@ -239,17 +241,18 @@ export function label(g, words, [x, y], { ink, pill }, size) {
 
 /** The names, each at its place `at`. */
 export function paint(g, names, { finger, picked, look, over, pressed }) {
-  const { radius, letters } = finger ? FINGER : MOUSE;
+  const size = finger ? FINGER : MOUSE;
   const { ink, ground, white, family } = look;
   g.save();
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   for (const end of names) {
     const [x, y] = end.at;
+    const [radius, letters, line] = end.r ? [end.r, 1.1 * end.r, RING[1]] : [size.radius, size.letters, RING[0]];
     const is = picked(end);
     const ring = (r) => (g.beginPath(), g.arc(x, y, r, 0, 2 * Math.PI));
     const down = !is && stands(pressed, end);
-    const edge = down ? 2.5 : 1.25;
+    const edge = down ? 2 * line : line;
     ring(radius - edge / 2);
     g.fillStyle = is ? look.picked : stands(over, end) && !down ? look.over : ground;
     g.fill();
@@ -257,13 +260,14 @@ export function paint(g, names, { finger, picked, look, over, pressed }) {
     g.strokeStyle = is ? look.picked : ink;
     g.stroke();
     if (is) {
-      ring(radius - 2.6);
+      ring(radius - 2 * line);
+      g.lineWidth = Math.min(line, 1.25);
       g.strokeStyle = white;
       g.stroke();
     }
     g.fillStyle = is ? white : ink;
     g.font = `700 ${letters}px ${family}`;
-    const k = (FITS * (radius - (is ? 2.6 : 0))) / g.measureText(end.name).width;
+    const k = (FITS * (radius - (is ? 2 * line : 0))) / g.measureText(end.name).width;
     if (k < 1) g.font = `700 ${letters * k}px ${family}`;
     g.fillText(end.name, x, y + 0.5);
     if (end.held) lock(g, x + radius + 3, y - radius - 3, look);

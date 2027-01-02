@@ -64,6 +64,16 @@ try {
 
   const told = await until(tab, says, (t) => /^3D stood after [\d.]+ s · longest hold \d+ ms\n1 {2}\d+ frames · \d+ ms each · longest \d+ ms/.test(t), 'back-forth: it says its numbers');
   check(told.split('\n').length <= 5, `back-forth: the last moves only: ${told}`);
+
+  // Without the address they wait behind a setting, off by default (V606).
+  await tab.open(url());
+  await ready(tab);
+  check((await on(tab, says)) === undefined, 'back-forth: nobody sees them unasked');
+  const box = () => [...document.querySelectorAll('label.row')].find((l) => l.textContent === 'Speed readings').querySelector('input').click();
+  await on(tab, box);
+  await until(tab, says, (t) => t?.startsWith('Move the view or draw'), 'back-forth: the setting shows them');
+  await on(tab, box);
+  await until(tab, says, (t) => t === undefined, 'back-forth: and takes them away');
 } finally {
   await close();
 }

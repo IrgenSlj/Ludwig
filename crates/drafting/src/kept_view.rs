@@ -52,6 +52,7 @@ pub(crate) const COMMAND: Command = Command::new(
             r#"{"enum":["top","front","back","left","right","section_front","section_right"],"description":"Alone: opens that view, or section through the middle, which every project has."}"#,
         ),
         fields::NAME,
+        fields::FOLDER,
         ("nth", r#"{"type":"integer","minimum":1,"description":"Its place in the order of the kept views, from 1."}"#),
         fields::REMOVE,
         (
@@ -66,8 +67,8 @@ pub(crate) const COMMAND: Command = Command::new(
 );
 
 /// `{"kept": "From the street", "stand": {"middle": [x, y, z], "turn", "tilt", "height", "perspective", "lens", "upright", "format"}}`
-/// keeps a view, or has the kept one of that name look from there; `"name"` calls it otherwise, `"dress": {"style", "by", "light", "sun",
-/// "shadows", "lines"}` says what the solids look like in it, `"without": ["Roof"]` which layers it leaves out, and
+/// keeps a view, or has the kept one of that name look from there; `"name"` calls it otherwise, `"folder"` files it in the list,
+/// `"dress": {"style", "by", "light", "sun", "shadows", "lines"}` says what the solids look like in it, `"without": ["Roof"]` which layers it leaves out, and
 /// `"nth": 1` where it comes among them. `"walk": {"line": "i7", "eye", "back", "pace"}` or `{"through": ["Street", "Hall"]}` has it go
 /// along ([`ludwig_book::walk`]). `{"kept", "remove": true}` removes it.
 /// `{"standing": "section_front"}` opens a view that every project has ([`ludwig_book::section::standing`]).
@@ -98,10 +99,11 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         if nth == Some(0) {
             return Err(Error::new("`nth` counts from 1"));
         }
-        let (name, walk) = (f.opt::<String>("name")?, f.opt::<Goes>("walk")?);
-        Ok((f.req::<String>("kept")?, stand, dress, without, name, nth, walk, f.or("remove", false)?))
+        let called = (f.opt::<String>("name")?, f.opt::<String>("folder")?);
+        let walk = f.opt::<Goes>("walk")?;
+        Ok((f.req::<String>("kept")?, stand, dress, without, called, nth, walk, f.or("remove", false)?))
     };
-    let (kept, stand, dress, without, name, nth, walk, remove) = read().map_err(|e: Error| e.to_string())?;
+    let (kept, stand, dress, without, (name, folder), nth, walk, remove) = read().map_err(|e: Error| e.to_string())?;
     let kept = kept.trim();
     let missing = || {
         let names: Vec<&str> = cx.book.live_eyes().map(|e| &*e.def.name).collect();
@@ -110,8 +112,8 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     };
     let found = cx.book.eye_named(kept, None);
     if remove {
-        return match (found, stand, dress, without, name, nth, walk) {
-            (Some(eye), None, None, None, None, None, None) => Ok(vec![Edit::DeleteEye { id: eye.id() }]),
+        return match (found, stand, dress, without, (name, folder), nth, walk) {
+            (Some(eye), None, None, None, (None, None), None, None) => Ok(vec![Edit::DeleteEye { id: eye.id() }]),
             (None, ..) => Err(missing()),
             _ => Err("`remove` is given alone with `kept`".into()),
         };
@@ -119,6 +121,10 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let called = |was: &str| name.as_deref().map_or(was, str::trim).to_owned();
     let without = without.map(|names| names.iter().map(|n| layer(cx, n)).collect::<Result<Vec<_>, _>>()).transpose()?;
     let walk = walk.map(|goes| goes.walk(cx, found.and_then(|eye| eye.def.walk.as_ref()))).transpose()?;
+    let in_folder = |was: Option<&String>| match &folder {
+        Some(name) => Some(name.trim().to_owned()).filter(|name| !name.is_empty()),
+        None => was.cloned(),
+    };
     // A new walk looks level through the usual lens.
     let stand = stand.or_else(|| (walk.is_some() && found.is_none()).then(level));
     let (id, change) = match (found, stand) {
@@ -126,13 +132,13 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
             let dress = dress.unwrap_or_else(|| eye.def.dress.clone());
             let without = without.unwrap_or_else(|| eye.def.without.clone());
             let walk = walk.or_else(|| eye.def.walk.clone().filter(|_| stand.is_none()));
-            let def =
-                EyeDef { name: called(&eye.def.name), stand: stand.unwrap_or(eye.def.stand), dress, without, walk };
+            let (name, folder) = (called(&eye.def.name), in_folder(eye.def.folder.as_ref()));
+            let def = EyeDef { name, stand: stand.unwrap_or(eye.def.stand), dress, without, walk, folder };
             (eye.id(), (def != eye.def).then(|| Edit::SetEye { id: eye.id(), def }))
         }
         (None, Some(stand)) => {
             let (dress, without) = (dress.unwrap_or_default(), without.unwrap_or_default());
-            let def = EyeDef { name: called(kept), stand, dress, without, walk };
+            let def = EyeDef { name: called(kept), stand, dress, without, walk, folder: in_folder(None) };
             let id = cx.ids.eye(cx.book);
             (id.clone(), Some(Edit::AddEye { id, def }))
         }

@@ -209,11 +209,6 @@ export class Ground {
     return this.brush.pace.fits(true) < FEW;
   }
 
-  /** Whether the machine counts the whole sky in one frame. */
-  get swift() {
-    return !this.sky || this.brush.pace.fits(true) >= this.sky.length;
-  }
-
   /** Whether a shade lacks spots that a view at rest has. */
   lacks(shade) {
     return Boolean(shade?.over?.length) && shade.by === this && !shade.went && shade.spots < this.sky.length;

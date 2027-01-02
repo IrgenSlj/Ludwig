@@ -310,7 +310,7 @@ export class Brush {
     gl.bindVertexArray(this.strewn.strips);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.strewn.ends);
     this.pairs();
-    this.pace = new Pace(gl);
+    this.pace = new Pace(gl, FINGER);
     this.ground = new Ground(this);
     this.skies = new Skies(this);
     this.cross = { lines: gl.createVertexArray(), ends: gl.createBuffer() };
@@ -507,8 +507,8 @@ export class Brush {
     const { placed, clip } = this.going(rows, looks, went, [east, north], open);
     const whole = bare || this.pace.whole;
     const shade = ground && this.ground.made(v, solids, went, whole);
-    // A machine that cannot count the ground's shade in a frame paints this one only for a picture that is kept.
-    const skies = (light || above) && !into?.sky && (whole || this.ground.swift) && this.skies.made(v, solids, went);
+    // A machine that is too slow to look this shade up in every frame paints it only for a picture that is kept.
+    const skies = (light || above) && !into?.sky && (whole || this.pace.reads) && this.skies.made(v, solids, went);
     if (went.length) {
       falls = falls.map((n, i) => (i >> 2 === 2 ? n * 10 : i >> 2 === 3 ? n + 9 * open * falls[i - 4] : n)); // from those depths
     }

@@ -317,6 +317,7 @@ fn each_view_keeps_its_own_place_over_the_same_solids() {
                 dress: Dress::default(),
                 without: Vec::new(),
                 walk: None,
+                folder: None,
             },
         }],
     );
@@ -335,7 +336,7 @@ fn a_view_is_kept_and_looked_from_again() {
     host.dress(Some(Dress { style: Style::Lines, ..Dress::default() }));
     let looks = host.looks();
     let dress = Dress { style: Style::Lines, ..Dress::default() };
-    let def = EyeDef { name: "Street".into(), stand, dress, without: Vec::new(), walk: None };
+    let def = EyeDef { name: "Street".into(), stand, dress, without: Vec::new(), walk: None, folder: None };
     edit(&mut book, vec![Edit::AddEye { id: EyeId("e".into()), def }]);
     host.turn(Move::of(5, 0.0, 0.0, 0.0).unwrap());
     host.dress(Some(Dress::default()));

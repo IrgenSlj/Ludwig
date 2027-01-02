@@ -131,6 +131,7 @@ impl ToJson for SheetHead {
             .field_if(self.locked, "locked", &self.locked)
             .field_if(self.opacity != 1.0, "opacity", &self.opacity)
             .field_if(self.below != 1.0, "below", &self.below)
+            .field_if(self.folder.is_some(), "folder", &self.folder)
             .field_if(self.sun != USUAL_SUN, "sun", &self.sun)
             .field_if(self.title.is_some(), "title", &self.title)
             .field_if(self.print.is_some(), "print", &self.print)
@@ -182,6 +183,7 @@ impl FromJson for SheetHead {
             locked: f.or("locked", false)?,
             opacity: f.or("opacity", 1.0)?,
             below: f.or("below", 1.0)?,
+            folder: f.opt("folder")?,
             sun: f.or("sun", USUAL_SUN)?,
             title: f.opt("title")?,
             print: f.opt("print")?,

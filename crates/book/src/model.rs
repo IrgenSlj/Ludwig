@@ -697,6 +697,8 @@ pub struct SheetHead {
     pub solids: Vec<Marked>,
     /// Its lists say all that it hides: what the model hides is no matter to it ([`crate::off::LeftOut`]).
     pub apart: bool,
+    /// The folder it lies in, in the lists: there is one while a sheet lies in it.
+    pub folder: Option<String>,
     /// Drawn, but its items do not change.
     pub locked: bool,
     /// Opacity of the physical sheet over what lies below, [`MIN_OPACITY`] to 1; of a sketch that of its marks too.

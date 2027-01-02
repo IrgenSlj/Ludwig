@@ -17,7 +17,7 @@ use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Outcome};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Removes solids and their lines on the person's yes.",
+    "Removes solids and their lines on a yes.",
     Entry::tool(&ludwig::DELETE_SOLID, || hand(DeleteSolid), Call::new(call, r#"{"part":"part"}"#)),
     &[
         fields::PART,

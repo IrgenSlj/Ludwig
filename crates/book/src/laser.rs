@@ -230,6 +230,7 @@ fn drawing(jobs: [Vec<(ItemId, Body, Place)>; 3]) -> Book {
         was: Vec::new(),
         solids: Vec::new(),
         apart: false,
+        folder: None,
         locked: false,
         opacity: 1.0,
         title: None,

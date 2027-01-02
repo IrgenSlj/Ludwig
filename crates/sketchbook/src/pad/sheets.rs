@@ -9,7 +9,6 @@ use crate::Point2;
 use crate::tool::Act;
 use crate::tool::writer::NOT_LETTERED;
 use ludwig_book::edit::Edit;
-use ludwig_book::gone;
 use ludwig_book::model::{Anchor, Sheet, SheetHead, SheetId};
 use ludwig_book::placed::{eye_under, listed, stands};
 use ludwig_book::title::{self, Title};
@@ -125,29 +124,6 @@ impl Pad {
         }
         let above = to.checked_sub(1).map(|i| others[i].clone());
         self.sheet_edit(Edit::MoveSheet { sheet: id, above })
-    }
-
-    /// Deletes a sheet, and no solid with it; the last one stays, whatever is sketched over the model. The active sheet passes to the
-    /// one below, or the new bottom.
-    pub(super) fn delete_sheet(&mut self, sheet: &str) -> Result<(), PadError> {
-        let id = self.live_sheet(sheet)?.id();
-        let live = self.book.sheets.iter().filter(|s| listed(s) && eye_under(s).is_none()).map(Sheet::id);
-        let live: Vec<SheetId> = live.collect();
-        if live.iter().all(|s| *s == id) {
-            return Err(PadError::Invalid("a book keeps at least one sheet"));
-        }
-        let mut edits = gone::drawing(&self.book, &id).map_err(|why| PadError::Edit(why.to_string()))?;
-        edits.extend(self.drops_its_background(&id));
-        self.put_down();
-        self.commit_or_refuse(edits)?;
-        if self.sheet == id {
-            let next = match live.iter().position(|s| *s == id) {
-                Some(i) => live.get(if i > 0 { i - 1 } else { 1 }).cloned(),
-                None => self.top(),
-            };
-            next.into_iter().for_each(|next| self.turn_to(next));
-        }
-        Ok(())
     }
 
     /// Works on `id` if the book has it live; else on what a sketch lay over, or on [`Self::top`]. The one rule for the sheet a pad works on

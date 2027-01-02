@@ -56,7 +56,7 @@ export class Settings extends Panel {
     });
     this.stabilization.addEventListener('change', () =>
       send({ do: 'stabilization', percent: this.stabilization.valueAsNumber }));
-    this.shown = [['plotted', 'Include instruments when plotting'], ['letters', 'Letters beside the keys']].map(([id, name]) => {
+    this.shown = [['plotted', 'Include instruments when plotting'], ['letters', 'Letters beside the keys'], ['speed', 'Speed readings']].map(([id, name]) => {
       const box = h('input', { type: 'checkbox' });
       box.addEventListener('change', () => set('shown', { [id]: box.checked }));
       const row = h('label', { class: 'row' });

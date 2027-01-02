@@ -62,6 +62,7 @@ mod dropper;
 mod envelope;
 mod exchange;
 mod fitting;
+mod folders;
 mod follow;
 mod gather;
 mod group;
@@ -111,6 +112,7 @@ pub use chrome::{Chrome, EntryView, KeyView, Notice, SheetView, StockView, Wheel
 pub use command::{Command, PadError, Tint};
 pub use exchange::{Did, Reader, Voice, Word};
 pub use fitting::FitsView;
+pub use folders::{Done, Together};
 pub use gather::{By, Solid, Takes};
 pub(crate) use group::{back_call, delete_call, dissolve_call, front_call, named, tie_call};
 pub use hints::Hint;

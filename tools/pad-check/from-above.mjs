@@ -35,6 +35,25 @@ const seen = async (style, points, edges, more) => {
 const light = (rgb) => rgb.reduce((a, b) => a + b) / 3;
 const grey = (rgb) => Math.max(...rgb) - Math.min(...rgb);
 
+/** How light points of the model are in the picture that moves, as the window shows it, on a machine whose graphics took so long for a spot of the sky, ms, each time it was asked. */
+const moving = (points, times) => {
+  const { solids } = window.pad;
+  const { gl, pace } = solids.brush;
+  Object.assign(pace, { whole: false, times, smooths: [], held: times.length > 1 ? pace.held : undefined });
+  solids.settle.drop();
+  solids.paint();
+  const m = solids.brush.seen(solids.eye);
+  const [x, y, w, h] = solids.brush.lies(solids.eye.box);
+  const px = new Uint8Array(4);
+  const tones = points.map((p) => {
+    const [a, b, , k] = [0, 1, 2, 3].map((row) => m[row] * p[0] + m[4 + row] * p[1] + m[8 + row] * p[2] + m[12 + row]);
+    gl.readPixels(Math.round(x + ((a / k + 1) / 2) * w), Math.round(y + ((b / k + 1) / 2) * h), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    return px[1];
+  });
+  pace.whole = true;
+  return tones;
+};
+
 try {
   const tab = await browser.tab();
   await tab.size(1200, 800);
@@ -63,6 +82,12 @@ try {
       check(Object.values(of).every((rgb) => grey(rgb) <= 3), `from-above: and all of it grey, its glass too: ${JSON.stringify(of)}`);
       check(Math.abs(outline - within) < 0.35, `from-above: with thin edges alone: ${[outline, within]}`);
     }
+  }
+  // The light holds still (V613): a machine that is timed again while one turns the view, and is found a little quicker, shows a corner no darker than before.
+  await on(tab, () => window.pad.solids.wears(window.pad.solids.eye, { style: 'white' }));
+  for (const [first, shaded] of [[0.4, true], [1, false]]) {
+    const [before, after] = [await on(tab, moving, [points.corner, points.top], [first]), await on(tab, moving, [points.corner, points.top], [first, 0.1])];
+    check(before[0] < before[1] - 12 === shaded && String(before) === String(after), `from-above: the picture that moves keeps its light, however quick the machine is found later: ${JSON.stringify([first, before, after])}`);
   }
   // The widths that a view has of its own (4.13): an outline alone, the edges within alone, and no lines at all.
   for (const [lines, says] of [[[4, 0], ([within, outline]) => within < 0.3 && outline > 2], [[0, 4], ([within, outline]) => within > 2 && outline > 2], [[0, 0], ([within, outline]) => within < 0.3 && outline < 0.3]]) {

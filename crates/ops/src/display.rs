@@ -59,6 +59,8 @@ pub struct Shown {
     pub letters: bool,
     /// The instruments that lie on a sketch are plotted with it.
     pub plotted: bool,
+    /// How quick the page is on this device, in a small window of numbers.
+    pub speed: bool,
     pub bar: Bar,
     pub bar_length: BarLength,
 }
@@ -113,7 +115,7 @@ pub const NEAR: (f64, f64) = (0.25, 4.0);
 
 impl Default for Shown {
     fn default() -> Self {
-        Self { letters: true, plotted: true, bar: Bar::Blocks, bar_length: BarLength::Medium }
+        Self { letters: true, plotted: true, speed: false, bar: Bar::Blocks, bar_length: BarLength::Medium }
     }
 }
 

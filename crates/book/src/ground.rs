@@ -235,6 +235,7 @@ mod tests {
             was: Vec::new(),
             solids: Vec::new(),
             apart: false,
+            folder: None,
             locked: false,
             opacity: 1.0,
             title: None,

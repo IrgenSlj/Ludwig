@@ -6,6 +6,7 @@ use super::assist::Reassist;
 use super::command::{Command, Tint};
 use super::display::Stored;
 use super::fitting::Clicked;
+use super::folders::Together;
 use super::gather::By;
 use super::points::PointsTo;
 use super::sight::Sighted;
@@ -70,6 +71,7 @@ enum Verb {
     Select,
     RenameSheet,
     SheetState,
+    Together,
     Look,
     Title,
     Scale,
@@ -155,6 +157,7 @@ names!(Verb {
     Select: "select",
     RenameSheet: "rename_sheet",
     SheetState: "sheet_state",
+    Together: "together",
     Look: "look",
     Title: "title",
     Scale: "scale",
@@ -274,6 +277,7 @@ impl FromJson for Command {
                     sun: f.opt("sun")?,
                 }
             }
+            Verb::Together => Command::Together(Together::read(v)?),
             Verb::Look => Command::Look { sheet: f.req("sheet")?, restyle: restyle(&f)? },
             Verb::Title => Command::Title { sheet: f.req("sheet")?, title: f.opt("title")? },
             Verb::Scale => Command::Scale { sheet: f.req("sheet")?, n: f.opt("n")? },

@@ -64,13 +64,14 @@ try {
   const fine = await on(tab, dark, [8000, EASTS.map((x) => -x), 0]);
   check(fine.every((a, i) => Math.abs(a - moving[i]) <= 3), `ground: the picture that moves has the same: ${moving}, not ${fine}`);
   // Two machines as slow as one without a graphics card: 12 ms for each spot of the sky, or few for a spot but 100 to smooth what was counted.
-  for (const [what, spot, smooth] of [['counts', 12, 0], ['smooths', 0.5, 100]]) {
+  // The second has the time to look up what solids take from each other, as that is smoothed only when it is counted.
+  for (const [what, spot, smooth, reads] of [['counts', 12, 0, false], ['smooths', 0.4, 100, true]]) {
     const slow = await on(tab, ([spot, smooth]) => {
       const { solids } = window.pad;
       const { brush, eye } = solids;
       const { ground, pace } = brush;
       solids.settle.drop();
-      Object.assign(pace, { whole: false, times: Array(5).fill(spot), smooths: Array(5).fill(smooth), tries: (count) => count(8), eases: (ease) => ease() });
+      Object.assign(pace, { whole: false, held: undefined, times: Array(5).fill(spot), smooths: Array(5).fill(smooth), tries: (count) => count(8), eases: (ease) => ease() });
       window.smoothed = 0;
       ground.eased = (...of) => {
         window.smoothed++;
@@ -78,9 +79,9 @@ try {
       };
       eye.shade.over = null;
       solids.draw();
-      return [eye.shade.spots, ground.sky.length, ground.swift, eye.shade.laid, window.smoothed].join();
+      return [eye.shade.spots, ground.sky.length, pace.reads, eye.shade.laid, window.smoothed].join();
     }, [spot, smooth]);
-    check(slow === '0,256,false,false,0', `ground: after a change a machine that ${what} slowly does none of it: ${slow}`);
+    check(slow === `0,256,${reads},false,0`, `ground: after a change a machine that ${what} slowly does none of it: ${slow}`);
     await until(tab, () => window.pad.solids.eye.shade.spots, (n) => n === 256, 'ground: it does when no hand moves');
     check((await on(tab, () => window.smoothed)) === 1, `ground: a machine that ${what} slowly smooths once, at the end`);
     const whole = await on(tab, dark, [8000, EASTS.map((x) => -x), 0]);

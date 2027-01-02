@@ -483,6 +483,7 @@ export class Solids {
     const only = ['style', 'by'].every((one) => v.dress?.[one] === dress?.[one]);
     v.dress = dress;
     if (!this.x || !this.gl) return;
+    this.brush.pace.held = undefined;
     this.wear(v, true, only);
     this.view(v, MOVE.PAN);
     this.again();

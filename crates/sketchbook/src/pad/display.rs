@@ -56,7 +56,7 @@ macro_rules! record {
 
 record!(Display { | look, scale, rest, motion, contrast, shown });
 record!(Scale { all, file, tools, values, foot | });
-record!(Shown { letters, plotted | bar, bar_length });
+record!(Shown { letters, plotted, speed | bar, bar_length });
 record!(Rest { idle_s, group_s, plain_s, near | });
 
 #[cfg(test)]

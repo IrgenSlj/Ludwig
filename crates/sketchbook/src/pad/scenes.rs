@@ -10,7 +10,7 @@ use ludwig_book::placed;
 use ludwig_book::walk::{Rail, Walk};
 use ludwig_ops::modes::Mode;
 
-/// What the window shows: `{"all": [{"name", "still", "walk"}], "line"}`.
+/// What the window shows: `{"all": [{"name", "folder", "still", "walk"}], "line"}`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ScenesView {
     all: Vec<Scene>,
@@ -21,6 +21,7 @@ pub struct ScenesView {
 #[derive(Clone, Debug, PartialEq)]
 struct Scene {
     name: String,
+    folder: Option<String>,
     /// A walk can go through it: it stands still, in perspective.
     still: bool,
     /// As a call says it, with all that it is.
@@ -54,6 +55,7 @@ impl Pad {
         };
         let all = self.book.live_eyes().map(|eye| Scene {
             name: eye.def.name.clone(),
+            folder: eye.def.folder.clone(),
             still: eye.def.walk.is_none() && eye.def.stand.perspective,
             walk: eye.def.walk.as_ref().map(says),
         });
@@ -77,7 +79,8 @@ impl ToJson for ScenesView {
 impl ToJson for Scene {
     fn write(&self, out: &mut Out) {
         let mut o = out.obj();
-        o.field("name", &self.name).field("still", &self.still).field_if(self.walk.is_some(), "walk", &self.walk);
+        o.field("name", &self.name).field_if(self.folder.is_some(), "folder", &self.folder);
+        o.field("still", &self.still).field_if(self.walk.is_some(), "walk", &self.walk);
     }
 }
 

@@ -7,6 +7,7 @@ use super::agent::{Ask, Pace, Tab};
 use super::assist::Reassist;
 use super::dropper::Of;
 use super::fitting::Clicked;
+use super::folders::Together;
 use super::gather::{By, Solid};
 use super::lined::{Framed, Seen};
 use super::mode::{ModeState, OwnMode};
@@ -266,6 +267,8 @@ pub enum Command {
         below: Option<f64>,
         sun: Option<[f64; 2]>,
     },
+    /// What is done to several sheets or kept views at once, as to a folder ([`Together`]).
+    Together(Together),
     /// A sheet's paper: stock, size, edge, veil.
     Look {
         sheet: String,
@@ -629,6 +632,7 @@ impl Pad {
             Command::SheetState { sheet, hidden, locked, opacity, below, sun } => {
                 self.sheet_state(&sheet, [hidden, locked], opacity, below, sun)?
             }
+            Command::Together(all) => self.together(all)?,
             Command::Look { sheet, restyle } => self.restyle(&sheet, restyle)?,
             Command::Scale { sheet, n } => self.rescale(&sheet, n)?,
             Command::Step { by } => self.step(by > 0),

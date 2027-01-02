@@ -325,3 +325,37 @@ fn a_program_makes_a_walk_in_one_call() {
     refused(r#"{"kept":"New","walk":{"through":["Street","Roof"]}}"#, "no view is kept as Roof");
     refused(r#"{"kept":"New","walk":{"through":["Street","Garden"],"eye":1000}}"#, "along a `line`");
 }
+
+#[test]
+fn a_kept_view_is_filed_by_call_and_stays_in_its_folder() {
+    let mut r = framed();
+    call(&mut r, &format!(r#"{{"kept":"Street",{STAND},"folder":"Outside"}}"#));
+    let folder = |r: &Rig, name: &str| r.pad.book().eye_named(name, None).unwrap().def.folder.clone();
+    assert_eq!(folder(&r, "Street").as_deref(), Some("Outside"));
+    call(&mut r, r#"{"kept":"Street","name":"Gate"}"#);
+    assert_eq!(folder(&r, "Gate").as_deref(), Some("Outside"), "another name leaves it where it lies");
+    call(&mut r, r#"{"kept":"Gate","folder":""}"#);
+    assert_eq!(folder(&r, "Gate"), None);
+}
+
+#[test]
+fn views_of_a_folder_stand_beside_each_other_in_the_show() {
+    let mut r = framed();
+    for name in ["Street", "Garden", "Court", "Roof"] {
+        call(&mut r, &format!(r#"{{"kept":"{name}",{STAND}}}"#));
+    }
+    let filed = |r: &Rig| {
+        let eyes = r.pad.book().live_eyes();
+        eyes.map(|e| format!("{} {}", e.def.name, e.def.folder.as_deref().unwrap_or("-"))).collect::<Vec<_>>()
+    };
+    r.cmd(r#"{"do":"together","scenes":["Street","Court"],"folder":"Outside"}"#);
+    assert_eq!(filed(&r), ["Street Outside", "Court Outside", "Garden -", "Roof -"]);
+    r.cmd(r#"{"do":"together","scenes":["Roof"],"folder":"Outside"}"#);
+    assert_eq!(filed(&r), ["Street Outside", "Court Outside", "Roof Outside", "Garden -"]);
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(filed(&r), ["Street Outside", "Court Outside", "Garden -", "Roof -"], "filed and sorted in one step");
+    r.cmd(r#"{"do":"together","scenes":["Street","Court"],"delete":true}"#);
+    assert_eq!(filed(&r), ["Garden -", "Roof -"]);
+    let none = json::from_str::<Command>(r#"{"do":"together","scenes":["Nowhere"],"delete":true}"#);
+    assert!(r.pad.command(none.unwrap()).is_err(), "no view is kept by that name");
+}

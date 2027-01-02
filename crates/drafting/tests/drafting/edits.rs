@@ -15,6 +15,7 @@ enum Hand {
     Run(&'static str),
     /// These words of a file of the page.
     Drawings(&'static str),
+    Folders(&'static str),
     Sheet(&'static str),
     Hung(&'static str),
     Layers(&'static str),
@@ -27,7 +28,7 @@ enum Hand {
     /// Nowhere yet; the row of the plan that brings it.
     Not(&'static str),
 }
-use Hand::{Drawings, Family, Hung, Layers, LineTypes, Materials, Not, Recipes, Run, Scenes, Sheet, Views};
+use Hand::{Drawings, Family, Folders, Hung, Layers, LineTypes, Materials, Not, Recipes, Run, Scenes, Sheet, Views};
 
 macro_rules! page {
     ($file:literal) => {
@@ -42,6 +43,7 @@ const WAYS: &[(&str, Hand, &str)] = &[
     ("StandView", Views("windows.showStanding(at, sh)"), "view"),
     ("SetShows", Views("'beyond'"), "section"),
     ("RenameSheet", Drawings("do: 'rename_sheet'"), "title_block"),
+    ("FileSheet", Folders("do: 'together'"), "sheet"),
     ("SetHome", Run("set_home"), "none: it is how a person's screen stands, and a program has no screen"),
     ("DeleteSheet", Sheet("do: 'delete_sheet'"), "sheet"),
     ("KeepOutlines", Sheet("do: 'delete_sheet'"), "sheet"),
@@ -139,6 +141,7 @@ fn every_kind_of_edit_is_made_by_hand_and_by_a_program() {
         let made = match hand {
             Run(id) => hosted(&catalogue).any(|c| c.id == *id),
             Drawings(words) => page(page!("sheetlist.js"), words),
+            Folders(words) => page(page!("folders.js"), words),
             Sheet(words) => page(page!("sheet.js"), words),
             Hung(words) => page(page!("hung.js"), words),
             Layers(words) => page(page!("layerlist.js"), words) || page(page!("layersettings.js"), words),

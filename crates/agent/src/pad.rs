@@ -4,6 +4,7 @@ use crate::port::{Document, Inspection, Measured, Proposed, Query, Refusal, Row,
 use crate::rules::Rules;
 use crate::since::Told;
 use ludwig_book::about::Said;
+use ludwig_book::eye::Eye;
 use ludwig_book::facts::Question;
 use ludwig_book::inspect::{self, Laid, MeasureError, RecipesShown};
 use ludwig_book::json::{self, ToJson};
@@ -243,8 +244,17 @@ pub(crate) fn inspected(pad: &Pad, query: Query<'_>, scope: &Scope, told: &mut T
 
 /// The kept views of the solids, by the name that `view` takes.
 fn kept_views(book: &Book) -> Vec<Value> {
-    let told = |walk: bool, name: &str| if walk { json!({"name": name, "walk": true}) } else { json!({"name": name}) };
-    book.live_eyes().map(|eye| told(eye.def.walk.is_some(), &eye.def.name)).collect()
+    let told = |eye: &Eye| {
+        let mut row = json!({"name": eye.def.name});
+        if eye.def.walk.is_some() {
+            row["walk"] = json!(true);
+        }
+        if let Some(folder) = &eye.def.folder {
+            row["folder"] = json!(folder);
+        }
+        row
+    };
+    book.live_eyes().map(told).collect()
 }
 
 /// What the solids do say of the facts that `asks` found on none of them: a slip in a word is seen at once.

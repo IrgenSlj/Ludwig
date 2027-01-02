@@ -170,3 +170,16 @@ fn the_home_view_is_kept_and_let_go_by_the_same_command() {
     r.cmd(r#"{"do":"run","id":"set_home"}"#);
     assert!(head(&r, "sill").home.is_none(), "at home already: it is let go");
 }
+
+#[test]
+fn a_sheet_is_filed_by_call_and_comes_out_by_an_empty_name() {
+    let mut r = framed();
+    r.cmd(r#"{"do":"select","sheet":"sill"}"#);
+    let (said, _) = call(&mut r, r#"{"folder":"Details"}"#).unwrap();
+    assert!(said.contains("puts the sheet in the folder Details"), "{said}");
+    assert_eq!(head(&r, "sill").folder.as_deref(), Some("Details"));
+    assert!(call(&mut r, r#"{"folder":"Details"}"#).is_err(), "it lies there already");
+    call(&mut r, r#"{"folder":""}"#).unwrap();
+    assert_eq!(head(&r, "sill").folder, None);
+    assert!(call(&mut r, r#"{"folder":"Details","remove":true}"#).is_err(), "`remove` is given alone");
+}

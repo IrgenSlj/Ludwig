@@ -25,6 +25,7 @@ pub fn sketch(
         Edit::SheetState { sheet: sheet(), hidden: false, locked: false, opacity: head.opacity },
         Edit::MoveSheet { sheet: sheet(), above: Some(of.clone()) },
     ];
+    edits.extend(head.folder.clone().map(|folder| Edit::FileSheet { sheet: sheet(), folder: Some(folder) }));
     edits.extend((head.below != 1.0).then(|| Edit::Below { sheet: sheet(), below: head.below }));
     edits.extend((head.sun != USUAL_SUN).then(|| Edit::Sun { sheet: sheet(), sun: head.sun }));
     edits.extend((!head.hung.is_empty()).then(|| Edit::Hang { sheet: sheet(), hung: head.hung.clone() }));

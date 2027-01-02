@@ -46,6 +46,7 @@ pub(super) fn said(edit: &Edit, made: &[&str]) -> Option<String> {
         Edit::Sun { .. } => "changes where the light on the sketch comes from".into(),
         Edit::Hang { .. } => "changes the files and links of the sketch".into(),
         Edit::TurnSheet { .. } => "makes the sheet another kind of paper".into(),
+        Edit::FileSheet { folder, .. } => filed(folder.as_deref()),
         Edit::RenameSheet { name, .. } => format!("names the sheet {name}"),
         // The tracing paper over a drawing goes with it.
         Edit::PlaceSheet { .. } => "puts the drawing on another plane".into(),
@@ -93,18 +94,31 @@ pub(super) fn said(edit: &Edit, made: &[&str]) -> Option<String> {
         Edit::AddRecipe { def, .. } => format!("keeps the recipe {}", def.name),
         Edit::SetRecipe { def, .. } => format!("changes the recipe {}", def.name),
         Edit::DeleteRecipe { .. } => "removes a recipe".into(),
-        Edit::PrintIn { print: Some(_), .. } => "prints the sheet in that look".into(),
-        Edit::PrintIn { print: None, .. } => "prints the sheet as drawn".into(),
-        Edit::LegendSheet { legend: true, .. } => "stands a legend on the sheet".into(),
-        Edit::LegendSheet { legend: false, .. } => "takes off the legend".into(),
+        Edit::PrintIn { print, .. } => printed(print.is_some()).into(),
+        Edit::LegendSheet { legend, .. } => explained(*legend).into(),
         Edit::ListParts { of, at, .. } => listed(&list::kind(of).to_ascii_lowercase(), at.is_some()),
         Edit::SetFamily { .. } => "changes the named values or types of the block".into(),
         Edit::FitView { .. } => "gives a copy another type or other values".into(),
         Edit::Resize { .. } => "shows a drawing at another size or mirrored".into(),
         Edit::ShowWithin { .. } => "changes which part of its drawing a view shows".into(),
-        Edit::TitleView { titled: true, .. } => "writes a view's name and scale under it".into(),
-        Edit::TitleView { titled: false, .. } => "takes the title off a view".into(),
+        Edit::TitleView { titled, .. } => entitled(*titled).into(),
     })
+}
+
+fn filed(folder: Option<&str>) -> String {
+    folder.map_or("takes the sheet out of its folder".into(), |folder| format!("puts the sheet in the folder {folder}"))
+}
+
+fn explained(legend: bool) -> &'static str {
+    if legend { "stands a legend on the sheet" } else { "takes off the legend" }
+}
+
+fn printed(look: bool) -> &'static str {
+    if look { "prints the sheet in that look" } else { "prints the sheet as drawn" }
+}
+
+fn entitled(titled: bool) -> &'static str {
+    if titled { "writes a view's name and scale under it" } else { "takes the title off a view" }
 }
 
 fn beyond_the_cut(beyond: bool, hidden: bool) -> &'static str {

@@ -112,6 +112,16 @@ body:has(#column.on) :is(#bar,#solid-facts){visibility:hidden}
 #scenes canvas{flex:none;width:64px;height:44px;border-radius:4px;background:var(--pad-paper,#fff)}
 #scenes .through{display:flex;flex-wrap:wrap;gap:4px}
 #scenes .held{opacity:.6}
+/* A folder of a list (folders.js). */
+:is(#layers,#scenes) .folder{display:flex;align-items:center;height:30px;touch-action:pan-y}
+:is(#layers,#scenes) .folder .name{flex:1;min-width:0;display:flex;align-items:center;justify-content:flex-start;height:26px;padding:0 8px 0 0;font-weight:700}
+:is(#layers,#scenes) .folder .name span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:is(#layers,#scenes) .folder i{flex:none;width:14px;font-style:normal;font-size:10px;text-align:left}
+:is(#layers,#scenes) .folder small{margin-left:6px;font-weight:400;color:var(--win-quiet)}
+:is(#layers,#scenes) .folder .more{width:24px;height:26px;font-weight:700}
+#scenes .inside{margin-left:14px}
+#layers[data-list=layers] .new-folder{display:none}
+:is(#layers,#scenes) .picked{background:color-mix(in srgb,var(--win-ink) 9%,transparent);border-radius:var(--radius-window)}
 #scenes .lands{box-shadow:0 2px 0 var(--pad-focus)}
 #scenes .lands.above{box-shadow:0 -2px 0 var(--pad-focus)}
 /* The grid (gridwindow.js): a row for a line, or for those that stand equally far apart; the floors; the look. */

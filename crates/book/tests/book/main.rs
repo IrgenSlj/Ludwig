@@ -30,6 +30,7 @@ mod families;
 mod figures;
 mod file;
 mod fixed;
+mod folders;
 mod frames;
 mod free;
 mod golden;

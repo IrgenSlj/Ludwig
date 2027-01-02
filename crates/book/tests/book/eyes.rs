@@ -13,7 +13,7 @@ fn st(nonce: u32) -> Stamp {
     Stamp { nonce, at_ms: 1_797_000_000_000 }
 }
 
-fn eid(id: &str) -> EyeId {
+pub fn eid(id: &str) -> EyeId {
     EyeId(id.into())
 }
 
@@ -32,7 +32,7 @@ fn def(name: &str) -> EyeDef {
     EyeDef::new(name, STREET)
 }
 
-fn add(id: &str, name: &str) -> Edit {
+pub fn add(id: &str, name: &str) -> Edit {
     Edit::AddEye { id: eid(id), def: def(name) }
 }
 

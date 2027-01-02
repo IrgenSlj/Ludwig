@@ -79,6 +79,8 @@ pub struct EyeDef {
     pub without: Vec<LayerId>,
     /// It goes along instead of standing still; the stand then says how it looks, and not from where.
     pub walk: Option<Walk>,
+    /// The folder it lies in, in the list of them.
+    pub folder: Option<String>,
 }
 
 /// An eye, versioned as a layer is.
@@ -97,7 +99,7 @@ impl Eye {
 impl EyeDef {
     /// On paper, with all its layers.
     pub fn new(name: impl Into<String>, stand: Stand) -> Self {
-        Self { name: name.into(), stand, dress: Dress::default(), without: Vec::new(), walk: None }
+        Self { name: name.into(), stand, dress: Dress::default(), without: Vec::new(), walk: None, folder: None }
     }
 
     /// Whether `book` can take it, in the place of `but` where it is changed.
@@ -105,6 +107,9 @@ impl EyeDef {
         let bad = |why| Err(EditError::Invalid(why));
         if self.name.trim().is_empty() {
             return bad("a kept view needs a name");
+        }
+        if self.folder.as_ref().is_some_and(|name| name.trim().is_empty()) {
+            return bad("a folder needs a name");
         }
         if book.eye_named(&self.name, but).is_some() {
             return bad("another kept view has that name");
@@ -164,12 +169,12 @@ impl FromJson for Stand {
 
 impl ToJson for Eye {
     fn write(&self, out: &mut Out) {
-        let EyeDef { name, stand, dress, without, walk } = &self.def;
+        let EyeDef { name, stand, dress, without, walk, folder } = &self.def;
         let without: Vec<&String> = without.iter().map(|l| &l.0).collect();
         let mut o = out.obj();
         o.field("meta", &self.meta).field("name", name).field("stand", stand);
         o.field_if(*dress != Dress::default(), "dress", dress).field_if(!without.is_empty(), "without", &without);
-        o.field_if(walk.is_some(), "walk", walk);
+        o.field_if(walk.is_some(), "walk", walk).field_if(folder.is_some(), "folder", folder);
     }
 }
 
@@ -178,7 +183,7 @@ impl FromJson for Eye {
         let f = Fields::of(v)?;
         let dress = f.or("dress", Dress::default())?;
         let without = f.or("without", Vec::new())?.into_iter().map(LayerId).collect();
-        let (name, stand, walk) = (f.req("name")?, f.req("stand")?, f.opt("walk")?);
-        Ok(Self { meta: f.req("meta")?, def: EyeDef { name, stand, dress, without, walk } })
+        let (name, stand, walk, folder) = (f.req("name")?, f.req("stand")?, f.opt("walk")?, f.opt("folder")?);
+        Ok(Self { meta: f.req("meta")?, def: EyeDef { name, stand, dress, without, walk, folder } })
     }
 }

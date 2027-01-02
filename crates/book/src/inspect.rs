@@ -297,6 +297,7 @@ impl ToJson for SheetRow<'_> {
             .field_if(paper.is_some(), "paper", &paper)
             .field("hidden", &s.hidden)
             .field("locked", &s.locked)
+            .field_if(s.folder.is_some(), "folder", &s.folder)
             .field_if(!self.1.is_empty(), "hides", &self.1)
             .field_if(s.title.is_some(), "title", &s.title)
             .field_if(s.family.is_some(), "family", &Told::of(self.0));

@@ -8,6 +8,7 @@ mod crossing;
 mod desk;
 mod exchange;
 mod figures;
+mod folders;
 mod golden;
 mod hatching;
 mod keep;

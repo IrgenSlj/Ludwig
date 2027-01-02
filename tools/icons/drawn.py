@@ -331,6 +331,8 @@ DRAWN = {
         INK,
     ),
     "close": ('<path d="M6 6l12 12M18 6 6 18"/>', INK),
+    # A new folder of a list (V545).
+    "folder": ('<path d="M3 19.5V5H9.5L12 8H21V19.5Z"/>' f'<path d="M12 10.8v6M9 13.8h6"{ACT}/>', INK),
     # A window that stays open (V277).
     "pin": ('<path d="M8.5 3.5h7M10 3.5V10l-3.2 4h10.4L14 10V3.5M12 14v7"/>', INK),
     # The value keys' swap: fill and outline trade colours (H10).

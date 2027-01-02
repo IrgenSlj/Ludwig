@@ -67,9 +67,22 @@ const slot = (name) => ({
   clear: () => stored(name) !== null && localStorage.removeItem(name),
 });
 
+/** Whether the speed readings show, null until the page asks the first time: only then its opening can be timed. `away` takes them away. */
+let shows = null, away = null;
+/** By the setting, or by `numbers` in the address. Their part is loaded when they first show. */
+function readings(set) {
+  const on = Boolean(set) || new URLSearchParams(location.search).has('numbers');
+  if (on === shows) return;
+  const opening = shows === null;
+  shows = on;
+  if (on) import('./numbers.js').then(({ numbers }) => shows && (away ??= numbers(opening)));
+  else away = void away?.();
+}
+
 async function main() {
   // The pad says what to keep for next time; it is written when it changes.
   let kept = stored(PREFS) || '';
+  readings(kept.includes('"speed":true'));
   const analysis = new Analysis();
   let solids = null;
   let windows = null; // the parts of the window
@@ -409,6 +422,7 @@ async function main() {
       }
       chrome.render(s);
       palette.render(s);
+      readings(s.display.shown.speed);
       const zero = s.sheets.find((sh) => sh.id === s.sheet)?.zero;
       if (JSON.stringify(zero) !== JSON.stringify(painter.zero)) (painter.zero = zero), painter.again();
       keep(s.prefs);
@@ -600,7 +614,6 @@ function chord(e) {
   return [(e.ctrlKey || e.metaKey) && 'primary', e.shiftKey && named && 'shift', key].filter(Boolean).join('+');
 }
 
-if (new URLSearchParams(location.search).has('numbers')) import('./numbers.js').then(({ numbers }) => numbers());
 main().catch((e) => {
   document.getElementById('toast').textContent = `Ludwig did not start: ${e.message}`;
   document.getElementById('toast').classList.add('on');

@@ -190,6 +190,13 @@ pub static SETTINGS: &[Setting] = &[
         Switch,
         "display.shown.plotted",
     ),
+    row(
+        ("speed_readings", "Speed readings", LOOK),
+        "numbers fps frames quick",
+        "How quick this device opens and moves a view",
+        Switch,
+        "display.shown.speed",
+    ),
     row(("command_line", "Command line", LINE), "type cli", "It is open in 2D and 3D", Switch, "line.open"),
     row(
         ("command_line_sketch", "Command line in Sketch", LINE),

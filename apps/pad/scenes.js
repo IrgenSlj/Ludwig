@@ -1,10 +1,12 @@
 // The window of the scenes (4.4, V368) and its key, under the one of the materials: the views of 3D that a person kept, each with a
 // small picture, in the order of the show. A tap goes there. A view that was moved is no scene any more, until Save or a
 // new name keeps it: so keeping is one step to undo, and moving is none. While the pad presents, the arrow keys go
-// from one to the next. A scene can be a walk (walks.js): then it goes along. The pad says their names (crates/sketchbook/src/pad/scenes.rs) and the row `view` changes them.
+// from one to the next. They lie in folders (folders.js), all of one beside each other. A scene can be a walk (walks.js): then it goes
+// along. The pad says their names (crates/sketchbook/src/pad/scenes.rs) and the row `view` changes them.
 
 import { h, esc, rename } from './dom.js';
 import { Drag } from './drag.js';
+import { Folders, inFolders } from './folders.js';
 import { icon, keyIcon } from './icons.js';
 import { key } from './keys.js';
 import { PanelFrame } from './panelframe.js';
@@ -59,8 +61,11 @@ export class Scenes {
     });
     holds(this);
     this.drag = new Drag(this.frame.rows, {
-      take: (el) => el.closest('.one')?.closest('[data-is]'), over: (...at) => this.over(...at), drop: (now) => this.put(now.row.dataset.is, now.onto), off: () => this.fill(),
+      take: (el) => el.closest('.one')?.closest('[data-is]'), over: (...at) => this.over(...at), drop: (now) => this.drop(now.row.dataset.is, now.onto), off: () => this.fill(),
     });
+    const all = () => this.all.map(({ name, folder }) => ({ id: name, folder }));
+    this.folders = new Folders('scene-folder', { el: this.el, of: 'scenes', all, id: (row) => row?.dataset.is, hand: () => this.opened ?? this.names?.find((name) => name === this.at.kept), fill: () => this.fill(true) }, send);
+    this.frame.head.insertBefore(this.folders.key, this.frame.pin);
     this.el.addEventListener('keydown', (e) => this.pressed(e));
     this.foot();
   }
@@ -148,12 +153,23 @@ export class Scenes {
     this.frame.rows.querySelector(`[data-is="${CSS.escape(name)}"] .one`)?.focus();
   }
 
-  /** The one that is dragged takes the place of the one it is let go on. */
+  /** The one that is dragged takes the place of the one it is let go on, in the folder of that one; on a folder it goes in, last of
+   * all, and beside everything it comes out. */
   over(now, el) {
-    const row = el?.closest?.('#scenes [data-is]');
-    now.onto = row && row !== now.row ? this.names.indexOf(row.dataset.is) + 1 : undefined;
-    this.drag.lands(row);
-    row?.classList.toggle('above', this.names.indexOf(now.row.dataset.is) >= now.onto);
+    const row = el?.closest?.('#scenes :is([data-is],[data-folder])');
+    const name = now.row.dataset.is;
+    const of = (id) => this.all.find((one) => one.name === id)?.folder ?? null;
+    const nth = this.names.indexOf(row?.dataset.is) + 1;
+    const folder = row?.dataset.folder ?? of(row?.dataset.is);
+    if (nth) now.onto = row !== now.row ? { nth, folder } : undefined;
+    else now.onto = folder !== of(name) ? { folder } : undefined;
+    this.drag.lands(row ?? this.frame.rows.lastElementChild);
+    row?.classList.toggle('above', this.names.indexOf(name) >= nth && nth > 0);
+  }
+
+  drop(name, { nth, folder }) {
+    if (nth) this.row({ kept: name, nth, folder: folder ?? '' });
+    else this.folders.drop(name, { folder });
   }
 
   /** Begins the show, at the scene in sight or the first. */
@@ -198,12 +214,12 @@ export class Scenes {
     if (this.names?.includes(fresh) && inSpace(this.at)) this.go(fresh);
   }
 
-  fill() {
+  fill(anew = false) {
     const { names, at } = this;
     if (!names || !at || this.held || this.drag.moves) return;
     const seen = this.views().solids.on;
     const now = JSON.stringify([this.all, this.line, at.kept, at.scene, inSpace(at), seen, this.opened, this.turn]);
-    if (now === this.shown) return;
+    if (!anew && now === this.shown) return;
     this.shown = now;
     const { rows, sub } = this.frame;
     const { scrollTop } = rows;
@@ -211,9 +227,12 @@ export class Scenes {
     sub.textContent = names.length ? String(names.length) : '';
     this.keeps.disabled = !(seen && inSpace(at));
     this.shows.disabled = !names.length;
+    this.folders.able();
     this.goes.disabled = !this.line && this.still.length < 2;
     this.goes.title = this.line ? 'A walk along the line that is picked' : this.goes.disabled ? 'A walk goes along a line: pick one of a plan, or keep two views in perspective' : 'A walk through the views, in their order';
-    if (names.length) rows.replaceChildren(...names.map((name, i) => this.one(name, i, at, seen)));
+    const row = ({ id }) => this.one(id, names.indexOf(id), at, seen);
+    const listed = inFolders(this.folders.list.all()).flatMap(({ folder, held }) => (folder ? this.folders.rows(folder, held, [], row) : held.map(row)));
+    if (names.length) rows.replaceChildren(...listed);
     else rows.replaceChildren(note('Nothing is kept yet.'), note('Look at the model in 3D, and keep the view.'));
     rows.scrollTop = scrollTop;
     if (on) rows.querySelector(`[data-is="${CSS.escape(on)}"] .one`)?.focus({ preventScroll: true }); // else the list goes back to the one last touched
@@ -225,13 +244,14 @@ export class Scenes {
     const held = at.kept === name;
     const { walk } = this.all[i];
     const told = walk && this.tells(name);
-    const go = h('button', { class: 'one', title: `Go to ${name}; drag it to sort`, 'aria-pressed': String(held), onclick: () => this.go(name) }, `<b>${i + 1}</b><span>${esc(name)}</span>${told?.seconds ? `<small>${Math.round(told.seconds)} s</small>` : ''}`);
+    const go = h('button', { class: 'one', title: `Go to ${name}; drag it to sort`, 'aria-pressed': String(held), onclick: (e) => this.folders.picks(e, name) || this.go(name) }, `<b>${i + 1}</b><span>${esc(name)}</span>${told?.seconds ? `<small>${Math.round(told.seconds)} s</small>` : ''}`);
     if (seen) {
       const picture = h('canvas');
       go.prepend(picture);
       this.views().solids.portrait(picture, name);
     }
     row.append(go);
+    box.classList.toggle('picked', this.folders.picked.has(name));
     if (!held && !walk && at.scene === name) row.append(h('button', { class: 'does', title: `${name} is from now on as the view stands`, onclick: () => this.save(name) }, 'Save'));
     const open = this.opened === name;
     const says = `Change ${name}`;
@@ -254,10 +274,11 @@ export class Scenes {
     const box = h('div', { class: 'change', role: 'group', 'aria-label': name });
     const named = h('label', { class: 'field' }, '<span>Name</span>');
     named.append(typed({ value: name, label: 'Name' }, (to) => this.called(name, to)));
-    const { walk } = this.all[i];
+    const { walk, folder } = this.all[i];
     box.append(named, ...(walk ? walkFields(walk, this.still, (walk) => this.row({ kept: name, walk })) : []), actions([
       { text: 'Up', title: 'Earlier in the show (Alt and the arrow up)', disabled: i === 0, run: () => this.move(name, -1) },
       { text: 'Down', title: 'Later in the show (Alt and the arrow down)', disabled: i === this.names.length - 1, run: () => this.move(name, 1) },
+      ...(folder ? [{ text: 'Take out', title: `Out of ${folder}`, run: () => this.folders.does([name], { folder: null }) }] : []),
       { text: 'Remove', title: `Remove ${name}`, danger: true, run: () => this.row({ kept: name, remove: true }) },
     ]));
     return box;

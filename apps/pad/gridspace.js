@@ -1,11 +1,13 @@
 // The names of the building's grid in 3D (design system, `GridOnDrawing`): the lines lie on the ground, and each name stands on a
-// short stem at the near end of its line and faces the person. A press on one chooses its line and a drag moves it, as on a drawing.
+// short stem at the near end of its line and faces the person. It is as large as the model is from there, between two sizes that are
+// both less than on a drawing: here the model counts, and the names stand back (V607). A press on one chooses its line and a drag moves it, as on a drawing.
 
 import { PICKED } from './blue.js';
-import { FINGER, GridNames, MOUSE, NARROW, ROWS, label, over, paint, sameLine, shifted, stands } from './gridnames.js';
+import { GridNames, NARROW, ROWS, label, over, paint, sameLine, shifted, stands } from './gridnames.js';
 
-/** From the ground to the name, px. */
-const STEM = 16;
+/** A name's radius in the model, mm, and the least and the most of it, px: for a mouse, for a finger. Where it would be less than half the least it is left out. */
+const LARGE = 450;
+const BOUNDS = { mouse: [6, 10], finger: [7, 11] };
 /** So far beside a line a press still takes it, px. */
 const REACH = { mouse: 6, finger: 14 };
 /** What is nearer to the eye than this is not seen (`w` of clip space). */
@@ -14,11 +16,18 @@ const NEAR = 1e-3;
 const CHOSEN = { ink: PICKED, px: 2 };
 const POINTED = { ink: [0.118, 0.125, 0.149, 1], px: 1.75 };
 
+/** The radius of a name where a mm is so many px; 0 where it is left out. */
+export function sized(px, finger = false) {
+  const [least, most] = finger ? BOUNDS.finger : BOUNDS.mouse;
+  const r = LARGE * px;
+  return r < least / 2 ? 0 : Math.min(most, Math.max(least, r));
+}
+
 /** A point of the model in clip space, by the 16 numbers `m` in columns; one of the ground has no height. */
 const clip = (m, [x, y, z = 0]) => [0, 1, 2, 3].map((i) => m[i] * x + m[i + 4] * y + m[i + 8] * z + m[i + 12]);
 
 /** The part of the line `from` `to` that is seen in the box `[left, top, right, bottom]` of a view `w` by `h` px: its two ends, each
- * `at` on the screen and how `deep`; null where none is. */
+ * `at` on the screen, how `deep`, and how `far` from the eye; null where none is. */
 export function crossed(m, from, to, [left, top, right, bottom], [w, h]) {
   const [a, b] = [clip(m, from), clip(m, to)];
   const [x0, x1, y0, y1] = [(2 * left) / w - 1, (2 * right) / w - 1, 1 - (2 * bottom) / h, 1 - (2 * top) / h];
@@ -34,36 +43,42 @@ export function crossed(m, from, to, [left, top, right, bottom], [w, h]) {
   if (low > high) return null;
   const at = (t) => {
     const [x, y, z, k] = a.map((n, i) => n + (b[i] - n) * t);
-    return { at: [((x / k + 1) * w) / 2, ((1 - y / k) * h) / 2], deep: z / k };
+    return { at: [((x / k + 1) * w) / 2, ((1 - y / k) * h) / 2], deep: z / k, far: k };
   };
   return [at(low), at(high)];
 }
 
-/** The same of a line of the ground: its two ends on the screen, the nearer first. */
-export function seen(m, { from, to }, box, size) {
+/** The same of a line of the ground, the nearer end first. */
+function lies(m, { from, to }, box, size) {
   const [one, two] = crossed(m, from, to, box, size) ?? [];
   if (!one) return null;
   // Seen from right above neither is nearer: the name is where the plan has it.
-  return one.deep < two.deep - 1e-6 ? [one.at, two.at] : [two.at, one.at];
+  return one.deep < two.deep - 1e-6 ? [one, two] : [two, one];
 }
 
-/** Where the names stand in a view, on along the line where a key lies there, and higher where another name does: each with its `foot` on the ground, its middle `at`, and the ends `a` and `b` of what is seen of its line. */
+/** Its two ends on the screen, the nearer first. */
+export const seen = (...of) => lies(...of)?.map((end) => end.at) ?? null;
+
+/** Where the names stand in a view, on along the line where a key lies there, and higher where another name does: each with its `foot` on the ground, its middle `at` and its radius `r`. */
 export function stood(ends, m, [w, h], taken = [], finger = false) {
-  const { radius, step, near } = finger ? FINGER : MOUSE;
-  const box = [radius + 2, STEM + 2 * radius + 2, w - radius - 2, h - 2];
+  const [, most] = finger ? BOUNDS.finger : BOUNDS.mouse;
+  const box = [most + 2, 4 * most, w - most - 2, h - 2];
+  const wide = (Math.hypot(m[0], m[4], m[8]) * w) / 2; // a mm is so many px, by how far it is
   const out = [];
   for (const end of ends) {
-    const [foot, far] = seen(m, end, box, [w, h]) ?? [];
-    if (!foot) continue;
+    const [near, last] = lies(m, end, box, [w, h]) ?? [];
+    const r = near ? sized(wide / near.far, finger) : 0;
+    if (!r) continue;
+    const [foot, far, step, stem] = [near.at, last.at, 2.5 * r, 1.2 * r];
     const long = Math.hypot(far[0] - foot[0], far[1] - foot[1]);
     const stand = () => {
       for (let along = 0; along <= long; along += step) {
         const [x, y] = [0, 1].map((i) => foot[i] + (long && ((far[i] - foot[i]) * along) / long));
         let key = false;
         for (let steps = 0; steps < ROWS && !key; steps++) {
-          const at = [x, y - STEM - radius - steps * step];
-          key = taken.some((b) => over(at, radius, b));
-          if (!key && !out.some((o) => Math.hypot(o.at[0] - at[0], o.at[1] - at[1]) < near)) return { ...end, at, foot: [x, y], way: [0, 1], steps };
+          const at = [x, y - stem - r - steps * step];
+          key = taken.some((b) => over(at, r, b));
+          if (!key && !out.some((o) => Math.hypot(o.at[0] - at[0], o.at[1] - at[1]) < o.r + r + 1)) return { ...end, at, r, step, foot: [x, y], way: [0, 1], steps };
         }
         if (!key) break;
       }
@@ -87,7 +102,7 @@ export class Standing extends GridNames {
       g.beginPath();
       g.moveTo(...end.foot);
       g.lineTo(...end.at);
-      g.lineWidth = is ? 2 : 1.25;
+      g.lineWidth = is ? 2 : 1;
       g.strokeStyle = is ? this.look.picked : this.look.ink;
       g.stroke();
     }

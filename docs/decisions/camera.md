@@ -121,9 +121,11 @@ What a drawing of the building shows is in [views.md](views.md). The index is [D
   the depth first, which saved nothing; 32 spots without opposites, 8.7 ms.
 - **The shade takes what the machine has (2027-01-01).** Without a graphics card a spot of the sky takes 12 ms, here 0.1: the sample house stood still for 3.1 s
   after each change, and GitHub's page checks took 20 minutes, 6 before. So a few spots are timed after a change (`pace3d.js`), as many follow as fit into 64 ms, and
-  the others once the view stands and no hand moves. Where not even 32 fit, the ground has no shade until all are counted then. A machine that cannot count all
-  at once leaves out the shade that solids give each other until the picture grows finer. A picture that is kept always has all. Without a card, after a change,
-  dragging and turning: 147, 139 and 148 ms (3,984, 826 and 380 before; 91, 95 and 106 without any shade); the house is played in 30 s (26 without any). Rejected:
+  the others once the view stands and no hand moves. Where not even 32 fit, the ground has no shade until all are counted then. A machine on which a spot
+  takes over 0.5 ms (0.25 under a finger) leaves out the shade that solids give each other until the picture grows finer. That is said once for a
+  model (V613): before, the same Mac, found a little quicker on a later try, began to paint it under the hand that turned the view, and the white
+  model grew darker. A picture that is kept always has all. Without a card, after a change, dragging and turning: 147, 139 and 148 ms (3,984, 826 and
+  380 before; 91, 95 and 106 without any shade); the house is played in 30 s (26 without any). Rejected:
   asking for the name of the graphics, which says nothing of an old tablet; 8 spots at once there, which made the house's play 90 s.
 - **Soft light comes from above (4.13, 2027-01-02).** On Paper, in White and by element what lies flat is lightest, a side has 0.86 of its colour and what
   looks down 0.64, and walls that look to the south-west a little more, so two that meet are told apart (`SOFTLY`, `sky3d.js`). Before, a face was as light as it

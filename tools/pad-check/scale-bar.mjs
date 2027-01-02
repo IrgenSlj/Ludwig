@@ -62,7 +62,7 @@ try {
   await ready(tab);
   await until(tab, bar, (b) => b.look === 'line' && b.says === long.says, 'scale-bar: as it was kept before');
   const shown = () => JSON.stringify(window.pad.pad.chrome().display.shown);
-  const was = '{"bar":"line","bar_length":"long","letters":false,"plotted":true}';
+  const was = '{"bar":"line","bar_length":"long","letters":false,"plotted":true,"speed":false}';
   check((await on(tab, shown)) === was && (await on(tab, () => document.body.classList.contains('no-letters'))), `scale-bar: the letters too: ${await on(tab, shown)}`);
 } finally {
   await close();

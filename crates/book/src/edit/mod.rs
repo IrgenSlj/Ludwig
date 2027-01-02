@@ -113,6 +113,11 @@ pub enum Edit {
         sheet: SheetId,
         name: String,
     },
+    /// The folder of the lists that a sheet lies in, or none.
+    FileSheet {
+        sheet: SheetId,
+        folder: Option<String>,
+    },
     /// Keep (or clear) how the sheet is framed on screen.
     SetHome {
         sheet: SheetId,
