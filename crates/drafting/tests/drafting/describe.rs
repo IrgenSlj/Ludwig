@@ -4,6 +4,7 @@ use crate::rig::Rig;
 use crate::rig::framed::framed;
 use ludwig_book::about::{Role, Said};
 use ludwig_book::json;
+use ludwig_book::list::{heading, kinds};
 use ludwig_book::model::Definition;
 use ludwig_sketchbook::pad::Request;
 
@@ -55,6 +56,30 @@ fn a_part_is_named_given_a_role_and_properties_and_one_undo_takes_them_back() {
     r.cmd(r#"{"do":"undo"}"#);
     r.cmd(r#"{"do":"undo"}"#);
     assert_eq!(leaf(&r).1, before);
+}
+
+/// 19 parts of a house had no role that fitted: its plates and bolts, its blades against the sun, its trees and its pumps (8.7).
+#[test]
+fn what_joins_shades_grows_and_runs_says_so_and_is_listed_as_that() {
+    let mut r = rig();
+    let id = leaf(&r).0;
+    for (role, called, listed, system) in [
+        ("plate", "a plate", "Plates", Some("Structure")),
+        ("fastener", "a fastener", "Fasteners", Some("Structure")),
+        ("shading", "sun shading", "Sun shading", Some("Facade")),
+        ("plant", "a plant", "Plants", None),
+        ("sanitary", "sanitary ware", "Sanitary", Some("Services")),
+        ("machine", "a machine", "Machines", Some("Services")),
+    ] {
+        let said = call(&mut r, "describe", &format!(r#"{{"part":"{id}","role":"{role}","layer":"On {role}"}}"#));
+        assert!(said.contains(&format!("Leaf is {called}")), "{said}");
+        let (book, def) = (r.pad.book(), leaf(&r).1);
+        assert!(book.to_json().contains(&format!(r#""role":"{role}""#)), "{role}");
+        let headings: Vec<String> = kinds(book).iter().map(|of| heading(book, of)).collect();
+        assert!(headings.iter().any(|h| h == listed), "{listed}: {headings:?}");
+        let on = book.layer(def.about.layer.as_ref().unwrap()).unwrap();
+        assert_eq!(on.def.system.as_deref(), system, "{role}"); // the site is a system only of a project that has one
+    }
 }
 
 /// A model of thirty layers of ground took thirty rows to be given one colour.

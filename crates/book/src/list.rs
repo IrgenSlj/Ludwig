@@ -72,6 +72,12 @@ pub fn kind(of: &Question) -> &'static str {
         Some(Role::Furniture) => "Furniture",
         Some(Role::Ground) => "Ground",
         Some(Role::Water) => "Water",
+        Some(Role::Plate) => "Plates",
+        Some(Role::Fastener) => "Fasteners",
+        Some(Role::Shading) => "Sun shading",
+        Some(Role::Plant) => "Plants",
+        Some(Role::Sanitary) => "Sanitary",
+        Some(Role::Machine) => "Machines",
     }
 }
 

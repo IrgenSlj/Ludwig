@@ -85,7 +85,7 @@ fn a_choice_says_what_holds_when_none_is_made() {
     };
     let pair = |a: &str, b: &str| (a.to_owned(), b.to_owned());
     let kinds = choices(None, 1);
-    assert_eq!((kinds.len(), &kinds[0], &kinds[4]), (15, &pair("", "Not said"), &pair("column", "Column")));
+    assert_eq!((kinds.len(), &kinds[0], &kinds[4]), (21, &pair("", "Not said"), &pair("column", "Column")));
     assert_eq!(choices(Some(2), 1)[0], pair("", "As its part: Column"));
     assert!(choices(None, 2).contains(&pair("LW-CONCRETE", "Concrete, unreinforced")));
     assert_eq!(choices(None, 3), [pair("", "As drawn"), pair("Structure", "Structure")]);

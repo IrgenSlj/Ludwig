@@ -103,10 +103,18 @@ pub const SYSTEMS: [&str; 4] = ["Structure", "Facade", "Interior", "Services"];
 /// The system a part of this kind is of, where that is clear.
 fn system_of(role: Role) -> Option<&'static str> {
     Some(match role {
-        Role::Wall | Role::Slab | Role::Roof | Role::Column | Role::Beam | Role::Stair => "Structure",
-        Role::Window => "Facade",
+        Role::Wall
+        | Role::Slab
+        | Role::Roof
+        | Role::Column
+        | Role::Beam
+        | Role::Stair
+        | Role::Plate
+        | Role::Fastener => "Structure",
+        Role::Window | Role::Shading => "Facade",
         Role::Door | Role::Railing | Role::Covering | Role::Furniture => "Interior",
-        Role::Ground | Role::Water => "Site",
+        Role::Sanitary | Role::Machine => "Services",
+        Role::Ground | Role::Water | Role::Plant => "Site",
         Role::Opening => return None,
     })
 }

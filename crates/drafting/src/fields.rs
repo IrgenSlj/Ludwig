@@ -84,7 +84,7 @@ pub(crate) const STOREY: Field = (
 );
 pub(crate) const ROLE: Field = (
     "role",
-    r#"{"enum":["wall","slab","roof","column","beam","stair","railing","door","window","opening","covering","furniture",null],"for":{"describe":"What the part is in the building; null for none of these.","part_list":"Which parts are in the list; null or left out, all of them."}}"#,
+    r#"{"enum":["wall","slab","roof","column","beam","stair","railing","door","window","opening","covering","furniture","plate","fastener","shading","plant","sanitary","machine",null],"for":{"describe":"What the part is in the building: shading keeps the sun off, a machine heats, cools or pumps; null for none of these.","part_list":"Which parts are in the list; null or left out, all of them."}}"#,
 );
 pub(crate) const HOLES: Field = (
     "holes",

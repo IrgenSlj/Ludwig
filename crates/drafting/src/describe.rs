@@ -156,10 +156,7 @@ impl Asked {
             about.number.clone_from(number);
         }
         if let Some(role) = self.role {
-            said.push(role.map_or(format!("{who} is no kind of part"), |r| {
-                let a = if r.name().starts_with('o') { "an" } else { "a" };
-                format!("{who} is {a} {}", r.name())
-            }));
+            said.push(role.map_or(format!("{who} is no kind of part"), |r| format!("{who} is {}", called(r))));
             about.role = role;
         }
         if let Some(material) = &self.material {
@@ -253,4 +250,15 @@ pub(crate) fn said(book: &Book, of: &About) -> written::Fields {
         ("about", (!props.is_empty()).then_some(Value::Arr(props))),
     ];
     said.into_iter().filter_map(|(key, v)| Some((key, v?))).collect()
+}
+
+/// What a part is, as a sentence says it.
+fn called(role: Role) -> String {
+    match role {
+        Role::Furniture | Role::Ground | Role::Water => role.name().into(),
+        Role::Shading => "sun shading".into(),
+        Role::Sanitary => "sanitary ware".into(),
+        Role::Opening => "an opening".into(),
+        _ => format!("a {}", role.name()),
+    }
 }

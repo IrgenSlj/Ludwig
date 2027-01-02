@@ -27,6 +27,16 @@ pub enum Role {
     Furniture,
     Ground,
     Water,
+    /// A sheet of metal that joins or stiffens.
+    Plate,
+    /// A bolt, a screw, an anchor.
+    Fastener,
+    /// What keeps the sun off: a screen, a blade, a louvre.
+    Shading,
+    Plant,
+    Sanitary,
+    /// What heats, cools, pumps or cleans.
+    Machine,
 }
 
 names!(Role {
@@ -44,6 +54,12 @@ names!(Role {
     Furniture: "furniture",
     Ground: "ground",
     Water: "water",
+    Plate: "plate",
+    Fastener: "fastener",
+    Shading: "shading",
+    Plant: "plant",
+    Sanitary: "sanitary",
+    Machine: "machine",
 });
 
 /// What a property says.
