@@ -3,7 +3,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { check } from './common.mjs';
-import { on, ready, served, until, wait } from './page.mjs';
+import { drawn, on, ready, served, until, wait } from './page.mjs';
 
 const [CTRL, SHIFT] = [2, 8];
 const { url, browser, close } = await served();
@@ -183,6 +183,7 @@ try {
   await both([{ key: '£', code: 'Digit3', altKey: true }, { key: '∞', code: 'Digit5', altKey: true }]);
   await until(tab, style, (s) => s === '45,35', 'shortcuts: with Alt they steady the hand');
   const pointer = () => document.documentElement.style.getPropertyValue('--drawing');
+  await drawn(tab); // or it is still the sign of the tool before
   const signed = await on(tab, pointer);
   await both([{ key: 'CapsLock', code: 'CapsLock', modifierCapsLock: true }]);
   await until(tab, pointer, (s) => s !== signed, 'shortcuts: Caps Lock gives a fine cross');
