@@ -71,50 +71,98 @@ impl OrderKey {
         Self("V".to_owned())
     }
 
-    /// A key strictly between `lo` and `hi`; `None` is the open end (0 below, 1 above). Each call adds at most one
-    /// digit beyond the bounds' common part.
+    /// A key strictly between `lo` and `hi`; `None` is the open end (0 below, 1 above). However many keys follow one another at one place, a key stays
+    /// short: 100,000 of them have at most 7 digits more than that place.
     pub fn between(lo: Option<&OrderKey>, hi: Option<&OrderKey>) -> Result<Self, OrderError> {
         if let (Some(l), Some(h)) = (lo, hi)
             && l >= h
         {
             return Err(OrderError::NotBelow);
         }
-        if lo.is_none() && hi.is_none() {
-            return Ok(Self::first());
-        }
-        let under = lo.is_none();
-        let lo = lo.map_or(&[][..], |k| k.0.as_bytes());
-        let mut hi = hi.map(|k| k.0.as_bytes());
-        let digit = |s: &[u8], i: usize| s.get(i).and_then(|c| value(*c)).unwrap_or(0);
-        let mut out = Vec::new();
-        for i in 0.. {
-            let d_lo = digit(lo, i);
-            let d_hi = hi.map_or(BASE, |h| digit(h, i));
-            if d_lo == d_hi {
-                out.push(DIGITS[d_lo as usize]);
-                continue;
-            }
-            if d_hi - d_lo > 1 {
-                // Strictly between at this digit and never 0, so no trailing zero. Against an open end step by one
-                // instead of halving, so appending (or prepending) adds a digit only every ~60 keys.
-                let d = if hi.is_none() && under {
-                    BASE - 1
-                } else if hi.is_none() {
-                    d_lo + 1
-                } else if i >= lo.len() {
-                    d_hi - 1
+        let digits_of = |key: Option<&OrderKey>| -> Vec<u8> {
+            key.map_or(Vec::new(), |k| k.0.bytes().filter_map(value).collect())
+        };
+        let (low, high) = (digits_of(lo), digits_of(hi));
+        let digits = match (lo, hi) {
+            (None, None) => return Ok(Self::first()),
+            (_, None) => above(&low),
+            (None, _) => below(&high),
+            _ => {
+                let digit = |i: usize| low.get(i).copied().unwrap_or(0);
+                // They differ somewhere, as `hi` is above.
+                let at = (0..high.len()).find(|i| digit(*i) != high[*i]).unwrap_or(0);
+                let (d_lo, d_hi) = (digit(at), high[at]);
+                if at >= low.len() {
+                    // The upper one goes on where the lower one ends: nothing but that end is under it.
+                    let under = below(high.get(low.len()..).unwrap_or_default());
+                    return Ok(Self::of(low.into_iter().chain(under)));
+                }
+                let mut out: Vec<u8> = (0..at).map(digit).collect();
+                if d_hi - d_lo > 1 {
+                    out.push((d_lo + d_hi) / 2);
                 } else {
-                    (d_lo + d_hi) / 2
-                };
-                out.push(DIGITS[d as usize]);
+                    out.push(d_lo); // from here on only the lower one bounds it
+                    out.extend(above(low.get(at + 1..).unwrap_or_default()));
+                }
+                out
+            }
+        };
+        Ok(Self::of(digits.into_iter()))
+    }
+
+    /// Digits are ASCII, so each byte is its char; `from_utf8(..).expect` would link error formatting.
+    fn of(digits: impl Iterator<Item = u8>) -> Self {
+        Self(digits.map(|d| char::from(DIGITS[usize::from(d)])).collect())
+    }
+}
+
+/// How many digits are counted in, where so many at the start are used up: 1, 3, 6, 11, and 5 more each time. So 28 keys after the first have one digit,
+/// some 3,800 have three, and 238,000 have six.
+fn block(used: usize) -> usize {
+    let mut n = 1;
+    while n <= used {
+        n += (n / 2 + 2).min(5);
+    }
+    n
+}
+
+/// The digits counted in after those that are used up, which are all `end`.
+fn counted(key: &[u8], end: u8) -> Vec<u8> {
+    let used = key.iter().take_while(|d| **d == end).count();
+    (0..block(used)).map(|i| key.get(i).copied().unwrap_or(0)).collect()
+}
+
+/// The next one above, with nothing over it.
+fn above(key: &[u8]) -> Vec<u8> {
+    let mut out = counted(key, BASE - 1);
+    for d in out.iter_mut().rev() {
+        *d = (*d + 1) % BASE;
+        if *d > 0 {
+            break;
+        }
+    }
+    if let Some(last) = out.last_mut() {
+        *last = (*last).max(1); // a key ends in no zero
+    }
+    out
+}
+
+/// The next one below, with nothing under it.
+fn below(key: &[u8]) -> Vec<u8> {
+    let mut out = counted(key, 0);
+    loop {
+        for d in out.iter_mut().rev() {
+            *d = (*d + BASE - 1) % BASE;
+            if *d < BASE - 1 {
                 break;
             }
-            // Adjacent digits: keep the lower one; from here on only the lower bound constrains.
-            out.push(DIGITS[d_lo as usize]);
-            hi = None;
         }
-        // Digits are ASCII, so each byte is its char; `from_utf8(..).expect` would link error formatting.
-        Ok(Self(out.into_iter().map(char::from).collect()))
+        if out.iter().all(|d| *d == 0) {
+            let n = block(out.len()); // no key: it takes more digits
+            out = (0..n).map(|i| key.get(i).copied().unwrap_or(0)).collect();
+        } else if out.last() != Some(&0) {
+            return out;
+        } // else once more, as a key ends in no zero
     }
 }
 
@@ -149,6 +197,28 @@ mod tests {
 
     fn k(s: &str) -> OrderKey {
         OrderKey::parse(s).unwrap()
+    }
+
+    /// However a book is drawn, its keys stay short: one after another, one before another, and at one place between two (10.5).
+    #[test]
+    fn a_hundred_thousand_in_a_row_stay_short() {
+        let long = "z".repeat(244) + "5"; // from a book of before
+        for (lo, hi) in [(None, None), (Some("V"), Some("W")), (Some("V"), Some("V01")), (Some(long.as_str()), None)] {
+            let (lo, hi) = (lo.map(k), hi.map(k));
+            let most = [&lo, &hi].into_iter().flatten().map(|k| k.as_str().len()).max().unwrap_or(0) + 7;
+            let (mut up, mut down) = (lo.clone(), hi.clone());
+            for _ in 0..100_000 {
+                let next = OrderKey::between(up.as_ref(), hi.as_ref()).unwrap();
+                assert!(up.as_ref().is_none_or(|k| *k < next) && hi.as_ref().is_none_or(|k| next < *k), "{next:?}");
+                up = Some(next);
+                let next = OrderKey::between(lo.as_ref(), down.as_ref()).unwrap();
+                assert!(down.as_ref().is_none_or(|k| next < *k) && lo.as_ref().is_none_or(|k| *k < next), "{next:?}");
+                down = Some(next);
+            }
+            for key in [up, down].into_iter().flatten() {
+                assert!(key.as_str().len() <= most && OrderKey::parse(key.as_str()).is_ok(), "{key:?}, at most {most}");
+            }
+        }
     }
 
     #[test]
