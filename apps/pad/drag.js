@@ -43,14 +43,15 @@ export class Drag {
 
   /** Shows the row it would land on, where it can. */
   lands(on) {
-    for (const r of this.rows.children) r.classList.toggle('lands', this.now.onto !== undefined && r === on);
+    for (const r of this.rows.querySelectorAll('.lands')) r.classList.remove('lands');
+    if (this.now.onto !== undefined) on?.classList.add('lands');
   }
 
   end(lands) {
     const { now } = this;
     clearTimeout(now.due);
     this.now = null;
-    for (const r of this.rows.children) r.classList.remove('lands', 'held');
+    for (const r of this.rows.querySelectorAll('.lands,.held')) r.classList.remove('lands', 'held');
     if (!now.moves) return;
     this.landed = true;
     setTimeout(() => (this.landed = false));

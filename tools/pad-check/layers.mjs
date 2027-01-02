@@ -140,7 +140,7 @@ try {
   await until(tab, shown, (s) => s.join() === 'No layer –,Walls 2,Glass –,*Frames –', 'layers: three');
   await drag(tab, 'Frames', 'Glass');
   await until(tab, () => document.activeElement.ariaLabel, (l) => l === 'System', 'layers: one dragged onto another makes a system, whose name waits');
-  check((await on(tab, () => [...document.querySelectorAll('#layers .list li')].map((l) => l.textContent))).length === 7, 'layers: seven names are on offer');
+  check((await on(tab, () => [...document.querySelectorAll('#layers .list li')].map((l) => l.textContent))).length === 8, 'layers: eight names are on offer');
   await on(tab, type, '#layers .naming input', 'Facade');
   await until(tab, shown, (s) => s.join() === 'No layer –,Walls 2,▾Facade 2,Glass –,*Frames –', 'layers: the system has both');
   check((await on(tab, sub)) === 'in Top', 'layers: and the title names the drawing that the eyes work in');
@@ -155,6 +155,34 @@ try {
   await until(tab, states, (s) => s.join() === 'shown,shown,faded', 'layers: one taken in hand is shown');
   await on(tab, press, 'Show and unlock');
   await until(tab, states, (s) => s.join() === 'shown,shown,shown', 'layers: Show all');
+
+  // A tab for each system: its layers alone, and all of them at once by its row. A layer made there is in it, and one dropped there too.
+  const tabs = () => [...document.querySelectorAll('#layers .tab')].map((t) => (t.ariaSelected === 'true' ? '*' : '') + t.textContent).join();
+  const to = async (name) => on(tab, (name) => [...document.querySelectorAll('#layers .tab')].find((t) => t.textContent === name).click(), name);
+  await until(tab, tabs, (t) => t === '*All,Structure,Facade,Interior,Services', 'layers: four systems are there from the start');
+  await to('Facade');
+  await until(tab, shown, (s) => s.join() === 'All of Facade 2,*Glass –,Frames –', 'layers: the tab lists the facade alone');
+  await on(tab, row, 'Facade', '.eye');
+  await on(tab, row, 'Facade', '.eye');
+  await until(tab, states, (s) => s.join() === 'shown,hidden,hidden', 'layers: hiding the facade leaves the rest');
+  await on(tab, row, 'Facade', '.eye');
+  await until(tab, states, (s) => s.join() === 'shown,shown,shown', 'layers: and shows it again');
+  await to('Interior');
+  await until(tab, () => document.querySelector('#layers .f-rows').textContent, (t) => t.includes('No layer is in Interior yet.'), 'layers: an empty one says so');
+  await on(tab, press, 'A new layer in Interior');
+  await on(tab, type, '#layers .f-rows input', 'Doors');
+  await until(tab, shown, (s) => s.join() === 'All of Interior 1,*Doors –', 'layers: a layer made on a tab is in it');
+  await on(tab, () => (window.pad.send({ do: 'undo' }), window.pad.send({ do: 'undo' })));
+  await to('All');
+  await until(tab, shown, (s) => s.length === 5, 'layers: All lists every layer');
+  const [name, onto] = [await on(tab, middle, 'Walls'), await on(tab, () => {
+    const r = [...document.querySelectorAll('#layers .tab')].find((t) => t.textContent === 'Structure').getBoundingClientRect();
+    return [r.left + r.width / 2, r.top + r.height / 2];
+  })];
+  await tab.drag(name, onto);
+  await until(tab, list, (l) => l.list.find((x) => x.name === 'Walls').system === 'Structure', 'layers: one dropped on a tab goes in that system');
+  await on(tab, () => window.pad.send({ do: 'undo' }));
+  await until(tab, shown, (s) => s.length === 5, 'layers: as it was');
   await drag(tab, 'Walls', 'Facade');
   await until(tab, list, (l) => l.list.every((x) => x.system === 'Facade'), 'layers: a third is put in');
   // A busy computer runs a timer late: here every one that is due at once waits 300 ms.

@@ -1,11 +1,12 @@
 // The project's layers, one of the lists of the window (lists.js; design system, `Layers`; R2b, V237): each in the system it is listed
 // under, with its colour, how much lies on it, an eye of three steps and a lock. The one in hand is dark: what is drawn goes
-// there. A layer that is dragged onto another makes a system of both. Every change is a pad command, undone like a stroke.
+// there. Over them a tab for each system (2.10): it lists the layers of that one alone, and all of them are faded, hidden, locked or
+// chosen with its row. A layer that is dragged onto another makes a system of both, and on a tab it goes in that one. Every change is a pad command, undone like a stroke.
 // An eye hides in one view alone, and the title says in which: the drawing in hand, the view of 3D last touched, or the placed
 // view that is selected. With Shift it hides in every drawing.
 // While a sketch is in hand they are the layers of its own (2.7): in no system, without a colour or a line, for each mark has its own.
 
-import { h, esc, rename } from './dom.js';
+import { h, esc, rename, word } from './dom.js';
 import { Drag } from './drag.js';
 import { icon } from './icons.js';
 import { LayerSettings } from './layersettings.js';
@@ -19,8 +20,8 @@ const BEHIND = 'Behind';
 /** The sign of each step of the eye. */
 const EYES = ['eye', 'eye_faded', 'eye_shut'];
 const STEPS = [{ hidden: false, faded: false }, { hidden: false, faded: true }, { hidden: true, faded: false }];
-/** On offer as the name of a system (V256): a person takes one, or types another. */
-const SYSTEMS = ['Structure', 'Facade', 'Circulation', 'Electrical', 'Mechanical', 'Landscape', 'Interior'];
+/** On offer as the name of a system, beside those that are there (V256): a person takes one, or types another. */
+const SYSTEMS = ['Circulation', 'Electrical', 'Mechanical', 'Landscape'];
 
 /** The first of `Layer 1`, `Layer 2` that is not in use. */
 const free = (word, used) => {
@@ -33,8 +34,8 @@ export class LayerList {
   /** `lists` is the window; `send(cmd)` runs a pad command; `held()` tells how much lies on each layer; `grid()` opens the grid's window;
    * `space(change)` is the view of 3D last touched, if it was touched after the drawings: its `name` and the layers it is `without`, which a change sets. */
   constructor(lists, send, held, grid, space) {
-    Object.assign(this, { lists, frame: lists.frame, el: lists.el, send, held, grid, space, state: null, spread: new Set(), naming: null, soon: null, shown: '' });
-    this.settings = new LayerSettings(send, this, SYSTEMS);
+    Object.assign(this, { lists, frame: lists.frame, el: lists.el, send, held, grid, space, state: null, spread: new Set(), tab: null, naming: null, soon: null, shown: '' });
+    this.settings = new LayerSettings(send, this, () => this.offered());
     this.el.addEventListener('keydown', (e) => this.pressed(e));
     // A layer is dragged by its name.
     this.drag = new Drag(this.frame.rows, {
@@ -95,7 +96,9 @@ export class LayerList {
     // What is typed is not taken away under the person's hand.
     if (!anew && this.el.contains(document.activeElement) && document.activeElement.matches('input')) return;
     this.shown = now;
-    const rows = this.rowsOf(all.list);
+    if (!all.systems?.includes(this.tab)) this.tab = null;
+    const { tab } = this;
+    const rows = this.rowsOf(tab === null ? all.list : all.list.filter((l) => l.system === tab));
     const inHand = all.list.find((l) => l.id === (all.picked ?? null)) ?? null;
     const sketch = all.sketch ? this.state.sheets.find((sh) => sh.id === this.state.sheet) : null;
     this.frame.sub.textContent = sketch ? `of ${sketch.name}` : all.view !== null ? `in the view of ${all.view}` : all.here ? `in ${all.here}` : '';
@@ -106,10 +109,12 @@ export class LayerList {
     const none = this.much.every((m) => m.items + m.solids === 0);
     box.replaceChildren(...[
       all.titled === undefined ? null : this.title(all),
-      sketch || all.list.some((l) => l.name === GRID) ? null : this.gridless(),
-      this.layer({ id: null, name: 'No layer' }, !inHand),
+      all.systems ? this.tabs(all.systems) : null,
+      sketch || tab !== null || all.list.some((l) => l.name === GRID) ? null : this.gridless(),
+      tab === null ? this.layer({ id: null, name: 'No layer' }, !inHand) : null,
       ...rows.flatMap((r) => (r.system ? this.system(r, inHand) : [this.layer(r.layers[0], r.layers[0] === inHand)])),
-      ...(none ? [note('Nothing is drawn yet.'), note('What you draw goes on the dark layer.')] : []),
+      ...(tab !== null && !rows.length ? [note(`No layer is in ${esc(tab)} yet.`), note('Add makes one, or drag one onto the tab.')] : []),
+      ...(none && tab === null ? [note('Nothing is drawn yet.'), note('What you draw goes on the dark layer.')] : []),
     ].filter(Boolean));
     box.scrollTop = scrollTop;
     this.frame.last.replaceChildren(...this.foot(inHand));
@@ -123,9 +128,23 @@ export class LayerList {
     return keys('', [{ text: 'Title', title: 'Its name and scale, written under the view', pressed: titled }], run);
   }
 
-  /** The row of a system, and under it those of its layers where it is spread. */
+  /** The names of systems to choose from. */
+  offered() {
+    return [...new Set([...(this.all.systems ?? []), ...SYSTEMS])];
+  }
+
+  /** A tab for each system, and one for all of it. */
+  tabs(systems) {
+    const tab = (name, text) => h('button', { class: 'tab', role: 'tab', 'data-tab': name, 'aria-selected': String(this.tab === name), title: name === null ? 'Every layer' : `The layers of ${name}`, onclick: () => ((this.tab = name), this.fill(true)) }, word(text));
+    const el = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Systems' });
+    el.append(tab(null, 'All'), ...systems.map((name) => tab(name, name)));
+    return el;
+  }
+
+  /** The row of a system, and under it those of its layers where it is spread; on its tab it always is, and a press chooses all of it. */
   system({ system, layers }, inHand) {
-    const open = this.spread.has(system);
+    const tabbed = this.tab === system;
+    const open = tabbed || this.spread.has(system);
     const all = layers.map((l) => l.id);
     const eyes = layers.map((l) => this.eye(l));
     const alike = eyes.every((e) => e === eyes[0]);
@@ -134,10 +153,10 @@ export class LayerList {
     el.classList.add('system');
     el.dataset.system = system;
     const name = h('button', {
-      class: 'name', 'aria-expanded': String(open), title: 'Press to unfold, twice to choose all of it',
-      onclick: () => this.open(system, !open),
-      ondblclick: () => this.send({ do: 'choose_on', layers: all }),
-    }, `<i>${open ? '▾' : '▸'}</i><span>${esc(system)}</span>`);
+      class: 'name', 'aria-expanded': tabbed ? null : String(open), title: tabbed ? 'Choose all of it' : 'Press to unfold, twice to choose all of it',
+      onclick: () => (tabbed ? this.send({ do: 'choose_on', layers: all }) : this.open(system, !open)),
+      ondblclick: tabbed ? null : () => this.send({ do: 'choose_on', layers: all }),
+    }, `${tabbed ? '' : `<i>${open ? '▾' : '▸'}</i>`}<span>${tabbed ? 'All of ' : ''}${esc(system)}</span>`);
     this.watch(name, all);
     const more = h('button', { class: 'ib more', title: `Name ${system}, take it apart or remove it`, 'aria-label': `More of ${system}`, 'aria-haspopup': 'dialog', onclick: () => this.settings.system(more, system) }, '···');
     el.prepend(name, ...(open ? [more] : []));
@@ -277,14 +296,14 @@ export class LayerList {
     does.append(
       run('Select', 'Choose all that lies on the dark layer', () => this.send({ do: 'choose_on', layers: [l.id] }), idle),
       run('Only this', 'Hide all other layers, in every drawing; once more brings them back as they were', () => this.alone(l), { 'aria-pressed': String(Boolean(this.all.alone)), ...(l && this.all.list.length > 1 ? {} : { disabled: '' }) }),
-      run('Add', this.all.sketch ? 'A new layer of this sketch' : 'A new layer, in the system of the dark one', () => this.add(), { 'aria-label': 'Add layer' }),
+      run('Add', this.all.sketch ? 'A new layer of this sketch' : this.tab !== null ? `A new layer in ${this.tab}` : 'A new layer, in the system of the dark one', () => this.add(), { 'aria-label': 'Add layer' }),
       ...(this.all.list.some((x) => this.eye(x) || x.hidden || x.faded) && !this.all.alone ? [h('button', { class: 'ib', title: 'Show and unlock every layer', 'aria-label': 'Show all', onclick: () => this.showAll() }, icon('eye', 18))] : []),
     );
     return [folded, does];
   }
 
   add() {
-    this.send({ do: 'new_layer', name: free('Layer', this.all.list.map((l) => l.name)) });
+    this.send({ do: 'new_layer', name: free('Layer', this.all.list.map((l) => l.name)), system: this.tab ?? undefined });
     // Its name is typed once it is listed.
     this.soon = () => {
       const made = this.all.list.find((l) => l.id === this.all.picked);
@@ -308,7 +327,7 @@ export class LayerList {
     const row = find('system', system);
     if (!row) return void (this.naming = null);
     const used = this.all.list.map((l) => l.system);
-    const field = listed('System', { value: system, texts: SYSTEMS.filter((s) => !used.includes(s)) }, (to) => {
+    const field = listed('System', { value: system, texts: this.offered().filter((s) => !used.includes(s)) }, (to) => {
       this.call(system, to);
       done();
     });
@@ -322,6 +341,7 @@ export class LayerList {
   call(system, name) {
     if (name === system) return;
     if (this.spread.delete(system)) this.spread.add(name);
+    if (this.tab === system) this.tab = name;
     this.send({ do: 'set_layer', layers: this.all.list.filter((l) => l.system === system).map((l) => l.id), system: name });
   }
 
@@ -351,6 +371,11 @@ export class LayerList {
     const { layer: id } = now.row.dataset;
     const row = el?.closest?.('#layers .f-rows > .layer') ?? null;
     const list = this.all.list;
+    const tab = el?.closest?.('#layers [data-tab]');
+    if (tab) {
+      now.onto = tab.dataset.tab === list.find((l) => l.id === id).system ? undefined : { system: tab.dataset.tab };
+      return drag.lands(tab);
+    }
     const to = row?.dataset.system ?? list.find((l) => l.id === row?.dataset.layer)?.system ?? null;
     const own = list.find((l) => l.id === id).system ?? null;
     const other = row?.dataset.layer !== id && !to ? row?.dataset.layer : undefined;

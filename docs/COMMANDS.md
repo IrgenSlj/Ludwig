@@ -133,6 +133,8 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
 
 **The eye in the window of layers** goes from shown to faded to hidden. It hides in one view alone, which the title names: the drawing in hand, the view of 3D last touched, or the placed view that is selected. With Shift it hides in every drawing, as Hide everywhere in the layer's settings does. A call hides in one drawing with that drawing's id as the `view` of `layer`.
 
+**The tabs over the layers** are their systems: Structure, Facade, Interior and Services from the start, and one's own. A tab lists its layers alone, and its first row fades, hides, locks or chooses all of them. Add makes a layer there, and a layer dragged onto a tab goes in it. A layer made by name for a part goes in the system of what the part is. By call, `layer` with `system` alone is for all of it.
+
 **A line's dashes** have lengths of their own in mm on paper, tied to each other or not (V240). A call says them in line widths, `dashed 10 5`.
 
 **A line type of one's own** (V282): the + of the Line key opens a strip of up to eight pieces. A tap makes one a line, a dot or a gap, a drag along it sets its length, a slider how strong it is. The project keeps it under a name (`line_type`, V403), and the key and a layer's settings offer all that it has; other pieces under a name that is there change that one. A line stays as it was drawn. A call says the pieces in line widths, a gap below zero, a dot 0, and a strength in percent: `made 10 -3 0 -3 6@40 -3`. A drawing file has each strength as a line of its own, the faint ones in a paler colour.

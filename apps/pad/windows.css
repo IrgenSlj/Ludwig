@@ -223,11 +223,11 @@ body:is([data-ground=blueprint],[data-ground=blackboard]) .panel .pin[aria-press
 #agent summary{min-height:26px;line-height:26px;cursor:pointer;color:var(--win-quiet);font-size:12px}
 #agent details[open]>.log{margin-top:4px}
 /* A tab for each of the last talks (talkview.js), the open one one piece with the talk under it. */
-#agent .tabs{display:flex;align-items:flex-end;padding:0 8px;box-shadow:inset 0 -1px 0 color-mix(in srgb,var(--win-ink) 30%,transparent);overflow-x:auto;scrollbar-width:none}
+:is(#agent,#layers) .tabs{display:flex;align-items:flex-end;padding:0 8px;box-shadow:inset 0 -1px 0 color-mix(in srgb,var(--win-ink) 30%,transparent);overflow-x:auto;scrollbar-width:none}
 #agent .tabs[hidden]{display:none}
-#agent .tab{flex:0 1 auto;min-width:72px;height:28px;min-height:0;padding:0 9px;border-radius:5px 5px 0 0;justify-content:flex-start}
-#agent .tab span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#agent .tab[aria-selected=true]{flex-shrink:.4;font-weight:700;box-shadow:inset 1px 1px 0 var(--win-ink),inset -1px 0 0 var(--win-ink),inset 0 -2.5px 0 var(--win-ink)}
+:is(#agent,#layers) .tab{flex:0 1 auto;min-width:72px;height:28px;min-height:0;padding:0 9px;border-radius:5px 5px 0 0;justify-content:flex-start}
+:is(#agent,#layers) .tab span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:is(#agent,#layers) .tab[aria-selected=true]{flex-shrink:.4;font-weight:700;box-shadow:inset 1px 1px 0 var(--win-ink),inset -1px 0 0 var(--win-ink),inset 0 -2.5px 0 var(--win-ink)}
 #agent .plus{flex:none;height:28px;min-height:0;padding:0 8px}
 #agent .tabs input{flex:1;min-width:72px;height:26px;font:inherit}
 /* What holds for the project (rules.js): a line of its own over the talk. */

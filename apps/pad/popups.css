@@ -157,6 +157,8 @@ body:is([data-ground=blueprint],[data-ground=blackboard]) :is(#grid,#layers) .ib
 #layers .signs{flex:none;margin:2px 10px 6px}
 #layers .signs button{width:52px;height:44px}
 #layers .signs svg{width:32px;height:32px}
+#layers .tabs{position:sticky;top:0;z-index:2;margin:0 0 4px -4px;padding:0;background:var(--win)}
+#layers .tab{flex:none;min-width:0;padding:0 7px}
 #layers .list{display:flex;flex-direction:column;max-height:none;overflow:visible}
 #layers .section{margin-top:6px;font-size:12px;color:var(--win-quiet)}
 #layers .sort{flex:none;width:18px;height:18px;margin-right:2px}

@@ -124,6 +124,21 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Would reverse it:** people who hide a layer and wonder that it still shows elsewhere, though the title says where.
 - **Tests:** `crates/drafting/tests/drafting/layers.rs`, `crates/engine/tests/engine/elevations.rs`, `tools/pad-check/layers.mjs`.
 
+## Systems over the layers are tabs, four of them from the start (V237, V256, V368, 2027-01-02)
+
+- **Status:** the owner decided that there are groups over the layers, as tabs, four from the start and one's own. How they work is ours.
+- **Decision.** The group of a layer is the `system` it had already: one level, and no new field, so an old file is as it was. Structure,
+  Facade, Interior and Services are there while nothing is in them, and no file says so. A project that writes one in another case keeps
+  its own spelling. All lists every layer, folded by system as before; a tab lists its own alone, and its row fades, hides, locks or
+  chooses all of them. The eye works where the title says. A layer made on a tab, or dropped on it, is in that system.
+- **What a part is suggests it.** A layer that is made by name for a part goes in the system of what the part is: wall, slab, roof, column,
+  beam and stair in Structure, a window in Facade, door, railing, covering and furniture in Interior. A layer that is there is left as it is.
+- **By call.** `layer` with a `system` and no `layer` shows, hides, fades or locks all of it, with a `view` in one drawing.
+- **Rejected:** a second grouping beside the systems (two words for one thing); layers moved by themselves when a part is given a role (what
+  a person has sorted would move).
+- **Would reverse it:** layers that belong to two groups at once.
+- **Tests:** `crates/drafting/tests/drafting/layers.rs`, `tools/pad-check/layers.mjs`.
+
 ## The project is a book, and a page shows a figure through a placed view (V93, 2026-12-22)
 
 - **Status:** decided 2026-12-22. It changes how "One transaction for a linked project" is built, not what it promises.

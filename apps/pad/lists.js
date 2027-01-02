@@ -11,7 +11,7 @@ import { SheetList } from './sheetlist.js';
 
 const TITLE = 'Layers, drawings and sketches (Ctrl 3)';
 /** Each list by its sign and its name, and the least width it needs, px: a sketch has all its settings in its row. */
-const LISTS = { sketches: ['trace', 'Sketches', 372], drawings: ['figure', 'Drawings', 0], layers: ['layers', 'Layers', 0] };
+const LISTS = { sketches: ['trace', 'Sketches', 372], drawings: ['figure', 'Drawings', 0], layers: ['layers', 'Layers', 316] };
 const FIRST = { sketch: 'sketches', design: 'drawings', '3d': 'layers' };
 
 export class Lists {

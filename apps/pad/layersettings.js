@@ -16,7 +16,7 @@ const NONE = 'None';
 const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 export class LayerSettings {
-  /** `of` is the window that opened it; `systems` are names on offer. */
+  /** `of` is the window that opened it; `systems()` are names on offer. */
   constructor(send, of, systems) {
     Object.assign(this, { send, of, systems, asks: false });
     this.popup = new Popup('layer-settings', 'Layer settings');
@@ -46,7 +46,7 @@ export class LayerSettings {
       if (this.asks) return this.lost(layers, now);
       const used = this.list.map((l) => l.system);
       return [
-        listed('Name', { value: now, texts: this.systems.filter((s) => !used.includes(s)) }, (to) => {
+        listed('Name', { value: now, texts: this.systems().filter((s) => !used.includes(s)) }, (to) => {
           const was = now;
           now = to;
           this.of.call(was, to);
@@ -85,7 +85,7 @@ export class LayerSettings {
     if (l.colour && !palette.some((p) => p.colour === l.colour)) colours.push(swatch(l.colour, l.colour, l.colour));
     const colour = keys('Colour', colours, (c) => set({ colour: c }));
     colour.classList.add('wrap');
-    const held = new Set([NONE, ...this.list.map((x) => x.system).filter(Boolean), ...this.systems]);
+    const held = new Set([NONE, ...this.systems()]);
     const system = listed('System', { value: l.system ?? NONE, texts: [...held] }, (to) => to !== (l.system ?? NONE) && set({ system: to === NONE ? '' : to }));
     const hide = { text: 'Hide everywhere', title: 'Hidden in every drawing and in 3D; the eye hides it in one', pressed: l.hidden, run: () => set({ hidden: !l.hidden }) };
     return [kind, KEPT[l.kind] ? note(`New ${KEPT[l.kind]} goes here by itself.`) : null, weight, dash, colour, system, actions([hide, this.remove([l], 'The layer and what lies on it: asks first')])];
