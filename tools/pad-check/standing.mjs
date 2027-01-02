@@ -162,7 +162,8 @@ try {
   await old.size(1200, 900);
   await old.open(`${url()}&book=concrete-house`);
   await ready(old);
-  const own = await on(old, () => window.pad.chrome.state.sheets.filter((s) => s.shows && !s.stands && s.seen !== 'plan').map((s) => s.name));
+  await until(old, () => Boolean(window.pad.chrome.state), (is) => is, 'standing: an older one has its first frame');
+  const own = await on(old, () => window.pad.pad.chrome().sheets.filter((s) => s.shows && !s.stands && s.seen !== 'plan').map((s) => s.name));
   await on(old, drawing, own[0]);
   const names = await all(old, 'an older one');
   check(own.length > 0 && own.every((name) => names.includes(name)), `standing: which keeps its own: ${own}`);
