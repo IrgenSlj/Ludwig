@@ -78,7 +78,8 @@ try {
   await drawn(tab);
   check((await on(tab, blue)) === 'false,false,false', 'every view: nothing is picked, and nothing is blue');
 
-  await tab.click(...(await on(tab, place, [2000, -1500])));
+  // At the right of the scale bar, which lies over the line since the views begin at the window's edge.
+  await tab.click(...(await on(tab, place, [4000, -1500])));
   await until(tab, blue, (t) => t === 'true,true,true', 'every view: a line picked on the ground is blue in both views of it and on the front');
   await shot('line');
   await tab.key('Escape');
