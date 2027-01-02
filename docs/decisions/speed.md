@@ -1,0 +1,32 @@
+# Decisions: what loads, is worked out and is painted when
+
+Ludwig has to stay fast while it grows. Limits hold that, and four rules lead to it.
+The index is [DECISIONS.md](../DECISIONS.md). Sizes: [size.md](size.md).
+
+## Once, in sight, what changed, and then elsewhere (10.1, V565 to V567, 2027-01-02)
+
+- **Decision.** In this order:
+  1. What follows from the book is worked out once and kept until the book changes (`sketchbook/pad/once.rs`). A test build works it out each time and compares.
+  2. What is in sight comes first, in the frame of the hand. All else waits until the hand rests, in slices under 50 ms, and is dropped when it is outdated.
+  3. Only what changed goes from the session to the solids, to the screen and to the file.
+  4. Only then work goes to a thread of its own: after the first three there may be none left for it.
+- **The limits**, held by `tools/pad-check/speed.mjs` on Villa Vergon (391 parts, 15,875 lines), with what holds today beside the goal. Today's may only fall:
+  a frame while the hand turns, pans or zooms 17 ms; the window held after a change 50 ms; a drawing opened in 150 ms; 3D checked in 1.5 s.
+- **Evidence.** Ludwig's engine was not what made one wait. Three times it was something that had not changed, done again: the rows of a list, for each frame (50 ms);
+  the whole model written as text to see that it was the same, after each line (74 ms); the shade on the ground, after each line on a flat drawing (up to 230 ms).
+- **What the solids are made from has a sign** (`Book::made_from`): the id, version and nonce of each record in it. Where it is the same the solids, their cuts and
+  their shade stay as they are. The solids' module counts how often it read another model, as a call that is only tried leaves one there.
+- **The graphics are timed a few times and then no more.** To time them the page has to wait for them.
+- **Measured** before and after, on a Mac with a graphics card: the villa turned 50 → 17 ms a frame; its largest plan opened 600 → 182 ms; a line with one view 150 → 56 ms,
+  with four 267 → 56; undo with four 217 → 53. Of what is left of a line nearly all is the save, which writes the whole book (10.5).
+- **Rejected:** memory shared between threads, which needs headers that the public page cannot send; simpler solids far away, as the villa turns at 60 frames without.
+- **What would change it:** a model of some 5,000 parts where a single view takes over 50 ms to work out.
+
+| When | What is there | What joins it |
+|---|---|---|
+| Before the first paint | the page, the drafting module, the sheet in hand | settings, dark (2.9, 2.12) |
+| Right after it, in sight | the solids in 3D, or the open views | two options beside each other (8.2) |
+| When first asked for | files, chalk and paint, analysis | materials made from words (4.20), stamps (5.10), sets to plot (5.2), making |
+| In the frame of the hand | snap, preview, pick, a view that moves | the window at the pointer (2.63), folders (2.60), hide and lock (2.62): they read lists that are kept |
+| When the hand rests | other drawings, the fine shade, small pictures, the save | the rendered look (4.15), weather (4.24), a diagnosis (3.6) |
+| When asked, with a way to stop | export, print, film | other file formats, tool paths |

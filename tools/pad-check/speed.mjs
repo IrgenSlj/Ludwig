@@ -1,0 +1,130 @@
+// How long a hand waits in the largest house that comes with Ludwig, each way that it waits (10.1). The goals are the plan's; what holds today is
+// beside each, and may only fall.
+
+import { check } from './common.mjs';
+import { drawn, on, painted, ready, served, until, wait } from './page.mjs';
+
+/** For each thing the hand does: what is held, in ms, the goal, and what no change may pass today. `frame` is the middle one of the frames while the
+ * hand moves; `held` is the longest time the window is held, at the best of three, but of what is opened the first, which has nothing ready yet;
+ * `up` is from the address. */
+const LIMITS = {
+  'the page answers': { of: 'up', goal: 500, today: 700 },
+  'every solid is checked': { of: 'up', goal: 1500, today: 6500 },
+  'turn in 3D': { of: 'frame', goal: 17, today: 21 },
+  'zoom in 3D': { of: 'frame', goal: 17, today: 21 },
+  'pan on the plan': { of: 'frame', goal: 17, today: 21 },
+  'zoom on the plan': { of: 'frame', goal: 17, today: 21 },
+  'open the plan': { of: 'held', goal: 150, today: 280 },
+  'a line': { of: 'held', goal: 50, today: 95 },
+  'undo': { of: 'held', goal: 50, today: 95 },
+  'four views': { of: 'held', goal: 150, today: 240 },
+  'a line, four views': { of: 'held', goal: 50, today: 95 },
+  'undo, four views': { of: 'held', goal: 50, today: 95 },
+};
+/** How often each is done that holds the window. */
+const TRIES = 3;
+const [X, Y] = [800, 500];
+
+export const speedReport = {};
+const { url, browser, close } = await served();
+const middle = (of) => of.toSorted((a, b) => a - b)[of.length >> 1];
+/** Keeps the time between frames, and how long each task of the page took. */
+const watch = () => {
+  const seen = (window.seen = { frames: [], tasks: [] });
+  let last = 0;
+  const frame = (at) => {
+    if (last) seen.frames.push(at - last);
+    last = at;
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  new PerformanceObserver((list) => seen.tasks.push(...list.getEntries().map((e) => e.duration))).observe({ type: 'longtask' });
+};
+/** A way for the hand there and back, and a turn of the wheel in and out. */
+const way = Array.from({ length: 14 }, (_, i) => [X + 200 * Math.sin(i / 4), Y + 100 * Math.cos(i / 5)]);
+
+try {
+  const tab = await browser.tab();
+  await tab.size(1600, 1000);
+  const from = Date.now();
+  await tab.open(`${url()}&book=villa-vergon`);
+  await ready(tab);
+  const took = { 'the page answers': Date.now() - from };
+  await until(tab, () => document.getElementById('solid-facts').textContent, (f) => /all passed/.test(f), 'speed: the villa stands');
+  took['every solid is checked'] = Date.now() - from;
+  await on(tab, watch);
+
+  const during = async (act, rest) => {
+    await wait(rest);
+    await on(tab, () => Object.values(window.seen).forEach((of) => (of.length = 0)));
+    await act();
+    await drawn(tab);
+    await wait(rest);
+    return on(tab, () => window.seen);
+  };
+  const smooth = async (what, act) => (took[what] = middle((await during(act, 100)).frames));
+  /** The best of a few tries, each with what it undoes after it. */
+  const holds = async (pairs, tries = TRIES) => {
+    for (let i = 0; i < tries; i++) {
+      for (const [what, act] of Object.entries(pairs)) {
+        const { tasks } = await during(act, 500);
+        if (what in LIMITS) took[what] = Math.min(took[what] ?? Infinity, Math.max(0, ...tasks));
+      }
+    }
+  };
+  const wheel = async () => {
+    for (let i = 0; i < 24; i++) await tab.mouse('mouseWheel', X, Y, { deltaX: 0, deltaY: i < 12 ? 60 : -60 });
+  };
+  const show = (...names) => on(tab, (names) => {
+    const { windows, pad } = window.pad;
+    const { sheets } = pad.chrome();
+    windows.shape(names.length > 1 ? 'four' : 'one');
+    names.forEach((name, i) => windows.show(windows.parts[i], name ? { sheet: sheets.find((s) => !s.hidden && s.name.startsWith(name)).id } : { place: 0 }));
+    windows.work(0);
+  }, names);
+  const line = () => on(tab, () => {
+    const { pad, chrome } = window.pad;
+    chrome.on.fx(pad.commit(pad.call({ id: 'line', args: { refs: [[0, 100], [3000, 150]] } })));
+  });
+  const undo = () => on(tab, () => window.pad.send({ do: 'undo' }));
+
+  await show('');
+  await smooth('turn in 3D', () => tab.turn(...way));
+  await smooth('zoom in 3D', wheel);
+  await holds({ 'open the plan': () => show('Floor plan') }, 1);
+  await smooth('pan on the plan', () => tab.pan(...way));
+  await smooth('zoom on the plan', wheel);
+  await holds({ 'a line': line, undo });
+  await holds({ 'four views': () => show('Floor plan', 'South elevation', 'Section', '') }, 1);
+  const read = () => on(tab, () => {
+    const { read, x, rows } = window.pad.solids;
+    return [read.nth, x.solid_reads(), rows.length];
+  });
+  const before = await read();
+  await holds({ 'a line, four views': line, 'undo, four views': undo });
+  check(`${await read()}` === `${before}`, `speed: a line on a drawing has the solids read again: ${before}, then ${await read()}`);
+  // A call that is only tried leaves the model without a part in the module of the solids: with the next line 3D reads it again.
+  const tried = await on(tab, () => {
+    const { pad, solids } = window.pad;
+    const went = pad.call({ id: 'delete_solid', args: { parts: [solids.rows[0].id] } });
+    return [Boolean(went), solids.read.nth, solids.x.solid_reads()];
+  });
+  check(tried[0] && tried[1] !== tried[2], `speed: a part is erased on trial: ${tried}`);
+  await line();
+  await drawn(tab);
+  const after = await read();
+  check(after[0] === after[1] && after[2] === before[2], `speed: 3D has all its solids again after a trial: ${after}`);
+  await undo();
+
+  const card = await painted(tab);
+  for (const [what, { of, goal, today }] of Object.entries(LIMITS)) {
+    const ms = Math.round(took[what]);
+    speedReport[what] = { ms, goal };
+    const said = `speed: ${what}: ${ms} ms${of === 'frame' ? ' a frame' : ''}, at most ${today} today and ${goal} in the end`;
+    if (process.env.SHOWN) console.log(`${ms <= goal ? 'there' : '     '} ${said}`);
+    check(!card || ms <= today, said);
+  }
+  speedReport.card = card;
+} finally {
+  await close();
+}

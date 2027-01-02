@@ -81,6 +81,7 @@ const done = await all(dealt(PARTS, Array.from({ length: of }, (_, at) => (at ==
 // Its opening and the hand on it are timed, so they run after the others: beside some forty browsers it took 20 s on the check's machine (2026-12-24).
 const house = mine(1) && (await timed('house'));
 const hand = mine(1) && (await timed('keeps-up'));
+const speed = mine(1) && (await timed('speed'));
 // It writes a book of 8.5 MB to the browser's database again and again: 9 s alone, 28 to 75 s beside three others, and twice
 // it had no answer within the minute (2026-12-29).
 const store = mine(2) && (await timed('store'));
@@ -102,6 +103,7 @@ if (done.solid) report.solid = { raw: done.solid.sBytes.length, gzip: sizes.soli
 if (done.section) report.section = done.section.sectionReport;
 if (house) report.house = house.houseReport;
 if (hand) report.hand = hand.handReport;
+if (speed) report.speed = speed.speedReport;
 if (store) report.store = store.storeReport;
 Object.assign(report, { timings, fails });
 console.log(JSON.stringify(report, null, 2));

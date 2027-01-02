@@ -240,6 +240,10 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 
 - One table for every setting (V259, V260, 2.9, 2026-12-31)
 
+## What loads, is worked out and is painted when: [decisions/speed.md](decisions/speed.md)
+
+- Once, in sight, what changed, and then elsewhere (10.1, V565 to V567, 2027-01-02)
+
 ## How big the pages' modules may grow: [decisions/size.md](decisions/size.md)
 
 - Ludwig Pad's module budget (V28, 2026-12-16)

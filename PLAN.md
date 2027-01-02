@@ -13,7 +13,7 @@ The one list of open work. A finished step leaves this file: git has its commit,
 
 Villa Vergon, the owner's own house, comes with it. What each finished step left behind stands in the documents, which were read against them on 2027-01-01 (V488).
 
-**Speed comes first now** (V565 to V567). In the villa (391 parts, 15,875 lines) 3D turned and a plan panned at 20 frames a second; both run at the screen's 60 since one list is worked out once a revision. Its largest plan still takes 600 ms to open, a line with four views open holds the window for 267 ms, and its solids are all checked after 4.8 s.
+**Speed comes first now** (V565 to V567; [the rules and limits](docs/decisions/speed.md)). On the villa 3D turns and a plan moves at the screen's 60 frames, its largest plan opens in 182 ms, and a line holds the window for 56. Its solids are all checked after 5 s; the goal is 1.5.
 
 Check Rust, advice and site publication separately at the pushed commit. A failed publish leaves the older site. `crates/cli/tests/cli/odd_input.rs` feeds the program random calls and damaged files, 400,000 of them each night; what it finds comes before all else.
 
@@ -52,7 +52,7 @@ small step, two to three for a large one.
 
 | | Steps, in this order | What one can do after it | Hours |
 |---|---|---|---|
-| 1 | 10.1, 10.2, 10.3, 10.5, 10.4, 10.6, 10.7 | The villa opens at once, and nothing one does in it waits; a file of 3 MB and not 10 | 20 |
+| 1 | 10.2, 10.3, 10.5, 10.4, 10.6, 10.7 | The villa opens at once, and nothing one does in it waits; a file of 3 MB and not 10 | 20 |
 | 2 | the rest of 2.62, 2.63, 2.64, 2.60 | What is hidden is hidden in all standing views; the window at the pointer has hide, lock, layer, group, block, type and properties in groups; names known from a drafting program or a modeller work; sketches, drawings, layers and scenes lie in folders | 13 |
 | 3 | 5.11, 7.8, 2.65, 2.66 | Small faults found on the villa are gone: a page that gives no PDF, a sketch without what it lies on, a floor plan by call, a name without end | 4 |
 | 4 | 8.7, 2.56, 2.67, 2.68 | A part says what it is, by a type and a number; a door in a wall by one command, and a list of the doors; what is on one floor is found and shown alone | 9 |
@@ -95,16 +95,15 @@ What the plan leaves open. No step waits: what stands in the second column is bu
 
 ## 10. The core: fast, small, lasting
 
-What loads, is worked out and is painted when (V565 to V567). Code: `sketchbook/pad`, `book/edit/recut.rs`, `solid-web`, `apps/pad`. Check: the villa, by 10.1. Every later step keeps within its limits, and says what it costs.
+What loads, is worked out and is painted when (V565 to V567). Code: `sketchbook/pad`, `book/edit/recut.rs`, `solid-web`, `apps/pad`. Check: the villa, by `tools/pad-check/speed.mjs`. Every later step keeps within its limits, and says what it costs.
 
 | Step | Work | Done when |
 |---|---|---|
-| 10.1 | **Limits that a check holds**, on the villa: a frame while one turns, pans or zooms 17 ms; the window held after a change 50 ms at most; a drawing opened in 150 ms; 3D to work with in 1.5 s. And one page of the documents: what loads and is painted when, for what is built and what is planned | The check is red on the version before the list was kept, and green at the end of this group; until then it holds the numbers of the day, which may only fall |
 | 10.2 | **What is in sight first** (finding 1, with 6.18): 3D and the open views at once, each other drawing when the hand rests, in slices of under 50 ms. What was worked out for a revision that has passed is dropped | The villa stands in 3D in under 1.5 s with all its drawings; a page or an export waits for what it needs and never holds an old cut |
-| 10.3 | **Only what changed travels.** After each change the whole model goes to the solids as text and is read anew, and is compared as text. It becomes the changed records with their revision, and all of it again where the two disagree | A line with four views open holds the window under 50 ms; after a thousand random changes the solids are the same bits as from the whole book |
+| 10.3 | **Only what changed travels.** A change that no solid is made from sends nothing any more. One of a solid still sends the whole model as text, which is read anew. It becomes the changed records with their sign, and all of it again where the two disagree | A wall of the villa moved with four views open holds the window under 50 ms, in the check of the limits; after a thousand random changes the solids are the same bits as from the whole book |
 | 10.4 | **Heavy work off the hand's thread:** the solids in a worker of their own, a trial first. It stays only if the numbers win on this computer, on the tablet and on the phone, and if the page still works where there is none | The trial's numbers before and after; then a union that takes a second leaves every frame at 17 ms |
 | 10.5 | **Light saving** (findings 2, 3 and 8): lines worked out from the model are not saved, keys of order stay short, and a change is saved as a change, with the whole file at rest. Its round stands alone | The villa saved from a window is under 3.5 MB and not 10; a program killed while it saves loses nothing that was said to be saved; an older file is written back unchanged |
-| 10.6 | **Memory** (finding 25): the program with the villa open held 450 MB in a build for testing. Measured in a release build with a window, at the start and after an hour of work, then a limit | The number stands in 10.1's check, and an hour of work does not raise it |
+| 10.6 | **Memory** (finding 25): the program with the villa open held 450 MB in a build for testing. Measured in a release build with a window, at the start and after an hour of work, then a limit | The number stands in the check of the limits, and an hour of work does not raise it |
 | 10.7 | **The large modules by what they answer for:** the session's `pad/mod.rs`, the 3D `host.rs` and its tests, `in_space.rs`; fewer circles between modules | No file over 1,000 lines in what this group touched, and the five numbers lower than before it |
 
 ## 2. Hand aids and windows
