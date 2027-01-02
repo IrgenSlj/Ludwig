@@ -1,8 +1,11 @@
 //! `ludwig.sketch/1`: a book as JSON. Field order is fixed, so the same book always writes the same bytes. The
 //! forms of the records are in [`records`].
 
+mod clean;
 mod fill;
 mod records;
+
+pub use clean::{Clean, clean};
 
 use crate::Point2;
 use crate::json::{self, FromJson, Value};

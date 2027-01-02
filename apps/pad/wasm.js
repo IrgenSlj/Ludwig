@@ -123,11 +123,7 @@ export class Files {
   /** The sheet as 'svg', 'pdf' or 'dxf' bytes, and what was left out in words; throws with the reason for none. */
   async write(kind, sheet, book) {
     const request = enc.encode(`${kind}\n${sheet}\n${book}`);
-    return this.ask(request, (x, read) => {
-      const out = x.files_write(request.length);
-      if (out & REFUSED) throw new Error(dec.decode(read(out & 0x7fffffff)));
-      return { bytes: read(out), told: dec.decode(read(x.files_told())) };
-    });
+    return this.ask(request, (x, read) => written(x, x.files_write(request.length), read));
   }
 
   /** All pages of the book as one file, and what of them is not as the model has it, a line each; no bytes where that is to be
@@ -162,16 +158,15 @@ export class Files {
     return { book, parts: head.parts.map(({ name, type, size }) => ({ name, blob: new Blob([next(size)], { type }) })) };
   }
 
-  /** The bytes of the `.mies` file that holds `book` and `parts`, `{ name, blob }` each. */
-  async save(book, parts) {
+  /** The `.mies` file that holds `book` and `parts`, `{ name, blob }` each: its bytes, and in words what is not in it where it is `clean`,
+   *  without what was deleted and without the talks. */
+  async save(book, parts, clean = false) {
     const text = enc.encode(book);
     const all = await Promise.all(parts.map(({ blob }) => blob.arrayBuffer()));
     const rows = parts.map(({ name, blob }) => ({ name, type: blob.type, size: blob.size }));
-    const head = enc.encode(`${JSON.stringify({ book: text.length, parts: rows })}\n`);
+    const head = enc.encode(`${JSON.stringify({ book: text.length, parts: rows, clean })}\n`);
     const message = new Uint8Array(await new Blob([head, text, ...all]).arrayBuffer());
-    const [out, answer] = await this.ask(message, (x, read) => answered(x.files_save(message.length), read));
-    if (out & REFUSED) throw new Error(dec.decode(answer));
-    return answer;
+    return this.ask(message, (x, read) => written(x, x.files_save(message.length), read));
   }
 
   /** Puts a request into the module's buffer and gives what `call` makes of the module and of `read`, which copies an answer of `len`
@@ -182,6 +177,12 @@ export class Files {
     new Uint8Array(x.memory.buffer, ptr, bytes.length).set(bytes);
     return call(x, (len) => new Uint8Array(x.memory.buffer, x.io_ptr(), len).slice());
   }
+}
+
+/** The file that a call wrote, and in words what is not in it; throws with the reason for none. */
+function written(x, out, read) {
+  if (out & REFUSED) throw new Error(dec.decode(read(out & 0x7fffffff)));
+  return { bytes: read(out), told: dec.decode(read(x.files_told())) };
 }
 
 /** What a call answered, and the bytes of it. */

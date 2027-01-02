@@ -20,8 +20,9 @@ export class Mies {
     this.beside = name ? pictures.beside(name).catch(() => []) : [];
   }
 
-  /** The file for `book`, but for its parts named in `less`; `missing` counts the pictures this browser does not have. */
-  async write(book, less = []) {
+  /** The file for `book`, but for its parts named in `less`; `missing` counts the pictures this browser does not have.
+   *  A `clean` one is to hand on, without what was deleted and without the talks; `told` says what that was. */
+  async write(book, less = [], clean = false) {
     const parts = (await this.beside).filter((p) => !less.includes(p.name));
     let missing = 0;
     for (const hash of this.named()) {
@@ -29,7 +30,8 @@ export class Mies {
       if (blob) parts.push({ name: MEDIA + hash, blob });
       else missing++;
     }
-    return { blob: new Blob([await this.files.save(book, parts)], { type: TYPE }), missing };
+    const { bytes, told } = await this.files.save(book, parts, clean);
+    return { blob: new Blob([bytes], { type: TYPE }), missing, told };
   }
 
   /** What a program that keeps the file is given for `book`: the text alone where nothing stands beside it, as the program

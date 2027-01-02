@@ -60,7 +60,11 @@ pub extern "C" fn io_reserve(n: u32) -> u32 {
 pub extern "C" fn files_write(n: u32) -> u32 {
     let mut request = IO.with(|io| std::mem::take(&mut *io.borrow_mut()));
     request.truncate(n as usize);
-    let written = String::from_utf8(request).map_err(|_| "the book is not UTF-8 text".into()).and_then(|r| write(&r));
+    told(String::from_utf8(request).map_err(|_| "the book is not UTF-8 text".into()).and_then(|r| write(&r)))
+}
+
+/// Leaves a file in the buffer, and what it left out where [`files_told`] finds it.
+fn told(written: Result<Written, String>) -> u32 {
     match written {
         Ok(Written { bytes, told }) => {
             TOLD.with(|t| *t.borrow_mut() = told);
@@ -98,7 +102,9 @@ pub extern "C" fn files_open(n: u32) -> u32 {
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn files_save(n: u32) -> u32 {
-    answered(n, file::save)
+    let mut message = IO.with(|io| std::mem::take(&mut *io.borrow_mut()));
+    message.truncate(n as usize);
+    told(file::save(&message))
 }
 
 /// What the last file left out, in words; its length, 0 for nothing.

@@ -121,6 +121,25 @@ try {
   });
   check(written === 'Kiosk.mies,true,true', `file: a file in a chosen place: ${written}`);
 
+  // A copy to hand on has nothing in it that was deleted; what is open keeps it, and its name and place.
+  const copied = await on(tab, async () => {
+    const { pad, chrome: { file } } = window.pad;
+    const gone = (book) => JSON.parse(book).sheets.flatMap((s) => s.items).filter((i) => i.meta.deleted).length;
+    const press = (text) => [...document.querySelectorAll('#file button')].find((b) => b.textContent === text).click();
+    const drawn = JSON.parse(pad.book()).sheets.find((s) => s.items.some((i) => !i.meta.deleted));
+    window.pad.send({ do: 'select', sheet: drawn.head.meta.id });
+    pad.commit(pad.call({ id: 'delete', args: { items: [drawn.items.find((i) => !i.meta.deleted).meta.id] } }));
+    const [was, { name }] = [gone(pad.book()), file.project];
+    const saved = new Promise((ok) => (HTMLAnchorElement.prototype.click = function () { ok([this.download, this.href]); }));
+    press('Save as');
+    press('Clean copy');
+    document.querySelector('#file .yes').click();
+    const [called, href] = await saved;
+    const { book } = await file.mies.read(new Uint8Array(await (await fetch(href)).arrayBuffer()));
+    return [called, was > 0, gone(book), gone(pad.book()) === was, file.project.name === name].join();
+  });
+  check(copied === 'Kiosk.mies,true,0,true,true', `file: a clean copy: ${copied}`);
+
   // A project gets another name in place, the open one too: Enter keeps it, Escape and an empty name leave the old one.
   await tab.open(url());
   await ready(tab);

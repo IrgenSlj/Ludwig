@@ -22,6 +22,8 @@ const FORMATS = {
   dxf: ['DXF', 'Lines, for other CAD programs'], step: ['STEP', 'Solids, for other CAD programs'], laser: ['For laser', 'Cutting lines, with the width of the beam'],
   text: ['Text', 'All of the drawing, on the clipboard'], issue: ['Issue', 'All sheets as PDF, checked against the model'],
 };
+/** Where a copy to hand on goes, in the question of Save as: `File::clean` has what is not in it. */
+const CLEAN = 'clean';
 /** A picture of a project, px, as sharp as a fine screen shows it. */
 const PICTURE = [286, 184];
 
@@ -277,12 +279,14 @@ export class FileWindow extends Hanging {
       ];
     }
     const named = field('Name', { value: asks.name }, (name) => (asks.name = name || asks.name));
-    const place = this.beside ? null : oneOf('Place', [
-      { value: false, text: 'In this browser', pressed: !asks.file, title: 'Among your projects, as a picture' },
-      { value: true, text: 'As a file', pressed: asks.file, title: 'A .mies file, among the downloads' },
+    const place = oneOf('Place', [
+      ...(this.beside ? [] : [{ value: false, text: 'In this browser', pressed: !asks.file, title: 'Among your projects, as a picture' }]),
+      { value: true, text: 'As a file', pressed: asks.file === true, title: 'A .mies file, among the downloads' },
+      ...(asks.then ? [] : [{ value: CLEAN, text: 'Clean copy', pressed: asks.file === CLEAN, title: 'A .mies file to hand on, without what was deleted and without your talks. The open project stays as it is' }]),
     ], (file) => ((asks.file = file), this.again()));
     const save = async () => {
       this.asks = null;
+      if (asks.file === CLEAN) return (await this.clean(asks.name)), this.again();
       this.handle = this.project && (this.project.handle = undefined); // a place is asked for anew
       const done = await this.put({ id: asks.file ? undefined : crypto.randomUUID(), name: asks.name });
       if (done && asks.then) return asks.then();
@@ -457,6 +461,18 @@ export class FileWindow extends Hanging {
     Object.assign(this, { message, recovery });
     this.fill();
     if (message) this.toast(message);
+  }
+
+  /** Hands on a copy of what is open: without what was deleted, and without the talks. What is open stays so, and saved where it was. */
+  async clean(name) {
+    try {
+      const { blob, missing, told } = await this.mies.write(this.pad.book(), [], true);
+      this.book(blob, name);
+      this.toast(`${told}.`);
+      this.without(missing);
+    } catch (e) {
+      this.toast(`The copy was not made: ${e.message}`);
+    }
   }
 
   /** Saves the book as a file; `given` is another than the one that is open, or its promise. Says whether it did. */

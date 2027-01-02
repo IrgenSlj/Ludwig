@@ -46,6 +46,7 @@ pub fn run(args: Vec<String>) -> ExitCode {
         "step" => stepped(args),
         "issue" => issue::run(args),
         "new" => call::new(args),
+        "clean" => call::clean(args),
         "call" => call::run(args),
         "import" => import::run(args),
         name => report(name, args).and_then(print),

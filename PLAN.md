@@ -53,8 +53,7 @@ Each line is one to five rounds.
 
 | | Steps, in this order | What one can do after it | Hours |
 |---|---|---|---|
-| 1 | 8.6, 2.55 | **The house of 4 x 4 first** (V539, V540): a clean copy of a file; a part's places one by one; a cut that says what it reaches | 3 |
-| 2 | 4.16 | The plot, the slope and the water of that house as what they are | 3 |
+| 2 | 4.16 | **The house of 4 x 4 first** (V539, V540): the plot, the slope and the water of that house as what they are | 3 |
 | 3 | 2.56, 4.25 | A door in a wall by one command; a floor laid in tiles round an opening | 6 |
 | 4 | 2.57, 2.58, 2.59 | A whole project moved; a stair with its walls and its opening; cabinets and furniture to measure | 7 |
 | 5 | 5.7, once the owner has said yes to the result | That house comes with Ludwig, and the old one leaves | 4 |
@@ -100,7 +99,6 @@ Code: `plane/src/snap.rs`, `sketchbook` (tool, instrument, pad), `apps/pad`. Che
 | Step | Work | Done when |
 |---|---|---|
 | 2.9 | Settings, what is left: the window made from the table, with search, groups and what was changed (V259, V260, DS12). How it looks is the owner's | No kept value without a row; an agent never changes its own limits, keys or models |
-| 2.55 | **Places one by one** (V539, notes 84 and 96): a call adds places to a part or takes some away without the whole list; the answer of a cut says in how many of its part's places it counts; where two outlines of a loft must change together, the refusal says so | 176 tiles lose the nine at an opening by one short call; a cut in one of four places is told in the answer and in the window |
 | 2.56 | **A door in a wall** (V539): the wall picked, a point on it, width and height. It makes the opening, the leaf and, in plan, its swing, and they go along when the wall moves | By hand and by call, in a wall that stands in several places too; the plan shows the swing, the quantities the opening |
 | 2.57 | **Move everything** (V524, notes 81 and 82): the whole project by a vector, or a point of it to 0,0,0, with cuts, drawings, sketches and kept views | The house of 4 x 4 moved by one call and one Undo; every distance in it is as before, and a sketch lies over the model where it lay |
 | 2.58 | **A stair with what belongs to it** (V539): the opening in the floor over it, and walls along it, round a corner too. The stair itself turns already | The stair of the house of 4 x 4 by two calls; clear height told |
@@ -190,7 +188,6 @@ Code: `book` (format, edit). Check: `book`, `cli`, every older file in `fixtures
 | Step | Work | Done when |
 |---|---|---|
 | 8.2 | Options of one design, side by side in one project (V455, V490): models as a list, the one in hand live, a locked one frozen, an eye shows another faint beside it (ON8) | Freeze, look, go on from an old one and come back, each one undo |
-| 8.6 | **A clean copy of a file** (V539, note 85): Save as, without what was deleted, the talks or hidden helpers that nothing uses; it asks for each. The file in hand stays as it is | The house of 4 x 4 as a clean copy has the same solids and drawings to the bit, and nothing deleted in it |
 | 8.4 | The commands Option and Compare on them (X14): what differs, in the picture and in numbers: areas, volumes, parts | Two options of one house compared by hand and by call, with the same numbers |
 
 ## The code, in every round

@@ -256,3 +256,15 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Evidence:** `book/tests/book/file.rs` (damaged files among them), `a_command_keeps_what_stands_beside_the_book` (cli),
   `tools/pad-check/mies.mjs`.
 - **Would reverse:** files so large that reading one whole is too slow.
+
+## A clean copy is made on demand, by the ids alone (8.6, V539, 2027-01-02)
+
+- **Decision.** The project keeps what is deleted, as Restore needs it. A copy to hand on leaves it out (`book::format::clean`), by Save as,
+  Clean copy, or `ludwig draft clean`. It is a copy: the open project, its name and its place stay.
+- **What something names stays,** though it is deleted: a layer whose look its lines keep, a thing that a run of a recipe counts. The ids are looked
+  for in the text of all that stays, so a new kind of thing needs no rule of its own. A word that happens to be an id keeps one thing too many, never
+  one too few.
+- **With it go** pictures that nothing shows then, the talks with the agent, and what a program that keeps the file wrote for itself.
+- **Rejected:** cleaning at every save (Restore would find nothing, and nobody was asked); a rule for each kind of thing (the next kind would be forgotten).
+- **Limit.** Lines that views make from the solids are in it: what has no engine reads them (8.1). A hidden shape that no cut uses is the person's to delete.
+- **Would reverse:** undo that lives in the file (3.8), which needs its own answer to what a clean copy keeps.

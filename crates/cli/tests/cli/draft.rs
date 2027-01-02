@@ -543,3 +543,31 @@ fn a_call_that_makes_a_thousand_things_is_answered_in_short() {
     let made = json(&["call", path, "array", &array], "");
     assert_eq!((made["made"].as_array().unwrap().len(), &made["made_count"]), (200, &serde_json::json!(1599)));
 }
+
+/// One line is deleted in it: the copy has it no more, the book keeps it, and a file that is there is not written over.
+#[test]
+fn a_clean_copy_leaves_the_book_as_it_is() {
+    let dir = std::env::temp_dir().join(format!("ludwig-clean-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let at = |name: &str| dir.join(name).to_str().unwrap().to_owned();
+    let (book, copy) = (at("book.json"), at("Copy.mies"));
+    let mut all = Book::from_json(BOOK).unwrap();
+    let gone = all.sheets.iter().flat_map(|s| &s.items).filter(|i| i.meta.deleted).count();
+    all.sheets.iter_mut().flat_map(|s| &mut s.items).rfind(|i| !i.meta.deleted).unwrap().meta.deleted = true;
+    let text = all.to_json();
+    std::fs::write(&book, &text).unwrap();
+
+    let made = run(&["clean", &book, &copy], "");
+    let said = String::from_utf8(made.stderr).unwrap();
+    assert!(made.status.success() && said.starts_with("Left out: "), "{said}");
+    let bytes = std::fs::read(&copy).unwrap();
+    let read = Book::from_json(&file::read(&bytes).unwrap().book).unwrap();
+    let count = |book: &Book| book.sheets.iter().map(|s| s.items.len()).sum::<usize>();
+    assert!(count(&read) < count(&all) && count(&all) - count(&read) <= gone + 1);
+    assert_eq!(std::fs::read_to_string(&book).unwrap(), text);
+
+    let again = run(&["clean", &book, &copy], "");
+    assert!(String::from_utf8(again.stderr).unwrap().contains("is there already"));
+    assert_eq!(std::fs::read(&copy).unwrap(), bytes);
+    std::fs::remove_dir_all(&dir).unwrap();
+}

@@ -7,11 +7,12 @@ use super::fail::{Done, Fail};
 use super::help;
 use ludwig_agent::port::{Document, Proposed, Query, Scope};
 use ludwig_agent::tools::Table;
-use ludwig_book::file::File;
+use ludwig_book::file::{File, Handed};
+use ludwig_book::model::Book;
 use ludwig_local::saved_file::{OpenedFile, SaveError};
 use serde_json::{Value, json};
 use std::io::{self, IsTerminal, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// An empty drawing. A file that is there stays as it is. A name with no ending gets Ludwig's own, `.mies`.
 pub fn new(args: &[String]) -> Done {
@@ -24,23 +25,40 @@ pub fn new(args: &[String]) -> Done {
     if !named {
         path.set_extension("mies");
     }
-    let there = || Fail::file(format!("{path:?} is there already: nothing was written"));
-    let mut file = OpenedFile::open(&path).map_err(|e| Fail::file(format!("opening {path:?}: {e}")))?;
-    if file.bytes().is_some() {
-        return Err(there());
-    }
     let pad = pad();
-    let book = File { book: format!("{}\n", pad.book().to_json()).into(), parts: Vec::new() };
-    file.save(encode(&path, book).map_err(Fail::file)?).map_err(|why| match why {
-        SaveError::Changed => there(),
-        SaveError::Io(e) => Fail::file(format!("writing {path:?}: {e}")),
-        SaveError::Uncertain(e) => Fail::file(format!("{path:?} is written, but the disk did not say it is kept: {e}")),
-    })?;
+    make(&path, File { book: format!("{}\n", pad.book().to_json()).into(), parts: Vec::new() })?;
     if !named {
         eprintln!("made {}", path.display());
     }
     writeln!(io::stdout().lock(), "{}", pad.active_sheet().0)
         .map_err(|e| Fail::file(format!("writing the sheet's id: {e}")))
+}
+
+/// Writes the copy of a book to hand on ([`File::clean`]), and says what is not in it.
+pub fn clean(args: &[String]) -> Done {
+    let [from, to] = args else { return Err(Fail::usage("clean")) };
+    let bytes = std::fs::read(from).map_err(|e| Fail::file(format!("reading {from:?}: {e}")))?;
+    let unread = |why: String| Fail::file(format!("{from:?}: {why}"));
+    let handed = ludwig_book::file::read(&bytes).map_err(|e| unread(e.to_string()))?.clean();
+    let Handed { file, told } = handed.map_err(|e| unread(e.to_string()))?;
+    Book::from_json(&file.book).map_err(|e| unread(e.to_string()))?;
+    make(Path::new(to), file)?;
+    eprintln!("{told}");
+    Ok(())
+}
+
+/// Writes a file where none is.
+fn make(path: &Path, file: File<'_>) -> Done {
+    let there = || Fail::file(format!("{path:?} is there already: nothing was written"));
+    let mut opened = OpenedFile::open(path).map_err(|e| Fail::file(format!("opening {path:?}: {e}")))?;
+    if opened.bytes().is_some() {
+        return Err(there());
+    }
+    opened.save(encode(path, file).map_err(Fail::file)?).map_err(|why| match why {
+        SaveError::Changed => there(),
+        SaveError::Io(e) => Fail::file(format!("writing {path:?}: {e}")),
+        SaveError::Uncertain(e) => Fail::file(format!("{path:?} is written, but the disk did not say it is kept: {e}")),
+    })
 }
 
 struct Asked {

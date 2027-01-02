@@ -50,7 +50,7 @@ try {
   const like = plain.sheets[0].items[0];
   plain.sheets[0].items.push({ ...like, meta: { ...like.meta, id: 'photo' }, body: { kind: 'image', hash, w: 9, h: 9 } });
   const text = JSON.stringify(plain);
-  const made = await files.save(text, [energy, { name: `media/${hash}`, blob: new Blob([PNG], { type: 'image/png' }) }]);
+  const { bytes: made } = await files.save(text, [energy, { name: `media/${hash}`, blob: new Blob([PNG], { type: 'image/png' }) }]);
   const want = { [`media/${hash}`]: `image/png ${PNG.toString('hex')}`, [energy.name]: 'application/x-energy 00ff0a' }; // by name
   const opened = await on(tab, open, [...made]);
   check(opened && JSON.stringify(await on(tab, names)) === JSON.stringify([hash]), `a file with a picture opens: ${opened}`);

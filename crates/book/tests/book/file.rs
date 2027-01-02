@@ -97,3 +97,29 @@ proptest! {
         }
     }
 }
+
+/// A picture that only a deleted thing shows goes with it; what nobody here knows stays, as it may be the drawing's.
+#[test]
+fn a_file_to_hand_on_has_no_talks_and_no_picture_that_nothing_shows() {
+    let [shown, idle] = [&b"shown"[..], b"idle"].map(|b| Part::picture("image/png", Cow::Borrowed(b)));
+    let item = |id: &str, picture: &Part<'_>, gone: &str| {
+        let hash = picture.name.strip_prefix("media/").unwrap().to_owned();
+        format!(r#"{{"meta":{{"id":"{id}"{gone}}},"body":{{"picture":"{hash}"}}}}"#)
+    };
+    let (a, b) = (item("a", &shown, ""), item("b", &idle, r#","deleted":true"#));
+    let book = format!(r#"{{"sheets":[{{"head":{{"meta":{{"id":"s"}}}},"items":[{a},{b}]}}]}}"#);
+    let parts = vec![
+        shown.clone(),
+        idle,
+        part("talks.json", "application/json", b"{}"),
+        part("host/saves.json", "application/json", b"[]"),
+        part("model/energy.bin", "application/octet-stream", b"x"),
+    ];
+    let handed = File { book: Cow::Owned(book), parts }.clean().unwrap();
+    let names: Vec<_> = handed.file.parts.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(names, [shown.name.as_str(), "model/energy.bin"]);
+    assert_eq!(handed.told, "Left out: 1 deleted thing and the talks");
+    assert!(!handed.file.book.contains(r#""id":"b""#));
+    let again = handed.file.clean().unwrap();
+    assert_eq!(again.told, "Nothing had to be left out");
+}

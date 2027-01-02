@@ -4,6 +4,7 @@ mod across;
 mod burn;
 mod card;
 mod chosen;
+mod clean;
 mod collage;
 mod common;
 mod construction;

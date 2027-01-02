@@ -3,14 +3,17 @@
 //! Both ways the page and this module pass one message: a line that says how long the book is and names each part, then the
 //! bytes of them all in that order.
 
-use ludwig_book::file::{self, File, Part};
+use crate::Written;
+use ludwig_book::file::{self, File, Handed, Part};
 use ludwig_book::json::{self, Error, Fields, FromJson, Out, ToJson, Value};
 use std::borrow::Cow;
 
-/// `{"book": 120, "parts": [{"name": "media/…", "type": "image/png", "size": 3400}]}`, sizes in bytes.
+/// `{"book": 120, "parts": [{"name": "media/…", "type": "image/png", "size": 3400}]}`, sizes in bytes; with `"clean": true` the file is
+/// one to hand on ([`File::clean`]).
 struct Head {
     book: u32,
     parts: Vec<Row>,
+    clean: bool,
 }
 
 struct Row {
@@ -28,7 +31,7 @@ impl ToJson for Head {
 impl FromJson for Head {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
-        Ok(Self { book: f.req("book")?, parts: f.req("parts")? })
+        Ok(Self { book: f.req("book")?, parts: f.req("parts")?, clean: f.or("clean", false)? })
     }
 }
 
@@ -49,7 +52,7 @@ impl FromJson for Row {
 pub fn open(bytes: &[u8]) -> Result<Vec<u8>, String> {
     let file = file::read(bytes).map_err(|e| e.to_string())?;
     let row = |p: &Part<'_>| Row { name: p.name.clone(), kind: p.kind.clone(), size: p.bytes.len() as u32 };
-    let head = Head { book: file.book.len() as u32, parts: file.parts.iter().map(row).collect() };
+    let head = Head { book: file.book.len() as u32, parts: file.parts.iter().map(row).collect(), clean: false };
     let mut out = json::to_string(&head).into_bytes();
     out.push(b'\n');
     out.extend_from_slice(file.book.as_bytes());
@@ -57,8 +60,8 @@ pub fn open(bytes: &[u8]) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-/// The file of a message.
-pub fn save(message: &[u8]) -> Result<Vec<u8>, String> {
+/// The file of a message, and in words what of it is left out.
+pub fn save(message: &[u8]) -> Result<Written, String> {
     let short = || "the message to save is not whole".to_owned();
     let line = message.iter().position(|&b| b == b'\n').ok_or_else(short)?;
     let (head, mut rest) = (&message[..line], &message[line + 1..]);
@@ -74,5 +77,8 @@ pub fn save(message: &[u8]) -> Result<Vec<u8>, String> {
     for Row { name, kind, size } in head.parts {
         parts.push(Part { name, kind, bytes: Cow::Borrowed(take(size)?) });
     }
-    File { book: Cow::Borrowed(book), parts }.write().map_err(|e| e.to_string())
+    let file = File { book: Cow::Borrowed(book), parts };
+    let Handed { file, told } =
+        if head.clean { file.clean().map_err(|e| e.to_string())? } else { Handed { file, told: String::new() } };
+    Ok(Written { bytes: file.write().map_err(|e| e.to_string())?, told })
 }

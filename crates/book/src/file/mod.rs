@@ -5,12 +5,15 @@
 //! other parts by name. A picture is `media/` and the SHA-256 of its bytes. A part this Ludwig does not know is kept as it
 //! came; `cache/` holds what can be made again, and is let go.
 //!
+//! [`File::clean`] is the same file to hand on: without what was deleted, and without the talks.
+//!
 //! [`read`] also takes the two forms before it: the book's text alone, and the text that carried pictures as letters.
 
 mod old;
 mod sha256;
 pub(crate) mod zip;
 
+use crate::format::{self, Clean, FormatError};
 use crate::json::{self, Fields, FromJson, Out, ToJson, Value};
 use std::borrow::Cow;
 
@@ -20,6 +23,10 @@ pub use sha256::hex as digest;
 pub const TYPE: &str = "application/x-mies";
 /// Where the pictures are.
 pub const MEDIA: &str = "media/";
+/// What the person and an agent said to each other (`apps/pad/talks.js`).
+const TALKS: &str = "talks.json";
+/// Where a program that keeps the file writes what it needs for itself.
+const HOST: &str = "host/";
 const CACHE: &str = "cache/";
 const LIST: &str = "manifest.json";
 const BOOK: &str = "book.json";
@@ -115,6 +122,39 @@ struct List(Vec<Line>);
 impl ToJson for List {
     fn write(&self, out: &mut Out) {
         out.obj().field("kind", &KIND).field("version", &VERSION).field("reader", &VERSION).field("parts", &self.0);
+    }
+}
+
+/// A file to hand on, and in words what is not in it.
+pub struct Handed<'a> {
+    pub file: File<'a>,
+    pub told: String,
+}
+
+impl<'a> File<'a> {
+    /// The file without what was deleted ([`crate::format::clean`]), the pictures that nothing names then, and the talks.
+    pub fn clean(self) -> Result<Handed<'a>, FormatError> {
+        let Clean { text, left_out } = format::clean(&self.book)?;
+        let mut parts = self.parts;
+        let all = parts.len();
+        parts.retain(|part| part.name != TALKS);
+        let talks = parts.len() < all;
+        parts.retain(|part| match part.name.strip_prefix(MEDIA) {
+            Some(hash) => text.contains(hash),
+            None => !part.name.starts_with(HOST),
+        });
+        let things = match left_out {
+            0 => None,
+            1 => Some("1 deleted thing".to_owned()),
+            n => Some(format!("{n} deleted things")),
+        };
+        let told = match (things, talks) {
+            (None, false) => "Nothing had to be left out".to_owned(),
+            (None, true) => "Left out: the talks".to_owned(),
+            (Some(things), false) => format!("Left out: {things}"),
+            (Some(things), true) => format!("Left out: {things} and the talks"),
+        };
+        Ok(Handed { file: File { book: Cow::Owned(text), parts }, told })
     }
 }
 
