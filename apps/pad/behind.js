@@ -1,4 +1,4 @@
-// The drawings that are behind the solids are cut here, one at a time while no hand moves: those in sight first and, on a computer, the others after them,
+// The drawings that are behind the solids are cut here, a little at a time while no hand moves: those in sight first and, on a computer, the others after them,
 // so that they stand when they are opened. Where a finger draws none is cut that nobody opened, for the memory it takes. Who saves or sends the book asks
 // for all of them first (`whole` in app.js).
 
@@ -12,18 +12,27 @@ export class Behind {
    * long as `first()` says so. */
   constructor(settle, next, first) {
     Object.assign(this, { settle, next, first });
-    this.turn = 0;
+    this.coming = null;
     this.soon = 0;
   }
 
-  /** The module has come, or another book: what is in sight is cut at once. What it showed last stands meanwhile. */
-  async come() {
-    const turn = ++this.turn;
-    while (this.first() && !document.hidden) await pause(20);
-    for (let more = true; more && turn === this.turn; ) {
-      more = this.next(false) || (!FINGER && this.next(true));
-      // Nobody waits for a page out of sight, where a timer takes a second: there it is one go.
-      if (more && !document.hidden) await this.rests();
+  /** The module has come, or something in sight is behind: that is cut at once, in goes that a hand comes between. What it showed last stands
+   * meanwhile. Each go looks anew at what is in sight, so one round of them is enough, whoever asks. */
+  come() {
+    return (this.coming ??= this.goes());
+  }
+
+  async goes() {
+    try {
+      if (!document.hidden) await pause(0); // who asked is answered first
+      for (let more = true; more; ) {
+        while (this.first() && !document.hidden) await pause(20);
+        more = this.next(false) || (!FINGER && this.next(true));
+        // Nobody waits for a page out of sight, where a timer takes a second: there it is one go.
+        if (more && !document.hidden) await this.rests();
+      }
+    } finally {
+      this.coming = null;
     }
   }
 

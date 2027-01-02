@@ -451,16 +451,25 @@ pub struct Asked {
     pub lines: Vec<(SheetId, Laid)>,
     /// These views alone, cut, and where the others stand: no more is answered then either.
     pub views: Option<Vec<SheetId>>,
+    /// How much work may go into them in one go ([`ludwig_math::effort::Effort`]); all it takes where none is said. One that is not done then is
+    /// not among the [`Built::cuts`], and goes on when it is asked for again.
+    pub effort: Option<u32>,
 }
 
 impl Asked {
     /// As it goes to another module, after the line that is the book: the points, then the solids and the lines, where there are any, as
-    /// `{"parts": ["id", "id"], "places": [0, 2], "on": ["id"], "lines": [{"line", "high"}]}`, or as `{"views": ["id"]}`.
+    /// `{"parts": ["id", "id"], "places": [0, 2], "on": ["id"], "lines": [{"line", "high"}]}`, or as
+    /// `{"views": ["id"], "effort": 9}`.
     pub fn lines(&self) -> String {
         let mut text = json::to_string(&self.points);
         if let Some(views) = &self.views {
             let mut out = Out::default();
-            out.obj().field("views", &views.iter().map(|id| &*id.0).collect::<Vec<&str>>());
+            let views: Vec<&str> = views.iter().map(|id| &*id.0).collect();
+            out.obj().field("views", &views).field_if(
+                self.effort.is_some(),
+                "effort",
+                &self.effort.unwrap_or_default(),
+            );
             text = format!("{text}\n{}", out.into_string());
         } else if !self.against.is_empty() || !self.lines.is_empty() {
             let (parts, places): (Vec<&str>, Vec<PlaceId>) = self.against.iter().map(|(p, n)| (&*p.0, *n)).unzip();
@@ -479,6 +488,7 @@ impl Asked {
             let solids = json::parse(solids)?;
             let f = Fields::of(&solids)?;
             asked.views = f.opt::<Vec<String>>("views")?.map(|views| views.into_iter().map(SheetId).collect());
+            asked.effort = f.opt("effort")?;
             let parts = f.or::<Vec<String>>("parts", Vec::new())?.into_iter().map(PartId);
             asked.against = parts.zip(f.or::<Vec<PlaceId>>("places", Vec::new())?).collect();
             let on = f.or::<Vec<String>>("on", Vec::new())?.into_iter().map(SheetId);

@@ -24,6 +24,7 @@ use crate::surface::{Flat, SLANT, across, covers, holds, rolled};
 use ludwig_math::area::{Span, loop_crossings};
 use ludwig_math::cubics::cubics_meet;
 use ludwig_math::curve::{Arc3, Circle2, Line2, Plane};
+use ludwig_math::effort::Effort;
 use ludwig_math::free::{Free, Near, Way};
 use ludwig_math::intersect::{Hits2, LineLine2, circle_circle_2d, line_circle_2d, line_line_2d};
 use ludwig_math::interval::Box3;
@@ -92,43 +93,26 @@ const SMOOTH: f64 = 3e-5;
 /// takes four times as long or more. The largest that is taken is some seconds (X24).
 const MOST: usize = 8_000_000;
 
+/// What it takes to find where two lines cross, and whether a face covers a place, beside holding two boxes against each other.
+const CROSSED: usize = 10;
+const ASKS: usize = 40;
+
 /// Every line of the bodies that lie behind the plane of the view, where they stand. The view's z points to the eye.
 pub fn seen(bodies: &[(&Body, Transform)], view: &Frame) -> Result<Vec<Seen>, Unseen> {
     let all: Vec<_> = bodies.iter().enumerate().map(|(i, (body, at))| (i, *body, *at)).collect();
     Scene::new(view).look(&all)
 }
 
-/// What the lines at the places `wanted` show, each one's pieces in order; the others only cross and cover them.
-fn shown(
-    placed: &[(&Body, &Placed)],
-    all: &[&Strand],
-    boxes: &[Box3],
-    wanted: &[usize],
-) -> Result<Vec<Vec<Seen>>, Unseen> {
-    let shaded = shaded(all);
-    let mut lines: Vec<Vec<Seen>> = vec![vec![]; wanted.len()];
-    // The rest goes on without them, by its own numbers.
-    let left: Vec<usize> = (0..all.len()).filter(|i| !shaded[*i]).collect();
-    let mut number = vec![None; all.len()];
-    left.iter().enumerate().for_each(|(n, i)| number[*i] = Some(n));
-    let (slots, wanted): (Vec<usize>, Vec<usize>) =
-        wanted.iter().enumerate().filter_map(|(slot, i)| Some((slot, number[*i]?))).unzip();
-    let all: Vec<&Strand> = left.iter().map(|i| all[*i]).collect();
-    let boxes: Vec<Box3> = left.iter().map(|i| boxes[*i]).collect();
-    // Counted for all of the view and not for what is wanted: a look says the same whatever was looked at before.
+/// Refuses a view that is too much work. It is counted for all of the view and not for what is wanted: a look says the same whatever was looked at
+/// before.
+fn much(all: &[&Strand], boxes: &[Box3], effort: &mut Effort) -> Result<(), Unseen> {
     let mut work = 0;
     if 2 * all.len() * all.len() > MOST {
         let hard = |i: usize| matches!(all[i].bend, Some(Bend::Oval(_)));
-        each_close(&boxes, &boxes, |i, j| work += if hard(i) || hard(j) { 4 } else { 1 });
+        effort.spend(each_close(boxes, boxes, |i, j| work += if hard(i) || hard(j) { 4 } else { 1 }));
     }
     // Each two were met from both sides.
-    if work / 2 > MOST {
-        return Err(Unseen::Much);
-    }
-    for (slot, found) in slots.into_iter().zip(drawn(placed, &all, &boxes, &wanted)) {
-        lines[slot] = found;
-    }
-    Ok(lines)
+    if work / 2 > MOST { Err(Unseen::Much) } else { Ok(()) }
 }
 
 /// Which strands lie wholly behind another one on the very same line of the view, as the rows of a floor's tiles do from the
@@ -174,10 +158,16 @@ fn shaded(all: &[&Strand]) -> Vec<bool> {
     shaded
 }
 
-/// The same for strands none of which is shaded.
-fn drawn(placed: &[(&Body, &Placed)], all: &[&Strand], boxes: &[Box3], wanted: &[usize]) -> Vec<Vec<Seen>> {
+/// What the lines at the places `wanted` show, each one's pieces in order; the others only cross and cover them. None of them is shaded.
+fn drawn(
+    placed: &[(&Body, &Placed)],
+    all: &[&Strand],
+    boxes: &[Box3],
+    wanted: &[usize],
+    effort: &mut Effort,
+) -> Vec<Vec<Seen>> {
     let ready = Ready::of(all);
-    let (cuts, beside) = meetings(&ready, boxes, wanted);
+    let (cuts, beside) = meetings(&ready, boxes, wanted, effort);
     let mut pieces = vec![];
     for (n, cuts) in cuts.into_iter().enumerate().filter(|(n, _)| !all[wanted[*n]].cut) {
         let s = all[wanted[n]];
@@ -188,7 +178,7 @@ fn drawn(placed: &[(&Body, &Placed)], all: &[&Strand], boxes: &[Box3], wanted: &
             from = to;
         }
     }
-    let covered = covered(placed, all, wanted, &pieces);
+    let covered = covered(placed, all, wanted, &pieces, effort);
     let mut lines: Vec<Vec<Seen>> = vec![vec![]; wanted.len()];
     // The strand and the place on it where the last line ends, to go on from there.
     let mut open: Option<(usize, f64, f64)> = None;
@@ -460,7 +450,7 @@ fn flat(p: Point3) -> Point2 {
 }
 
 /// Where each of the wanted strands has to be split, its end last, and which others it meets.
-fn meetings(ready: &Ready, boxes: &[Box3], wanted: &[usize]) -> (Vec<Vec<f64>>, Vec<Vec<usize>>) {
+fn meetings(ready: &Ready, boxes: &[Box3], wanted: &[usize], effort: &mut Effort) -> (Vec<Vec<f64>>, Vec<Vec<usize>>) {
     let all = ready.all;
     let mut cuts: Vec<Vec<f64>> = wanted.iter().map(|i| all[*i].through()).collect();
     let mut beside = vec![vec![]; wanted.len()];
@@ -469,12 +459,14 @@ fn meetings(ready: &Ready, boxes: &[Box3], wanted: &[usize]) -> (Vec<Vec<f64>>, 
         nth[*i] = Some(n);
     }
     let own: Vec<Box3> = wanted.iter().map(|i| boxes[*i]).collect();
-    each_close(&own, boxes, |n, other| {
+    let mut two = 0;
+    let held = each_close(&own, boxes, |n, other| {
         let one = wanted[n];
         // Two that are both wanted are found twice.
         if one == other || nth[other].is_some() && other < one {
             return;
         }
+        two += 1;
         let (i, j) = (one.min(other), one.max(other));
         let (a, b) = (all[i], all[j]);
         let mut met = false;
@@ -491,6 +483,7 @@ fn meetings(ready: &Ready, boxes: &[Box3], wanted: &[usize]) -> (Vec<Vec<f64>>, 
             nth[j].into_iter().for_each(|n: usize| beside[n].push(i));
         }
     });
+    effort.spend(held + CROSSED * two);
     for (i, cuts) in wanted.iter().zip(&mut cuts) {
         let s = all[*i];
         let gap = 2.0 * BESIDE / s.length();
@@ -828,7 +821,13 @@ fn stretches(flats: &[Flat], x: f64) -> Vec<[f64; 2]> {
 }
 
 /// For each piece whether it is covered on both its sides.
-fn covered(placed: &[(&Body, &Placed)], all: &[&Strand], wanted: &[usize], pieces: &[Piece]) -> Vec<bool> {
+fn covered(
+    placed: &[(&Body, &Placed)],
+    all: &[&Strand],
+    wanted: &[usize],
+    pieces: &[Piece],
+    effort: &mut Effort,
+) -> Vec<bool> {
     let mut faces = vec![];
     let mut boxes = vec![];
     for (i, (_, p)) in placed.iter().enumerate().filter(|(_, (_, p))| !p.clear) {
@@ -857,13 +856,19 @@ fn covered(placed: &[(&Body, &Placed)], all: &[&Strand], wanted: &[usize], piece
     };
     // Most lines that show do so on the side that is looked at first, and most faces that cover one side cover both.
     let mut found: Vec<[bool; 2]> = pieces.iter().map(|p| sides(p).map(cut)).collect();
-    each_close(&rays, &boxes, |i, k| {
+    let mut asked = 0;
+    effort.spend(each_close(&rays, &boxes, |i, k| {
+        asked += usize::from(!found[i][0]);
         if !found[i][0] && before(i, 0, k) {
             found[i] = [true, found[i][1] || before(i, 1, k)];
         }
-    });
+    }));
     let open: Vec<usize> = (0..pieces.len()).filter(|i| found[*i] == [true, false]).collect();
     let rays: Vec<Box3> = open.iter().map(|i| rays[*i]).collect();
-    each_close(&rays, &boxes, |n, k| found[open[n]][1] = found[open[n]][1] || before(open[n], 1, k));
+    effort.spend(each_close(&rays, &boxes, |n, k| {
+        asked += usize::from(!found[open[n]][1]);
+        found[open[n]][1] = found[open[n]][1] || before(open[n], 1, k);
+    }));
+    effort.spend(ASKS * (asked + pieces.len()));
     found.into_iter().map(|s| s == [true; 2]).collect()
 }

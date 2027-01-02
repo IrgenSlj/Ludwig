@@ -65,6 +65,7 @@ use ludwig_book::edit;
 use ludwig_book::figures;
 use ludwig_book::hit::Bounds;
 use ludwig_book::json::{self, FromJson};
+use ludwig_book::least::MadeFrom;
 use ludwig_book::model::SheetId;
 use ludwig_book::paint::{Geom, Part, Rgba};
 use ludwig_book::section::Built;
@@ -650,14 +651,24 @@ impl Bridge {
     /// shows is cut.
     pub fn cut_by(mut self, ask: fn(&[u8]) -> Option<Vec<u8>>) -> Self {
         self.pad.cuts_what_shows();
+        // What was sent of the book whose views take more than one go. One that is only tried is never kept: the next one tried has its stamps.
+        let mut sent: Option<(MadeFrom, String)> = None;
         self.pad.follow_with(edit::follower(move |book, asked| {
-            let mut text = book.of_parts().to_json();
+            let views = asked.and_then(|asked| asked.views.as_ref()).map(|views| (views.len(), book.made_from()));
+            let again = sent.take().filter(|(from, _)| views.as_ref().is_some_and(|(_, now)| now == from));
+            let mut text = again.map_or_else(|| book.of_parts().to_json(), |(_, text)| text);
+            let whole = text.len();
             if let Some(asked) = asked {
                 text.push('\n');
                 text.push_str(&asked.lines());
             }
             let answer = ask(text.as_bytes())?;
-            json::from_str::<Built>(std::str::from_utf8(&answer).ok()?).ok()
+            let built = json::from_str::<Built>(std::str::from_utf8(&answer).ok()?).ok()?;
+            if let Some((_, from)) = views.filter(|(all, _)| built.cuts.len() < *all) {
+                text.truncate(whole);
+                sent = Some((from, text));
+            }
+            Some(built)
         }));
         self
     }

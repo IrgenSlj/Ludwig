@@ -14,6 +14,7 @@
 //! - [`cubics`]: where two cubics meet.
 //! - [`intersect`]: closed-form intersections of lines, planes and circles.
 //! - [`area`]: exact areas and winding of planar loops of lines and arcs.
+//! - [`effort`]: how much of something long is done in one go.
 //! - [`angle`]: directions without trigonometry: the 15° steps in closed form, whole degrees from an exact
 //!   table, turns applied by multiplication, readings in degrees from an own arctangent.
 //!
@@ -30,6 +31,7 @@ pub mod area;
 pub mod between;
 pub mod cubics;
 pub mod curve;
+pub mod effort;
 pub mod flat;
 pub mod free;
 pub mod helix;

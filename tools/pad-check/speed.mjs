@@ -26,6 +26,7 @@ const LIMITS = {
   'a phone, every solid is checked': { of: 'up', goal: 3000, today: 3000 },
   'a phone, opening it': { of: 'held', goal: 100, today: 300 },
   'a phone, its first page': { of: 'held', goal: 100, today: 1600 },
+  'a phone, its first page is there': { of: 'up', goal: 1000, today: 2000 },
 };
 /** What the drawings and the solids hold of a phone's memory once the villa stands, and with all its drawings cut, in MB. */
 const HELD = [80, 240];
@@ -148,12 +149,23 @@ try {
   await opens(phone, 'a phone, ');
   const held = () => on(phone, () => [window.pad.pad, window.pad.solids].reduce((sum, { x }) => sum + x.memory.buffer.byteLength, 0) / 2 ** 20);
   const stands = await held();
-  took['a phone, its first page'] = await on(phone, () => {
-    const { pad, send } = window.pad;
+  // The first look at a heavy page: the press is answered at once, and its lines come in goes that a hand fits between (10.2).
+  await on(phone, watch);
+  const [longest, there, left] = await on(phone, async () => {
+    const { pad, send, solids } = window.pad;
+    const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
+    const { id } = pad.chrome().sheets.find((s) => s.name.startsWith('Ground floor'));
+    window.seen.tasks.length = 0;
     const from = performance.now();
-    send({ do: 'select', sheet: pad.chrome().sheets.find((s) => s.name.startsWith('Ground floor')).id });
-    return performance.now() - from;
+    send({ do: 'select', sheet: id });
+    window.seen.tasks.push(performance.now() - from);
+    await solids.behind.coming;
+    const there = performance.now() - from;
+    for (let i = 0; i < 3; i++) await frame();
+    return [Math.max(...window.seen.tasks), there, pad.follow(false) & 64];
   });
+  check(!left, 'speed: a phone: the page is there when it says so');
+  [took['a phone, its first page'], took['a phone, its first page is there']] = [longest, there];
   await on(phone, async () => void (await window.pad.chrome.file.whole()));
   const all = await held();
   check(stands <= HELD[0] && all <= HELD[1], `speed: a phone holds ${stands.toFixed(0)} MB and ${all.toFixed(0)} with each drawing cut, at most ${HELD.join(' and ')}`);

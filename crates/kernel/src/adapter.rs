@@ -31,6 +31,7 @@ use ludwig_geometry::profile::{Profile, Segment};
 use ludwig_geometry::units::{LengthUnit, PositiveDepthMm};
 use ludwig_math::area::Span;
 use ludwig_math::curve::{Arc3, Plane, Way3};
+use ludwig_math::effort::Effort;
 use ludwig_math::free::{Free, Way};
 use ludwig_math::oval::OvalArc;
 use ludwig_math::tol::{RESOLUTION, Tol};
@@ -523,8 +524,17 @@ impl KernelAdapter for SolidKernel {
     }
 
     fn seen(&mut self, shapes: &[Shown], view: &Placement) -> Result<Vec<SeenLine>, NotSeen> {
+        Ok(self.seen_on(shapes, view, &mut Effort::all())?.expect("all of it is done"))
+    }
+
+    fn seen_on(
+        &mut self,
+        shapes: &[Shown],
+        view: &Placement,
+        effort: &mut Effort,
+    ) -> Result<Option<Vec<SeenLine>>, NotSeen> {
         let lines =
-            self.looked("seen", shapes, view, |scene, bodies| scene.look_through(bodies, |shown| shown.clear))?;
+            self.looked("seen", shapes, view, |scene, bodies| scene.look_on(bodies, |shown| shown.clear, effort))?;
         let line = |l: crate::seen::Seen| SeenLine {
             of: l.body,
             faces: l.faces,
@@ -533,7 +543,7 @@ impl KernelAdapter for SolidKernel {
             depth: l.depth,
             hidden: l.hidden,
         };
-        Ok(lines.into_iter().map(line).collect())
+        Ok(lines.map(|lines| lines.into_iter().map(line).collect()))
     }
 
     fn behind(

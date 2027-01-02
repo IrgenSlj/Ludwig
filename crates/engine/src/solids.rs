@@ -33,6 +33,7 @@ use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Curve, Profile, Segment, SegmentId};
 use ludwig_geometry::units::PositiveDepthMm;
 use ludwig_geometry::{DVec2, DVec3};
+use ludwig_math::effort::Effort;
 use ludwig_math::num::{cos, sin};
 use ludwig_math::tol::{RESOLUTION, Tol};
 use ludwig_plane::biarc::smooth;
@@ -277,6 +278,8 @@ pub struct Solids {
 
 /// What an elevation is made from: its plane, and each part with the number of its solid and its places.
 pub(crate) type From = (Frame, Vec<(PartId, u64, Vec<Stood>)>);
+/// A line that is seen, of the solid at this index at this place.
+pub(crate) type Whose = (usize, PlaceId, SeenLine);
 
 /// An elevation as it was last made, with another number each time.
 pub(crate) struct Drawn {
@@ -537,11 +540,13 @@ impl Solids {
         &mut self,
         parts: &[(PartId, u64, Vec<Stood>)],
         view: &Placement,
-    ) -> Result<Vec<(usize, PlaceId, SeenLine)>, Refusal> {
+        effort: &mut Effort,
+    ) -> Result<Option<Vec<Whose>>, Refusal> {
         let (all, whose): (Vec<Shown>, Vec<(usize, PlaceId)>) = self.shown(parts).into_iter().unzip();
-        let lines = self.kernel.seen(&all, view).map_err(|e| (e.of.map(|of| whose[of].0), e.why));
+        let lines = self.kernel.seen_on(&all, view, effort).map_err(|e| (e.of.map(|of| whose[of].0), e.why));
         match lines {
-            Ok(lines) => Ok(lines.into_iter().map(|l| (whose[l.of].0, whose[l.of].1, l)).collect()),
+            Ok(None) => Ok(None),
+            Ok(Some(lines)) => Ok(Some(lines.into_iter().map(|l| (whose[l.of].0, whose[l.of].1, l)).collect())),
             Err((of, why)) => Err((of.map(|i| parts[i].0.clone()), why)),
         }
         .map_err(|(of, why)| Refusal::new(why.code.as_str(), [self.called(of), why.detail].concat()))

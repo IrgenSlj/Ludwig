@@ -8,6 +8,7 @@ use ludwig_book::section::{self, Asked, Built, Bulk, Cut, Left, Loop, Shows, Sid
 use ludwig_book::{Point2, Vec2};
 use ludwig_geometry::kernel::{CurveKind, KernelAdapter, SectionPlane};
 use ludwig_geometry::placement::Placement;
+use ludwig_math::effort::Effort;
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::{Circle, Way};
 use ludwig_plane::path::{Path, Span};
@@ -36,7 +37,8 @@ impl Solids {
             return Built { behind: self.behind(&asked.lines), ..Built::default() };
         }
         if let Some(views) = asked.and_then(|asked| asked.views.as_ref()) {
-            return self.drawn(book, |id| views.contains(id));
+            let mut effort = asked.and_then(|asked| asked.effort).map_or_else(Effort::all, Effort::of);
+            return self.drawn(book, |id| views.contains(id), &mut effort);
         }
         let left = |(part, made): &(_, Result<_, Refusal>)| {
             Some(Left { part: Clone::clone(part), why: made.as_ref().err()?.detail.clone() })
@@ -46,23 +48,25 @@ impl Solids {
         let solids = self.parts().iter().filter_map(solid).collect();
         let held = asked.map_or_else(Vec::new, |a| a.points.iter().map(|p| self.held(*p)).collect());
         let against = asked.map_or_else(Vec::new, |a| self.against(&a.against));
-        let Built { cuts, looks, .. } = if asked.is_none() { self.drawn(book, |_| true) } else { Built::default() };
+        let Built { cuts, looks, .. } =
+            if asked.is_none() { self.drawn(book, |_| true, &mut Effort::all()) } else { Built::default() };
         Built { left, solids, cuts, looks, held, against, apart: self.apart(book), ..Built::default() }
     }
 
     /// Every live view of `book`, drawn from the solids as of the last [`Solids::follow`].
     pub fn cuts(&mut self, book: &Book) -> Vec<Cut> {
-        self.drawn(book, |_| true).cuts
+        self.drawn(book, |_| true, &mut Effort::all()).cuts
     }
 
-    /// The live views of `book` that are `asked` for, drawn from the solids, and where the others stand.
-    fn drawn(&mut self, book: &Book, asked: impl Fn(&SheetId) -> bool) -> Built {
+    /// The live views of `book` that are `asked` for, drawn from the solids, and where the others stand, with those that take more than this
+    /// `effort`: they go on when they are asked for again.
+    fn drawn(&mut self, book: &Book, asked: impl Fn(&SheetId) -> bool, effort: &mut Effort) -> Built {
         let mut built = Built::default();
         for view in views(book) {
             let id = view.0.id();
-            if asked(&id) {
-                built.cuts.push(self.one(book, view));
-                built.looks.extend(self.look(&id).filter(|_| view.2.beyond));
+            if let Some(cut) = (asked(&id) && !effort.is_spent()).then(|| self.one(book, view, effort)).flatten() {
+                built.looks.extend(self.look(&id).filter(|_| view.2.beyond && cut.why.is_none()));
+                built.cuts.push(cut);
             } else if let Some(side) = section::standing(book, view.0).filter(|side| *side != Side::Top) {
                 let stands = self.stands(side, view.2.seen, &Out::of(book, &view.0.head.without));
                 built.stands.extend(stands.map(|frame| (id, frame)));
@@ -72,19 +76,18 @@ impl Solids {
         built
     }
 
-    fn one(&mut self, book: &Book, (sheet, frame, shows): (&Sheet, &Frame, Shows)) -> Cut {
+    fn one(&mut self, book: &Book, (sheet, frame, shows): (&Sheet, &Frame, Shows), effort: &mut Effort) -> Option<Cut> {
         let side = section::standing(book, sheet);
         let out = Out::of(book, &sheet.head.without);
         let stood = side.and_then(|side| self.stands(side, shows.seen, &out));
         let (sheet, ground, frame) = (sheet.id(), frame, stood.as_ref().unwrap_or(frame));
+        let beyond = if shows.beyond { self.elevation(&sheet, frame, &out, effort)? } else { Ok(Vec::new()) };
         let none = |why: Refusal| (Vec::new(), Some(why.detail));
         let (loops, uncut) = self.cut(frame, shows.beyond, &out).map_or_else(none, |loops| (loops, None));
         // What lies beyond may be refused where the cut is not: then the cut is there, and why the rest is not.
         let (mut lines, unseen) = match &uncut {
-            None if shows.beyond => {
-                self.elevation(&sheet, frame, &out).map_or_else(|e| (Vec::new(), Some(e.detail)), |l| (l, None))
-            }
-            _ => (Vec::new(), None),
+            None => beyond.map_or_else(|e| (Vec::new(), Some(e.detail)), |l| (l, None)),
+            Some(_) => (Vec::new(), None),
         };
         lines.retain(|l| shows.hidden || !l.hidden);
         if side == Some(Side::Top) {
@@ -94,7 +97,7 @@ impl Solids {
             lines.iter_mut().filter_map(|l| l.depth.as_mut()).for_each(|depth| *depth += eye);
         }
         let moves = stood.filter(|_| side != Some(Side::Top));
-        Cut { sheet, frame: moves, loops, lines, why: uncut.or(unseen) }
+        Some(Cut { sheet, frame: moves, loops, lines, why: uncut.or(unseen) })
     }
 
     /// The view and the number of what it shows of the solids, which stand before what is drawn there; `None` where none is seen.

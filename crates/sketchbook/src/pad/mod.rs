@@ -284,6 +284,10 @@ pub struct Pad {
     away: Vec<(sheets::Stack, Viewport)>,
     /// What the view was fitted to, while it stands so.
     fitted: Option<zoom::Fitted>,
+    /// The sheet that was opened before its lines of the solids were all there, and how it stood.
+    early: Option<(SheetId, Viewport)>,
+    /// Lines of the solids have come since the last call, as no change of the book.
+    came: bool,
     /// The view of the solids that a tool opened last.
     led: Option<sheets::Opened>,
     /// Zoom waits for what to show.
@@ -415,6 +419,8 @@ impl Pad {
             view: Viewport::new(Point2::default(), Point2::default(), CSS_PX_PER_MM),
             room: Vec2::ZERO,
             fitted: None,
+            early: None,
+            came: false,
             led: None,
             zooming: None,
             dropper: None,

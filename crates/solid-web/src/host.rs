@@ -390,7 +390,10 @@ impl Host {
             _ => {
                 let asked = std::str::from_utf8(lines).map_err(|e| e.to_string())?;
                 let asked = Asked::of_lines(asked).map_err(|e| e.to_string())?;
-                (lines.to_vec(), json::to_string(&self.solids.built(&self.book, Some(&asked))))
+                let built = self.solids.built(&self.book, Some(&asked));
+                // The same question goes on with a view that took more work than it might.
+                let whole = asked.views.iter().flatten().all(|id| built.cuts.iter().any(|cut| cut.sheet == *id));
+                (if whole { lines.to_vec() } else { Vec::new() }, json::to_string(&built))
             }
         };
         Ok(&self.told.insert(told).1)

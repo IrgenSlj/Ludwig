@@ -3,6 +3,7 @@
 use crate::rig::{arc, circle, moved, prism, rect, round_prism, straight};
 use ludwig_kernel::{Body, Draft, Join, Scene, Seen, Unseen, join, seen};
 use ludwig_math::area::Span;
+use ludwig_math::effort::Effort;
 use ludwig_math::free::{Free, Way};
 use ludwig_math::transform::{Frame, Transform};
 use ludwig_math::vec::{Dir3, Point2, Point3, Vec2, Vec3};
@@ -499,5 +500,43 @@ proptest! {
             let plain: Vec<_> = all.iter().map(|(_, b, at)| (*b, *at)).collect();
             prop_assert_eq!(scene.look(&all), seen(&plain, &view));
         }
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(32))]
+
+    /// With little work in one go a view is found in several, and some of its bodies may be others before it is done: what it says then is equal
+    /// to the bit to a first look in one go.
+    #[test]
+    fn a_view_found_a_part_at_a_time_is_the_view(
+        steps in prop::collection::vec((0..20usize, (0..12i8, 0..6i8, 0..6i8), 0..3usize, 0..6usize), 1..10), work in 1..4_000u32,
+    ) {
+        let kinds = [
+            block([0.0, 2.0], [0.0, 2.0], [0.0, 3.0]),
+            block([0.0, 6.0], [0.0, 1.0], [0.0, 1.0]),
+            body(&round_prism(&circle(0.0, 0.0, 1.0), &[], 0.0, 4.0)),
+        ];
+        let view = Frame::new(Point3::new(0.0, 1.5, 0.0), Dir3::new(Vec3::new(1.0, -3.0, 0.5)).unwrap(), None);
+        let at = |[x, y, z]: [i8; 3]| Transform::translation(Vec3::new(f64::from(x), f64::from(y), f64::from(z)));
+        let mut scene = Scene::new(&view);
+        let mut all: Vec<(_, &Body, _)> =
+            (0..20).map(|n| (n % 3, [n as i8, (n % 5) as i8, 0])).map(|key| (key, &kinds[key.0], at(key.1))).collect();
+        let no = |_| false;
+        for (place, (x, y, z), kind, goes) in steps {
+            all[place] = ((kind, [x, y, z]), &kinds[kind], at([x, y, z]));
+            let plain: Vec<_> = all.iter().map(|(_, b, at)| (*b, *at)).collect();
+            // Not all of them are gone through to the end.
+            let some = (0..goes).find_map(|_| scene.look_on(&all, no, &mut Effort::of(work)).unwrap());
+            prop_assert!(some.is_none_or(|some| some == seen(&plain, &view).unwrap()));
+        }
+        let plain: Vec<_> = all.iter().map(|(_, b, at)| (*b, *at)).collect();
+        let (mut goes, mut lines) = (0, None);
+        while lines.is_none() {
+            (goes, lines) = (goes + 1, scene.look_on(&all, no, &mut Effort::of(work)).unwrap());
+            prop_assert!(goes < 1_000, "each go does something");
+        }
+        prop_assert_eq!(lines, Some(seen(&plain, &view).unwrap()));
+        prop_assert_eq!(scene.look_on(&all, no, &mut Effort::of(1)).unwrap(), Some(seen(&plain, &view).unwrap()), "done is done");
     }
 }

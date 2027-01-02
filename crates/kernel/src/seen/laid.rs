@@ -10,6 +10,7 @@ use crate::draft::Surface;
 use crate::near::each_close;
 use ludwig_math::area::{Span, arc_sweep};
 use ludwig_math::curve::Circle2;
+use ludwig_math::effort::Effort;
 use ludwig_math::free::Free;
 use ludwig_math::interval::Box3;
 use ludwig_math::num::atan2;
@@ -72,7 +73,7 @@ impl<K: PartialEq + Copy> Scene<K> {
         }
         let every: Vec<usize> = (0..own.len()).collect();
         let mut out: Vec<Vec<[f64; 2]>> = vec![vec![]; own.len()];
-        for (piece, hidden) in pieces.iter().zip(covered(&placed, &mine, &every, &pieces)) {
+        for (piece, hidden) in pieces.iter().zip(covered(&placed, &mine, &every, &pieces, &mut Effort::all())) {
             if !hidden || piece.depth > NEAR {
                 continue;
             }

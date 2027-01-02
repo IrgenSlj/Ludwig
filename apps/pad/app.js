@@ -207,6 +207,7 @@ async function main() {
     if (bits & FX.BOOK) solids.changed();
     if (bits & FX.BOOK) windows?.beneath.changed();
     if (bits & FX.WAKE) chrome.rest.woke();
+    if (bits & FX.MORE) pad.more();
     pending |= bits & ~(FX.WAKE | FX.MORE); // a change of the book may be in another part of the window alone
     if (!scheduled && pending) {
       scheduled = true;
@@ -282,7 +283,7 @@ async function main() {
   /** Has the next drawing behind the solids cut, of those in sight or of `all`; whether more are left. */
   const follow = (all) => {
     const bits = pad.follow(all);
-    fx(bits, false);
+    fx(bits & ~FX.MORE, false); // who asked goes on by itself
     return Boolean(bits & FX.MORE);
   };
   /** The book with every drawing of the solids cut, also what nobody has opened: for who reads it elsewhere. */
@@ -306,6 +307,7 @@ async function main() {
   chrome.grid.points = (...at) => windows.litBy(...at);
   windows.told = () => (chrome.scenes.fill(), chrome.lists.again());
   solids.followed = () => chrome.scenes.came();
+  pad.more = () => solids.behind.come();
 
   /** The project's steps, played on an empty drawing: 3D above the figure drawn on, or 3D alone in a narrow window. */
   async function build(left) {

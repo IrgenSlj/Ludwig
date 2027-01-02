@@ -557,6 +557,28 @@ fn it_cuts_the_sections_and_the_view_still_hears_what_is_new() {
     assert!(host.cut(b"{").is_err());
 }
 
+/// The same question asked again goes on with a view that took more work than it might; once that is done its answer stands.
+#[test]
+fn a_view_that_takes_more_than_one_go_is_answered_when_it_is_done() {
+    let (mut host, mut book) = (Host::default(), book());
+    let id = SheetId("front".into());
+    let front =
+        Frame::Plane { origin: Point3::new(0.0, -50.0, 0.0), u: Vec3::new(1.0, 0.0, 0.0), v: Vec3::new(0.0, 0.0, 1.0) };
+    let shows = Shows { seen: Seen::Elevation, beyond: true, hidden: false };
+    edit(&mut book, vec![Edit::AddView { id: id.clone(), name: "Front".into(), frame: front, shows }]);
+    let ask = |host: &mut Host, effort| {
+        let asked = Asked { views: Some(vec![id.clone()]), effort, ..Asked::default() };
+        let text = format!("{}\n{}", book.of_parts().to_json(), asked.lines());
+        ludwig_book::json::from_str::<Built>(host.cut(text.as_bytes()).unwrap()).unwrap().cuts
+    };
+    let whole = ask(&mut Host::default(), None);
+    assert!(!whole[0].lines.is_empty());
+    assert_eq!(ask(&mut host, Some(1)), [], "not done yet");
+    let goes = (2..500).find(|_| !ask(&mut host, Some(1)).is_empty());
+    assert!(goes.is_some(), "each go brings it further");
+    assert_eq!((ask(&mut host, Some(1)), host.reads()), (whole, 1));
+}
+
 /// Whoever follows the book elsewhere knows by it that the solids are still those, and that a call which was only tried left others here.
 #[test]
 fn it_counts_how_often_it_read_another_book() {

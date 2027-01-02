@@ -192,6 +192,8 @@ export class Pad {
   /** Whether the module has stopped: it answers nothing more, and what it held is lost. `stopped` hears of it. */
   over = false;
   stopped = null;
+  /** Hears that a drawing has come in sight that is behind the solids, and takes more than one go. */
+  more = () => {};
 
   /** `seed` keeps item ids distinct between devices; `epoch` is the wall clock in ms. */
   constructor(exports, seed, epoch) {
@@ -259,7 +261,9 @@ export class Pad {
 
   /** The drafting module only: where the section of this id cuts the solids, in the model (`figures::section`); nothing where it is none. */
   section(id) {
-    return this.bytes(this.x.pad_section(this.put(id))).slice();
+    const cut = this.bytes(this.x.pad_section(this.put(id))).slice();
+    if (this.x.pad_more()) this.more();
+    return cut;
   }
 
   /** The drafting module only: whether a click in a 3D view picks a line there (`Solids.seen`, `pad/lined.rs`). */
@@ -323,7 +327,9 @@ export class Pad {
   paneShow(i, sheet, width, height) {
     const bytes = enc.encode(sheet);
     new Uint8Array(this.x.memory.buffer, this.x.io_reserve(bytes.length), bytes.length).set(bytes);
-    return Boolean(this.x.pane_show(i, bytes.length, width, height));
+    const shows = Boolean(this.x.pane_show(i, bytes.length, width, height));
+    if (this.x.pad_more()) this.more();
+    return shows;
   }
   /** Has one show the part `[x0, y0, x1, y1]` of its sheet to its edges, or all that is on it. */
   paneFrame(i, part) {

@@ -21,11 +21,15 @@ pub(crate) fn close(first: &[Box3], second: &[Box3]) -> Vec<(usize, usize)> {
     pairs
 }
 
-/// The same pairs one by one, in no order that means anything. Found by going along x in strips across y, in both lists at once: a wide box then
-/// meets only what lies as high.
-pub(crate) fn each_close(first: &[Box3], second: &[Box3], mut met: impl FnMut(usize, usize)) {
-    let strips = Strips::of(first, second);
-    let (one, two) = (strips.laid(first), strips.laid(second));
+/// The same pairs one by one, in no order that means anything, and how many boxes were held against each other for it. Found by going along x in
+/// strips across y, in both lists at once: a wide box then meets only what lies as high.
+pub(crate) fn each_close(first: &[Box3], second: &[Box3], mut met: impl FnMut(usize, usize)) -> usize {
+    // What lies beside all of the other list meets none of it.
+    let second = meeting(second, first.iter().copied());
+    let first = meeting(first, second.iter().map(|b| b.0));
+    let strips = Strips::of(&first, &second);
+    let (one, two) = (strips.laid(&first), strips.laid(&second));
+    let mut held = first.len() + second.len();
     for strip in 0..strips.many {
         let (mut one, mut two) = (one.of(strip), two.of(strip));
         // Whichever begins first meets those of the other list that begin before it ends.
@@ -33,6 +37,7 @@ pub(crate) fn each_close(first: &[Box3], second: &[Box3], mut met: impl FnMut(us
             let last = if a.is.min.x <= b.is.min.x { a } else { b };
             let over = if a.is.min.x <= b.is.min.x { two } else { one };
             for o in over.iter().take_while(|o| o.is.min.x <= last.is.max.x + RESOLUTION) {
+                held += 1;
                 // Two that share more strips meet in the first of them.
                 if last.from.max(o.from) == strip && last.is.intersects(o.is, Tol::RESOLUTION) {
                     let (a, b) = if a.is.min.x <= b.is.min.x { (last, o) } else { (o, last) };
@@ -42,6 +47,14 @@ pub(crate) fn each_close(first: &[Box3], second: &[Box3], mut met: impl FnMut(us
             if a.is.min.x <= b.is.min.x { one = more } else { two = others }
         }
     }
+    held
+}
+
+/// Those of a list that meet the box round others, with their places.
+fn meeting(list: &[Box3], others: impl Iterator<Item = Box3>) -> Vec<(Box3, usize)> {
+    let Some(round) = others.reduce(Box3::union) else { return vec![] };
+    let all = list.iter().copied().zip(0..);
+    all.filter(|(b, _)| b.intersects(round, Tol::RESOLUTION)).collect()
 }
 
 /// Strips across y, so many that a box lies in about two of them.
@@ -66,8 +79,8 @@ struct Lies {
 }
 
 impl Strips {
-    fn of(first: &[Box3], second: &[Box3]) -> Self {
-        let all = || first.iter().chain(second);
+    fn of(first: &[(Box3, usize)], second: &[(Box3, usize)]) -> Self {
+        let all = || first.iter().chain(second).map(|b| &b.0);
         let (low, high) = all().fold((f64::MAX, f64::MIN), |(l, h), b| (l.min(b.min.y), h.max(b.max.y)));
         let (tall, own) = (high - low, all().map(|b| b.max.y - b.min.y).sum::<f64>());
         let count = first.len() + second.len();
@@ -81,19 +94,20 @@ impl Strips {
         (((y - self.low) * self.rate) as usize).min(self.many - 1)
     }
 
-    fn laid(&self, list: &[Box3]) -> Laid {
-        let spans: Vec<[usize; 2]> = list.iter().map(|b| [self.at(b.min.y), self.at(b.max.y + RESOLUTION)]).collect();
+    fn laid(&self, list: &[(Box3, usize)]) -> Laid {
+        let span = |b: &Box3| [self.at(b.min.y), self.at(b.max.y + RESOLUTION)];
+        let spans: Vec<[usize; 2]> = list.iter().map(|(b, _)| span(b)).collect();
         let mut begin = vec![0; self.many + 1];
         spans.iter().for_each(|[from, to]| (*from..=*to).for_each(|strip| begin[strip + 1] += 1));
         (0..self.many).for_each(|strip| begin[strip + 1] += begin[strip]);
-        let order = ranked(list.iter().map(|b| b.min.x));
+        let order = ranked(list.iter().map(|(b, _)| b.min.x));
         let Some(first) = order.first() else { return Laid { boxes: vec![], begin } };
-        let mut boxes = vec![Lies { is: list[*first], place: 0, from: 0 }; begin[self.many]];
+        let mut boxes = vec![Lies { is: list[*first].0, place: 0, from: 0 }; begin[self.many]];
         let mut next = begin.clone();
-        for place in order {
-            let [from, to] = spans[place];
+        for at in order {
+            let ([from, to], (is, place)) = (spans[at], list[at]);
             for strip in from..=to {
-                boxes[next[strip]] = Lies { is: list[place], place, from };
+                boxes[next[strip]] = Lies { is, place, from };
                 next[strip] += 1;
             }
         }

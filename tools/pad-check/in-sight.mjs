@@ -1,5 +1,5 @@
 // A window has those drawings of the solids cut that are in sight (10.8): one is cut as it is opened, those beside it go with each change, and what is
-// saved has them all. In Villa Vergon they take longer than its solids. Where a finger draws no other is cut, for its memory.
+// saved has them all. In Villa Vergon they take longer than its solids, so each comes in goes that a hand fits between (10.2). Where a finger draws no other is cut, for its memory.
 
 import { check } from './common.mjs';
 import { drawing, on, ready, served, until } from './page.mjs';
@@ -30,6 +30,12 @@ try {
 
   for (const [at, name] of ['South elevation', 'Floor plan'].entries()) {
     await on(tab, drawing, name);
+    const goes = await on(tab, async () => {
+      const { coming } = window.pad.solids.behind;
+      await coming;
+      return Boolean(coming);
+    });
+    check(goes, `in-sight: ${name} takes more than the press that opens it`);
     const now = some(await on(tab, cut));
     check(now.includes(name) && now.length === at + 1, `in-sight: ${name} is cut as it is opened, and no other: ${now}`);
   }

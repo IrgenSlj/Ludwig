@@ -298,7 +298,7 @@ The index is [DECISIONS.md](../DECISIONS.md).
   so every computer and every change gives the same answer: two lines whose boxes meet count one, four where one is an ellipse or a cubic. The most is
   8,000,000 (a stair of 40 round treads comes to 6,002,642; one of 60 is refused in the views where most of its rims lie over each other). Rejected: a
   clock, which refuses on a slow computer what a fast one draws.
-- **Reason to reverse:** a project whose views take more than 100 ms. Then the views in sight go first, and the others follow.
+- **Reversed for a large project (10.8, 10.2):** a window has those in sight cut, a heavy one in goes, and the others when someone asks: [speed.md](speed.md).
 - **Evidence:** `a_moved_edge_is_looked_at_and_not_the_whole_body`, `a_face_that_comes_nearer_hides_no_more_than_it_did` and the random
   `a_view_of_shapes_that_change_is_the_view` (kernel); `a_change_reaches_every_drawing_in` (cli, run by hand) measures.
 

@@ -10,6 +10,7 @@ use std::path::Path;
 
 use ludwig_math::area::Span;
 use ludwig_math::curve::Way3;
+use ludwig_math::effort::Effort;
 use ludwig_math::vec::Point2;
 
 use crate::DVec2;
@@ -638,6 +639,17 @@ pub trait KernelAdapter {
     fn seen(&mut self, _shapes: &[Shown], _view: &Placement) -> Result<Vec<SeenLine>, NotSeen> {
         let why = KernelError::new(KernelErrorCode::Unsupported, "seen", "this kernel draws no view from a side");
         Err(NotSeen { of: None, why })
+    }
+
+    /// The same with no more than that `effort`: `None` where it was not enough, and asked again it goes on from there. A kernel that cannot
+    /// stop does all of it.
+    fn seen_on(
+        &mut self,
+        shapes: &[Shown],
+        view: &Placement,
+        _effort: &mut Effort,
+    ) -> Result<Option<Vec<SeenLine>>, NotSeen> {
+        self.seen(shapes, view).map(Some)
     }
 
     /// The stretches of each of these lines that lie behind the shapes as `view` shows them ([`KernelAdapter::seen`]), from 0 at its start

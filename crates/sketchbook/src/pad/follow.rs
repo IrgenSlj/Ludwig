@@ -12,6 +12,9 @@ use ludwig_ops::CommandSpec;
 use ludwig_ops::table::ludwig::{LAY_OUT, PLACE_VIEW};
 use std::collections::HashSet;
 
+/// How much work of an engine a window waits for in one go ([`ludwig_math::effort::Effort`]): a phone is done with it before a hand feels it.
+const GO: u32 = 400_000;
+
 /// What a window has in sight beside the drawing in hand.
 #[derive(Default)]
 pub(super) struct InSight {
@@ -40,8 +43,8 @@ impl Pad {
         beside[nth] = sheet;
     }
 
-    /// Brings up the views behind the solids without a change of the book, as the host's engine has just come. Of a window the next one that
-    /// is in sight, as long as the effects say that there are more.
+    /// Brings up the views behind the solids without a change of the book, as the host's engine has just come. Of a window those in sight, a part
+    /// at a time: as long as the effects say that there are more.
     pub fn follow(&mut self) -> Effects {
         self.follows(false)
     }
@@ -54,7 +57,7 @@ impl Pad {
     fn follows(&mut self, all: bool) -> Effects {
         if let Some(seen) = self.views_in_sight() {
             let views = if all { self.all_views() } else { seen };
-            self.changed.more |= self.brings_up(Views::Next(&views));
+            self.brings_up(Views::These(&views, Some(GO)));
             return self.finish_call();
         }
         let stamp = self.stamp();
@@ -70,15 +73,20 @@ impl Pad {
     pub fn comes_in_sight(&mut self, sheet: &SheetId) {
         if self.views_in_sight().is_some() {
             let views = sight::views(&self.book, [sheet]);
-            self.brings_up(Views::These(&views));
+            self.brings_up(Views::These(&views, Some(GO)));
         }
+    }
+
+    /// Whether a drawing that came in sight since the last call is still behind: [`Pad::follow`] goes on with it.
+    pub fn has_more(&self) -> bool {
+        self.changed.more
     }
 
     /// The same for all at once, as in a view of 3D that shows what is drawn.
     pub fn all_come_in_sight(&mut self) {
         if self.views_in_sight().is_some() {
             let views = self.all_views();
-            self.brings_up(Views::These(&views));
+            self.brings_up(Views::These(&views, None));
         }
     }
 
@@ -95,7 +103,7 @@ impl Pad {
         shows.read = read;
         if read {
             let views = self.all_views();
-            self.brings_up(Views::These(&views));
+            self.brings_up(Views::These(&views, None));
         }
     }
 
@@ -103,17 +111,16 @@ impl Pad {
         section::views(&self.book).map(|view| view.0.id()).collect()
     }
 
-    /// Brings these up in a window, as no step of anyone's; whether more of them are behind. Only where a solid is another by it is there
-    /// something to save.
-    fn brings_up(&mut self, views: Views) -> bool {
+    /// Brings these up in a window, as no step of anyone's. Only where a solid is another by it is there something to save.
+    fn brings_up(&mut self, views: Views) {
         let done = self.cut(views, None);
         if done.changed {
             self.revision += 1;
+            self.came = true;
             self.changed.book |= done.solids;
             self.scene.sync(&self.book, &self.sheet, &mut self.cache);
             self.changed.chrome = true;
         }
-        done.more
     }
 
     /// The views in sight; `None` where all are kept up.
@@ -126,7 +133,7 @@ impl Pad {
     pub(super) fn cut_again(&mut self, stamp: Stamp) {
         match self.views_in_sight() {
             None => self.cut(Views::All, Some(stamp)),
-            Some(seen) => self.cut(Views::These(&seen), Some(stamp)),
+            Some(seen) => self.cut(Views::These(&seen, Some(GO)), Some(stamp)),
         };
     }
 
@@ -136,6 +143,7 @@ impl Pad {
         let Some(follower) = &mut self.follower else { return Followed::default() };
         let history: Option<&mut History> = step.map(|_| &mut self.history);
         let mut done = follower.follow(&mut self.book, history, views, stamp);
+        self.changed.more |= done.more;
         if let Some(why) = done.notice.take() {
             self.refuse(why);
         }

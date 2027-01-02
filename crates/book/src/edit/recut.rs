@@ -130,9 +130,8 @@ struct Kept {
 #[derive(Clone, Copy)]
 pub enum Views<'a> {
     All,
-    These(&'a [SheetId]),
-    /// The first of these that is behind, so that a host does one at a time and the hand may come between.
-    Next(&'a [SheetId]),
+    /// With no more work in one go than that, where it is said ([`Asked::effort`]), so that the hand may come between two.
+    These(&'a [SheetId], Option<u32>),
 }
 
 /// What the engine says of a book and of what else is asked about it, or, where nothing is, of its views; nothing while it cannot answer.
@@ -144,7 +143,7 @@ pub struct Followed {
     pub changed: bool,
     /// It changed what a solid is made from.
     pub solids: bool,
-    /// Others that were asked for are still behind ([`Views::Next`]).
+    /// Some that were asked for are still behind: they took more work than they might.
     pub more: bool,
     /// A view that is empty since this change, or shows its cut alone, and why, for the person.
     pub notice: Option<String>,
@@ -184,27 +183,23 @@ impl Follower {
         }
         let from = book.made_from();
         self.kept = self.kept.take().filter(|kept| kept.from == from);
-        let mut up: Vec<&SheetId> = match which {
+        let effort = if let Views::These(_, effort) = which { effort } else { None };
+        let up: Vec<&SheetId> = match which {
             Views::All => all.iter().collect(),
-            Views::These(ids) | Views::Next(ids) => ids.iter().filter(|id| all.contains(id)).collect(),
+            Views::These(ids, _) => ids.iter().filter(|id| all.contains(id)).collect(),
         };
         let has = |kept: &Option<Kept>, id: &SheetId| {
             kept.as_ref().is_some_and(|kept| kept.cuts.iter().any(|cut| cut.sheet == *id))
         };
-        let mut more = false;
-        if matches!(which, Views::Next(_)) {
-            let mut behind = 0;
-            up.retain(|id| has(&self.kept, id) || (behind += 1, behind == 1).1);
-            more = behind > 1;
-        }
         let new: Vec<SheetId> = up.iter().filter(|id| !has(&self.kept, id)).map(|id| Clone::clone(*id)).collect();
         if new.is_empty() && self.kept.is_some() && history.is_none() {
-            return Followed { more, ..Followed::default() }; // no step was made since, so each is as it was cut
+            return Followed::default(); // no step was made since, so each is as it was cut
         }
         let mut stood = false;
         if !new.is_empty() || self.kept.is_none() {
-            let some = Asked { views: Some(new.clone()), ..Asked::default() };
-            let Some(built) = (self.ask)(book, Some(&some).filter(|_| new.len() < all.len())) else {
+            let some = Asked { views: Some(new.clone()), effort, ..Asked::default() };
+            let Some(built) = (self.ask)(book, Some(&some).filter(|_| new.len() < all.len() || effort.is_some()))
+            else {
                 return Followed::default();
             };
             let kept =
@@ -216,6 +211,9 @@ impl Follower {
             let stands = kept.cuts[at..].iter().filter_map(|cut| Some((cut.sheet.clone(), cut.frame?)));
             let moved = restand(book, history.as_deref_mut(), built.stands.into_iter().chain(stands), stamp);
             stood = !moved.is_empty();
+            if !stood && history.is_none() && kept.cuts.len() == at {
+                return Followed { more: !new.is_empty(), ..Followed::default() }; // that go got none of them done
+            }
             // No solid is another by it, unless it is drawn there.
             if stood && !book.parts.iter().any(|p| !p.meta.deleted && moved.contains(&p.def.of)) {
                 kept.from = book.made_from();
@@ -227,6 +225,7 @@ impl Follower {
         let Self { ask, kept: Some(Kept { cuts, looks, .. }), uncut, veils } = self else {
             return Followed::default();
         };
+        let more = up.iter().any(|id| !cuts.iter().any(|cut| cut.sheet == **id));
         let mut changed = recut(book, history, cuts.iter().filter(|cut| up.contains(&&cut.sheet)), stamp) || stood;
         let mut behind =
             |book: &Book, lines| ask(book, Some(&Asked { lines, ..Asked::default() })).map(|built| built.behind);

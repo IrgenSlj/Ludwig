@@ -288,15 +288,16 @@ fn views_that_are_cut_one_by_one_are_those_that_are_cut_at_once() {
         }
         let [all, some] = &mut books;
         assert!(hosts[0].follow(all, None, Views::All, at(1)).solids, "they stand elsewhere");
-        let first = hosts[1].follow(some, None, Views::These(&ids[1..2]), at(1));
+        let first = hosts[1].follow(some, None, Views::These(&ids[1..2], None), at(1));
         assert!(first.solids && !first.more);
         let stand = |book: &Book| -> Vec<Anchor> { book.sheets.iter().map(|s| s.head.anchor.clone()).collect() };
         assert_eq!(stand(some), stand(all), "each stands where it does, cut or not");
-        let mut rest = 0;
-        while hosts[1].follow(some, None, Views::Next(&ids), at(2)).more {
-            rest += 1;
+        let mut goes = 1;
+        while hosts[1].follow(some, None, Views::These(&ids, Some(1)), at(2)).more {
+            goes += 1;
+            assert!(goes < 500, "each go brings them further");
         }
-        assert_eq!(rest, ids.len() - 2, "one at a time, and none twice");
+        assert!(goes >= ids.len() - 1, "{goes}: no more than one is done in a go of so little work");
         let drawn = |book: &Book| -> Vec<(String, Body)> {
             book.sheets.iter().flat_map(|s| s.live()).map(|i| (i.meta.id.clone(), i.body.clone())).collect()
         };

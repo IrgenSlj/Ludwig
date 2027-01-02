@@ -133,7 +133,7 @@ fn what_lies_beside_the_drawing_in_hand_is_in_sight_too() {
 }
 
 #[test]
-fn the_engine_that_has_just_come_and_who_saves_the_book_go_one_by_one() {
+fn the_engine_that_has_just_come_and_who_saves_the_book_bring_up_what_is_behind() {
     let (mut r, _) = window();
     opens(&mut r, "A");
     widen_in(&mut r, 1500.0);
@@ -148,7 +148,7 @@ fn the_engine_that_has_just_come_and_who_saves_the_book_go_one_by_one() {
             break;
         }
     }
-    assert_eq!(seen, [2, 3], "one at a time, and then there are no more");
+    assert_eq!(seen, [3], "as many as the engine is done with in a go, and then there are no more");
     assert_eq!(r.pad.follow_all().bits() & MORE, 0);
 }
 
@@ -198,4 +198,37 @@ fn a_drawing_that_is_placed_on_a_page_is_cut_before() {
     assert_eq!(bars(&r)[1], Some(1100.0));
     r.cmd(&format!(r#"{{"do":"select","sheet":"{}"}}"#, page.0));
     assert_eq!(bars(&r)[1], Some(1300.0), "a page shows what is placed on it");
+}
+
+/// A drawing that takes the engine more than one go: it shows what it did until it is done, and is in sight whole when it comes.
+#[test]
+fn a_heavy_drawing_comes_in_goes_and_is_placed_when_it_is_there() {
+    let (mut r, _) = window();
+    let goes = Rc::new(RefCell::new(2));
+    let left = goes.clone();
+    r.pad.follow_with(follower(move |book, asked| {
+        let wanted = |id: &SheetId| asked.is_none_or(|a| a.views.as_ref().is_some_and(|views| views.contains(id)));
+        let mut cuts: Vec<_> = cut(book).into_iter().filter(|cut| wanted(&cut.sheet)).collect();
+        if asked.is_some_and(|a| a.effort.is_some()) && !cuts.is_empty() && *left.borrow() > 0 {
+            *left.borrow_mut() -= 1;
+            cuts.clear();
+        }
+        Some(Built { cuts, ..Built::default() })
+    }));
+    let first = opens(&mut r, "A");
+    assert_eq!((bars(&r)[0], first & MORE), (None, MORE), "the press is answered before it is there");
+    let empty = r.pad.view();
+    assert_eq!((r.pad.follow().bits() & MORE, bars(&r)[0]), (MORE, None));
+    assert_eq!(r.pad.view(), empty, "nothing moves until then");
+    assert_eq!((r.pad.follow().bits() & (MORE | BOOK), bars(&r)[0]), (0, Some(1100.0)));
+    let came = r.pad.view();
+    assert_ne!(came, empty);
+    opens(&mut r, "frame");
+    *goes.borrow_mut() = 1;
+    widen(&mut r, 1300.0);
+    assert_eq!(bars(&r)[0], Some(1100.0));
+    opens(&mut r, "A");
+    assert_eq!(bars(&r)[0], Some(1100.0), "what it showed last stands meanwhile");
+    r.pad.follow();
+    assert_eq!(bars(&r)[0], Some(1300.0));
 }

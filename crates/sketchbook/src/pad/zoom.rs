@@ -163,25 +163,35 @@ impl Pad {
     /// nothing is.
     pub(super) fn open_view(&mut self) {
         self.go_home();
-        self.fitted = None;
-        if self.book.sheet(&self.sheet).is_some_and(|s| s.head.home.is_none() && eye_under(s).is_none())
-            && let Some(b) = opening(&self.book, &self.sheet, &mut self.cache)
-        {
-            self.fit(b);
+        (self.fitted, self.early) = (None, None);
+        if self.book.sheet(&self.sheet).is_some_and(|s| s.head.home.is_none() && eye_under(s).is_none()) {
+            let there = opening(&self.book, &self.sheet, &mut self.cache);
+            if let Some(b) = there {
+                self.fit(b);
+            }
+            self.early = (self.changed.more || there.is_none()).then(|| (self.sheet.clone(), self.view));
         }
     }
 
     /// A view that goes with the solids is in sight whole after a change of them too, while no hand has moved it; and when the
     /// first of them come after it was opened.
     pub(super) fn fit_again(&mut self) {
+        let came = std::mem::take(&mut self.came);
+        let untouched = |(sheet, was): &mut (SheetId, Viewport)| {
+            *sheet == self.sheet
+                && (*was == Viewport { at: was.at, ..self.view } || Fitted::again(self.fitted, &self.view).is_some())
+        };
+        if came && self.early.take_if(untouched).is_some() {
+            self.open_view();
+        }
         if let Some(opened) = self.led.as_mut().filter(|o| o.empty && o.sheet == self.sheet)
             && let Some(b) = extent(&self.book, &self.sheet, &mut self.cache)
         {
             opened.empty = false;
             self.fit(b);
         }
-        if self.changed.book
-            && (self.fitted.is_none() || Fitted::again(self.fitted, &self.view).is_some())
+        let stays = Fitted::again(self.fitted, &self.view).is_some();
+        if (self.changed.book && self.fitted.is_none() || (self.changed.book || came) && stays)
             && let Some(b) = standing(&self.book, &self.sheet, &mut self.cache)
         {
             self.fit(b);

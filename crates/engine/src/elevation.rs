@@ -9,6 +9,7 @@ use ludwig_geometry::DVec3;
 use ludwig_geometry::kernel::{LaidLine, SeenLine};
 use ludwig_geometry::placement::Placement;
 use ludwig_math::area::Span as Course;
+use ludwig_math::effort::Effort;
 use ludwig_math::free::Way;
 use ludwig_math::tol::Tol;
 use ludwig_plane::path::{Path, Span};
@@ -20,7 +21,13 @@ use crate::runs::runs;
 use crate::solids::{Drawn, Face, Out, Solids};
 
 impl Solids {
-    pub(crate) fn elevation(&mut self, sheet: &SheetId, frame: &Frame, out: &Out) -> Result<Vec<Line>, Refusal> {
+    pub(crate) fn elevation(
+        &mut self,
+        sheet: &SheetId,
+        frame: &Frame,
+        out: &Out,
+        effort: &mut Effort,
+    ) -> Option<Result<Vec<Line>, Refusal>> {
         let mut from = (*frame, self.standing());
         for (part, _, places) in &mut from.1 {
             places.iter_mut().for_each(|s| s.hidden |= out.has(part, s.id));
@@ -28,16 +35,16 @@ impl Solids {
         if let Some(was) = self.elevations.get(sheet)
             && was.from == from
         {
-            return was.lines.clone();
+            return Some(was.lines.clone());
         }
-        let lines = view(frame).and_then(|view| {
-            let seen = self.seen(&from.1, &view)?;
+        let seen = view(frame).and_then(|view| self.seen(&from.1, &view, effort)).transpose()?;
+        let lines = seen.and_then(|seen| {
             let lines = seen.iter().map(|(of, place, l)| self.line(&from.1[*of].0, *place, l));
             Ok(runs(lines.collect::<Result<_, _>>()?))
         });
         self.looks += 1;
         self.elevations.insert(sheet.clone(), Drawn { from, look: self.looks, lines: lines.clone() });
-        lines
+        Some(lines)
     }
 
     /// What of each line lies behind the solids in its view, as that view was last made.

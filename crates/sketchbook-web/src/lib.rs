@@ -315,6 +315,13 @@ pub extern "C" fn pad_answer(len: u32) -> u32 {
     with(|b| b.answer(len as usize))
 }
 
+/// 1 where a drawing that came in sight in `pane_show` or `pad_section` is still behind the solids: `pad_follow` goes on with it.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pad_more() -> u32 {
+    with(|b| u32::from(b.pad().has_more()))
+}
+
 /// Has another 2D view of the window show a sheet (`Bridge::pane_show`), its id in the first `len` bytes of the buffer.
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
