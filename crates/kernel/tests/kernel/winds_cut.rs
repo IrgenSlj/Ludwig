@@ -4,8 +4,9 @@
 use crate::rig::circle;
 use crate::turns::about_y;
 use crate::winds::{about_z, close, profile, ramp, tall};
-use ludwig_kernel::{Body, CutArc, CutLoop, Meridian, Rising, Section, Surface};
+use ludwig_kernel::{Body, CutArc, CutLoop, Meridian, Rising, Section, Surface, Unclear};
 use ludwig_math::curve::Plane;
+use ludwig_math::tol::EXTENT;
 use ludwig_math::transform::{Frame, Transform};
 use ludwig_math::vec::{Dir3, Point2, Point3, Vec3};
 use proptest::prelude::*;
@@ -248,6 +249,13 @@ pub fn agrees(still: &Body, up: Dir3, any: Any) -> Result<(), TestCaseError> {
 /// The cut in this plane has the same area from its other side, and holds those of the spots that the body does: shares of the room
 /// that the cut takes up, or of this `room` where nothing is cut.
 pub fn told_alike(body: &Body, p: &Plane, room: [Point3; 2], spots: &[(f64, f64)]) -> Result<(), TestCaseError> {
+    if let Err(Unclear::Steep { face }) = body.section(p) {
+        // All but along a drum's axis the ellipse is ten thousand times as long as wide, or longer than the space there is.
+        let Some(Surface::Cylinder(c)) = body.face_surface(face) else { panic!("face {face} is no drum") };
+        let rate = c.axis.z().dot(p.normal()).abs();
+        prop_assert!(rate < 1e-4 || c.radius > 0.9 * EXTENT * rate, "{rate} for {}", c.radius);
+        return Ok(());
+    }
     let s = cut(body, p);
     let back = cut(body, &p.reversed());
     prop_assert!((s.area - back.area).abs() <= 1e-6 * s.area + NEAR, "{} {}", s.area, back.area);
