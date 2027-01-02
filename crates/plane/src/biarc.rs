@@ -87,10 +87,10 @@ pub fn off_line(p: Point2, a: Point2, b: Point2) -> f64 {
     p.distance(if t > 0.0 { a + along * t.min(1.0) } else { a })
 }
 
-/// How low the bow of a stretch this long is where a straight line stands for it. One under a tenth of a millimetre long is too
-/// short for more.
+/// How low the bow of a stretch this long is where a straight line stands for it. One under a hundredth of a millimetre long
+/// is too short for more.
 fn flat(long: f64, smooth: bool) -> f64 {
-    if smooth && long > 10.0 * WITHIN { FLAT.min(long * STRAIGHT) } else { FLAT }
+    if smooth && long > WITHIN { FLAT.min(long * STRAIGHT) } else { FLAT }
 }
 
 /// The arc between `p`, where it runs along `along`, and `q`, as a span to `to`, one of them; `None` when its centre
