@@ -45,7 +45,8 @@ pub(super) fn contacts(sides: &[Parts; 2], hair: f64) -> Result<Contacts, Refusa
     let count = [0, 1].map(|s| sides[s].body.vertices.len());
     let nodes = (0..count[0]).map(|v| node(0, v)).chain((0..count[1]).map(|v| node(1, v))).collect();
     let of = [(0..count[0]).collect(), (count[0]..count[0] + count[1]).collect()];
-    let mut c = Finder { sides, hair, found: Contacts { nodes, of, faces: vec![] } };
+    let along = [0, 1].map(|s: usize| vec![vec![]; sides[s].joints.len()]);
+    let mut c = Finder { sides, hair, found: Contacts { nodes, of, faces: vec![] }, along };
     let parts = [sides[0].boxes(), sides[1].boxes()];
     let boxes = [0, 1].map(|s: usize| parts[s].iter().map(|p| p.1.expand(0.5 * hair)).collect::<Vec<_>>());
     let mut pairs: Vec<[On; 2]> =
@@ -62,6 +63,8 @@ struct Finder<'a, 'b> {
     sides: &'a [Parts<'b>; 2],
     hair: f64,
     found: Contacts,
+    /// Of each body, the nodes on each edge but those of its ends: a deck of a thousand edges has as many nodes, and each edge asks for its own.
+    along: [Vec<Vec<usize>>; 2],
 }
 
 impl Finder<'_, '_> {
@@ -77,6 +80,13 @@ impl Finder<'_, '_> {
     fn node(&mut self, at: Point3, on: [On; 2]) {
         let tol = self.sides[0].tol(on[0]).max(self.sides[1].tol(on[1])) + self.hair;
         self.found.nodes.push(Node { at, tol, on: on.map(Some) });
+        (0..2).for_each(|s| self.lay(s, self.found.nodes.len() - 1, on[s]));
+    }
+
+    fn lay(&mut self, s: usize, node: usize, on: On) {
+        if let On::Edge(e) = on {
+            self.along[s][e].push(node);
+        }
     }
 
     fn pair(&mut self, pair: [On; 2]) -> Result<(), Refusal> {
@@ -166,6 +176,7 @@ impl Finder<'_, '_> {
                 self.found.nodes[node].on[1 - s] = Some(on);
                 let tol = &mut self.found.nodes[node].tol;
                 *tol = tol.max(self.sides[1 - s].tol(on)) + self.hair;
+                self.lay(1 - s, node, on);
                 Ok(())
             }
         }
@@ -229,11 +240,9 @@ impl Finder<'_, '_> {
             Way::Unjudged => return self.slanting(pair),
             Way::At(places) => places,
         };
-        let touches = self.found.nodes.iter().filter(|n| {
-            let on = |s: usize, part| n.on[s].is_some_and(|on| self.sides[s].holds(part, on));
-            on(s, On::Edge(e)) && on(1 - s, On::Face(f))
-        });
-        let touches: Vec<Point3> = touches.map(|n| n.at).collect();
+        let on_edge = self.ends(s, e).into_iter().chain(self.along[s][e].iter().copied());
+        let touches: Vec<Point3> =
+            on_edge.filter(|n| self.lies(*n, 1 - s, On::Face(f))).map(|n| self.found.nodes[n].at).collect();
         let fresh = |p: &Point3| touches.iter().all(|n| leaves(&edge, surface, *n, *p, limit)) && other.covers(f, *p);
         let places: Vec<Point3> = places.into_iter().filter(fresh).collect();
         places.into_iter().for_each(|p| self.node(p, pair));
