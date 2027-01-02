@@ -442,7 +442,7 @@ export class FileWindow extends Hanging {
 
   /** Hands the drawing's file to the device's own window for sharing (V255); a browser without one saves the file, and says so. */
   async share(talks = null) {
-    // What was said to an agent is the person's own: whether it goes along is theirs to say (docs/decisions/agent.md).
+    // What was said to an agent is the person's own: whether it goes along is theirs to say (docs/decisions/agent-window.md).
     if (talks === null && (await this.mies.text(TALKS))) {
       Object.assign(this, { ways: false, asks: { shares: true } });
       return this.again();

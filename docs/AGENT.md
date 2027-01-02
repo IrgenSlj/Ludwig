@@ -35,13 +35,13 @@ The same tests run on both.
   step alone. A colour that no one sees because of a view's look is told so too, by the view's name. A solid that goes says what stood against it, which stays.
 - **Beside a person** `inspect` tells their "this": what is `selected`, the `solid` picked in 3D, the command their hand `holds` (`person.rs`), and
   `person_on`, the sheet open there. What they write to the agent in the AI window comes as `person_says` with the answer to its next call, whichever that is, once and
-  in order ([why](decisions/agent.md#what-the-person-types-in-the-window-reaches-the-connected-agent-39-v457-v474-2027-01-01)). `holds_for_this_project` gives up to 20 lines that the person wrote for every agent.
+  in order ([why](decisions/agent-window.md#what-the-person-types-in-the-window-reaches-the-connected-agent-39-v457-v474-2027-01-01)). `holds_for_this_project` gives up to 20 lines that the person wrote for every agent.
   `open` names what asks for a next step, so that `choices` fit the project: the solids that did not pass and why, which a window knows once 3D was open, the
   sketches drawn on since the last solid was made or changed, and the pages whose views lie over one another since what they show has grown. It comes with the first look and when it changed; `{}` says nothing is open any more.
 - **Together or Fast** is the person's choice in the AI window. The agent hears it as a line of `person_says`, and again when it changes.
-  Together, nothing is drawn before the person started the agent's plan, and a step names with `plan` which one of it that is. A step has five parts at most, waits for the person's free hand, and is seen for a second before it is drawn ([why](decisions/agent.md#together-and-fast-28-v510-2027-01-01)).
+  Together, nothing is drawn before the person started the agent's plan, and a step names with `plan` which one of it that is. A step has five parts at most, waits for the person's free hand, and is seen for a second before it is drawn ([why](decisions/agent-window.md#together-and-fast-28-v510-2027-01-01)).
 - **Another sheet:** `inspect` with a `sheet` works there from then on. Beside a person the window stays as they have it and says where the agent is; a press on that
-  goes along, until their own hand is on the drawing ([why](decisions/agent.md#an-agent-that-draws-leaves-the-persons-views-as-they-are-314-v463-2027-01-01)).
+  goes along, until their own hand is on the drawing ([why](decisions/agent-window.md#an-agent-that-draws-leaves-the-persons-views-as-they-are-314-v463-2027-01-01)).
 - **Views** change nothing in the drawing. They wait only while the person is in the middle of a command, and a touch or Escape stops a move. `about` names a solid, a name
   or a layer, `within` a box; what nothing in sight is called is refused (`no_part`).
 - **A refusal is a result that a model reads**, never a protocol error, and it names the way on. Its code is stable: `wrong_session` (the drawing was opened

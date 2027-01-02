@@ -1,4 +1,4 @@
-// The talks of a project (docs/decisions/agent.md): what the person wrote, what was answered, and how each proposed step ended.
+// The talks of a project (docs/decisions/agent-window.md): what the person wrote, what was answered, and how each proposed step ended.
 // They are a part of the project's own file, beside the book, and nothing here touches the page: a test can ask it all
 // (tools/pad-check/talks.mjs).
 
