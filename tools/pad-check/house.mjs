@@ -137,6 +137,8 @@ try {
   const lines = () => JSON.parse(window.pad.pad.book()).sheets.filter((s) => s.head.shows).map((s) => s.items.length);
   await until(other, lines, (n) => n.length === 4 && n.every((of) => of > 900), 'house: the four drawings of the villa are drawn');
   check((await on(other, names)).filter((n) => /^Sketch \d$/.test(n)).length === 9, 'house: the nine sketches of the villa are there');
+  await wait(1500); // longer than a save waits for the hand to rest
+  check(!(await on(other, saved)).includes('villa-vergon'), `house: looking at the villa saves nothing, though its drawings are worked out: ${await on(other, saved)}`);
   await other.close();
 
   await own.open(url());

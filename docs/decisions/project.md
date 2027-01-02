@@ -54,7 +54,8 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **The house has an address of its own (FH1, 2026-12-24, decided without the owner):** Ludwig has no start screen, and opening a book
   takes the place of the one that is there, with no way back. So the steel house stands in the file panel and opens in a tab
   of its own, at `?book=steel-house`, which can also be sent to someone. The browser keeps its copy, settings and window apart from
-  the person's own. Looked at only, nothing is kept, so the next look is at the newest house; drawn on, it is kept until "The house
+  the person's own. Looked at only, nothing is kept, so the next look is at the newest house: the lines
+  of its drawings, which the page works out as it opens, count as nothing drawn (2027-01-02). Drawn on, it is kept until "The house
   as it came" is pressed. The file is what its chapters build (`crates/cli/tests/house`), and a test holds the two together.
 - **Villa Vergon comes first (V549, owner, 2027-01-02).** The owner's own house is what Ludwig shows itself with, at
   `?book=villa-vergon`: the whole project, with the sketches it came from. Its file is a clean copy. The lines of its plans,

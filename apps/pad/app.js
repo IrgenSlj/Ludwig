@@ -199,9 +199,11 @@ async function main() {
     }
     chrome.file.changed();
   };
-  const fx = (bits) => {
+  /** What a call says it did. `drawn` is false for what the page works out by itself, as the lines of a project that was only
+   *  opened: nobody changed it, so nothing is saved, and the next look is at the newest file. */
+  const fx = (bits, drawn = true) => {
     if (pad.over) return;
-    if (bits & FX.BOOK) changed();
+    if (bits & FX.BOOK && drawn) changed();
     if (bits & FX.BOOK) solids.changed();
     if (bits & FX.BOOK) windows?.beneath.changed();
     if (bits & FX.WAKE) chrome.rest.woke();
@@ -280,7 +282,7 @@ async function main() {
   });
 
   solids = new Solids(document, {
-    send, space: () => pad.space(), parts: () => pad.parts(), figures: (all) => pad.figures(all), reach: (all) => pad.reach(all), section: (id) => pad.section(id), meets: (seen) => pad.meets(seen), say: (text) => chrome.toast(text), wakes: (e) => chrome.rest.wakes(e), came: () => fx(pad.follow()), named: () => windows.keep(),
+    send, space: () => pad.space(), parts: () => pad.parts(), figures: (all) => pad.figures(all), reach: (all) => pad.reach(all), section: (id) => pad.section(id), meets: (seen) => pad.meets(seen), say: (text) => chrome.toast(text), wakes: (e) => chrome.rest.wakes(e), came: () => fx(pad.follow(), false), named: () => windows.keep(),
     pick: (picked, by) => send({ do: 'part', part: picked?.part, place: picked?.place, ...by }), open: (part) => windows.open(part), framed: () => send({ do: 'cancel' }),
   });
   const row = (args) => send({ do: 'row', id: 'view', sheet: pad.chrome().sheet, args });
