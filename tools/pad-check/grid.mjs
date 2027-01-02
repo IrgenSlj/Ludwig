@@ -247,7 +247,7 @@ const window_ = async (tab) => {
   await on(tab, send, { do: 'home' });
   const at = await on(tab, () => {
     const { a, b, c, d, e, f } = new DOMMatrix(window.pad.pad.view());
-    return [a * 12000 + c * 2500 + e, b * 12000 + d * 2500 + f];
+    return [a * 12000 + c * 7500 + e, b * 12000 + d * 7500 + f]; // over the windows
   });
   await tab.click(...at);
   await until(tab, () => document.getElementById('props-key').disabled, (off) => off === false, 'grid: a click on a line chooses it');

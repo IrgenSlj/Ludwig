@@ -104,6 +104,10 @@ body:has(#column.on) :is(#bar,#solid-facts){visibility:hidden}
 #materials .large{align-self:center;height:auto;padding:4px}
 #materials .patch::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--c);opacity:calc(1 - var(--clear));box-shadow:inherit}
 :is(#materials,#scenes) .change{display:flex;flex-direction:column;gap:4px;padding:2px 0 8px 28px}
+.change{accent-color:var(--win-ink)}
+.change .slider{display:flex;align-items:center;min-height:32px;color:var(--win-quiet);font-size:12px}
+.change .slider span{flex:0 0 80px;white-space:nowrap}
+.change .slider input{flex:1;min-width:0;margin:0 0 0 6px}
 #materials .field input[type=color]{flex:0 0 44px;box-shadow:none}
 /* The scenes (scenes.js): a small picture of each, its place in the show and its name. */
 #scenes .one{position:relative;height:50px;padding-left:3px;touch-action:manipulation}

@@ -57,7 +57,7 @@ const dark = (x, y) => {
   gl.readPixels(Math.round(((cx / cw + 1) / 2) * gl.drawingBufferWidth), Math.round(((cy / cw + 1) / 2) * gl.drawingBufferHeight), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
   return px[3];
 };
-const open = () => window.pad.solids.eye?.looks?.at(-9);
+const open = () => window.pad.solids.eye?.looks?.at(-13);
 
 try {
   const tab = await browser.tab();

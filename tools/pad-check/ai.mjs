@@ -66,7 +66,7 @@ try {
   got = await until(tab, look, (g) => g.shown && g.tab, 'the key opens it');
   check(got.tabs === 'Local model,MCP,No AI' && got.tab === 'No AI' && got.on === 'No AI', `with No AI on: ${got.tabs}, ${got.tab}`);
   check(got.asks === 'Ask each timeAsk when it mattersNever ask' && got.field === 'Choose a model first', `it asks for a model: ${got.asks}, ${got.field}`);
-  got = await until(tab, look, (g) => g.at.width === 360, 'open it is as wide as a talk');
+  got = await until(tab, look, (g) => g.at.width === 483, 'open it is two thirds wide (V620)');
   check(got.at.top >= 64 && Math.abs(got.at.bottom - got.key.bottom) < 1, `a line beside its key, and open upwards from it: ${got.at.top} to ${got.at.bottom}`);
   check(apart(got.at, got.key) && apart(got.at, got.line), 'the keys stay free');
   await shoot(tab, 'none');

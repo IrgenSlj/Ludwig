@@ -13,6 +13,7 @@ import { Pictures, png, small } from './pictures.js';
 import { Beside, token } from './beside.js';
 import { wheelClicks } from './fits.js';
 import { Solids } from './solid.js';
+import { flat } from './setup.js';
 import { Windows } from './windows.js';
 import * as shown from './shown.js';
 import { Player } from './play.js';
@@ -367,7 +368,8 @@ async function main() {
       next(); // where it is looked at from
       windows.stage();
     };
-    const player = new Player(document, { next, again, end: whole, name: SHOWN.name });
+    const page = () => (whole(), flat(windows.worked) && ['z', 'page'].forEach((text) => send({ do: 'typed', text }))); // a sheet with its paper
+    const player = new Player(document, { next, again, end: page, name: SHOWN.name });
     canvas.addEventListener('pointerdown', () => player.pause());
     if (left) return player.rest();
     again();
