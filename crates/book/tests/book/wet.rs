@@ -134,7 +134,7 @@ fn a_page_has_the_cells_that_the_screen_shows() {
         (pen(Medium::Bristle), line(32.0, TRUE)),
     ]);
     let sheet = book.sheet(&SheetId("s".into())).unwrap();
-    let dry = |item| match &Derived::on(&book, None, item).parts[..] {
+    let dry = |item| match &Derived::of(&book, item).parts[..] {
         [paint::Part { geom: Geom::Dry(d), colour }] => match d.tool {
             Tool::Stick(kind) => d.mark(kind, *colour),
             Tool::Wet(_) => panic!("no wash here"),

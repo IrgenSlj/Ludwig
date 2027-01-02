@@ -220,7 +220,7 @@ fn on_top_a_solid_stands_for_its_outline() {
     let def = Definition { of: sid("top"), outline: iid("outline"), ..def };
     let stood = |r: &Rig, id: &str| {
         let item = r.book.sheet(&sid("top")).unwrap().item(&iid(id)).unwrap();
-        assert!([r.book.hides(item), r.book.passes(item)] == [item.stood; 2]);
+        assert!([r.book.hides(&[], item), r.book.passes(&[], item)] == [item.stood; 2]);
         item.stood
     };
     r.edit(vec![Edit::AddPart { id: pid("post"), def: def.clone() }]);

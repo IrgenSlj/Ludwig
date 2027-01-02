@@ -119,7 +119,7 @@ impl Eraser {
         let Some(sheet) = cx.book.sheet(cx.sheet).filter(|_| self.rubber.is_some()) else { return };
         let tol = 0.5 * self.wide(cx) * cx.units_per_px;
         let Some(reach) = Bounds::of([a, b]).map(|r| r.grow(tol)) else { return };
-        for item in sheet.own().filter(|i| stick(i) && !cx.book.passes(i)) {
+        for item in sheet.own().filter(|i| stick(i) && !cx.book.passes(&sheet.head.without, i)) {
             let d = cx.cache.get(cx.book, cx.sheet, item);
             let known = || self.rubbed.iter().any(|id| id.0 == item.meta.id);
             if d.bounds.is_some_and(|bx| bx.overlaps(&reach)) && !known() && d.shape.erased_by(a, b, tol) {
@@ -150,7 +150,7 @@ impl Eraser {
         let Some(reach) = Bounds::of([a, b]).map(|r| r.grow(tol)) else { return };
         let tapes = Tapes::among(sheet.live());
         for (nth, item) in sheet.live().enumerate().filter(|(_, i)| !across::is_line(sheet, i)) {
-            if self.has(item) || self.rubs(item) || cx.book.passes(item) || tapes.gone(nth, item) {
+            if self.has(item) || self.rubs(item) || cx.book.passes(&sheet.head.without, item) || tapes.gone(nth, item) {
                 continue;
             }
             let d = cx.cache.get(cx.book, cx.sheet, item);
@@ -236,7 +236,7 @@ impl Eraser {
             .taken
             .iter()
             .flat_map(|t| t.left.iter().map(|b| Item { body: b.clone(), veil: None, ..t.item.clone() }))
-            .flat_map(|piece| Derived::on(cx.book, cx.print(), &piece).parts)
+            .flat_map(|piece| Derived::on(cx.book, cx.drawn_on(), &piece).parts)
             .collect();
         if let Some(rubber) = &self.rubber {
             parts.extend(rubber.rubs(&self.layers(cx).0, cx));

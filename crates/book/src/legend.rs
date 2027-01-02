@@ -3,7 +3,7 @@
 
 use crate::beside::{MARGIN, Made};
 use crate::card::joined;
-use crate::layer::{Layer, LayerId, Layered, Own};
+use crate::layer::{DrawnOn, Layer, LayerId, Layered, Own};
 use crate::model::{Body, Book, Fill, Hatch, Item, Note, Sheet};
 use crate::pen::{Colour, Size};
 use crate::placed::{self, PAPER};
@@ -39,8 +39,9 @@ fn shown<'a>(book: &'a Book, sheet: &'a Sheet) -> Vec<Shown<'a>> {
         *met = true;
         of.area = area.map(|h| (item, on_paper(h, paper.unwrap_or(h.scale * item.place.scale())))).or(of.area.take());
     };
-    for item in sheet.live().filter(|i| !book.hides(i)) {
-        match &item.body {
+    let on = DrawnOn { print: None, without: &sheet.head.without };
+    for item in sheet.live().filter(|i| !book.hides(on.without, i)) {
+        match &book.dressed(item, on).body {
             Body::View(view) => {
                 placed::shows(book, view, &mut |item, on, there| meet(item, on, Some(PAPER), there));
             }

@@ -442,7 +442,7 @@ fn with_a_view_selected_the_list_shows_and_hides_layers_in_that_view_alone() {
     let eye = |out: bool| format!(r#"{{"do":"leave_out","layer":"{id}","out":{out}}}"#);
     let command = |r: &mut Rig, text: &str| r.pad.command(json::from_str(text).unwrap()).map(drop);
     assert_eq!(layers(&r).view, None);
-    assert!(command(&mut r, &eye(true)).unwrap_err().to_string().contains("select one view"));
+    assert!(command(&mut r, &eye(true).replace(&id, "none")).is_err());
 
     r.cmd(r#"{"do":"pick","tool":"select"}"#);
     let edge = r.at(12.0, 0.0);
@@ -464,4 +464,60 @@ fn with_a_view_selected_the_list_shows_and_hides_layers_in_that_view_alone() {
     r.cmd(r#"{"do":"undo"}"#);
     let Body::View(v) = &r.sheet().item(&ItemId("view".into())).unwrap().body else { panic!("a view") };
     assert_eq!(v.without, [], "each is one step");
+}
+
+#[test]
+fn the_eye_of_a_layer_hides_it_in_the_drawing_in_hand_alone() {
+    let mut r = listed();
+    let id = layers(&r).picked.unwrap();
+    let eye = |out: bool| format!(r#"{{"do":"leave_out","layer":"{id}","out":{out}}}"#);
+    draw(&mut r, 100.0);
+    let drawing = r.sheet().head.name.clone();
+    assert_eq!((layers(&r).here, layers(&r).list[0].out), (Some(drawing), false));
+
+    set(&mut r, r#""faded":true"#);
+    r.cmd(&eye(true));
+    let l = layers(&r);
+    let first = &l.list[0];
+    assert!(first.out && !first.def.hidden && !first.def.faded, "hidden here, and as ever in the others");
+    assert_eq!(r.sheet().head.without, [LayerId(id.clone())]);
+    let (a, b) = (r.at(-180.0, 50.0), r.at(80.0, 50.0));
+    r.cmd(r#"{"do":"pick","tool":"line"}"#);
+    r.pick(a);
+    r.pick(b);
+    assert_eq!((r.drawn().len(), &*r.pad.chrome().notice.unwrap().text), (1, "Walls is hidden in this drawing"));
+    r.cmd(r#"{"do":"cancel"}"#);
+
+    // What is drawn on is seen: taking it in hand shows it here.
+    r.cmd(&format!(r#"{{"do":"pick_layer","layer":"{id}"}}"#));
+    assert!(!layers(&r).list[0].out);
+    r.cmd(&eye(true));
+    r.cmd(r#"{"do":"run","id":"show_layers"}"#);
+    assert!(!layers(&r).list[0].out, "every layer is shown, here too");
+    set(&mut r, r#""hidden":true"#);
+    r.cmd(&eye(false));
+    assert!(!layers(&r).list[0].def.hidden, "an eye that opens shows what is hidden everywhere");
+    r.cmd(r#"{"do":"undo"}"#);
+    assert!(layers(&r).list[0].def.hidden, "each is one step");
+}
+
+#[test]
+fn a_call_hides_a_layer_in_one_drawing_by_its_id() {
+    let mut r = listed();
+    let on = r.sheet().id().0;
+    let here = |hidden: bool| format!(r#"{{"layer":"Walls","view":"{on}","hidden":{hidden}}}"#);
+    let said = layer(&mut r, &here(true)).unwrap();
+    assert!(said.contains("changes what the drawing hides; this drawing hides Walls"), "{said}");
+    assert!(r.sheet().head.without.len() == 1 && !def(&r, "Walls").hidden);
+    let told = ludwig_book::inspect::sheets(r.pad.book(), 0);
+    assert!(json::to_string(&told).contains(r#""hides":["Walls"]"#));
+    assert!(layer(&mut r, &here(true)).unwrap_err().contains("makes nothing"));
+    assert!(
+        ask(&mut r, "line", r#"{"refs":[[0,-100],[50,-100]]}"#, Some("Walls")).unwrap_err().contains("in this drawing")
+    );
+    layer(&mut r, r#"{"layer":"Walls","hidden":false}"#).unwrap();
+    assert!(r.sheet().head.without.is_empty(), "one that is shown is there to see");
+    layer(&mut r, &here(true)).unwrap();
+    layer(&mut r, r#"{"layer":"Other","others":"show"}"#).unwrap();
+    assert!(r.sheet().head.without.is_empty());
 }

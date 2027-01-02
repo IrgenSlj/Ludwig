@@ -167,7 +167,7 @@ fn a_view_is_drawn_anew_when_the_grid_or_its_layer_changes() {
     let state = |r: &Rig| {
         let book = r.pad.book();
         let item = book.sheet(&page).unwrap().item(&id).unwrap();
-        (placed::seen(book, None, item), Derived::of(book, item).parts.len())
+        (placed::seen(book, Default::default(), item), Derived::of(book, item).parts.len())
     };
     let first = state(&r);
     assert!(first.1 >= 12, "an empty plan shows the grid alone: {first:?}");

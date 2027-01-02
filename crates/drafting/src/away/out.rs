@@ -263,6 +263,6 @@ fn hold(d: &mut Dimension, new: &[(&Item, ItemId)]) {
 /// What these are in the model where `laid` has their drawing.
 pub(super) fn edges(cx: &Cx, from: &Sheet, ids: &[ItemId], laid: &Laid) -> Vec<Edge> {
     let items = ids.iter().filter_map(|id| from.item(id)).filter(|i| !i.meta.deleted);
-    let shown = |item| figures::shown(&laid.plane(high(from, item)), &Derived::on(cx.book, cx.print(), item).parts);
+    let shown = |item| figures::shown(&laid.plane(high(from, item)), &Derived::on(cx.book, cx.drawn_on(), item).parts);
     items.flat_map(shown).collect()
 }

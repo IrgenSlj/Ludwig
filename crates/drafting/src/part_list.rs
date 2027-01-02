@@ -119,7 +119,7 @@ impl Steps for Lister {
         let mut there = Sheet { head: sheet.head.clone(), items: Vec::new() };
         there.head.lists = vec![List { of, at }];
         let list = list::items(cx.book, &there);
-        shown(mark, list.iter().flat_map(|i| Derived::on(cx.book, cx.print(), i).parts))
+        shown(mark, list.iter().flat_map(|i| Derived::on(cx.book, cx.drawn_on(), i).parts))
     }
 
     fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {

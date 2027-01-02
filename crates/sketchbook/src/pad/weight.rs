@@ -46,6 +46,7 @@ fn takes_out(edit: &Edit) -> bool {
         | Edit::Sun { .. }
         | Edit::Hang { .. }
         | Edit::SetShows { .. }
+        | Edit::HideLayers { .. }
         | Edit::RenameSheet { .. }
         | Edit::SetHome { .. }
         | Edit::PlaceSheet { .. }
@@ -130,6 +131,7 @@ pub(super) fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         | Edit::StyleSheet { sheet, .. }
         | Edit::ScaleSheet { sheet, .. }
         | Edit::SetShows { sheet, .. }
+        | Edit::HideLayers { sheet, .. }
         | Edit::StandView { sheet, .. }
         | Edit::RenameSheet { sheet, .. }
         | Edit::TitleSheet { sheet, .. }

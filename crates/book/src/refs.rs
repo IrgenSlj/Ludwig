@@ -59,12 +59,12 @@ impl Curves {
 
     /// Those that show on their own sheet: a layer that is hidden has none to pick or snap to.
     pub fn shown(book: &Book, sheet: &Sheet, tol: Tol) -> Self {
-        Self::those(sheet, tol, |item| !book.passes(item))
+        Self::those(sheet, tol, |item| !book.passes(&sheet.head.without, item))
     }
 
     /// Those shown that are drawn, without the construction lines: of all heights, as the drawing shows them, or those that lie so `high`.
     pub fn drawn(book: &Book, sheet: &Sheet, high: Option<f64>, tol: Tol) -> Self {
-        let is = |item: &Item| !book.passes(item) && matches!(item.body, Body::Path(_));
+        let is = |item: &Item| !book.passes(&sheet.head.without, item) && matches!(item.body, Body::Path(_));
         Self::those(sheet, tol, |item| is(item) && section::lies(sheet, item, high))
     }
 

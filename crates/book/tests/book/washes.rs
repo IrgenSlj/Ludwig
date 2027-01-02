@@ -72,7 +72,7 @@ fn book(all: &[(Medium, Body)]) -> Book {
 
 fn brushed(book: &Book) -> Vec<(Dry, Rgba)> {
     let sheet = book.sheet(&SheetId("s".into())).unwrap();
-    let one = |item| match &Derived::on(book, None, item).parts[..] {
+    let one = |item| match &Derived::of(book, item).parts[..] {
         [Part { geom: Geom::Dry(d), colour }] => (d.clone(), *colour),
         parts => panic!("{parts:?}"),
     };

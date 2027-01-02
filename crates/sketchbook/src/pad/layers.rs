@@ -8,7 +8,7 @@ use crate::tool::catalogue::{Control, Entry};
 use crate::tool::{Act, Style, Things, nib_on};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, FromJson, Named, Out, ToJson, Value};
-use ludwig_book::layer::{Kind, Layer, LayerDef, LayerId, Own};
+use ludwig_book::layer::{Kind, Layer, LayerDef, LayerId, Own, leaving};
 use ludwig_book::model::{Body, Book, CAPITAL, Item, ItemId, SheetId, SheetKind, View};
 use ludwig_book::paper::lettering;
 use ludwig_book::pen::{Dash, Pen};
@@ -39,6 +39,8 @@ pub struct LayersView {
     pub own: Own,
     /// The figure that the one selected view shows: the list's eyes are then for that view alone.
     pub view: Option<String>,
+    /// The drawing in hand, where no view is selected: they then hide and show in it alone.
+    pub here: Option<String>,
     /// Whether one of them is alone, the others hidden until the same key again.
     pub alone: bool,
     /// Whether they are those of the sketch in hand (2.7), and not the project's.
@@ -350,7 +352,8 @@ impl Pad {
         if !self.entry.kind.controls().contains(&Control::Colour) {
             return None;
         }
-        self.worn(self.entry)?.1.closed()
+        let (id, def, _) = self.worn(self.entry)?;
+        def.closed().or_else(|| self.book.layer(&id)?.closed(self.book.drawn_on(&self.sheet).without))
     }
 
     pub(super) fn live_layer(&self, id: &str) -> Result<&Layer, PadError> {
@@ -429,11 +432,12 @@ impl Pad {
         layers.chain([None]).map(|id| OnLayer::of(&self.book, id)).collect()
     }
 
-    /// Shows a layer that is hidden or faded: what is drawn on is seen.
-    pub(super) fn uncovers(&self, id: &LayerId) -> Option<Edit> {
-        let def = &self.book.layer(id)?.def;
-        let shown = || LayerDef { hidden: false, faded: false, ..def.clone() };
-        def.passed().then(|| Edit::SetLayer { id: id.clone(), def: shown() })
+    /// Shows a layer that is hidden or faded, here too: what is drawn on is seen.
+    pub(super) fn uncovers(&self, id: &LayerId) -> Vec<Edit> {
+        let passed = self.book.layer(id).map(|l| &l.def).filter(|def| def.passed());
+        let shown = |def: &LayerDef| LayerDef { hidden: false, faded: false, ..def.clone() };
+        let edit = passed.map(|def| Edit::SetLayer { id: id.clone(), def: shown(def) });
+        edit.into_iter().chain(self.hides_here(std::slice::from_ref(id), false)).collect()
     }
 
     /// Picks the layer for what is drawn next, or none, and lays what is selected on it: all of its look is the
@@ -450,7 +454,7 @@ impl Pad {
         let view = |id: &ItemId| sheet.and_then(|s| s.item(id)).is_some_and(|i| matches!(i.body, Body::View(_)));
         let laid = items.into_iter().filter(|id| !view(id));
         let lay = |id| Edit::Lay { sheet: on.clone(), id, layer: layer.clone(), own: Own::default() };
-        let edits: Vec<Edit> = layer.iter().filter_map(|id| self.uncovers(id)).chain(laid.map(lay)).collect();
+        let edits: Vec<Edit> = layer.iter().flat_map(|id| self.uncovers(id)).chain(laid.map(lay)).collect();
         if !edits.is_empty() {
             self.commit_or_refuse(edits)?;
             if let Some(said) = said {
@@ -484,9 +488,11 @@ impl Pad {
         let sheet = self.book.sheet(&sheet);
         let on: Vec<&LayerId> = laid.iter().filter_map(|id| Some(&sheet?.item(id)?.on.as_ref()?.layer)).collect();
         let viewed = self.viewed().map(|(_, v)| v);
+        let here = self.book.sheet(&self.sheet).filter(|_| viewed.is_none() && matches!(whose, Whose::Project));
+        let without = viewed.map(|v| &v.without).or(here.map(|s| &s.head.without));
         let view = |l: &Layer| {
             let id = l.id();
-            let out = viewed.is_some_and(|v| v.without.contains(&id));
+            let out = without.is_some_and(|w| w.contains(&id));
             LayerView { holds: on.contains(&&id), out, id: id.0, def: l.def.clone() }
         };
         Some(LayersView {
@@ -496,6 +502,7 @@ impl Pad {
             alone: self.one_alone(),
             sketch: matches!(whose, Whose::Sketch(_)),
             view: viewed.and_then(|v| self.book.sheet(&v.of)).map(|s| s.head.name.clone()),
+            here: here.map(|s| s.head.name.clone()),
             titled: self.viewed().filter(|(_, v)| !v.copy).map(|(id, v)| (id, v.titled)),
         })
     }
@@ -509,17 +516,31 @@ impl Pad {
         }
     }
 
-    /// Leaves the layer out of the selected view, or shows it there again.
+    /// Leaves the layers out of the selected view, or shows them there again; without one, in the drawing in hand. There one that
+    /// is shown is there to see, so it is hidden and faded nowhere.
     pub(super) fn leave_out(&mut self, layers: &[String], out: bool) -> Result<(), PadError> {
         let layers = layers.iter().map(|l| Ok(self.live_layer(l)?.id())).collect::<Result<Vec<_>, PadError>>()?;
-        let (id, view) = self.viewed().ok_or(PadError::Invalid("select one view first"))?;
-        let mut without = view.without.clone();
-        without.retain(|l| !layers.contains(l));
-        without.extend(layers.into_iter().filter(|_| out));
-        if without == view.without {
-            return Ok(());
+        if let Some((id, view)) = self.viewed() {
+            let without = leaving(&view.without, &layers, out);
+            if without == view.without {
+                return Ok(());
+            }
+            return self.commit_or_refuse(vec![Edit::LeaveOut { sheet: self.sheet.clone(), id, without }]);
         }
-        self.commit_or_refuse(vec![Edit::LeaveOut { sheet: self.sheet.clone(), id, without }])
+        let seen = |id: &LayerId| {
+            let was = &self.book.layer(id)?.def;
+            let def = LayerDef { hidden: was.hidden && out, faded: false, ..was.clone() };
+            (def != *was).then(|| Edit::SetLayer { id: id.clone(), def })
+        };
+        let edits: Vec<Edit> = layers.iter().filter_map(seen).chain(self.hides_here(&layers, out)).collect();
+        if edits.is_empty() { Ok(()) } else { self.commit_or_refuse(edits) }
+    }
+
+    /// The edit that hides these layers in the drawing in hand alone, or shows them there; none where it does.
+    pub(super) fn hides_here(&self, layers: &[LayerId], out: bool) -> Option<Edit> {
+        let here = self.book.drawn_on(&self.sheet).without;
+        let without = leaving(here, layers, out);
+        (without != here).then(|| Edit::HideLayers { sheet: self.sheet.clone(), without })
     }
 
     /// What the pen in hand has of its own on its layer.
@@ -535,6 +556,7 @@ impl ToJson for LayersView {
             .field("picked", &self.picked)
             .field("own", &self.own)
             .field("view", &self.view)
+            .field_if(self.here.is_some(), "here", &self.here)
             .field_if(self.alone, "alone", &true)
             .field_if(self.sketch, "sketch", &true)
             .field_if(self.titled.is_some(), "titled", &self.titled.as_ref().map(|(_, on)| on))

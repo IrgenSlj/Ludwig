@@ -20,6 +20,7 @@ use crate::cache::Derived;
 use crate::dash;
 use crate::frame::Frame;
 use crate::hit::Shape;
+use crate::layer::DrawnOn;
 use crate::model::{Body, Book, Fill, Item, Place, Sheet};
 use crate::outline::{self, Node};
 use crate::paint::{self, Geom, Part, Rgba};
@@ -161,7 +162,7 @@ fn put(frame: &Frame, ends: [Point2; 2], colour: Rgba, out: &mut Vec<Piece3>) {
 fn stroked(book: &Book, frame: &Frame, item: &Item, derived: &Derived, out: &mut Vec<Piece3>) {
     let mut put = |ends, colour| put(frame, ends, colour, out);
     // A line of the hand by its middle, not round its ink.
-    let pen = || book.dressed(item, None).pen();
+    let pen = || book.dressed(item, DrawnOn::default()).pen();
     if let Shape::Line(nodes) = &derived.shape {
         let pen = pen();
         return along(nodes, pen.dash, &mut |ends| put(ends, paint::colour(pen)));

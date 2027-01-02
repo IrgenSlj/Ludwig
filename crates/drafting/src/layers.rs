@@ -5,7 +5,7 @@ use crate::Command;
 use crate::fields;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{self, Fields, Named, Value};
-use ludwig_book::layer::{Layer, LayerDef, LayerId, Own, mm};
+use ludwig_book::layer::{Layer, LayerDef, LayerId, Own, leaving, mm};
 use ludwig_book::model::{Body, ItemId};
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::pad::Relayer;
@@ -40,7 +40,7 @@ pub(crate) const COMMAND: Command = Command::new(
 /// changes what is given of it, then lays the items on it in its look; `"layer": null` takes them off theirs.
 /// On a sketch they are the sketch's own (2.7), which hold marks and give them no look.
 /// `"others": "hide"` hides all but it, and `"show"` shows and unlocks them.
-/// `{"layer", "view": id, "hidden"}` is for that view alone. `{"layer", "remove": true}` removes it, with what lies on it.
+/// `{"layer", "view": id, "hidden"}` is for that view alone, or for the drawing whose id it is. `{"layer", "remove": true}` removes it, with what lies on it.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let read = || {
         let f = Fields::of(args)?;
@@ -86,6 +86,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     {
         return Err("a sketch's layer gives no look: its marks take theirs from `look`".into());
     }
+    let shows = change.hidden == Some(false);
     let def = change.onto(&was);
     if cx.book.layer_called(of.as_ref(), &def.name, id.as_ref()).is_some() {
         return Err("another layer has that name".into());
@@ -104,8 +105,15 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
             id
         }
     };
+    let all = others.as_deref() == Some("show");
     if let Some(others) = others {
         edits.extend(set_others(&id, &others, cx)?);
+    }
+    // What is shown is there to see in this drawing too.
+    let here = cx.drawn_on().without;
+    let left: Vec<LayerId> = here.iter().filter(|l| if **l == id { !shows } else { !all }).cloned().collect();
+    if left != here {
+        edits.push(Edit::HideLayers { sheet: cx.sheet.clone(), without: left });
     }
     edits.extend(lay(items, Some(&id), cx));
     Ok(edits)
@@ -145,6 +153,16 @@ fn leave_out(layer: LayerId, def: &LayerDef, view: String, change: Relayer, cx: 
     if change != (Relayer { hidden: Some(out), ..Relayer::default() }) {
         return Err("a view changes only whether it shows a layer".into());
     }
+    let one = std::slice::from_ref(&layer);
+    if view == cx.sheet.0 {
+        let here = cx.drawn_on().without;
+        if here.contains(&layer) == out {
+            return Ok(Vec::new());
+        }
+        let edit = Edit::HideLayers { sheet: cx.sheet.clone(), without: leaving(here, one, out) };
+        cx.notes.push(format!("this drawing {} {}", if out { "hides" } else { "shows" }, def.name));
+        return Ok(vec![edit]);
+    }
     let id = ItemId(view);
     let Some(Body::View(v)) = cx.active().and_then(|s| s.item(&id)).map(|i| &i.body) else {
         return Err(format!("`view`: {} is no view on this sheet", id.0));
@@ -152,7 +170,7 @@ fn leave_out(layer: LayerId, def: &LayerDef, view: String, change: Relayer, cx: 
     if v.without.contains(&layer) == out {
         return Ok(Vec::new());
     }
-    let without = v.leaving(&layer, out);
+    let without = leaving(&v.without, one, out);
     cx.notes.push(format!("the view {} {}", if out { "leaves out" } else { "shows" }, def.name));
     Ok(vec![Edit::LeaveOut { sheet: cx.sheet.clone(), id, without }])
 }
@@ -186,7 +204,7 @@ pub(crate) fn named_or_new(cx: &mut Cx, name: &str, edits: &mut Vec<Edit>) -> La
 
 /// The same for what is drawn on it, where something can be.
 pub(crate) fn to_draw_on(cx: &mut Cx, name: &str, edits: &mut Vec<Edit>) -> Result<LayerId, String> {
-    match cx.book.layer_named(name, None).and_then(|layer| layer.def.closed()) {
+    match cx.book.layer_named(name, None).and_then(|layer| layer.closed(cx.drawn_on().without)) {
         Some(why) => Err(why),
         None => Ok(named_or_new(cx, name, edits)),
     }

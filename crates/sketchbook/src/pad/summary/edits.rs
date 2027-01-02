@@ -62,6 +62,7 @@ pub(super) fn said(edit: &Edit, made: &[&str]) -> Option<String> {
         }
         Edit::DeleteLayer { .. } => "removes a layer".into(),
         Edit::LeaveOut { .. } => "changes what a view leaves out".into(),
+        Edit::HideLayers { .. } => "changes what the drawing hides".into(),
         Edit::AddPrint { def, .. } => format!("makes the print look {}", def.name),
         Edit::SetPrint { def, .. } => format!("changes the print look {}", def.name),
         Edit::DeletePrint { .. } => "removes a print look".into(),

@@ -22,7 +22,7 @@ pub(crate) const DASH: Field = (
 );
 pub(crate) const HIDDEN: Field = (
     "hidden",
-    r#"{"type":"boolean","description":"Not shown where it is drawn.","for":{"layer":"With view: that view leaves it out."}}"#,
+    r#"{"type":"boolean","description":"Not shown where it is drawn.","for":{"layer":"In every drawing and in 3D; with view: there alone."}}"#,
 );
 pub(crate) const FADED: Field =
     ("faded", r#"{"type":"boolean","description":"Drawn thin, as a guide; no hand takes it."}"#);
@@ -40,7 +40,7 @@ pub(crate) const SCALE: Field = (
 );
 pub(crate) const VIEW: Field = (
     "view",
-    r#"{"type":"string","minLength":1,"description":"The id of a placed view on this sheet.","for":{"move_edge leader level_mark":"Curves and points are then those of the figure it shows, in model mm.","dimension":"Curves and points (a, b, c) are then those of the figure it shows, in model mm; its line stays on the sheet.","layer":"Change only whether this view shows it."}}"#,
+    r#"{"type":"string","minLength":1,"description":"The id of a placed view on this sheet.","for":{"move_edge leader level_mark":"Curves and points are then those of the figure it shows, in model mm.","dimension":"Curves and points (a, b, c) are then those of the figure it shows, in model mm; its line stays on the sheet.","layer":"Change only whether this view shows it, or with the id of this sheet, whether this drawing does."}}"#,
 );
 pub(crate) const MIDDLE: Field = (
     "middle",

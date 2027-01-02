@@ -1,14 +1,14 @@
 //! Edits of a sheet's head: what it is called, how it lies and looks, and what stands on it beside its items.
 
 use super::checks::{NOT_ITS_PAPER, check_fit};
-use super::writer::{Writer, free, live_sheet, made, open_sheet};
+use super::writer::{Writer, free, live_layer, live_sheet, made, open_sheet};
 use super::{Change, EditError, State, fresh};
 use crate::Point2;
 use crate::facts::Question;
 use crate::family::Family;
 use crate::frame::Frame;
 use crate::hung::{self, Hung};
-use crate::layer::Layer;
+use crate::layer::{Layer, LayerId};
 use crate::list::List;
 use crate::model::{
     Anchor, Body, DEFAULT_VEIL, Edge, MIN_OPACITY, Rect, SUN_HEIGHTS, Sheet, SheetHead, SheetId, SheetKind, USUAL_SUN,
@@ -43,6 +43,7 @@ impl Writer<'_> {
             rect: None,
             home: None,
             hidden: false,
+            without: Vec::new(),
             locked: false,
             opacity: 1.0,
             title: None,
@@ -129,6 +130,15 @@ impl Writer<'_> {
 
     pub fn stand_view(&self, sheet: &SheetId, side: Side) -> Changed {
         Ok(self.head(self.own_head(sheet)?, |h| h.stands = Some(side)))
+    }
+
+    pub fn hide_layers(&self, sheet: &SheetId, without: Vec<LayerId>) -> Changed {
+        let head = self.live_head(sheet)?;
+        // One that was hidden before may be gone since.
+        for layer in without.iter().filter(|l| !head.without.contains(l)) {
+            live_layer(self.book, layer)?;
+        }
+        Ok(self.head(head, |h| h.without = without))
     }
 
     pub fn sheet_state(&self, sheet: &SheetId, hidden: bool, locked: bool, opacity: f64) -> Changed {

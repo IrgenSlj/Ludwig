@@ -60,7 +60,7 @@ pub(crate) fn gone(sheet: &Sheet, items: &[ItemId], all: &[By]) -> Vec<Item> {
 pub(crate) fn edges(cx: &Cx, sheet: &Sheet, items: &[Item]) -> Vec<Edge> {
     let edges = |item: &Item| {
         let plane = section::plane_of(sheet, item)?;
-        Some(figures::shown(&plane, &Derived::on(cx.book, cx.print(), item).parts))
+        Some(figures::shown(&plane, &Derived::on(cx.book, cx.drawn_on(), item).parts))
     };
     items.iter().filter_map(edges).flatten().collect()
 }

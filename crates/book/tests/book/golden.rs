@@ -67,6 +67,7 @@ fn head(id: &str, order: &str, kind: SheetKind, anchor: Anchor) -> SheetHead {
         rect: None,
         home: None,
         hidden: false,
+        without: Vec::new(),
         locked: false,
         opacity: 1.0,
         title: None,

@@ -280,7 +280,7 @@ pub fn is(item: &Item) -> bool {
 pub fn at<'a>(book: &Book, sheet: &'a Sheet, p: Point2) -> Option<&'a Item> {
     let under = |s: &Strip| {
         let ring: Vec<Point2> = s.hatch.boundary.iter().map(|&p| s.item.place.apply(p)).collect();
-        s.off.is_none() && !book.passes(s.item) && crate::hit::winding(p, &ring) != 0
+        s.off.is_none() && !book.passes(&sheet.head.without, s.item) && crate::hit::winding(p, &ring) != 0
     };
     Tapes::among(sheet.live()).0.into_iter().rfind(under).map(|s| s.item)
 }

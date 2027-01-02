@@ -146,7 +146,7 @@ impl Steps for Runner {
 
     fn tried(&mut self, cx: &mut Cx) -> Outcome {
         let parts = cx.active().into_iter().flat_map(Sheet::own);
-        self.ghost.parts = parts.flat_map(|item| Derived::on(cx.book, cx.print(), item).parts).collect();
+        self.ghost.parts = parts.flat_map(|item| Derived::on(cx.book, cx.drawn_on(), item).parts).collect();
         let solids = cx.book.parts.iter().filter(|part| !part.meta.deleted);
         self.ghost.edges = solids.flat_map(|part| solids::edges(cx, (part, None), None)).collect();
         let lines = figures::drawn(cx.book, false);

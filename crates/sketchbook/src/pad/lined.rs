@@ -354,7 +354,7 @@ impl Pad {
                 let key = (part.clone(), *place);
                 let first = lines.partition_point(|(of, _)| *of < key);
                 for (_, item) in lines[first..].iter().take_while(|(of, _)| *of == key) {
-                    let shown = Derived::on(&self.book, self.book.print_on(&self.sheet), item);
+                    let shown = Derived::on(&self.book, self.book.drawn_on(&self.sheet), item);
                     draft.parts.extend(shown.parts.iter().map(|part| part.moved(by)));
                     if !space.copies {
                         draft.hidden.push(ItemId(item.meta.id.clone()));

@@ -123,6 +123,7 @@ impl ToJson for SheetHead {
             .field_if(self.rect.is_some(), "rect", &self.rect)
             .field_if(self.home.is_some(), "home", &self.home)
             .field_if(self.hidden, "hidden", &self.hidden)
+            .field_if(!self.without.is_empty(), "without", &self.without.iter().map(|l| &l.0).collect::<Vec<_>>())
             .field_if(self.locked, "locked", &self.locked)
             .field_if(self.opacity != 1.0, "opacity", &self.opacity)
             .field_if(self.below != 1.0, "below", &self.below)
@@ -156,6 +157,7 @@ impl FromJson for SheetHead {
             rect: f.opt("rect")?,
             home: f.opt("home")?,
             hidden: f.or("hidden", false)?,
+            without: f.or("without", Vec::new())?.into_iter().map(LayerId).collect(),
             locked: f.or("locked", false)?,
             opacity: f.or("opacity", 1.0)?,
             below: f.or("below", 1.0)?,

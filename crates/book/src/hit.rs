@@ -9,6 +9,7 @@ pub use crate::bounds::Bounds;
 use crate::bounds::path_bounds;
 use crate::cache;
 use crate::cut;
+use crate::layer::DrawnOn;
 use crate::model::{Body, Book, Item, Path, Place, Sheet};
 use crate::outline::{Kept, Node, edgewise, line_nodes, line_radius, stretches, trace};
 use crate::pen::Outline;
@@ -325,11 +326,12 @@ pub fn lasso<'a>(book: &Book, sheet: &'a Sheet, path: &[Point2], mode: Take) -> 
     let crosses = |pts: &[Point2]| {
         pts.windows(2).any(|w| (0..path.len()).any(|i| segments_meet(w[0], w[1], path[i], path[(i + 1) % path.len()])))
     };
+    let on = DrawnOn { print: None, without: &sheet.head.without };
     sheet
         .live()
-        .filter(|item| !book.passes(item))
+        .filter(|item| !book.passes(on.without, item))
         .filter(|item| {
-            let shape = cache::in_sight(book, &book.dressed(item, None));
+            let shape = cache::in_sight(book, &book.dressed(item, on));
             let Some(b) = shape.bounds() else { return false };
             let mut pts = shape.points();
             match &shape {

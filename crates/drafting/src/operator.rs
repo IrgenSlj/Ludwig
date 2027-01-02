@@ -521,7 +521,7 @@ impl Transform {
     fn lines_go(&self, all: &[By], cx: &Cx) -> Draft {
         let mut draft = Draft::default();
         for item in self.lines_gone(all, cx) {
-            draft.parts.extend(Derived::on(cx.book, cx.print(), &item).parts);
+            draft.parts.extend(Derived::on(cx.book, cx.drawn_on(), &item).parts);
             if !self.copies() {
                 draft.hidden.push(ItemId(item.meta.id));
             }

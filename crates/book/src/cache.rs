@@ -9,10 +9,10 @@
 use crate::dry;
 use crate::hit::{Bounds, Shape};
 use crate::keyed::Keyed;
+use crate::layer::DrawnOn;
 use crate::model::{Body, Book, Item, SheetId};
 use crate::paint::{self, Geom, Part};
 use crate::placed;
-use crate::prints::Print;
 use crate::veil;
 
 /// What is derived from one state of an item.
@@ -31,16 +31,16 @@ pub struct Derived {
 impl Derived {
     /// `item` in the colours it is drawn in.
     pub fn of(book: &Book, item: &Item) -> Self {
-        Self::on(book, None, item)
+        Self::on(book, DrawnOn::default(), item)
     }
 
-    /// `item` as it shows on a sheet that prints in `print`.
-    pub fn on(book: &Book, print: Option<&Print>, item: &Item) -> Self {
-        let drawn = book.dressed(item, print);
-        let (shape, mut parts) = match &item.body {
-            _ if book.hides(item) => (Shape::Seen(Vec::new()), Vec::new()),
+    /// `item` as it shows on the sheet that `on` is of.
+    pub fn on(book: &Book, on: DrawnOn, item: &Item) -> Self {
+        let drawn = book.dressed(item, on);
+        let (shape, mut parts) = match &drawn.body {
+            _ if book.hides(on.without, item) => (Shape::Seen(Vec::new()), Vec::new()),
             Body::View(view) => {
-                (Shape::of(book, &drawn), placed::parts(book, print, view, item.place, drawn.pen(), &[]))
+                (Shape::of(book, &drawn), placed::parts(book, on.print, view, item.place, drawn.pen(), &[]))
             }
             _ if item.veil.is_some() => veiled(book, drawn.into_owned()),
             _ => one(book, &drawn),
@@ -56,7 +56,7 @@ impl Derived {
         Self {
             version: item.meta.version,
             nonce: item.meta.nonce,
-            seen: placed::seen(book, print, item),
+            seen: placed::seen(book, on, item),
             shape,
             bounds,
             parts,
@@ -72,9 +72,8 @@ impl Derived {
         self.parts.iter().any(|p| matches!(p.geom, Geom::Endless { .. }))
     }
 
-    fn is_for(&self, book: &Book, print: Option<&Print>, item: &Item) -> bool {
-        (self.version, self.nonce) == (item.meta.version, item.meta.nonce)
-            && self.seen == placed::seen(book, print, item)
+    fn is_for(&self, book: &Book, on: DrawnOn, item: &Item) -> bool {
+        (self.version, self.nonce) == (item.meta.version, item.meta.nonce) && self.seen == placed::seen(book, on, item)
     }
 }
 
@@ -120,10 +119,10 @@ impl Cache {
     /// so a hit allocates nothing.
     pub fn get(&mut self, book: &Book, sheet: &SheetId, item: &Item) -> &Derived {
         let items = self.map.get_or_insert_with(sheet.0.as_str(), || (sheet.0.clone(), Keyed::new()));
-        let (id, print) = (item.meta.id.as_str(), book.print_on(sheet));
-        let d = items.get_or_insert_with(id, || (id.to_string(), Derived::on(book, print, item)));
-        if !d.is_for(book, print, item) {
-            *d = Derived::on(book, print, item);
+        let (id, on) = (item.meta.id.as_str(), book.drawn_on(sheet));
+        let d = items.get_or_insert_with(id, || (id.to_string(), Derived::on(book, on, item)));
+        if !d.is_for(book, on, item) {
+            *d = Derived::on(book, on, item);
         }
         d
     }
@@ -131,12 +130,12 @@ impl Cache {
     /// Builds what is missing or stale for `items` of `sheet` in one go: new entries are sorted in once.
     pub fn fill<'a>(&mut self, book: &Book, sheet: &SheetId, items: impl IntoIterator<Item = &'a Item>) {
         let map = self.map.get_or_insert_with(sheet.0.as_str(), || (sheet.0.clone(), Keyed::new()));
-        let (mut fresh, print) = (Vec::new(), book.print_on(sheet));
+        let (mut fresh, on) = (Vec::new(), book.drawn_on(sheet));
         for item in items {
             match map.get_mut(item.meta.id.as_str()) {
-                Some(d) if d.is_for(book, print, item) => {}
-                Some(d) => *d = Derived::on(book, print, item),
-                None => fresh.push((item.meta.id.clone(), Derived::on(book, print, item))),
+                Some(d) if d.is_for(book, on, item) => {}
+                Some(d) => *d = Derived::on(book, on, item),
+                None => fresh.push((item.meta.id.clone(), Derived::on(book, on, item))),
             }
         }
         map.extend(fresh);

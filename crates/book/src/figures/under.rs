@@ -55,7 +55,7 @@ pub struct Met {
 pub fn drawn(book: &Book, all: bool) -> Vec<Drawn> {
     let mut out = Vec::new();
     each(book, all, &mut |sheet: &Sheet, frame, item| {
-        if !book.passes(item) {
+        if !book.passes(&[], item) {
             let rings = rings(book, item);
             let edges = if rings.is_empty() { in_model(book, frame, item) } else { rims(frame, &rings) };
             let area = fill::filled(&rings).into_iter().filter_map(|t| all_of(t.map(|p| frame.to_world(p)))).collect();
@@ -86,7 +86,7 @@ pub fn edges(book: &Book, sheet: &Sheet, item: &Item) -> Vec<[Point3; 2]> {
 /// The closed lines round what a hatch or a text covers; none for what is no area.
 fn rings(book: &Book, item: &Item) -> Vec<Vec<Point2>> {
     match (&item.body, Shape::of(book, item)) {
-        _ if book.hides(item) => Vec::new(),
+        _ if book.hides(&[], item) => Vec::new(),
         (Body::Hatch(_), Shape::Area(rings)) => rings,
         (Body::Note(_), Shape::Quad(corners)) => vec![corners.to_vec()],
         _ => Vec::new(),

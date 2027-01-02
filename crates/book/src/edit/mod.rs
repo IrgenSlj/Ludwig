@@ -91,6 +91,11 @@ pub enum Edit {
         beyond: bool,
         hidden: bool,
     },
+    /// The layers that are hidden in this drawing alone.
+    HideLayers {
+        sheet: SheetId,
+        without: Vec<LayerId>,
+    },
     RenameSheet {
         sheet: SheetId,
         name: String,

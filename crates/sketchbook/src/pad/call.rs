@@ -398,7 +398,7 @@ impl Pad {
                 "{id} puts no new mark on a layer, and no new solid; the row `layer` lays items on one"
             )));
         }
-        if let Some(why) = layer.and_then(|l| l.def.closed()) {
+        if let Some(why) = layer.and_then(|l| l.closed(self.book.drawn_on(&self.sheet).without)) {
             return Err(PadError::Call(why));
         }
         if edits.is_empty() {

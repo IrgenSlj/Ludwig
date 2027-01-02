@@ -338,7 +338,7 @@ pub enum Command {
     ChooseOn {
         layers: Vec<String>,
     },
-    /// Leave layers out of the selected view, or show them there again.
+    /// Hide layers in the selected view alone, or without one in the drawing in hand, or show them there again.
     LeaveOut {
         layers: Vec<String>,
         out: bool,

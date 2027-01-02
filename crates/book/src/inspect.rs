@@ -64,11 +64,12 @@ pub enum Missing {
 }
 
 pub fn sheet<'a>(book: &'a Book, id: &str) -> Option<SheetRow<'a>> {
-    book.sheets.iter().find(|s| !s.head.meta.deleted && s.head.meta.id == id).map(SheetRow)
+    book.sheets.iter().find(|s| !s.head.meta.deleted && s.head.meta.id == id).map(|s| SheetRow::of(book, s))
 }
 
 pub fn sheets(book: &Book, offset: usize) -> Page<SheetRow<'_>> {
-    page("ludwig.draft-sheets/1", offset, book.sheets.iter().filter(|s| !s.head.meta.deleted).map(SheetRow))
+    let live = book.sheets.iter().filter(|s| !s.head.meta.deleted);
+    page("ludwig.draft-sheets/1", offset, live.map(|s| SheetRow::of(book, s)))
 }
 
 /// The book's parts, or those that answer a question: what each is made from and where it stands. Its measures are the
@@ -241,7 +242,14 @@ impl ToJson for PartRow<'_> {
     }
 }
 
-pub struct SheetRow<'a>(pub &'a Sheet);
+/// A sheet, and the names of the layers that it alone hides.
+pub struct SheetRow<'a>(pub &'a Sheet, Vec<&'a str>);
+
+impl<'a> SheetRow<'a> {
+    fn of(book: &'a Book, sheet: &'a Sheet) -> Self {
+        Self(sheet, book.live_layers().filter(|l| l.is_in(&sheet.head.without)).map(|l| l.def.name.as_str()).collect())
+    }
+}
 
 impl SheetRow<'_> {
     /// Units of coordinates and measurements on this sheet.
@@ -289,6 +297,7 @@ impl ToJson for SheetRow<'_> {
             .field_if(paper.is_some(), "paper", &paper)
             .field("hidden", &s.hidden)
             .field("locked", &s.locked)
+            .field_if(!self.1.is_empty(), "hides", &self.1)
             .field_if(s.title.is_some(), "title", &s.title)
             .field_if(s.family.is_some(), "family", &Told::of(self.0));
     }

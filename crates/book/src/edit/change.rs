@@ -11,6 +11,7 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
         Edit::AddSheet { id, name, kind, anchor } => w.add_sheet(&id, name, kind, anchor),
         Edit::AddView { id, name, frame, shows } => w.add_view(&id, name, frame, shows),
         Edit::StandView { sheet, side } => w.stand_view(&sheet, side),
+        Edit::HideLayers { sheet, without } => w.hide_layers(&sheet, without),
         Edit::SetShows { sheet, beyond, hidden } => w.set_shows(&sheet, beyond, hidden),
         Edit::RenameSheet { sheet, name } => w.rename_sheet(&sheet, name),
         Edit::SetHome { sheet, home } => w.set_home(&sheet, home),

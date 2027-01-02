@@ -683,6 +683,9 @@ pub struct SheetHead {
     pub home: Option<Home>,
     /// Not drawn, and not drawn on.
     pub hidden: bool,
+    /// The layers that are hidden in this drawing alone, by the order they were (V274). A view of it on a page keeps its own list, and a
+    /// block goes by the drawing it is put in.
+    pub without: Vec<LayerId>,
     /// Drawn, but its items do not change.
     pub locked: bool,
     /// Opacity of the physical sheet over what lies below, [`MIN_OPACITY`] to 1; of a sketch that of its marks too.

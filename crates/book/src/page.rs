@@ -107,13 +107,12 @@ impl Page {
         let rect = sheet.head.rect.ok_or(Unpaged::NoSize)?;
         let mut page =
             Page { size: rect.max - rect.min, scale: anchor.world_per_unit(), marks: Vec::new(), left_out: Vec::new() };
-        let (strip, print) =
-            (beside::items(book, sheet), sheet.head.print.as_ref().and_then(|_| book.print_on(&sheet.id())));
+        let (strip, on) = (beside::items(book, sheet), book.drawn_on(&sheet.id()));
         let mut wet = Wet::new(sheet.head.stock().relief(), sheet.head.light());
         let tapes = Tapes::among(sheet.live());
         for (nth, item) in sheet.live().chain(&strip).enumerate() {
             let mut whole = true;
-            let mut parts = Derived::on(book, print, item).parts;
+            let mut parts = Derived::on(book, on, item).parts;
             tapes.keep_off(nth, item, &mut parts);
             for part in parts {
                 if let Geom::Dry(dry) = &part.geom {

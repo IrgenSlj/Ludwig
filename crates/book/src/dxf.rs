@@ -18,7 +18,7 @@ use crate::dimension;
 use crate::family::{self, Values};
 use crate::hatch;
 use crate::hit::Bounds;
-use crate::layer::LayerDef;
+use crate::layer::{DrawnOn, LayerDef};
 use crate::model::{
     Anchor, BASELINE, Body, Book, CAPITAL, Dimension, DimensionKind, Fill, Hatch, Item, ItemId, NOTE_LINE, Note, Place,
     Sheet, SheetId, Span, View,
@@ -162,9 +162,10 @@ pub fn dxf(book: &Book, sheet: &Sheet) -> Result<Dxf, Unwritten> {
         draw
     };
     // A window has its layers' colours in this format, so the file says what was drawn, not how it prints.
-    if let print @ Some(_) = book.print_on(&sheet.id()) {
+    let on = book.drawn_on(&sheet.id());
+    if on.print.is_some() {
         for item in shown(book, sheet) {
-            if Derived::on(book, print, item).parts != Derived::of(book, item).parts {
+            if Derived::on(book, on, item).parts != Derived::on(book, DrawnOn { print: None, ..on }, item).parts {
                 draw.lose(item, "the colours of the sheet's print look: the file has those drawn");
             }
         }
@@ -175,7 +176,7 @@ pub fn dxf(book: &Book, sheet: &Sheet) -> Result<Dxf, Unwritten> {
 
 /// What a page shows of its own: what lies on a hidden layer is not on it.
 fn shown<'a>(book: &'a Book, page: &'a Sheet) -> impl Iterator<Item = &'a Item> {
-    page.live().filter(|i| !book.hides(i))
+    page.live().filter(|i| !book.hides(&page.head.without, i))
 }
 
 /// Whether it lies in the model behind a page: a hatch's lines do not, as their spacing belongs to the paper.

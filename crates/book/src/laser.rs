@@ -6,7 +6,7 @@ use crate::bounds::path_bounds;
 use crate::burn::Burn;
 use crate::dxf::{Dxf, dxf};
 use crate::frame::Frame;
-use crate::layer::{Layer, LayerDef, LayerId, Layered, Own};
+use crate::layer::{DrawnOn, Layer, LayerDef, LayerId, Layered, Own};
 use crate::model::{Anchor, Body, Book, Edge, Item, ItemId, Meta, Path, Place, Sheet, SheetHead, SheetKind};
 use crate::order::OrderKey;
 use crate::pen::{Colour, Dash, Medium, Opacity, Outline, Size};
@@ -57,9 +57,11 @@ fn work(book: &Book, sheet: &Sheet, lost: &mut Vec<(ItemId, &'static str)>) -> V
             _ => {}
         }
     };
-    for item in sheet.live().filter(|i| !book.hides(i)) {
-        let Body::View(view) = &item.body else {
-            take(&book.dressed(item, None), item, lost);
+    let on = DrawnOn { print: None, without: &sheet.head.without };
+    for item in sheet.live().filter(|i| !book.hides(on.without, i)) {
+        let dressed = book.dressed(item, on);
+        let Body::View(view) = &dressed.body else {
+            take(&dressed, item, lost);
             continue;
         };
         let mut burnt = false;
@@ -222,6 +224,7 @@ fn drawing(jobs: [Vec<(ItemId, Body, Place)>; 3]) -> Book {
         rect: None,
         home: None,
         hidden: false,
+        without: Vec::new(),
         locked: false,
         opacity: 1.0,
         title: None,

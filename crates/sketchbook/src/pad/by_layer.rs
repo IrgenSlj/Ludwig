@@ -8,7 +8,7 @@ use super::{Pad, PadError};
 use crate::tool::{Act, Outcome, Select, Things, and};
 use ludwig_book::edit::Edit;
 use ludwig_book::group;
-use ludwig_book::layer::{Layer, LayerDef, LayerId, Own};
+use ludwig_book::layer::{Layer, LayerDef, LayerId, Own, leaving};
 use ludwig_book::model::{Body, ItemId, SheetId};
 use ludwig_ops::modes::{DELETES, Mode};
 use ludwig_ops::table::{ludwig as l, shared as s};
@@ -123,6 +123,8 @@ struct Set {
 pub(super) struct Alone {
     way: Way,
     set: Vec<Set>,
+    /// What the drawing in hand alone hid before.
+    here: (SheetId, Vec<LayerId>),
 }
 
 fn names(defs: &[&LayerDef]) -> String {
@@ -323,14 +325,16 @@ impl Pad {
         }
     }
 
-    /// Sets the layers to these states, as one step.
-    fn set_states(&mut self, to: &[(LayerId, State)]) -> bool {
+    /// Sets the layers to these states, as one step, and has the drawing in hand hide `without` alone where that is given.
+    fn set_states(&mut self, to: &[(LayerId, State)], without: Option<Vec<LayerId>>) -> bool {
         let edit = |(id, to): &(LayerId, State)| {
             let was = &self.book.layer(id)?.def;
             let def = LayerDef { hidden: to.hidden, faded: to.faded, locked: to.locked, ..was.clone() };
             (def != *was).then(|| Edit::SetLayer { id: id.clone(), def })
         };
-        let edits: Vec<Edit> = to.iter().filter_map(edit).collect();
+        let without = without.filter(|w| w != self.book.drawn_on(&self.sheet).without);
+        let here = without.map(|without| Edit::HideLayers { sheet: self.sheet.clone(), without });
+        let edits: Vec<Edit> = to.iter().filter_map(edit).chain(here).collect();
         if edits.is_empty() {
             return true;
         }
@@ -352,7 +356,9 @@ impl Pad {
             (if other { !was.hidden } else { was != to }).then_some(Set { id, was, to, other })
         };
         let set: Vec<Set> = self.listed_layers().filter_map(set).collect();
-        if !self.set_states(&set.iter().map(|s| (s.id.clone(), s.to)).collect::<Vec<_>>()) {
+        let here = self.book.drawn_on(&self.sheet).without.to_vec();
+        let shown = leaving(&here, keep, false);
+        if !self.set_states(&set.iter().map(|s| (s.id.clone(), s.to)).collect::<Vec<_>>(), Some(shown)) {
             return false;
         }
         let kept: Vec<&LayerDef> = keep.iter().filter_map(|id| Some(&self.book.layer(id)?.def)).collect();
@@ -362,7 +368,7 @@ impl Pad {
             1 => format!("{} alone: 1 more is {how}", names(&kept)),
             n => format!("{} alone: {n} more are {how}", names(&kept)),
         };
-        self.alone = (!set.is_empty()).then_some(Alone { way, set });
+        self.alone = (!set.is_empty()).then_some(Alone { way, set, here: (self.sheet.clone(), here) });
         self.report(said);
         true
     }
@@ -380,12 +386,12 @@ impl Pad {
     /// Brings back what was before a layer was alone; whether one was.
     fn goes_back(&mut self) -> bool {
         let to: Vec<(LayerId, State)> = self.still_set().into_iter().map(|s| (s.id.clone(), s.was)).collect();
-        self.alone = None;
+        let here = self.alone.take().map(|a| a.here).filter(|(sheet, _)| *sheet == self.sheet);
         if to.is_empty() {
             return false;
         }
         self.layer_ends();
-        if self.set_states(&to) {
+        if self.set_states(&to, here.map(|(_, without)| without)) {
             self.report("The layers are as they were".into());
         }
         true
@@ -412,7 +418,7 @@ impl Pad {
             Some((id.clone(), if hide { State { hidden: true, ..was } } else { State { locked: true, ..was } }))
         };
         let to: Vec<_> = layers.iter().filter_map(to).collect();
-        if !self.set_states(&to) {
+        if !self.set_states(&to, None) {
             return false;
         }
         let defs: Vec<&LayerDef> = layers.iter().filter_map(|id| Some(&self.book.layer(id)?.def)).collect();
@@ -433,7 +439,7 @@ impl Pad {
         self.alone = None;
         let to: Vec<_> =
             self.listed_layers().map(|l| (l.id(), State { hidden: false, faded: false, locked: false })).collect();
-        if self.set_states(&to) {
+        if self.set_states(&to, Some(Vec::new())) {
             self.report("All layers are shown and free".into());
         }
     }
@@ -445,7 +451,7 @@ impl Pad {
             Some(def) => format!("Drawing on {} now", def.name),
             None => "Drawing on no layer now".into(),
         };
-        let shows: Vec<Edit> = layer.iter().filter_map(|id| self.uncovers(id)).collect();
+        let shows: Vec<Edit> = layer.iter().flat_map(|id| self.uncovers(id)).collect();
         if !shows.is_empty() && !self.commit(shows) {
             return false;
         }

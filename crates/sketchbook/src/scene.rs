@@ -289,7 +289,7 @@ impl Scene {
             // Geometry for the whole sheet first, so new items are sorted into the cache once; the loop then reads it
             // only for what it sends.
             let strip = beside::on_screen(book, sheet);
-            let print = book.print_on(&sid);
+            let on = book.drawn_on(&sid);
             // The background of a sketch is there while that sketch is in hand: it would cover what lies under it (V284).
             let live = || sheet.live().filter(|i| sid == *active || placed::behind(book, i).is_none()).chain(&strip);
             cache.fill(book, &sid, live());
@@ -303,7 +303,7 @@ impl Scene {
                     None => matches!(&cache.get(book, &sid, item).shape, Shape::Stretches(all) if ground.cuts(all)),
                 };
                 let faded = suggested.is_some_and(|s| s.faded.contains_key(&item.meta.id));
-                let (seen, taped) = (placed::seen(book, print, item), tapes.state(nth, item));
+                let (seen, taped) = (placed::seen(book, on, item), tapes.state(nth, item));
                 let look = Look { version, nonce, dark: slot.dark, cut, faded, seen, taped };
                 let (handle, send) = match slot.items.get_mut(&item.meta.id) {
                     Some(s) => {

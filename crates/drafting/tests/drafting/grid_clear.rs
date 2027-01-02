@@ -96,7 +96,8 @@ fn a_page_is_drawn_anew_when_what_is_built_grows() {
     let body = Body::View(View::whole(sid("frame"), 50.0));
     commit(&mut r, vec![Edit::Add { sheet: page.clone(), id: id.clone(), pen, layer: None, body }]);
     assert_eq!(r.pad.book().sheet(&page).unwrap().head.kind, SheetKind::Paper);
-    let seen = |r: &Rig| placed::seen(r.pad.book(), None, r.pad.book().sheet(&page).unwrap().item(&id).unwrap());
+    let seen =
+        |r: &Rig| placed::seen(r.pad.book(), Default::default(), r.pad.book().sheet(&page).unwrap().item(&id).unwrap());
     let was = seen(&r);
     r.cmd(r#"{"do":"select","sheet":"sill"}"#);
     assert_eq!(seen(&r), was);

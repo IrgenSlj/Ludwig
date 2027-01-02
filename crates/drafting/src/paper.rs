@@ -99,8 +99,9 @@ fn parted(item: &Item, line: &[Point2], closed: bool, torn: bool, cx: &mut Cx) -
 fn part(cx: &mut Cx, line: &[Point2], closed: bool, torn: bool, only: Option<&str>) -> Result<Vec<Edit>, &'static str> {
     let book = cx.book;
     let paper = |i: &&Item| matches!(&i.body, Body::Hatch(h) if matches!(h.fill, Fill::Paper(_)));
+    let without = book.drawn_on(cx.sheet).without;
     let live = book.sheet(cx.sheet).into_iter().flat_map(|s| s.live().rev()).filter(paper);
-    let mut under = live.filter(|i| only.is_none_or(|id| i.meta.id == id) && !book.passes(i)).peekable();
+    let mut under = live.filter(|i| only.is_none_or(|id| i.meta.id == id) && !book.passes(without, i)).peekable();
     if under.peek().is_none() {
         return Err("no paper lies there: Cut paper lays one");
     }

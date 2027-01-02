@@ -178,6 +178,52 @@ fn a_hidden_layer_is_neither_seen_nor_picked_and_its_views_still_show_it() {
 }
 
 #[test]
+fn a_layer_hidden_in_one_drawing_shows_in_the_others() {
+    let (mut book, mut h) = scene();
+    let (section, copied) = (SheetId("section".into()), iid("copied"));
+    let drawing = Anchor::View { view: "section".into(), frame: Frame::plan(Default::default()) };
+    let layer = Some(lid("walls"));
+    let edits = vec![
+        Edit::AddSheet { id: section.clone(), name: "section".into(), kind: SheetKind::Paper, anchor: drawing },
+        Edit::Add { sheet: section.clone(), id: iid("c"), pen: Pen::default(), layer, body: line(0.0) },
+        Edit::Add {
+            sheet: section.clone(),
+            id: copied.clone(),
+            pen: Pen::default(),
+            layer: None,
+            body: Body::View(View::copy(plan())),
+        },
+    ];
+    commit(&mut book, &mut h, edits, st(2)).unwrap();
+    let was = book.to_json();
+    assert!(!was.contains("without"), "a drawing that leaves nothing out says nothing of it");
+    let mut cache = ludwig_book::cache::Cache::default();
+    let mut drawn = |book: &Book, sheet: &SheetId, id: &ItemId| {
+        cache.get(book, sheet, book.sheet(sheet).unwrap().item(id).unwrap()).parts.len()
+    };
+    let mut all = |book: &Book| {
+        let (plan, page) = (plan(), SheetId("page".into()));
+        [(&plan, &iid("a")), (&plan, &iid("b")), (&section, &iid("c")), (&section, &copied), (&page, &iid("view"))]
+            .map(|(sheet, id)| drawn(book, sheet, id))
+    };
+    assert_eq!((all(&book), taken(&book)), ([1, 1, 1, 2, 2], 2));
+
+    let hide = |sheet: &SheetId, without| Edit::HideLayers { sheet: sheet.clone(), without };
+    commit(&mut book, &mut h, vec![hide(&plan(), vec![lid("walls")])], st(3)).unwrap();
+    assert_eq!(all(&book), [0, 1, 1, 2, 2], "nor does what is made from that drawing lose it");
+    assert_eq!(taken(&book), 1, "no hand takes what is not there to see");
+    let again = Book::from_json(&book.to_json()).unwrap();
+    assert!(again == book && again.sheet(&plan()).unwrap().head.without == [lid("walls")]);
+
+    commit(&mut book, &mut h, vec![hide(&plan(), vec![]), hide(&section, vec![lid("walls")])], st(4)).unwrap();
+    assert_eq!(all(&book), [1, 1, 0, 1, 2], "a block goes by the drawing it is put in");
+    commit(&mut book, &mut h, vec![set(LayerDef { hidden: true, ..walls() })], st(5)).unwrap();
+    assert_eq!(all(&book), [0, 1, 0, 1, 2], "hidden everywhere is hidden here too");
+    let none = commit(&mut book, &mut h, vec![hide(&plan(), vec![lid("none")])], st(6));
+    assert_eq!(none, Err(EditError::NoLayer(lid("none"))));
+}
+
+#[test]
 fn a_view_leaves_out_the_layers_it_names() {
     let (mut book, mut h) = scene();
     let leave = |without| Edit::LeaveOut { sheet: SheetId("page".into()), id: iid("view"), without };

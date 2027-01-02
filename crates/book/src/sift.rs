@@ -261,7 +261,7 @@ impl Thing<'_> {
 
 /// The things of a sheet that a click could choose.
 pub fn on<'a>(book: &'a Book, sheet: &'a Sheet) -> Vec<Thing<'a>> {
-    sheet.live().filter(|i| !book.passes(i)).map(Thing::Item).collect()
+    sheet.live().filter(|i| !book.passes(&sheet.head.without, i)).map(Thing::Item).collect()
 }
 
 /// Every solid that shows, at each of its places.

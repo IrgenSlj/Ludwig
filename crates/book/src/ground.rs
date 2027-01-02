@@ -231,6 +231,7 @@ mod tests {
             rect,
             home: None,
             hidden: false,
+            without: Vec::new(),
             locked: false,
             opacity: 1.0,
             title: None,

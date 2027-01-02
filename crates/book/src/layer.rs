@@ -93,9 +93,34 @@ pub struct Ink {
     pub layer: Option<LayerId>,
 }
 
+/// What is left out of a list of hidden layers once these are hidden too, or shown.
+pub fn leaving(without: &[LayerId], layers: &[LayerId], out: bool) -> Vec<LayerId> {
+    let rest = without.iter().filter(|l| !layers.contains(l));
+    rest.chain(layers.iter().filter(|_| out)).cloned().collect()
+}
+
+/// How things are drawn on a sheet: the look it prints in, and the layers it alone hides. By default as drawn, as in 3D.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct DrawnOn<'a> {
+    pub print: Option<&'a Print>,
+    pub without: &'a [LayerId],
+}
+
 impl Layer {
     pub fn id(&self) -> LayerId {
         LayerId(self.meta.id.clone())
+    }
+
+    /// Why nothing is drawn on it in a drawing that hides the layers `without`, if so.
+    pub fn closed(&self, without: &[LayerId]) -> Option<String> {
+        self.def
+            .closed()
+            .or_else(|| self.is_in(without).then(|| format!("{} is hidden in this drawing", self.def.name)))
+    }
+
+    /// Whether it is one of `layers`.
+    pub fn is_in(&self, layers: &[LayerId]) -> bool {
+        layers.iter().any(|l| l.0 == self.meta.id)
     }
 }
 
@@ -290,22 +315,34 @@ impl Book {
         Ink { pen: self.pen(item), layer: self.layer_of(item).map(Layer::id) }
     }
 
-    /// The item as it is drawn, its pen the one [`Book::pen`] gives, in the colours of the look it prints in.
-    pub(crate) fn dressed<'a>(&self, item: &'a Item, print: Option<&Print>) -> Cow<'a, Item> {
-        if self.under(item).is_none() && print.is_none() {
+    /// How things are drawn on a sheet.
+    pub fn drawn_on(&self, sheet: &SheetId) -> DrawnOn<'_> {
+        let without = self.sheet(sheet).map_or(&[][..], |s| &s.head.without);
+        DrawnOn { print: self.print_on(sheet), without }
+    }
+
+    /// The item as it is drawn there, its pen the one [`Book::pen`] gives, in the colours of the look it prints in. A block leaves
+    /// out what its drawing hides.
+    pub(crate) fn dressed<'a>(&self, item: &'a Item, on: DrawnOn) -> Cow<'a, Item> {
+        let less = !on.without.is_empty() && matches!(&item.body, Body::View(view) if view.copy);
+        if self.under(item).is_none() && on.print.is_none() && !less {
             return Cow::Borrowed(item);
         }
         let mut item = item.clone();
         item.draw_with(self.pen(&item));
-        if let Some(print) = print {
+        if let Some(print) = on.print {
             print.dress(self, &mut item);
+        }
+        if let (true, Body::View(view)) = (less, &mut item.body) {
+            view.without.extend_from_slice(on.without);
         }
         Cow::Owned(item)
     }
 
-    /// Whether an item is not there to see where it is drawn: its layer is off, or a solid stands for it.
-    pub fn hides(&self, item: &Item) -> bool {
-        item.stood || self.layer_of(item).is_some_and(|l| l.def.hidden)
+    /// Whether an item is not there to see where the layers `without` are hidden, a drawing's own list or none for 3D: its layer is
+    /// one of them or hidden everywhere, or a solid stands for it.
+    pub fn hides(&self, without: &[LayerId], item: &Item) -> bool {
+        item.stood || self.layer_of(item).is_some_and(|l| l.def.hidden || l.is_in(without))
     }
 
     /// Whether an item's layer has it drawn thin, as a guide.
@@ -313,9 +350,9 @@ impl Book {
         self.layer_of(item).is_some_and(|l| l.def.faded)
     }
 
-    /// Whether a hand goes past an item: it is not there to see, or its layer is faded.
-    pub fn passes(&self, item: &Item) -> bool {
-        item.stood || self.layer_of(item).is_some_and(|l| l.def.passed())
+    /// Whether a hand goes past an item there: it is not there to see, or its layer is faded.
+    pub fn passes(&self, without: &[LayerId], item: &Item) -> bool {
+        item.stood || self.layer_of(item).is_some_and(|l| l.def.passed() || l.is_in(without))
     }
 
     /// What lies on a layer, on every sheet, but for an outline whose solid was laid on another one and needs it still.

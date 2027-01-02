@@ -67,7 +67,7 @@ use ludwig_book::grid::{Grid, GridId};
 use ludwig_book::group;
 use ludwig_book::hatch::Pattern;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
-use ludwig_book::layer::{Ink, LayerDef, LayerId};
+use ludwig_book::layer::{DrawnOn, Ink, LayerDef, LayerId};
 use ludwig_book::level::LevelId;
 use ludwig_book::light::Glow;
 use ludwig_book::line_type::LineTypeId;
@@ -517,6 +517,11 @@ impl Cx<'_> {
         self.book.print_on(self.sheet)
     }
 
+    /// How things are drawn on the active sheet.
+    pub fn drawn_on(&self) -> DrawnOn<'_> {
+        self.book.drawn_on(self.sheet)
+    }
+
     /// The em of new lettering: as high on the screen as the pen's size says, but in Ludwig the nearest height on paper that
     /// drawings are lettered in (V103).
     pub fn em(&self) -> f64 {
@@ -875,7 +880,9 @@ pub(crate) fn within(cx: &mut Cx, p: Point2, reach: f64) -> Vec<ItemId> {
     let mut met = Vec::new();
     let all: Vec<_> = sheet.live().collect();
     let tapes = Tapes::among(all.iter().copied());
-    for (nth, item) in all.into_iter().enumerate().rev().filter(|(_, i)| !i.rubs && !cx.book.passes(i)) {
+    for (nth, item) in
+        all.into_iter().enumerate().rev().filter(|(_, i)| !i.rubs && !cx.book.passes(&sheet.head.without, i))
+    {
         if tapes.gone(nth, item) {
             continue;
         }
