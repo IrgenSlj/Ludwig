@@ -487,11 +487,16 @@ impl Host {
         let edges = (0..mesh.edges.len()).filter(|e| shape.seen(*e)).map(|e| &mesh.edges[e]);
         let lines: Vec<[f32; 3]> = edges.flat_map(|e| e.windows(2).flatten().copied()).collect();
         let counts = [mesh.positions.len(), mesh.triangles.len() * 3, lines.len()].map(|n| n as u32);
-        let corners = mesh.positions.iter().zip(&mesh.normals).flat_map(|(p, n)| p.iter().chain(n));
-        let whole = counts.iter().map(|n| n.to_le_bytes());
-        let floats = corners.map(|x| x.to_le_bytes());
-        let indices = mesh.triangles.iter().flatten().map(|i| i.to_le_bytes());
-        whole.chain(floats).chain(indices).chain(lines.iter().flatten().map(|x| x.to_le_bytes())).flatten().collect()
+        let mut out = Vec::with_capacity(12 + 24 * mesh.positions.len() + 12 * (mesh.triangles.len() + lines.len()));
+        out.extend(counts.iter().flat_map(|n| n.to_le_bytes()));
+        // Three numbers at a time: a chain over the single bytes took half a second for a house.
+        for (place, normal) in mesh.positions.iter().zip(&mesh.normals) {
+            out.extend_from_slice(place.map(f32::to_le_bytes).as_flattened());
+            out.extend_from_slice(normal.map(f32::to_le_bytes).as_flattened());
+        }
+        mesh.triangles.iter().for_each(|t| out.extend_from_slice(t.map(u32::to_le_bytes).as_flattened()));
+        lines.iter().for_each(|p| out.extend_from_slice(p.map(f32::to_le_bytes).as_flattened()));
+        out
     }
 
     pub fn turn(&mut self, by: Move) {
