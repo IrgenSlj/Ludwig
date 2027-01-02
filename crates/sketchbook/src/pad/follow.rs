@@ -21,6 +21,8 @@ pub(super) struct InSight {
     beside: Vec<Option<SheetId>>,
     /// A program reads the book, and all that is on it.
     read: bool,
+    /// 3D was in hand after the last call.
+    space: bool,
 }
 
 impl Pad {
@@ -123,10 +125,19 @@ impl Pad {
         }
     }
 
-    /// The views in sight; `None` where all are kept up.
+    /// 3D was left since the last call: the drawing in hand is in sight again.
+    pub(super) fn leaves_space(&mut self) {
+        let Some(shows) = &mut self.shows else { return };
+        if std::mem::replace(&mut shows.space, self.in_space) && !self.in_space {
+            self.comes_in_sight(&self.sheet.clone());
+        }
+    }
+
+    /// The views in sight; `None` where all are kept up. While 3D is in hand the window shows the sheet in hand only if it lies beside it.
     fn views_in_sight(&self) -> Option<Vec<SheetId>> {
         let shows = self.shows.as_ref().filter(|shows| !shows.read)?;
-        Some(sight::views(&self.book, std::iter::once(&self.sheet).chain(shows.beside.iter().flatten())))
+        let in_hand = (!self.in_space).then_some(&self.sheet);
+        Some(sight::views(&self.book, in_hand.into_iter().chain(shows.beside.iter().flatten())))
     }
 
     /// Brings up what follows the step made at `stamp`, as a part of it.

@@ -132,6 +132,26 @@ fn what_lies_beside_the_drawing_in_hand_is_in_sight_too() {
     );
 }
 
+/// A window that shows 3D alone has a sheet in hand all the same, which nobody sees until 3D is left.
+#[test]
+fn the_sheet_in_hand_is_out_of_sight_while_3d_is() {
+    let (mut r, _) = window();
+    widen(&mut r, 1300.0);
+    opens(&mut r, "A");
+    let a = r.pad.active_sheet().clone();
+    r.cmd(r#"{"do":"in_view","space":true}"#);
+    r.cmd(r#"{"do":"undo"}"#);
+    r.pad.follow();
+    assert_eq!(bars(&r), [Some(1300.0), None, None], "3D is in hand");
+    r.cmd(r#"{"do":"in_view","space":false}"#);
+    assert_eq!(bars(&r), [Some(1100.0), None, None], "it is as soon as 3D is left");
+
+    r.cmd(r#"{"do":"in_view","space":true}"#);
+    r.pad.beside(0, Some(a));
+    r.cmd(r#"{"do":"redo"}"#);
+    assert_eq!(bars(&r), [Some(1300.0), None, None], "it lies beside 3D, and is in sight");
+}
+
 #[test]
 fn the_engine_that_has_just_come_and_who_saves_the_book_bring_up_what_is_behind() {
     let (mut r, _) = window();

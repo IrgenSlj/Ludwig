@@ -565,6 +565,7 @@ impl Pad {
     }
 
     fn finish_call(&mut self) -> Effects {
+        self.leaves_space();
         self.shift_ends();
         self.note_view(false);
         self.sync_desk();

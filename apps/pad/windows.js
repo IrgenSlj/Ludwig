@@ -612,9 +612,10 @@ export class Windows {
   set(now) {
     this.now = now;
     const { worked } = this;
-    if (this.solid === Boolean(worked)) this.send({ do: 'in_view', space: !worked });
+    const turns = this.solid === Boolean(worked);
+    if (worked && worked.sheet !== this.s.sheet) this.send({ do: 'select', sheet: worked.sheet }); // before 3D is left, or the one before would be cut
+    if (turns) this.send({ do: 'in_view', space: !worked });
     if (!worked && this.sketching) this.send({ do: 'mode', mode: this.back() }); // nothing is sketched on 3D itself
-    if (worked && worked.sheet !== this.s.sheet) this.send({ do: 'select', sheet: worked.sheet });
     this.s = this.pad.chrome();
     if (worked) (this.drawn = worked).sheet = this.s.sheet;
     this.save();
