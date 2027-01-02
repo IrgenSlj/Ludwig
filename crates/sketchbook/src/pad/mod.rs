@@ -7,8 +7,8 @@
 //! [`Pad::view`]. Screen px become sheet units here, once; past this point every layer works in sheet units. The
 //! drafting desk sees raw input first (`desk`), then the recognizer, then the tool.
 //!
-//! The pad has no clock. Input carries its time; edits are stamped with the epoch given at start plus that time,
-//! and nonces come from a seeded generator, so an input log replays to the same book.
+//! The pad has no clock. Input carries its time, and [`Pad::now`] tells it where there is none; edits are stamped with the
+//! epoch given at start plus that time, and nonces come from a seeded generator, so an input log replays to the same book.
 
 /// What the tool of `$entry` reads and writes. Each field is borrowed on its own, so the tool itself is free to run.
 macro_rules! cx {
@@ -668,6 +668,11 @@ impl Pad {
         self.dispatch(&mut gestures);
         self.gestures = gestures;
         self.finish_call()
+    }
+
+    /// What the time is, for a change that no hand makes: the last input may be long ago. It settles nothing.
+    pub fn now(&mut self, t_ms: f64) {
+        self.now_ms = self.now_ms.max(t_ms);
     }
 
     /// Time passes with no input; settles tap series.

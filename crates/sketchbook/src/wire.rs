@@ -489,6 +489,14 @@ impl Bridge {
         if notch { self.pad.notch(at, delta, keys, t_ms) } else { self.pad.wheel(at, delta, keys, t_ms) }.bits()
     }
 
+    /// The time at which the next command or call comes, see [`Pad::now`].
+    pub fn now(&mut self, t_ms: f64) -> u32 {
+        if t_ms.is_finite() {
+            self.pad.now(t_ms);
+        }
+        0
+    }
+
     pub fn tick(&mut self, t_ms: f64) -> u32 {
         if !t_ms.is_finite() {
             return 0;

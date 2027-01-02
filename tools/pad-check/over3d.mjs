@@ -96,12 +96,15 @@ try {
 
   // What is behind is kept with the sketch, by the list's key: the model may change, and the sketch shows what it showed.
   await list(tab, 'sketches');
+  // No frame comes between this and the change below, as on a slow machine: each has the time it was made at all the same.
+  await on(tab, () => void (window.pad.pad.tick = () => 0));
   await on(tab, () => document.querySelector('#layers .keep-behind').click());
   const image = () => JSON.parse(window.pad.pad.book()).sheets.at(-1).items.filter((i) => i.body.kind === 'image' && !i.meta.deleted).length;
   await until(tab, image, (n) => n === 1, 'over3d: what is behind is kept on the sketch');
   await until(tab, () => document.querySelector('.toast')?.textContent ?? '', (s) => !s, 'over3d: what the key said is gone');
   const kept3d = await bare(tab);
   await on(tab, call, 'delete_solid', { parts: ['Post'] });
+  await on(tab, () => void delete window.pad.pad.tick);
   await wait(400);
   const still = like(kept3d, await bare(tab));
   check(still > 0.995, `over3d: and stays when the model changes: ${still.toFixed(3)}`);

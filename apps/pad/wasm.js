@@ -203,6 +203,8 @@ export class Pad {
   stopped = null;
   /** Hears that a drawing has come in sight that is behind the solids, and takes more than one go. */
   more = () => {};
+  /** What the time is, for a change that no hand makes; the page sets it. Without one the last input tells it. */
+  clock = null;
 
   /** `seed` keeps item ids distinct between devices; `epoch` is the wall clock in ms. */
   constructor(exports, seed, epoch) {
@@ -243,8 +245,13 @@ export class Pad {
     return out;
   }
 
+  now() {
+    if (this.clock) this.x.pad_now(this.clock());
+  }
+
   /** Runs a command object; returns effect bits. */
   command(cmd) {
+    this.now();
     return this.send(this.x.pad_command, cmd);
   }
 
@@ -375,11 +382,13 @@ export class Pad {
 
   /** The drafting module only: commits the identified proposal; returns effect bits. */
   commit({ base, proposal }) {
+    this.now();
     return this.send(this.x.pad_commit, { base, proposal });
   }
 
   /** The drafting module only: what the pad says to a program's question, and the effect bits it had. */
   answer(question) {
+    this.now();
     const bytes = enc.encode(question);
     const ptr = this.x.io_reserve(bytes.length);
     new Uint8Array(this.x.memory.buffer, ptr, bytes.length).set(bytes);

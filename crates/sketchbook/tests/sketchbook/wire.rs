@@ -351,6 +351,22 @@ fn the_bridge_runs_a_session_through_its_buffer() {
     );
 }
 
+/// What a program changes while the hand rests has the time it was made at, not that of the hand's last move.
+#[test]
+fn a_change_has_the_time_that_the_page_tells() {
+    let mut b = Bridge::new(Config { project: "p".into(), seed: 3, epoch_ms: 1.0e12, catalogue: Catalogue::pad() });
+    b.input(raw(1, 100.0, 100.0, 10.0));
+    b.now(5_000.0);
+    b.now(f64::NAN);
+    b.now(4_000.0);
+    command(&mut b, r#"{"do":"new_sheet","kind":"paper","name":"Late"}"#);
+    let len = b.book() as usize;
+    let book = json::parse(std::str::from_utf8(&b.buffer()[..len]).unwrap()).unwrap();
+    let sheets = book.get("sheets").and_then(json::Value::as_array).unwrap();
+    let meta = sheets.last().unwrap().get("head").and_then(|h| h.get("meta")).unwrap();
+    assert_eq!(meta.get("at_ms").and_then(json::Value::as_f64), Some(1_000_000_005_000.0));
+}
+
 #[test]
 fn the_bridge_takes_a_saved_file_apart_and_leaves_the_open_book() {
     let mut b = Bridge::new(Config { project: "p".into(), seed: 3, epoch_ms: 0.0, catalogue: Catalogue::pad() });

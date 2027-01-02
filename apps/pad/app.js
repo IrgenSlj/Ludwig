@@ -79,6 +79,7 @@ async function main() {
   const epoch = Date.now();
   clockFrom(epoch);
   const pad = new Pad(exports, seed, epoch);
+  pad.clock = () => performance.now();
   pad.command({ do: 'program', program: 'ludwig' });
   const canvas = document.getElementById('pad');
   reliefFrom((code) => pad.relief(code));

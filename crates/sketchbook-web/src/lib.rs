@@ -138,6 +138,13 @@ pub extern "C" fn pad_tick(t_ms: f64) -> u32 {
     with(|b| b.tick(t_ms))
 }
 
+/// What the time is, for the command or call that comes next.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pad_now(t_ms: f64) -> u32 {
+    with(|b| b.now(t_ms))
+}
+
 /// Runs the JSON command in the first `len` bytes of the buffer.
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
