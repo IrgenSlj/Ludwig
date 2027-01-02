@@ -7,8 +7,12 @@ variant a key offers; case, spaces and signs don't count, so Title block is type
 commands in one mode.
 
 **Its other names** stand in its row too (`words`, V409): `distance` is Measure, `flip` Mirror, `pline` Polyline. One that a single command
-has runs it, and the answer gives our name with its short one. One that several have is answered with each of them: `divide` may mean Equal
-parts or Split. A name goes before another command's other name, and so does a name that begins with the word: `title` is Title block.
+has runs it, and the answer gives our name with its short one. One that several have is answered with each of them: `outline` may mean
+Polyline or Boundary. A name goes before another command's other name, and so does a name that begins with the word: `title` is Title block.
+
+**Names from other programs** (V560), for drawing and for modelling, work whole: one table (`crates/ops/src/table/known.rs`) gives each one command, and its way where it
+is known for one: `arraypolar` is Array in a ring, `layiso` Layer alone, `booleandifference` Subtract. They come before everyday words. A name that means something
+else here stands in the same file with the reason, and a test starts every one in 2D and in 3D.
 
 - **Enter or the space bar** runs the word; after the first word of a longer name that is no command itself, `new` of New figure, the space goes on with it, and
   after one that is, `move`, the next word makes it the longer one, `edge` (V393). So it is with what can be set of the tool in hand: `opposite corners`

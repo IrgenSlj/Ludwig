@@ -7,11 +7,13 @@
 //! other in `pair`.
 
 mod came;
+pub mod known;
 pub mod ludwig;
 pub mod pad;
 pub mod shared;
 
 pub use came::CAME;
+pub use known::known;
 
 use crate::spec::CommandSpec;
 
@@ -28,8 +30,12 @@ pub fn find(id: &str) -> Option<&'static CommandSpec> {
     all().find(|c| c.id == id)
 }
 
-/// The rows of `among` that have the word, typed whole, among their other names: one runs by it, and of several each is offered.
+/// The rows of `among` that have the word, typed whole, among their other names: one runs by it, and of several each is offered. A name
+/// from another program ([`known`]) is one command's alone.
 pub fn known_as(word: &str, among: &[&'static CommandSpec]) -> Vec<&'static CommandSpec> {
+    if let Some(known) = known(word) {
+        return among.iter().copied().filter(|row| *row == known.row).take(1).collect();
+    }
     let mut found: Vec<&'static CommandSpec> = Vec::new();
     for row in among {
         if row.words.split(' ').any(|w| !w.is_empty() && w.eq_ignore_ascii_case(word)) && !found.contains(row) {
@@ -122,7 +128,7 @@ fn hit(row: &CommandSpec, word: &str) -> u32 {
     let name = || parts(row.id).flat_map(|id| id.split('_')).chain(parts(row.name));
     if name().any(|n| n.eq_ignore_ascii_case(word)) {
         4
-    } else if parts(row.words).any(|w| w.eq_ignore_ascii_case(word)) {
+    } else if parts(row.words).any(|w| w.eq_ignore_ascii_case(word)) || known(word).is_some_and(|k| k.row == row) {
         3
     } else if name().chain(parts(row.words)).any(starts) {
         1

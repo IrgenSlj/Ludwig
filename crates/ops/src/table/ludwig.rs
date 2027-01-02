@@ -90,7 +90,7 @@ pub static WORK_PLANE: C = C::new("work_plane", "Work plane", F::View, T::Make, 
     .words("drawing surface face plane axis");
 
 pub static POLYLINE: C =
-    draw("polyline", "Polyline", "P").keys(&[Key::canvas("p")]).words("path outline contour wall shape loop pline pl");
+    draw("polyline", "Polyline", "P").keys(&[Key::canvas("p")]).words("path outline contour wall shape loop");
 pub static RECTANGLE: C = draw("rectangle", "Rectangle", "REC")
     .pair(&["template"])
     .keys(&[Key::canvas("r")])
@@ -99,7 +99,7 @@ pub static POLYGON: C = draw("polygon", "Polygon", "POL").words("triangle hexago
 /// A line without end, or from a point on, to snap to and measure from; it never prints.
 pub static CONSTRUCTION_LINE: C = draw("construction_line", "Construction line", "XL")
     .keys(&[Key::canvas_shift("x")])
-    .words("guide axis infinite helper ray xline");
+    .words("guide axis infinite helper ray");
 pub static ARC: C =
     draw("arc", "Arc", "A").pair(&["compass"]).keys(&[Key::canvas("a")]).words("curve round bow door swing");
 pub static CIRCLE: C = draw("circle", "Circle", "CI")
@@ -210,33 +210,31 @@ pub static LAYER: C = C::new("layer", "Layer", F::Sheet, T::Make, L::Instant)
 pub static LAYERS: C = C::new("layers", "Layers", F::View, T::Look, L::Instant)
     .words("list window drawings sketches sheets views manager");
 /// Hides every layer but those of what is picked; the same again brings the others back as they were.
-pub static LAYER_ALONE: C =
-    by_layer("layer_alone", "Layer alone", "LI").words("isolate only hide others focus back layiso");
+pub static LAYER_ALONE: C = by_layer("layer_alone", "Layer alone", "LI").words("isolate only hide others focus back");
 /// The same, but the others are faint and locked.
 pub static LAYER_FADE: C = by_layer("layer_fade", "Layer alone, others faded", "LF").words("isolate dim others back");
-pub static HIDE_LAYER: C = by_layer("hide_layer", "Hide layer", "LH").words("freeze invisible pick hide layoff layfrz");
-pub static LOCK_LAYER: C = by_layer("lock_layer", "Lock layer", "LK").words("protect freeze pick laylck");
+pub static HIDE_LAYER: C = by_layer("hide_layer", "Hide layer", "LH").words("freeze invisible pick hide");
+pub static LOCK_LAYER: C = by_layer("lock_layer", "Lock layer", "LK").words("protect freeze pick");
 /// Draws on the layer of what is picked.
-pub static WORK_ON_LAYER: C = by_layer("work_on_layer", "Work on layer", "LW").words("current active laymcur");
+pub static WORK_ON_LAYER: C = by_layer("work_on_layer", "Work on layer", "LW").words("current active");
 /// Lays what is picked on the layer of another thing.
 pub static PUT_ON_LAYER: C = by_layer("put_on_layer", "Put on layer", "LP").words("match change move");
 pub static SHOW_LAYERS: C =
-    by_layer("show_layers", "Show all layers", "LS").words("unhide unlock thaw free everything unisolate layon");
+    by_layer("show_layers", "Show all layers", "LS").words("unhide unlock thaw free everything unisolate");
 /// Hides what is picked, in the model for 3D and all its views, in a drawing of one's own there alone (V555).
-pub static HIDE: C = by_layer("hide", "Hide", "HI").words("invisible conceal hideobjects");
+pub static HIDE: C = by_layer("hide", "Hide", "HI").words("invisible conceal");
 pub static LOCK: C = by_layer("lock", "Lock", "KI").words("protect fix pin");
 /// Hides all but what is picked; with nothing picked the others come back as they were.
-pub static HIDE_OTHERS: C =
-    by_layer("hide_others", "Hide others", "HO").words("isolate alone only back isolateobjects");
+pub static HIDE_OTHERS: C = by_layer("hide_others", "Hide others", "HO").words("isolate alone only back");
 /// The same, but the others are locked.
-pub static LOCK_OTHERS: C = by_layer("lock_others", "Lock others", "KO").words("isolate alone only back isolatelock");
+pub static LOCK_OTHERS: C = by_layer("lock_others", "Lock others", "KO").words("isolate alone only back");
 /// What is hidden is shown, and what is shown hidden.
-pub static SWAP_HIDDEN: C = by_layer("swap_hidden", "Swap hidden", "HS").words("invert hide show hideswap");
-pub static SWAP_LOCKED: C = by_layer("swap_locked", "Swap locked", "KS").words("invert lock unlock lockswap");
+pub static SWAP_HIDDEN: C = by_layer("swap_hidden", "Swap hidden", "HS").words("invert hide show");
+pub static SWAP_LOCKED: C = by_layer("swap_locked", "Swap locked", "KS").words("invert lock unlock");
 /// Shows what is hidden, to pick from: what is picked comes back.
-pub static SHOW_SOME: C = by_layer("show_some", "Show some", "HP").words("unhide pick selected showselected");
-pub static UNLOCK_SOME: C = by_layer("unlock_some", "Unlock some", "KP").words("free pick selected unlockselected");
-pub static SHOW_ALL: C = by_layer("show_all", "Show all", "HA").words("unhide everything unisolateobjects");
+pub static SHOW_SOME: C = by_layer("show_some", "Show some", "HP").words("unhide pick selected");
+pub static UNLOCK_SOME: C = by_layer("unlock_some", "Unlock some", "KP").words("free pick selected");
+pub static SHOW_ALL: C = by_layer("show_all", "Show all", "HA").words("unhide everything");
 pub static UNLOCK_ALL: C = by_layer("unlock_all", "Unlock all", "KA").words("free everything");
 /// The ten above by call.
 pub static HIDDEN: C = C::new("hidden", "Hidden and locked", F::Sheet, T::Make, L::Instant)
@@ -434,8 +432,7 @@ pub static DESCRIBE: C = C::new("describe", "Describe", F::Solid, T::Change, L::
     .words("property data wall material role tag fire rating bim name rename colour paint");
 
 pub static MOVE: C = on_selection("move", "Move", "M").keys(&[Key::canvas("m")]).words("shift displace drag");
-pub static COPY: C =
-    on_selection("copy", "Copy", "C").keys(&[Key::canvas("c")]).words("duplicate repeat again clone co");
+pub static COPY: C = on_selection("copy", "Copy", "C").keys(&[Key::canvas("c")]).words("duplicate repeat again clone");
 pub static ROTATE: C = on_selection("rotate", "Rotate", "RO").keys(&[Key::canvas("q")]).words("turn spin angle");
 /// Scales the selection; the pad's sheet scale is a value of the sheet, not this command.
 pub static SCALE: C =
@@ -460,7 +457,7 @@ pub static LEVEL: C = C::new("level", "Level", F::Building, T::Make, L::Instant)
 pub static LINE_TYPE: C = C::new("line_type", "Line type", F::Document, T::Make, L::Instant)
     .alias("LTY")
     .needs(Needs::WRITE)
-    .words("linetype dash dashed dotted pattern stroke fence");
+    .words("dash dashed dotted pattern stroke fence");
 /// What the parts of the project can be made of, each by a name (V291). By hand it opens the window of the materials.
 pub static MATERIAL: C = C::new("material", "Materials", F::Building, T::Make, L::Instant)
     .alias("MAT")

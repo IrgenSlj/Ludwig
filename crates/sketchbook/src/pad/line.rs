@@ -155,6 +155,8 @@ pub(super) struct Line {
     pub asks: Option<Cow<'static, str>>,
     /// The number of the tool in hand that was typed last, alone: the next one typed alone is the one after it.
     pub counted: Option<Cow<'static, str>>,
+    /// The way of the command in hand that its typed name is known for ([`table::Known`]), while it waits for its things.
+    pub way: Option<&'static str>,
     /// The letters typed so far.
     pub(super) typing: String,
     /// What was typed last and not understood.
@@ -247,7 +249,7 @@ pub(super) struct Named {
 
 /// Those of `here` that have the word among their other names. A number is no name.
 fn known_as(word: &str, here: &[Named]) -> Vec<Named> {
-    if word.is_empty() || Pad::is_place(word) {
+    if word.is_empty() || Pad::is_place(word) && table::known(word).is_none() {
         return Vec::new();
     }
     let rows: Vec<_> = here.iter().map(|n| n.row).collect();
@@ -263,7 +265,7 @@ fn named(word: &str, here: &[Named]) -> Option<Named> {
 /// means none where a longer name begins with it, `title` of Title block, though Text has it for another name.
 fn whole(word: &str, here: &[Named]) -> Option<Named> {
     let own = named(word, here);
-    if own.is_some() || here.iter().any(|n| n.half(word)) {
+    if own.is_some() || table::known(word).is_none() && here.iter().any(|n| n.half(word)) {
         return own;
     }
     let known = known_as(word, here);
@@ -635,9 +637,24 @@ impl Pad {
             return self.nothing_typed();
         }
         // What the tool in hand knows comes before a command of the same name.
-        if let Some(answer) = self.answered(text).or_else(|| self.placed(text)) {
+        let known = table::known(&plain(text));
+        if let Some(answer) = self.answered(text).or_else(|| known.is_none().then(|| self.placed(text))?) {
             return Ok(self.line.answer(text, answer));
         }
+        let came = self.command_typed(text)?;
+        // The way of it that the name is known for.
+        if let Some(way) = known.filter(|k| came == Word::Taken && !k.then.is_empty()) {
+            if self.gathering {
+                self.line.way = Some(way.then);
+            } else if let Some(Err(why)) = self.answered(way.then) {
+                return Ok(self.line.told(Err(why)));
+            }
+        }
+        Ok(came)
+    }
+
+    /// Starts the command that was named, or sets what was.
+    fn command_typed(&mut self, text: &str) -> Result<Word, PadError> {
         if let Some(answer) =
             self.setting_typed(text).or_else(|| self.assist_typed(text)).or_else(|| self.points_typed(text))
         {

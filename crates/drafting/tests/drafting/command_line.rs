@@ -318,7 +318,10 @@ fn every_word_of_every_row_runs_its_command_or_offers_it() {
             typed(&mut r, word);
             // Orbit says nothing yet: it asks how far.
             let said = answer(&r) + &r.pad.chrome().line.asks.unwrap_or_default();
-            let rows = table::all().filter(|c| c.words.split(' ').any(|w| w == *word) || begins(c, word));
+            // A name from another program comes first (V560).
+            let has = |c: &CommandSpec| c.words.split(' ').any(|w| w == *word);
+            let is = |c: &CommandSpec| table::known(word).is_some_and(|k| k.row == c);
+            let rows = table::all().filter(|c| has(c) || is(c) || begins(c, word));
             let named: Vec<&str> = rows.map(|c| c.name).filter(|name| said.contains(name)).collect();
             // A variant too has a name of its own: Window hatch.
             if said.starts_with("No command") || (named.is_empty() && !plain(&said).starts_with(&plain(word))) {
@@ -361,15 +364,15 @@ fn a_second_name_runs_the_one_command_that_has_it_and_asks_between_several() {
         assert!(answer(&r).starts_with(says), "{word} in {mode}: {}", answer(&r));
     }
     let mut r = ludwig("design");
-    offered(&mut r, "divide");
+    offered(&mut r, "outline");
     let offers = r.pad.chrome().line.offers;
-    assert!(offers.iter().all(|o| !o.taken) && offers.iter().any(|o| o.name == "Split"), "{offers:?}");
-    typed(&mut r, "divide");
+    assert!(offers.iter().all(|o| !o.taken) && offers.iter().any(|o| o.name == "Boundary"), "{offers:?}");
+    typed(&mut r, "outline");
     assert_eq!(
         (answer(&r).as_str(), r.pad.chrome().current),
-        ("“divide” may mean: Equal parts (DIV), Split (SP).", "select")
+        ("“outline” may mean: Polyline (P), Boundary (BO).", "select")
     );
-    assert_eq!(r.pad.chrome().line.wrong, "divide", "it stays, to be gone on with");
+    assert_eq!(r.pad.chrome().line.wrong, "outline", "it stays, to be gone on with");
 }
 
 #[test]

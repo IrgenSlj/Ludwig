@@ -54,14 +54,14 @@ pub static TEXT: C = C::new("text", "Text", F::Note, T::Draw, L::Tool)
     .alias("T")
     .needs(Needs::WRITE)
     .keys(&[Key::canvas("t")])
-    .words("write note words label title name lettering mtext")
+    .words("write note words label title name lettering")
     .flat(super::ludwig::TYPED);
 /// Hatch a closed region: the pad's own light hatch by hand, Ludwig's section hatch from the material catalogue.
 pub static HATCH: C = C::new("hatch", "Hatch", F::Sketch, T::Draw, L::Tool)
     .alias("H")
     .needs(Needs::WRITE)
     .keys(&[Key::canvas("h")])
-    .words("fill pattern shade concrete brick wood insulation poche bhatch");
+    .words("fill pattern shade concrete brick wood insulation poche");
 /// The pad's is plain: its number is the length where the sheet is to scale, else typed (G4).
 pub static DIMENSION: C = C::new("dimension", "Dimension", F::Document, T::Draw, L::Tool)
     .alias("DIM")
@@ -72,7 +72,7 @@ pub static MATCH: C = C::new("match", "Match properties", F::Change, T::Change, 
     .alias("MA")
     .needs(Needs::WRITE)
     .keys(&[Key::canvas_shift("m")])
-    .words("copy style properties paint same look matchprop");
+    .words("copy style properties paint same look");
 pub static DELETE: C = C::new("delete", "Delete", F::Change, T::Change, L::Instant)
     .alias("E")
     .keys(&[Key::canvas("e").only(&[Mode::Design, Mode::Solid]), Key::canvas("Delete"), Key::canvas("Backspace")])

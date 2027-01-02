@@ -384,8 +384,12 @@ impl Pad {
             self.hold(things);
             return true;
         }
+        let way = self.line.way;
         self.swap(self.entry, tool, things);
         self.recall();
+        if let Some(way) = way {
+            let _ = self.answered(way); // one that is no way of it for these things is passed over
+        }
         self.surface();
         true
     }

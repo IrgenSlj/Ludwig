@@ -64,6 +64,7 @@ mod import;
 mod in_sight;
 mod in_space;
 mod kept_view;
+mod known;
 mod label;
 mod lamp;
 mod laser;

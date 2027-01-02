@@ -496,7 +496,7 @@ impl Pad {
         self.apply(Outcome::clear());
         self.end_run();
         self.values_home();
-        (self.line.asks, self.line.counted) = (None, None);
+        (self.line.asks, self.line.counted, self.line.way) = (None, None, None);
         self.line.lent = false;
         self.places.renew();
         (self.gathering, self.spent) = (false, false);
