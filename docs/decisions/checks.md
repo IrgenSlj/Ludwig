@@ -63,5 +63,6 @@ Two days had 39 hours of work in them, 13 of those spent waiting for a check. No
 - **Browsers are kept for the next part.** Each part has a room of its own in one: tabs, storage and errors as in a browser just started. All parts took 139 s and take 124.
 - **One wait before a commit:** `tools/check.sh code` runs format, lints and all native tests side by side. The lints build in a folder of their own, as cargo lets one
   build at a time into a folder. 176 s with much to build, where the three one after another were three waits.
+- **Nothing twice for one commit:** `tools/check.sh rest` is the full check without the lints and native tests, for sources on which the small one is green.
 - **Some parts alone:** `node tools/pad-check.mjs curves rail`. `CARD=none` draws 3D without a graphics card, as GitHub's machines do.
 - **Rejected:** skipping the parts that a change seems not to touch: the one fault this round was in a part nobody had thought of.

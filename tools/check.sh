@@ -2,6 +2,7 @@
 # The full check of a round: every gate in AGENTS.md, side by side where they share nothing. The last line counts: `check: green`.
 # The comparison kernel's tests run too when the solids' code differs from what is pushed, or with OCCT=1.
 # `tools/check.sh code` is the small one, before a commit: format, lints and all native tests side by side, in one wait, and no page.
+# `tools/check.sh rest` is what the small one leaves out: for a commit that is green there, whose lints and native tests would only run twice.
 # Each part's output stays in target/check/PART.txt. Why it is laid out so: docs/decisions/checks.md.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
@@ -15,10 +16,10 @@ page() { node tools/site.mjs && node tools/page-check.mjs; }
 part fmt cargo fmt --all --check
 [[ ${1:-} == code ]] || ( part deny cargo deny check ) &
 # In a folder of its own: in one folder cargo lets the lints and the tests build only one after the other.
-( part clippy cargo clippy -j 4 --target-dir target/clippy --workspace --all-targets --locked -q -- -D warnings ) &
+[[ ${1:-} == rest ]] || ( part clippy cargo clippy -j 4 --target-dir target/clippy --workspace --all-targets --locked -q -- -D warnings ) &
 (
   export RUSTFLAGS="-D warnings" # one set of flags, so that the tests and the program share one build
-  part test cargo nextest run --build-jobs 6 --workspace --locked --no-fail-fast --status-level fail
+  [[ ${1:-} == rest ]] || part test cargo nextest run --build-jobs 6 --workspace --locked --no-fail-fast --status-level fail
   [[ ${1:-} == code ]] && exit
   part cli cargo build -q --locked -p ludwig-cli
   if [[ ${OCCT:-} ]] || git diff --name-only origin/main 2>/dev/null | grep -qE "$solids"; then
