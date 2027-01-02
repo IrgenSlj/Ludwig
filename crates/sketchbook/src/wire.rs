@@ -63,6 +63,7 @@ use crate::{Dir2, Point2, Vec2};
 use ludwig_book::dry::{Dry, Tool};
 use ludwig_book::edit;
 use ludwig_book::figures;
+use ludwig_book::file::message;
 use ludwig_book::hit::Bounds;
 use ludwig_book::json::{self, FromJson};
 use ludwig_book::least::MadeFrom;
@@ -671,6 +672,16 @@ impl Bridge {
             Some(built)
         }));
         self
+    }
+
+    /// Takes the saved file in the first `len` bytes of the buffer apart ([`ludwig_book::file::message`]), so that the page needs no other module to
+    /// open one. Returns the length of its message, or [`REFUSED`] plus the length of the reason. The open book stays.
+    pub fn apart(&mut self, len: usize) -> u32 {
+        let bytes = self.io.get(..len).ok_or_else(|| "the file is longer than the buffer".to_owned());
+        match bytes.and_then(message::open) {
+            Ok(message) => self.put(&message),
+            Err(why) => REFUSED | self.put(why.as_bytes()),
+        }
     }
 
     /// Brings up the next view that is behind, of those in sight or of all ([`Pad::follow`]); returns the effects' bits.

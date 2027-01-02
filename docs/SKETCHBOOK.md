@@ -40,7 +40,7 @@ painter ◀─ next frame ◀─ Effects ◀─ scene ◀───────�
 ## Across to the page
 
 `crates/sketchbook-web` exports one `Pad` to wasm. Commands and the keys' state cross as JSON, the scene as little-endian records (`wire.rs`): each item has an `f64` origin and `f32` offsets from it, so a
-drawing far from zero keeps its detail. Five modules: `drafting.wasm` (the session with all tools), and, loaded after the first paint or when first used, `analysis.wasm` (regions), `files.wasm`
+drawing far from zero keeps its detail. Five modules: `drafting.wasm` (the session with all tools), and, loaded when first used or once all in sight stands, `analysis.wasm` (regions), `files.wasm`
 (SVG, PDF, DXF, `.mies`), `solid.wasm` (3D) and `paint.wasm` (what chalk and water leave on a paper). The session asks for the analysis through the page and refuses a region by name until it is there.
 In 3D the meshes of all parts lie in one buffer, and a view paints many places with a few calls, as a building repeats few parts at many places (`batch3d.js`).
 

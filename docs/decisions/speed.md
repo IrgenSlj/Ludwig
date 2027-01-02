@@ -21,7 +21,7 @@ The index is [DECISIONS.md](../DECISIONS.md). Sizes: [size.md](size.md).
 - **A drawing too heavy for one go comes in several (10.2).** An engine is told how much work it may do (`math/effort.rs`), counted in boxes held against
   each other and not in time, so every machine stops at the same place and the lines are the same bits. What it found stays with the view (`seen/scene.rs`); asked again, it goes
   on there. The press that opens a drawing is one go, and the page asks for the next ones between two hands (`behind.js`). Until the last one the drawing stands as it was last
-  seen: half the lines of a house say something false. Rejected: a clock, which stops elsewhere each time; the lines as they are found, for that reason; a worker first (10.4).
+  seen: half the lines of a house say something false. The villa's heaviest sheet held a phone for 1 s at its first look, 0.3 now. Rejected: a clock, which stops elsewhere each time; the lines as they are found, for that reason; a worker first (10.4).
 - **A picture is as fine as an eye sees (10.8, V576).** What bends both ways was cut to 0.05 mm whatever its size: the crowns of nine trees were 1.57 of the 1.63 million
   triangles of the villa, painted in each frame and for each spot of the sky, and the browser of a phone gave up. They lie within 1/1500 of the radius now
   (`Body::looked_at`), some 7,000 for a ball of any size. What is measured is as exact as before. 3D has two px to a point at most, where a phone has three. On a screen of
@@ -29,6 +29,12 @@ The index is [DECISIONS.md](../DECISIONS.md). Sizes: [size.md](size.md).
 - **A phone paints less, not worse (10.8, V581, `tools/pad-check/pocket.mjs`).** What a light sees is kept in 16 bits of depth and not 24, for every machine: no px differs by more
   than 4 of 256. Under a finger a still picture is the sum of 16 and not 64, and what the sun sees is 2,048 wide on a phone: its tones differ by 5 of 256 in one px of a hundred, and its shadows
   end a px elsewhere. Textures 121 → 57 MB, triangles after a turn 101 → 25 million. Rejected: the shade of the sky as the moving picture has it, which is off in three times as many px.
+- **What the first look does not need comes after it (10.9, `tools/pad-check/again.mjs`).** A module comes when something first asks for it, or once all in sight stands, so
+  that it works where the network has gone since. The session takes a `.mies` file apart itself (`book/file/message.rs`): the module for files, 509 KiB, came only to read a text
+  out of a zip. The public page's scripts go without the lines that are only a comment, 461 → 377 KiB.
+- **The public page keeps itself in the browser's store** (`tools/keep.js`): a second visit asks for the page alone, and it opens without a network. The page itself comes from
+  the network first, for three seconds, so a new build is seen at once; a module that is the same in two builds is not fetched again, as its address says what is in it.
+  Rejected: the kept page first and the new one at the next visit, which shows an old build to whoever tries the new one; icons of fewer points, 15 KiB for a change of all pictures.
 - **A cost is fair where one would see, measure or later miss what it pays for.** All else is waste and goes, whatever its size. So measuring, the points and times of a stroke and the sharpness of a picture stay.
 - **The graphics are timed a few times and then no more.** To time them the page has to wait for them.
 - **Measured** before and after, on a Mac with a graphics card: the villa turned 50 → 17 ms a frame; its largest plan opened 600 → 182 ms; its solids all checked 5 → 2 s after the address; a line with one view 150 → 56 ms,

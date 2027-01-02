@@ -181,6 +181,13 @@ export class Solids {
     if (this.stale) this.follow();
   }
 
+  /** Once the solids in sight and the drawings that go with them are there; at once where none is, or where they cannot be. */
+  async inSight() {
+    await this.loading?.catch(() => null);
+    while (this.on && this.behind.first() && !document.hidden) await pause(50);
+    await this.behind.coming;
+  }
+
   /** Loads the module, once; after a failure the next call tries again. */
   load() {
     this.loading ??= instantiate(SOLID_WASM)

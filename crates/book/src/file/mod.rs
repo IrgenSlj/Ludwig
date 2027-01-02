@@ -9,6 +9,7 @@
 //!
 //! [`read`] also takes the two forms before it: the book's text alone, and the text that carried pictures as letters.
 
+pub mod message;
 mod old;
 mod sha256;
 pub(crate) mod zip;

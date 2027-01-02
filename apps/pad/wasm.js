@@ -74,9 +74,10 @@ export class Modules {
   }
 }
 
-/** The analysis module: regions and offsets. Until `load` has finished the tools say it has not loaded yet. */
+/** The analysis module: regions and offsets. Until `load` has finished the tools say it has not loaded yet; `wanted` hears of the first that asks. */
 export class Analysis {
   x = null;
+  wanted = () => {};
 
   /** Loads the module from bytes or a URL. */
   async load(source) {
@@ -84,7 +85,10 @@ export class Analysis {
   }
 
   serve = (question) => {
-    if (!this.x) return null;
+    if (!this.x) {
+      this.wanted();
+      return null;
+    }
     try {
       return served(this.x, 'analysis_serve', question);
     } catch (e) {
@@ -147,15 +151,11 @@ export class Files {
     return JSON.parse(answer);
   }
 
-  /** Takes a saved file's bytes apart: the text of its book, and its other parts, `{ name, blob }` each. Throws as `write`. */
+  /** Takes a saved file's bytes apart, as the pad does ([`Pad.apart`]), for one so large that the pad would hold its room for good. */
   async open(bytes) {
     const [out, answer] = await this.ask(bytes, (x, read) => answered(x.files_open(bytes.length), read));
     if (out & REFUSED) throw new Error(dec.decode(answer));
-    let at = answer.indexOf(10) + 1;
-    const head = JSON.parse(dec.decode(answer.subarray(0, at)));
-    const next = (size) => answer.subarray(at, (at += size));
-    const book = dec.decode(next(head.book));
-    return { book, parts: head.parts.map(({ name, type, size }) => ({ name, blob: new Blob([next(size)], { type }) })) };
+    return taken(answer);
   }
 
   /** The `.mies` file that holds `book` and `parts`, `{ name, blob }` each: its bytes, and in words what is not in it where it is `clean`,
@@ -185,6 +185,15 @@ function written(x, out, read) {
   return { bytes: read(out), told: dec.decode(read(x.files_told())) };
 }
 
+/** The book in the message of a file, as text, and its other parts, `{ name, blob }` each. */
+function taken(message) {
+  let at = message.indexOf(10) + 1;
+  const head = JSON.parse(dec.decode(message.subarray(0, at)));
+  const next = (size) => message.subarray(at, (at += size));
+  const book = dec.decode(next(head.book));
+  return { book, parts: head.parts.map(({ name, type, size }) => ({ name, blob: new Blob([next(size)], { type }) })) };
+}
+
 /** What a call answered, and the bytes of it. */
 const answered = (out, read) => [out, read(out & 0x7fffffff)];
 
@@ -202,6 +211,11 @@ export class Pad {
       this.stopped?.(e);
     });
     this.fx = this.x.pad_new(seed >>> 0, epoch);
+  }
+
+  /** Takes a saved file's bytes apart: the text of its book, and its other parts, `{ name, blob }` each; throws with the reason. The open book stays. */
+  apart(file) {
+    return taken(served(this.x, 'pad_apart', file));
   }
 
   /** The exchange buffer's bytes `[0, len)`, valid until the next call into the module. */

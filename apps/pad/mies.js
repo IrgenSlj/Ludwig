@@ -1,5 +1,5 @@
-// Ludwig's own file, `.mies` (O11), in the page. The files module takes one apart and puts one together (`book::file`), and
-// reads what books were saved as before; here the pictures go to where the painter finds them, and the parts that this
+// Ludwig's own file, `.mies` (O11), in the page. The pad's module takes one apart, also as books were saved before, and the files
+// module puts one together (`book::file`), which is fetched only then (10.9); here the pictures go to where the painter finds them, and the parts that this
 // Ludwig does not know are kept, to be saved again with the book.
 
 import { MEDIA } from './pictures.js';
@@ -7,15 +7,17 @@ import { MEDIA } from './pictures.js';
 export const TYPE = 'application/x-mies';
 /** The type of a part that is a text of ours, as the talks. */
 export const JSON_PART = 'application/json';
+/** From here on a file is mostly pictures, in bytes: a module keeps the room that it once took, so that is then another's than the pad's. */
+const LARGE = 8 << 20;
 
 export class Mies {
   /**
-   * `files` is the files module, `pictures` the kept pictures, `named()` the hashes of those the open book names, as
+   * `pad` takes a file apart and `files`, the files module, a very large one; that one puts each together. `pictures` are the kept pictures, `named()` the hashes of those the open book names, as
    * the session knows them: what was drawn last may be older. `name` is
    * what the browser keeps the book under; none where a program keeps its file, which then has the parts too.
    */
-  constructor({ files, pictures, named, name }) {
-    Object.assign(this, { files, pictures, named, name });
+  constructor({ pad, files, pictures, named, name }) {
+    Object.assign(this, { pad, files, pictures, named, name });
     this.came = null; // hears that another book's parts are here
     this.beside = name ? pictures.beside(name).catch(() => []) : [];
   }
@@ -43,7 +45,7 @@ export class Mies {
 
   /** The book in a file's bytes. Its pictures are stored; `keep` its other parts once the book is open. */
   async read(bytes) {
-    const { book, parts } = await this.files.open(bytes);
+    const { book, parts } = bytes.length < LARGE ? this.pad.apart(bytes) : await this.files.open(bytes);
     const beside = [];
     for (const part of parts) {
       if (part.name.startsWith(MEDIA)) await this.pictures.store(part.blob); // a picture is read when it is drawn

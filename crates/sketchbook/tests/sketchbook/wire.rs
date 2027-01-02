@@ -350,3 +350,26 @@ fn the_bridge_runs_a_session_through_its_buffer() {
         "a press on a resting key wakes it"
     );
 }
+
+#[test]
+fn the_bridge_takes_a_saved_file_apart_and_leaves_the_open_book() {
+    let mut b = Bridge::new(Config { project: "p".into(), seed: 3, epoch_ms: 0.0, catalogue: Catalogue::pad() });
+    let apart = |b: &mut Bridge, file: &[u8]| {
+        b.reserve(file.len())[..file.len()].copy_from_slice(file);
+        let out = b.apart(file.len());
+        (out & REFUSED == 0, b.buffer()[..(out & !REFUSED) as usize].to_vec())
+    };
+    let len = b.book() as usize;
+    let book = b.buffer()[..len].to_vec();
+    let message = b"{\"book\":2,\"parts\":[{\"name\":\"a\",\"type\":\"b/c\",\"size\":3}]}\n{}\n\xff\n";
+    let (file, _) = ludwig_book::file::message::save(message).unwrap();
+    assert_eq!(apart(&mut b, &file), (true, message.to_vec()));
+
+    let mut hurt = file;
+    let middle = hurt.len() / 2;
+    hurt[middle] ^= 1;
+    let (came, why) = apart(&mut b, &hurt);
+    assert!(!came && !why.is_empty(), "a damaged one says why");
+    let len = b.book() as usize;
+    assert_eq!(b.buffer()[..len], book, "the open book stays");
+}

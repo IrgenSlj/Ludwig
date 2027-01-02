@@ -163,6 +163,13 @@ pub extern "C" fn pad_values() -> u32 {
     with(Bridge::values)
 }
 
+/// Takes a saved file apart (`Bridge::apart`).
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pad_apart(len: u32) -> u32 {
+    with(|b| b.apart(len as usize))
+}
+
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn pad_book() -> u32 {

@@ -251,7 +251,7 @@ The index is [DECISIONS.md](../DECISIONS.md).
 
 - **Decision.** One file with a list of its named parts, each with its size and SHA-256 (spec 07, section 5). Nothing is compressed, so
   any computer can look inside and the same drawing gives the same bytes.
-- **One code** reads and writes it, `ludwig_book::file`: the page through the files module, the command line directly. It reads the two
+- **One code** reads and writes it, `ludwig_book::file`: the page through the session's module to read and the files module to write, the command line directly. It reads the two
   older forms too: the text alone, and the text with pictures as base64.
 - **Strict by writing again.** The reader takes the parts out, writes the file once more and compares. What our writer would not have
   written is refused, so damage and tricks need no list of cases.

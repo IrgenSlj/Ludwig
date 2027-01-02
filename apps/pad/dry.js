@@ -28,6 +28,10 @@ export async function loadPaint(source) {
   paint = await instantiate(source);
 }
 
+/** Hears that a stroke or the palette needs the module while it is not there. */
+let wanted = () => {};
+export const paintWanted = (hears) => void (wanted = hears);
+
 /** Leaves the module: every stroke is a plain line. */
 export function leavePaint() {
   paint = null;
@@ -55,7 +59,7 @@ function asked(act) {
 }
 
 /** Does something with the module for the palette; null while it is not there. */
-export const withPaint = (act) => paint && asked(act);
+export const withPaint = (act) => (paint ? asked(act) : (wanted(), null));
 
 /** The numbers of the rubber and of the spray can among the kinds of sticks (crates/paint/src/stick.rs). */
 const RUBBER = 3, CAN = 4;
@@ -335,28 +339,29 @@ export class Runs {
     return Object.assign(new Runs(), { lent: this.laid, slice: Infinity, dries: false });
   }
 
-  /** Gives each run that is `wanted` on a sheet, from the bottom up, what lies there of it: `laid`, null for a plain line. Whether
+  /** Gives each of the `runs` that are wanted on a sheet, from the bottom up, what lies there of it: `laid`, null for a plain line. Whether
    * all of them are as wanted. */
-  fit(sheet, tooth, light, wanted) {
+  fit(sheet, tooth, light, runs) {
     const here = paint ? this.laid.filter((l) => l.sheet === sheet) : [];
     const take = (of, one) => {
       const i = here.findIndex((l) => l.wet === !!of.wet && one(l));
       return i < 0 ? null : here.splice(i, 1)[0];
     };
-    for (const run of wanted) {
+    for (const run of runs) {
       run.laid = paint && (this.lent.find((l) => l.is(run, tooth, light)) ?? take(run, (l) => l.parts[0] === run.parts[0]));
     }
     const until = performance.now() + this.slice;
     let all = true;
-    for (const run of wanted) {
+    for (const run of runs) {
       if (!paint || this.lent.includes(run.laid)) continue;
       // One whose first stroke is new may still be a former one that changed.
       run.laid ??= take(run, () => true) ?? this.add(sheet, run, tooth);
       all = run.laid.show(run, tooth, until, run.wet ? (this.dries ? clock(run.parts) : Infinity) : light) && all;
     }
-    if (this.dries && wanted.some((run) => run.laid?.now.wet)) this.wait();
+    if (this.dries && runs.some((run) => run.laid?.now.wet)) this.wait();
     for (const gone of here) this.drop(gone);
-    if (!paint) wanted.forEach((run) => (run.laid = null));
+    if (!paint && runs.length) wanted();
+    if (!paint) runs.forEach((run) => (run.laid = null));
     if (!all) this.more();
     return all;
   }

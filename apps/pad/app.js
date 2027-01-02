@@ -19,7 +19,7 @@ import { Player } from './play.js';
 import { stopped } from './stopped.js';
 import { AtPointer } from './atpointer.js';
 import { reliefFrom } from './ground.js';
-import { clockFrom, loadPaint } from './dry.js';
+import { clockFrom, loadPaint, paintWanted } from './dry.js';
 
 const DRAFTING_WASM = new URL('./drafting.wasm', import.meta.url);
 const ANALYSIS_WASM = new URL('./analysis.wasm', import.meta.url);
@@ -242,10 +242,28 @@ async function main() {
   });
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && store());
 
-  // What the first paint does not need comes after it: the region tools' module, and the one that
-  // writes files, so that an export works where the network has gone since.
-  const later = (load) => requestAnimationFrame(() => setTimeout(() => load().catch(console.error)));
-  const regions = () => later(() => Promise.all([analysis.load(ANALYSIS_WASM), loadPaint(PAINT_WASM).then(() => (palette.render(chrome.state), repaint()))]));
+  // What the first look does not need comes when something uses it, or else once all in sight stands, so that it works where the network has gone since (10.9).
+  const once = (load) => {
+    let coming = null;
+    return () => (coming ??= load().catch(console.error));
+  };
+  const mixes = once(() => loadPaint(PAINT_WASM).then(() => (palette.render(chrome.state), repaint())));
+  const regions = once(() => analysis.load(ANALYSIS_WASM));
+  paintWanted(mixes);
+  analysis.wanted = regions;
+  const keeps = async () => {
+    const before = navigator.serviceWorker?.controller;
+    await navigator.serviceWorker?.register('keep.js', { updateViaCache: 'none' });
+    const had = performance.getEntriesByType('resource').map((e) => e.name).filter((url) => url.includes('?v='));
+    if (!before) (await navigator.serviceWorker?.ready)?.active.postMessage({ had });
+  };
+  const rest = async () => {
+    await new Promise((painted) => requestAnimationFrame(() => setTimeout(painted)));
+    await solids.inSight();
+    for (const load of [mixes, regions, () => files.load()]) await load()?.catch(console.error);
+    // The public page then keeps itself in the browser's store (tools/keep.js); one that a program opened has that program.
+    if (document.documentElement.dataset.build) await keeps().catch(console.error);
+  };
 
   /** Runs a command of the table by its id: here where the page has the files or 3D's own view, else in the pad. */
   const local = { save: () => chrome.file.save(), open: () => chrome.file.pick(), export: () => chrome.file.shows(), layers: () => chrome.lists.toggle() };
@@ -532,8 +550,7 @@ async function main() {
   // One opened from the desktop, where the page is installed as a program (tools/site.mjs).
   window.launchQueue?.setConsumer(({ files: [one] }) => one?.getFile().then((file) => chrome.file.given(file)));
   fx(pad.fx | FX.SCENE | FX.VIEW | FX.CHROME);
-  regions();
-  later(() => files.load());
+  rest();
   const answer = (question) => {
     const asked = JSON.parse(question);
     // What lies where in the window is this page's to say.

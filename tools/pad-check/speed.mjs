@@ -25,7 +25,7 @@ const LIMITS = {
   // A phone's screen on a computer held to half its speed (10.8).
   'a phone, every solid is checked': { of: 'up', goal: 3000, today: 3000 },
   'a phone, opening it': { of: 'held', goal: 100, today: 300 },
-  'a phone, its first page': { of: 'held', goal: 100, today: 1600 },
+  'a phone, its first page': { of: 'held', goal: 100, today: 450 },
   'a phone, its first page is there': { of: 'up', goal: 1000, today: 2000 },
 };
 /** What the drawings and the solids hold of a phone's memory once the villa stands, and with all its drawings cut, in MB. */

@@ -1,7 +1,7 @@
 //! The one kind of zip a `.mies` file is: every part stored as it is, one after another from the first byte, with no
 //! date, comment or extra field. So the same parts give the same bytes, and any computer can look inside.
 //!
-//! [`read`] takes a file apart by writing it again: what [`write`] would not have written, to the byte, is refused. That
+//! [`read`] takes a file apart by spelling it again: what [`write`] would not have written, to the byte, is refused. That
 //! leaves no room for parts that overlap, hide, or say one thing at the front and another at the end.
 
 /// The mark each kind of record starts with.
@@ -25,6 +25,14 @@ pub fn starts(bytes: &[u8]) -> bool {
 
 /// The parts as one file, in their order; the reason, for what no such file can hold.
 pub fn write(parts: &[Part<'_>]) -> Result<Vec<u8>, &'static str> {
+    let mut out =
+        Vec::with_capacity(parts.iter().map(|(name, data)| 2 * name.len() + data.len() + 76).sum::<usize>() + 22);
+    spell(parts, &mut |bytes| out.extend_from_slice(bytes))?;
+    Ok(out)
+}
+
+/// Says that file from its first byte to its last, so that one can be compared with it and no second one is made for that.
+fn spell(parts: &[Part<'_>], say: &mut dyn FnMut(&[u8])) -> Result<(), &'static str> {
     if parts.len() > MOST {
         return Err("too many parts");
     }
@@ -32,34 +40,32 @@ pub fn write(parts: &[Part<'_>]) -> Result<Vec<u8>, &'static str> {
     {
         return Err("a part's name that is not allowed");
     }
-    let mut out =
-        Vec::with_capacity(parts.iter().map(|(name, data)| 2 * name.len() + data.len() + 76).sum::<usize>() + 22);
     let mut list = Vec::new();
+    let mut at = 0;
     for (name, data) in parts {
-        let at = size(out.len())?;
         let same = same(name, data)?;
-        out.extend_from_slice(&PART);
-        out.extend_from_slice(&same);
-        out.extend_from_slice(name.as_bytes());
-        out.extend_from_slice(data);
         list.extend_from_slice(&LIST);
         list.extend_from_slice(&20_u16.to_le_bytes());
         list.extend_from_slice(&same);
         // No comment, the first disk, no attributes.
         list.extend_from_slice(&[0; 10]);
-        list.extend_from_slice(&at.to_le_bytes());
+        list.extend_from_slice(&size(at)?.to_le_bytes());
         list.extend_from_slice(name.as_bytes());
+        for bytes in [&PART, &same[..], name.as_bytes(), data] {
+            at += bytes.len();
+            say(bytes);
+        }
     }
-    let (at, long, count) = (size(out.len())?, size(list.len())?, parts.len() as u16);
-    out.append(&mut list);
-    out.extend_from_slice(&END);
-    out.extend_from_slice(&[0; 4]);
-    out.extend_from_slice(&count.to_le_bytes());
-    out.extend_from_slice(&count.to_le_bytes());
-    out.extend_from_slice(&long.to_le_bytes());
-    out.extend_from_slice(&at.to_le_bytes());
-    out.extend_from_slice(&[0; 2]);
-    Ok(out)
+    let (at, long, count) = (size(at)?, size(list.len())?, parts.len() as u16);
+    list.extend_from_slice(&END);
+    list.extend_from_slice(&[0; 4]);
+    list.extend_from_slice(&count.to_le_bytes());
+    list.extend_from_slice(&count.to_le_bytes());
+    list.extend_from_slice(&long.to_le_bytes());
+    list.extend_from_slice(&at.to_le_bytes());
+    list.extend_from_slice(&[0; 2]);
+    say(&list);
+    Ok(())
 }
 
 /// What a part's own record and its line in the list both say: version 2.0, a name in UTF-8, stored, 1 January 1980, the
@@ -94,7 +100,9 @@ pub fn read(bytes: &[u8]) -> Result<Vec<Part<'_>>, &'static str> {
             return Err(DAMAGED);
         }
     }
-    if write(&parts).is_ok_and(|again| again == bytes) { Ok(parts) } else { Err(DAMAGED) }
+    let mut left = Some(bytes);
+    let whole = spell(&parts, &mut |piece| left = left.and_then(|left| left.strip_prefix(piece)));
+    if whole.is_ok() && left.is_some_and(<[u8]>::is_empty) { Ok(parts) } else { Err(DAMAGED) }
 }
 
 /// A relative name with `/` between its steps, that leads nowhere else on any computer.

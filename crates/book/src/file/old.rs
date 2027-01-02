@@ -28,7 +28,8 @@ pub fn read(text: &str) -> Result<File<'_>, FileError> {
 
 /// The picture in `data:image/png;base64,…`.
 fn picture(url: &str) -> Option<Part<'static>> {
-    let (kind, letters) = url.strip_prefix("data:")?.split_once(";base64,")?;
+    let (kind, letters) = url.strip_prefix("data:")?.split_once(';')?;
+    let letters = letters.strip_prefix("base64,")?;
     let bytes = kind.starts_with("image/").then(|| bytes(letters.as_bytes()))??;
     Some(Part::picture(kind, Cow::Owned(bytes)))
 }
