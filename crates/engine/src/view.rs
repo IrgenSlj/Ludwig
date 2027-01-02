@@ -17,7 +17,7 @@ mod cut;
 mod light;
 mod pick;
 
-pub use light::spot;
+pub use light::{ABOVE, spot};
 pub use ludwig_book::views::From;
 pub use pick::Pick;
 

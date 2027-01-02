@@ -5,14 +5,21 @@ import { PICKED } from './blue.js';
 import { Batch, CHOSEN, FALLEN, FOOT, LOOK, OWN, TINTED, TONE, UP } from './batch3d.js';
 import { Ground, shadows } from './ground3d.js';
 import { Pace } from './pace3d.js';
-import { CORNERS, PX, SHUT, STANDS, Skies } from './sky3d.js';
+import { CORNERS, PX, SHUT, SOFTLY, STANDS, Skies, after, back } from './sky3d.js';
 import { standing } from './zerocross.js';
 
 /** Floats after them all: the matrix from the model to clip space, and from there to the light's (`View::falls`); whether a section cuts the view open; how far aside a
  * shade falls for each mm of height, and whether there is a light; how wide and high the picture is, px; how wide the edges are, how strong those behind, and whether
  * the shade on the ground is seen. */
-export const [MODEL, LIGHT, REST] = [16, 16, 9];
+export const [MODEL, LIGHT, REST] = [16, 16, 11];
 export const TAIL = MODEL + LIGHT + REST;
+/** Where among the rest it stands how far aside a shade falls. */
+export const ASIDE = 3;
+/** The rest by name. */
+export function says(looks) {
+  const [above, outline, open, east, north, light, wide, high, line, behind, ground] = looks.subarray(-REST);
+  return { above, outline, open, east, north, light, wide, high, line, behind, ground };
+}
 /** Texels each way of what the sun sees, and of what one spot of the sky sees. With 2,048 for the sun a slanting edge was a stair of 1.5 px. */
 const [SEES, SKY] = [4096, 1024];
 
@@ -25,6 +32,9 @@ const [WIDE, TINT] = [2.5, 0.22];
 /** How far what is seen through lies behind its plane, by its slope and in the graphics' steps of depth, where a solid face has 1 and 1: in one plane
  * with a solid one, as water let into a slab, the solid one shows, and not the two in turn. */
 const FLUSH = [2, 2];
+/** An edge is of the outline where a solid lies this much further away, of half the depth of all, or nothing: so far back a wide line is painted there,
+ * and whatever lies near before it hides it. */
+const FAR = 0.02;
 /** How much darker a face is that sees nothing of the sky. */
 const CLOSED = 0.25;
 /** The same of the ground in soft light, where nothing else says how a solid stands on it. */
@@ -36,9 +46,9 @@ export const SPOTS = 4;
 // A face is lit by how far it looks at us; where there is a light, `lights` has it in shadow too, and in the shade of
 // the whole sky (sky3d.js) or, with `sky`, of a few spots of it.
 // `Batch.head` goes before it.
-const faces = (lights, sky, whole) => `
-${lights ? 'uniform mat4 falls;\nout vec3 inlight;\nout float sunny;\nout vec3 mirrors;\nflat out vec2 shine;' : ''}
-${sky ? `uniform mat4 skies[${SPOTS}];\nout vec3 insky[${SPOTS}];\nout vec4 open;` : whole ? CORNERS : ''}
+const faces = (lights, sky, whole, soft) => `
+${soft ? 'uniform mat4 falls;' : ''}${lights ? 'uniform mat4 falls;\nout vec3 inlight;\nout float sunny;\nout vec3 mirrors;\nflat out vec2 shine;' : ''}
+${sky ? `uniform mat4 skies[${SPOTS}];\nout vec3 insky[${SPOTS}];\nout vec4 open;` : whole || soft ? CORNERS : ''}
 uniform vec3 tone;
 uniform float much;
 layout(location=0) in vec3 at;
@@ -67,8 +77,9 @@ void main() {
   facing = dot(normal, texel(4).xyz);
   if (colour < ${FALLEN}) {
     gl_Position = seen(at);
+    ${soft ? 'mat4 own = falls * mat4(texel(0), texel(1), texel(2), texel(3));\n    vec4 ownFar = falls * gl_Position;' : ''}
     ${lights ? LIT('own', 'falls', 'sunny', 'inlight', SEES) + MIRRORS : ''}
-    ${sky ? each((i) => LIT(`over${i}`, `skies[${i}]`, `open[${i}]`, `insky[${i}]`, SKY)) : whole ? STANDS('ownFar.xyz / ownFar.w', 'own') : ''}
+    ${sky ? each((i) => LIT(`over${i}`, `skies[${i}]`, `open[${i}]`, `insky[${i}]`, SKY)) : whole || soft ? STANDS('ownFar.xyz / ownFar.w', 'own') : ''}
     return;
   }
   // Flat on the ground. Its depth is the point's height, and what is less than none is cut off: nothing below the ground leaves a shade on it.
@@ -80,13 +91,13 @@ void main() {
 // The way to the light, in the part's own coordinates, stands in the matrix that takes them to what the light sees.
 const each = (of) => Array.from({ length: SPOTS }, (_, i) => of(i)).join('\n    ');
 // Where a point is looked up lies off its face by as many px of what the light sees, `wide` in all, as the filter reaches: more where the light grazes it.
-const [NEAR, ASIDE] = ['0.25', '2.0'];
+const [NEAR, GRAZED] = ['0.25', '2.0'];
 const LIT = (own, falls, faces, lies, wide) => `mat4 ${own} = ${falls} * mat4(texel(0), texel(1), texel(2), texel(3));
     ${faces} = -dot(normal, normalize(vec3(${own}[0].z, ${own}[1].z, ${own}[2].z)));
     vec4 ${own}Far = ${falls} * gl_Position;
     mat3 ${own}Way = mat3(${own});
     mat3 ${own}Row = transpose(${own}Way);
-    float ${own}Off = 2.0 / (${wide}.0 * min(length(${own}Row[0]), length(${own}Row[1]))) * (${NEAR} + ${ASIDE} * sqrt(max(0.0, 1.0 - ${faces} * ${faces})));
+    float ${own}Off = 2.0 / (${wide}.0 * min(length(${own}Row[0]), length(${own}Row[1]))) * (${NEAR} + ${GRAZED} * sqrt(max(0.0, 1.0 - ${faces} * ${faces})));
     ${lies} = (${own}Far.xyz / ${own}Far.w + ${own}Way * normal * ${own}Off) * 0.5 + 0.5;`;
 // What a face mirrors: how near to the light and how high the way goes there, and how straight it looks at us. The way up stands in the matrix to the ground.
 const MIRRORS = `
@@ -157,7 +168,7 @@ void main() {
     vec3 other = mix(colour.rgb, vec3(around * lit.a), 0.6 * much) + 0.5 * spark * lit.a;
     colour.rgb = min(mix(other, mix(colour.rgb, metal, 0.35 + 0.65 * shine.x), shine.y), vec3(lit.a));
   }
-  ${sky ? CLOSES : whole ? SHUT(NEAR, ASIDE) : 'float shut = 0.0;'}
+  ${sky ? CLOSES : whole ? SHUT(NEAR, GRAZED) : 'float shut = 0.0;'}
   colour.rgb *= 1.0 - ${CLOSED} * takes * shut;
 }`;
 // An edge as thin as there is: its ends are read from the list of them all.
@@ -191,12 +202,12 @@ void main() {${first}
 }`;
 // That of a place, in two triangles.
 const STRIP = strip(
-  '\nuniform highp sampler2D ends;',
+  '\nuniform highp sampler2D ends;\nuniform float far;',
   `
   int corner = int[](0, 1, 2, 2, 1, 3)[gl_VertexID % 6], edge = gl_VertexID / 6 * 2;
   vec3 from = texelFetch(ends, spot(edge), 0).xyz, to = texelFetch(ends, spot(edge + 1), 0).xyz;`,
   ['seen(from)', 'seen(to)'],
-  '',
+  '\n  gl_Position.z = min(gl_Position.z + far * gl_Position.w, max(gl_Position.z, gl_Position.w));',
 );
 // One that lies in the model as `DRAWN` does.
 const LAID = strip(
@@ -295,9 +306,9 @@ export class Brush {
     this.casts = null;
     const lists = ['looks', 'calls', 'call'];
     this.at = made(this.batch.head() + faces(false), FRAGMENT, [...lists, 'tone', 'much']);
-    this.plainly = this.sunlit = this.fine = null; // made with the first light, and with the first picture that grows finer
+    this.softer = this.shaded = this.plainly = this.sunlit = this.fine = null; // made with the first light, and with the first picture that grows finer
     this.thin = made(this.batch.head() + EDGES, FLAT, [...lists, 'ends', 'ink']);
-    this.strip = made(this.batch.head() + STRIP, FLAT, [...lists, 'ends', 'size', 'px', 'ink']);
+    this.strip = made(this.batch.head() + STRIP, FLAT, [...lists, 'ends', 'size', 'px', 'far', 'ink']);
     this.plain = made(PLAIN, FLAT, ['ink']);
     this.flat = made(LEVEL, FLAT, ['clip', 'ink']);
     this.pens = made(DRAWN, DEEP, ['clip', 'open']);
@@ -350,6 +361,19 @@ export class Brush {
       roomy(p.look, open);
     }
     return { placed, clip: roomy(clip.slice(), open) };
+  }
+
+  /** The program for soft light, which comes from above, in the shade of `skies` where there is one. */
+  softly(skies, falls, clip) {
+    const { gl, batch } = this;
+    const lists = ['looks', 'calls', 'call', 'falls', 'skies', 'heights', 'home', 'ways', 'takes'];
+    const lit = (this[skies ? 'shaded' : 'softer'] ??= this.made(batch.head() + faces(false, null, false, true), SOFTLY(skies, SHUT(NEAR, GRAZED, true)), lists));
+    gl.useProgram(lit.program);
+    gl.uniformMatrix4fv(lit.falls, false, falls);
+    if (skies) this.skies.reads(lit, skies, falls, clip, 6);
+    else gl.uniformMatrix4fv(lit.home, false, back(after(falls, clip)));
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.onto); // that shade was made elsewhere
+    return lit;
   }
 
   /** What the light sees of the places in hand, `falls` the matrix to it: the faces painted after it are in its shadow; and with a `sky`, spots of it, in
@@ -474,13 +498,13 @@ export class Brush {
     const lies = into?.lies ?? this.lies(box, dpr);
     this.onto = into?.frame ?? null;
     const went = [...(grid?.went() ?? []), ...sight.marks.went()];
-    const [open, east, north, light, wide, high, line, behind, ground] = looks.subarray(-REST);
+    const { above, outline, open, east, north, light, wide, high, line, behind, ground } = says(looks);
     let falls = looks.subarray(-LIGHT - REST, -REST);
     const { placed, clip } = this.going(rows, looks, went, [east, north], open);
     const whole = bare || this.pace.whole;
     const shade = ground && this.ground.made(v, solids, went, whole);
     // A machine that cannot count the ground's shade in a frame paints this one only for a picture that is kept.
-    const skies = light && !into?.sky && (whole || this.ground.swift) && this.skies.made(v, solids, went);
+    const skies = (light || above) && !into?.sky && (whole || this.ground.swift) && this.skies.made(v, solids, went);
     if (went.length) {
       falls = falls.map((n, i) => (i >> 2 === 2 ? n * 10 : i >> 2 === 3 ? n + 9 * open * falls[i - 4] : n)); // from those depths
     }
@@ -488,8 +512,8 @@ export class Brush {
     gl.disable(gl.DEPTH_TEST);
     const casts = batch.runs('indices', (p) => p.look[TONE + 4], (_, all) => [[0, all, FALLEN]]); // through the others light goes
     const { much, tone, takes } = shadows(dress);
-    const lit = light ? this.shadows(falls, casts, into?.sky, skies, clip) : at;
-    if (light) {
+    const lit = light ? this.shadows(falls, casts, into?.sky, skies, clip) : above ? this.softly(skies, falls, clip) : at;
+    if (light || above) {
       gl.useProgram(lit.program);
       gl.uniform3fv(lit.takes, takes);
     }
@@ -539,6 +563,7 @@ export class Brush {
     this.laying(grid?.lines() ?? [], clip, dpr, lies, open);
     gl.disable(gl.BLEND);
     this.edges(line * dpr || (bare && dpr > 1 ? dpr / 2 : 0), INK, lies); // in a large picture the thinnest is as thin as on a fine screen
+    if (outline && !inked) this.edges(outline * dpr, INK, lies, () => true, FAR);
     if (covered) gl.disable(gl.DEPTH_TEST); // what Tab took behind a face is seen all the same
     if (marks.length && !works) this.edges(WIDE * dpr, PICKED, lies, (p) => !p.went && marked(p));
     gl.enable(gl.DEPTH_TEST);
@@ -668,7 +693,7 @@ export class Brush {
   }
 
   /** The edges of each place that `takes` names, in one colour, `px` of the screen wide; 0 is as thin as there is. */
-  edges(px, ink, [, , width, height], takes = () => true) {
+  edges(px, ink, [, , width, height], takes = () => true, far = 0) {
     const { gl, batch, strip } = this;
     const at = px ? strip : this.thin;
     gl.useProgram(at.program);
@@ -676,6 +701,7 @@ export class Brush {
     if (px) {
       gl.uniform2f(strip.size, width, height);
       gl.uniform1f(strip.px, px);
+      gl.uniform1f(strip.far, far);
     }
     const runs = batch.runs('ends', takes, (_, all) => [[0, all, OWN]]);
     batch.paint(at, runs, px ? gl.TRIANGLES : gl.LINES, px ? 3 : 1);

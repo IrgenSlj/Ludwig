@@ -110,9 +110,17 @@ What a drawing of the building shows is in [views.md](views.md). The index is [D
   at once leaves out the shade that solids give each other until the picture grows finer. A picture that is kept always has all. Without a card, after a change,
   dragging and turning: 147, 139 and 148 ms (3,984, 826 and 380 before; 91, 95 and 106 without any shade); the house is played in 30 s (26 without any). Rejected:
   asking for the name of the graphics, which says nothing of an old tablet; 8 spots at once there, which made the house's play 90 s.
+- **Soft light comes from above (4.13, 2027-01-02).** On Paper, in White and by element what lies flat is lightest, a side has 0.86 of its colour and what
+  looks down 0.64, and walls that look to the south-west a little more, so two that meet are told apart (`SOFTLY`, `sky3d.js`). Before, a face was as light as it
+  looked at the eye, so a floor was darker than the wall on it. A corner is darker by what the sky does not see of it, up to a third, from the same 32 maps as in a
+  light; the sliders for shadows reach it. Nothing grows finer here, so sixteen px next to each other look up sixteen places, six texels round their own:
+  twice to four times as wide, and the steps of a stair were dotted; half as wide, and a wall had wedges. Glass in White is clear, not blue. On Paper and by element an
+  outline is 2 px wide: each edge is painted once more, wide and a hundredth of the depth further back, so only what has nothing near behind it shows it.
+  The steel house at 1,200 by 780 px: 4.2 to 5.8 ms a frame, 3.0 to 3.4 before; at 2,800 by 1,800 px 6.7 in White and
+  8.1 to 8.5 on Paper, whose outline is the difference.
 - **In a light a material shines (V291, 4.11):** a gloss mirrors a little of the white around, and more where a face is seen aslant, with a bright streak
   toward the light; a metal mirrors all in its own colour. What stands around is made up: a light sky over ground as light as paper, no other
-  solids. What is matt, and every view in soft light, is as it was, to the bit. A new material of the kind metal starts as one.
+  solids. What is matt is as it was, to the bit, and in soft light nothing shines. A new material of the kind metal starts as one.
 - **A look says how strong and how warm its shadows are (2.54, V492, 2027-01-01).** One number for strength, 0 to 200 percent, and one for warmth, -100 to 100,
   in any light; 100 and 0 are as before, and only another choice is kept (`Shine::shadows`). Strength is for all shade alike: on the ground, on
   another part and where solids take the sky from each other. Warm is brown, cool is blue: it takes more of one colour from what lies in

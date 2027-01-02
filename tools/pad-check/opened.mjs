@@ -26,7 +26,7 @@ const faces = (id) => {
   solids.draw();
   const [w, h] = [gl.drawingBufferWidth, gl.drawingBufferHeight];
   const v = solids.eye;
-  const m = v.looks.slice(-9 - 32, -9 - 16);
+  const m = solids.brush.seen(v);
   const { head, items } = JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.meta.id === id);
   const { origin: o, u, v: up } = head.anchor.frame;
   /** Where a point of the drawing is painted, px of the canvas. */
@@ -51,7 +51,7 @@ const dark = (x, y) => {
   const { solids } = window.pad;
   const { gl } = solids;
   solids.draw();
-  const m = solids.eye.looks.slice(-9 - 32, -9 - 16);
+  const m = solids.brush.seen(solids.eye);
   const [cx, cy, , cw] = [0, 1, 2, 3].map((r) => m[r] * x + m[4 + r] * y + m[12 + r]);
   const px = new Uint8Array(4);
   gl.readPixels(Math.round(((cx / cw + 1) / 2) * gl.drawingBufferWidth), Math.round(((cy / cw + 1) / 2) * gl.drawingBufferHeight), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
@@ -102,7 +102,7 @@ try {
   // A click picks the table through the wall that is cut away.
   const picked = await on(tab, () => {
     const { solids } = window.pad;
-    const m = solids.eye.looks.slice(-9 - 32, -9 - 16);
+    const m = solids.brush.seen(solids.eye);
     const p = [2500, 2500, 400];
     const [x, y, , w] = [0, 1, 2, 3].map((r) => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r]);
     const [, , wide, high] = solids.eye.box;

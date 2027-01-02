@@ -90,6 +90,17 @@ fn what_is_of_glass_is_seen_through_in_every_style() {
         assert!(tones.iter().enumerate().all(|(i, t)| i == 1 || (t.hides && (t.cover < 1.0) == through)), "{style:?}");
     }
     assert!(by("material").key(&book).iter().all(|(said, _)| said.shown() != Material::Glass.name()));
+    // Of a model in plaster the glass is clear, and not blue (4.13).
+    let white = tones(&book, "columns", &Dress { style: Style::White, ..Dress::default() });
+    assert!(white.iter().all(|t| t.colour == Colour(0xff_ffff)), "{white:?}");
+}
+
+/// On paper the outline is wider than the edges within; a model in plaster has thin edges alone.
+#[test]
+fn a_look_says_how_wide_its_outline_is() {
+    let outline = |style| Dress { style, ..Dress::default() }.drawn().outline;
+    let all = [Style::Paper, Style::Element, Style::White, Style::Clear, Style::Lines];
+    assert_eq!(all.map(outline), [2.0, 2.0, 0.0, 0.0, 0.0]);
 }
 
 /// By the layer of the one place, the others stay seen.

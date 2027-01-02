@@ -110,7 +110,7 @@ fn the_page_reads_a_part_its_measures_and_how_they_were_made() {
     let row = follow(&mut host, &book)["parts"][0].clone();
     assert_eq!((&row["refused"], &row["anew"], row.get("volume")), (&json!("path_gone"), &json!(true), None));
     assert!(row["why"].as_str().unwrap().starts_with("Frame: path opening"), "{row}");
-    assert!(host.mesh(0).is_empty() && host.mesh(7).is_empty() && host.looks().len() == 41 * 4);
+    assert!(host.mesh(0).is_empty() && host.mesh(7).is_empty() && host.looks().len() == 43 * 4);
 }
 
 #[test]
@@ -191,8 +191,8 @@ fn the_view_moves_and_the_face_under_the_pointer_is_named() {
     let looks = numbers(&host.looks());
     assert_eq!(
         looks.len(),
-        2 * 44 + 41,
-        "one for each place, the model, the light, whether it is cut open, the picture, how the edges are, and whether the ground is seen"
+        2 * 44 + 43,
+        "one for each place, the model, the light, whether it is soft and from above, the outline, whether it is cut open, the picture, how the edges are, and whether the ground is seen"
     );
     assert_eq!(looks.last(), Some(&1.0));
     let pick = |host: &Host, x: f64, y: f64| -> Value {
@@ -777,7 +777,7 @@ fn a_section_cuts_a_view_open_until_it_looks_from_a_place() {
     edit(&mut book, vec![Edit::AddView { id: id.clone(), name: "Across".into(), frame: frame(700.0), shows }]);
     follow(&mut host, &book);
     host.turn(Move::Resize { width: 800.0, height: 600.0 });
-    let open = |host: &Host| numbers(&host.looks())[2 * 44 + 32] == 1.0;
+    let open = |host: &Host| numbers(&host.looks())[2 * 44 + 34] == 1.0;
     assert!(!open(&host) && !host.section("nowhere", true) && !open(&host));
     assert!(host.section("across", true) && open(&host));
     let stood: Stand = json::from_str(&host.stand()).ok().unwrap();
@@ -813,7 +813,7 @@ fn a_drawing_looks_through_at_the_solids_that_it_shows() {
     edit(&mut book, vec![top, Edit::StandView { sheet: SheetId("top".into()), side: Side::Top }]);
     follow(&mut host, &book);
     host.turn(Move::Resize { width: 800.0, height: 600.0 });
-    let open = |host: &Host| numbers(&host.looks())[2 * 44 + 32] == 1.0;
+    let open = |host: &Host| numbers(&host.looks())[2 * 44 + 34] == 1.0;
     let over = |sheet: &str| {
         json::from_str::<Through>(&format!(r#"{{"sheet":"{sheet}","middle":[500,250],"half":1500}}"#)).ok().unwrap()
     };

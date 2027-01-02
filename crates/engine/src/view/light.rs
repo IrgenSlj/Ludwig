@@ -18,6 +18,9 @@ const HALVED: i32 = 12;
 /// So many times as far as a solid is high its shade from the sky is followed on the ground: farther out it is too thin to see.
 const REACH: f64 = 2.0;
 
+/// The way to soft light, where it has one: from straight above.
+pub const ABOVE: DVec3 = DVec3::Z;
+
 /// Degrees from one pair of spots of the sky to the next round the upright axis: a turn that never comes back to the same place.
 const ROUND: f64 = 68.753_882_025_018_93;
 

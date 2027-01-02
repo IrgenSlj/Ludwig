@@ -51,7 +51,9 @@ pub struct Drawn {
     pub line: f32,
     /// How strong the edges behind a face are, from 0, not there, to 1.
     pub behind: f32,
-    /// The shade they cast on the ground.
+    /// How wide the edges are, px, past which something lies much further away, or nothing; 0 is as any other edge.
+    pub outline: f32,
+    /// The shade they cast on the ground, and the soft light from above that goes with it.
     pub shade: bool,
 }
 
@@ -101,9 +103,10 @@ const LABELS: [(Fact, &str); 4] =
 impl Dress {
     pub fn drawn(&self) -> Drawn {
         match self.style {
-            Style::Paper | Style::White | Style::Element => Drawn { line: 0.0, behind: 0.0, shade: true },
-            Style::Clear => Drawn { line: 0.0, behind: 0.18, shade: false },
-            Style::Lines => Drawn { line: 1.5, behind: 0.14, shade: false },
+            Style::Paper | Style::Element => Drawn { line: 0.0, behind: 0.0, outline: 2.0, shade: true },
+            Style::White => Drawn { line: 0.0, behind: 0.0, outline: 0.0, shade: true },
+            Style::Clear => Drawn { line: 0.0, behind: 0.18, outline: 0.0, shade: false },
+            Style::Lines => Drawn { line: 1.5, behind: 0.14, outline: 0.0, shade: false },
         }
     }
 
@@ -145,8 +148,9 @@ impl Dress {
             Style::Clear => Tone { hides: !part.clear(book, place), ..SMOKE },
             Style::Lines => Tone { cover: 0.0, hides: !part.clear(book, place), ..solid(WHITE) },
             Style::Paper => on_paper(place, facts::look(book, part, place)),
-            _ if part.clear(book, place) => GLASS,
+            Style::White if part.clear(book, place) => Tone { colour: WHITE, ..GLASS },
             Style::White => solid(WHITE),
+            _ if part.clear(book, place) => GLASS,
             Style::Element => {
                 let said = self.by.of(book, part, Some(place));
                 solid(key.iter().find(|(of, _)| Some(of) == said.as_ref()).map_or(PAPER, |(_, colour)| *colour))

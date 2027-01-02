@@ -3,7 +3,7 @@
 // smooth, a corner is darker than what lies open, the same view twice is the same to the bit, and after the last pass nothing runs. Any change of
 // what is shown drops it.
 
-import { LIGHT, MODEL, REST, SPOTS, TAIL } from './brush3d.js';
+import { ASIDE, LIGHT, MODEL, REST, SPOTS, TAIL, says } from './brush3d.js';
 import { WINDOW } from './ground3d.js';
 import { FOOT, LOOK, leaned } from './batch3d.js';
 
@@ -66,7 +66,7 @@ function nudged(looks, x, y, disc) {
   const now = looks.slice();
   const end = looks.length;
   const model = looks.subarray(end - MODEL - LIGHT - REST, end - LIGHT - REST);
-  const rest = now.subarray(end - REST + 1);
+  const rest = now.subarray(end - REST + ASIDE);
   const was = [rest[0], rest[1]];
   const to = leaning(was, disc);
   const by = [to[0] - was[0], to[1] - was[1]];
@@ -123,7 +123,8 @@ export class Settle {
   again() {
     this.drop();
     const v = this.solids.eye;
-    if (v?.looks?.at(3 - REST) || v?.looks?.at(-1)) this.waits = setTimeout(() => this.next(v), QUIET);
+    const { light, ground } = v?.looks ? says(v.looks) : {};
+    if (light || ground) this.waits = setTimeout(() => this.next(v), QUIET);
   }
 
   /** Nothing is added up, and the memory is free. */
@@ -155,7 +156,7 @@ export class Settle {
         if (ground.more(v, solids)) solids.paint();
         return this.next(v);
       }
-      if (!v.looks.at(3 - REST)) return;
+      if (!says(v.looks).light) return;
       if (!this.count) this.began = performance.now();
       this.pass(v);
       this.took = performance.now() - this.began;

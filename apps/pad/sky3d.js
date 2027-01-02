@@ -23,12 +23,36 @@ in highp vec3 upright;`;
 export const STANDS = (lies, own) => `
     stands = (home * vec4(${lies}, 1.0)).xyz;
     upright = mat3(home) * (mat3(${own}) * normal);`;
+/** In soft light: how light a face is that looks aside, and one that looks down, where one that looks up has all of its colour; how much a wall gains
+ * that looks to the south-west, so two that meet are told apart; and how much darker it is where nothing of the sky is seen. */
+const [SIDE, UNDER, TURN, CORNER] = ['0.86', '0.64', '0.05', '0.32'];
+/** In soft light nothing else hides where one spot's shade ends, so sixteen px next to each other look up sixteen places round their own, as far off as so many
+ * texels: wider, and a step of a stair is dotted; narrower, and a wall has wedges. */
+const SPREAD = '6.0';
+/** Soft light comes from above, as in a room with a window in its roof: what lies flat is lightest. With `whole` a px is in the shade of the sky too. */
+export const SOFTLY = (whole, shut) => `#version 300 es
+precision mediump float;
+${whole ? PX : 'in highp vec3 upright;'}
+uniform vec3 takes;
+flat in vec4 lit;
+out vec4 colour;
+void main() {
+  highp vec3 up = normalize(upright);
+  float light = (up.z < 0.0 ? mix(${SIDE}, ${UNDER}, -up.z) : mix(${SIDE}, 1.0, smoothstep(0.0, 1.0, up.z))) - ${TURN} * dot(up.xy, vec2(0.447, 0.894));
+  ${whole ? shut : 'float shut = 0.0;'}
+  colour = vec4(lit.rgb * min(light, 1.0) * (1.0 - ${CORNER} * takes * shut), lit.a);
+}`;
 /** How much of the sky a px does not see, as `shut`: four times the mean, as a face sees any spot of the whole ball with a quarter of its strength. Where it is
- * looked up lies off its face by `near` of a texel, and by `aside` more where the spot grazes it. */
-export const SHUT = (near, aside) => `float shut = 0.0;
-  highp vec3 off = normalize(upright);
+ * looked up lies off its face by `near` of a texel, and by `aside` more where the spot grazes it; `soft` has its edges spread. */
+export const SHUT = (near, aside, soft = false) => `float shut = 0.0;
+  highp vec3 off = normalize(upright);${soft ? `
+  highp vec3 along = normalize(abs(off.z) < 0.9 ? cross(off, vec3(0.0, 0.0, 1.0)) : cross(off, vec3(1.0, 0.0, 0.0))), across = cross(off, along);
+  ivec2 cell = ivec2(gl_FragCoord.xy) & 3;
+  int order = int[](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)[cell.y * 4 + cell.x];` : ''}
   for (int i = 0; i < ${PAIRS}; i++) {
-    highp float open = dot(off, ways[i].xyz);
+    highp float open = dot(off, ways[i].xyz);${soft ? `
+    float one = float((order + i * 5) & 15), turn = one * 2.39996, wide = sqrt((one + 0.5) / 16.0) * ${SPREAD} * ways[i].w;
+    highp vec3 stands = stands + (along * cos(turn) + across * sin(turn)) * wide;` : ''}
     highp vec3 at = skies[i] * vec4(stands + off * ways[i].w * (${near} + ${aside} * sqrt(max(0.0, 1.0 - open * open))), 1.0);
     bool under = open < 0.0; // the one opposite sees the same from behind
     if (under) at.xz = 1.0 - at.xz;
@@ -38,9 +62,9 @@ export const SHUT = (near, aside) => `float shut = 0.0;
   shut *= ${2 / PAIRS};`;
 
 /** One matrix after another, each by columns. */
-const after = (a, b) => Array.from({ length: 16 }, (_, i) => [0, 1, 2, 3].reduce((sum, k) => sum + a[k * 4 + (i % 4)] * b[(i >> 2) * 4 + k], 0));
+export const after = (a, b) => Array.from({ length: 16 }, (_, i) => [0, 1, 2, 3].reduce((sum, k) => sum + a[k * 4 + (i % 4)] * b[(i >> 2) * 4 + k], 0));
 /** The way back of a matrix that keeps what is parallel. */
-function back(m) {
+export function back(m) {
   const [a, b, c, d] = [0, 4, 8, 12].map((k) => [m[k] / m[15], m[k + 1] / m[15], m[k + 2] / m[15]]);
   const cross = ([x, y, z], [u, v, w]) => [y * w - z * v, z * u - x * w, x * v - y * u];
   const dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
