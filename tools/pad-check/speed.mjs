@@ -22,6 +22,8 @@ const LIMITS = {
   'four views': { of: 'held', goal: 150, today: 240 },
   'a line, four views': { of: 'held', goal: 50, today: 95 },
   'undo, four views': { of: 'held', goal: 50, today: 95 },
+  'a wall moved, four views': { of: 'held', goal: 50, today: 50 },
+  'the wall back, four views': { of: 'held', goal: 50, today: 50 },
   // A phone's screen on a computer held to half its speed (10.8).
   'a phone, every solid is checked': { of: 'up', goal: 3000, today: 3000 },
   'a phone, opening it': { of: 'held', goal: 100, today: 300 },
@@ -129,6 +131,13 @@ try {
   const before = await read();
   await holds({ 'a line, four views': line, 'undo, four views': undo });
   check(`${await read()}` === `${before}`, `speed: a line on a drawing has the solids read again: ${before}, then ${await read()}`);
+  // Only the wall travels to the solids (10.3).
+  const moved = () => on(tab, () => {
+    const { pad, chrome, solids } = window.pad;
+    const wall = solids.rows.find((r) => r.name === 'Bath block, south wall');
+    chrome.on.fx(pad.commit(pad.call({ id: 'move', args: { base: [0, 0], target: [50, 0], parts: [wall.id] } })));
+  });
+  await holds({ 'a wall moved, four views': moved, 'the wall back, four views': undo });
   // A call that is only tried leaves the model without a part in the module of the solids: with the next line 3D reads it again.
   const tried = await on(tab, () => {
     const { pad, solids } = window.pad;

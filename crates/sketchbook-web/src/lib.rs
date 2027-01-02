@@ -189,11 +189,11 @@ pub extern "C" fn pad_call(len: u32) -> u32 {
     with(|b| b.call(len as usize))
 }
 
-/// Writes the parts for the 3D module (`Bridge::parts`).
+/// The book's parts, or what changed of them since the book with the sign in the buffer's first `len` bytes (`Bridge::parts_since`).
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
-pub extern "C" fn pad_parts() -> u32 {
-    with(|b| b.parts())
+pub extern "C" fn pad_parts_since(len: u32) -> u32 {
+    with(|b| b.parts_since(len as usize))
 }
 
 /// Writes the sign of the book that the solids are made from (`Bridge::made_from`).

@@ -6,6 +6,8 @@ use crate::part::Part;
 use crate::section;
 use std::collections::{HashMap, HashSet};
 
+pub mod travel;
+
 /// What [`Book::of_parts`] holds of the book, found and not copied yet.
 struct Least<'a> {
     parts: Vec<&'a Part>,
@@ -56,7 +58,11 @@ impl Book {
     /// The kept views go with them, to be looked from, and the layers and levels, which a part's colour may go by.
     /// Following it gives the same solids as following the whole book, however much ink that holds.
     pub fn of_parts(&self) -> Book {
-        let Least { parts, sheets, eyes } = self.least();
+        self.copied(self.least())
+    }
+
+    /// A book of these alone.
+    fn copied(&self, Least { parts, sheets, eyes }: Least) -> Book {
         let copied = |of: Of| {
             let mut least = Sheet { head: of.sheet.head.clone(), items: of.items.into_iter().cloned().collect() };
             if of.settled {

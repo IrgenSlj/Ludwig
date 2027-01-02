@@ -925,3 +925,36 @@ fn solids_made_a_few_at_a_time_are_those_made_at_once() {
     assert_eq!(host.mesh(0), at_once.mesh(0));
     assert!(host.begin(b"{").is_err());
 }
+
+/// A change that is only tried may have the stamps of another, so what comes after it is told against the book that stood.
+#[test]
+fn a_tried_change_is_never_what_the_next_is_told_against() {
+    let (mut host, mut book) = (Host::default(), book());
+    let named = |name: &str| Edit::SetPart {
+        id: PartId("frame".into()),
+        def: Definition { name: name.into(), ..frame(&["opening"], vec![Frame::plan(Default::default())]) },
+    };
+    let send = |host: &mut Host, book: &Book, tried| {
+        let message = book.travels(host.has(), tried);
+        host.follow(&message).unwrap()
+    };
+    send(&mut host, &book, false);
+    let stood = host.has().clone();
+    assert!(stood == book.made_from());
+    let [mut one, mut other] = [book.clone(), book.clone()];
+    edit(&mut one, vec![named("One")]);
+    edit(&mut other, vec![named("Other")]);
+    assert!(one.made_from() == other.made_from(), "two tries with the same stamps");
+    assert!(send(&mut host, &one, true).contains("One"));
+    assert!(*host.has() == stood);
+    assert!(send(&mut host, &other, true).contains("Other"));
+    // Back to the one that stood, also where no view of it is asked for, and on from it.
+    assert!(send(&mut host, &book, true).contains("Frame"));
+    let reads = host.reads();
+    assert!(send(&mut host, &book, true).contains("Frame"));
+    assert!(send(&mut host, &book, false).contains("Frame"));
+    assert_eq!(host.reads(), reads, "it is still that one");
+    edit(&mut book, vec![named("Kept")]);
+    assert!(send(&mut host, &book, false).contains("Kept"));
+    assert!(*host.has() == book.made_from());
+}

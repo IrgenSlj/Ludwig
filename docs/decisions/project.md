@@ -190,8 +190,10 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Proposals** say what they reach: the edges moved, by name; the solids made from them, with how many places each stands in;
   and the other sheets that show them. An edge has moved when it left its own line or circle, so a wider opening names its two
   jambs and not the sill.
-- **3D page:** `solid.wasm` (`crates/solid-web`, our own kernel), fetched when 3D is first opened. After each change it gets the
-  parts and the paths they name (`Book::of_parts`), never the ink, and gives back facts as JSON and meshes as bytes. It holds no
+- **3D page:** `solid.wasm` (`crates/solid-web`, our own kernel), fetched when 3D is first opened. After each change it gets
+  what changed of the parts and the paths they name (`Book::travels`), never the ink, and gives back facts as JSON and meshes as bytes. The
+  message names every record of the whole by its version, so the module knows whether it has the rest; if not, it is sent all. A change
+  that is only tried is never what the next is told against: two tries may have the same stamps (10.3). It holds no
   book of its own. The page paints and passes the pointer on (`apps/pad/solid.js`). The readout says how a part was measured
   apart from whether its solid passed its checks. The sheet is never drawn in 3D. For the window, see "2D and 3D each have the
   whole window".

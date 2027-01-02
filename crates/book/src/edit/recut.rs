@@ -191,7 +191,10 @@ impl Follower {
         let has = |kept: &Option<Kept>, id: &SheetId| {
             kept.as_ref().is_some_and(|kept| kept.cuts.iter().any(|cut| cut.sheet == *id))
         };
-        let new: Vec<SheetId> = up.iter().filter(|id| !has(&self.kept, id)).map(|id| Clone::clone(*id)).collect();
+        // With a bound on the work one view is brought up at a time: what the engine keeps of them makes that little, but each is read and laid out.
+        let some = if effort.is_some() { 1 } else { up.len() };
+        let new: Vec<SheetId> =
+            up.iter().filter(|id| !has(&self.kept, id)).take(some).map(|id| Clone::clone(*id)).collect();
         if new.is_empty() && self.kept.is_some() && history.is_none() {
             return Followed::default(); // no step was made since, so each is as it was cut
         }

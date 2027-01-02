@@ -71,6 +71,7 @@ mod sketch_layers;
 mod spray;
 mod tape;
 mod title;
+mod travels;
 mod twin;
 mod typed;
 mod types;

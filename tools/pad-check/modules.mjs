@@ -1,7 +1,7 @@
-// What the built modules may weigh and may not link. It opens no browser, so on its own it answers in a second: run it after
+// What the built modules may weigh and may not link, and what no script of the page may say twice. It opens no browser, so on its own it answers in a second: run it after
 // tools/pad.sh, before a round's full check (one stood red at its very end for this alone, 2026-12-29).
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { gzipSize } from '../gzip.mjs';
 import { ANALYSIS_GZIP, DRAFTING_GZIP, FILES_GZIP, PAINT_GZIP, SOLID_GZIP, check } from './common.mjs';
 
@@ -28,3 +28,18 @@ check(!dBytes.includes('num/flt2dec'), 'the module links core float printing');
 // The standard float parser (`str::parse::<f64>`) carries a table of powers of ten: the module is about 11.5 KB gzip
 // larger with it than with the JSON reader's own (`json::decimal`).
 check(!dBytes.includes('num/dec2flt'), 'the module links the standard float parser');
+
+// Of two methods with one name in a class the first is gone, and nothing says so: 3D stood empty for it twice on 2027-01-02.
+const pad = new URL('../../apps/pad/', import.meta.url);
+for (const file of readdirSync(pad).filter((name) => name.endsWith('.js'))) {
+  let [within, seen] = ['', new Set()];
+  for (const line of readFileSync(new URL(file, pad), 'utf8').split('\n')) {
+    const [, opens] = /^(?:export )?(?:default )?class (\w+)/.exec(line) ?? [];
+    if (opens) [within, seen] = [opens, new Set()];
+    if (line === '}') within = '';
+    const [, kind, name] = (within && /^  (?:static )?(?:async )?\*?(get |set )?([#\w]+)\(.*\{$/.exec(line)) || [];
+    if (!name) continue;
+    check(!seen.has(`${kind}${name}`), `${file}: ${within} has two methods called ${name}`);
+    seen.add(`${kind}${name}`);
+  }
+}

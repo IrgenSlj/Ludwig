@@ -532,10 +532,12 @@ impl Bridge {
         self.put(json.as_bytes())
     }
 
-    /// Writes the parts and the paths they are made from (`Book::of_parts`), as a book; returns its length.
-    pub fn parts(&mut self) -> u32 {
-        let json = self.pad.book().of_parts().to_json();
-        self.put(json.as_bytes())
+    /// Writes the parts and the paths they are made from, where they are other than in the book whose sign is in the first `len` bytes
+    /// ([`Book::travels`]); returns the length.
+    pub fn parts_since(&mut self, len: usize) -> u32 {
+        let had = MadeFrom::of_bytes(self.io.get(..len).unwrap_or_default());
+        let message = self.pad.book().travels(&had, false);
+        self.put(&message)
     }
 
     /// Writes the sign of that book ([`ludwig_book::least::MadeFrom`]): while it is the same, so are the solids; returns its length.
@@ -648,28 +650,29 @@ impl Bridge {
     }
 
     /// Has the sections cut by `ask`: the least of the book in, what the engine says of it out ([`ludwig_book::section::Built`]), both as JSON;
-    /// `None` while nobody can answer. What else is asked ([`ludwig_book::section::Asked`]) follows the book on lines of its own. Only what the window
-    /// shows is cut.
+    /// `None` while nobody can answer. To no question it says the sign of the book it has, and is then sent only what changed
+    /// ([`Book::travels`]). What else is asked ([`ludwig_book::section::Asked`]) follows the book on lines of its own. Only what the window shows is cut.
     pub fn cut_by(mut self, ask: fn(&[u8]) -> Option<Vec<u8>>) -> Self {
         self.pad.cuts_what_shows();
-        // What was sent of the book whose views take more than one go. One that is only tried is never kept: the next one tried has its stamps.
-        let mut sent: Option<(MadeFrom, String)> = None;
         self.pad.follow_with(edit::follower(move |book, asked| {
-            let views = asked.and_then(|asked| asked.views.as_ref()).map(|views| (views.len(), book.made_from()));
-            let again = sent.take().filter(|(from, _)| views.as_ref().is_some_and(|(_, now)| now == from));
-            let mut text = again.map_or_else(|| book.of_parts().to_json(), |(_, text)| text);
-            let whole = text.len();
-            if let Some(asked) = asked {
-                text.push('\n');
-                text.push_str(&asked.lines());
-            }
-            let answer = ask(text.as_bytes())?;
-            let built = json::from_str::<Built>(std::str::from_utf8(&answer).ok()?).ok()?;
-            if let Some((_, from)) = views.filter(|(all, _)| built.cuts.len() < *all) {
-                text.truncate(whole);
-                sent = Some((from, text));
-            }
-            Some(built)
+            // One that is not there yet gets the text, and reads in it whether it is wanted at all. A book whose views nobody asks for may be one that is
+            // only tried.
+            let tried = asked.is_some_and(|asked| asked.views.is_none());
+            let say = |had: Option<Vec<u8>>| {
+                let mut text = had.map_or_else(
+                    || book.of_parts().to_json().into_bytes(),
+                    |had| book.travels(&MadeFrom::of_bytes(&had), tried),
+                );
+                if let Some(asked) = asked {
+                    text.push(b'\n');
+                    text.extend_from_slice(asked.lines().as_bytes());
+                }
+                ask(&text)
+            };
+            let had = ask(&[]);
+            let again = had.as_ref().is_some_and(|had| !had.is_empty());
+            let answer = say(had).or_else(|| if again { say(Some(Vec::new())) } else { None })?;
+            json::from_str::<Built>(std::str::from_utf8(&answer).ok()?).ok()
         }));
         self
     }

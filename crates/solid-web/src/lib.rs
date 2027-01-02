@@ -74,12 +74,15 @@ pub extern "C" fn solid_reads() -> u32 {
 }
 
 /// Cuts the sections of the book in the buffer's first `n` bytes ([`Host::cut`]); the length of the cuts' JSON, or
-/// [`REFUSED`] plus the length of the reason.
+/// [`REFUSED`] plus the length of the reason. With none it is that of the sign of the book it has ([`Host::has`]).
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn solid_cut(n: u32) -> u32 {
     let mut book = IO.with(|io| std::mem::take(&mut *io.borrow_mut()));
     book.truncate(n as usize);
+    if n == 0 {
+        return put(HOST.with(|h| h.borrow().has().bytes().to_vec()));
+    }
     HOST.with(|h| match h.borrow_mut().cut(&book) {
         Ok(cuts) => put(cuts),
         Err(why) => REFUSED | put(why),

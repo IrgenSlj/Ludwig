@@ -11,9 +11,10 @@ use ludwig_book::frame::Frame;
 use ludwig_book::hit::Window;
 use ludwig_book::json::{self, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::layer::LayerId;
+use ludwig_book::least::MadeFrom;
 use ludwig_book::model::{Book, End, How, Part, PartId, PlaceId, Sheet, SheetId, With};
 use ludwig_book::pen::Colour;
-use ludwig_book::section::{self, Asked, Shows, Side};
+use ludwig_book::section::{self, Shows, Side};
 use ludwig_book::shine::Shine;
 use ludwig_book::{Point2, Point3, Vec2};
 use ludwig_engine::Refusal;
@@ -27,6 +28,8 @@ use ludwig_engine::walk::Way;
 use ludwig_kernel::SolidKernel;
 
 use crate::camera::{Camera, Told, left};
+
+mod read;
 
 struct FaceGuide {
     frame: Frame,
@@ -47,6 +50,10 @@ pub struct Host {
     text: Vec<u8>,
     cuts: Option<String>,
     told: Option<(Vec<u8>, String)>,
+    /// The sign of the book it follows, empty where nobody said it or that is only tried; then also the last that stood, to go back to and to be told
+    /// changes of.
+    sign: MadeFrom,
+    stood: Option<(Book, MadeFrom)>,
     /// How often it read another book than it had: one that a program only tries counts too.
     reads: u32,
     /// The corners of what was named last, for [`Move::Near`] and [`Move::About`].
@@ -146,6 +153,8 @@ impl Default for Host {
             text: Vec::new(),
             cuts: None,
             told: None,
+            sign: MadeFrom::default(),
+            stood: None,
             reads: 0,
             named: Vec::new(),
             coming: None,
@@ -365,69 +374,6 @@ impl Host {
             sight.paint(&self.book, &self.solids, &self.positions);
         }
         json::to_string(&Worn(&self.book, sight))
-    }
-
-    /// Follows the book in `text` (`Book::of_parts` is enough of it): the parts as JSON, which were built anew, and the names of the kept views. A
-    /// book that does not read leaves the solids as they were.
-    pub fn follow(&mut self, text: &[u8]) -> Result<String, String> {
-        self.read(text)?;
-        let anew = std::mem::take(&mut self.anew);
-        Ok(json::to_string(&Report { host: self, anew }))
-    }
-
-    /// The sections of the book in `text`, cut, and its parts that have no solid, as JSON (`ludwig_book::section::Built`). The same book again gives the same
-    /// answer at once.
-    pub fn cut(&mut self, text: &[u8]) -> Result<&str, String> {
-        // A book is one line; what else is asked follows.
-        let Some(at) = text.iter().position(|b| *b == b'\n') else {
-            self.read(text)?;
-            return Ok(self.cuts.get_or_insert_with(|| json::to_string(&self.solids.built(&self.book, None))));
-        };
-        let (book, lines) = (&text[..at], &text[at + 1..]);
-        self.read(book)?;
-        let told = match self.told.take() {
-            Some(told) if told.0 == lines => told,
-            _ => {
-                let asked = std::str::from_utf8(lines).map_err(|e| e.to_string())?;
-                let asked = Asked::of_lines(asked).map_err(|e| e.to_string())?;
-                let built = self.solids.built(&self.book, Some(&asked));
-                // The same question goes on with a view that took more work than it might.
-                let whole = asked.views.iter().flatten().all(|id| built.cuts.iter().any(|cut| cut.sheet == *id));
-                (if whole { lines.to_vec() } else { Vec::new() }, json::to_string(&built))
-            }
-        };
-        Ok(&self.told.insert(told).1)
-    }
-
-    /// The solids of the book in `text` as a STEP file made at `when`, as JSON: the file's `text`, and why each part `left` out is.
-    pub fn step(&mut self, when: &str, text: &[u8]) -> Result<String, String> {
-        self.read(text)?;
-        let made = self.solids.step(&self.book, when).map_err(|why| why.detail)?;
-        Ok(json::to_string(&File(made)))
-    }
-
-    /// A number that is another once it has read another book, by whichever way.
-    pub fn reads(&self) -> u32 {
-        self.reads
-    }
-
-    fn read(&mut self, text: &[u8]) -> Result<(), String> {
-        if self.text == text {
-            return Ok(());
-        }
-        let read = text;
-        let text = std::str::from_utf8(text).map_err(|_| "the book is not UTF-8 text".to_owned())?;
-        let book = Book::without_views(text).map_err(|e| e.to_string())?;
-        self.anew.extend(self.solids.follow(&book));
-        self.positions = book.parts.iter().enumerate().map(|(i, p)| (p.id(), i)).collect();
-        for sight in &mut self.views {
-            sight.paint(&book, &self.solids, &self.positions);
-            sight.open(&book);
-        }
-        self.book = book;
-        (self.text, self.cuts, self.told) = (read.to_vec(), None, None);
-        self.reads = self.reads.wrapping_add(1);
-        Ok(())
     }
 
     pub(crate) fn part(&self, id: &PartId) -> Option<&Part> {

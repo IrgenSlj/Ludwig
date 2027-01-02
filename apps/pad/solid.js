@@ -38,6 +38,7 @@ const CLOSER = 1.25;
  *  memory and painted in every frame, for edges that are smooth already (V576). */
 const FINEST = 2;
 const REFUSED = 0x80000000;
+const NONE = new Uint8Array();
 /**
  * A 3D view of the window (windows.js makes them): `n` is its number in the module, `el` takes its pointer, `box` is
  * `[x, y, width, height]` in px, and it looks from `place`, a number of the table of views (setup.js), or from the kept view of the name
@@ -46,19 +47,19 @@ const REFUSED = 0x80000000;
  */
 export class Solids {
   /**
-   * `parts()` gives the book's parts as the module takes them, `madeFrom()` a sign that stays while those do, `figures(all)` the lines that make no solid, or all that is drawn on its views, `reach(all)` their boxes, `section(id)` where that section cuts them; `say(text)` tells the person something; `came(all)` has
+   * `partsSince(had)` gives what changed of the book's parts since the one with the sign `had`, as the module takes it, `madeFrom()` a sign that stays while those do, `figures(all)` the lines that make no solid, or all that is drawn on its views, `reach(all)` their boxes, `section(id)` where that section cuts them; `say(text)` tells the person something; `came(all)` has
    * the next drawing cut that is behind, of those in sight or of all, and says whether more are left; `named()` when the kept views or a view's name have changed;
    * `pick(picked, { more, touch, seen })` at a click: the part that lies there, `{ part, place }`, or null, with `more` beside the others, by a finger or not, and the point itself, as a line may lie before the part;
    * `meets(seen)` whether a line lies there;
    * `open(part)` when it is pressed twice;
    * `framed()` when the window that Zoom waits for is drawn; `send(command)` and `space()` as `Sight` takes them.
    */
-  constructor(doc, { parts, madeFrom, figures, reach, section, meets, say, wakes, came, named, pick, open, framed, send, space }) {
+  constructor(doc, { partsSince, madeFrom, figures, reach, section, meets, say, wakes, came, named, pick, open, framed, send, space }) {
     this.canvas = doc.getElementById('solid');
     this.words = doc.getElementById('solid-facts');
     this.facts = new Facts(this.words, () => this.faults());
     this.body = doc.body;
-    Object.assign(this, { parts, madeFrom, figures, reach, section, meets, say, wakes, named, pick, open, framed });
+    Object.assign(this, { partsSince, madeFrom, figures, reach, section, meets, say, wakes, named, pick, open, framed });
     this.views = []; // those in sight
     this.eye = null; // the one last touched
     this.alone = false; // no 2D view is in sight
@@ -207,7 +208,7 @@ export class Solids {
   /** The module `x` once it has made the book's solids, a few at a time: a large project has seconds of them, and until then
    * the module is on its way, and the hand draws. */
   async grown(x) {
-    const book = this.parts();
+    const book = this.partsSince(NONE);
     const at = x.io_reserve(book.length);
     new Uint8Array(x.memory.buffer, at, book.length).set(book);
     // Each time a few, as they differ a hundredfold in what they take, and as many times as fit in a hold that no hand feels.
@@ -255,8 +256,8 @@ export class Solids {
     );
   }
 
-  /** The sections of the book in `question` (`Pad.parts`), cut; null while the module is on its way (`came`). It is sent
-   *  for when a view is to be cut; whether each part has a solid is only answered when the module is here. */
+  /** The sections of the book in `question`, cut, or to none the sign of the book it has (`Bridge::cut_by`); null while the module is on its way
+   *  (`came`). It is sent for when a view is to be cut; whether each part has a solid is only answered when the module is here. */
   cut = (question) => {
     if (this.x) {
       try {
@@ -266,7 +267,7 @@ export class Solids {
         return null;
       }
     }
-    if (this.broke) return null; // `fresh` asks again
+    if (this.broke || !question.length) return null; // `fresh` asks again
     const [book, points, more] = new TextDecoder().decode(question).split('\n'); // what else is asked stands on lines of its own
     if (more && JSON.parse(more).views?.length === 0) return null; // no view is in sight
     const { sheets, parts } = JSON.parse(book);
@@ -280,7 +281,7 @@ export class Solids {
   /** The book's solids as a STEP file's `text`, and why each part `left` out of it is; throws with the reason for none. */
   async step() {
     await this.load();
-    const [when, book] = [new Date().toISOString().slice(0, 19), this.parts()];
+    const [when, book] = [new Date().toISOString().slice(0, 19), this.since()];
     const question = new Uint8Array(when.length + book.length);
     question.set(new TextEncoder().encode(when));
     question.set(book, when.length);
@@ -290,7 +291,7 @@ export class Solids {
   /** What the engine says of the whole book now, its views too, as text; it waits for the module. */
   async built() {
     await this.load();
-    return new TextDecoder().decode(served(this.x, 'solid_cut', this.parts()));
+    return new TextDecoder().decode(served(this.x, 'solid_cut', this.since()));
   }
 
   /** The book changed. */
@@ -330,6 +331,18 @@ export class Solids {
     this.changed();
   }
 
+  /** What changed since the book that the module has; of one just opened all of it. */
+  since() {
+    return this.partsSince(this.anew ? NONE : served(this.x, 'solid_cut', NONE));
+  }
+
+  /** Has the module read the book in a message (`Bridge::parts_since`); what `solid_follow` answers. */
+  reading(message) {
+    const at = this.x.io_reserve(message.length);
+    new Uint8Array(this.x.memory.buffer, at, message.length).set(message);
+    return this.x.solid_follow(message.length);
+  }
+
   follow() {
     this.stale = false;
     this.portraits.clear();
@@ -343,10 +356,8 @@ export class Solids {
       return this.followed?.();
     }
     this.read = null;
-    const book = this.parts();
-    const at = this.x.io_reserve(book.length);
-    new Uint8Array(this.x.memory.buffer, at, book.length).set(book);
-    const len = this.x.solid_follow(book.length);
+    let len = this.reading(this.since());
+    if (len & REFUSED) len = this.reading(this.partsSince(NONE));
     if (len & REFUSED) return this.say(`The solids did not follow: ${new TextDecoder().decode(this.bytes(len & 0x7fffffff))}`);
     const { parts, views, labels } = this.json(len);
     this.read = { from, by: this.x, nth: this.x.solid_reads() };

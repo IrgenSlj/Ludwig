@@ -253,9 +253,10 @@ export class Pad {
     return JSON.parse(dec.decode(this.bytes(this.send(this.x.pad_call, req))));
   }
 
-  /** The drafting module only: the parts and the paths they are made from, as the 3D module takes them. */
-  parts() {
-    return this.bytes(this.x.pad_parts()).slice();
+  /** The drafting module only: the parts and the paths they are made from, as the 3D module takes them, where they are other than in the book with
+   * the sign `had`; all of them for an empty one. */
+  partsSince(had) {
+    return served(this.x, 'pad_parts_since', had).slice();
   }
 
   /** The drafting module only: the sign of what the solids are made from, another once that has changed. */
