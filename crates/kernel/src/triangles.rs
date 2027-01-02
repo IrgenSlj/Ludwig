@@ -322,8 +322,8 @@ impl Body {
         if !along {
             places.reverse();
         }
-        let from = w.on(if along { 0.0 } else { edge.whole()[1] }).x;
-        let on = |t: f64| w.on(t * edge.whole()[1]);
+        let from = w.on(if along { 0.0 } else { edge.whole().angles[1] }).x;
+        let on = |t: f64| w.on(t * edge.whole().angles[1]);
         std::iter::once(a).chain(places.into_iter().map(|t| Point2::new(a.x + on(t).x - from, on(t).y))).collect()
     }
 

@@ -95,8 +95,6 @@ fn about(t: &Turned, edge: &Course, limit: f64, tol: Tol) -> Way {
             Some(l) => t.pierced(l, *ends, limit),
             None => pierced(t.ball()?, *ends, limit),
         })),
-        // A cylinder's are not asked for: what goes on where two meet at a slant is not known either.
-        Course::Round(_) if t.ball().is_none() && t.side().is_none() => None,
         Course::Round(arc) => oval::meets(&oval::rounded(arc), &Surface::Turned(*t), limit),
         Course::Oval(_) | Course::Helix(_) | Course::Fitted(_) => None,
     });

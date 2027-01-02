@@ -236,14 +236,22 @@ fn what_it_cannot_do_it_says() {
     let (mut k, shape) = frame();
     let pin = k.prism(&half_disc(0.0), 0.0, depth(1.0)).unwrap();
     let (s, c) = (0.6, 0.8);
-    // As wide as the pin, but its axis passes the pin's.
-    let aside = DVec3::new(0.3, 0.0, 0.0);
-    let lean = Placement::from_axes(DVec3::X, DVec3::new(0.0, c, s), DVec3::new(0.0, -s, c), aside).unwrap();
-    let other = k.prism(&half_disc(0.0), -9.0, depth(30.0)).and_then(|b| k.place(b, &lean)).unwrap();
+    // A rod that leans through another twice as wide and touches its side from within: the two meet in an eight.
+    let lean = Placement::from_axes(DVec3::X, DVec3::new(0.0, c, s), DVec3::new(0.0, -s, c), DVec3::ZERO).unwrap();
+    let disc = |x: f64, r: f64| {
+        let (low, high, middle) = (DVec2::new(x, -r), DVec2::new(x, r), DVec2::new(x, 0.0));
+        let sides = [
+            Segment::arc("one", [low, high], middle, true, 1e-3),
+            Segment::arc("two", [high, low], middle, true, 1e-3),
+        ];
+        Profile::new(sides.map(Result::unwrap).to_vec(), 1e-3).unwrap()
+    };
+    let wide = k.prism(&disc(5.0, 5.0), -20.0, depth(40.0)).unwrap();
+    let rod = k.prism(&disc(2.5, 2.5), -30.0, depth(60.0)).and_then(|b| k.place(b, &lean)).unwrap();
     let slant = |z: f64| SectionPlane { origin: [5.0, 2.0, 0.5], normal: [1.0, 0.0, z] };
     let codes = [
         k.section(pin, &slant(1e-5)).unwrap_err().code,
-        k.cut(pin, other).unwrap_err().code,
+        k.cut(wide, rod).unwrap_err().code,
         k.read_step(std::path::Path::new("none.step")).unwrap_err().code,
     ];
     assert_eq!(codes, [KernelErrorCode::Unsupported; 3]);

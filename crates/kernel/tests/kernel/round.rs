@@ -341,20 +341,25 @@ fn edges_off_their_cylinder_are_named_and_so_is_a_face_right_round_one() {
     assert_eq!(Body::new(d), Err([0, 1].map(|face| Fault::Round { face, ring: 0 }).to_vec()));
 }
 
-/// Two pipes whose axes cross could meet in a loop on their sides that no edge finds.
+/// Two pipes whose axes pass each other may meet in a loop on their sides that no edge finds.
 #[test]
-fn two_cylinders_near_each_other_at_an_angle_are_refused_by_name() {
+fn two_cylinders_that_meet_at_an_angle_are_found_and_named() {
     let pin = |by: &Transform| moved(round_prism(&circle(0.0, 0.0, 5.0), &[], -40.0, 80.0), by);
     // Lying across the first, its side towards it and its edges above and below.
     let turn = Transform::rotation(Point3::ORIGIN, Dir3::Y, 90.0);
     let lying = |y| turn.then(&Transform::translation(Vec3::new(0.0, y, 0.0)));
     let upright = pin(&Transform::translation(Vec3::ZERO));
     for seed in 0..40 {
-        // A tenth of a millimetre into it, and just clear of it: the check does not know which.
-        let d = shuffled(&with(upright.clone(), pin(&lying(if seed % 2 == 0 { 9.9 } else { 10.000_001 }))), seed);
-        let got = Body::new(d).unwrap_err();
-        let faces = |f: &Fault| matches!(f, Fault::Unjudged { a: Part::Face(_), b: Part::Face(_) });
-        assert!(!got.is_empty() && got.iter().all(faces), "{got:?}");
+        // A tenth of a millimetre into it; and so near to touching it that the check cannot know which.
+        for (far, known) in [(9.9, true), (10.000_001, false)] {
+            let got = Body::new(shuffled(&with(upright.clone(), pin(&lying(far))), seed)).unwrap_err();
+            let faces = |f: &Fault| match f {
+                Fault::Meet { a: Part::Face(_), b: Part::Face(_) } => known,
+                Fault::Unjudged { a: Part::Face(_), b: Part::Face(_) } => !known,
+                _ => false,
+            };
+            assert!(!got.is_empty() && got.iter().all(faces), "{far}: {got:?}");
+        }
         // Its end beside the first, a quarter of a millimetre off: a plane goes between them. Less far out it runs into the
         // first, and the arc of that end meets it.
         let beside = |y| pin(&turn.then(&Transform::translation(Vec3::new(43.0, y, 0.0))));

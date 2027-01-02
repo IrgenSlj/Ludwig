@@ -20,9 +20,8 @@ use crate::surface::{Chart, SLANT, parallel};
 use ludwig_math::area::{Span, loop_area};
 use ludwig_math::curve::{Arc3, Plane};
 use ludwig_math::free::Way;
-use ludwig_math::helix::Helix;
 use ludwig_math::num::{acos, atan2, bracketed_root, cos, normalize_angle, sin};
-use ludwig_math::oval::OvalArc;
+use ludwig_math::oval::{Form, OvalArc};
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::{MAX_TOL, RESOLUTION, Tol};
 use ludwig_math::vec::{Point3, Vec2, Vec3};
@@ -84,14 +83,23 @@ impl fmt::Display for Unclear {
 
 impl std::error::Error for Unclear {}
 
-/// A plane cuts an arc twice at the most, and a helix that goes less than once round three times.
-const CUTS: usize = 3;
+/// A plane cuts an arc twice at the most, a helix that goes less than once round three times, and the curve that two round bodies have
+/// in common four times.
+const CUTS: usize = 4;
+
+/// A curve in space that the plane may cut more than twice: its two ends and, between them, where it stands still across the plane.
+struct Bent<A, B> {
+    stops: Vec<f64>,
+    at: A,
+    /// Which way it goes at a parameter, and how it bends there.
+    bends: B,
+}
 
 /// Where the plane cuts an edge.
 #[derive(Clone, Copy)]
 struct Hit {
-    /// [`CUTS`] times the lower of the edge's two coedges, so both its faces name it alike, and one or two more for the
-    /// next places where the plane cuts a curved one.
+    /// [`CUTS`] times the lower of the edge's two coedges, so both its faces name it alike, and one to three more for
+    /// the next places where the plane cuts a curved one.
     place: usize,
     at: Point3,
     /// The way the edge goes there, to the side above the plane.
@@ -168,7 +176,8 @@ impl Body {
                 Surface::Cylinder(r)
                     if parallel(r.axis.z(), cut.normal())
                         && hits.iter().all(|(i, h)| {
-                            h.bend.is_none() || matches!(c.body.course(*i), Course::Oval(_) | Course::Helix(_))
+                            h.bend.is_none()
+                                || matches!(c.body.course(*i), Course::Oval(_) | Course::Helix(_) | Course::Fitted(_))
                         }) =>
                 {
                     (vec![c.level(r, face, hits)], Some(Around::Level(r)))
@@ -225,11 +234,21 @@ impl Cut<'_> {
         let tol = ends.iter().fold(0.0, |t, v| self.body.vertices[*v].tol.mm().max(t));
         if let Some(a) = c.arc {
             let along = self.body.along(coedge);
-            if let Course::Helix(h) = &self.body.arcs[a].curve {
-                return Some(self.on_helix(h, self.body.arcs[a].ends, place, tol, along));
+            let (n, ends) = (self.plane.normal().vec(), self.body.arcs[a].ends);
+            match &self.body.arcs[a].curve {
+                Course::Helix(h) => {
+                    let way = Bent { stops: h.still(n), at: |t| h.at(t), bends: |t| h.bends(t) };
+                    return Some(self.on_way(&way, ends, place, tol, along));
+                }
+                Course::Fitted(f) => {
+                    let form = Form { origin: self.plane.origin(), squares: vec![], line: n, level: 0.0 };
+                    let way = Bent { stops: f.stops(&form), at: |t| f.at(t), bends: |t| f.bends(t) };
+                    return Some(self.on_way(&way, ends, place, tol, along));
+                }
+                _ => {}
             }
             let [one, two] = self.on_arc(a, place, tol, along)?;
-            return Some([one, two, None]);
+            return Some([one, two, None, None]);
         }
         let [from, to] = ends.map(|v| self.above(v));
         if from == to {
@@ -241,7 +260,7 @@ impl Cut<'_> {
         // Ends of unlike tolerance may count as below and above while they lie the other way round.
         (rise > 0.0).then(|| {
             let at = self.at_corner(low, l.at.lerp(h.at, (-self.height[low] / rise).max(0.0)));
-            [Some(Hit { place, at, up: h.at - l.at, bend: None, leaves: to, tol }), None, None]
+            [Some(Hit { place, at, up: h.at - l.at, bend: None, leaves: to, tol }), None, None, None]
         })
     }
 
@@ -297,13 +316,19 @@ impl Cut<'_> {
         Some([0, 1].map(|k| ways[k].map(|up| hit(k, up))))
     }
 
-    /// A helix goes up or down from one place where it stands still to the next: it is cut on every stretch between two
-    /// that lie on two sides. As with an arc, a lowest place that lies a tolerance above the plane still counts as
+    /// A helix or a fitted curve goes up or down from one place where it stands still to the next: it is cut on every stretch between
+    /// two that lie on two sides. As with an arc, a lowest place that lies a tolerance above the plane still counts as
     /// below, and is then the cut.
-    fn on_helix(&self, h: &Helix, ends: [usize; 2], place: usize, tol: f64, along: bool) -> [Option<Hit>; CUTS] {
-        let n = self.plane.normal().vec();
-        let high = |t: f64| self.plane.signed_distance(h.at(t));
-        let stops = h.still(n);
+    fn on_way<A: Fn(f64) -> Point3, B: Fn(f64) -> [Vec3; 2]>(
+        &self,
+        h: &Bent<A, B>,
+        ends: [usize; 2],
+        place: usize,
+        tol: f64,
+        along: bool,
+    ) -> [Option<Hit>; CUTS] {
+        let high = |t: f64| self.plane.signed_distance((h.at)(t));
+        let stops = &h.stops;
         let last = stops.len() - 1;
         let above = |i: usize| match i {
             0 => self.above(ends[0]),
@@ -315,17 +340,17 @@ impl Cut<'_> {
             let low = if up { i - 1 } else { i };
             let t = bracketed_root(high, stops[i - 1], stops[i], 1e-15).unwrap_or(stops[low]);
             // Two cuts nearer than the resolution are one point, to the last bit.
-            let t = if low != 0 && low != last && h.at(t).distance(h.at(stops[low])) < 0.5 * RESOLUTION {
+            let t = if low != 0 && low != last && (h.at)(t).distance((h.at)(stops[low])) < 0.5 * RESOLUTION {
                 stops[low]
             } else {
                 t
             };
             let at = match low {
-                0 => self.at_corner(ends[0], h.at(t)),
-                i if i == last => self.at_corner(ends[1], h.at(t)),
-                _ => h.at(t),
+                0 => self.at_corner(ends[0], (h.at)(t)),
+                i if i == last => self.at_corner(ends[1], (h.at)(t)),
+                _ => (h.at)(t),
             };
-            let [on, back] = h.bends(t);
+            let [on, back] = (h.bends)(t);
             Hit { place, at, up: if up { on } else { -on }, bend: Some(back), leaves: up == along, tol }
         });
         let mut all = [None; CUTS];

@@ -86,6 +86,7 @@ fn from_along_the_side_to_upright() {
     for lean in [side - 0.02, side - 1e-3, side - 1e-6, side, side + 1e-6, side + 1e-3, side + 3.0, 88.0] {
         let [part, rest] = [Join::Common, Join::Cut].map(|how| made(&whole, &above(35.0, lean, 33.0), how));
         let [v, w] = [&part, &rest].map(|b| b.measures().volume);
+        let skin = part.measures().area;
         // At a height the plane is this far from the axis, on the side it falls to.
         let rise = lean.to_radians().tan();
         let n = 40_000;
@@ -98,7 +99,8 @@ fn from_along_the_side_to_upright() {
         };
         let want: f64 = (0..n).map(slice).sum();
         assert!((v / want - 1.0).abs() < 1e-5, "{lean}: {v} for {want}");
-        assert!((v + w - PI * r * r * high / 3.0).abs() < 1e-7, "{lean}: {v} and {w}");
+        // The edge lies within a millionth of a millimetre of both its faces.
+        assert!((v + w - PI * r * r * high / 3.0).abs() < 1e-6 * skin, "{lean}: {v} and {w}");
         drawn(&part, 0.01);
         drawn(&rest, 0.01);
     }

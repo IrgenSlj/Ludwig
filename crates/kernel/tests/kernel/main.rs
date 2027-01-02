@@ -23,6 +23,7 @@ mod moved;
 mod open_cuts;
 mod others;
 mod piped;
+mod pipes;
 mod reading;
 mod rig;
 mod round;

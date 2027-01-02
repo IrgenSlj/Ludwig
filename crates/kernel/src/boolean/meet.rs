@@ -1,4 +1,4 @@
-//! The lines two faces have in common: straight ones, or part of a circle or an ellipse.
+//! The lines two faces have in common: straight ones, part of a circle or an ellipse, or a curve that is fitted.
 
 use super::contact::Node;
 use super::{OPERANDS, Refusal};
@@ -9,6 +9,7 @@ use crate::draft::{Bend, Meridian, Surface, Turned};
 use crate::fault::Part;
 use crate::oval::Turn;
 use crate::parts::Parts;
+use crate::pipes::{Pipes, Stand};
 use crate::surface::{Chart, SLANT, parallel};
 use crate::turned::half;
 use ludwig_math::curve::Plane;
@@ -135,6 +136,14 @@ pub(super) fn common(
         (Surface::Cylinder(c), Surface::Cylinder(d)) => {
             if let Some(crossing) = Crossing::of(&one, &two, limit) {
                 return Ok(ellipses(&crossing, both, nodes, &sides[0].chart(faces[0]), limit));
+            }
+            if let Stand::Cross(pipes) = Pipes::of(&one, &two, limit) {
+                let Some(turns) = pipes.turns() else { return slanting() };
+                let order = (0..turns.len()).flat_map(|arc| {
+                    let near = both.iter().map(|n| (*n, at(*n), 2.0 * nodes[*n].tol + limit));
+                    pipes.along(arc, near).into_iter().map(move |n| (arc, n))
+                });
+                return Ok(Common { order: order.collect(), turns: turns.map(Some).into() });
             }
             // Others that slant never come here.
             let to = c.axis.to_uv(d.axis.origin).to_vec();

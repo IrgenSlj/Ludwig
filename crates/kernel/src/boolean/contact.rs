@@ -12,6 +12,7 @@ use crate::fitted;
 use crate::near::{close, nears};
 use crate::oval;
 use crate::parts::{On, Parts};
+use crate::pipes::{Pipes, Stand};
 use crate::turned::ends;
 use ludwig_math::curve::{Arc3, Circle2, Line2};
 use ludwig_math::intersect::{Hits2, PlaneCircle, circle_circle_2d, line_circle_2d, plane_circle};
@@ -89,11 +90,15 @@ impl Finder<'_, '_> {
             [On::Face(f), On::Edge(e)] => self.edge_face(1, e, f, pair, limit),
             [On::Face(f), On::Face(g)] => {
                 let [one, two] = [self.sides[0].body.faces[f].surface, self.sides[1].body.faces[g].surface];
+                let pipes = || if let Stand::Cross(pipes) = Pipes::of(&one, &two, limit) { Some(pipes) } else { None };
                 if let Some(crossing) = Crossing::of(&one, &two, limit) {
                     self.touches(crossing.touches, pair, limit);
                     self.found.faces.push([f, g]);
                 } else if let Shared::Rim(rim) = Rim::of(&one, &two, limit) {
                     self.touches(rim.corners(), pair, limit);
+                    self.found.faces.push([f, g]);
+                } else if let Some(pipes) = pipes() {
+                    self.touches(pipes.corners(), pair, limit);
                     self.found.faces.push([f, g]);
                 } else if ends(&one, &two, limit) {
                     self.found.faces.push([f, g]);
@@ -106,7 +111,8 @@ impl Finder<'_, '_> {
         }
     }
 
-    /// Places inside both faces, where no edge is: two equal cylinders touch there, and a circle on a ball turns back.
+    /// Places inside both faces, where no edge is: two equal cylinders touch there, and a circle on a ball or the curve of
+    /// two unlike cylinders turns back.
     fn touches(&mut self, places: impl IntoIterator<Item = Point3>, pair: [On; 2], limit: f64) {
         for p in places {
             let there = |s: usize| if let On::Face(f) = pair[s] { self.sides[s].covers(f, p) } else { false };

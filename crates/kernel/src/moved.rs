@@ -9,8 +9,10 @@ use crate::crossing::Crossing;
 use crate::draft::{Bend, Cylinder, Meridian, Surface, Turned};
 use crate::fault::{Fault, Part};
 use crate::oval::Turn;
+use crate::pipes::{Pipes, Stand};
 use crate::turned::half;
 use ludwig_math::curve::{Circle2, Line2, Plane};
+use ludwig_math::fitted::Fitted;
 use ludwig_math::tol::{MAX_TOL, RESOLUTION, Tol};
 use ludwig_math::vec::{Dir3, Point3, Vec3};
 use std::f64::consts::PI;
@@ -141,7 +143,8 @@ impl Body {
             let vertex = &mut draft.vertices[v];
             let on = faces.iter().map(|f| &draft.faces[*f].surface).chain(seams[v].as_ref());
             let on: Vec<&Surface> = on.collect();
-            let at = self.tip(faces, vertex.at, vertex.tol.mm(), by).or_else(|| corner(&on, vertex.at));
+            let turns = self.turns_back(v, faces, &on);
+            let at = self.tip(faces, vertex.at, vertex.tol.mm(), by).or(turns).or_else(|| corner(&on, vertex.at));
             vertex.at = at.ok_or(Unmoved::Apart { vertex: v })?;
             let off = on.iter().fold(vertex.tol.mm(), |t, s| t.max(s.off(vertex.at) + 0.01 * RESOLUTION));
             vertex.tol = Tol::new(off.min(MAX_TOL)).ok_or(Unmoved::Apart { vertex: v })?;
@@ -152,22 +155,9 @@ impl Body {
             let old = &self.arcs[i];
             if matches!(a.bend, Bend::Fitted(_)) {
                 let [p, q] = a.ends.map(|v| draft.vertices[v].at);
-                let cut = self.oval_faces(i).and_then(|[f, g]| match (faces[f], faces[g]) {
-                    (Surface::Plane(p), Surface::Turned(t)) => {
-                        if let Slope::Open(cut) = t.sloped(&p) {
-                            Some(cut)
-                        } else {
-                            None
-                        }
-                    }
-                    _ => None,
-                });
-                let [r, s] = [0.0, 1.0].map(|t| old.curve.at(t));
-                // One that has shrunk past nothing would run the other way.
-                let now = cut.filter(|c| (c.far(q) - c.far(p)) * (c.far(s) - c.far(r)) > 0.0);
-                let now = now.and_then(|c| Some((c.through([p, q].into_iter())?, c.far(q) > c.far(p))));
-                let (curve, on) = now.ok_or(Unmoved::Gone(Part::Arc(i)))?;
-                a.bend = Bend::Fitted(if on { curve } else { curve.reversed() });
+                let limit = a.ends.iter().fold(RESOLUTION, |t, v| t.max(draft.vertices[*v].tol.mm()));
+                let now = self.fitted_anew(i, &faces, [p, q], limit).ok_or(Unmoved::Gone(Part::Arc(i)))?;
+                a.bend = Bend::Fitted(now);
                 continue;
             }
             if matches!(a.bend, Bend::Oval { .. }) {
@@ -217,6 +207,21 @@ impl Body {
         Body::new(draft).map_err(|faults| Unmoved::Unsound(faults.into_iter().next().unwrap_or(Fault::Empty)))
     }
 
+    /// Where the two faces of a fitted edge, as they lie now, meet between two points, the way it ran. `None` when it has shrunk past nothing.
+    fn fitted_anew(&self, arc: usize, now: &[Surface], [p, q]: [Point3; 2], limit: f64) -> Option<Fitted> {
+        let (Course::Fitted(was), [f, g]) = (&self.arcs[arc].curve, self.oval_faces(arc)?) else { return None };
+        if let Stand::Cross(pipes) = Pipes::of(&now[f], &now[g], RESOLUTION) {
+            return pipes.between([p, q], was, limit);
+        }
+        let (Surface::Plane(plane), Surface::Turned(t)) = (now[f], now[g]) else { return None };
+        let Slope::Open(cut) = t.sloped(&plane) else { return None };
+        let on = cut.far(q) - cut.far(p);
+        let [r, s] = was.ends().map(|p| cut.far(p));
+        // One that has shrunk past nothing would run the other way.
+        let curve = cut.through([p, q].into_iter()).filter(|_| on * (s - r) > 0.0)?;
+        Some(if on > 0.0 { curve } else { curve.reversed() })
+    }
+
     /// Of each vertex at the end of a seam, the plane through the seam and the axis: the two halves of a cylinder leave open
     /// where along the round they meet, and the seam stays straight only when both its ends stay in that plane.
     fn seams(&self) -> Vec<Option<Surface>> {
@@ -235,12 +240,29 @@ impl Body {
         all
     }
 
-    /// The two faces that meet in an ellipse, a flat one first.
+    /// The two faces that meet in an ellipse or a fitted edge, a flat one first.
     fn oval_faces(&self, arc: usize) -> Option<[usize; 2]> {
         let c = self.coedges.iter().find(|c| c.arc == Some(arc))?;
         let faces = [c.face, self.coedges[c.twin].face];
         let flat = |f: usize| matches!(self.faces[f].surface, Surface::Plane(_));
         Some(if flat(faces[0]) { faces } else { [faces[1], faces[0]] })
+    }
+
+    /// Where a vertex goes that two round bodies alone meet in: there their edge turns back round one of the axes, and so it does where
+    /// they are moved to.
+    fn turns_back(&self, v: usize, faces: &[usize], moved: &[&Surface]) -> Option<Point3> {
+        let ([f, g], [one, two]) = (faces, moved) else { return None };
+        let limit = self.vertices[v].tol.mm();
+        let (Stand::Cross(was), Stand::Cross(now)) =
+            (Pipes::of(&self.faces[*f].surface, &self.faces[*g].surface, limit), Pipes::of(one, two, limit))
+        else {
+            return None;
+        };
+        let at = self.vertices[v].at;
+        if was.corners().iter().all(|c| c.distance(at) > 2.0 * limit) {
+            return None;
+        }
+        now.corners().into_iter().min_by(|a, b| a.distance(at).total_cmp(&b.distance(at)))
     }
 
     /// Where a vertex on the axis of a turned face goes: along that axis. There the face looks no way of its own.

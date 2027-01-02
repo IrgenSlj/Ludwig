@@ -102,7 +102,7 @@ fn a_cone_cut_at_a_slant_measures_as_the_formula_says() {
     }
 }
 
-/// A plane nearly along the side cuts an ellipse far longer than wide; one along it or steeper is refused by name.
+/// A plane nearly along the side cuts an ellipse far longer than wide; one along it or steeper: `open_cuts.rs`.
 #[test]
 fn up_to_a_plane_along_the_side() {
     let (r, high) = (10.0, 40.0);
@@ -115,10 +115,6 @@ fn up_to_a_plane_along_the_side() {
         let top = made(&whole, &above(at, side - short, 33.0), Join::Common);
         near(top.measures().volume, tip(r, high, at, side - short)[0]);
         drawn(&top, 0.01);
-    }
-    for lean in [side, side + 1e-5, side + 3.0, 88.0] {
-        let got = join(&whole, &above(35.0, lean, 33.0), Join::Common).map(|_| ());
-        assert!(matches!(got, Err(Refusal::Slanting { .. })), "{lean}: {got:?}");
     }
 }
 

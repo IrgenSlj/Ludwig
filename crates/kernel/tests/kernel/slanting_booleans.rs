@@ -102,14 +102,17 @@ fn a_slanting_end_moves_grows_and_is_not_rounded() {
     assert!(refused.count() >= 2);
 }
 
-/// Two bars that cross meet in a curve of the fourth degree, and a ring in a wilder one.
+/// Two bars that cross meet in a curve of the fourth degree, which a fitted edge holds.
 #[test]
-fn two_bars_that_cross_are_refused_by_name() {
+fn two_bars_that_cross_measure_as_their_slices_say() {
     let bar = body(&circle(0.0, 0.0, 5.0), -20.0, 40.0);
     let lean = Transform::rotation(Point3::ORIGIN, Dir3::X, 40.0);
     let other = Body::new(moved(round_prism(&circle(0.0, 0.0, 3.0), &[], -20.0, 40.0), &lean)).unwrap();
-    for how in [Join::Union, Join::Cut, Join::Common] {
-        assert!(matches!(join(&bar, &other, how), Err(Refusal::Slanting { .. })));
+    let common = crate::pipes::both(5.0, 3.0, 0.0, 40.0);
+    let [one, two] = [&bar, &other].map(|b| b.measures().volume);
+    for (how, want) in [(Join::Union, one + two - common), (Join::Cut, one - common), (Join::Common, common)] {
+        let got = made(&bar, &other, how).measures();
+        assert!((got.volume - want).abs() < 1e-6 * got.area, "{how:?}: {} for {want}", got.volume);
     }
 }
 

@@ -49,6 +49,7 @@ mod near;
 mod oval;
 mod parts;
 mod piped;
+mod pipes;
 mod placed;
 mod rising;
 mod roof;

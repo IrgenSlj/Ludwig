@@ -28,6 +28,7 @@ use crate::draft::Surface;
 use crate::fault::{Fault, Part};
 use crate::near::{again, nears};
 use crate::parts::{On, Parts};
+use crate::pipes::{Pipes, Stand};
 use crate::surface::{parallel, rolled};
 use crate::turned::{ends, half, lifted};
 use ludwig_math::sorted::sort_by;
@@ -187,7 +188,8 @@ impl Meetings<'_> {
         let limit = self.parts.loose[f] + self.parts.loose[g];
         let crossing = Crossing::of(&one, &two, limit);
         let rim = if let Shared::Rim(rim) = Rim::of(&one, &two, limit) { Some(rim) } else { None };
-        if crossing.is_none() && rim.is_none() && !ends(&one, &two, limit) {
+        let pipes = if let Stand::Cross(pipes) = Pipes::of(&one, &two, limit) { Some(pipes) } else { None };
+        if crossing.is_none() && rim.is_none() && pipes.is_none() && !ends(&one, &two, limit) {
             if !apart(&self.parts, f, &self.parts, g, limit) {
                 self.faults.push(Fault::Unjudged { a: Part::Face(f), b: Part::Face(g) });
             }
@@ -196,6 +198,7 @@ impl Meetings<'_> {
         let common = if shared.len() > 1 { self.common(f, g) } else { vec![] };
         // Where two equal cylinders touch no edge need be, nor where the circle of a ball turns back.
         let places = crossing.iter().flat_map(|x| x.touches).chain(rim.iter().flat_map(Rim::corners));
+        let places = places.chain(pipes.iter().filter(|_| crossing.is_none()).flat_map(Pipes::corners));
         for p in places {
             let known = shared.iter().any(|v| self.at(*v).distance(p) <= limit);
             let inside = !known && common.iter().all(|e| e.distance(p) > limit);
@@ -206,9 +209,10 @@ impl Meetings<'_> {
         for (i, &v) in shared.iter().enumerate() {
             for &w in &shared[i + 1..] {
                 let (a, b) = (self.at(v), self.at(w));
-                let between = match (&crossing, &rim) {
-                    (Some(x), _) => x.middles(a, b),
-                    (_, Some(rim)) => rim.middles(a, b),
+                let between = match (&crossing, &rim, &pipes) {
+                    (Some(x), ..) => x.middles(a, b),
+                    (_, Some(rim), _) => rim.middles(a, b),
+                    (.., Some(pipes)) => pipes.middles(a, b, 2.0 * limit),
                     _ => middles(&one, &two, a, b, limit),
                 }
                 .into_iter();
@@ -226,13 +230,15 @@ impl Meetings<'_> {
         }
     }
 
-    /// Whether two faces are the two halves of a ball or the like, or half a one and its flat side: all their edges in
-    /// common, and the solid between them.
+    /// Whether two faces are the two halves of a ball or the like, or half a one and its flat side, or what two round bodies bite off
+    /// each other: all their edges in common, and the solid between them.
     fn halves(&self, f: usize, g: usize) -> bool {
+        let [one, two] = [f, g].map(|f| &self.parts.body.faces[f].surface);
+        let lens = matches!(Pipes::of(one, two, self.parts.loose[f] + self.parts.loose[g]), Stand::Cross(_));
         let clear = |f: usize, g: usize| {
             let (body, middle) = (self.parts.body, self.parts.body.middle(f));
             let off = body.faces[g].surface.off(middle) > self.parts.tol(On::Face(g));
-            body.faces[f].surface.patch().is_some() && (off || !self.parts.covers(g, middle))
+            (body.faces[f].surface.patch().is_some() || lens) && (off || !self.parts.covers(g, middle))
         };
         clear(f, g) || clear(g, f)
     }

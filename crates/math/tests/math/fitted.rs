@@ -102,6 +102,19 @@ proptest! {
         prop_assert_eq!(part.reversed().reversed(), part);
     }
 
+    /// Cut a rounding past the end of a piece, it has no piece without a length there.
+    #[test]
+    fn a_part_has_no_piece_of_no_length(r in 1.0..40.0f64, more in 1.02..4.0f64, at in 1usize..9, off in -1e-13..1e-13f64) {
+        let c = Fitted::to(pipe(r, r * more, 0.0), [0.0, TAU], 1e-6).unwrap();
+        for ends in [[0.0, at as f64 + off], [at as f64 + off, c.whole()]] {
+            let part = c.part(ends).unwrap();
+            prop_assert!(part.pieces().all(|[a, _, _, b]| a.distance(b) > 1e-6));
+        }
+        // However short a stretch of a ring is, it is not the whole of it.
+        let (_, bow) = c.chord([at as f64, at as f64 + 1e-10]);
+        prop_assert!(bow < 1e-6, "{bow}");
+    }
+
     /// Where it meets a plane and a round bar, against the changes of side seen from place to place.
     #[test]
     fn it_finds_where_it_meets_a_surface(

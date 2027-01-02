@@ -109,15 +109,23 @@ fn two_vaults_cross_in_a_groin() {
     near(over.measures().volume, 0.5 * both(5.0, 90.0));
 }
 
-/// Axes that pass each other or bars that differ meet in a wilder curve.
+/// Axes that pass each other by a hair, or bars that differ by one, meet in a curve that nearly crosses itself. By what a body may be
+/// loose they count as equal, by more they do not, and at every hair they measure as their slices say.
 #[test]
-fn nearly_equal_bars_are_refused_by_name() {
+fn nearly_equal_bars_join_at_every_hair() {
     let a = bar(5.0, -20.0, 20.0, 40.0, 0.0);
-    let by = Transform::translation(Vec3::new(0.01, 0.0, 0.0));
-    let aside = bar(5.0, -20.0, 20.0, 75.0, 90.0).placed(&by).unwrap();
-    for b in [aside, bar(5.01, -20.0, 20.0, 75.0, 90.0)] {
-        for how in [Join::Union, Join::Common] {
-            assert!(matches!(join(&a, &b, how), Err(Refusal::Slanting { .. })));
+    for by in [5e-7, 2e-6, 2.5e-6, 4e-6, 1e-5, 1e-4, 1e-3, 0.01, 0.1] {
+        let aside = Transform::translation(Vec3::new(by, 0.0, 0.0));
+        let aside = bar(5.0, -20.0, 20.0, 75.0, 90.0).placed(&aside).unwrap();
+        for (b, r, off) in [(aside, 5.0, by), (bar(5.0 + by, -20.0, 20.0, 75.0, 90.0), 5.0 + by, 0.0)] {
+            let [one, two] = [Join::Common, Join::Union].map(|how| made(&a, &b, how).measures());
+            let (common, all) = (crate::pipes::both(5.0, r, off, 90.0), a.measures().volume + b.measures().volume);
+            assert!((one.volume - common).abs() < 1e-6 * one.area, "{by}: {} for {common}", one.volume);
+            assert!(
+                (two.volume + common - all).abs() < 1e-6 * two.area,
+                "{by}: {} for {all} less {common}",
+                two.volume
+            );
         }
     }
     // A rounding off is none.

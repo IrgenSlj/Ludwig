@@ -116,8 +116,8 @@ impl Split<'_, '_> {
         let near = 2.0 * (self.nodes[a].tol + self.nodes[b].tol);
         let same = |s: &usize| match (&arc, &self.strands[*s]) {
             (None, Strand { arc: None, ends: e }) => *e == ends,
-            // Two arcs between two nodes are one when they pass the same place half way.
-            (Some(p), Strand { arc: Some(q), ends: e }) => *e == ends && p.middle().distance(q.middle()) <= near,
+            // Two arcs between two nodes are one when they pass the same place half way, which each may count in its own way.
+            (Some(p), Strand { arc: Some(q), ends: e }) => *e == ends && q.distance(p.middle()) <= near,
             _ => false,
         };
         let known = self.from[ends[0]].iter().copied().find(same);

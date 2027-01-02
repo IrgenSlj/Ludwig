@@ -292,6 +292,18 @@ fn a_cone_on_its_tip_cut_by_one_on_its_base_is_drawn() {
     );
 }
 
+/// Two blocks beside each other with one side in common, which cuts a flat cone in a steep curve: the second goes on along the curve
+/// that the first has left.
+#[test]
+fn a_steep_cut_goes_on_along_one_that_is_there() {
+    let cone = Shape::Cone { z: (2.0, 3.0), r: (1.0, 5.0) };
+    let block = |x, y| (Shape::Block { x, y, z: (0.0, 3.0) }, Join::Union);
+    for far in [-2.0, -1.0] {
+        let steps = [block((-6.0, -2.0), (1.0, 3.0)), block((-3.0, far), (-1.0, 2.0))];
+        assert_eq!(agrees(&cone, &steps, &Transform::IDENTITY, |_| false).unwrap(), 2);
+    }
+}
+
 /// The mark a ball left in a flat side, and a pin whose axis lies in that side: the mark goes over the axis from one side of the
 /// pin to the other.
 #[test]
@@ -363,10 +375,24 @@ fn a_knob_stands_on_a_door() {
     }
     near(&now, want);
     assert_eq!((now.solids(), now.genus()), (1, 0));
-    // A block that cuts the knob beside its axis leaves a curve no edge can follow yet.
+    // A block cuts the knob beside its axis, 1 mm off the door: each slice of it loses what lies beyond a chord.
     let aside = Body::new(prism(&rect(835.0, -100.0, 900.0, -1.0), &[], 900.0, 200.0)).unwrap();
-    let refused = join(&now, &aside, Join::Cut).unwrap_err();
-    assert!(matches!(refused, Refusal::Slanting { .. }), "{refused}");
+    let cut = join(&now, &aside, Join::Cut).unwrap().body;
+    let (ball, middle) = (700.0f64.sqrt(), 40.0 + 600.0f64.sqrt());
+    let wide = |y: f64| match y {
+        y if y < 15.0 => 25.0 - y,
+        y if y < 40.0 => 10.0,
+        y => (700.0 - (y - middle).powi(2)).max(0.0).sqrt(),
+    };
+    let slice = |y: f64| {
+        let (r, off) = (wide(y), 5.0);
+        if r <= off { 0.0 } else { r * r * (off / r).acos() - off * ((r - off) * (r + off)).sqrt() }
+    };
+    let steps = 400_000;
+    let step = (middle + ball - 1.0) / f64::from(steps);
+    let gone: f64 = (0..steps).map(|k| slice(1.0 + (f64::from(k) + 0.5) * step) * step).sum();
+    let got = now.measures().volume - cut.measures().volume;
+    assert!((got - gone).abs() < 1e-3, "{got} for {gone}");
 }
 
 /// Half a ball, a quarter and an eighth, by planes through its middle; and a hole along the axis with its edge sunk.

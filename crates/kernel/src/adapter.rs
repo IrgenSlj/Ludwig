@@ -463,6 +463,12 @@ impl KernelAdapter for SolidKernel {
             match j.arc.map(|a| &b.arcs[a].curve) {
                 Some(Course::Round(arc)) => edge(p, q, Some(arc)),
                 Some(Course::Oval(arc)) => bowed(p, q, arc),
+                Some(Course::Fitted(f)) => EdgeInfo {
+                    kind: CurveKind::Other("fitted".into()),
+                    mid: xyz(f.middle()),
+                    length: f.length(),
+                    ..line(p, q)
+                },
                 _ => line(p, q),
             }
         };

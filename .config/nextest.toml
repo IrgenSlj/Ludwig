@@ -1,0 +1,3 @@
+# A test that loops for ever ends by itself and is named, where it would else hold the whole run and everything that waits for it.
+[profile.default]
+slow-timeout = { period = "60s", terminate-after = 10 }

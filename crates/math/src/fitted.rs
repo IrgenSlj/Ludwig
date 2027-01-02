@@ -58,6 +58,9 @@ pub(crate) fn along([p, a, b, q]: [f64; 4]) -> [f64; 4] {
     [p + a + b + q, 3.0 * (q - p) + b - a, 3.0 * (p + q) - a - b, a - b + q - p].map(|c| 0.125 * c)
 }
 
+/// Nearer than this to the end of a piece, as a share of it, a parameter is that end.
+const EDGE: f64 = 1e-9;
+
 impl Fitted {
     /// The curve with these control points: three for each piece and the last end.
     pub fn new(points: Vec<Point3>) -> Option<Fitted> {
@@ -143,7 +146,9 @@ impl Fitted {
     }
 
     /// The part from one parameter to a greater one. One that comes back to its start goes on beyond it.
-    pub fn part(&self, [from, to]: [f64; 2]) -> Option<Fitted> {
+    pub fn part(&self, ends: [f64; 2]) -> Option<Fitted> {
+        // A rounding past the end of a piece is that end: a piece of no length has no way to go.
+        let [from, to] = ends.map(|t| if (t - t.round()).abs() <= EDGE { t.round() } else { t });
         if to <= from {
             if !self.closed() {
                 return None;
@@ -152,10 +157,15 @@ impl Fitted {
             // At the start or the end itself there is one part alone.
             let (head, tail) = (self.part([from, whole]), self.part([0.0, to]));
             return match (head, tail) {
-                (Some(a), Some(b)) => Fitted::new(a.points.iter().chain(&b.points[1..]).copied().collect()),
+                (Some(a), Some(b)) => a.then(&b),
                 (one, other) => one.or(other),
             };
         }
+        Fitted::new(self.stretch([from, to]))
+    }
+
+    /// The control points between two parameters, the greater one last; none where they are one.
+    fn stretch(&self, [from, to]: [f64; 2]) -> Vec<Point3> {
         let ((i, s), (j, t)) = (self.piece_at(from), self.piece_at(to));
         let mut points = vec![];
         for k in i..=j {
@@ -163,6 +173,29 @@ impl Fitted {
             if ends[0] < ends[1] {
                 let piece = if ends == [0.0, 1.0] { self.piece(k) } else { part(&self.piece(k), ends) };
                 points.extend(&piece[usize::from(!points.is_empty())..]);
+            }
+        }
+        points
+    }
+
+    /// This curve and one that goes on from its end, which is where the other starts but for a rounding.
+    pub fn then(&self, next: &Fitted) -> Option<Fitted> {
+        Fitted::new(self.points.iter().chain(&next.points[1..]).copied().collect())
+    }
+
+    /// The same curve with its pieces halved while they are `wide`. `None` when one is so however short it gets.
+    pub fn parted(&self, wide: impl Fn(&Piece) -> bool) -> Option<Fitted> {
+        let mut points = vec![self.points[0]];
+        for piece in self.pieces() {
+            let mut open = vec![(piece, HALVINGS)];
+            while let Some((piece, left)) = open.pop() {
+                if wide(&piece) {
+                    let left = left.checked_sub(1)?;
+                    let [a, b] = [[0.0, 0.5], [0.5, 1.0]].map(|half| part(&piece, half));
+                    open.extend([(b, left), (a, left)]);
+                } else {
+                    points.extend(&piece[1..]);
+                }
             }
         }
         Fitted::new(points)
@@ -266,7 +299,6 @@ impl Fitted {
     /// The chord of the part between two parameters, and how far the curve gets from it at the most.
     pub fn chord(&self, [from, to]: [f64; 2]) -> ([Point3; 2], f64) {
         let ends = [self.at(from), self.at(to)];
-        let Some(part) = self.part([from, to]) else { return (ends, 0.0) };
         let way = ends[1] - ends[0];
         let long = way.length_squared();
         let off = |p: &Point3| {
@@ -274,7 +306,7 @@ impl Fitted {
             ends[0].lerp(ends[1], t).distance(*p)
         };
         // The part lies within its control points, two of three of which stand a half farther out than the curve gets.
-        (ends, part.points.iter().map(off).fold(0.0, f64::max))
+        (ends, self.stretch([from, to]).iter().map(off).fold(0.0, f64::max))
     }
 
     pub fn length(&self) -> f64 {

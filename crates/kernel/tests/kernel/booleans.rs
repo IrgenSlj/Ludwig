@@ -468,17 +468,17 @@ fn a_small_tile_out_of_level_lies_on_a_wide_floor() {
     }
 }
 
-/// A round face and one that slants to it, or a pin across another, would meet in a curve no edge can follow: refused,
-/// and the parts named.
+/// A pin across another that touches its side from within would meet it in a figure of eight, which no edge can follow: refused, and the
+/// parts named.
 #[test]
 fn what_slants_to_a_round_face_is_refused_by_name() {
     let body = |d: Draft| Body::new(d).unwrap();
     let turned = |axis, degrees| Transform::rotation(Point3::new(0.0, 0.0, 10.0), axis, degrees);
     let pin = body(moved(round_prism(&circle(0.0, 0.0, 5.0), &[], 0.0, 20.0), &turned(Dir3::Z, 40.0)));
-    // Its axis level, beside the pin's and overlapping it by 1, with the borders of its halves above and below.
+    // Its axis level, beside the pin's, with the borders of its halves above and below.
     let across = |from: f64, long: f64| {
         let lying =
-            Transform::rotation(Point3::ORIGIN, Dir3::X, 90.0).then(&Transform::translation(Vec3::new(7.0, 0.0, 10.0)));
+            Transform::rotation(Point3::ORIGIN, Dir3::X, 90.0).then(&Transform::translation(Vec3::new(2.0, 0.0, 10.0)));
         let spin = Transform::rotation(Point3::ORIGIN, Dir3::Z, 90.0);
         moved(round_prism(&circle(0.0, 0.0, 3.0), &[], from, long), &spin.then(&lying))
     };

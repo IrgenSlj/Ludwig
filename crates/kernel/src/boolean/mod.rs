@@ -133,6 +133,8 @@ struct Kept {
 
 /// How much farther apart two parts may be and still touch, mm, where the pieces between them are else too narrow for a body.
 const HAIR: f64 = 10.0 * RESOLUTION;
+/// Two curves that no closed form holds go on the same way where their ways differ by less than this, radians.
+const SMOOTH: f64 = 1e-3;
 
 /// Joins two bodies.
 ///
@@ -362,11 +364,25 @@ fn straighten(split: &mut Split, kept: &mut [Kept]) {
     }
 }
 
-/// Whether an edge of a ball's face starts where its circle turns back round the ball's axis.
+/// Whether an edge of a round face starts where its curve turns back round the face's axis: a ball's circles do, and the curves that no
+/// closed form holds, which run along the axis there.
 fn turns_back(surface: &Surface, arc: Option<(Course, bool)>, node: &Node) -> bool {
-    let (Surface::Turned(t), Some((Course::Round(arc), _))) = (surface, arc) else { return false };
-    let all = t.turns(arc.circle.frame.origin, arc.circle.frame.z());
-    all.is_some_and(|all| all.iter().any(|p| p.distance(node.at) <= 2.0 * node.tol + HAIR))
+    match (surface, arc) {
+        (Surface::Turned(t), Some((Course::Round(arc), _))) => {
+            let all = t.turns(arc.circle.frame.origin, arc.circle.frame.z());
+            all.is_some_and(|all| all.iter().any(|p| p.distance(node.at) <= 2.0 * node.tol + HAIR))
+        }
+        (
+            Surface::Cylinder(Cylinder { axis, .. }) | Surface::Turned(Turned { axis, .. }),
+            Some((Course::Fitted(f), on)),
+        ) => {
+            let [way, _] = f.bends(if on { 0.0 } else { f.whole() });
+            let out = node.at - axis.origin;
+            let round = axis.z().vec().cross(out);
+            way.dot(round).abs() <= SMOOTH * round.length()
+        }
+        _ => false,
+    }
 }
 
 /// The one edge that two from the same node make, when they go on in line or round one circle.
@@ -378,6 +394,13 @@ fn joined(split: &mut Split, a: Half, b: Half) -> Option<Half> {
     let near = p.tol + q.tol + r.tol;
     let turn = match (split.arc(a), split.arc(b)) {
         (None, None) if point_segment(q.at, [p.at, r.at]) <= near => None,
+        // Each holds its own part alone. They are one where they go on the same way, for both lie in the same two faces.
+        (Some((Course::Fitted(c), onto)), Some((Course::Fitted(d), on))) => {
+            let c = if onto { c.reversed() } else { c };
+            let d = if on { d } else { d.reversed() };
+            let [[from, _], [to, _]] = [c.bends(c.whole()), d.bends(0.0)];
+            Some(Turn::fitted(((from - to).length() <= SMOOTH).then(|| c.then(&d))??))
+        }
         (Some((c, _)), Some((d, forward))) => {
             let middle = c.middle();
             let d = Turn::of(&d, forward);

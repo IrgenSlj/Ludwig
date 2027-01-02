@@ -1,5 +1,6 @@
 //! How far apart two bodies are, against closed forms and against points strewn over both.
 
+use crate::pipes::both;
 use crate::rig::{Round, arc, circle, moved, prism, rect, round_prism, star, straight};
 use crate::round_booleans::place;
 use crate::turns::{about_y, half, outline};
@@ -20,6 +21,10 @@ fn pin(x: f64, y: f64, r: f64) -> Body {
 
 fn ball(r: f64, at: Vec3) -> Body {
     about_y(&[half(r, 0.0)], None).unwrap().body.placed(&Transform::translation(at)).unwrap()
+}
+
+fn to(b: Body, x: f64, y: f64, z: f64) -> Body {
+    b.placed(&Transform::translation(Vec3::new(x, y, z))).unwrap()
 }
 
 fn apart(a: &Body, b: &Body) -> f64 {
@@ -46,7 +51,6 @@ fn the_smallest_distance_by_its_formula() {
     close(apart(&here, &pin(13.0, 14.0, 4.0)), 1.0);
     let post = pin(0.0, 0.0, 300.0);
     close(apart(&post, &pin(600.0, 800.0, 200.0)), 500.0);
-    let to = |b: Body, x: f64, y: f64, z: f64| b.placed(&Transform::translation(Vec3::new(x, y, z))).unwrap();
     let tipped =
         |b: Body, angle: f64| b.placed(&Transform::rotation(Point3::new(0.0, 0.0, 0.0), Dir3::X, angle)).unwrap();
     let beam = to(tipped(to(pin(0.0, 0.0, 3.0), 0.0, 0.0, -20.0), 63.0), 9.0, 0.0, 20.0);
@@ -87,8 +91,28 @@ fn two_bodies_stand_apart_touch_or_clash() {
     let long = Body::new(round_prism(&circle(5.0, 5.0, 2.0), &[], -20.0, 50.0)).unwrap();
     let leaning = long.placed(&lean).unwrap();
     close(volume(&leaning), 40.0 * PI / 17f64.to_radians().cos());
-    // Two that cross meet, and how much they share is not told.
-    let found = stand(&pin(5.0, 5.0, 3.0), &leaning);
+    // Two pins that cross share what slices level with both add up to.
+    let across = |degrees: f64| {
+        let lean = Transform::rotation(Point3::new(5.0, 5.0, 5.0), Dir3::X, degrees);
+        match stand(&pin(5.0, 5.0, 3.0), &long.placed(&lean).unwrap()).unwrap() {
+            Stand::Clashing(both) => both.body.measures().volume,
+            other => panic!("{other:?}"),
+        }
+    };
+    assert!((across(90.0) - both(3.0, 2.0, 0.0, 90.0)).abs() < 1e-4);
+    // One that leans leaves the other through its end and its side: level with it, an ellipse moves over a circle.
+    let (lean, n) = (17f64.to_radians(), 400);
+    let middles = |low: f64, high: f64| (0..n).map(move |k| low + (high - low) * (f64::from(k) + 0.5) / f64::from(n));
+    let strip = |z: f64, x: f64| {
+        let (own, wide, middle) = ((9.0 - x * x).sqrt(), (4.0 - x * x).sqrt() / lean.cos(), (z - 5.0) * lean.tan());
+        (own.min(middle + wide) - (-own).max(middle - wide)).max(0.0)
+    };
+    let sum: f64 = middles(0.0, 40.0).flat_map(|z| middles(-2.0, 2.0).map(move |x| strip(z, x))).sum();
+    let want = sum * 160.0 / f64::from(n * n);
+    assert!((across(17.0) / want - 1.0).abs() < 1e-3, "{} for {want}", across(17.0));
+    // A ring that goes through one is a shape the kernel does not make: that they meet is told, and no more.
+    let ring = to(about_y(&[circle(20.0, 0.0, 2.0)], None).unwrap().body, -15.0, 5.0, 5.0);
+    let found = stand(&pin(5.0, 5.0, 3.0), &ring);
     assert!(matches!(found, Some(Stand::Unjudged(_))), "{found:?}");
 }
 
@@ -111,19 +135,23 @@ fn times_drawn(all: &[&Body], mut search: impl FnMut()) -> f64 {
         .fold(f64::INFINITY, f64::min)
 }
 
-/// Two large round solids that go through each other at a slant share a shape the kernel does not make, so they are told by
-/// their distance: one common point says it, where every two triangles by the whole course in common took 5 s.
+/// Two large round solids that go through each other are told soon. A ring and a post share a shape the kernel does not make, so they
+/// are told by their distance: one common point says it, where every two triangles by the whole course in common took 5 s.
 #[test]
 fn solids_that_cross_are_told_by_the_first_common_point() {
     let post = Body::new(round_prism(&circle(0.0, 0.0, 3000.0), &[], 0.0, 9000.0)).unwrap();
     let beam = Body::new(round_prism(&circle(0.0, 0.0, 2000.0), &[], -6000.0, 12_000.0)).unwrap();
     let slant = Transform::rotation(Point3::ORIGIN, Dir3::new(Vec3::new(1.0, 2.0, 0.0)).unwrap(), 37.0);
     let beam = beam.placed(&slant.then(&Transform::translation(Vec3::new(900.0, 400.0, 4500.0)))).unwrap();
-    let took = times_drawn(&[&post, &beam], || {
-        let found = stand(&post, &beam);
-        assert!(matches!(found, Some(Stand::Unjudged(_))), "{found:?}");
-    });
-    assert!(took < 100.0, "{took:.1} times as long as to draw them");
+    let ring = to(about_y(&[circle(6000.0, 0.0, 1500.0)], None).unwrap().body, -5000.0, 400.0, 4500.0);
+    for (other, told) in [(&beam, true), (&ring, false)] {
+        let took = times_drawn(&[&post, other], || match stand(&post, other) {
+            Some(Stand::Clashing(_)) if told => {}
+            Some(Stand::Unjudged(_)) if !told => {}
+            found => panic!("{found:?}"),
+        });
+        assert!(took < 100.0, "{took:.1} times as long as to draw them");
+    }
 }
 
 /// A ball of five metres has hundreds of thousands of triangles, and the search looks at a few hundred of them: to sort them all, at

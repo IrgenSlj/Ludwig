@@ -6,7 +6,7 @@ use crate::draft::{Cylinder, Meridian, Surface, Turned};
 use crate::near::segment_segment;
 use crate::turned::RADIAN;
 use ludwig_math::curve::{Line2, Plane};
-use ludwig_math::fitted::{Fitted, Place};
+use ludwig_math::fitted::{Fitted, Piece, Place};
 use ludwig_math::num::{atan2, bracketed_root, cos, sin};
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::RESOLUTION;
@@ -16,7 +16,7 @@ use std::f64::consts::{PI, TAU};
 use std::sync::Arc;
 
 /// How near such an edge is made to the curve it stands for.
-const NEAR: f64 = 0.5 * RESOLUTION;
+pub(crate) const NEAR: f64 = 0.5 * RESOLUTION;
 /// Nearer than this to a cone's tip a plane counts as through it, mm: the curve would turn in a point there.
 const TIP: f64 = 100.0 * RESOLUTION;
 /// Two edges lie along each other over a stretch where they do at so many places of it and are both this smooth.
@@ -123,22 +123,21 @@ impl Drawn {
         self.up(self.curve.at(self.place(self.turn(x).0)))
     }
 
-    /// The area under it from one x to another.
+    /// The area under all of it, from the end at one x to the end at the other.
     pub fn under(&self, from: f64, to: f64) -> f64 {
         let mut sum = 0.0;
         self.along(from, to, |s| sum += s.at.y * s.by.x);
         sum
     }
 
-    /// Calls `f` with places from one x to another and the step each stands for. By the curve's own parameter: where it turns back
-    /// round the axis it stands upright, and no sum by the angle would tell it.
+    /// Calls `f` with places all along it, from the end at one x to the end at the other, and the step each stands for. By the curve's own
+    /// parameter: where it turns back round the axis it stands upright, and no sum by the angle would tell it. Nor would an end found by its
+    /// angle do there: a corner a millionth of a mm off would leave out some hundredths of the edge.
     pub fn along(&self, from: f64, to: f64, mut f: impl FnMut(Stretch)) {
-        let ((a, back), (b, _)) = (self.turn(from), self.turn(to));
-        let [a, b] = [a, b].map(|w| self.place(w));
-        let way = if b >= a { 1.0 } else { -1.0 };
-        let (low, high) = (a.min(b), a.max(b));
-        for i in low as usize..self.curve.count().min(high.ceil() as usize) {
-            let ends = [low.max(i as f64), high.min((i + 1) as f64)];
+        let back = self.turn(from).1;
+        let way = if (to - from) * self.per * self.winds() >= 0.0 { 1.0 } else { -1.0 };
+        for i in 0..self.curve.count() {
+            let ends = [i, i + 1].map(|t| t as f64);
             crate::measure::gauss(&crate::measure::TWELVE, ends[0], ends[1], 1.0, |t, step| {
                 let (p, v) = (self.curve.at(t), self.curve.speed(t));
                 let out = Vec2::new(p.x, p.y);
@@ -197,36 +196,31 @@ pub(crate) fn strays(curve: &Fitted, surface: &Surface) -> f64 {
 /// chords decide.
 pub(crate) fn crossings(curve: &Fitted, other: &Course, limit: f64) -> Vec<Point3> {
     let own = Course::Fitted(curve.clone());
-    let whole = if let Course::Fitted(f) = other { f.count() } else { 1 };
-    let ends = other.whole();
-    let share = |k: usize| ends[0] + (ends[1] - ends[0]) * k as f64 / whole as f64;
-    let mut open = vec![];
-    for i in 0..curve.count() {
-        open.extend((0..whole).map(|k| ([i as f64, (i + 1) as f64], [share(k), share(k + 1)])));
-    }
     let near = |t: f64| other.distance(curve.at(t)) <= limit;
+    let mut open = vec![(own.whole(), other.whole())];
     let mut found: Vec<[f64; 2]> = vec![];
     while let Some((i, j)) = open.pop() {
-        let ((s, bow_a), (t, bow_b)) = (own.chord(i), other.chord(j));
-        if segment_segment(s, t) > limit + bow_a + bow_b || found.iter().any(|f| f[0] <= i[0] && i[1] <= f[1]) {
+        let [from, to] = i.angles;
+        if segment_segment(i.chord, j.chord) > limit + i.bow + j.bow || found.iter().any(|f| f[0] <= from && to <= f[1])
+        {
             continue;
         }
-        let along = |k: u32| near(i[0] + (i[1] - i[0]) * f64::from(k) / f64::from(PLACES - 1));
-        if (0..PLACES).all(along) {
-            found.push(i);
+        let along = |k: u32| near(from + (to - from) * f64::from(k) / f64::from(PLACES - 1));
+        if to - from <= 1.0 && (0..PLACES).all(along) {
+            found.push([from, to]);
             continue;
         }
-        let (long, wide) = (s[0].distance(s[1]), t[0].distance(t[1]));
-        if bow_a + bow_b <= 0.01 * limit && long <= limit {
-            let middle = 0.5 * (i[0] + i[1]);
+        let [long, wide] = [i, j].map(|p| p.chord[0].distance(p.chord[1]).max(p.bow));
+        if long <= limit && j.bow <= limit {
+            let middle = 0.5 * (from + to);
             found.extend(near(middle).then_some([middle; 2]));
             continue;
         }
-        let halves = |[from, to]: [f64; 2]| [[from, 0.5 * (from + to)], [0.5 * (from + to), to]];
-        if long >= wide || bow_a > bow_b {
-            open.extend(halves(i).map(|h| (h, j)));
+        // A straight one has no halves: its chord is all of it.
+        if long >= wide || matches!(other, Course::Straight(_)) {
+            open.extend(own.halves(&i).map(|half| (half, j)));
         } else {
-            open.extend(halves(j).map(|h| (i, h)));
+            open.extend(other.halves(&j).map(|half| (i, half)));
         }
     }
     sort_by(&mut found, |a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
@@ -246,6 +240,7 @@ pub(crate) fn crossings(curve: &Fitted, other: &Course, limit: f64) -> Vec<Point
 /// steeper than the side or a little less, where the ellipse is as good as open.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Opened {
+    axis: Frame,
     apex: Point3,
     /// Level, the way angles grow.
     along: Vec3,
@@ -274,6 +269,7 @@ impl Opened {
         let out = lean * (1.0 / steep);
         let high = off / under;
         Some(Opened {
+            axis: t.axis,
             apex: tip + out * (grows * high) + opens * high,
             along: z.cross(out),
             up: opens * steep - out * rate,
@@ -315,6 +311,11 @@ impl Opened {
         if low >= high {
             return None;
         }
-        Fitted::to(|u| self.at(u), [low, high], NEAR)
+        // One cubic may hold a parabola all round the axis, and how far round it goes is told piece by piece.
+        let wide = |piece: &Piece| {
+            let [a, b, c, d] = piece.map(|p| self.axis.to_uv(p).to_vec());
+            [b, c, d].iter().any(|p| a.dot(*p) < 0.5 * a.length() * p.length())
+        };
+        Fitted::to(|u| self.at(u), [low, high], NEAR)?.parted(wide)
     }
 }
