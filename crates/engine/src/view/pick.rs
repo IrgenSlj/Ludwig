@@ -1,7 +1,7 @@
 //! What a click on a view of the solids meets: the face under the pointer, and in a look that paints no faces each solid that lies
 //! there, one behind the other (V448). What a face hides is told beside it, for Tab (V511).
 
-use super::{NEAR, Parts, Sight, View};
+use super::{Parts, Sight, View};
 use crate::solids::{Shape, Stood};
 use ludwig_book::model::PartId;
 use ludwig_book::places::PlaceId;
@@ -95,7 +95,7 @@ impl View {
     fn ray(&self, at: [f64; 2]) -> Ray {
         let Sight { through, eye, away, .. } = self.sight(at);
         // How far a face on the way to the eye may lie.
-        let reach = away.map_or(f64::INFINITY, |away| away * (1.0 - NEAR));
+        let reach = away.map_or(f64::INFINITY, |away| away * (1.0 - self.begins()));
         // A solid that the cut goes through there is met on the cut.
         let cut = self.until(through, eye);
         Ray { through, eye, reach: cut.map_or(reach, |cut| cut.min(reach)), open: cut.is_some() }

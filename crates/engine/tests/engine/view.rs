@@ -72,6 +72,27 @@ fn fitted_all_six_frames_are_on_the_screen_and_fill_it() {
     assert!((x.1 - x.0) / SIZE[0] > 0.8 || (y.1 - y.0) / SIZE[1] > 0.8, "{x:?} {y:?}");
 }
 
+/// With the eye close to a wall all behind it is still told apart: the graphics tell 2^24 depths, and near the far end a wall that is
+/// 10 mm before another one has a good many of them to itself. Else walls far off show through nearer ones, in torn blocks.
+#[test]
+fn from_very_near_what_lies_far_off_is_still_told_apart() {
+    let r = Rig::new();
+    for zoom in [1.0, 10.0, 100.0, 1000.0] {
+        let mut view = from(&r, From::EyeLevel);
+        view.zoom([400.0, 300.0], zoom);
+        let model = Look { clip: view.model(r.solids.parts()), eye: [0.0; 3], foot: [0.0; 16] };
+        // Along the line of sight `off` grows by 1 on the way from the eye to the middle.
+        let grows = DVec3::from_array([3, 7, 11].map(|i| f64::from(model.clip[i])));
+        let away = 1.0 / grows.length();
+        let off = |mm: f64| {
+            let from = divided(&model, [0.0; 3]).2;
+            divided(&model, (grows.normalize() * (mm - from * away)).to_array()).1
+        };
+        let told = (off(3010.0) - off(3000.0)) * f64::from(1 << 23);
+        assert!(told > 16.0, "{zoom}: the eye is {away:.1} mm from the middle, and 10 mm are {told:.1} depths");
+    }
+}
+
 /// What is drawn in the model beside the solids is painted where a solid there would be, also past them (VC2).
 #[test]
 fn the_model_itself_is_painted_as_the_solids_in_it_are() {

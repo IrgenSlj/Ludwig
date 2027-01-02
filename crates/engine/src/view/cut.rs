@@ -6,7 +6,7 @@ use ludwig_book::eye::LENS;
 use ludwig_book::frame::Frame;
 use ludwig_geometry::DVec3;
 
-use super::{Corners, NEAR, Parts, View, extent};
+use super::{Corners, Parts, View, extent};
 
 /// How much of a mm the eye must come nearer the plane for each mm of its look, or the plane is seen on edge and cuts nothing.
 const EDGE: f64 = 1e-3;
@@ -96,12 +96,12 @@ impl View {
         let nearer = self.away().map_or(0.0, |away| -1.0 / away);
         let ends = extent(parts, |p| {
             let (off, behind) = (self.how_far(p), cut.behind(p));
-            DVec3::new(off, behind, if off > NEAR { behind / off } else { 0.0 })
+            DVec3::new(off, behind, if off > self.begins() { behind / off } else { 0.0 })
         });
         let [low, high] = ends.unwrap_or([DVec3::ONE, DVec3::ONE]);
         let far = match self.eye() {
             // Beside the eye a corner may lie as far off as nothing. No line of sight goes on faster than those to the picture's corners.
-            Some(eye) if low.x <= NEAR => {
+            Some(eye) if low.x <= self.begins() => {
                 let corners = [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]];
                 let at = corners.map(|[x, y]| cut.behind(self.through([x * self.size[0], y * self.size[1]])));
                 at.into_iter().fold(f64::NEG_INFINITY, f64::max) - cut.behind(eye)

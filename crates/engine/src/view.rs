@@ -46,6 +46,9 @@ pub const EYE_LEVEL: f64 = 1600.0;
 const FILM: f64 = 24.0;
 /// In perspective nothing nearer the eye than this share of its way to the middle is painted or picked.
 const NEAR: f64 = 0.01;
+/// Nor nearer than so many mm, while the middle is further off than twice that: the graphics tell 2^24 depths, most of them close to where
+/// they begin, and from a hair before the eye they would not tell a wall from what stands metres behind it.
+const CLOSE: f64 = 5.0;
 /// What a mm of height counts in the depth of a shade on the ground.
 const UP: f64 = 1e-6;
 
@@ -252,6 +255,11 @@ impl View {
         self.perspective.then(|| self.picture()[1] * self.lens / FILM / self.px_per_mm)
     }
 
+    /// How far off what is painted and picked begins, as [`View::how_far`] has it.
+    fn begins(&self) -> f64 {
+        self.away().map_or(NEAR, |away| (CLOSE / away).clamp(NEAR, 0.5))
+    }
+
     /// Where it stands.
     fn eye(&self) -> Option<DVec3> {
         self.away().map(|away| self.middle + self.axes().out * away)
@@ -398,7 +406,8 @@ impl View {
             DVec3::new(x, y, self.how_far(p))
         });
         let [width, height] = self.size;
-        let whole = |[a, b]: [DVec3; 2]| a.z > NEAR && a.x >= 0.0 && a.y >= 0.0 && b.x <= width && b.y <= height;
+        let whole =
+            |[a, b]: [DVec3; 2]| a.z > self.begins() && a.x >= 0.0 && a.y >= 0.0 && b.x <= width && b.y <= height;
         if seen.is_some_and(whole) {
             return (low + high) / 2.0;
         }
@@ -495,7 +504,7 @@ impl View {
 
     /// Whether a point is one the view shows: in perspective, before the eye, and not cut away.
     pub(crate) fn in_front(&self, p: DVec3) -> bool {
-        self.how_far(p) > NEAR && self.left(p)
+        self.how_far(p) > self.begins() && self.left(p)
     }
 
     /// Whether a solid that stands there may show within `px` of a point of the screen: by its box.
@@ -569,7 +578,7 @@ impl View {
 
     /// The depth of a point on the screen, before it is divided by how far off it is: so much for each mm nearer the eye
     /// than the middle, and so much at the middle. It runs from −1 at the solids' nearest corner to 1 at the farthest,
-    /// both a little inside. In perspective it begins no nearer the eye than [`NEAR`].
+    /// both a little inside. In perspective it begins no nearer the eye than [`View::begins`].
     fn deep(&self, parts: &Parts) -> (f64, f64) {
         let [near, far] = self.ends(parts);
         let deep = (self.off(far) + self.off(near)) / (far - near);
@@ -581,7 +590,7 @@ impl View {
         let front = self.axes().front;
         let depth = extent(parts, |p| DVec3::splat(front.dot(p - self.middle)));
         let (near, far) = depth.map_or((1.0, -1.0), |[low, high]| (high.x + 1.0, low.x - 1.0));
-        let near = self.away().map_or(near, |away| near.min(away * (1.0 - NEAR)));
+        let near = self.away().map_or(near, |away| near.min(away * (1.0 - self.begins())));
         [near, far.min(near - 1.0)]
     }
 

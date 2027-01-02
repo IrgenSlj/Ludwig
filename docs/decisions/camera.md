@@ -9,6 +9,8 @@ What a drawing of the building shows is in [views.md](views.md). The index is [D
   in perspective, and leaves out all that lies before it. It turns and zooms as any other view of 3D, and the cut stays where it is.
 - **The faces on the cut are the drawing's.** The engine has worked them out for the sheet: the same outlines are filled and the same hatches drawn,
   at their place in the model (`ludwig_book::figures::section`). The painter never guesses a face from the pixels.
+- **Depth begins 5 mm before the eye, or at a hundredth of the way to the middle of the view if that is more** (`View::begins`, 2027-01-02). It was the hundredth
+  alone: close to a wall that is a fraction of a mm, and walls far behind it showed through in torn blocks, as the graphics tell 2^24 depths and most lie near the eye.
 - **What is cut away is before the picture's depth.** One number for each corner says how far behind the plane it lies, and that is the depth of the
   view (`engine::view::cut`). So painting, picking and shadows leave out the same, and a click goes through what is not there.
 - **From behind, the solids are whole:** there the cut would hide what is looked at. A shadow is still that of the whole house.
