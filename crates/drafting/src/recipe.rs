@@ -30,7 +30,7 @@ use ludwig_sketchbook::tool::Cx;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry, Over, Rows};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Runs a kept recipe at a place, or gives what it made other values.",
+    "Runs a kept recipe, or gives what it made other values.",
     Entry::tool(
         &ludwig::RECIPE,
         hand::run_tool,

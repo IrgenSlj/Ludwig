@@ -113,6 +113,13 @@ pub struct About {
 }
 
 impl About {
+    /// Says the material `new` where it says `old`.
+    pub(crate) fn put_for(&mut self, old: &MadeOf, new: &MadeOf) {
+        if self.material.as_ref() == Some(old) {
+            self.material = Some(new.clone());
+        }
+    }
+
     /// The same said of another thing: all but the number, which is one thing's own.
     pub fn of_a_copy(&self) -> Self {
         Self { number: None, ..self.clone() }

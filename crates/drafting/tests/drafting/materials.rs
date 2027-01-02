@@ -119,6 +119,60 @@ fn a_material_is_made_changed_and_removed_by_its_row() {
 }
 
 #[test]
+fn a_new_material_begins_as_another_and_stays_itself() {
+    let mut r = rig();
+    call(&mut r, "material", r##"{"material":"Larch","made_as":"LW-TIMBER","colour":"#c89b6a","gloss":0.2}"##);
+    call(&mut r, "material", r##"{"material":"Dark larch","like":"larch","colour":"#6a4b2a"}"##);
+    call(&mut r, "material", r##"{"material":"Larch","gloss":0.9}"##);
+    let dark = r.pad.book().matter_named("Dark larch", None).unwrap().def.clone();
+    assert_eq!((dark.kind, dark.look.colour, dark.look.gloss), (Material::TimberEndGrain, 0x6a_4b2a, 0.2));
+
+    for (args, why) in [
+        (r#"{"material":"Larch","like":"Dark larch"}"#, "already"),
+        (r#"{"material":"Elm","like":"Ice"}"#, "no material is called Ice"),
+        (r#"{"material":"Larch","remove":true,"like":"Dark larch"}"#, "alone"),
+    ] {
+        let said = propose(&mut r, "material", args).unwrap_err();
+        assert!(said.contains(why), "{args}: {said}");
+    }
+}
+
+/// A solid, one of its places that differs, and a type for the next solid: none of them keeps the old one.
+#[test]
+fn one_material_is_put_wherever_another_is_in_one_step() {
+    let mut r = rig();
+    call(&mut r, "describe", r#"{"parts":["Slab"],"material":"Oak"}"#);
+    call(&mut r, "describe", r#"{"parts":["Post"],"material":"LW-CONCRETE"}"#);
+    let post = part(&r, "Post").id().0;
+    call(&mut r, "describe", &format!(r#"{{"part":"{post}","place":1,"material":"Oak"}}"#));
+    let oak = r.pad.book().matter_named("Oak", None).unwrap().id();
+
+    let said = call(&mut r, "material", r#"{"material":"Copper","replaces":"Oak"}"#);
+    assert!(said.contains("2 solids"), "{said}");
+    assert_eq!(of(&r, "Slab").as_deref(), Some("Copper"), "the library's comes along");
+    let book = r.pad.book();
+    assert!(!book.uses(&oak) && book.matter(&oak).is_some_and(|m| !m.meta.deleted), "the old one is free, and stays");
+    let copper = MadeOf::Own(book.matter_named("Copper", None).unwrap().id());
+    let of_post = &part(&r, "Post").def;
+    assert_eq!(of_post.about.material, Some(Material::Concrete.into()), "what was of something else is as it was");
+    assert_eq!(of_post.places.iter().filter(|p| p.about.material.as_ref() == Some(&copper)).count(), 1);
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(of(&r, "Slab").as_deref(), Some("Oak"), "one step to undo");
+
+    // A kind alone gives way too; what nothing is of says so.
+    call(&mut r, "material", r#"{"material":"Rough concrete","replaces":"LW-CONCRETE"}"#);
+    assert_eq!(of(&r, "Post").as_deref(), Some("Rough concrete"));
+    for (args, why) in [
+        (r#"{"material":"Oak","replaces":"LW-CONCRETE"}"#, "nothing is of"),
+        (r#"{"material":"Oak","replaces":"oak"}"#, "itself"),
+        (r#"{"material":"Oak","replaces":"Ice"}"#, "no material is called Ice"),
+    ] {
+        let said = propose(&mut r, "material", args).unwrap_err();
+        assert!(said.contains(why), "{args}: {said}");
+    }
+}
+
+#[test]
 fn the_window_lists_what_the_solids_are_of_and_gives_it_to_what_is_picked() {
     let mut r = rig();
     assert_eq!(window(&r), None);

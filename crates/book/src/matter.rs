@@ -1,6 +1,7 @@
 //! The materials of a project (4.6, V291): each has a name of its own, is one of the catalogue's kinds, and says how it looks.
 //! The kind gives the hatch where a part of it is cut. A part says one of them, or a kind and no more.
 
+use crate::edit::Edit;
 use crate::facts;
 pub use crate::ids::MatterId;
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
@@ -8,6 +9,7 @@ use crate::model::{Book, Meta, Part, PartId, PlaceId};
 use crate::pen::Colour;
 use crate::refused::EditError;
 use crate::sift::{self, Thing};
+use crate::types::{PartType, TypeDef};
 use ludwig_material::catalogue::Material;
 use ludwig_material::look::{Known, Look};
 
@@ -169,6 +171,23 @@ impl Book {
             }
         }
         all
+    }
+
+    /// What puts `new` wherever `old` is said: of a live part, of one of its places, of a type for the next part.
+    pub fn put_for(&self, old: &MadeOf, new: &MadeOf) -> Vec<Edit> {
+        let parts = self.parts.iter().filter(|p| !p.meta.deleted).filter_map(|p| {
+            let mut def = p.def.clone();
+            def.about.put_for(old, new);
+            let places: Vec<PlaceId> = def.places.iter().map(|place| place.id).collect();
+            places.into_iter().for_each(|id| def.places.about(id).into_iter().for_each(|a| a.put_for(old, new)));
+            (def != p.def).then(|| Edit::SetPart { id: p.id(), def })
+        });
+        let of_old = |t: &&PartType| !t.meta.deleted && t.def.material.as_ref() == Some(old);
+        let types = self.part_types.iter().filter(of_old).map(|t| {
+            let def = TypeDef { material: Some(new.clone()), ..t.def.clone() };
+            Edit::SetType { id: t.id(), def }
+        });
+        parts.chain(types).collect()
     }
 
     /// Whether a live part, one of its places or a type for the next part is of it.

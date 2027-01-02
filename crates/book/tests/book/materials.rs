@@ -11,6 +11,7 @@ use ludwig_book::list;
 use ludwig_book::matter::{MadeOf, MatterDef, MatterId};
 use ludwig_book::model::{Book, Definition, PlaceId};
 use ludwig_book::pen::Colour;
+use ludwig_book::types::{Size, TypeDef, TypeId};
 use ludwig_material::catalogue::Material;
 use ludwig_material::look::{Look, known_as};
 use std::collections::BTreeSet;
@@ -85,6 +86,33 @@ fn a_changed_material_changes_all_that_is_of_it_as_one_step() {
     assert_eq!(now[2], steel);
     assert!(undo(&mut book, &mut history, st(5)));
     assert_eq!(tones(&book, Style::Paper), tones(&was, Style::Paper));
+}
+
+/// A part, a place of it that differs and a type for the next part: each that said the old one says the new one, and no other.
+#[test]
+fn one_is_put_for_another_wherever_that_is_said() {
+    let (mut book, mut history) = oak();
+    let id = TypeId("t1".into());
+    let wall = |of: &str| TypeDef {
+        name: "Wall".into(),
+        size: Size::Wall { thickness: 200., height: 2600. },
+        layer: None,
+        material: Some(MadeOf::Own(mid(of))),
+    };
+    commit(&mut book, &mut history, vec![Edit::AddType { id: id.clone(), def: wall("m1") }], st(4)).unwrap();
+    let [oak, glass] = ["m1", "m2"].map(|m| MadeOf::Own(mid(m)));
+    let of_parts = |edits: &[Edit]| edits.iter().filter(|e| matches!(e, Edit::SetPart { .. })).count();
+
+    let steel = book.put_for(&Material::Metal.into(), &glass);
+    assert_eq!((steel.len(), of_parts(&steel)), (1, 1), "a kind is said by the third place alone");
+    let edits = book.put_for(&oak, &glass);
+    assert_eq!((edits.len(), of_parts(&edits)), (2, 1));
+    commit(&mut book, &mut history, edits, st(5)).unwrap();
+    assert!(!book.uses(&mid("m1")));
+    assert_eq!(book.part_type(&id).unwrap().def, wall("m2"));
+    assert_eq!(places(&book, r#"{"material":"m2"}"#), [0, 1, 3, 4, 5]);
+    assert_eq!(places(&book, r#"{"material":"LW-METAL"}"#), [2]);
+    assert!(book.put_for(&oak, &glass).is_empty());
 }
 
 /// V375: a material's colour shows on paper as soon as a part has one. A colour of the part's own is paint over it.

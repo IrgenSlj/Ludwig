@@ -98,6 +98,9 @@ body:has(#column.on) :is(#bar,#solid-facts){visibility:hidden}
 :is(#materials,#scenes) .one b{font-weight:inherit;font-variant-numeric:tabular-nums}
 :is(#materials,#scenes) .both{display:flex;align-items:center;gap:2px}
 #materials .patch{flex:none;position:relative;overflow:hidden;width:20px;height:20px;border-radius:4px;background:repeating-conic-gradient(#fff 0 25%,#b9bcc2 0 50%) 0 0/10px 10px;box-shadow:inset 0 0 0 1px rgba(30,32,38,.22)}
+#materials .patch.seen{background:none;box-shadow:none;border-radius:0}
+#materials .patch.seen::before{content:none}
+#materials .large{align-self:center;height:auto;padding:4px}
 #materials .patch::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--c);opacity:calc(1 - var(--clear));box-shadow:inherit}
 :is(#materials,#scenes) .change{display:flex;flex-direction:column;gap:4px;padding:2px 0 8px 28px}
 #materials .field input[type=color]{flex:0 0 44px;box-shadow:none}

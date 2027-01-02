@@ -4,7 +4,7 @@
 use super::Pad;
 use super::command::PadError;
 use super::gather::Solid;
-use ludwig_book::json::{Out, ToJson};
+use ludwig_book::json::{Obj, Out, ToJson};
 use ludwig_book::matter::{MadeOf, Stock};
 use ludwig_book::pen::Colour;
 use ludwig_material::look::{Known, LIBRARY, Look};
@@ -87,16 +87,18 @@ impl Pad {
     }
 }
 
+/// What the window paints its picture by.
+fn shown(look: &Look, o: &mut Obj) {
+    o.field("colour", &Colour(look.colour)).field("clear", &look.clear);
+    o.field("gloss", &look.gloss).field("metal", &look.metal);
+}
+
 impl ToJson for OneView {
     fn write(&self, out: &mut Out) {
         let mut o = out.obj();
         o.field("id", &self.id).field("name", &self.name).field("kind", &self.kind);
-        o.field("colour", &Colour(self.look.colour))
-            .field("clear", &self.look.clear)
-            .field("gloss", &self.look.gloss)
-            .field("metal", &self.look.metal)
-            .field("solids", &self.solids);
-        o.field("own", &self.own).field("free", &self.free).field("held", &self.held);
+        shown(&self.look, &mut o);
+        o.field("solids", &self.solids).field("own", &self.own).field("free", &self.free).field("held", &self.held);
     }
 }
 
@@ -106,7 +108,9 @@ struct Offer(&'static Known);
 impl ToJson for Offer {
     fn write(&self, out: &mut Out) {
         let Known { name, look, .. } = self.0;
-        out.obj().field("name", name).field("colour", &Colour(look.colour)).field("clear", &look.clear);
+        let mut o = out.obj();
+        o.field("name", name);
+        shown(look, &mut o);
     }
 }
 

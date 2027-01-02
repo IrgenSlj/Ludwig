@@ -4,6 +4,7 @@
 import { PICKED } from './blue.js';
 import { Batch, CHOSEN, FALLEN, FOOT, LOOK, OWN, TINTED, TONE, UP } from './batch3d.js';
 import { Ground, shadows } from './ground3d.js';
+import { AWAY, IN_LIGHT, SHADED } from './lit3d.js';
 import { Pace } from './pace3d.js';
 import { CORNERS, PX, SHUT, SOFTLY, STANDS, Skies, after, back } from './sky3d.js';
 import { standing } from './zerocross.js';
@@ -23,8 +24,6 @@ export function says(looks) {
 /** Texels each way of what the sun sees, and of what one spot of the sky sees. With 2,048 for the sun a slanting edge was a stair of 1.5 px. */
 const [SEES, SKY] = [4096, 1024];
 
-/** A face that looks away has this share of its colour. */
-const AWAY = 'vec3(0.7308, 0.7175, 0.676)';
 /** What a command has in hand, towards us and away. */
 const HELD = 'vec3(0.663, 0.761, 0.941), vec3(0.361, 0.51, 0.78)';
 /** What is picked at rest: blue edges, so many px wide, and this much blue over its own colour, which is still told (V408). */
@@ -39,8 +38,6 @@ const FAR = 0.02;
 const CLOSED = 0.25;
 /** The same of the ground in soft light, where nothing else says how a solid stands on it. */
 const SOFT = 0.45;
-/** How much darker what lies in shadow is. */
-const SHADED = 0.3;
 /** Spots of the sky in one picture: what is seen from each fills a quarter of one map. */
 export const SPOTS = 4;
 // A face is lit by how far it looks at us; where there is a light, `lights` has it in shadow too, and in the shade of
@@ -139,6 +136,7 @@ flat in vec2 shine;
 flat in vec4 lit;
 flat in vec4 dark;
 out vec4 colour;
+${IN_LIGHT}
 void main() {
   float reached = 0.0;
   // Sixteen px weighted as a smooth curve has them, so an edge is no stair. The graphics mix each two by two, so four looks do.
@@ -151,23 +149,7 @@ void main() {
     vec2 much = mix(low, high, vec2(far));
     reached += much.x * much.y * texture(shadows, vec3(mix(first, last, vec2(far)) / ${SEES}.0, inlight.z));
   }
-  reached *= smoothstep(0.0, 0.15, sunny);
-  // A face that the light reaches aslant is darker, whatever a look says of its shadows.
-  float aslant = mix(0.6, 1.0, clamp(sunny, 0.0, 1.0));
-  vec3 left = 1.0 - ${SHADED} * (1.0 - aslant + takes * aslant * (1.0 - reached));
-  reached *= aslant;
-  colour = mix(dark, lit, mix(0.6, 1.0, clamp(facing, 0.0, 1.0)));
-  colour.rgb *= left;
-  if (shine.x + shine.y > 0.0) {
-    // Of what is matt nothing is mirrored. A metal mirrors all in its own colour; another thing a little of the white light, and more where it is seen aslant.
-    float wide = mix(0.7, 0.08, shine.x), slant = 1.0 - clamp(mirrors.z, 0.0, 1.0);
-    float around = mix(0.72, 1.1, smoothstep(-wide, wide, mirrors.y)); // the ground is as light as paper
-    float spark = pow(clamp(mirrors.x, 0.0, 1.0), exp2(1.0 + 7.0 * shine.x)) * shine.x * reached;
-    float much = shine.x * mix(0.05, 1.0, slant * slant * slant * slant * slant);
-    vec3 metal = lit.rgb * (around * mix(vec3(1.0), left, 0.667) + spark) + 0.3 * spark * lit.a;
-    vec3 other = mix(colour.rgb, vec3(around * lit.a), 0.6 * much) + 0.5 * spark * lit.a;
-    colour.rgb = min(mix(other, mix(colour.rgb, metal, 0.35 + 0.65 * shine.x), shine.y), vec3(lit.a));
-  }
+  colour = in_light(lit, dark, facing, sunny, reached, takes, mirrors, shine);
   ${sky ? CLOSES : whole ? SHUT(NEAR, GRAZED) : 'float shut = 0.0;'}
   colour.rgb *= 1.0 - ${CLOSED} * takes * shut;
 }`;

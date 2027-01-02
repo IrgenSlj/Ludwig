@@ -81,7 +81,7 @@ const IN_ORDER: Field = (
 );
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Lays the building's grid of named lines, or changes it.",
+    "Lays the grid of named lines, or changes it.",
     Entry::tool(&ludwig::GRID, hand::tool, Call::new(call, r#"{"steps_across":"3x6000 4500","steps_up":"2x5000"}"#))
         .controls(&[Control::Size, Control::Dash, Control::Colour]),
     &[

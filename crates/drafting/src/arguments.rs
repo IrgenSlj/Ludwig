@@ -34,14 +34,7 @@ const MATCH: Takes = Takes {
     id: "match",
     does: "Gives items or solids another's look and layer.",
     reads: false,
-    fields: &[
-        (
-            "like",
-            r#"{"type":"string","minLength":1,"description":"The id of the item or solid whose look they take."}"#,
-        ),
-        fields::ITEMS,
-        fields::PARTS,
-    ],
+    fields: &[fields::LIKE, fields::ITEMS, fields::PARTS],
 };
 const TO_FRONT: Takes =
     Takes { id: "to_front", does: "Lays items above all others on the sheet.", reads: false, fields: &[fields::ITEMS] };

@@ -196,6 +196,10 @@ pub(crate) const VALUES: Field = (
     "values",
     r#"{"type":"array","minItems":1,"items":{"type":"object","properties":{"name":{"type":"string","minLength":1},"to":{"type":["number","null"]}},"required":["name","to"],"additionalProperties":false},"description":"Named values in mm, each with the number it gets; null takes it away, so it is the type's or as drawn again.","for":{"recipe":"What is left out is as drawn."}}"#,
 );
+pub(crate) const LIKE: Field = (
+    "like",
+    r#"{"type":"string","minLength":1,"for":{"match":"The id of the item or solid whose look they take.","material":"The material that a new one begins as."}}"#,
+);
 pub(crate) const MATERIAL: Field = (
     "material",
     r#"{"anyOf":[{"enum":["LW-MASONRY","LW-STONE","LW-CONCRETE","LW-RC","LW-PRECAST","LW-LWC","LW-PLASTER","LW-SEALANT","LW-METAL","LW-TIMBER","LW-PANEL","LW-GLASS","LW-GROUND","LW-MADEGROUND","LW-SAND"]},{"type":["string","null"],"minLength":1}],"for":{"hatch":"What the section is of, by its catalogue name.","describe":"What the part is of: a material of the project or of the library by its name, as Oak, or its kind alone; null for none.","material":"Its name: one of the project, of the library, or a new one. The library: Painted steel, Stainless steel, Rusted steel, Aluminium, Zinc, Copper, Smooth concrete, Rough concrete, White concrete, Oak, Pine, Walnut, Plywood, Clear glass, Tinted glass, Milky glass, Red brick, Yellow brick, White brick, White plaster, Grey plaster, Travertine, Slate, Grass, Gravel."}}"#,

@@ -22,6 +22,24 @@ const reads = () => {
 /** Whom a tap is for, as the foot of the window says it. */
 const foot = () => document.querySelector('#materials .f-about').textContent;
 const press = (text) => [...document.querySelectorAll('#materials button')].find((b) => b.textContent.trim().startsWith(text) || b.title === text).click();
+/** The large picture of the material that is open: how much of it is painted, and its darkest and lightest point. */
+const pictured = () => {
+  const canvas = document.querySelector('#materials .large canvas');
+  const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+  let [n, dark, light] = [0, 765, 0];
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 255) continue;
+    const sum = data[i] + data[i + 1] + data[i + 2];
+    [n, dark, light] = [n + 1, Math.min(dark, sum), Math.max(light, sum)];
+  }
+  return { much: n / (canvas.width * canvas.height), dark, light };
+};
+/** Moves the slider of that name without letting it go. */
+const moves = ([name, value]) => {
+  const el = [...document.querySelectorAll('#materials .slider')].find((s) => s.textContent === name).querySelector('input');
+  el.value = value;
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+};
 /** How many points of the picture are blue, left of the windows. */
 const blue = async (png) => {
   const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
@@ -94,7 +112,23 @@ try {
     return [Math.round(field.left), field.left - name.left >= 60];
   }));
   check(lefts.length > 1 && lefts.every(([x, clear]) => clear && x === lefts[0][0]), `materials: the fields stand in line: ${JSON.stringify(lefts)}`);
+  // Its picture: a ball in a light, which follows a slider while a hand still moves it; then a slab. The book waits till the hand lets go.
+  const before = await on(tab, () => window.pad.pad.book());
+  await on(tab, moves, ['Matt to glossy', 0]);
+  const matt = await on(tab, pictured);
+  check(matt.much > 0.6 && matt.much < 0.75 && matt.light > matt.dark + 60, `materials: a ball that is round: ${JSON.stringify(matt)}`);
+  await on(tab, moves, ['Matt to glossy', 90]);
+  const glossy = await on(tab, pictured);
+  check(glossy.light > matt.light + 60, `materials: the light is mirrored in a glossy one: ${JSON.stringify([matt, glossy])}`);
   await shot(tab, 'SHOT');
+  check(await on(tab, () => [...document.querySelectorAll('#materials *')].every((el) => el.scrollWidth <= el.clientWidth + 1 || getComputedStyle(el).overflowX === 'visible')), 'materials: nothing in it runs out at the side');
+  await on(tab, moves, ['See through', 50]);
+  check((await on(tab, pictured)).much === 0, 'materials: what is clear lets through what is behind it');
+  for (const shape of ['cube', 'slab']) await on(tab, press, `Copper as a ${shape === 'cube' ? 'ball' : 'cube'}. Tap for a ${shape}`);
+  await on(tab, moves, ['See through', 0]);
+  const slab = await on(tab, pictured);
+  check(slab.much > 0.3 && slab.much < 0.55, `materials: a slab: ${JSON.stringify(slab)}`);
+  check((await on(tab, () => window.pad.pad.book())) === before, 'materials: nothing is changed while a hand moves it');
   check((await on(tab, blue, await tab.shot())) < 500, 'materials: nothing is blue before');
   await on(tab, () => {
     const el = document.querySelector('#materials input[type=color]');
@@ -113,6 +147,21 @@ try {
   check(await on(tab, () => [...document.querySelectorAll('#materials button')].find((x) => x.textContent === 'Remove').disabled), 'materials: what something is of stays');
   await on(tab, send, { do: 'undo' });
   await until(tab, () => JSON.parse(window.pad.pad.book()).materials[0].colour.toLowerCase(), (c) => c !== '#2040e0', 'materials: one undo takes the colour back');
+
+  // Another one begins as it, and its settings are open; then it is put wherever the first one is, and one undo takes that back.
+  await on(tab, press, 'Copy');
+  await until(tab, reads, (t) => t === 'Copper2, Copper 20', 'materials: a copy, which nothing is of yet');
+  await until(tab, () => document.querySelector('#materials .change input')?.value, (v) => v === 'Copper 2', 'materials: its settings are open');
+  check(await on(tab, () => !document.querySelector('#materials .change select')), 'materials: nothing is of it, so there is nothing to replace');
+  await on(tab, press, 'Change Copper');
+  await on(tab, () => {
+    const el = document.querySelector('#materials .change select');
+    el.value = 'Copper 2';
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await until(tab, reads, (t) => t === 'Copper0, Copper 22', 'materials: it is put wherever the other was');
+  await on(tab, send, { do: 'undo' });
+  await until(tab, reads, (t) => t === 'Copper2, Copper 20', 'materials: in one step');
   await tab.key('5', 2);
   await until(tab, reads, (t) => t === null, 'materials: Ctrl 5 shuts it');
 } finally {

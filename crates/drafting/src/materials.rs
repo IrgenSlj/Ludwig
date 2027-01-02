@@ -39,6 +39,11 @@ pub(crate) const COMMAND: Command = Command::new(
             "clear",
             r#"{"type":"number","minimum":0,"exclusiveMaximum":1,"description":"How much of what is behind it is seen: 0 nothing, 0.78 through clear glass."}"#,
         ),
+        fields::LIKE,
+        (
+            "replaces",
+            r#"{"type":"string","minLength":1,"description":"Puts it wherever this one is: a material of the project, or a kind."}"#,
+        ),
         fields::RENAME,
         fields::REMOVE,
     ],
@@ -76,47 +81,119 @@ fn missing(book: &Book, name: &str) -> String {
     )
 }
 
+/// What a solid is of already, by the name of a kind or of a material of the project.
+fn named(book: &Book, name: &str) -> Result<MadeOf, String> {
+    let kind = Material::ALL.into_iter().find(|m| m.name() == name.trim()).map(MadeOf::from);
+    kind.or_else(|| found(book, name).map(|m| MadeOf::Own(m.id()))).ok_or_else(|| missing(book, name.trim()))
+}
+
+/// What a call says of a material, beside its name.
+#[derive(Default, PartialEq)]
+struct Asked {
+    kind: Option<Material>,
+    colour: Option<Colour>,
+    gloss: Option<f64>,
+    metal: Option<bool>,
+    clear: Option<f64>,
+    rename: Option<String>,
+    like: Option<String>,
+    replaces: Option<String>,
+}
+
+impl Asked {
+    fn read(f: &Fields) -> Result<Self, Error> {
+        Ok(Self {
+            kind: f.opt("made_as")?,
+            colour: f.opt("colour")?,
+            gloss: f.opt("gloss")?,
+            metal: f.opt("metal")?,
+            clear: f.opt("clear")?,
+            rename: f.opt("rename")?,
+            like: f.opt("like")?,
+            replaces: f.opt("replaces")?,
+        })
+    }
+
+    /// What a new one of that name begins as: another that the project or the library has, or else as its kind looks.
+    fn begun(&self, book: &Book, name: &str) -> Result<MatterDef, String> {
+        let called = |def: MatterDef| MatterDef { name: name.to_owned(), ..def };
+        if let Some(like) = &self.like {
+            let own = found(book, like).map(|m| m.def.clone());
+            let other = own.or_else(|| known_as(like.trim()).map(MatterDef::from));
+            return other.map(called).ok_or_else(|| missing(book, like.trim()));
+        }
+        let made = |kind: Material| MatterDef { name: name.to_owned(), kind, look: kind.look() };
+        let known = known_as(name).map(MatterDef::from).or(self.kind.map(made));
+        known.ok_or_else(|| format!("{}, with `made_as`, its kind, or `like`, another", missing(book, name)))
+    }
+
+    /// The same with what the call says of it.
+    fn said_of(&self, was: MatterDef) -> MatterDef {
+        let look = Look {
+            colour: self.colour.map_or(was.look.colour, |c| c.0),
+            gloss: self.gloss.unwrap_or(was.look.gloss),
+            metal: self.metal.unwrap_or(was.look.metal),
+            clear: self.clear.unwrap_or(was.look.clear),
+        };
+        let name = self.rename.as_ref().map_or(was.name, |name| name.trim().to_owned());
+        MatterDef { name, kind: self.kind.unwrap_or(was.kind), look }
+    }
+}
+
+/// Puts the material `new` wherever `old` is, and says how many solids that are.
+fn put(cx: &mut Cx, new: MadeOf, old: &str) -> Result<Vec<Edit>, String> {
+    let was = named(cx.book, old)?;
+    if was == new {
+        return Err("a material cannot stand in place of itself".into());
+    }
+    let called = was.called(cx.book).unwrap_or(old).to_owned();
+    let edits = cx.book.put_for(&was, &new);
+    if edits.is_empty() {
+        return Err(format!("nothing is of {called}"));
+    }
+    let n = cx.book.stock().iter().find(|s| s.of == was).map_or(0, |s| s.solids.len());
+    cx.notes.push(format!("in place of {called}, on {n} solid{}", if n == 1 { "" } else { "s" }));
+    Ok(edits)
+}
+
 /// `{"material": "Oak"}` takes it from the library. With `"made_as"`, `"colour"`, `"gloss"`, `"metal"` or `"clear"` it is made, or
-/// changed with all that is of it; `"rename"` calls it otherwise, and `"remove": true` removes one that nothing is of.
+/// changed with all that is of it; `"like"` has a new one begin as another; `"rename"` calls it otherwise; `"replaces"` puts it
+/// wherever another is; and `"remove": true` removes one that nothing is of.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     if !cx.layered {
         return Err("a sketch has no materials".into());
     }
     let read = || {
         let f = Fields::of(args)?;
-        let kind = f.opt::<Material>("made_as")?;
-        let look =
-            (f.opt::<Colour>("colour")?, f.opt::<f64>("gloss")?, f.opt::<bool>("metal")?, f.opt::<f64>("clear")?);
-        Ok((f.req::<String>("material")?, kind, look, f.opt::<String>("rename")?, f.or("remove", false)?))
+        Ok((f.req::<String>("material")?, Asked::read(&f)?, f.or("remove", false)?))
     };
-    let (name, kind, look, rename, remove) = read().map_err(|e: Error| e.to_string())?;
+    let (name, asked, remove) = read().map_err(|e: Error| e.to_string())?;
     let name = name.trim();
     let own = found(cx.book, name);
     if remove {
         let own = own.ok_or_else(|| missing(cx.book, name))?;
-        if (kind, look, rename) != (None, (None, None, None, None), None) {
+        if asked != Asked::default() {
             return Err("`remove` is given alone with `material`".into());
         }
         return Ok(vec![Edit::DeleteMaterial { id: own.id() }]);
     }
-    // The library's, or else a new one that looks as its kind does.
-    let new = || {
-        let made = |kind: Material| MatterDef { name: name.to_owned(), kind, look: kind.look() };
-        let known = known_as(name).map(MatterDef::from).or(kind.map(made));
-        known.ok_or_else(|| format!("{}, with `made_as`, its kind", missing(cx.book, name)))
+    if let (Some(own), Some(_)) = (own, &asked.like) {
+        return Err(format!("{} is there already: `like` is for a new one", own.def.name));
+    }
+    let (id, mut edits) = match own {
+        Some(own) => {
+            let def = asked.said_of(own.def.clone());
+            let change = (def != own.def).then(|| Edit::SetMaterial { id: own.id(), def });
+            (own.id(), change.into_iter().collect())
+        }
+        None => {
+            let def = asked.said_of(asked.begun(cx.book, name)?);
+            let id = cx.ids.material(cx.book);
+            (id.clone(), vec![Edit::AddMaterial { id, def }])
+        }
     };
-    let was = own.map_or_else(new, |m| Ok(m.def.clone()))?;
-    let (colour, gloss, metal, clear) = look;
-    let look = Look {
-        colour: colour.map_or(was.look.colour, |c| c.0),
-        gloss: gloss.unwrap_or(was.look.gloss),
-        metal: metal.unwrap_or(was.look.metal),
-        clear: clear.unwrap_or(was.look.clear),
-    };
-    let called = rename.map_or(was.name, |name| name.trim().to_owned());
-    let def = MatterDef { name: called, kind: kind.unwrap_or(was.kind), look };
-    Ok(match own {
-        Some(own) => (def != own.def).then(|| Edit::SetMaterial { id: own.id(), def }).into_iter().collect(),
-        None => vec![Edit::AddMaterial { id: cx.ids.material(cx.book), def }],
-    })
+    if let Some(old) = &asked.replaces {
+        edits.extend(put(cx, MadeOf::Own(id), old)?);
+    }
+    Ok(edits)
 }
