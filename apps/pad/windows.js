@@ -394,8 +394,8 @@ export class Windows {
       }
       for (const [part, at] of goes) this.solids.go(part, at.kept ?? at.place, turns || to !== undefined ? undefined : seconds, part === v ? then : undefined);
       if (!goes.some(([part]) => part === v)) then();
-      const dressed = look === undefined ? [] : this.now.parts.filter((p) => this.looks(p) && (!show || parts.includes(p)));
-      for (const p of dressed) this.wears(p, dressed(look, p.dress, flat(p)), true);
+      const those = look === undefined ? [] : this.now.parts.filter((p) => this.looks(p) && (!show || parts.includes(p)));
+      for (const p of those) this.wears(p, dressed(look, p.dress, flat(p)), true);
       this.keep();
     };
     // What only moves in a view of 3D that is in sight touches nothing the person draws in: it waits for nobody.

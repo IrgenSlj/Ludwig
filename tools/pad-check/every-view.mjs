@@ -11,7 +11,7 @@ const call = (id, args) => {
   const { pad } = window.pad;
   return pad.commit(pad.call({ id, args }));
 };
-const sheet = (name) => window.pad.chrome.state.sheets.find((s) => s.name === name)?.id;
+const sheet = (name) => window.pad.chrome.state?.sheets.find((s) => s.name === name)?.id;
 /** Whether each drawing in sight, the one in hand first and the others as they lie in the window, has the colour of picking on it. */
 const blue = () => {
   const { windows } = window.pad;
