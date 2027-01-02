@@ -25,6 +25,8 @@ const FORMATS = {
 };
 /** Where a copy to hand on goes, in the question of Save as: `File::clean` has what is not in it. */
 const CLEAN = 'clean';
+/** The same for a packed file. */
+const PACKED = 'packed';
 /** A picture of a project, px, as sharp as a fine screen shows it. */
 const PICTURE = [286, 184];
 /** The widest image, px. */
@@ -65,6 +67,7 @@ export class FileWindow extends Hanging {
     this.slots = { project: `${slot}:project`, format: `${slot}:format` };
     // The open one: `{ id, name, at, changed }`; one saved as a file has no `id`, one never saved is null.
     this.project = kept(this.slots.project);
+    mies.packed = Boolean(this.project?.packed);
     const { kind, beam = 0.2, wide = 2400, inch = 300, paper = true } = kept(this.slots.format) ?? {};
     this.far = null; // how far the picture in full is that is painted now, 0 to 1 in `share`
     this.plotted = false; // what goes to the printer stands in the page already
@@ -252,8 +255,9 @@ export class FileWindow extends Hanging {
   /** Asks what it is called and where it goes; `then` follows, and `without` goes on unsaved. */
   saveAs(then = null, without = null) {
     const name = this.project?.name ?? this.named ?? (this.shown && typeof this.shown !== 'function' ? this.shown.name : 'New project');
-    this.asks = { name, file: Boolean(this.beside), then, without };
-    if (!this.open) this.toggle(), (this.asks = { name, file: Boolean(this.beside), then, without });
+    const asks = { name, file: this.mies.packed ? PACKED : Boolean(this.beside), then, without };
+    if (!this.open) this.toggle();
+    this.asks = asks;
     this.again();
     const input = this.body.querySelector('input');
     input?.focus();
@@ -291,11 +295,13 @@ export class FileWindow extends Hanging {
     const place = oneOf('Place', [
       ...(this.beside ? [] : [{ value: false, text: 'In this browser', pressed: !asks.file, title: 'Among your projects, as a picture' }]),
       { value: true, text: 'As a file', pressed: asks.file === true, title: 'A .mies file, among the downloads' },
+      { value: PACKED, text: 'Packed', pressed: asks.file === PACKED, title: 'A .mies file much smaller, for a very large project: it takes longer to save and opens as any other' },
       ...(asks.then ? [] : [{ value: CLEAN, text: 'Clean copy', pressed: asks.file === CLEAN, title: 'A .mies file to hand on, without what was deleted and without your talks. The open project stays as it is' }]),
     ], (file) => ((asks.file = file), this.again()));
     const save = async () => {
       this.asks = null;
       if (asks.file === CLEAN) return (await this.clean(asks.name)), this.again();
+      this.mies.packed = asks.file === PACKED;
       this.handle = this.project && (this.project.handle = undefined); // a place is asked for anew
       const done = await this.put({ id: asks.file ? undefined : crypto.randomUUID(), name: asks.name });
       if (done && asks.then) return asks.then();
@@ -327,7 +333,7 @@ export class FileWindow extends Hanging {
         return false;
       }
     }
-    this.is({ id, name, at: Date.now(), handle: id ? undefined : this.handle });
+    this.is({ id, name, at: Date.now(), handle: id ? undefined : this.handle, packed: this.mies.packed });
     await this.gather();
     return true;
   }
@@ -374,7 +380,7 @@ export class FileWindow extends Hanging {
 
   async enter(p) {
     const file = await this.projects.list().then((all) => all.find((one) => one.id === p.id)?.file, () => null);
-    if (file && (await this.load(await file.arrayBuffer()))) this.is({ id: p.id, name: p.name, at: p.at });
+    if (file && (await this.load(await file.arrayBuffer()))) this.is({ id: p.id, name: p.name, at: p.at, packed: this.mies.packed });
   }
 
   /** An empty drawing. */
@@ -539,7 +545,7 @@ export class FileWindow extends Hanging {
   /** Hands on a copy of what is open: without what was deleted, and without the talks. What is open stays so, and saved where it was. */
   async clean(name) {
     try {
-      const { blob, missing, told } = await this.mies.write(await this.whole(), [], true);
+      const { blob, missing, told } = await this.mies.write(await this.whole(), [], { clean: true, packed: false });
       this.book(blob, name);
       this.toast(`${told}.`);
       this.without(missing);
@@ -719,7 +725,7 @@ export class FileWindow extends Hanging {
       return false;
     }
     if (!this.send({ do: 'open', book: file.book })) return false;
-    this.mies.keep(file.beside).catch(() => this.toast('What the file holds beside its book is kept only until this page is closed'));
+    this.mies.keep(file.beside, file.packed).catch(() => this.toast('What the file holds beside its book is kept only until this page is closed'));
     this.is(null); // it came from elsewhere: it is no project of this browser yet
     this.close();
     return true;

@@ -140,6 +140,31 @@ try {
   });
   check(copied === 'Kiosk.mies,true,0,true,true', `file: a clean copy: ${copied}`);
 
+  // A packed file is smaller, opens as any other, and is packed again when it is saved, until it is saved as a plain one.
+  const packs = await on(tab, async () => {
+    const { file } = window.pad.chrome;
+    let blob;
+    window.showSaveFilePicker = async () => ({ createWritable: async () => ({ write: async (b) => void (blob = b), close: async () => {} }) });
+    const keys = () => [...document.querySelectorAll('#file button')];
+    const saves = async (place) => {
+      file.saveAs();
+      const was = keys().find((b) => b.ariaPressed === 'true' && ['In this browser', 'As a file', 'Packed'].includes(b.textContent)).textContent;
+      if (place) keys().find((b) => b.textContent === place).click();
+      document.querySelector('#file .yes').click();
+      await new Promise((r) => setTimeout(r, 400));
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      return [was, bytes.length, await file.mies.read(bytes)];
+    };
+    const plain = await saves('As a file');
+    const packed = await saves('Packed');
+    const again = await saves(null);
+    const back = await saves('As a file');
+    return [
+      packed[1] < 0.8 * plain[1], packed[2].packed, packed[2].book === plain[2].book, again[0], again[1] === packed[1], back[0], back[1] === plain[1], back[2].packed,
+    ].join();
+  });
+  check(packs === 'true,true,true,Packed,true,Packed,true,false', `file: a packed file: ${packs}`);
+
   // A project gets another name in place, the open one too: Enter keeps it, Escape and an empty name leave the old one.
   await tab.open(url());
   await ready(tab);

@@ -18,13 +18,14 @@ export class Mies {
    */
   constructor({ pad, files, pictures, named, name }) {
     Object.assign(this, { pad, files, pictures, named, name });
+    this.packed = false; // whether the open project goes into packed files
     this.came = null; // hears that another book's parts are here
     this.beside = name ? pictures.beside(name).catch(() => []) : [];
   }
 
   /** The file for `book`, but for its parts named in `less`; `missing` counts the pictures this browser does not have.
    *  A `clean` one is to hand on, without what was deleted and without the talks; `told` says what that was. */
-  async write(book, less = [], clean = false) {
+  async write(book, less = [], { clean = false, packed = this.packed } = {}) {
     const parts = (await this.beside).filter((p) => !less.includes(p.name));
     let missing = 0;
     for (const hash of this.named()) {
@@ -32,31 +33,32 @@ export class Mies {
       if (blob) parts.push({ name: MEDIA + hash, blob });
       else missing++;
     }
-    const { bytes, told } = await this.files.save(book, parts, clean);
+    const { bytes, told } = await this.files.save(book, parts, { clean, packed });
     return { blob: new Blob([bytes], { type: TYPE }), missing, told };
   }
 
   /** What a program that keeps the file is given for `book`: the text alone where nothing stands beside it, as the program
-   *  makes the file itself and this runs after every change. */
+   *  makes the file itself and this runs after every change. It knows by its file whether that is a packed one. */
   async pack(book) {
     if (!this.named().length && !(await this.beside).length) return new Blob([book]);
-    return (await this.write(book)).blob;
+    return (await this.write(book, [], { packed: false })).blob;
   }
 
   /** The book in a file's bytes. Its pictures are stored; `keep` its other parts once the book is open. */
   async read(bytes) {
-    const { book, parts } = bytes.length < LARGE ? this.pad.apart(bytes) : await this.files.open(bytes);
+    const { book, parts, packed } = bytes.length < LARGE ? this.pad.apart(bytes) : await this.files.open(bytes);
     await new Promise((go) => setTimeout(go)); // a hand fits between the file unpacked and the book read
     const beside = [];
     for (const part of parts) {
       if (part.name.startsWith(MEDIA)) await this.pictures.store(part.blob); // a picture is read when it is drawn
       else beside.push(part);
     }
-    return { book, beside };
+    return { book, beside, packed };
   }
 
-  /** From now on the open book has these parts beside it. */
-  async keep(beside) {
+  /** From now on the open book has these parts beside it, and goes into a `packed` file or a plain one. */
+  async keep(beside, packed = false) {
+    this.packed = packed;
     this.beside = beside;
     this.came?.();
     if (this.name) await this.pictures.keepBeside(this.name, beside);

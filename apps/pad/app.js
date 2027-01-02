@@ -158,8 +158,8 @@ async function main() {
           }),
         pack: () => chrome.file.mies.pack(pad.book()),
         unpack: async (bytes) => {
-          const { book, beside } = await chrome.file.mies.read(bytes);
-          chrome.file.mies.keep(beside);
+          const { book, beside, packed } = await chrome.file.mies.read(bytes);
+          chrome.file.mies.keep(beside, packed);
           return book;
         },
         report,

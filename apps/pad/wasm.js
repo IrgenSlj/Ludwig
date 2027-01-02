@@ -159,12 +159,12 @@ export class Files {
   }
 
   /** The `.mies` file that holds `book` and `parts`, `{ name, blob }` each: its bytes, and in words what is not in it where it is `clean`,
-   *  without what was deleted and without the talks. */
-  async save(book, parts, clean = false) {
+   *  without what was deleted and without the talks. A `packed` one is smaller and takes longer. */
+  async save(book, parts, { clean = false, packed = false } = {}) {
     const text = enc.encode(book);
     const all = await Promise.all(parts.map(({ blob }) => blob.arrayBuffer()));
     const rows = parts.map(({ name, blob }) => ({ name, type: blob.type, size: blob.size }));
-    const head = enc.encode(`${JSON.stringify({ book: text.length, parts: rows, clean })}\n`);
+    const head = enc.encode(`${JSON.stringify({ book: text.length, parts: rows, packed, clean })}\n`);
     const message = new Uint8Array(await new Blob([head, text, ...all]).arrayBuffer());
     return this.ask(message, (x, read) => written(x, x.files_save(message.length), read));
   }
@@ -191,7 +191,7 @@ function taken(message) {
   const head = JSON.parse(dec.decode(message.subarray(0, at)));
   const next = (size) => message.subarray(at, (at += size));
   const book = dec.decode(next(head.book));
-  return { book, parts: head.parts.map(({ name, type, size }) => ({ name, blob: new Blob([next(size)], { type }) })) };
+  return { book, packed: Boolean(head.packed), parts: head.parts.map(({ name, type, size }) => ({ name, blob: new Blob([next(size)], { type }) })) };
 }
 
 /** What a call answered, and the bytes of it. */
@@ -215,7 +215,7 @@ export class Pad {
     this.fx = this.x.pad_new(seed >>> 0, epoch);
   }
 
-  /** Takes a saved file's bytes apart: the text of its book, and its other parts, `{ name, blob }` each; throws with the reason. The open book stays. */
+  /** Takes a saved file's bytes apart: the text of its book, whether it is `packed`, and its other parts, `{ name, blob }` each; throws with the reason. The open book stays. */
   apart(file) {
     return taken(served(this.x, 'pad_apart', file));
   }

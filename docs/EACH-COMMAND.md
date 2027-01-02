@@ -93,6 +93,7 @@ What holds for all of them, and their keys, stands in [COMMANDS](COMMANDS.md). `
   The outline that a command drew for its solid, as Box does, goes with it; one that was there before stays, and so does one that another solid stands on.
   What a Subtract, a Union or an Intersect used up goes with the result.
 - **Of a solid in several places, the first counts** (V539): what is joined to it or taken out of it is so as it lies at the first place, and every place shows the same. The words at the pointer and the answer of a call say so.
+- **Save as, Packed** (V586): a file much smaller, for a very large project. It opens as any other, and is packed again when it is saved, until it is saved as a plain one. `ludwig draft pack BOOK NEW` and `unpack` do the same.
 - **Save as, Clean copy** (V539): a file to hand on, without what was deleted, the pictures only that showed, and the talks. What is deleted stays where something in sight names it, as a layer whose look its lines keep. The open project stays as it is, with all it has. `ludwig draft clean BOOK NEW` does the same.
 - **A cut can keep its cutter** (3.21 c): "Stays in sight" among the values of Subtract, by call `"stays": true`. The column stays a solid of its own in every view, the beam is cut to it, and each is moved,
   copied and deleted by itself. Without it the cutter is used up and goes along with what it cuts. `"apart": true` without `with` undoes all cuts of a solid.
