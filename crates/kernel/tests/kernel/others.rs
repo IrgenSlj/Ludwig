@@ -216,3 +216,94 @@ fn a_ring_with_two_seams_is_read() {
     let face = t.face(ring, true, &[(long, true), (short, true), (long, false), (short, false)]);
     holds(&t.read(&[face]), 80.0 * PI * PI, 80.0 * PI * PI);
 }
+
+/// The piece of a cone beyond a plane, its foot 5 mm wide and its tip 5 mm up. It starts at the chord 3 mm from the axis, where the
+/// plane and the foot meet; `curve` is the line of its other edge there, and the plane looks back along `n`. What it holds is the cone
+/// from the tip over the foot's piece, with the one over the plane's piece of this area and distance put to it.
+fn slice(t: Text, curve: usize, n: [f64; 3], [flat, away, side]: [f64; 3]) {
+    let mut t = t;
+    let (one, two) = ([3.0, 4.0, 0.0], [3.0, -4.0, 0.0]);
+    let (a, b) = (t.vertex(one), t.vertex(two));
+    let (at, down, face) = (t.frame([0.0; 3], UP), t.frame([0.0; 3], DOWN), t.point(one));
+    let round = t.add(&format!("CIRCLE('',#{at},5.)"));
+    let rim = t.add(&format!("EDGE_CURVE('',#{b},#{a},#{round},.T.)"));
+    let chord = t.straight((b, two), (a, one));
+    let bend = t.add(&format!("EDGE_CURVE('',#{a},#{b},#{curve},.T.)"));
+    let n = t.dir(n);
+    let cut = t.add(&format!("AXIS2_PLACEMENT_3D('',#{face},#{n},$)"));
+    let cone = t.add(&format!("CONICAL_SURFACE('',#{down},5.,0.785398163397448)"));
+    let [under, cut] = [at, cut].map(|at| t.add(&format!("PLANE('',#{at})")));
+    let faces = [
+        t.face(under, false, &[(rim, false), (chord, true)]),
+        t.face(cut, true, &[(chord, false), (bend, false)]),
+        t.face(cone, true, &[(rim, true), (bend, true)]),
+    ];
+    let m = t.read(&faces).body.measures();
+    let foot = 25.0 * 0.6f64.acos() - 12.0;
+    let (volume, area) = ((5.0 * foot + away * flat) / 3.0, foot + flat + 2.0f64.sqrt() * side);
+    // The curve is within a millionth of a millimetre of the true one.
+    assert!((m.volume - volume).abs() < 1e-6 * area && (m.area - area).abs() < 1e-5, "{m:?}: {volume}, {area}");
+}
+
+/// A plane along the cone's side cuts it in a parabola, which three points of a spline hold exactly. The tip is in the piece.
+#[test]
+fn a_parabola_is_read_as_a_spline_and_by_its_name() {
+    let side = 25.0 * 0.8f64.asin() + 28.0 / 3.0;
+    let told = [128.0 / (3.0 * 2.0f64.sqrt()), 2.0f64.sqrt(), side];
+    let mut t = Text::new(MILLI);
+    let points = [[3.0, 4.0, 0.0], [-5.0, 0.0, 8.0], [3.0, -4.0, 0.0]].map(|p| t.point(p)).to_vec();
+    let points = list(points);
+    let curve = t.add(&format!(
+        "B_SPLINE_CURVE_WITH_KNOTS('',2,({points}),.PARABOLIC_ARC.,.F.,.F.,(3,3),(-1.,1.),.UNSPECIFIED.)"
+    ));
+    slice(t, curve, [-1.0, 0.0, -1.0], told);
+    // On its plane y² = 4 f x: 16 across at the chord, which lies 4√2 down from the top.
+    let mut t = Text::new(MILLI);
+    let (top, n, down) = (t.point([-1.0, 0.0, 4.0]), t.dir([1.0, 0.0, 1.0]), t.dir([1.0, 0.0, -1.0]));
+    let at = t.add(&format!("AXIS2_PLACEMENT_3D('',#{top},#{n},#{down})"));
+    let curve = t.add(&format!("PARABOLA('',#{at},{:?})", 0.5f64.sqrt()));
+    slice(t, curve, [-1.0, 0.0, -1.0], told);
+}
+
+/// A plane beside the axis cuts a hyperbola, (5 - z)² - y² = 9.
+#[test]
+fn a_hyperbola_is_read() {
+    let mut t = Text::new(MILLI);
+    let (middle, n, down) = (t.point([3.0, 0.0, 5.0]), t.dir([1.0, 0.0, 0.0]), t.dir([0.0, 0.0, -1.0]));
+    let at = t.add(&format!("AXIS2_PLACEMENT_3D('',#{middle},#{n},#{down})"));
+    let curve = t.add(&format!("HYPERBOLA('',#{at},3.,3.)"));
+    // The tip lies on the far side of the plane, so the cone over this face is taken away.
+    slice(t, curve, [-1.0, 0.0, 0.0], [20.0 - 9.0 * 3.0f64.ln(), -3.0, 25.0 * 0.6f64.acos() - 12.0]);
+}
+
+/// A rod cut aslant, its ellipse told as a spline with weights that closes in one corner, where the seam ends.
+#[test]
+fn a_closed_spline_with_weights_is_read() {
+    let mut t = Text::new(MILLI);
+    let (low, high) = ([3.0, 0.0, 0.0], [3.0, 0.0, 12.25]);
+    let (a, b) = (t.vertex(low), t.vertex(high));
+    let foot = t.round(a, [0.0; 3], UP, 3.0);
+    let round = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1), (1, 0)];
+    let points = round.map(|(x, y)| t.point([3.0 * f64::from(x), 3.0 * f64::from(y), 10.0 + 2.25 * f64::from(x)]));
+    let (points, w) = (list(points.to_vec()), 0.5f64.sqrt());
+    let curve = t.add(&format!(
+        "(BOUNDED_CURVE() B_SPLINE_CURVE(2,({points}),.UNSPECIFIED.,.T.,.F.) \
+         B_SPLINE_CURVE_WITH_KNOTS((3,2,2,2,3),(0.,1.,2.,3.,4.),.UNSPECIFIED.) CURVE() GEOMETRIC_REPRESENTATION_ITEM() \
+         RATIONAL_B_SPLINE_CURVE((1.,{w:?},1.,{w:?},1.,{w:?},1.,{w:?},1.)) REPRESENTATION_ITEM(''))"
+    ));
+    let head = t.add(&format!("EDGE_CURVE('',#{b},#{b},#{curve},.T.)"));
+    let seam = t.straight((a, low), (b, high));
+    let (at, top) = (t.frame([0.0; 3], UP), t.point([0.0, 0.0, 10.0]));
+    let n = t.dir([-0.75, 0.0, 1.0]);
+    let top = t.add(&format!("AXIS2_PLACEMENT_3D('',#{top},#{n},$)"));
+    let side = t.add(&format!("CYLINDRICAL_SURFACE('',#{at},3.)"));
+    let [under, over] = [at, top].map(|at| t.add(&format!("PLANE('',#{at})")));
+    let faces = [
+        t.face(side, true, &[(foot, true), (seam, true), (head, false), (seam, false)]),
+        t.face(under, false, &[(foot, false)]),
+        t.face(over, true, &[(head, true)]),
+    ];
+    let m = t.read(&faces).body.measures();
+    let (volume, area) = (90.0 * PI, 80.25 * PI);
+    assert!((m.volume - volume).abs() < 1e-6 * area && (m.area - area).abs() < 1e-5, "{m:?}: {volume}, {area}");
+}

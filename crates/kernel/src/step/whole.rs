@@ -3,9 +3,12 @@
 
 use super::read::Unread;
 use crate::draft::{Bend, Draft, DraftArc, DraftFace, Meridian, Step, Surface, Turned, Vertex};
+use crate::fitted::{turns_back, wide};
+use crate::oval::Turn;
 use crate::turned::spoke;
+use ludwig_math::fitted::Fitted;
 use ludwig_math::num::{atan2, cos, normalize_angle, sin};
-use ludwig_math::oval::OvalArc;
+use ludwig_math::oval::{Form, OvalArc};
 use ludwig_math::tol::Tol;
 use ludwig_math::transform::Frame;
 use ludwig_math::vec::{Dir3, Point3, Vec3};
@@ -20,6 +23,33 @@ pub(super) type Curve = (Point3, Dir3, Bend);
 pub(super) struct Edge {
     pub ends: [usize; 2],
     pub curve: Option<Curve>,
+}
+
+/// Where an edge runs, from its one end to its other.
+pub(super) enum Run {
+    Straight([Point3; 2]),
+    Oval(OvalArc),
+    Fitted(Fitted),
+}
+
+impl Run {
+    /// A place by the share of the edge before it.
+    fn at(&self, part: f64) -> Point3 {
+        match self {
+            Run::Straight([a, b]) => a.lerp(*b, part),
+            Run::Oval(arc) => arc.at(arc.from + arc.sweep * part),
+            Run::Fitted(f) => f.at(f.whole() * part),
+        }
+    }
+
+    /// So many pieces show how it goes.
+    fn pieces(&self, round: u32) -> u32 {
+        match self {
+            Run::Straight(_) => 1,
+            Run::Oval(_) => round,
+            Run::Fitted(f) => round.max(4 * f.count() as u32),
+        }
+    }
 }
 
 /// An edge used by a face, and whether it runs forward there.
@@ -111,13 +141,11 @@ impl Rough {
             faces.extend(self.parted(face)?);
         }
         for e in 0..self.edges.len() {
-            if self.edges[e].ends[0] == self.edges[e].ends[1]
-                && !self.parts.contains_key(&e)
-                && let Some(arc) = self.oval(e)
-            {
-                self.part(e, arc.at(arc.from + PI));
+            if self.edges[e].ends[0] == self.edges[e].ends[1] && !self.parts.contains_key(&e) {
+                self.part(e, self.run(e).at(0.5));
             }
         }
+        faces.iter().for_each(|f| self.one_way(f));
         for face in &mut faces {
             face.loops = face.loops.iter().map(|l| self.pieces(l)).collect();
             if !face.outlined {
@@ -125,6 +153,29 @@ impl Rough {
             }
         }
         Ok(self.draft(faces))
+    }
+
+    /// Parts the fitted edges of a round face where they turn back round its axis, and lets none go far round in one piece.
+    fn one_way(&mut self, face: &Whole) {
+        let axis = match &face.surface {
+            Surface::Cylinder(c) => c.axis,
+            Surface::Turned(t) => t.axis,
+            Surface::Plane(_) | Surface::Rising(_) => return,
+        };
+        for (e, _) in face.loops.iter().flat_map(|l| self.pieces(l)).collect::<Vec<Use>>() {
+            let Run::Fitted(f) = self.run(e) else { continue };
+            let turns: Vec<Point3> = turns_back(&f, &axis).into_iter().map(|t| f.at(t)).collect();
+            if let Some(short) = f.parted(|piece| wide(&axis, piece)) {
+                self.edges[e].curve = fitted(short);
+            }
+            let mut last = e;
+            for p in turns {
+                if self.edges[last].ends.iter().all(|v| self.at(*v).distance(p) > self.within) {
+                    self.part(last, p);
+                    last = self.parts[&last][1];
+                }
+            }
+        }
     }
 
     /// The faces with the vertices and arcs that they use, numbered as they were.
@@ -168,13 +219,22 @@ impl Rough {
         self.vertices[v].at
     }
 
-    /// A curved edge with where it starts and how far it goes.
+    /// An edge with where it starts and how far it goes.
+    pub fn run(&self, e: usize) -> Run {
+        if let Some((_, _, Bend::Fitted(f))) = &self.edges[e].curve {
+            return Run::Fitted(f.clone());
+        }
+        self.oval(e).map_or_else(|| Run::Straight(self.edges[e].ends.map(|v| self.at(v))), Run::Oval)
+    }
+
+    /// The same of one on a circle or an ellipse.
     pub fn oval(&self, e: usize) -> Option<OvalArc> {
         let Edge { ends, curve } = &self.edges[e];
         let (center, axis, bend) = curve.clone()?;
         let [a, b] = ends.map(|v| self.at(v));
         let (long, short) = match bend {
             Bend::Oval { long, short } => (long, axis.vec().cross(long) * (short / long.length())),
+            Bend::Fitted(_) => return None,
             _ => (a - center, axis.vec().cross(a - center)),
         };
         let angle = |p: Point3| {
@@ -188,24 +248,24 @@ impl Rough {
 
     /// Points along an edge, its ends among them.
     pub fn along(&self, e: usize) -> Vec<Point3> {
-        const PIECES: u32 = 16;
-        let [a, b] = self.edges[e].ends.map(|v| self.at(v));
-        match self.oval(e) {
-            None => vec![a, b],
-            Some(arc) => {
-                (0..=PIECES).map(|i| arc.at(arc.from + arc.sweep * f64::from(i) / f64::from(PIECES))).collect()
-            }
-        }
+        let run = self.run(e);
+        let many = run.pieces(16);
+        (0..=many).map(|i| run.at(f64::from(i) / f64::from(many))).collect()
     }
 
     /// Points along an edge, so near each other that the way round between two of them is told: by the tip of a cone or the pole of
     /// a ball half a turn may take no longer than a hair.
     pub fn along_way(&self, e: usize, way: &Way) -> Vec<Point3> {
-        let Some(arc) = self.oval(e) else { return self.along(e) };
-        let mut all = vec![arc.at(arc.from)];
-        let mut open: Vec<(f64, f64)> = (0..8).rev().map(|i| (f64::from(i) / 8.0, f64::from(i + 1) / 8.0)).collect();
+        let run = self.run(e);
+        if let Run::Straight(ends) = run {
+            return ends.into();
+        }
+        let many = run.pieces(8);
+        let share = |i: u32| f64::from(i) / f64::from(many);
+        let mut all = vec![run.at(0.0)];
+        let mut open: Vec<(f64, f64)> = (0..many).rev().map(|i| (share(i), share(i + 1))).collect();
         while let Some((from, to)) = open.pop() {
-            let [p, q] = [from, to].map(|part| arc.at(arc.from + arc.sweep * part));
+            let [p, q] = [from, to].map(|part| run.at(part));
             let by = normalize_angle(way.angle(q) - way.angle(p) + PI) - PI;
             if by.abs() > 0.5 && to - from > 1e-12 {
                 let half = 0.5 * (from + to);
@@ -223,7 +283,15 @@ impl Rough {
         self.vertices.push(Vertex { at, tol: Tol::RESOLUTION });
         let Edge { ends: [a, b], curve } = self.edges[e].clone();
         let next = self.edges.len();
-        self.edges.extend([Edge { ends: [a, v], curve: curve.clone() }, Edge { ends: [v, b], curve }]);
+        let [one, two] = match &curve {
+            Some((_, _, Bend::Fitted(f))) => {
+                let t = f.nearest(at);
+                // At an end there is no second part; the check then names the edge.
+                [[0.0, t], [t, f.whole()]].map(|part| fitted(f.part(part).unwrap_or_else(|| f.clone())))
+            }
+            _ => [curve.clone(), curve],
+        };
+        self.edges.extend([Edge { ends: [a, v], curve: one }, Edge { ends: [v, b], curve: two }]);
         self.parts.insert(e, [next, next + 1]);
         v
     }
@@ -365,15 +433,9 @@ impl Rough {
 
     /// The points of an edge at an angle, its ends perhaps among them; `None` when all of it may be there.
     fn crossed(&self, e: usize, way: &Way, angle: f64) -> Option<Vec<Point3>> {
-        let [a, b] = self.edges[e].ends.map(|v| self.at(v));
         let (Way::Round(axis) | Way::Bar { axis, .. }) = way;
-        let arc = self.oval(e);
-        let along = match &arc {
-            None => self.off(way, a, angle).max(self.off(way, b, angle)),
-            Some(arc) => (0..=4)
-                .map(|i| arc.at(arc.from + arc.sweep * f64::from(i) / 4.0))
-                .fold(0.0, |most, p| self.off(way, p, angle).max(most)),
-        };
+        let run = self.run(e);
+        let along = (0..=4).map(|i| run.at(f64::from(i) / 4.0)).fold(0.0, |most, p| self.off(way, p, angle).max(most));
         if along <= self.within {
             return None;
         }
@@ -381,7 +443,7 @@ impl Rough {
         let (across, from) = match way {
             Way::Round(_) => (spoke(axis, angle + 0.5 * PI), axis.origin),
             Way::Bar { .. } => {
-                let center = arc.as_ref()?.center;
+                let Run::Oval(OvalArc { center, .. }) = run else { return None };
                 let at = axis.to_local(center);
                 // Only a circle of the bar changes this angle, not one round the axis.
                 if at.x.hypot(at.y) <= self.within {
@@ -392,12 +454,16 @@ impl Rough {
             }
         };
         let off = |p: Point3| (p - from).dot(across);
-        let points = match arc {
-            None => {
+        let points = match run {
+            Run::Straight([a, b]) => {
                 let (s, t) = (off(a), off(b));
                 if (s < 0.0) == (t < 0.0) { vec![] } else { vec![a.lerp(b, s / (s - t))] }
             }
-            Some(arc) => {
+            Run::Fitted(f) => {
+                let form = Form { origin: from, squares: vec![], line: across, level: 0.0 };
+                f.stops(&form).into_iter().map(|t| f.at(t)).filter(|p| off(*p).abs() <= self.within).collect()
+            }
+            Run::Oval(arc) => {
                 let (c, s, d) = (across.dot(arc.long), across.dot(arc.short), off(arc.center));
                 let most = c.hypot(s);
                 if d.abs() >= most {
@@ -555,6 +621,11 @@ impl Rough {
         };
         [(0, 0), (0, 1), (1, 0), (1, 1)].map(patch).into()
     }
+}
+
+pub(super) fn fitted(f: Fitted) -> Option<Curve> {
+    let Turn { center, axis, bend } = Turn::fitted(f);
+    Some((center, axis, bend))
 }
 
 /// The axis of the circle round a bar at one angle: from the way out to the way up, or the way back.

@@ -7,6 +7,7 @@
 mod read;
 mod round;
 mod solid;
+mod spline;
 mod text;
 mod whole;
 

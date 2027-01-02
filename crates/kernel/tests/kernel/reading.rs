@@ -1,10 +1,10 @@
 //! STEP files read: what was written comes back the same, and a text that is damaged is refused, never more than that.
 
 use crate::cones::{above, cone};
-use crate::rig::{cuboid, frame, inside_out, moved, prism, rect, with};
+use crate::rig::{circle, cuboid, frame, inside_out, moved, prism, rect, round_prism, with};
 use crate::round_booleans::{free, how, place};
 use crate::turns::{about_y, half, outline};
-use ludwig_kernel::{Body, Exported, Imported, Refusal, Unread, join, read_step, step};
+use ludwig_kernel::{Body, Exported, Imported, Join, Refusal, Unread, join, read_step, step};
 use ludwig_math::area::Span;
 use ludwig_math::transform::Transform;
 use ludwig_math::vec::{Dir3, Point3, Vec3};
@@ -37,7 +37,11 @@ fn back(body: &Body) -> Imported {
     // A place a million units off has fewer digits left for its shape.
     let off = 1e-15 * size;
     assert!((m.area - n.area).abs() <= (1e-11 + off) * m.area.max(1.0) * 10.0, "{} for {}", n.area, m.area);
-    assert!((m.volume - n.volume).abs() <= 1e-11 * m.volume + 1e2 * off * m.area, "{} for {}", n.volume, m.volume);
+    // Along a fitted edge its two faces stand some 1e-7 mm apart, so a volume hangs by so much on the corner that it is summed from: the
+    // first, which is another one here.
+    let open = if text.contains("B_SPLINE") { 1e-9 * m.area } else { 0.0 };
+    let within = 1e-11 * m.volume + 1e2 * off * m.area + open;
+    assert!((m.volume - n.volume).abs() <= within, "{} for {}", n.volume, m.volume);
     let kinds = |text: &str| -> Vec<String> {
         let mut all: Vec<String> =
             text.lines().filter_map(|l| Some(l.split_once('=')?.1.split('(').next()?.to_owned())).collect();
@@ -71,6 +75,37 @@ fn balls_and_lenses_come_back() {
         let body = arc(middle).unwrap().body;
         back(&body);
         back(&body.placed(&Transform::rotation(Point3::ORIGIN, Dir3::X, 33.0)).unwrap());
+    }
+}
+
+/// A cone with a bar leaned through it, its edges curves that no closed form holds.
+fn flue(how: Join) -> Body {
+    let lean =
+        Transform::rotation(Point3::ORIGIN, Dir3::X, 25.0).then(&Transform::translation(Vec3::new(9.0, 12.0, 0.0)));
+    let bar = Body::new(moved(round_prism(&circle(0.0, 0.0, 6.0), &[], -90.0, 180.0), &lean)).unwrap();
+    join(&cone(40.0, 0.0, 50.0), &bar, how).unwrap().body
+}
+
+#[test]
+fn fitted_edges_come_back() {
+    let steep =
+        [Join::Common, Join::Cut].map(|how| join(&cone(40.0, 0.0, 40.0), &above(20.0, 70.0, 25.0), how).unwrap().body);
+    let flues = [Join::Union, Join::Cut, Join::Common].map(flue);
+    for body in steep.iter().chain(&flues) {
+        assert!(written(body).contains("B_SPLINE_CURVE_WITH_KNOTS"));
+        back(body);
+        back(&body.placed(&Transform::rotation(Point3::ORIGIN, Dir3::X, 33.0)).unwrap());
+    }
+}
+
+#[test]
+fn a_curve_that_does_not_fit_its_knots_is_named() {
+    let text = written(&flue(Join::Common));
+    let line = text.lines().find(|l| l.contains("B_SPLINE")).unwrap();
+    let id = line.split('=').next().unwrap();
+    for (a, b) in [("('',3,", "('',2,"), (",(4,", ",(3,"), (",(0.", ",(1."), ("('',3,", "('',99,")] {
+        let wrong = read_step(&text.replacen(line, &line.replacen(a, b, 1), 1)).unwrap_err().to_string();
+        assert!(wrong.starts_with(&format!("{id} should be or have ")), "{a} to {b}: {wrong}");
     }
 }
 
@@ -183,6 +218,18 @@ proptest! {
             }
         }
         _ = read_step(std::str::from_utf8(&text).unwrap());
+    }
+
+    /// The same done to the lines of its curves alone.
+    #[test]
+    fn a_damaged_curve_does_no_harm(line in 0.0..1.0f64, at in 0.0..1.0f64, how in 0..3u8, sign in "[(),.*$0-9E-]") {
+        let text = written(&flue(Join::Common));
+        let curves: Vec<&str> = text.lines().filter(|l| l.contains("B_SPLINE")).collect();
+        let was = curves[(line * curves.len() as f64) as usize];
+        let at = (at * was.len() as f64) as usize;
+        let rest = if how == 2 { at } else { at + 1 };
+        let now = [&was[..at], if how == 1 { "" } else { &sign }, &was[rest..]].concat();
+        _ = read_step(&text.replacen(was, &now, 1));
     }
 
     #[test]

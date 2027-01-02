@@ -151,7 +151,10 @@ a reflected place reverses its edge order, keeping the outside and holes wound a
 - **Others' files:** a seam is taken out and a face that goes right round becomes two, for no face of ours meets itself; a ball gets an axis
   clear of its edges. Units come from the file. Checked on random cuts against a formula or the other kernel.
   A part more than 1 in 1,000 off the volume or area its file tells is refused.
-- **Left:** fitted curves, and the command (what an opened part is in a book).
+- **Fitted curves (2027-01-02):** a spline without weights up to the third degree comes over as it is, point for point; any other spline,
+  a parabola and a hyperbola become cubics within half the resolution. An edge that closes on itself is halved, and one that turns back
+  round its face's axis is parted there, for an edge of ours runs one way. A curve may lie as far off its faces as the file says of itself.
+- **Left:** fitted surfaces, for the kernel has none, and the command (what an opened part is in a book).
 
 ## Edges are rounded on the body itself (K5b, 2026-12-23)
 

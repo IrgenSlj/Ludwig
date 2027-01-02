@@ -15,6 +15,17 @@ use ludwig_math::vec::{Dir2, Point2, Point3, Vec2, Vec3};
 use std::f64::consts::{PI, TAU};
 use std::sync::Arc;
 
+/// Where it turns back round an axis, as parameters: an edge runs one way alone.
+pub(crate) fn turns_back(curve: &Fitted, axis: &Frame) -> Vec<f64> {
+    let round = |t: f64| {
+        let (p, v) = (axis.to_local(curve.at(t)), curve.speed(t));
+        p.x * v.dot(axis.y().vec()) - p.y * v.dot(axis.x().vec())
+    };
+    let steps: Vec<f64> = (0..=8 * curve.count()).map(|k| 0.125 * k as f64).collect();
+    let changes = steps.windows(2).filter(|w| (round(w[0]) < 0.0) != (round(w[1]) < 0.0));
+    changes.filter_map(|w| bracketed_root(round, w[0], w[1], 1e-13)).collect()
+}
+
 /// How near such an edge is made to the curve it stands for.
 pub(crate) const NEAR: f64 = 0.5 * RESOLUTION;
 /// Nearer than this to a cone's tip a plane counts as through it, mm: the curve would turn in a point there.
@@ -186,9 +197,10 @@ pub(crate) fn strays(curve: &Fitted, surface: &Surface) -> f64 {
         Surface::Turned(t) => t.drawn(curve).is_some_and(|w| w.steady()),
         Surface::Rising(_) => false,
     };
-    if !told {
-        return f64::INFINITY;
-    }
+    if told { off(curve, surface) } else { f64::INFINITY }
+}
+
+pub(crate) fn off(curve: &Fitted, surface: &Surface) -> f64 {
     (0..=8 * curve.count()).map(|k| surface.off(curve.at(0.125 * k as f64))).fold(0.0, f64::max)
 }
 

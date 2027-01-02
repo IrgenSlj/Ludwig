@@ -1,10 +1,13 @@
 //! One solid of a STEP file, in the units and with the precision that its file gives it.
 
 use super::read::{File, Told, Unread};
+use super::spline;
 use super::text::Value;
-use super::whole::{Edge, Rough, Use, Whole};
+use super::whole::{self, Edge, Rough, Use, Whole};
 use crate::draft::{Bend, Cylinder, Draft, Meridian, Surface, Turned, Vertex};
+use crate::fitted;
 use ludwig_math::curve::{Circle2, Line2, Plane};
+use ludwig_math::fitted::Fitted;
 use ludwig_math::num::{cos, sin};
 use ludwig_math::oval::OvalArc;
 use ludwig_math::tol::{RESOLUTION, Tol};
@@ -35,11 +38,11 @@ pub(super) struct Making<'a> {
 }
 
 impl Space<'_> {
-    fn length(&self, told: Told, i: usize) -> Result<f64, Unread> {
+    pub fn length(&self, told: Told, i: usize) -> Result<f64, Unread> {
         Ok(told.length(i)? * self.mm)
     }
 
-    fn point(&self, id: usize) -> Result<Point3, Unread> {
+    pub fn point(&self, id: usize) -> Result<Point3, Unread> {
         Ok(Point3::ORIGIN + self.file.three(self.file.of(id, "CARTESIAN_POINT")?, 1)? * self.mm)
     }
 
@@ -258,8 +261,27 @@ impl<'a> Making<'a> {
         if let ("SURFACE_CURVE" | "SEAM_CURVE" | "INTERSECTION_CURVE", own) = file.kind(curve)? {
             curve = own.to(1)?;
         }
-        let (kind, curve) = file.kind(curve)?;
+        let line = curve;
+        let (kind, curve) = file.kind(line)?;
         let frame = || space.frame(curve.to(1)?);
+        let places = ends.map(|v| self.rough.at(v));
+        let open = |f: Option<Fitted>| f.ok_or(told.wanted("two ends on its curve"));
+        let fitted = match kind {
+            "HYPERBOLA" => {
+                let wide = [space.length(curve, 2)?, space.length(curve, 3)?];
+                Some(open(spline::hyperbola(&frame()?, wide, places))?)
+            }
+            "PARABOLA" => Some(open(spline::parabola(&frame()?, space.length(curve, 2)?, places))?),
+            // One that is several things at once starts with the word for an end.
+            "B_SPLINE_CURVE_WITH_KNOTS" | "B_SPLINE_CURVE" | "BOUNDED_CURVE" => {
+                let whole = spline::spline(&space, line)?;
+                Some(open(trimmed(&if along { whole } else { whole.reversed() }, places, space.within))?)
+            }
+            _ => None,
+        };
+        if let Some(f) = fitted {
+            return Ok(self.keep(id, Edge { ends, curve: whole::fitted(f) }));
+        }
         let bent = match kind {
             "LINE" if ends[0] == ends[1] => return Err(told.wanted("two ends")),
             "LINE" => None,
@@ -272,27 +294,56 @@ impl<'a> Making<'a> {
             _ => return Err(file.unknown(curve.id)),
         };
         let curve = bent.map(|(at, bend)| (at.origin, if along { at.z() } else { -at.z() }, bend));
-        self.rough.edges.push(Edge { ends, curve });
-        self.edges.insert(id, self.rough.edges.len() - 1);
-        Ok(self.rough.edges.len() - 1)
+        Ok(self.keep(id, Edge { ends, curve }))
     }
+
+    fn keep(&mut self, id: usize, edge: Edge) -> usize {
+        self.rough.edges.push(edge);
+        self.edges.insert(id, self.rough.edges.len() - 1);
+        self.rough.edges.len() - 1
+    }
+}
+
+/// The part of a curve from one place to another; its own ends count as they are where they lie that near. All of it where the two
+/// places are one.
+fn trimmed(f: &Fitted, [a, b]: [Point3; 2], within: f64) -> Option<Fitted> {
+    let [start, end] = f.ends();
+    let mut points = f.points().to_vec();
+    if start.distance(end) <= within
+        && let Some(last) = points.last_mut()
+    {
+        *last = start;
+    }
+    let f = Fitted::new(points)?;
+    let at = |p: Point3, end: Point3, own: f64| if p.distance(end) <= within { own } else { f.nearest(p) };
+    let (from, to) = (at(a, start, 0.0), at(b, end, f.whole()));
+    if from == 0.0 && to == f.whole() { Some(f) } else { f.part([from, to]) }
 }
 
 /// Each corner gets what it lies off its faces and edges, up to what the file says of itself. More is for the check to name.
 fn loosened(draft: &mut Draft, most: f64) {
     let mut off = vec![0.0f64; draft.vertices.len()];
     for face in &draft.faces {
-        for v in face.loops.iter().flatten().map(|s| s.from) {
-            off[v] = off[v].max(face.surface.off(draft.vertices[v].at));
+        for step in face.loops.iter().flatten() {
+            off[step.from] = off[step.from].max(face.surface.off(draft.vertices[step.from].at));
+            // A curve that others fitted keeps to the face as well as the file says, and its ends answer for it.
+            if let Some(arc) = step.arc
+                && let Bend::Fitted(f) = &draft.arcs[arc].bend
+            {
+                let by = fitted::off(f, &face.surface);
+                draft.arcs[arc].ends.iter().for_each(|v| off[*v] = off[*v].max(by));
+            }
         }
     }
     for arc in &draft.arcs {
         let [p, q] = arc.ends.map(|v| draft.vertices[v].at);
-        let by = |at: Point3| match arc.bend {
+        let by = |at: Point3| match &arc.bend {
             Bend::Oval { long, short } => {
+                let (long, short) = (*long, *short);
                 let short = arc.axis.vec().cross(long) * (short / long.length());
                 OvalArc { center: arc.center, long, short, from: 0.0, sweep: TAU }.distance(at)
             }
+            Bend::Fitted(f) => f.distance(at),
             // Its ends say how wide a circle is, so it is their difference that counts.
             _ => {
                 let high = (at - arc.center).dot(arc.axis.vec()).abs();
