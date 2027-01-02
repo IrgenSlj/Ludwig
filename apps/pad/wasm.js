@@ -1,7 +1,7 @@
 // The pad module and its exports, wrapped. Every rule runs in the module; this file only moves bytes.
 
 /** Effect bits returned by every call (crates/sketchbook/src/pad/mod.rs, Effects::bits). */
-export const FX = { SCENE: 1, CHROME: 2, VIEW: 4, TICK: 8, BOOK: 16, WAKE: 32 };
+export const FX = { SCENE: 1, CHROME: 2, VIEW: 4, TICK: 8, BOOK: 16, WAKE: 32, MORE: 64 };
 const REFUSED = 0x80000000;
 
 const enc = new TextEncoder();
@@ -314,8 +314,8 @@ export class Pad {
   }
 
   /** The drafting module only: cuts the sections again, now that the 3D module has come; returns effect bits. */
-  follow() {
-    return this.x.pad_follow();
+  follow(all) {
+    return this.x.pad_follow(Number(all));
   }
 
   // The drafting module only: the other 2D views of the window, by number (crates/sketchbook/src/pad/pane.rs).

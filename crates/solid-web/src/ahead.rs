@@ -1,5 +1,4 @@
-//! What takes long in a large project is done ahead, a little at a time, while the page goes on: the solids, then the drawings cut from them. What asks
-//! for all of it finds it ready.
+//! What takes long in a large project is done ahead, a little at a time, while the page goes on: what asks for all the solids finds them ready.
 
 use ludwig_book::model::Book;
 
@@ -20,10 +19,5 @@ impl Host {
             self.coming = None;
         }
         more
-    }
-
-    /// Works out view `nth` of the book read last, for [`Host::cut`] to have at hand; whether there is one.
-    pub fn ahead(&mut self, nth: usize) -> bool {
-        self.solids.ahead(&self.book, nth)
     }
 }

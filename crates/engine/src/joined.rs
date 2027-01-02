@@ -5,7 +5,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use ludwig_book::model::{By, ItemId, Part, PartId};
+use ludwig_book::model::{By, Definition, ItemId, Part, PartId};
 use ludwig_book::refs::CurveRef;
 use ludwig_geometry::kernel::{
     Bounds, Combine, Combined, FaceInfo, FaceSource, KernelAdapter, KernelError, KernelErrorCode, Operand, ShapeKey,
@@ -114,26 +114,60 @@ pub(crate) fn seen_from(from: &Placement, other: &Placement) -> Placement {
         .expect("two rigid placements give a rigid one")
 }
 
-/// `first` made with each of the others, whose solids are `tools`, and split.
-pub(crate) fn make(
-    kernel: &mut dyn KernelAdapter,
-    first: (ShapeKey, Arc<Shape>),
-    from: &From,
-    tools: &[Option<Made>],
-) -> Made {
-    let mut at = Step { shape: first.0, own: false, faces: first.1.faces.clone(), apart: Vec::new() };
-    let made = from.1.iter().zip(tools).try_for_each(|(with, tool)| at.take(kernel, with, tool.as_ref()));
-    let made = made.and_then(|()| from.2.iter().try_for_each(|half| at.halve(kernel, half)));
-    let solid = made.and_then(|()| build::measure(kernel, at.shape, &"of the book", true));
-    match solid {
-        Ok(mut solid) => {
-            solid.diagnostics.extend(build::nameless(&at.faces));
-            Ok((at.shape, Arc::new(Shape::new(solid, at.faces, at.apart))))
+/// How many steps it takes to make a part with its others, each of them one: no part has none.
+pub(crate) fn steps(of: &Definition) -> usize {
+    (of.with.len() + of.halves.len()).max(1)
+}
+
+/// A part's own solid on its way to be made with each of the others, whose solids are `tools`, and split.
+pub(crate) struct Joining {
+    pub from: From,
+    tools: Vec<Option<Made>>,
+    at: Step,
+    next: usize,
+}
+
+impl Joining {
+    pub fn new((shape, first): (ShapeKey, Arc<Shape>), from: From, tools: Vec<Option<Made>>) -> Self {
+        let at = Step { shape, own: false, faces: first.faces.clone(), apart: Vec::new() };
+        Self { from, tools, at, next: 0 }
+    }
+
+    /// Goes on by so many of its [`steps`]; what has become of it once they are over.
+    pub fn go_on(&mut self, kernel: &mut dyn KernelAdapter, many: usize) -> Option<Made> {
+        let (with, halves) = (&self.from.1, &self.from.2);
+        let all = with.len() + halves.len();
+        let mut made = Ok(());
+        for n in (self.next..all).take(many) {
+            made = match with.get(n) {
+                Some(with) => self.at.take(kernel, with, self.tools[n].as_ref()),
+                None => self.at.halve(kernel, &halves[n - with.len()]),
+            };
+            if made.is_err() {
+                break;
+            }
+            self.next += 1;
         }
-        Err(why) => {
-            at.leave(kernel);
-            Err(why)
+        if made.is_ok() && self.next < all {
+            return None;
         }
+        let solid = made.and_then(|()| build::measure(kernel, self.at.shape, &"of the book", true));
+        Some(match solid {
+            Ok(mut solid) => {
+                solid.diagnostics.extend(build::nameless(&self.at.faces));
+                let (faces, apart) = (std::mem::take(&mut self.at.faces), std::mem::take(&mut self.at.apart));
+                Ok((self.at.shape, Arc::new(Shape::new(solid, faces, apart))))
+            }
+            Err(why) => {
+                self.leave(kernel);
+                Err(why)
+            }
+        })
+    }
+
+    /// It is not gone on with.
+    pub fn leave(&self, kernel: &mut dyn KernelAdapter) {
+        self.at.leave(kernel);
     }
 }
 

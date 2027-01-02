@@ -174,6 +174,9 @@ export const kept = (text = '') =>
       (books ?? keys).onsuccess = () => ok(keys.result.map(([name, n], i) => ({ name, n, has: !books || has(books.result[i]) })));
     };
   });
+/** Every drawing of the solids is cut, as for who saves the book: one that is not in sight follows when it is opened, or once no hand moves (10.8). */
+export const allCut = (tab) => on(tab, async () => void (await window.pad.chrome.file.whole()));
+
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Asks until `f` answers what `is` takes, for the page answers at its next frame; then checks the last answer. */
 export const until = async (tab, f, is, what, ...args) => {

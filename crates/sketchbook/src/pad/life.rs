@@ -223,6 +223,7 @@ impl Pad {
         if let Some(g) = self.group_of(entry) {
             self.last.insert(g.id, entry.id);
         }
+        self.looks_further(entry.cmd);
         self.finds_its_view(entry);
         if entry.cmd != REST {
             self.line.at_once = None;

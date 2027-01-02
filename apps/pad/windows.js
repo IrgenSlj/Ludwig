@@ -681,7 +681,12 @@ export class Windows {
 
   /** The other drawings, each on a canvas of its own. */
   layPanes(parts) {
-    for (const pane of this.panes) if (!parts.includes(pane.part)) (pane.part = null), (pane.canvas.hidden = true);
+    for (const [at, pane] of this.panes.entries()) {
+      if (parts.includes(pane.part)) continue;
+      if (pane.part) this.pad.paneShow(at, '', 0, 0); // nothing is cut for it any more
+      pane.part = null;
+      pane.canvas.hidden = true;
+    }
     for (const part of parts) {
       const at = this.paneOf(part);
       const pane = this.panes[at];

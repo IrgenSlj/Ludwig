@@ -16,8 +16,9 @@ import { byClock, dealt, heavy } from './pad-check/dealt.mjs';
 const page = (part) => import(`./pad-check/${part}.mjs`).catch((e) => {
   throw new Error(`the part "${part}": ${e.message}`, { cause: e });
 });
-/** How long the house at the end takes, in s on the site's machine: the second share has it. */
-const HOUSE = 24;
+/** How long the houses at the end take, in s on the site's machine: 24 for the first, and for the villa (`speed`) guessed from 131 s here without a
+ * graphics card (2027-01-02). The second share has them. */
+const HOUSE = 155;
 const AT_ONCE = Number(process.env.AT_ONCE) || Math.min(4, availableParallelism());
 /** How long each part that opens a browser took, in ms. */
 const timings = {};
@@ -74,7 +75,7 @@ const PARTS = [
   'play', 'beside', 'agent', 'back', 'ai', 'talks', 'program', 'stopped', 'solid', 'section', 'opened', 'elevation', 'floor-plan', 'list', 'construction', 'pointed', 'pieces', 'curves',
   'shapes', 'stretch', 'touch', 'label', 'title', 'import', 'mies', 'file', 'model', 'layers', 'prints', 'blocks', 'families', 'recipes',
   'present', 'start', 'windows', 'modes', 'still', 'combine', 'collage', 'press', 'laser', 'light', 'typewriter',
-  'notes', 'colours', 'linetype', 'phone', 'pocket', 'write', 'steps', 'match', 'ask', 'about', 'props', 'points', 'sift', 'materials', 'assist', 'thin', 'standing', 'makes-way', 'fits', 'looks', 'sunlight', 'shadows', 'below', 'ground', 'rests', 'edges', 'through', 'finer', 'shine', 'batch', 'roof', 'site', 'camera', 'view-menu', 'scenes', 'walks', 'clash', 'lost', 'grid', 'grid-names', 'grid-space', 'areas', 'revolve', 'bar', 'finish', 'open', 'line', 'typed', 'at-pointer', 'strip', 'frames', 'shortcuts', 'wheel', 'live', 'move-solid', 'in-space', 'first-solid', 'in-view', 'one-set', 'stands-anew', 'every-view', 'extents', 'touch3d', 'measure', 'issue', 'work-plane', 'pointer', 'names', 'soft', 'picture', 'export-full', 'export-hand', 'over3d', 'follows', 'dark', 'behind', 'sketch-layers', 'hung', 'fade', 'papers', 'sticks', 'tape', 'washes', 'palette', 'spray', 'oil', 'hair', 'scale-bar', 'mouse', 'rail', 'loads',
+  'notes', 'colours', 'linetype', 'phone', 'pocket', 'in-sight', 'write', 'steps', 'match', 'ask', 'about', 'props', 'points', 'sift', 'materials', 'assist', 'thin', 'standing', 'makes-way', 'fits', 'looks', 'sunlight', 'shadows', 'below', 'ground', 'rests', 'edges', 'through', 'finer', 'shine', 'batch', 'roof', 'site', 'camera', 'view-menu', 'scenes', 'walks', 'clash', 'lost', 'grid', 'grid-names', 'grid-space', 'areas', 'revolve', 'bar', 'finish', 'open', 'line', 'typed', 'at-pointer', 'strip', 'frames', 'shortcuts', 'wheel', 'live', 'move-solid', 'in-space', 'first-solid', 'in-view', 'one-set', 'stands-anew', 'every-view', 'extents', 'touch3d', 'measure', 'issue', 'work-plane', 'pointer', 'names', 'soft', 'picture', 'export-full', 'export-hand', 'over3d', 'follows', 'dark', 'behind', 'sketch-layers', 'hung', 'fade', 'papers', 'sticks', 'tape', 'washes', 'palette', 'spray', 'oil', 'hair', 'scale-bar', 'mouse', 'rail', 'loads',
 ];
 // The longest first. The house's opening, which is timed, and the large book in the database come alone at the end.
 const done = await all(dealt(PARTS, Array.from({ length: of }, (_, at) => (at === 1 ? HOUSE : 0)))[nth - 1]);

@@ -311,7 +311,12 @@ pub fn views(book: &Book) -> impl Iterator<Item = (&Sheet, &Frame, Shows)> {
 
 /// Whether this line of a section or an elevation, or this hatch, follows from what an engine cut.
 pub fn is_cut(sheet: &Sheet, item: &Item) -> bool {
-    [CUT, SEEN, HIDDEN, FILL].iter().any(|kind| item.meta.id.starts_with(kind)) && follows(sheet)
+    is_of_cut(&item.meta.id) && follows(sheet)
+}
+
+/// Whether the line of a view that is called so is one.
+pub(crate) fn is_of_cut(id: &str) -> bool {
+    [CUT, SEEN, HIDDEN, FILL].iter().any(|kind| id.starts_with(kind))
 }
 
 /// Whether it is a line that is hidden there.
@@ -435,7 +440,7 @@ impl FromJson for Cut {
     }
 }
 
-/// What is asked of a book beside its solids, in place of its views.
+/// What is asked of a book beside its solids, in place of all its views.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Asked {
     /// What lies at each of these.
@@ -444,14 +449,20 @@ pub struct Asked {
     pub against: Vec<(PartId, PlaceId)>,
     /// What of each of these lines lies behind the solids, in the view it is of. Where there are any, nothing else is answered.
     pub lines: Vec<(SheetId, Laid)>,
+    /// These views alone, cut, and where the others stand: no more is answered then either.
+    pub views: Option<Vec<SheetId>>,
 }
 
 impl Asked {
     /// As it goes to another module, after the line that is the book: the points, then the solids and the lines, where there are any, as
-    /// `{"parts": ["id", "id"], "places": [0, 2], "on": ["id"], "lines": [{"line", "high"}]}`.
+    /// `{"parts": ["id", "id"], "places": [0, 2], "on": ["id"], "lines": [{"line", "high"}]}`, or as `{"views": ["id"]}`.
     pub fn lines(&self) -> String {
         let mut text = json::to_string(&self.points);
-        if !self.against.is_empty() || !self.lines.is_empty() {
+        if let Some(views) = &self.views {
+            let mut out = Out::default();
+            out.obj().field("views", &views.iter().map(|id| &*id.0).collect::<Vec<&str>>());
+            text = format!("{text}\n{}", out.into_string());
+        } else if !self.against.is_empty() || !self.lines.is_empty() {
             let (parts, places): (Vec<&str>, Vec<PlaceId>) = self.against.iter().map(|(p, n)| (&*p.0, *n)).unzip();
             let mut out = Out::default();
             let (on, lines): (Vec<&str>, Vec<&Laid>) = self.lines.iter().map(|(sheet, laid)| (&*sheet.0, laid)).unzip();
@@ -467,8 +478,9 @@ impl Asked {
         if let Some(solids) = solids {
             let solids = json::parse(solids)?;
             let f = Fields::of(&solids)?;
-            let parts = f.req::<Vec<String>>("parts")?.into_iter().map(PartId);
-            asked.against = parts.zip(f.req::<Vec<PlaceId>>("places")?).collect();
+            asked.views = f.opt::<Vec<String>>("views")?.map(|views| views.into_iter().map(SheetId).collect());
+            let parts = f.or::<Vec<String>>("parts", Vec::new())?.into_iter().map(PartId);
+            asked.against = parts.zip(f.or::<Vec<PlaceId>>("places", Vec::new())?).collect();
             let on = f.or::<Vec<String>>("on", Vec::new())?.into_iter().map(SheetId);
             asked.lines = on.zip(f.or::<Vec<Laid>>("lines", Vec::new())?).collect();
         }
@@ -492,6 +504,8 @@ pub struct Built {
     pub looks: Vec<(SheetId, u32)>,
     /// For each line it was asked about, its stretches that lie behind ([`crate::veil::Veil::away`]).
     pub behind: Vec<Vec<[f64; 2]>>,
+    /// Where the views that were not asked for stand, those that go with the solids ([`Cut::frame`]).
+    pub stands: Vec<(SheetId, Frame)>,
 }
 
 impl Built {
@@ -567,6 +581,8 @@ impl ToJson for Built {
         let (on, looks): (Vec<&str>, Vec<u32>) = self.looks.iter().map(|(sheet, look)| (&*sheet.0, *look)).unzip();
         o.field_if(!on.is_empty(), "on", &on).field_if(!on.is_empty(), "looks", &looks);
         o.field_if(!self.behind.is_empty(), "behind", &self.behind);
+        let (stand, frames): (Vec<&str>, Vec<&Frame>) = self.stands.iter().map(|(id, frame)| (&*id.0, frame)).unzip();
+        o.field_if(!stand.is_empty(), "stand", &stand).field_if(!stand.is_empty(), "frames", &frames);
     }
 }
 
@@ -578,7 +594,9 @@ impl FromJson for Built {
         let on = f.or::<Vec<String>>("on", Vec::new())?.into_iter().map(SheetId);
         let looks = on.zip(f.or::<Vec<u32>>("looks", Vec::new())?).collect();
         let (cuts, apart, behind) = (f.req("cuts")?, f.or("apart", Vec::new())?, f.or("behind", Vec::new())?);
-        Ok(Self { cuts, left, solids, held, against, looks, behind, apart })
+        let stand = f.or::<Vec<String>>("stand", Vec::new())?.into_iter().map(SheetId);
+        let stands = stand.zip(f.or::<Vec<Frame>>("frames", Vec::new())?).collect();
+        Ok(Self { cuts, left, solids, held, against, looks, behind, apart, stands })
     }
 }
 

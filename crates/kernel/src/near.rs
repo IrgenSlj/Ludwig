@@ -21,29 +21,89 @@ pub(crate) fn close(first: &[Box3], second: &[Box3]) -> Vec<(usize, usize)> {
     pairs
 }
 
-/// The same pairs one by one, in no order that means anything. Found by going along x, in both lists at once.
+/// The same pairs one by one, in no order that means anything. Found by going along x in strips across y, in both lists at once: a wide box then
+/// meets only what lies as high.
 pub(crate) fn each_close(first: &[Box3], second: &[Box3], mut met: impl FnMut(usize, usize)) {
-    let order = |list: &[Box3]| ranked(list.iter().map(|b| b.min.x));
-    let (one, two) = (order(first), order(second));
-    let (mut i, mut j) = (0, 0);
-    while i < one.len() && j < two.len() {
-        let (a, b) = (&first[one[i]], &second[two[j]]);
+    let strips = Strips::of(first, second);
+    let (one, two) = (strips.laid(first), strips.laid(second));
+    for strip in 0..strips.many {
+        let (mut one, mut two) = (one.of(strip), two.of(strip));
         // Whichever begins first meets those of the other list that begin before it ends.
-        if a.min.x <= b.min.x {
-            for &k in two[j..].iter().take_while(|k| second[**k].min.x <= a.max.x + RESOLUTION) {
-                if a.intersects(second[k], Tol::RESOLUTION) {
-                    met(one[i], k);
+        while let ([a, more @ ..], [b, others @ ..]) = (one, two) {
+            let last = if a.is.min.x <= b.is.min.x { a } else { b };
+            let over = if a.is.min.x <= b.is.min.x { two } else { one };
+            for o in over.iter().take_while(|o| o.is.min.x <= last.is.max.x + RESOLUTION) {
+                // Two that share more strips meet in the first of them.
+                if last.from.max(o.from) == strip && last.is.intersects(o.is, Tol::RESOLUTION) {
+                    let (a, b) = if a.is.min.x <= b.is.min.x { (last, o) } else { (o, last) };
+                    met(a.place, b.place);
                 }
             }
-            i += 1;
-        } else {
-            for &k in one[i..].iter().take_while(|k| first[**k].min.x <= b.max.x + RESOLUTION) {
-                if first[k].intersects(*b, Tol::RESOLUTION) {
-                    met(k, two[j]);
-                }
-            }
-            j += 1;
+            if a.is.min.x <= b.is.min.x { one = more } else { two = others }
         }
+    }
+}
+
+/// Strips across y, so many that a box lies in about two of them.
+struct Strips {
+    many: usize,
+    low: f64,
+    rate: f64,
+}
+
+/// The boxes of each strip, one strip after the other, by where they begin along x.
+struct Laid {
+    boxes: Vec<Lies>,
+    begin: Vec<usize>,
+}
+
+/// A box by its place in its list, and the first strip that it lies in.
+#[derive(Clone, Copy)]
+struct Lies {
+    is: Box3,
+    place: usize,
+    from: usize,
+}
+
+impl Strips {
+    fn of(first: &[Box3], second: &[Box3]) -> Self {
+        let all = || first.iter().chain(second);
+        let (low, high) = all().fold((f64::MAX, f64::MIN), |(l, h), b| (l.min(b.min.y), h.max(b.max.y)));
+        let (tall, own) = (high - low, all().map(|b| b.max.y - b.min.y).sum::<f64>());
+        let count = first.len() + second.len();
+        // Fewer than so many are gone through faster than they are laid out.
+        let many = if count >= 64 && tall > 0.0 { (count as f64 * (tall / own).min(1.0)) as usize } else { 1 };
+        let many = many.clamp(1, 1024);
+        Self { many, low, rate: if many > 1 { many as f64 / tall } else { 0.0 } }
+    }
+
+    fn at(&self, y: f64) -> usize {
+        (((y - self.low) * self.rate) as usize).min(self.many - 1)
+    }
+
+    fn laid(&self, list: &[Box3]) -> Laid {
+        let spans: Vec<[usize; 2]> = list.iter().map(|b| [self.at(b.min.y), self.at(b.max.y + RESOLUTION)]).collect();
+        let mut begin = vec![0; self.many + 1];
+        spans.iter().for_each(|[from, to]| (*from..=*to).for_each(|strip| begin[strip + 1] += 1));
+        (0..self.many).for_each(|strip| begin[strip + 1] += begin[strip]);
+        let order = ranked(list.iter().map(|b| b.min.x));
+        let Some(first) = order.first() else { return Laid { boxes: vec![], begin } };
+        let mut boxes = vec![Lies { is: list[*first], place: 0, from: 0 }; begin[self.many]];
+        let mut next = begin.clone();
+        for place in order {
+            let [from, to] = spans[place];
+            for strip in from..=to {
+                boxes[next[strip]] = Lies { is: list[place], place, from };
+                next[strip] += 1;
+            }
+        }
+        Laid { boxes, begin }
+    }
+}
+
+impl Laid {
+    fn of(&self, strip: usize) -> &[Lies] {
+        &self.boxes[self.begin[strip]..self.begin[strip + 1]]
     }
 }
 
@@ -493,6 +553,32 @@ mod tests {
             }
         }
         assert!(yes > 300 && no > 300, "both answers are asked for: {yes} and {no}");
+    }
+
+    /// Boxes of every shape, flat ones as of a line that is level or plumb and those of points too: each pair that meets is found once, and no other.
+    #[test]
+    fn boxes_that_meet_are_found_once_however_they_lie() {
+        let mut state = 11_u64;
+        let mut some = |to: u32| {
+            state = state.wrapping_mul(0x5851_F42D_4C95_7F2D).wrapping_add(0x1405_7B7E_F767_814F);
+            f64::from((state >> 33) as u32 % to)
+        };
+        for (n, room) in [(3, 4), (20, 9), (90, 30), (300, 40), (300, 4)] {
+            let mut list = |wide: u32, tall: u32| -> Vec<Box3> {
+                let mut one = || {
+                    let min = p(some(room), some(room), some(3));
+                    Box3 { min, max: min + Vec3::new(some(wide), some(tall), some(2)) }
+                };
+                (0..n).map(|_| one()).collect()
+            };
+            for (a, b) in
+                [(list(9, 2), list(1, 1)), (list(1, 9), list(9, 1)), (list(30, 30), list(2, 30)), (list(1, 1), vec![])]
+            {
+                let meets = |i: usize, j: usize| a[i].intersects(b[j], Tol::RESOLUTION).then_some((i, j));
+                let all: Vec<_> = (0..a.len()).flat_map(|i| (0..b.len()).filter_map(move |j| meets(i, j))).collect();
+                assert_eq!(close(&a, &b), all, "{n} boxes in {room} mm");
+            }
+        }
     }
 
     #[test]

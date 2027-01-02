@@ -280,11 +280,11 @@ pub extern "C" fn pad_on_layers() -> u32 {
     with(|b| b.on_layers())
 }
 
-/// Cuts the sections again (`Bridge::follow`): the 3D module has come.
+/// Brings up the next view behind the solids, of those in sight or of `all` (`Bridge::follow`).
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
-pub extern "C" fn pad_follow() -> u32 {
-    with(Bridge::follow)
+pub extern "C" fn pad_follow(all: u32) -> u32 {
+    with(|b| b.follow(all != 0))
 }
 
 /// Commits the proposal (`Bridge::commit`).

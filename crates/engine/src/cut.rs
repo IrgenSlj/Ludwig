@@ -35,6 +35,9 @@ impl Solids {
         if let Some(asked) = asked.filter(|asked| !asked.lines.is_empty()) {
             return Built { behind: self.behind(&asked.lines), ..Built::default() };
         }
+        if let Some(views) = asked.and_then(|asked| asked.views.as_ref()) {
+            return self.drawn(book, |id| views.contains(id));
+        }
         let left = |(part, made): &(_, Result<_, Refusal>)| {
             Some(Left { part: Clone::clone(part), why: made.as_ref().err()?.detail.clone() })
         };
@@ -43,25 +46,30 @@ impl Solids {
         let solids = self.parts().iter().filter_map(solid).collect();
         let held = asked.map_or_else(Vec::new, |a| a.points.iter().map(|p| self.held(*p)).collect());
         let against = asked.map_or_else(Vec::new, |a| self.against(&a.against));
-        let (mut cuts, mut looks) = (Vec::new(), Vec::new());
-        if asked.is_none() {
-            cuts = self.cuts(book);
-            looks.extend(views(book).filter(|view| view.2.beyond).filter_map(|view| self.look(&view.0.id())));
-        }
-        Built { left, solids, cuts, looks, held, against, behind: Vec::new(), apart: self.apart(book) }
+        let Built { cuts, looks, .. } = if asked.is_none() { self.drawn(book, |_| true) } else { Built::default() };
+        Built { left, solids, cuts, looks, held, against, apart: self.apart(book), ..Built::default() }
     }
 
     /// Every live view of `book`, drawn from the solids as of the last [`Solids::follow`].
     pub fn cuts(&mut self, book: &Book) -> Vec<Cut> {
-        let all = views(book).map(|view| self.one(book, view)).collect();
-        self.elevations.retain(|id, _| book.sheet(id).is_some_and(|s| !s.head.meta.deleted));
-        all
+        self.drawn(book, |_| true).cuts
     }
 
-    /// Works out view `nth` of `book` ahead of [`Solids::cuts`], which then has its lines at hand; whether there is one. So a host makes them one at a
-    /// time, and the hand may come between.
-    pub fn ahead(&mut self, book: &Book, nth: usize) -> bool {
-        views(book).nth(nth).map(|view| self.one(book, view)).is_some()
+    /// The live views of `book` that are `asked` for, drawn from the solids, and where the others stand.
+    fn drawn(&mut self, book: &Book, asked: impl Fn(&SheetId) -> bool) -> Built {
+        let mut built = Built::default();
+        for view in views(book) {
+            let id = view.0.id();
+            if asked(&id) {
+                built.cuts.push(self.one(book, view));
+                built.looks.extend(self.look(&id).filter(|_| view.2.beyond));
+            } else if let Some(side) = section::standing(book, view.0).filter(|side| *side != Side::Top) {
+                let stands = self.stands(side, view.2.seen, &Out::of(book, &view.0.head.without));
+                built.stands.extend(stands.map(|frame| (id, frame)));
+            }
+        }
+        self.elevations.retain(|id, _| book.sheet(id).is_some_and(|s| !s.head.meta.deleted));
+        built
     }
 
     fn one(&mut self, book: &Book, (sheet, frame, shows): (&Sheet, &Frame, Shows)) -> Cut {

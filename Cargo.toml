@@ -42,4 +42,9 @@ panic = "abort"
 [profile.wasm.package.ludwig-paint]
 opt-level = 3
 
-# Ludwig's engine on the test site: speed over size (opt-level z opens the sample three times slower).
+# Solids are built and seen while the hand waits: a heavy model stands in three quarters of the time and a drawing of it opens in
+# four fifths, for 59 KB more as it is sent (2027-01-02).
+[profile.wasm.package.ludwig-kernel]
+opt-level = 2
+[profile.wasm.package.ludwig-math]
+opt-level = 2

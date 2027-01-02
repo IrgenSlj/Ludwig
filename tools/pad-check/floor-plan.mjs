@@ -3,7 +3,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { check } from './common.mjs';
-import { drawing, listed, on, ready, served, until, wait } from './page.mjs';
+import { allCut, drawing, listed, on, ready, served, until, wait } from './page.mjs';
 
 const { url, browser, asked, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -81,9 +81,11 @@ try {
 
   // The door made wider: the plan follows in the same step, and one undo takes both back.
   await on(tab, call, 'move_edge', { edges: [{ item: door, span: 1 }], by: 300 });
+  await allCut(tab);
   const after = await on(tab, lines, 'Floor plan 1', 'cut');
   check(after === '0,0,1000,300 2200,0,4000,300', `floor plan: it follows: ${after}`);
   await on(tab, send, { do: 'undo' });
+  await allCut(tab);
   check((await on(tab, lines, 'Floor plan 1', 'cut')) === CUT, 'floor plan: one undo takes both back');
 
   // It is listed with the plans, and one tap opens it; a cut of it is refused and says what to do.

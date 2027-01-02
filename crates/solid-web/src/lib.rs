@@ -102,13 +102,6 @@ pub extern "C" fn solid_grow(from: u32, many: u32) -> u32 {
     HOST.with(|h| h.borrow_mut().grow(from as usize, many as usize)).into()
 }
 
-/// Works out view `nth` of the book read last ([`Host::ahead`]); 0 where there is none.
-#[allow(unsafe_code)]
-#[unsafe(no_mangle)]
-pub extern "C" fn solid_ahead(nth: u32) -> u32 {
-    HOST.with(|h| h.borrow_mut().ahead(nth as usize)).into()
-}
-
 /// The solids as a STEP file ([`Host::step`]). The buffer's first `n` bytes are the time as 19 letters, then the book. The length
 /// of the answer's JSON, or [`REFUSED`] plus the length of the reason.
 #[allow(unsafe_code)]

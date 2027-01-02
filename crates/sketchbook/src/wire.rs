@@ -545,12 +545,18 @@ impl Bridge {
     /// Writes what is drawn on the views of the building, in the model ([`ludwig_book::figures::Painted::bytes`]), or of it only
     /// what makes no solid; returns the length.
     pub fn figures(&mut self, all: bool) -> u32 {
+        if all {
+            self.pad.all_come_in_sight();
+        }
         let drawn = figures::painted(self.pad.book(), all);
         self.put(&drawn.bytes())
     }
 
     /// Writes the box of each thing among them ([`ludwig_book::figures::reach`]), its least corner and its greatest, six `f32`; returns the length.
     pub fn reach(&mut self, all: bool) -> u32 {
+        if all {
+            self.pad.all_come_in_sight();
+        }
         let boxes = figures::reach(self.pad.book(), all);
         let numbers = boxes.iter().flatten().flat_map(|p| [p.x, p.y, p.z]);
         self.put(&numbers.flat_map(|n| (n as f32).to_le_bytes()).collect::<Vec<u8>>())
@@ -560,6 +566,7 @@ impl Bridge {
     /// where that is no section.
     pub fn section(&mut self, n: usize) -> u32 {
         let id = SheetId(self.text(n).unwrap_or_default().into());
+        self.pad.comes_in_sight(&id);
         let cut = figures::section(self.pad.book(), &id).unwrap_or_default();
         self.put(&cut)
     }
@@ -639,8 +646,10 @@ impl Bridge {
     }
 
     /// Has the sections cut by `ask`: the least of the book in, what the engine says of it out ([`ludwig_book::section::Built`]), both as JSON;
-    /// `None` while nobody can answer. What else is asked ([`ludwig_book::section::Asked`]) follows the book on lines of its own.
+    /// `None` while nobody can answer. What else is asked ([`ludwig_book::section::Asked`]) follows the book on lines of its own. Only what the window
+    /// shows is cut.
     pub fn cut_by(mut self, ask: fn(&[u8]) -> Option<Vec<u8>>) -> Self {
+        self.pad.cuts_what_shows();
         self.pad.follow_with(edit::follower(move |book, asked| {
             let mut text = book.of_parts().to_json();
             if let Some(asked) = asked {
@@ -653,9 +662,9 @@ impl Bridge {
         self
     }
 
-    /// Cuts the sections again ([`Pad::follow`]); returns the effects' bits.
-    pub fn follow(&mut self) -> u32 {
-        self.pad.follow().bits()
+    /// Brings up the next view that is behind, of those in sight or of all ([`Pad::follow`]); returns the effects' bits.
+    pub fn follow(&mut self, all: bool) -> u32 {
+        if all { self.pad.follow_all() } else { self.pad.follow() }.bits()
     }
 
     /// Runs the call `{"id", "args", "checks"}` in the first `len` bytes of the buffer, dry (`Pad::call`). Writes
@@ -738,11 +747,17 @@ impl Bridge {
         i
     }
 
-    /// Has pane `i` show the sheet named in the first `len` bytes of the buffer, this large. Returns 1, or 0 where the book
-    /// has no such sheet.
+    /// Has pane `i` show the sheet named in the first `len` bytes of the buffer, this large, or nothing for no name. Returns 1, or 0
+    /// where the book has no such sheet.
     pub fn pane_show(&mut self, i: u32, len: usize, width: f64, height: f64) -> u32 {
         let Ok(sheet) = self.text(len).map(str::to_owned) else { return 0 };
         let i = self.pane(i);
+        let id = SheetId(sheet.clone());
+        // The one for pictures is out of sight again at once.
+        self.pad.beside(i, Some(id.clone()).filter(|id| i + 1 < MOST_PANES && !id.0.is_empty()));
+        if !id.0.is_empty() && !self.panes[i].shows(&id, self.pad.revision()) {
+            self.pad.comes_in_sight(&id);
+        }
         self.panes[i].resize(width, height);
         u32::from(self.panes[i].show(&self.pad, &sheet))
     }

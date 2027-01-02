@@ -42,7 +42,7 @@ use crate::build::{self, Solid};
 use crate::courses::{courses, sides};
 use crate::exchange::Row;
 use crate::finish;
-use crate::joined::{self, Half, Joined, With};
+use crate::joined::{self, Half, Joined, Joining, With};
 use crate::region::{self, PartGeometry, Policy, Refusal, check_region};
 use crate::section::{self, Section};
 
@@ -261,6 +261,8 @@ pub struct Solids {
     built: HashMap<PartId, Built>,
     /// What the parts are that are made with others.
     joined: HashMap<PartId, Joined>,
+    /// The one of them that is half made ([`Solids::grow`]).
+    joining: Option<(PartId, Joining)>,
     /// The last number given to a solid, and the one each part had that was shown.
     serial: u64,
     shown: HashMap<PartId, u64>,
@@ -290,6 +292,7 @@ impl Solids {
             policy: Policy::default(),
             built: HashMap::new(),
             joined: HashMap::new(),
+            joining: None,
             serial: 0,
             shown: HashMap::new(),
             names: HashMap::new(),
@@ -328,8 +331,9 @@ impl Solids {
         self.parts.iter().find(|(p, _)| p == id).map(|(_, r)| r)
     }
 
-    /// Makes `many` solids of `book` ahead of [`Solids::follow`], which then has them at hand, from the one numbered `from` on: first every part's own,
-    /// then what is made of several. Whether there are more. So a host makes them a few at a time, and the hand may come between.
+    /// Makes the solids of `book` ahead of [`Solids::follow`], which then has them at hand, `many` steps from the one numbered `from` on: first every
+    /// part's own, each a step, then those made with others, a step for each of these. Whether there are more. So a host makes them a few at a time, and
+    /// the hand may come between.
     pub fn grow(&mut self, book: &Book, from: usize, many: usize) -> bool {
         let live = live(book);
         let mut figures = HashMap::new();
@@ -338,15 +342,21 @@ impl Solids {
             let built = self.build(part, figure.as_ref());
             self.built.insert(part.id(), built);
         }
-        let Some(to) = (from + many).checked_sub(live.len()) else { return true };
-        let index = joined::index(&live);
-        let order = joined::order(&live, &index);
-        for &(part, round) in order.iter().take(to).skip(from.saturating_sub(live.len())) {
-            let was = self.joined.remove(&part.id());
-            let joined = self.join_one((part, round), was, &index, book.figure_items(&part.def.of).as_ref());
-            self.joined.insert(part.id(), joined);
+        let (mut at, to) = (live.len(), from + many);
+        if to < at {
+            return true;
         }
-        to < order.len()
+        let index = joined::index(&live);
+        for (part, round) in joined::order(&live, &index) {
+            let begins = at;
+            at += joined::steps(&part.def);
+            if from < at && begins < to {
+                let (was, figure) = (self.joined.remove(&part.id()), book.figure_items(&part.def.of));
+                let joined = self.join_one((part, round), was, (&index, figure.as_ref()), to - from.max(begins));
+                self.joined.extend(joined.map(|joined| (part.id(), joined)));
+            }
+        }
+        to < at
     }
 
     /// A part's own solid, as it was where it is still made from the same.
@@ -412,42 +422,62 @@ impl Solids {
         let mut old = std::mem::take(&mut self.joined);
         for &(part, round) in order {
             let (id, figure) = (part.id(), figures.get(part.def.of.0.as_str()).and_then(Option::as_ref));
-            let joined = self.join_one((part, round), old.remove(&id), index, figure);
-            self.joined.insert(id, joined);
+            let joined = self.join_one((part, round), old.remove(&id), (index, figure), usize::MAX);
+            self.joined.insert(id, joined.expect("all of its steps"));
         }
         for gone in old.into_values() {
             self.release(Some(gone.made));
         }
+        if let Some((_, half)) = self.joining.take() {
+            half.leave(self.kernel.as_mut());
+        }
     }
 
-    /// A part with those it is made with, as it `was` where it is still made from the same.
+    /// A part with those it is made with, as it `was` where it is still made from the same; `None` where that takes more than `many` steps, and the next
+    /// call goes on.
     fn join_one(
         &mut self,
         (part, round): (&Part, bool),
         was: Option<Joined>,
-        index: &joined::Parts,
-        figure: Option<&Items>,
-    ) -> Joined {
+        (index, figure): (&joined::Parts, Option<&Items>),
+        many: usize,
+    ) -> Option<Joined> {
         let id = part.id();
         let first = self.built[&id].serial;
         let with: Vec<With> = part.def.with.iter().map(|w| self.with(index, &part.def, w)).collect();
         let halves: Vec<Half> = part.def.halves.iter().map(|h| half(figure, h)).collect();
         let from = (first, with, halves, round);
-        match was {
-            Some(joined) if joined.from == from => joined,
-            was => {
-                self.release(was.map(|j| j.made));
-                self.serial += 1;
-                let mut made = Err(Refusal::new("made_with_itself", "it is made with itself, by way of other parts"));
-                if !round {
-                    let of = |id: &PartId| self.made(id).map(|(made, _)| made.clone());
-                    let tools: Vec<Option<Made>> = from.1.iter().map(|w| of(&w.part)).collect();
-                    let first = self.built[&id].made.clone();
-                    made = first.and_then(|first| joined::make(self.kernel.as_mut(), first, &from, &tools));
-                }
-                Joined { from, made, serial: self.serial }
+        let was = match was {
+            Some(joined) if joined.from == from => return Some(joined),
+            was => was,
+        };
+        self.release(was.map(|j| j.made));
+        let half = self.joining.take().filter(|(of, half)| {
+            let same = *of == id && half.from == from;
+            if !same {
+                half.leave(self.kernel.as_mut());
             }
-        }
+            same
+        });
+        let made = if round {
+            Err(Refusal::new("made_with_itself", "it is made with itself, by way of other parts"))
+        } else if let Err(why) = &self.built[&id].made {
+            Err(why.clone())
+        } else {
+            let (_, mut joining) = half.unwrap_or_else(|| {
+                let of = |id: &PartId| self.made(id).map(|(made, _)| made.clone());
+                let tools = from.1.iter().map(|w| of(&w.part)).collect();
+                let first = self.built[&id].made.clone().expect("looked at just now");
+                (id.clone(), Joining::new(first, from.clone(), tools))
+            });
+            let Some(made) = joining.go_on(self.kernel.as_mut(), many) else {
+                self.joining = Some((id, joining));
+                return None;
+            };
+            made
+        };
+        self.serial += 1;
+        Some(Joined { from, made, serial: self.serial })
     }
 
     /// One part another is made with, as it is now, and where it stands as seen from that one's first place.

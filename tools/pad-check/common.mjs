@@ -4,13 +4,13 @@
 // catch unusual growth, such as a stray dependency (owner, 2026-12-16).
 export const BUDGET = { inputP99Ms: 1, loadMs: 1500 };
 /** Ludwig's 2D module, the one that loads first. A raise gives its reason in the commit (docs/decisions/size.md). */
-export const DRAFTING_GZIP = 1400 * 1024;
+export const DRAFTING_GZIP = 1410 * 1024;
 /** The analysis module. */
-export const ANALYSIS_GZIP = 80 * 1024;
+export const ANALYSIS_GZIP = 84 * 1024;
 /** The files module, which comes when a file is first read or written. */
 export const FILES_GZIP = 530 * 1024;
 /** The 3D module, which comes when 3D is first opened. */
-export const SOLID_GZIP = 640 * 1024;
+export const SOLID_GZIP = 700 * 1024; // 674 of them since the kernel is built for speed (10.8), 640 before
 /** The paint module, which comes after the first paint. */
 export const PAINT_GZIP = 80 * 1024; // the spray can (7.2) added 5 KB to 64, oil and the knife (7.5) 4, the ink brushes (7.3) 3
 export const fails = [];

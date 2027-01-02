@@ -108,6 +108,7 @@ pub mod screen;
 pub mod section;
 pub mod shine;
 pub mod sift;
+pub mod sight;
 pub mod simple;
 pub mod solids;
 pub mod spans;

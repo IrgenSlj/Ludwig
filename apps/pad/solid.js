@@ -5,6 +5,7 @@
 // parts, so the solids are uploaded once (brush3d.js).
 
 import { instantiate, served } from './wasm.js';
+import { Behind, pause } from './behind.js';
 import { Brush, FINGER } from './brush3d.js';
 import { Facts } from './facts.js';
 import { esc } from './dom.js';
@@ -16,7 +17,6 @@ import { SPARE } from './picture3d.js';
 import { AXONOMETRIC, PERSPECTIVE } from './setup.js';
 import { QUIET, Settle } from './settle3d.js';
 
-const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
 const SOLID_WASM = new URL('./solid.wasm', import.meta.url);
 /** As many parts as have room for their notes under the model. */
@@ -46,8 +46,8 @@ const REFUSED = 0x80000000;
  */
 export class Solids {
   /**
-   * `parts()` gives the book's parts as the module takes them, `madeFrom()` a sign that stays while those do, `figures(all)` the lines that make no solid, or all that is drawn on its views, `reach(all)` their boxes, `section(id)` where that section cuts them; `say(text)` tells the person something; `came()` is called
-   * when the module has come and a section waits to be cut; `named()` when the kept views or a view's name have changed;
+   * `parts()` gives the book's parts as the module takes them, `madeFrom()` a sign that stays while those do, `figures(all)` the lines that make no solid, or all that is drawn on its views, `reach(all)` their boxes, `section(id)` where that section cuts them; `say(text)` tells the person something; `came(all)` has
+   * the next drawing cut that is behind, of those in sight or of all, and says whether more are left; `named()` when the kept views or a view's name have changed;
    * `pick(picked, { more, touch, seen })` at a click: the part that lies there, `{ part, place }`, or null, with `more` beside the others, by a finger or not, and the point itself, as a line may lie before the part;
    * `meets(seen)` whether a line lies there;
    * `open(part)` when it is pressed twice;
@@ -58,7 +58,7 @@ export class Solids {
     this.words = doc.getElementById('solid-facts');
     this.facts = new Facts(this.words, () => this.faults());
     this.body = doc.body;
-    Object.assign(this, { parts, madeFrom, figures, reach, section, meets, say, wakes, came, named, pick, open, framed });
+    Object.assign(this, { parts, madeFrom, figures, reach, section, meets, say, wakes, named, pick, open, framed });
     this.views = []; // those in sight
     this.eye = null; // the one last touched
     this.alone = false; // no 2D view is in sight
@@ -104,6 +104,7 @@ export class Solids {
     this.rows = [];
     this.brush = new Brush(this.canvas);
     this.settle = new Settle(this);
+    this.behind = new Behind(this.settle, came, () => this.on && (this.opening || (this.stale && this.gl)));
     this.sunny = !FINGER; // whether a view in the sun shows it: a phone or tablet waits for the press on Sun (V586)
     [this.portraits, this.sitters] = [new Map(), []]; // the small pictures of the views' menu, and those still to be painted
     this.spare = { shade: {}, skies: {} }; // the shades of the view that takes them
@@ -184,7 +185,11 @@ export class Solids {
   load() {
     this.loading ??= instantiate(SOLID_WASM)
       .then((x) => this.grown(x).catch(() => instantiate(SOLID_WASM))) // one that stops on this book is opened anew, and says so at the next reading
-      .then((x) => (this.x = this.guarded(x)))
+      .then((x) => {
+        this.x = this.guarded(x);
+        this.arriving = this.behind.come();
+        return this.x;
+      })
       .catch((e) => {
         this.loading = null;
         throw e;
@@ -192,19 +197,16 @@ export class Solids {
     return this.loading;
   }
 
-  /** The module `x` once it has made the book's solids, a few at a time, as many as some 20 ms take: a large project has seconds of them, and until then
+  /** The module `x` once it has made the book's solids, a few at a time: a large project has seconds of them, and until then
    * the module is on its way, and the hand draws. */
   async grown(x) {
     const book = this.parts();
     const at = x.io_reserve(book.length);
     new Uint8Array(x.memory.buffer, at, book.length).set(book);
-    let more = x.solid_begin(book.length);
-    for (let from = 0, many = 1; more; ) {
+    // Each time a few, as they differ a hundredfold in what they take, and as many times as fit in a hold that no hand feels.
+    for (let more = x.solid_begin(book.length), from = 0; more; ) {
       const began = performance.now();
-      more = x.solid_grow(from, many);
-      from += many;
-      const took = performance.now() - began;
-      many = took < 10 ? 2 * many : took > 30 ? Math.ceil(many / 2) : many;
+      for (; more && performance.now() - began < 12; from += 2) more = x.solid_grow(from, 2);
       if (!document.hidden) await pause(0);
     }
     return x;
@@ -241,32 +243,9 @@ export class Solids {
   /** Has a module again: the sections are asked for anew, and the views in sight are drawn. */
   fresh() {
     this.load().then(
-      () => (this.again(), (this.arriving = this.arrived())),
+      () => this.again(),
       (e) => this.say(`3D did not open: ${e.message}`),
     );
-  }
-
-  /** The module is here, and the drawings of the solids are to be cut (`came`), which takes long in a large project. What they showed last stands meanwhile, so
-   * 3D comes first where it is in sight; then they are worked out one at a time while no hand moves, and `came` finds them ready. Nobody waits for
-   * a page out of sight, where a timer takes a second: there it is one go. */
-  async arrived() {
-    const { x } = this;
-    while (this.on && (this.opening || (this.stale && this.gl)) && !document.hidden) await pause(20);
-    const book = this.x === x ? this.parts() : [];
-    const asked = new Uint8Array(book.length + 3);
-    asked.set(book);
-    asked.set([10, 91, 93], book.length); // a second line that asks for nothing: the book is read, and no drawing is cut
-    try {
-      if (this.x === x && !document.hidden) served(x, 'solid_cut', asked);
-      for (let nth = 0; this.x === x && !document.hidden; ) {
-        await pause(0);
-        if (performance.now() - this.settle.hand < QUIET) await pause(QUIET);
-        else if (this.x !== x || !x.solid_ahead(nth++)) break;
-      }
-    } catch (e) {
-      console.error(e); // the module that takes its place says so itself (`stopped`)
-    }
-    if (this.x === x) this.came();
   }
 
   /** The sections of the book in `question` (`Pad.parts`), cut; null while the module is on its way (`came`). It is sent
@@ -281,12 +260,13 @@ export class Solids {
       }
     }
     if (this.broke) return null; // `fresh` asks again
-    const [book, points] = new TextDecoder().decode(question).split('\n'); // the places a call asks for stand on a second line
+    const [book, points, more] = new TextDecoder().decode(question).split('\n'); // what else is asked stands on lines of its own
+    if (more && JSON.parse(more).views?.length === 0) return null; // no view is in sight
     const { sheets, parts } = JSON.parse(book);
     const live = ({ meta }) => !meta.deleted;
     // Top stands in every new project, and has nothing to show before the first solid.
     if (!JSON.parse(points ?? '[]').length && !(parts?.some(live) && sheets.some(({ head }) => head.shows && live(head)))) return null;
-    this.load().then(() => (this.arriving = this.arrived()), (e) => this.say(`The sections are not cut: ${e.message}`));
+    this.load().catch((e) => this.say(`The sections are not cut: ${e.message}`));
     return null;
   };
 
@@ -312,6 +292,7 @@ export class Solids {
     if (this.broke && !this.x && !this.loading) this.fresh();
     this.broke = false;
     this.again();
+    this.behind.changed();
   }
 
   /** Draws at the next frame, following the book first where it changed. */
@@ -320,7 +301,9 @@ export class Solids {
     this.due = requestAnimationFrame(() => {
       this.due = 0;
       if (!this.on || !this.x) return;
+      const began = performance.now();
       if (this.stale) this.follow();
+      if (performance.now() - began > 30) return this.again(); // the picture is the next frame's: the two together would hold the hand
       this.draw();
       this.later?.();
     });

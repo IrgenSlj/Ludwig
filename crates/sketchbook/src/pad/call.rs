@@ -415,6 +415,10 @@ impl Pad {
         if steps.then.is_empty() && matches!(self.batch(&steps.first.id)?.1, Run::Back) {
             return self.propose_back();
         }
+        for id in std::iter::once(&steps.first.id).chain(steps.then.iter().map(|s| &s.id)) {
+            let entry = self.batch(id)?.0;
+            self.looks_further(entry.cmd);
+        }
         let Ran { edits, mut notes, layers, deletes, made: things, .. } = self.run_steps(steps)?;
         let layer = (!layers.is_empty()).then(|| joined(&layers, ", "));
         // The same commit the proposal's will be, on a copy.

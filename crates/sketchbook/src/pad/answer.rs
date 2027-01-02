@@ -218,6 +218,7 @@ impl Pad {
         let known: Option<Known> = f.opt("known")?;
         self.hosted(f.or("person", false)?);
         self.works_on(f.opt::<String>("on")?.as_deref());
+        self.read_whole(true);
         let effects = self.finish_call();
         let (session, hand, pace) = (self.session(), Hand::of(self), self.pace());
         let mut said: Vec<(&str, &dyn ToJson)> =

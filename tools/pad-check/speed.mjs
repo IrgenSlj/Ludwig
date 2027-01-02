@@ -9,9 +9,9 @@ import { drawn, on, painted, ready, served, until, wait } from './page.mjs';
  * `up` is from the address. */
 const LIMITS = {
   'the page answers': { of: 'up', goal: 500, today: 700 },
-  'every solid is checked': { of: 'up', goal: 1500, today: 3500 },
-  'every drawing of them is cut': { of: 'up', goal: 2500, today: 5500 },
-  'opening it': { of: 'held', goal: 50, today: 1200 },
+  'every solid is checked': { of: 'up', goal: 1500, today: 2500 },
+  'every drawing of them is cut': { of: 'up', goal: 2500, today: 4000 },
+  'opening it': { of: 'held', goal: 50, today: 700 },
   'turn in 3D': { of: 'frame', goal: 17, today: 21 },
   'zoom in 3D': { of: 'frame', goal: 17, today: 21 },
   'pan on the plan': { of: 'frame', goal: 17, today: 21 },
@@ -22,13 +22,20 @@ const LIMITS = {
   'four views': { of: 'held', goal: 150, today: 240 },
   'a line, four views': { of: 'held', goal: 50, today: 95 },
   'undo, four views': { of: 'held', goal: 50, today: 95 },
+  // A phone's screen on a computer held to half its speed (10.8).
+  'a phone, every solid is checked': { of: 'up', goal: 3000, today: 3000 },
+  'a phone, opening it': { of: 'held', goal: 100, today: 300 },
+  'a phone, its first page': { of: 'held', goal: 100, today: 1600 },
 };
-/** How often each is done that holds the window. */
+/** What the drawings and the solids hold of a phone's memory once the villa stands, and with all its drawings cut, in MB. */
+const HELD = [80, 240];
+/** How often each is done that holds the window; once where no graphics card paints, as its times are only told. */
 const TRIES = 3;
 const [X, Y] = [800, 500];
 
 export const speedReport = {};
 const { url, browser, close } = await served();
+const pocket = await served(); // a room of its own, where nothing was opened before
 const middle = (of) => of.toSorted((a, b) => a - b)[of.length >> 1];
 /** Keeps the time between frames, and how long each task of the page took. */
 const watch = () => {
@@ -48,17 +55,23 @@ const way = Array.from({ length: 14 }, (_, i) => [X + 200 * Math.sin(i / 4), Y +
 try {
   const tab = await browser.tab();
   await tab.size(1600, 1000);
-  const from = Date.now();
-  await tab.open(`${url()}&book=villa-vergon`);
-  await ready(tab);
-  const took = { 'the page answers': Date.now() - from };
-  await until(tab, () => document.getElementById('solid-facts').textContent, (f) => /all passed/.test(f), 'speed: the villa stands');
-  took['every solid is checked'] = Date.now() - from;
-  took['opening it'] = await on(tab, async () => {
-    await window.pad.solids.arriving;
-    return new Promise((told) => new PerformanceObserver((list) => told(Math.max(...list.getEntries().map((e) => e.duration)))).observe({ type: 'longtask', buffered: true }));
-  });
-  took['every drawing of them is cut'] = Date.now() - from;
+  const took = {};
+  /** Opens the villa there; `whose` is before the name of each thing that it takes. */
+  const opens = async (tab, whose = '') => {
+    const from = Date.now();
+    await tab.open(`${(whose ? pocket : { url }).url()}&book=villa-vergon`);
+    await ready(tab);
+    took[`${whose}the page answers`] = Date.now() - from;
+    await until(tab, () => document.getElementById('solid-facts').textContent, (f) => /all passed/.test(f), `speed: ${whose}the villa stands`);
+    took[`${whose}every solid is checked`] = Date.now() - from;
+    took[`${whose}opening it`] = await on(tab, async () => {
+      await window.pad.solids.arriving;
+      return new Promise((told) => new PerformanceObserver((list) => told(Math.max(...list.getEntries().map((e) => e.duration)))).observe({ type: 'longtask', buffered: true }));
+    });
+    took[`${whose}every drawing of them is cut`] = Date.now() - from;
+  };
+  await opens(tab);
+  const card = await painted(tab);
   await on(tab, watch);
 
   const during = async (act, rest) => {
@@ -69,9 +82,10 @@ try {
     await wait(rest);
     return on(tab, () => window.seen);
   };
-  const smooth = async (what, act) => (took[what] = middle((await during(act, 100)).frames));
+  // A frame says something where a graphics card paints it. Without one, 24 of them take half a minute.
+  const smooth = async (what, act) => card && (took[what] = middle((await during(act, 100)).frames));
   /** The best of a few tries, each with what it undoes after it. */
-  const holds = async (pairs, tries = TRIES) => {
+  const holds = async (pairs, tries = card ? TRIES : 1) => {
     for (let i = 0; i < tries; i++) {
       for (const [what, act] of Object.entries(pairs)) {
         const { tasks } = await during(act, 500);
@@ -127,8 +141,26 @@ try {
   check(after[0] === after[1] && after[2] === before[2], `speed: 3D has all its solids again after a trial: ${after}`);
   await undo();
 
-  const card = await painted(tab);
+  await tab.close();
+  const phone = await pocket.browser.tab();
+  await phone.handheld(393, 852);
+  await phone.raw('Emulation.setCPUThrottlingRate', { rate: 2 });
+  await opens(phone, 'a phone, ');
+  const held = () => on(phone, () => [window.pad.pad, window.pad.solids].reduce((sum, { x }) => sum + x.memory.buffer.byteLength, 0) / 2 ** 20);
+  const stands = await held();
+  took['a phone, its first page'] = await on(phone, () => {
+    const { pad, send } = window.pad;
+    const from = performance.now();
+    send({ do: 'select', sheet: pad.chrome().sheets.find((s) => s.name.startsWith('Ground floor')).id });
+    return performance.now() - from;
+  });
+  await on(phone, async () => void (await window.pad.chrome.file.whole()));
+  const all = await held();
+  check(stands <= HELD[0] && all <= HELD[1], `speed: a phone holds ${stands.toFixed(0)} MB and ${all.toFixed(0)} with each drawing cut, at most ${HELD.join(' and ')}`);
+  if (process.env.SHOWN) console.log(`speed: a phone holds ${stands.toFixed(0)} MB, and ${all.toFixed(0)} with each drawing cut`);
+
   for (const [what, { of, goal, today }] of Object.entries(LIMITS)) {
+    if (!(what in took)) continue;
     const ms = Math.round(took[what]);
     speedReport[what] = { ms, goal };
     const said = `speed: ${what}: ${ms} ms${of === 'frame' ? ' a frame' : ''}, at most ${today} today and ${goal} in the end`;
@@ -138,4 +170,5 @@ try {
   speedReport.card = card;
 } finally {
   await close();
+  await pocket.close();
 }

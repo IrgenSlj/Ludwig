@@ -339,6 +339,7 @@ impl Pad {
         let left = tab.is_some() && tab != self.ai.tab;
         if left {
             (self.along.on, self.along.views, self.planned) = (None, false, None);
+            self.read_whole(false);
         }
         self.ai.open = open.unwrap_or(self.ai.open);
         self.ai.tab = tab.or(self.ai.tab);

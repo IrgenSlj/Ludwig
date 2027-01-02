@@ -23,7 +23,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 /// The flat frame's figure in hand, and the frame as a part.
-fn rig() -> Rig {
+pub fn rig() -> Rig {
     let mut r = framed();
     r.cmd(r#"{"do":"sheet_state","sheet":"sill","hidden":true}"#);
     r.cmd(r#"{"do":"select","sheet":"frame"}"#);
@@ -47,7 +47,7 @@ fn call(r: &mut Rig, args: &str) -> Result<(), String> {
     run(r, "section", args)
 }
 
-fn run(r: &mut Rig, row: &str, args: &str) -> Result<(), String> {
+pub fn run(r: &mut Rig, row: &str, args: &str) -> Result<(), String> {
     let made = r.pad.call(row, &json::parse(args).unwrap(), vec![]).map_err(|e| e.to_string())?;
     let (base, id) = (made.base, made.id.clone());
     r.pad.commit_proposal(base, &id).map(drop).map_err(|e| e.to_string())
@@ -243,7 +243,7 @@ fn each_command_on_solids_works_in_a_section() {
 }
 
 /// An engine that cuts a bar as long as the outline is wide, or says why it cannot.
-fn cut(book: &Book) -> Vec<Cut> {
+pub fn cut(book: &Book) -> Vec<Cut> {
     let wide = wide(book);
     let bar = [p(wide, 0.0), p(wide, 90.0), p(0.0, 90.0), p(0.0, 0.0)].map(|to| Span::Line { to });
     let path = Path::new(p(0.0, 0.0), &bar, TOL).unwrap();
@@ -267,7 +267,7 @@ fn wide(book: &Book) -> f64 {
 }
 
 /// Moves the outline's right side, in a step of its own.
-fn widen(r: &mut Rig, to: f64) {
+pub fn widen(r: &mut Rig, to: f64) {
     let by = to - wide(r.pad.book());
     run(r, "move_edge", &format!(r#"{{"edges":[{{"item":"outline","span":1}}],"by":{by}}}"#)).unwrap();
 }

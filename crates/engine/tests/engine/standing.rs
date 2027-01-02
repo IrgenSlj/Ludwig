@@ -4,13 +4,15 @@
 use crate::linked::{Rig, add, iid, p, pid, rectangle, sid};
 use ludwig_book::Point3;
 use ludwig_book::about::About;
-use ludwig_book::edit::Edit;
+use ludwig_book::edit::{Edit, History, Stamp, Views, commit, follower};
 use ludwig_book::frame::Frame;
 use ludwig_book::gone;
 use ludwig_book::layer::{LayerDef, LayerId};
 use ludwig_book::model::{Anchor, Body, Book, Definition, How, Path, Pen};
 use ludwig_book::placed::Seen;
-use ludwig_book::section::{self, Shows, Side};
+use ludwig_book::section::{self, Asked, Shows, Side};
+use ludwig_engine::solids::Solids;
+use ludwig_kernel::SolidKernel;
 
 fn block(name: &str, layer: Option<LayerId>) -> Edit {
     let def = Definition {
@@ -262,4 +264,42 @@ fn a_view_of_ones_own_stays_where_it_is_put() {
     assert!(
         r.refused(Edit::PlaceSheet { sheet: sid("through Right"), frame: elsewhere }).contains("every project has")
     );
+}
+
+/// A window asks for the drawings one by one as they are opened, a program for all of them at each change: the book is the same in the end.
+#[test]
+fn views_that_are_cut_one_by_one_are_those_that_are_cut_at_once() {
+    let solids = || {
+        let mut solids = Solids::new(Box::new(SolidKernel::default()));
+        follower(move |book: &Book, asked: Option<&Asked>| {
+            solids.follow(book);
+            Some(solids.built(book, asked))
+        })
+    };
+    let r = rig();
+    let ids: Vec<_> = section::views(&r.book).map(|(sheet, ..)| sheet.id()).collect();
+    let mut books = [r.book.clone(), r.book];
+    let mut hosts = [solids(), solids()];
+    let mut history = History::default();
+    for (n, hidden) in [(1, true), (2, false)] {
+        let at = |nonce: u32| Stamp { nonce: 100 * n + nonce, at_ms: 0 };
+        for book in &mut books {
+            commit(book, &mut history, vec![hide(hidden)], at(0)).unwrap();
+        }
+        let [all, some] = &mut books;
+        assert!(hosts[0].follow(all, None, Views::All, at(1)).solids, "they stand elsewhere");
+        let first = hosts[1].follow(some, None, Views::These(&ids[1..2]), at(1));
+        assert!(first.solids && !first.more);
+        let stand = |book: &Book| -> Vec<Anchor> { book.sheets.iter().map(|s| s.head.anchor.clone()).collect() };
+        assert_eq!(stand(some), stand(all), "each stands where it does, cut or not");
+        let mut rest = 0;
+        while hosts[1].follow(some, None, Views::Next(&ids), at(2)).more {
+            rest += 1;
+        }
+        assert_eq!(rest, ids.len() - 2, "one at a time, and none twice");
+        let drawn = |book: &Book| -> Vec<(String, Body)> {
+            book.sheets.iter().flat_map(|s| s.live()).map(|i| (i.meta.id.clone(), i.body.clone())).collect()
+        };
+        assert_eq!(drawn(some), drawn(all));
+    }
 }

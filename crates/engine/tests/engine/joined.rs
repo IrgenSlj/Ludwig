@@ -135,6 +135,40 @@ fn what_is_made_ahead_is_not_made_again() {
     assert_eq!(ahead.part(&pid("wall")).unwrap().as_ref().unwrap().shape.measures, r.shape("wall").measures);
 }
 
+/// A part made with many others is made with one of them at a time, so that no step is long; one that is half made when the book changes is dropped.
+#[test]
+fn a_part_made_with_several_others_takes_a_step_for_each() {
+    let mut r = wall();
+    let mut edits: Vec<Edit> = vec![];
+    for (i, x) in [2100.0, 2600.0, 3100.0].into_iter().enumerate() {
+        let (line, id) = (format!("line {i}"), format!("window {i}"));
+        edits.push(add(&line, rectangle([x, x + 300.0], [-50.0, 250.0])));
+        edits.push(Edit::AddPart { id: pid(&id), def: on_plan("Window", &line, 900.0, vec![]) });
+    }
+    r.edit(edits);
+    let before = (r.book.clone(), r.held.get());
+    let tools = ["door", "window 0", "window 1", "window 2"].map(|of| with(By::Cut, of)).to_vec();
+    r.edit(vec![Edit::SetPart { id: pid("wall"), def: on_plan("Wall", "wall line", 2700.0, tools) }]);
+
+    let mut ahead = Rig::new();
+    ahead.solids.follow(&before.0);
+    assert_eq!(ahead.held.get(), before.1);
+    let steps = (0..).take_while(|from| ahead.solids.grow(&r.book, *from, 1)).count() + 1;
+    assert_eq!(steps, 5 + 4, "each part's own solid, then each of the four holes");
+    let held = ahead.held.get();
+    ahead.solids.follow(&r.book);
+    assert_eq!((ahead.held.get(), held), (r.held.get(), r.held.get()));
+    assert_eq!(ahead.shape("wall").measures, r.shape("wall").measures);
+
+    for some in 1..4 {
+        let mut half = Rig::new();
+        half.solids.follow(&before.0);
+        assert!(half.solids.grow(&r.book, 0, 5 + some));
+        half.solids.follow(&before.0);
+        assert_eq!(half.held.get(), before.1, "after {some} of the holes");
+    }
+}
+
 /// The others are taken as they stand in the world, all their places, from the part's first place; its other places show
 /// the same solid.
 #[test]

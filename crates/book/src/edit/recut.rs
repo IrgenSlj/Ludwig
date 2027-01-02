@@ -5,6 +5,7 @@ use super::{Change, EditError, History, Stamp, State, bump, follow_up, fresh, in
 use crate::across;
 use crate::bounds::{Bounds, path_bounds};
 use crate::facts;
+use crate::frame::Frame;
 use crate::hatch::{self, PX_PER_MM};
 use crate::layer::{LayerDef, LayerId, Layered, Own};
 use crate::least::MadeFrom;
@@ -33,9 +34,14 @@ const FILL: u32 = 18;
 const ACROSS: f64 = 150.0;
 
 /// Brings the lines of each section up to what the engine cut, and what is measured on them with them. A line that is there
-/// keeps its look, its layer and its spans' names. It is part of the step that led to it, so one undo takes both back.
-/// Whether anything changed.
-pub fn recut(book: &mut Book, history: &mut History, cuts: &[Cut], stamp: Stamp) -> bool {
+/// keeps its look, its layer and its spans' names. It is part of the step that led to it, so one undo takes both back; without a
+/// `history` it is part of none. Whether anything changed.
+pub fn recut<'a, 'h>(
+    book: &mut Book,
+    history: impl Into<Option<&'h mut History>>,
+    cuts: impl IntoIterator<Item = &'a Cut>,
+    stamp: Stamp,
+) -> bool {
     let (mut done, mut index) = (Vec::new(), Index::default());
     for cut in cuts {
         let sheet = book.sheet(&cut.sheet).filter(|s| !s.head.meta.deleted && section::follows(s));
@@ -58,10 +64,44 @@ pub fn recut(book: &mut Book, history: &mut History, cuts: &[Cut], stamp: Stamp)
         return false;
     }
     follow_up(book, &mut done, &[], stamp);
-    if let Some(step) = history.undo.last_mut() {
+    join(history.into(), done);
+    true
+}
+
+/// Has it undone with the last step.
+fn join(history: Option<&mut History>, done: Vec<Change>) {
+    if let Some(step) = history.and_then(|history| history.undo.last_mut()) {
         step.extend(done);
     }
-    true
+}
+
+/// Has views that go with the solids stand where they do now, without a look at what they show; those that stood elsewhere.
+fn restand(
+    book: &mut Book,
+    history: Option<&mut History>,
+    stands: impl Iterator<Item = (SheetId, Frame)>,
+    stamp: Stamp,
+) -> Vec<SheetId> {
+    let (mut done, mut moved, mut index) = (Vec::new(), Vec::new(), Index::default());
+    for (id, frame) in stands {
+        let sheet = book.sheet(&id).filter(|s| !s.head.meta.deleted && section::standing(book, s).is_some());
+        if let Some(change) = sheet.and_then(|s| stood(s, frame, stamp)) {
+            put(book, &mut index, change.after.clone());
+            done.push(change);
+            moved.push(id);
+        }
+    }
+    join(history, done);
+    moved
+}
+
+/// The view as it stands on `frame`; `None` where it does already.
+fn stood(sheet: &Sheet, frame: Frame, stamp: Stamp) -> Option<Change> {
+    let mut head = SheetHead { anchor: section::anchor(&sheet.id(), frame), ..sheet.head.clone() };
+    (head != sheet.head).then(|| {
+        bump(&mut head.meta, stamp);
+        Change { before: Some(State::Head(sheet.head.clone())), after: State::Head(head) }
+    })
 }
 
 /// Whether the lines of a view are other than what the engine cuts now.
@@ -74,10 +114,25 @@ pub fn stale(book: &Book, cut: &Cut) -> bool {
 /// follows from it are one step and one revision, and it says of a book which parts it has no solid for.
 pub struct Follower {
     ask: Ask,
-    /// Its views as it cut them last, and the book they were cut of: a change that no solid is made from does not ask again.
-    kept: Option<(MadeFrom, Built)>,
+    kept: Option<Kept>,
     uncut: Vec<(SheetId, String)>,
     veils: Veils,
+}
+
+/// The views an engine cut, and the book they were cut of: a change that no solid is made from does not ask again.
+struct Kept {
+    from: MadeFrom,
+    cuts: Vec<Cut>,
+    looks: Vec<(SheetId, u32)>,
+}
+
+/// Which views are brought up with the solids. One that is not stays as it was cut last, and only stands where it does now.
+#[derive(Clone, Copy)]
+pub enum Views<'a> {
+    All,
+    These(&'a [SheetId]),
+    /// The first of these that is behind, so that a host does one at a time and the hand may come between.
+    Next(&'a [SheetId]),
 }
 
 /// What the engine says of a book and of what else is asked about it, or, where nothing is, of its views; nothing while it cannot answer.
@@ -87,6 +142,10 @@ type Ask = Box<dyn FnMut(&Book, Option<&Asked>) -> Option<Built>>;
 #[derive(Default)]
 pub struct Followed {
     pub changed: bool,
+    /// It changed what a solid is made from.
+    pub solids: bool,
+    /// Others that were asked for are still behind ([`Views::Next`]).
+    pub more: bool,
     /// A view that is empty since this change, or shows its cut alone, and why, for the person.
     pub notice: Option<String>,
 }
@@ -110,22 +169,65 @@ impl Follower {
         built.map_or_else(Vec::new, |b| b.against)
     }
 
-    /// Brings the sections up to the parts; the engine is asked only when the book has one.
-    pub fn follow(&mut self, book: &mut Book, history: &mut History, stamp: Stamp) -> Followed {
-        if section::views(book).next().is_none() {
+    /// Brings the views up to the parts, as one with the last step of `history` where that is what they follow from. The engine is asked only
+    /// when the book has a view that is behind.
+    pub fn follow(
+        &mut self,
+        book: &mut Book,
+        mut history: Option<&mut History>,
+        which: Views,
+        stamp: Stamp,
+    ) -> Followed {
+        let all: Vec<SheetId> = section::views(book).map(|(sheet, ..)| sheet.id()).collect();
+        if all.is_empty() {
             return Followed::default();
         }
         let from = book.made_from();
-        if self.kept.as_ref().is_none_or(|(of, _)| *of != from) {
-            self.kept = (self.ask)(book, None).map(|built| (from, built));
+        self.kept = self.kept.take().filter(|kept| kept.from == from);
+        let mut up: Vec<&SheetId> = match which {
+            Views::All => all.iter().collect(),
+            Views::These(ids) | Views::Next(ids) => ids.iter().filter(|id| all.contains(id)).collect(),
+        };
+        let has = |kept: &Option<Kept>, id: &SheetId| {
+            kept.as_ref().is_some_and(|kept| kept.cuts.iter().any(|cut| cut.sheet == *id))
+        };
+        let mut more = false;
+        if matches!(which, Views::Next(_)) {
+            let mut behind = 0;
+            up.retain(|id| has(&self.kept, id) || (behind += 1, behind == 1).1);
+            more = behind > 1;
+        }
+        let new: Vec<SheetId> = up.iter().filter(|id| !has(&self.kept, id)).map(|id| Clone::clone(*id)).collect();
+        if new.is_empty() && self.kept.is_some() && history.is_none() {
+            return Followed { more, ..Followed::default() }; // no step was made since, so each is as it was cut
+        }
+        let mut stood = false;
+        if !new.is_empty() || self.kept.is_none() {
+            let some = Asked { views: Some(new.clone()), ..Asked::default() };
+            let Some(built) = (self.ask)(book, Some(&some).filter(|_| new.len() < all.len())) else {
+                return Followed::default();
+            };
+            let kept =
+                self.kept.get_or_insert_with(|| Kept { from: from.clone(), cuts: Vec::new(), looks: Vec::new() });
+            kept.looks.extend(built.looks.into_iter().filter(|(sheet, _)| new.contains(sheet)));
+            let cuts = built.cuts.into_iter().filter(|cut| new.contains(&cut.sheet));
+            let at = kept.cuts.len();
+            kept.cuts.extend(cuts);
+            let stands = kept.cuts[at..].iter().filter_map(|cut| Some((cut.sheet.clone(), cut.frame?)));
+            let moved = restand(book, history.as_deref_mut(), built.stands.into_iter().chain(stands), stamp);
+            stood = !moved.is_empty();
+            // No solid is another by it, unless it is drawn there.
+            if stood && !book.parts.iter().any(|p| !p.meta.deleted && moved.contains(&p.def.of)) {
+                kept.from = book.made_from();
+            }
         } else {
             // A change of the solids that forgot to say so is found by any test.
-            debug_assert_eq!((self.ask)(book, None).map(|b| b.cuts).as_ref(), self.kept.as_ref().map(|(_, b)| &b.cuts));
+            debug_assert!(self.holds(book), "the solids changed, and nothing said so");
         }
-        let Self { ask, kept: Some((_, Built { cuts, looks, .. })), uncut, veils } = self else {
+        let Self { ask, kept: Some(Kept { cuts, looks, .. }), uncut, veils } = self else {
             return Followed::default();
         };
-        let mut changed = recut(book, history, cuts, stamp);
+        let mut changed = recut(book, history, cuts.iter().filter(|cut| up.contains(&&cut.sheet)), stamp) || stood;
         let mut behind =
             |book: &Book, lines| ask(book, Some(&Asked { lines, ..Asked::default() })).map(|built| built.behind);
         changed |= veils.tell(book, looks, &mut behind);
@@ -136,7 +238,19 @@ impl Follower {
         }));
         let new = uncut.iter().find(|now| !was.contains(now));
         let name = |id: &SheetId| book.sheet(id).map_or("", |s| &s.head.name).to_owned();
-        Followed { changed, notice: new.map(|(id, why)| format!("{} {why}", name(id))) }
+        let notice = new.map(|(id, why)| format!("{} {why}", name(id)));
+        // One that is not cut now is not told of again once it is.
+        uncut.extend(was.into_iter().filter(|(id, _)| !cuts.iter().any(|cut| cut.sheet == *id)));
+        Followed { changed, solids: changed && book.made_from() != from, more, notice }
+    }
+
+    /// Whether the engine still says of the views it has cut what it said then.
+    fn holds(&mut self, book: &Book) -> bool {
+        let Some(Kept { cuts, .. }) = &self.kept else { return true };
+        let asked = Asked { views: Some(cuts.iter().map(|cut| cut.sheet.clone()).collect()), ..Asked::default() };
+        let all = cuts.len() == section::views(book).count();
+        let now = (self.ask)(book, Some(&asked).filter(|_| !all));
+        now.is_some_and(|now| cuts.iter().all(|cut| now.cuts.contains(cut)))
     }
 }
 
@@ -175,13 +289,7 @@ fn changes(book: &Book, sheet: &Sheet, cut: &Cut, stamp: Stamp) -> Vec<Change> {
         (section::line_id(l), Drawn::Line(&l.path), if l.hidden { &hidden } else { &seen }, high)
     });
     let mut out = Vec::new();
-    if let Some(frame) = stands {
-        let mut head = SheetHead { anchor: section::anchor(&sheet.id(), frame), ..sheet.head.clone() };
-        if head != sheet.head {
-            bump(&mut head.meta, stamp);
-            out.push(Change { before: Some(State::Head(sheet.head.clone())), after: State::Head(head) });
-        }
-    }
+    out.extend(stands.and_then(|frame| stood(sheet, frame, stamp)));
     let mut now = HashSet::new();
     let there: HashMap<&str, &Item> = sheet.items.iter().map(|i| (i.meta.id.as_str(), i)).collect();
     for (of, drawn, look, high) in fills.chain(loops).chain(lines) {

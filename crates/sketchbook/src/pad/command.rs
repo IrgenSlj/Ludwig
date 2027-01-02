@@ -918,8 +918,6 @@ impl Pad {
         self.history = Default::default();
         self.run_made = Default::default();
         self.marks.clear();
-        let stamp = self.stamp();
-        self.cut_again(stamp);
         self.cache = Default::default();
         self.scene.reset();
         self.away.clear();
@@ -929,6 +927,8 @@ impl Pad {
             Some(top) => self.sheet = top,
             None => self.first_sheet(),
         }
+        let stamp = self.stamp();
+        self.cut_again(stamp);
         self.scene.sync(&self.book, &self.sheet, &mut self.cache);
         self.changed.chrome = true;
         self.changed.view = true;

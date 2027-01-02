@@ -4,7 +4,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { check } from './common.mjs';
-import { drawing, listed, on, ready, served, until } from './page.mjs';
+import { allCut, drawing, listed, on, ready, served, until } from './page.mjs';
 
 const { url, browser, asked, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -66,8 +66,10 @@ try {
 
   // The wall drawn to 4 m: more of the house is hidden, in the same step; one undo takes both back.
   await on(tab, call, 'move_edge', { edges: [{ item: wall, span: 1 }], by: 1000 });
+  await allCut(tab);
   check((await on(tab, lines, 'seen')).includes('4000,0,5000,0'), `elevation: it follows: ${await on(tab, lines, 'seen')}`);
   await on(tab, send, { do: 'undo' });
+  await allCut(tab);
   check((await on(tab, lines, 'seen')) === SEEN, 'elevation: one undo takes both back');
 
   // The project's views list it by kind, and one tap opens it.

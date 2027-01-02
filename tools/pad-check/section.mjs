@@ -3,7 +3,7 @@
 // drawing in the same step, and a reload brings it back.
 
 import { check } from './common.mjs';
-import { drawing, listed, on, ready, served, until } from './page.mjs';
+import { allCut, drawing, listed, on, ready, served, until } from './page.mjs';
 
 const { url, browser, asked, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -71,8 +71,10 @@ try {
 
   // With the opening's top moved up the rail there is lower; one undo takes the drawing and its section back.
   await on(tab, call, 'move_edge', { edges: [{ item: outline[1], span: 2 }], by: 30 });
-  check((await on(tab, cut)) === '1180,0,1380,90 -70,0,-30,90', `section: it follows in the same call: ${await on(tab, cut)}`);
+  await allCut(tab);
+  check((await on(tab, cut)) === '1180,0,1380,90 -70,0,-30,90', `section: it follows: ${await on(tab, cut)}`);
   await on(tab, send, { do: 'undo' });
+  await allCut(tab);
   check((await on(tab, cut)) === RAILS, 'section: one undo takes both back');
   await on(tab, send, { do: 'redo' });
 

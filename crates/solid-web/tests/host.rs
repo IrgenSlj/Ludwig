@@ -11,7 +11,7 @@ use ludwig_book::model::{
     Anchor, Body, Book, By, Definition, How, ItemId, PartId, Path, Pen, PlaceId, SheetId, SheetKind, With,
 };
 use ludwig_book::placed::Seen;
-use ludwig_book::section::{Built, Shows, Side};
+use ludwig_book::section::{Asked, Built, Shows, Side};
 use ludwig_book::walk::{Rail, Walk};
 use ludwig_book::{Point2, Point3, Vec3};
 use ludwig_math::tol::Tol;
@@ -541,7 +541,12 @@ fn it_cuts_the_sections_and_the_view_still_hears_what_is_new() {
     assert_eq!((first.len(), &first[0].sheet, first[0].loops.len()), (1, &id, 4), "two rings in two places");
     assert_eq!(first[0].loops[1].path.spans().map(|s| s.to().x).fold(0.0, f64::max), 1090.0);
     assert_eq!(cut(&mut host, &book), first);
-    assert!(host.ahead(0) && !host.ahead(1), "one view to work out");
+    for (asked, all) in [(vec![id.clone()], first.clone()), (vec![], vec![])] {
+        let asked = Asked { views: Some(asked), ..Asked::default() };
+        let text = format!("{}\n{}", book.of_parts().to_json(), asked.lines());
+        let some = ludwig_book::json::from_str::<Built>(host.cut(text.as_bytes()).unwrap()).unwrap();
+        assert_eq!((some.cuts, some.solids.len()), (all, 0), "what was asked for alone");
+    }
     assert_eq!(cut(&mut host, &book), first);
     assert_eq!(follow(&mut host, &book)["parts"][0]["anew"], true, "built for the cut, and not told of before");
     assert_eq!(follow(&mut host, &book)["parts"][0]["anew"], false);

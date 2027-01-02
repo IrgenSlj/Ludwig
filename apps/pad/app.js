@@ -207,7 +207,7 @@ async function main() {
     if (bits & FX.BOOK) solids.changed();
     if (bits & FX.BOOK) windows?.beneath.changed();
     if (bits & FX.WAKE) chrome.rest.woke();
-    pending |= bits & ~FX.WAKE; // a change of the book may be in another part of the window alone
+    pending |= bits & ~(FX.WAKE | FX.MORE); // a change of the book may be in another part of the window alone
     if (!scheduled && pending) {
       scheduled = true;
       requestAnimationFrame(flush);
@@ -279,12 +279,25 @@ async function main() {
     const has = solids?.near && solids.eye && solids.camera(solids.eye, change);
     return has ? { name: windows.name(solids.eye), without: has.without } : null;
   };
+  /** Has the next drawing behind the solids cut, of those in sight or of `all`; whether more are left. */
+  const follow = (all) => {
+    const bits = pad.follow(all);
+    fx(bits, false);
+    return Boolean(bits & FX.MORE);
+  };
+  /** The book with every drawing of the solids cut, also what nobody has opened: for who reads it elsewhere. */
+  const whole = async () => {
+    follow(true); // it sends for the module of 3D where one is to be cut
+    await solids.loading?.catch(() => null);
+    while (follow(true)) if (!document.hidden) await new Promise((done) => setTimeout(done));
+    return pad.book();
+  };
   const chrome = new Chrome(document, send, pad, canvas, screen, {
-    solids: () => Boolean(solids?.on), views: () => windows, act, zoomEach, steer, files, fx, beyond: () => changed(), step: () => solids.step(), built: () => solids.built(), pictures: painter.pictures, book: program ? null : STORE, shown: SHOWN && !SHOWN.given ? SHOWN : shown.show, beside: program && shown.beside, view, draw: (sheet) => windows.draw(sheet), over: () => windows.solid && windows.sketch(true), behind: keepBehind, space, sized: () => Boolean(solids?.near), slot: STORE,
+    solids: () => Boolean(solids?.on), views: () => windows, act, zoomEach, steer, files, fx, beyond: () => changed(), step: () => solids.step(), whole, built: () => solids.built(), pictures: painter.pictures, book: program ? null : STORE, shown: SHOWN && !SHOWN.given ? SHOWN : shown.show, beside: program && shown.beside, view, draw: (sheet) => windows.draw(sheet), over: () => windows.solid && windows.sketch(true), behind: keepBehind, space, sized: () => Boolean(solids?.near), slot: STORE,
   });
 
   solids = new Solids(document, {
-    send, space: () => pad.space(), parts: () => pad.parts(), madeFrom: () => pad.madeFrom(), figures: (all) => pad.figures(all), reach: (all) => pad.reach(all), section: (id) => pad.section(id), meets: (seen) => pad.meets(seen), say: (text) => chrome.toast(text), wakes: (e) => chrome.rest.wakes(e), came: () => fx(pad.follow(), false), named: () => windows.keep(),
+    send, space: () => pad.space(), parts: () => pad.parts(), madeFrom: () => pad.madeFrom(), figures: (all) => pad.figures(all), reach: (all) => pad.reach(all), section: (id) => pad.section(id), meets: (seen) => pad.meets(seen), say: (text) => chrome.toast(text), wakes: (e) => chrome.rest.wakes(e), came: follow, named: () => windows.keep(),
     pick: (picked, by) => send({ do: 'part', part: picked?.part, place: picked?.place, ...by }), open: (part) => windows.open(part), framed: () => send({ do: 'cancel' }),
   });
   const row = (args) => send({ do: 'row', id: 'view', sheet: pad.chrome().sheet, args });

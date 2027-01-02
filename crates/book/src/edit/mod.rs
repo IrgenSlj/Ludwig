@@ -49,7 +49,7 @@ pub(crate) use across::all as bring_lines;
 use change::change_for;
 use index::Index;
 pub(crate) use own::recall;
-pub use recut::{Followed, Follower, follower, recut, stale};
+pub use recut::{Followed, Follower, Views, follower, recut, stale};
 
 /// Steps kept for undo.
 const HISTORY_LIMIT: usize = 200;

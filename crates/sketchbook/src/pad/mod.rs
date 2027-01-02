@@ -61,6 +61,7 @@ mod dropper;
 mod envelope;
 mod exchange;
 mod fitting;
+mod follow;
 mod gather;
 mod group;
 mod height;
@@ -104,7 +105,6 @@ pub use agent::{AiKept, AiView, Ask, Pace, Said, Stand, Tab};
 pub use ask::AskView;
 pub use assist::{AssistView, Reassist, SignView};
 pub use call::{Proposal, ProposalRefusal, ProposedChange, ProposedPaper, Request};
-use checks::Tried;
 pub use checks::{Check, Verdict};
 pub use chrome::{Chrome, EntryView, KeyView, Notice, SheetView, StockView, WheelView};
 pub use command::{Command, PadError, Tint};
@@ -145,7 +145,7 @@ use ludwig_book::gone;
 use ludwig_book::layer::{LayerId, Own};
 use ludwig_book::model::{Book, SheetId, SheetKind};
 use ludwig_book::pen::Pen;
-use ludwig_book::section::{self, Built};
+use ludwig_book::section;
 use ludwig_book::view::{CSS_PX_PER_MM, Viewport};
 use ludwig_ops::modes::{Mode, Program};
 
@@ -176,10 +176,12 @@ pub struct Effects {
     pub book: bool,
     /// A press woke the resting keys where it landed: show them.
     pub wake: bool,
+    /// Views are still behind the solids: call [`Pad::follow`] again when nothing else is to be done.
+    pub more: bool,
 }
 
 impl Effects {
-    /// As bits: 1 scene, 2 chrome, 4 view, 8 tick, 16 book, 32 wake.
+    /// As bits: 1 scene, 2 chrome, 4 view, 8 tick, 16 book, 32 wake, 64 more.
     pub fn bits(self) -> u32 {
         u32::from(self.scene)
             | u32::from(self.chrome) << 1
@@ -187,6 +189,7 @@ impl Effects {
             | u32::from(self.tick) << 3
             | u32::from(self.book) << 4
             | u32::from(self.wake) << 5
+            | u32::from(self.more) << 6
     }
 }
 
@@ -391,6 +394,8 @@ pub struct Pad {
     opened: u32,
     /// Brings the sections up to the parts, where the host has an engine ([`Pad::follow_with`]).
     follower: Option<Follower>,
+    /// What is in sight of a window, which has only that brought up; `None` where all is.
+    shows: Option<follow::InSight>,
 }
 
 impl Pad {
@@ -506,6 +511,7 @@ impl Pad {
             session_seed: seed,
             opened: 0,
             follower: None,
+            shows: None,
         };
         pad.first_sheet();
         pad.scene.sync(&pad.book, &pad.sheet, &mut pad.cache);
@@ -923,58 +929,6 @@ impl Pad {
         self.revision += 1;
         self.own_steps = 0;
         self.changed.book = true;
-    }
-
-    /// Has the sections cut by the host from now on, in the step of each change (S1b).
-    pub fn follow_with(&mut self, follower: Follower) {
-        self.follower = Some(follower);
-    }
-
-    /// Cuts the sections again without a change of the book: the host's engine has just come.
-    pub fn follow(&mut self) -> Effects {
-        let stamp = self.stamp();
-        if self.cut_again(stamp) {
-            self.book_changed();
-            self.scene.sync(&self.book, &self.sheet, &mut self.cache);
-            self.changed.chrome = true;
-        }
-        self.finish_call()
-    }
-
-    /// Why `to` cannot stand in the book's place: a part of it has no solid that has one now. What the engine leaves open is
-    /// a note: a part that had none before, or that it is not there yet to answer. The solids there would be come with it, and
-    /// what lies at `points`. A call that touches no part does not ask, unless `asked` to.
-    fn unbuilt(&mut self, to: &Book, asked: bool, points: &[[f64; 3]]) -> Result<Tried, String> {
-        let asks = |_: &&mut Follower| asked || !to.parts.is_empty() && to.made_from() != self.book.made_from();
-        let Some(engine) = self.follower.as_mut().filter(asks) else { return Ok(Default::default()) };
-        let Some(Built { left, solids, held, apart, .. }) = engine.built(to, points) else {
-            let note = Some("not tried as a solid yet: the engine is still loading".into());
-            return Ok(Tried { note, ..Tried::default() });
-        };
-        let mut tried = Tried { solids: Some(solids), held, ..Tried::default() };
-        if !left.is_empty() || !apart.is_empty() {
-            let was = engine.built(&self.book, &[]).unwrap_or_default();
-            if let Some(new) = left.iter().find(|l| !was.left.iter().any(|w| w.part == l.part)) {
-                return Err(new.why.clone());
-            }
-            tried.note = left.first().map(|l| format!("still without a solid, {}", l.why));
-            let mut seen: std::collections::HashSet<_> = was.apart.into_iter().collect();
-            for pair in apart {
-                if seen.insert(pair.clone()) {
-                    tried.missed.push(pair);
-                }
-            }
-        }
-        Ok(tried)
-    }
-
-    fn cut_again(&mut self, stamp: Stamp) -> bool {
-        let Some(follow) = &mut self.follower else { return false };
-        let done = follow.follow(&mut self.book, &mut self.history, stamp);
-        if let Some(why) = done.notice {
-            self.refuse(why);
-        }
-        done.changed
     }
 
     /// Commit an edit batch and publish the resulting book and scene changes. A solid whose outline goes, goes with it.

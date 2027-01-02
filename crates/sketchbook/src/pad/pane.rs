@@ -93,6 +93,11 @@ impl Pane {
         &self.sheet
     }
 
+    /// Whether its scene is of this sheet, as it is in this revision of the book.
+    pub(crate) fn shows(&self, sheet: &SheetId, revision: u64) -> bool {
+        self.sheet == *sheet && self.seen == Some(revision)
+    }
+
     /// The view transform for its painter, see [`Viewport::matrix`].
     pub fn view(&self) -> [f64; 6] {
         self.view.matrix()

@@ -204,7 +204,8 @@ impl Pad {
         if self.book.sheet(&self.sheet).is_some_and(is_plan) {
             self.plan = Some(self.sheet.clone());
         }
-        let from = std::mem::replace(&mut self.sheet, id);
+        let from = std::mem::replace(&mut self.sheet, id.clone());
+        self.comes_in_sight(&id);
         self.places.forget();
         self.changed.chrome = true;
         let now = self.stack();

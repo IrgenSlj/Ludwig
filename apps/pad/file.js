@@ -47,7 +47,7 @@ const keep = (slot, value) => {
 
 export class FileWindow extends Hanging {
   /**
-   * `pad.book()` gives the book's text; `files` writes a sheet as a file; `step()` the solids as one, where there are any, and `built()` says how they are now; `send(cmd)` runs a pad command; `toast(text)` tells the user;
+   * `pad.book()` gives the book's text, and `whole()` with every drawing of the solids cut, for who reads it elsewhere; `files` writes a sheet as a file; `step()` the solids as one, where there are any, and `built()` says how they are now; `send(cmd)` runs a pad command; `toast(text)` tells the user;
    * `view(wide, how)` is a canvas with what is worked on, as the screen has it, or with `how` (`full` in picture3d.js) the promise of one in full, `wide` px or with its longer side
    * `how.long`; `sized()` says whether that is 3D; `settings(anchor)` opens the settings beside the file key; `mies` puts a
    * file together and takes one apart, with the pictures and the other parts it carries; `saved` says
@@ -56,9 +56,9 @@ export class FileWindow extends Hanging {
    * where a program keeps the drawing in its file, opens another book in a window of its own. `key()` is
    * the key that opens this window; `empty` is a book with nothing in it, and `slot` what the browser keeps the open one's name under.
    */
-  constructor({ pad, files, step, built, send, toast, view, sized, settings, mies, drawing, shown, beside, key, empty, slot, table }) {
+  constructor({ pad, whole, files, step, built, send, toast, view, sized, settings, mies, drawing, shown, beside, key, empty, slot, table }) {
     super('file', 'File');
-    Object.assign(this, { pad, files, step, built, send, toast, view, sized, settings, mies, drawing, shown, beside, key, empty });
+    Object.assign(this, { pad, whole, files, step, built, send, toast, view, sized, settings, mies, drawing, shown, beside, key, empty });
     this.instead = new Popup('instead', 'Open a drawing');
     this.projects = beside ? null : new Projects(table); // a program has its own files
     this.latest = [];
@@ -319,7 +319,7 @@ export class FileWindow extends Hanging {
       if (!(await this.write(name))) return false;
     } else {
       try {
-        const [{ blob, missing }, picture] = [await this.mies.write(this.pad.book()), await this.picture()];
+        const [{ blob, missing }, picture] = [await this.mies.write(await this.whole()), await this.picture()];
         await this.projects.put({ id, name, at: Date.now(), file: blob, picture });
         this.without(missing);
       } catch (e) {
@@ -338,7 +338,7 @@ export class FileWindow extends Hanging {
     try {
       const again = this.project?.name === name && this.project.handle;
       const handle = again || (await window.showSaveFilePicker({ suggestedName: `${name}.mies`, types: [{ description: 'Ludwig', accept: { [TYPE]: ['.mies'] } }] }));
-      const { blob, missing } = await this.mies.write(this.pad.book());
+      const { blob, missing } = await this.mies.write(await this.whole());
       const to = await handle.createWritable();
       await to.write(blob);
       await to.close();
@@ -516,13 +516,15 @@ export class FileWindow extends Hanging {
       return this.again();
     }
     try {
-      const { blob } = await this.mies.write(this.pad.book(), talks ? [] : [TALKS]);
+      const { blob } = await this.mies.write(await this.whole(), talks ? [] : [TALKS]);
       const file = new File([blob], `${this.called}.mies`, { type: TYPE });
       if (navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file], title: this.called });
       this.book(blob, this.called);
       this.toast('This browser hands no drawing to other programs. It is saved as a file: send that one.');
     } catch (e) {
-      if (e.name !== 'AbortError') this.toast(`Not shared: ${e.message}`);
+      // A browser shares only at a press, and the drawings may have taken longer: by the next one they are there.
+      if (e.name === 'NotAllowedError') this.toast('It is ready now: press Share once more.');
+      else if (e.name !== 'AbortError') this.toast(`Not shared: ${e.message}`);
     }
   }
 
@@ -537,7 +539,7 @@ export class FileWindow extends Hanging {
   /** Hands on a copy of what is open: without what was deleted, and without the talks. What is open stays so, and saved where it was. */
   async clean(name) {
     try {
-      const { blob, missing, told } = await this.mies.write(this.pad.book(), [], true);
+      const { blob, missing, told } = await this.mies.write(await this.whole(), [], true);
       this.book(blob, name);
       this.toast(`${told}.`);
       this.without(missing);
@@ -549,7 +551,7 @@ export class FileWindow extends Hanging {
   /** Saves the book as a file; `given` is another than the one that is open, or its promise. Says whether it did. */
   async download(given = null, name = this.called) {
     try {
-      const { blob, missing } = await this.mies.write((await given) ?? this.pad.book());
+      const { blob, missing } = await this.mies.write((await given) ?? (await this.whole()));
       this.book(blob, name);
       this.without(missing);
       return true;
@@ -583,7 +585,7 @@ export class FileWindow extends Hanging {
     const type = { svg: 'image/svg+xml', pdf: 'application/pdf' }[kind] ?? 'image/vnd.dxf';
     const [asked, ending] = kind === 'laser' ? [`laser ${this.beam}`, ', laser.dxf'] : [kind, `.${kind}`];
     try {
-      const { bytes, told } = await this.files.write(asked, this.pad.chrome().sheet, this.pad.book());
+      const { bytes, told } = await this.files.write(asked, this.pad.chrome().sheet, await this.whole());
       this.hand(new Blob([bytes], { type }), `${this.page}${ending}`);
       if (told) this.toast(told);
     } catch (e) {
@@ -594,8 +596,9 @@ export class FileWindow extends Hanging {
   /** All pages as one file. What is not as the model has it is shown first, and goes out only when that is chosen (`partial`). */
   async issue(partial = false) {
     try {
+      const book = await this.whole();
       const built = (await this.built?.().catch(() => '')) ?? '';
-      const { bytes, told } = await this.files.issue(this.pad.book(), built, partial);
+      const { bytes, told } = await this.files.issue(book, built, partial);
       if (bytes.length) {
         // The question of an earlier try is answered.
         if (this.asks?.differs) (this.asks = null), this.again();
@@ -634,8 +637,8 @@ export class FileWindow extends Hanging {
   }
 
   async copy() {
-    const text = this.pad.book();
     try {
+      const text = await this.whole();
       await navigator.clipboard.writeText(text);
       this.toast('The book is on the clipboard');
     } catch (e) {
