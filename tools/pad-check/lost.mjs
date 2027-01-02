@@ -1,5 +1,6 @@
 // A solid that cannot be made is never lost in silence (V229): a program's step that would lose one is refused with the
-// reason, and the hand that loses one is told at once and can undo. Two pipes of unlike width are no solid yet.
+// reason, and the hand that loses one is told at once and can undo. Two pipes, one of which touches the other from within, meet in a
+// figure of eight, which is no edge of a solid.
 
 import { check } from './common.mjs';
 import { hands, on, ready, served, until } from './page.mjs';
@@ -30,7 +31,7 @@ try {
   await ready(tab);
   await on(tab, send, { do: 'new_figure', name: 'Pipes' });
   await on(tab, call, 'bar', { lines: [[[0, -500, 0], [0, 500, 0]]], radius: 100, name: 'Along' });
-  const [along, across] = await on(tab, call, 'bar', { lines: [[[-500, 0, 0], [500, 0, 0]]], radius: 80, name: 'Across' });
+  const [along, across] = await on(tab, call, 'bar', { lines: [[[-500, 0, 20], [500, 0, 20]]], radius: 80, name: 'Across' });
   await hands(tab, '3d');
   await until(tab, shown, (t) => t === 'Along: stands, Across: stands', 'lost: two pipes stand');
   const join = { part: along, with: [across] };
