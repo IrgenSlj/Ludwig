@@ -110,13 +110,13 @@ related parts after a rename, and changing a type rebuilds no solid. An ordinary
 - **Rejected:** painted by the page and kept nowhere (each writer would have to know it, and nobody could give it a pen).
 - **Would reverse:** layers inside one part, such as a wall’s plaster and brick, each with a hatch of its own.
 
-## What is of glass is seen through (FH4, 2026-12-24)
+## What is of glass is seen through (2026-12-24)
 
 - **Decision.** Whether one sees through a part is told from its material, at each of its places (`Part::clear`). In a section, an elevation and
   a floor plan such a part hides nothing behind it; its own edges are drawn as any. Where it is cut it is closed, as any cut.
 - **The exact solid stays as it is,** with its volume, its checks and its file: only what is hidden is found otherwise.
 - **It has no switch.** A part of glass that should hide what is behind it, such as a blind pane, says another material at that place.
-- **Evidence:** `crates/kernel/tests/kernel/seen.rs`, `crates/engine/tests/engine/elevations.rs`; the elevations of the glass house.
+- **Evidence:** `crates/kernel/tests/kernel/seen.rs`, `crates/engine/tests/engine/elevations.rs`; the elevations of a house of glass walls.
 - **Rejected:** a mark of its own on a part (two answers to one question, and one of them forgotten).
 - **Would reverse:** glass that is milky or coloured, and has to say how much is seen.
 
@@ -199,7 +199,7 @@ related parts after a rename, and changing a type rebuilds no solid. An ordinary
 - **Rejected:** ids made as those of items are (they are long, and stand in the id of every line of every view); a list of numbers beside the
   list of planes (the two could disagree).
 - **Open:** a part made with others is made as they stand at its first place. Whoever takes that place away changes the solid. Array only adds
-  places, after the first (FH5); a row that takes them away has to refuse it or say so.
+  places, after the first; a row that takes them away has to refuse it or say so.
 - **Would reverse:** places that move from one part to another and must be known there.
 
 ## A page lists the parts, and keeps none of the rows (K2g, 2026-12-23)

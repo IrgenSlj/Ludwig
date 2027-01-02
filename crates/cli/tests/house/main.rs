@@ -76,7 +76,7 @@ fn plain(book: &str, ids: &str) -> String {
     std::iter::once(&*first).chain(rest).collect::<String>().replace(ids, "")
 }
 
-/// FH6: played in a session of its own, with ids of its own, the chapters make the same house, a step at a time.
+/// Played in a session of its own, with ids of its own, the chapters make the same house, a step at a time.
 #[test]
 fn the_chapters_play_to_the_same_concrete_house() {
     plays_to_the_same(concrete::house(), &concrete::CHAPTERS);

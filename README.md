@@ -12,7 +12,7 @@ Agents are native to it, through the command line and MCP. And it stays loyal to
 
 ### [Try it in your browser](https://irgenslj.github.io/Ludwig/)
 
-![Villa Vergon in 3D: a steel house on a grid of four by four, with a green roof, a round patio, a timber deck and a pond](docs/pictures/house.webp)
+![Villa Vergon in 3D: a house on a grid of four by four, with a green roof, a round patio, a timber deck and a pond](docs/pictures/house.webp)
 
 *Villa Vergon, drawn in Ludwig and included with it: File, Villa Vergon.*
 

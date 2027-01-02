@@ -1,4 +1,4 @@
-// A project that comes with the page (FH1): it opens from the file panel at an address of its own, seen from its Home, and the
+// A project that comes with the page: it opens from the file panel at an address of its own, seen from its Home, and the
 // person's own drawing stays as it was. The villa is opened once, as it is large; what one does then is tried on a smaller house.
 
 import { check } from './common.mjs';

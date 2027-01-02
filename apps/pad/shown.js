@@ -1,5 +1,5 @@
 // What opens at an address of its own, beside the drawing a person works on: a file they opened there (OC1), and the projects
-// that come with the page (FH1). Each has an address of its own, so it opens beside the drawing a person works on and is kept
+// that come with the page. Each has an address of its own, so it opens beside the drawing a person works on and is kept
 // apart from it: only a copy that was drawn on is kept, and until then the newest one opens.
 
 /** One with `steps` can also be built before one's eyes. */

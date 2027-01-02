@@ -1,4 +1,4 @@
-// A book that is opened shows its work (FH3): in 3D from its view called Home where it keeps one, else its sheet with
+// A book that is opened shows its work: in 3D from its view called Home where it keeps one, else its sheet with
 // all of it in the middle.
 
 import { check } from './common.mjs';

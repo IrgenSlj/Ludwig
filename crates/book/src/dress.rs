@@ -2,7 +2,7 @@
 //! alone, or coloured by element, which goes by any fact of a part. On paper a part has its own colour, where it was given one, else that
 //! of its material (V375). A style says what the faces, the edges, those behind
 //! and the shade on the ground are; the painter knows no style, only what is given here. What is of glass is seen through in
-//! each of them (FH4).
+//! each of them.
 
 use crate::about::Said;
 use crate::facts::{self, Fact};

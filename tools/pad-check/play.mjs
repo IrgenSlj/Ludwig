@@ -1,4 +1,4 @@
-// A house built before one's eyes (FH6): its address starts an empty drawing and plays the chapters in it, a command at a
+// A house built before one's eyes: its address starts an empty drawing and plays the chapters in it, a command at a
 // time; a person stops it anywhere and draws on, and what was made is kept. Played to its end it is the house that opens.
 
 import { check } from './common.mjs';

@@ -1,4 +1,4 @@
-// A drawing made before one's eyes (FH6): the house's chapters, a command at a time. What a step does and says is the
+// A drawing made before one's eyes: the house's chapters, a command at a time. What a step does and says is the
 // session's (`pad/play.rs`); here is the beat, and the bar that stops it. The drawing is an ordinary one throughout, so whoever
 // stops the play draws on in it.
 

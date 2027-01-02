@@ -1,4 +1,4 @@
-// The looks of 3D (VC2, FH4): chosen in the view's list, painted, kept with the window and with a kept view; and what stands
+// The looks of 3D (VC2): chosen in the view's list, painted, kept with the window and with a kept view; and what stands
 // behind glass is seen in each of them.
 
 import { check } from './common.mjs';

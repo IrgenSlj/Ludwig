@@ -1,4 +1,4 @@
-//! A book that is opened shows its work (FH3): the framing its sheet keeps, else all of it in the middle; and one that keeps
+//! A book that is opened shows its work: the framing its sheet keeps, else all of it in the middle; and one that keeps
 //! a view of its solids called Home opens in 3D.
 
 use crate::rig::Rig;

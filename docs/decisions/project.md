@@ -48,10 +48,10 @@ The index is [DECISIONS.md](../DECISIONS.md).
   views has the same bytes as before. Rejected: the camera a sheet can lie on (`Frame::Camera`: eye, forward, up), from which the
   angles would have to be worked out again and the point one turns about is missing. A sheet over a view will take its frame
   from the kept view.
-- **Opening a book (FH3, 2026-12-24, decided without the owner):** an opened file shows its work: the framing its sheet
+- **Opening a book (2026-12-24, decided without the owner):** an opened file shows its work: the framing its sheet
   keeps, or else all of the sheet in the middle. One that keeps a view of its solids called Home, in any case, opens in 3D on it.
   The page's own copy, brought back at its start, stays as it was left.
-- **A project that comes with the page has an address of its own (FH1, 2026-12-24, decided without the owner):** Ludwig has no start screen, and opening a book
+- **A project that comes with the page has an address of its own (2026-12-24, decided without the owner):** Ludwig has no start screen, and opening a book
   takes the place of the one that is there, with no way back. So such a project stands in the file panel and opens in a tab
   of its own, at `?book=` and its name, which can also be sent to someone. The browser keeps its copy, settings and window apart from
   the person's own. Looked at only, nothing is kept, so the next look is at the newest one: the lines

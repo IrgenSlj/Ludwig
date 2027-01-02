@@ -83,7 +83,7 @@ fn line(book: &Book, id: &str) -> [f64; 4] {
     all.iter().find(|l| l.0 == id).unwrap_or_else(|| panic!("no {id} in {all:?}")).1
 }
 
-/// What stands behind a part of glass is seen through it (FH4). The material alone tells, so the wall and the house stay the
+/// What stands behind a part of glass is seen through it. The material alone tells, so the wall and the house stay the
 /// solids they were, and the view follows.
 #[test]
 fn what_stands_behind_glass_is_seen() {

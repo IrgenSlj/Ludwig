@@ -105,7 +105,7 @@ How an agent reaches Ludwig, what it may do and where it runs. What it does in t
 - **An agent's step** of several rows is one step: an outline drawn and extruded in it is the solid's own.
 - **Would reverse:** people who delete a solid to keep its foot.
 
-## The house is played from a file of its calls (FH6, V151, 2026-12-24)
+## The house is played from a file of its calls (V151, 2026-12-24)
 
 - **Decision.** A house's chapters are kept as the calls that made them (`fixtures/play/concrete-house-steps.json`), written by the tests that build
   it. `Pad::play` runs the next like a program's call: checked, told in the same words, one undo. The page adds the beat and a bar
@@ -116,7 +116,7 @@ How an agent reaches Ludwig, what it may do and where it runs. What it does in t
 - **A script brings its own page:** Ludwig's new drawing starts with a figure and the pad's with paper, so the script sets the empty start.
 - **Decided without the owner:** each step is told in the bar, not the command line's panel, which would cover the drawing.
 - **Evidence:** `crates/cli/tests/house/main.rs` (`the_chapters_play_to_the_same_concrete_house`), `tools/pad-check/play.mjs`.
-- **No project in the page's list has steps now** (V549): the older house went with its own; the check plays the concrete one.
+- **No project in the page's list has steps now** (V549): the check plays the concrete house.
 - **Tasks for an agent** (`fixtures/agent/house.json`): terrace, column, four columns, a girder's ring, paved porch, each in plain words with
   its known answer. `crates/cli/tests/house/tasks.rs` scores a book by the volume and extent of what stands, whatever commands made it; no
   task's book passes for another. No model has run them yet.
@@ -153,7 +153,7 @@ How an agent reaches Ludwig, what it may do and where it runs. What it does in t
 - **Rejected:** an undo past the program's own steps (it would take back a person's work unseen).
 - **Would reverse:** agents that undo and redo in circles, seen in a trial: then an undo asks as well.
 
-## A solid stands in many places by one call, and a long list is counted (FH5, 2026-12-24)
+## A solid stands in many places by one call, and a long list is counted (2026-12-24)
 
 - **Decision:** Array takes `part` for `items`: the solid gets more places, no line is copied, its outline stays the drawn one. By hand, Array
   has two more ways where a solid's outline is selected. Every place turns about the one centre given.

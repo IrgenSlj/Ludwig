@@ -66,7 +66,7 @@ What a drawing of the building shows is in [views.md](views.md). The index is [D
 - **A drawing of the solids has the same list (4.12).** Lines is the drawing as it always was, and its usual look. In every other look the painter of 3D
   lays the solids under its lines, seen straight on and cut where the drawing is cut; the lines, hatches and widths stay the drawing's, as only it has a scale.
   The picture reaches 12 percent past the window; where that is not enough it is painted again at once, and sharp after a rest. Its shade on the ground is kept
-  while the model is the same, and the canvas keeps its size: on an earlier house of steel a picture came from 40 to 130 ms down to 15 to 37.
+  while the model is the same, and the canvas keeps its size: on a house of 197 solids a picture came from 40 to 130 ms down to 15 to 37.
   A drawing made by hand alone has no solids to show, and no looks.
 - **By material a part is as its material looks,** the same as on paper, and not a colour of a code.
 - **A solid has a colour of its own where it was given one (LOOK1, 2026-12-27),** a place before its part, and paper shows it: "front door
@@ -118,7 +118,7 @@ What a drawing of the building shows is in [views.md](views.md). The index is [D
   light; the sliders for shadows reach it. Nothing grows finer here, so sixteen px next to each other look up sixteen places, six texels round their own:
   twice to four times as wide, and the steps of a stair were dotted; half as wide, and a wall had wedges. Glass in White is clear, not blue. On Paper and by element an
   outline is 2 px wide: each edge is painted once more, wide and a hundredth of the depth further back, so only what has nothing near behind it shows it.
-  An earlier house of steel at 1,200 by 780 px: 4.2 to 5.8 ms a frame, 3.0 to 3.4 before; at 2,800 by 1,800 px 6.7 in White and
+  A house of 197 solids at 1,200 by 780 px: 4.2 to 5.8 ms a frame, 3.0 to 3.4 before; at 2,800 by 1,800 px 6.7 in White and
   8.1 to 8.5 on Paper, whose outline is the difference.
 - **In a light a material shines (V291, 4.11):** a gloss mirrors a little of the white around, and more where a face is seen aslant, with a bright streak
   toward the light; a metal mirrors all in its own colour. What stands around is made up: a light sky over ground as light as paper, no other
@@ -140,7 +140,7 @@ What a drawing of the building shows is in [views.md](views.md). The index is [D
 - **All that is drawn is one switch beside the looks** (`figures` in `dress`), off as a project opens: areas, dimensions, texts and the cut views too. Every line of a plan, section or elevation
   then stands where it lies in the model, in its colour and with its dashes, and hidden by what is before it. A dot, a picture and hand
   lettering have no line, so they are not there. The 2D module gives the points, as it has the whole book; the 3D module knows only the parts.
-- **Evidence:** `crates/book/tests/book/dress.rs`, `crates/book/tests/book/figures.rs`, `crates/drafting/tests/drafting/same_model.rs`, `crates/solid-web/tests/host.rs`, `tools/pad-check/looks.mjs`, `drawn-looks.mjs`. Four views of the glass house
+- **Evidence:** `crates/book/tests/book/dress.rs`, `crates/book/tests/book/figures.rs`, `crates/drafting/tests/drafting/same_model.rs`, `crates/solid-web/tests/host.rs`, `tools/pad-check/looks.mjs`, `drawn-looks.mjs`. Four views of a house with glass walls
   in four looks paint in 9 to 15 ms, one in about 5.5 ms, the same with its figures.
 - **In one plane the solid face shows (4.12).** What is seen through lies a hair further back than a solid face does, so water let into a slab does not flicker
   (`tools/pad-check/flush.mjs`).

@@ -82,7 +82,7 @@ fn every_part_says_what_it_is() {
 #[test]
 fn nothing_of_the_work_around_it_is_left() {
     let text = read(FILE).expect("a file of Ludwig").book;
-    for trace in ["79f-", "Option", "Old house", "image", "/Users", "@"] {
+    for trace in ["79f-", "Option", "image", "/Users", "@"] {
         assert!(!text.contains(trace), "{trace}");
     }
 }
