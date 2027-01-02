@@ -74,7 +74,7 @@ What always holds:
 
 - **One writer.** Hand, agent, command line and tests go through the same table, checks and session.
 - **All or nothing.** What is refused leaves the book, its revision and its history as they were, and the refusal names the cause and the way on.
-- **A stale base is refused,** never merged in silence. Undo makes a new revision; a name is never given twice.
+- **A stale base is refused,** never merged in silence. Undo makes a new revision; a name is never given twice, and a new one has at most 200 characters.
 - **The same input gives the same bits,** natively and on wasm. Records are in a fixed order, so files compare line by line.
 - **A result of a revision that has passed is dropped.**
 

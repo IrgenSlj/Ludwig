@@ -11,7 +11,7 @@ use crate::fields;
 use crate::figure;
 use ludwig_book::Vec2;
 use ludwig_book::dxf::drawing::{Drawing, Drawn};
-use ludwig_book::edit::Edit;
+use ludwig_book::edit::{Edit, LONGEST};
 use ludwig_book::frame::Frame;
 use ludwig_book::hatch::Pattern;
 use ludwig_book::json::{self, Error, Fields, FromJson, Value};
@@ -107,7 +107,10 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
                 }
                 None => {
                     let id = cx.ids.layer(cx.book);
-                    edits.push(Edit::AddLayer { id: id.clone(), def: LayerDef { locked: false, ..def.clone() } });
+                    edits.push(Edit::AddLayer {
+                        id: id.clone(),
+                        def: LayerDef { name: short(&def.name).into(), locked: false, ..def.clone() },
+                    });
                     (id, def.clone())
                 }
             });
@@ -126,6 +129,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
             live.chain(names.iter().map(String::as_str)).chain([figure.as_str()]).any(|n| n == name)
         };
         let base = if block.name.trim().is_empty() { "Block" } else { block.name.trim() };
+        let base = short(base);
         let name = if taken(base) {
             (2..).map(|n| format!("{base} {n}")).find(|n| !taken(n)).unwrap_or_default()
         } else {
@@ -251,4 +255,9 @@ fn kinds(all: &Keyed<String, usize>) -> String {
         out.push(format!("and {} more kinds", all.len() - KINDS));
     }
     out.join(", ")
+}
+
+/// A name of the file, which may be longer there than a book has them; room stays for a number.
+fn short(name: &str) -> &str {
+    name.char_indices().nth(LONGEST - 8).map_or(name, |(end, _)| name[..end].trim_end())
 }

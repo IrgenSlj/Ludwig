@@ -495,7 +495,38 @@ enum State {
     Use(Use),
 }
 
+/// The longest name, in characters: one of thousands of letters fills every list it stands in (2.66).
+pub const LONGEST: usize = 200;
+
+impl Change {
+    /// A new name is no longer than that. One that was there before stays, so an older file with one opens and can be worked on.
+    fn named(self) -> Result<Self, EditError> {
+        let long = self.after.name().is_some_and(|name| name.chars().nth(LONGEST).is_some());
+        if long && self.before.as_ref().and_then(State::name) != self.after.name() {
+            return Err(EditError::Invalid("a name has at most 200 characters"));
+        }
+        Ok(self)
+    }
+}
+
 impl State {
+    fn name(&self) -> Option<&str> {
+        Some(match self {
+            State::Head(h) => &h.name,
+            State::Part(p) => &p.def.name,
+            State::Layer(l) => &l.def.name,
+            State::Print(p) => &p.def.name,
+            State::Eye(e) => &e.def.name,
+            State::Type(t) => &t.def.name,
+            State::Matter(m) => &m.def.name,
+            State::Level(l) => &l.def.name,
+            State::LineType(l) => &l.def.name,
+            State::Grid(g) => &g.def.name,
+            State::Recipe(r) => &r.def.name,
+            State::Item(..) | State::Use(_) => return None,
+        })
+    }
+
     fn meta(&self) -> &Meta {
         match self {
             State::Head(h) => &h.meta,
@@ -756,7 +787,7 @@ pub fn commit(book: &mut Book, history: &mut History, edits: Vec<Edit>, stamp: S
         if let Edit::RebuildPath { moved, .. } = &mut edit {
             handed.push((at, std::mem::take(moved)));
         }
-        match change_for(book, &mut index, edit, stamp).and_then(|c| recut::hold(book, c)) {
+        match change_for(book, &mut index, edit, stamp).and_then(Change::named).and_then(|c| recut::hold(book, c)) {
             Ok(c) => {
                 put(book, &mut index, c.after.clone());
                 done.push(c);

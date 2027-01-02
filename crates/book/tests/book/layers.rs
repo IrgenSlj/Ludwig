@@ -2,7 +2,7 @@
 
 use ludwig_book::Point2;
 use ludwig_book::cache::Derived;
-use ludwig_book::edit::{Edit, EditError, History, Stamp, commit, merge, undo};
+use ludwig_book::edit::{Edit, EditError, History, LONGEST, Stamp, commit, merge, undo};
 use ludwig_book::frame::Frame;
 use ludwig_book::hit::{Take, lasso};
 use ludwig_book::layer::{Kind, LayerDef, LayerId, Own};
@@ -350,4 +350,22 @@ fn a_changed_layer_reaches_the_sheets_that_look_different() {
         [page],
         "a deleted one is left out no more"
     );
+}
+
+/// A name of thousands of letters fills every list it stands in (2.66): a new one is refused, one from an older file stays and can be worked on.
+#[test]
+fn a_name_has_an_end() {
+    let (mut book, mut h) = scene();
+    let (long, most) = ("n".repeat(LONGEST + 1), "é".repeat(LONGEST));
+    let rename = |name: &str| Edit::RenameSheet { sheet: plan(), name: name.into() };
+    let mut set_name = |book: &mut Book, edit: Edit| commit(book, &mut h, vec![edit], Stamp { nonce: 9, at_ms: 9 });
+    for edit in [rename(&long), set(LayerDef { name: long.clone(), ..walls() })] {
+        let why = set_name(&mut book, edit).unwrap_err().to_string();
+        assert_eq!(why, "a name has at most 200 characters");
+    }
+    set_name(&mut book, rename(&most)).unwrap();
+    let mut old = Book::from_json(&book.to_json().replace(&most, &long)).unwrap();
+    assert_eq!(old.sheet(&plan()).unwrap().head.name, long);
+    set_name(&mut old, Edit::SheetState { sheet: plan(), hidden: true, locked: false, opacity: 1.0 }).unwrap();
+    set_name(&mut old, rename("Plan")).unwrap();
 }

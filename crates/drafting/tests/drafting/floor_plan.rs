@@ -6,7 +6,7 @@ use ludwig_book::Point3;
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::json;
-use ludwig_book::model::{Definition, How, ItemId, PartId};
+use ludwig_book::model::{Anchor, Definition, How, ItemId, PartId};
 use ludwig_book::placed::{Seen, seen_as};
 use ludwig_book::section::{HIDDEN_LAYER, views};
 use ludwig_sketchbook::Point2;
@@ -129,4 +129,25 @@ fn it_says_why_there_is_no_plan() {
     r.cmd(r#"{"do":"pick","tool":"floor_plan"}"#);
     r.pick(Point2::new(600.0, 100.0));
     assert!(notice(&r).contains("no part to cut yet"), "{}", notice(&r));
+}
+
+/// 2.65: a book made by calls has no drawn plan, only the outlines its solids stand on. A call from any sheet cuts over those.
+#[test]
+fn a_book_with_only_outlines_gets_its_plan_by_one_call() {
+    let mut r = rig();
+    let text = r.pad.book().to_json();
+    let view = r.pad.book().sheet(&sid("frame")).unwrap().head.anchor.clone();
+    let Anchor::View { view, .. } = view else { panic!("a figure") };
+    let text = text.replace(&format!("\"{view}\""), "\"outlines:frame\"");
+    r.cmd(&format!(r#"{{"do":"load","book":{}}}"#, json::to_string(&text)));
+    call(&mut r, "{}").unwrap();
+    assert_eq!(made(&r), [("Floor plan 1".into(), at(1000.0))]);
+    let cut = views(r.pad.book()).next().unwrap().0.id();
+    r.cmd(&format!(r#"{{"do":"select","sheet":"{}"}}"#, cut.0));
+    let why = call(&mut r, "{}").unwrap_err();
+    let on = r.pad.book().sheet(&sid("frame")).unwrap().head.name.clone();
+    assert!(why.ends_with(&format!("open the one the parts are drawn on: {on}")), "{why}");
+    r.cmd(r#"{"do":"new_sheet","kind":"paper"}"#);
+    call(&mut r, r#"{"level":1200}"#).unwrap();
+    assert!(made(&r).contains(&("Floor plan 2".into(), at(1200.0))), "{:?}", made(&r));
 }

@@ -307,7 +307,12 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Decision (owner, 2026-12-23):** a view of its own at a chosen height, which follows the solids; the drawn outlines stay.
 - It is a section whose plane lies level, so the engine fills it with the same code, and it goes on a page and takes dimensions as one does.
 - **Decided without the owner:** the height counts from the figure in hand, 1000 mm until said otherwise; what lies below the cut is drawn
-  thin, and what is hidden isn't drawn; it is refused on a page, on another cut and in a book without parts.
+  thin, and what is hidden isn't drawn; it is refused on another cut and in a book without parts.
+- **From a page, a section or an elevation** the height counts from the plan that the first part is drawn on, by hand (V398) and by call (2.65). A book made by calls
+  has no drawn plan, only the outlines its solids stand on, so there it counts from those. The refusal on another cut names the sheet to do it from.
+- **A sketch over a cut lies on the cut's own 0,0** (7.8, 2027-01-02). Sheets show together where their planes are equal. Another program had moved a model and left the
+  sketches' 0,0 behind, so they lay on empty paper; a book now puts such a sketch on the drawing's 0,0 as it is read, and each mark stays where it is in the model.
+  Rejected: sheets that show together at a distance, as every pick, snap and export would have to count it in.
 - Made by hand it opens, all of it in sight, and an undo goes back to the drawing it was made from. A call opens nothing.
 - **Evidence:** `floor_plans.rs` (engine), `floor_plan.rs` (drafting), `tools/pad-check/floor-plan.mjs`.
 

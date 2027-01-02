@@ -9,13 +9,14 @@ use crate::steps::{Found, Heard, Steps, Takes, hand};
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{self, Fields, Value};
-use ludwig_book::model::Sheet;
-use ludwig_book::placed::{Seen, seen_as};
+use ludwig_book::model::{Anchor, Sheet};
+use ludwig_book::placed::{Seen, is_outlines, seen_as};
 use ludwig_book::section::{self, Shows};
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Outcome, Tool};
+use std::borrow::Cow;
 
 pub(crate) const COMMAND: Command = Command::new(
     "Cuts the solids at a height: a plan that follows them.",
@@ -38,29 +39,33 @@ fn is_drawn(sheet: &Sheet) -> bool {
     section::cuts(&sheet.head).is_none() && seen_as(sheet) == Some(Seen::Plan)
 }
 
-/// The plane that high over the drawing in hand.
-fn plane(cx: &Cx, height: f64) -> Result<Frame, &'static str> {
-    let on = ready(cx, &FLOOR_PLAN)?;
-    if !cx.book.sheet(cx.sheet).is_some_and(is_drawn) {
-        return Err(FLOOR_PLAN.not_a_figure);
-    }
-    section::level(on, height).ok_or(FLOOR_PLAN.no_plane)
+/// The outlines of solids that lie level: in a book that was made by calls alone they are all the plan there is (2.65).
+fn is_level(sheet: &Sheet) -> bool {
+    is_outlines(sheet) && matches!(&sheet.head.anchor, Anchor::View { frame, .. } if frame.is_plan())
 }
 
-/// The same for a hand, which asks for it from a page, a section or an elevation too (V398): there over the plan that the first part
-/// is drawn on. A plan in hand says itself what the height is over, so a cut one is refused.
-fn plane_by_hand(cx: &mut Cx, height: f64) -> Result<Frame, &'static str> {
+/// The plane that high over the drawing in hand; from a page, a section or an elevation over the plan that the first part is drawn on (V398). A
+/// cut plan in hand could mean its own height or the floor's, so it is refused, and the words name the sheet to do it from.
+fn plane(cx: &mut Cx, height: f64) -> Result<Frame, Cow<'static, str>> {
     let book = cx.book;
-    let plan = |id| book.sheet(id).filter(|s| is_drawn(s));
-    if book.sheet(cx.sheet).and_then(seen_as) == Some(Seen::Plan) {
-        return plane(cx, height);
+    let here = book.sheet(cx.sheet);
+    let mut on = cx.sheet;
+    if !here.is_some_and(|s| is_drawn(s) || is_level(s)) {
+        let of = || book.parts.iter().filter(|p| !p.meta.deleted).map(|p| &p.def.of);
+        let first = |fits: fn(&Sheet) -> bool| of().find(|id| book.sheet(id).is_some_and(fits));
+        if of().next().is_none() {
+            return Err(FLOOR_PLAN.no_part.into());
+        }
+        on = first(is_drawn).or_else(|| first(is_level)).ok_or(FLOOR_PLAN.not_a_figure)?;
+        if here.and_then(seen_as) == Some(Seen::Plan) {
+            let name = book.sheet(on).map_or("", |s| &s.head.name);
+            return Err(format!("{}: {name}", FLOOR_PLAN.not_a_figure).into());
+        }
     }
-    let parts = book.parts.iter().filter(|p| !p.meta.deleted);
-    let Some(on) = parts.map(|p| &p.def.of).find(|of| plan(of).is_some()) else { return plane(cx, height) };
     let here = std::mem::replace(&mut cx.sheet, on);
-    let cut = plane(cx, height);
+    let under = ready(cx, &FLOOR_PLAN);
     cx.sheet = here;
-    cut
+    Ok(section::level(under?, height).ok_or(FLOOR_PLAN.no_plane)?)
 }
 
 /// `{"level": mm, "name": text}`: the parts cut that high over the figure's plane, 1000 when left out, and what is seen below.
@@ -81,7 +86,7 @@ pub(crate) fn tool() -> Box<dyn Tool> {
 
 impl FloorPlan {
     fn done(&self, height: Option<f64>, cx: &mut Cx) -> Outcome {
-        let frame = match height.ok_or(FLOOR_PLAN.no_plane).and_then(|height| plane_by_hand(cx, height)) {
+        let frame = match height.ok_or(FLOOR_PLAN.no_plane.into()).and_then(|height| plane(cx, height)) {
             Ok(frame) => frame,
             Err(why) => return Outcome::refusal(why),
         };
