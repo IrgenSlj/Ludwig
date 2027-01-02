@@ -195,6 +195,7 @@ export class Solids {
   /** Loads the module, once; after a failure the next call tries again. */
   load() {
     this.loading ??= instantiate(SOLID_WASM)
+      .then((x) => (performance.mark('module'), x)) // for the speed readings (numbers.js)
       .then((x) => this.grown(x).catch(() => instantiate(SOLID_WASM))) // one that stops on this book is opened anew, and says so at the next reading
       .then((x) => {
         this.x = this.guarded(x);

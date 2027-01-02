@@ -88,6 +88,7 @@ async function main() {
   let windows = null; // the parts of the window
   /** What the drafting module may ask: regions, and the sections of the book. */
   const exports = await instantiate(DRAFTING_WASM, new Modules(analysis.serve, (book) => solids && solids.cut(book)));
+  performance.mark('program'); // these marks are the parts of the opening in the speed readings (numbers.js)
   const seed = crypto.getRandomValues(new Uint32Array(1))[0];
   const epoch = Date.now();
   clockFrom(epoch);
@@ -273,6 +274,7 @@ async function main() {
   };
   const rest = async () => {
     await new Promise((painted) => requestAnimationFrame(() => setTimeout(painted)));
+    performance.mark('painted');
     await solids.inSight();
     for (const load of [mixes, regions, () => files.load()]) await load()?.catch(console.error);
     // The public page then keeps itself in the browser's store (tools/keep.js); one that a program opened has that program.
@@ -511,6 +513,7 @@ async function main() {
       chrome.toast(e.message);
     }
   }
+  performance.mark('project');
   attach(canvas, pad, fx, (e) => chrome.rest.place(e));
   // A phone is in a hand before its first touch: its hints name keys to tap from the start, and no mouse.
   if (matchMedia('(pointer: coarse)').matches) fx(pad.input(1, 2, 0, 0, 0, 0, 0, 0, performance.now(), 0, 0, 0) & ~FX.BOOK);

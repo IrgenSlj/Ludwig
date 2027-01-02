@@ -2,7 +2,7 @@
 // quick it is on this device (10.4).
 
 import { check } from './common.mjs';
-import { hands, on, ready, served, until } from './page.mjs';
+import { drawn, hands, on, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const call = (id, args) => window.pad.pad.commit(window.pad.pad.call({ id, args }));
@@ -62,12 +62,19 @@ try {
   await on(tab, run, 'zoom_next');
   check((await on(tab, stands)) === third, 'back-forth: a turn goes on from there: there is none after');
 
-  const told = await until(tab, says, (t) => /^3D stood after [\d.]+ s · longest hold \d+ ms\n1 {2}\d+ frames · \d+ ms each · longest \d+ ms/.test(t), 'back-forth: it says its numbers');
-  check(told.split('\n').length <= 5, `back-forth: the last moves only: ${told}`);
+  const told = await until(tab, says, (t) => /^3D stood after [\d.]+ s · longest hold \d+ ms\n(   [\w ]+\d+ ms · fetching \d+ ms · hold \d+ ms\n)+1 {2}\d+ frames · \d+ ms each · longest \d+ ms/.test(t), 'back-forth: it says its numbers');
+  const way = told.split('\n').filter((line) => line.startsWith('   '));
+  check(told.split('\n').length <= 5 + way.length, `back-forth: the last moves only: ${told}`);
+  // What each part of the opening took (10.8): together it is all of it.
+  const names = way.map((line) => line.slice(3, 18).trim());
+  check(names.toSorted().join() === '3D module,first painting,program,project,solids', `back-forth: the parts of the opening: ${names}`);
+  const sum = way.reduce((all, line) => all + Number(line.slice(18).split(' ms')[0]), 0) / 1000;
+  check(Math.abs(sum - Number(told.match(/after ([\d.]+) s/)[1])) < 0.06, `back-forth: they are all of it: ${told}`);
 
   // Without the address they wait behind a setting, off by default (V606).
   await tab.open(url());
   await ready(tab);
+  await drawn(tab); // the settings know what is set from the first frame on
   check((await on(tab, says)) === undefined, 'back-forth: nobody sees them unasked');
   const box = () => [...document.querySelectorAll('label.row')].find((l) => l.textContent === 'Speed readings').querySelector('input').click();
   await on(tab, box);
