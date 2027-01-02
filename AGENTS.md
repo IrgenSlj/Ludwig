@@ -148,6 +148,6 @@ crate or edge updates both. A crate's public items are its contract; change them
 | `docs/ARCHITECTURE.md` | The crates, what is true, how a change happens, the file, precision, rules for crates |
 | `docs/PLANE.md`, `docs/KERNEL.md` | The 2D and the solid kernel |
 | `docs/SKETCHBOOK.md` | The session and the page |
-| `docs/COMMANDS.md`, `docs/COMMAND-LINE.md` | The commands, their keys, and what can be typed |
+| `docs/COMMANDS.md`, `docs/EACH-COMMAND.md`, `docs/COMMAND-LINE.md` | The commands and their keys, what each does, and what can be typed |
 | `docs/AGENT.md` | The agent's port, tools and hosts |
 | `docs/DECISIONS.md` | Why: an index into `docs/decisions/` |
