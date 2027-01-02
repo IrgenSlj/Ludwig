@@ -40,6 +40,7 @@ mod draft;
 mod eased;
 mod fault;
 mod gap;
+mod ground;
 mod loft;
 mod measure;
 mod moved;
@@ -68,6 +69,7 @@ pub use draft::{Bend, Cylinder, Draft, DraftArc, DraftFace, Meridian, Rising, St
 pub use eased::{Ease, Eased, From as EasedFrom, Uneased};
 pub use fault::{Fault, Part};
 pub use gap::{Gap, Stand, gap, stand};
+pub use ground::{Cover, ground};
 pub use loft::{Top, Unlofted, loft, taper};
 pub use ludwig_math::curve::Run;
 pub use measure::Measures;

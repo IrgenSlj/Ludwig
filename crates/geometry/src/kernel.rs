@@ -465,6 +465,17 @@ pub struct RoofFace {
     pub loops: Vec<Vec<usize>>,
 }
 
+/// The surface of a piece of ground, as numbers of its corners.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Cover {
+    /// Each corner in the plan, and how high it lies. Those of the outline come first, in its order, to the bit.
+    pub corners: Vec<[f64; 3]>,
+    /// Each flat face, counter-clockwise as seen from above.
+    pub faces: Vec<Vec<usize>>,
+    /// For each side of the outline the corners along it, from its first one on; its last one begins the next side.
+    pub sides: Vec<Vec<usize>>,
+}
+
 /// Narrow exact-geometry boundary. Implementations are thread-confined
 /// unless they state otherwise; the engine owns IDs, edits and regeneration.
 pub trait KernelAdapter {
@@ -595,6 +606,11 @@ pub trait KernelAdapter {
         _faces: &[RoofFace],
     ) -> Result<ShapeKey, KernelError> {
         Err(KernelError::new(KernelErrorCode::Unsupported, "roof", "this kernel makes no roof"))
+    }
+
+    /// Stands on a level `bottom` over an outline without holes, up to this cover.
+    fn ground(&mut self, _cover: &Cover, _bottom: f64) -> Result<ShapeKey, KernelError> {
+        Err(KernelError::new(KernelErrorCode::Unsupported, "ground", "this kernel makes no ground"))
     }
 
     /// What is left when `shape` is hollowed out to a wall `thick` mm wide, with none at the faces `open`. A face of the hollow

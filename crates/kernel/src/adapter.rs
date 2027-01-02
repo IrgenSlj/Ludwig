@@ -8,6 +8,7 @@ use crate::body::{Body, Course, Joint};
 use crate::boolean::{Join, Joined, Operand, Refusal, join};
 use crate::eased::{Ease, From};
 use crate::gap::{Stand, stand};
+use crate::ground::ground;
 use crate::loft::{self, loft, taper};
 use crate::piped::piped;
 use crate::roof::{Pitch, roof};
@@ -20,10 +21,10 @@ use crate::turn::turn;
 use crate::wind::wind;
 use ludwig_geometry::DVec2;
 use ludwig_geometry::kernel::{
-    self, BackendInfo, Bounds, Combine, Combined, CurveKind, Deflection, DisplayMesh, EdgeInfo, FaceInfo, FaceSource,
-    KernelAdapter, KernelError, KernelErrorCode as Code, LaidLine, MassProps, MeasurementMethod, NotSeen, RoofFace,
-    SectionLoop, SectionPlane, SeenLine, ShapeKey, Shown, Standing, StepPart, StepRead, StepWrite, Surface, Top,
-    Validity,
+    self, BackendInfo, Bounds, Combine, Combined, Cover, CurveKind, Deflection, DisplayMesh, EdgeInfo, FaceInfo,
+    FaceSource, KernelAdapter, KernelError, KernelErrorCode as Code, LaidLine, MassProps, MeasurementMethod, NotSeen,
+    RoofFace, SectionLoop, SectionPlane, SeenLine, ShapeKey, Shown, Standing, StepPart, StepRead, StepWrite, Surface,
+    Top, Validity,
 };
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Profile, Segment};
@@ -345,6 +346,13 @@ impl KernelAdapter for SolidKernel {
         let faces: Vec<Pitch> = faces.iter().map(pitch).collect();
         let made = roof(&rings, &corners, &faces, &Frame::new(Point3::ORIGIN, Dir3::Z, Some(Dir3::X)), tol);
         made.map(|made| self.swept(made)).map_err(|e| refused("roof", e.to_string()))
+    }
+
+    fn ground(&mut self, cover: &Cover, bottom: f64) -> Result<ShapeKey, KernelError> {
+        let corners: Vec<Point3> = cover.corners.iter().map(|[x, y, z]| Point3::new(*x, *y, *z)).collect();
+        let cover = crate::Cover { corners: &corners, faces: &cover.faces, sides: &cover.sides };
+        let made = ground(&cover, bottom, Tol::RESOLUTION);
+        made.map(|made| self.swept(made)).map_err(|e| refused("ground", e.to_string()))
     }
 
     fn pipe(&mut self, outer: &Profile, holes: &[Profile], way: &Way3) -> Result<ShapeKey, KernelError> {
