@@ -2,7 +2,7 @@
 
 import { FileBook } from '../../apps/pad/filebook.js';
 import { check } from './common.mjs';
-import { on, ready, served, until, wait } from './page.mjs';
+import { kept, on, ready, served, until, wait } from './page.mjs';
 
 // Where a program on this computer keeps the file: the same words, and leaving the page is not asked about.
 const reply = { ok: true, arrayBuffer: async () => new ArrayBuffer(0) };
@@ -26,16 +26,8 @@ const sheet = (name) => window.pad.send({ do: 'new_sheet', kind: 'paper', name }
 const names = () => window.pad.pad.chrome().sheets.map((s) => s.name);
 const says = () => document.querySelector('#stopped p')?.textContent ?? null;
 const keys = () => [...document.querySelectorAll('#stopped button')].map((b) => b.textContent);
-/** The book of the newest version that the browser keeps. */
-const kept = () =>
-  new Promise((ok) => {
-    const r = indexedDB.open('ludwig.books');
-    r.onsuccess = () => {
-      const name = 'ludwig.sketch/1:drafting';
-      const all = r.result.transaction('versions').objectStore('versions').getAll(IDBKeyRange.bound([name, 0], [name, Infinity]));
-      all.onsuccess = () => (r.result.close(), ok(all.result.at(-1) ?? ''));
-    };
-  });
+/** Whether the newest version of the drawing that the browser keeps has what was asked for. */
+const newest = (all) => Boolean(all.filter((v) => v.name === 'ludwig.sketch/1:drafting').at(-1)?.has);
 
 try {
   const tab = await browser.tab();
@@ -53,7 +45,7 @@ try {
 
   // All is saved: the words say so, and what a person does now reaches nothing.
   await on(tab, sheet, 'Kept');
-  await until(tab, kept, (b) => b.includes('"Kept"'), 'stopped: the drawing is saved');
+  await until(tab, kept, newest, 'stopped: the drawing is saved', '"Kept"');
   await wait(100);
   const whole = await on(tab, () => window.pad.pad.book());
   check(await on(tab, fault), `stopped: the module stopped`);
@@ -75,7 +67,7 @@ try {
 
   // It stops before the last step is saved: the words say that too, and the drawing before it is there.
   await on(tab, sheet, 'Before');
-  await until(tab, kept, (b) => b.includes('"Before"'), 'stopped: the next step is saved');
+  await until(tab, kept, newest, 'stopped: the next step is saved', '"Before"');
   await wait(100);
   const lost = `(${sheet})('Last') && (${fault})() && (${says})()`;
   const said = await tab.run(lost);

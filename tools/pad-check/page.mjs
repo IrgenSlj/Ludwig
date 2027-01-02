@@ -159,6 +159,21 @@ export const pressed = async (tab, find, ...args) => {
   }
   check(false, 'the hint lights under a pointer that rests');
 };
+/** The versions of the books that the browser keeps, oldest first: the `name` of each, its number `n`, and whether it `has` a text. The store is the page's
+ * to make: asked before it did, this leaves none behind, as an empty one would stay and answer nobody. */
+export const kept = (text = '') =>
+  new Promise((ok, no) => {
+    const r = indexedDB.open('ludwig.books');
+    r.onupgradeneeded = () => r.transaction.abort();
+    r.onerror = () => (r.error.name === 'AbortError' ? ok([]) : no(r.error));
+    r.onsuccess = () => {
+      const table = r.result.transaction('versions').objectStore('versions');
+      const [keys, books] = [table.getAllKeys(), text ? table.getAll() : null];
+      const has = (book) => (typeof book === 'string' ? book : JSON.stringify(book)).includes(text);
+      r.result.close(); // once these are read
+      (books ?? keys).onsuccess = () => ok(keys.result.map(([name, n], i) => ({ name, n, has: !books || has(books.result[i]) })));
+    };
+  });
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Asks until `f` answers what `is` takes, for the page answers at its next frame; then checks the last answer. */
 export const until = async (tab, f, is, what, ...args) => {

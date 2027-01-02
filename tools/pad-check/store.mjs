@@ -3,7 +3,7 @@
 
 import { check } from './common.mjs';
 import { book } from './pad.mjs';
-import { on, ready, served, until, wait } from './page.mjs';
+import { kept, on, ready, served, until, wait } from './page.mjs';
 
 /** What one site may keep in `localStorage`, in characters (measured 2026-12-22). */
 const FORMER_LIMIT = 5_242_308;
@@ -22,24 +22,16 @@ function large() {
 const { url: address, browser, close } = await served();
 const url = address('pad');
 
-const versions = () =>
-  new Promise((ok, no) => {
-    const r = indexedDB.open('ludwig.books');
-    r.onerror = () => no(r.error);
-    r.onsuccess = () => {
-      const all = r.result.transaction('versions').objectStore('versions').getAllKeys();
-      all.onsuccess = () => (r.result.close(), ok(all.result));
-    };
-  });
 const items = () => JSON.parse(window.pad.pad.book()).sheets.reduce((n, s) => n + s.items.length, 0);
+const versions = async (tab) => (await on(tab, kept)).map(({ name, n }) => [name, n]);
 /** Waits until the newest version kept is `n`; the page saves 400 ms after a change. */
 const saved = async (tab, n) => {
   for (let i = 0; i < 100; i++) {
-    const keys = await on(tab, versions);
+    const keys = await versions(tab);
     if (keys.at(-1)?.[1] === n) return keys;
     await wait(50);
   }
-  return on(tab, versions);
+  return versions(tab);
 };
 const note = () => document.getElementById('toast').textContent;
 
@@ -80,7 +72,7 @@ try {
   check(keys.length === 1 && keys[0][1] === 2, `store: the version before goes (${JSON.stringify(keys)})`);
   await on(two, add, 'from two');
   await until(two, note, (text) => /copy changed.*autosave is paused/i.test(text), 'store: the second tab says its copy is not saved');
-  keys = await on(two, versions);
+  keys = await versions(two);
   check(keys.length === 1 && keys[0][1] === 2, `store: the second tab writes nothing (${JSON.stringify(keys)})`);
 
   // A page that is left at once: a book too large for the settings' store makes the browser ask, another is kept.

@@ -2,7 +2,7 @@
 // person's own drawing stays as it was. The villa is opened once, as it is large; what one does then is tried on a smaller house.
 
 import { check } from './common.mjs';
-import { concrete, on, painted, ready, served, until, wait } from './page.mjs';
+import { concrete, kept, on, painted, ready, served, until, wait } from './page.mjs';
 
 /** Ms from the address to a house whose parts are all checked, on a computer whose graphics card paints; about a third of that here. */
 const SOON = 4000;
@@ -24,15 +24,7 @@ const press = (says) => {
   [...document.querySelectorAll('#file .pictured')].find((b) => b.querySelector('.says').textContent === says).click();
 };
 /** The names of the books the browser keeps. */
-const saved = () =>
-  new Promise((ok, no) => {
-    const r = indexedDB.open('ludwig.books');
-    r.onerror = () => no(r.error);
-    r.onsuccess = () => {
-      const all = r.result.transaction('versions').objectStore('versions').getAllKeys();
-      all.onsuccess = () => ok(all.result.map(([name]) => name).join());
-    };
-  });
+const saved = async (tab) => (await on(tab, kept)).map((v) => v.name).join();
 /** Asked of the session, as a tab behind another draws nothing. */
 const mode = () => window.pad.pad.chrome().prefs.mode;
 const add = (name) => window.pad.send({ do: 'new_figure', name });
@@ -88,7 +80,7 @@ try {
 
   // Looked at only, it is kept nowhere, so the next look is at the newest house; and the own drawing's window is its own.
   await wait(600);
-  check((await on(tab, saved)) === 'ludwig.sketch/1:drafting', `house: looking at it saves nothing: ${await on(tab, saved)}`);
+  check((await saved(tab)) === 'ludwig.sketch/1:drafting', `house: looking at it saves nothing: ${await saved(tab)}`);
   await own.open(url());
   await ready(own);
   await until(own, mode, (m) => m === 'design', 'house: the own drawing opens in 2D as before');
@@ -118,7 +110,7 @@ try {
   await until(other, lines, (n) => n.length === 4 && n.every((of) => of > 900), 'house: the four drawings of the villa are drawn');
   check((await on(other, names)).filter((n) => /^Sketch \d$/.test(n)).length === 9, 'house: the nine sketches of the villa are there');
   await wait(1500); // longer than a save waits for the hand to rest
-  check(!(await on(other, saved)).includes('villa-vergon'), `house: looking at the villa saves nothing, though its drawings are worked out: ${await on(other, saved)}`);
+  check(!(await saved(other)).includes('villa-vergon'), `house: looking at the villa saves nothing, though its drawings are worked out: ${await saved(other)}`);
   // Its lists hold the drawings one looks at. Two presses on a solid open the outline it is made from, which is no drawing
   // and says so; the next drawing that is opened takes it out of the lists again (ON1).
   const told = () => {

@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { Files } from '../../apps/pad/wasm.js';
 import { check } from './common.mjs';
-import { on, ready, served, wait } from './page.mjs';
+import { kept, on, ready, served, until } from './page.mjs';
 
 const files = new Files(readFileSync(new URL('../../apps/pad/files.wasm', import.meta.url)));
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
@@ -24,16 +24,6 @@ const save = () => new Promise((ok) => {
   };
   window.pad.chrome.file.download();
 });
-/** Whether the newest book the browser keeps names this picture. */
-const kept = (hash) =>
-  new Promise((ok, no) => {
-    const r = indexedDB.open('ludwig.books');
-    r.onerror = () => no(r.error);
-    r.onsuccess = () => {
-      const all = r.result.transaction('versions').objectStore('versions').getAll();
-      all.onsuccess = () => (r.result.close(), ok(JSON.stringify(all.result.at(-1) ?? '').includes(hash)));
-    };
-  });
 const names = () => window.pad.pad.chrome().pictures;
 const book = () => window.pad.pad.book();
 const parts = async ({ parts }) => Object.fromEntries(await Promise.all(parts.map(async ({ name, blob }) => [name, `${blob.type} ${Buffer.from(await blob.arrayBuffer()).toString('hex')}`])));
@@ -60,8 +50,7 @@ try {
   };
   await again('at once');
   // The browser keeps the book a moment after a change.
-  for (let i = 0; i < 200 && !(await on(tab, kept, hash)); i++) await wait(50);
-  check(await on(tab, kept, hash), 'the browser keeps the book with its picture');
+  await until(tab, kept, (all) => all.at(-1)?.has, 'the browser keeps the book with its picture', hash);
   await tab.open(url());
   await ready(tab);
   await again('after a reload');
