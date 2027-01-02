@@ -4,6 +4,7 @@ use super::disk::Beside;
 use super::fail::{Done, Fail};
 use ludwig_agent::pad::PadDocument;
 use ludwig_agent::port::{Document, Inspection, Measured, Proposed, Query, Refusal, Row, Scope};
+use ludwig_book::edit::Follower;
 use ludwig_local::saved_file::{ReplaceError, SavedFile};
 use ludwig_sketchbook::pad::{Command, Config, Pad};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
@@ -45,6 +46,11 @@ pub(super) fn with_book<T>(path: &str, host: impl FnOnce(&mut dyn Document) -> D
     host(&mut book)
 }
 
+/// What cuts the views of a book: our own engine.
+pub(super) fn follower() -> Follower {
+    ludwig_engine::cut::follower(Box::new(ludwig_kernel::SolidKernel::default()))
+}
+
 /// An empty pad session with the drafting rows.
 pub(super) fn pad() -> Pad {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
@@ -55,7 +61,7 @@ pub(super) fn pad() -> Pad {
         catalogue: Catalogue::with(&ludwig_drafting::ENTRIES),
     };
     let mut pad = Pad::new(config);
-    pad.follow_with(ludwig_engine::cut::follower(Box::new(ludwig_kernel::SolidKernel::default())));
+    pad.follow_with(follower());
     // A host with no screen: the view only sets the scale a path records for its pen.
     pad.command(Command::Resize { width: 800.0, height: 600.0, from: None }).expect("a view has a size");
     pad

@@ -19,6 +19,7 @@ pub fn run(args: &[String]) -> Done {
         return Err(Fail::refused("no_page", format!("no sheet {id:?} to issue")));
     }
     set.retain(|page| pages.is_empty() || pages.iter().any(|id| **id == page.0));
+    let book = super::cut(book, &set);
     let mut solids = ludwig_engine::solids::Solids::new(Box::new(ludwig_kernel::SolidKernel::default()));
     solids.follow(&book);
     let built = solids.built(&book, None);

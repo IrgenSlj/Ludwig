@@ -6,7 +6,7 @@ use ludwig_book::issue::{self, Fault};
 use ludwig_book::json;
 use ludwig_book::model::{Body, Book, Dimension, SheetId, SheetKind};
 use ludwig_book::page::{Page, Unpaged, pdf::pdf};
-use ludwig_book::section::{Apart, Built, Left};
+use ludwig_book::section::{self, Apart, Built, Left};
 use ludwig_book::{dimension, list};
 use ludwig_engine::solids::Solids;
 use ludwig_kernel::SolidKernel;
@@ -304,4 +304,30 @@ fn the_command_line_issues_the_pages_named_once_and_in_order() {
     assert!(receipt(&run(&[&section]).stdout).contains(r#""file":"01-Section.pdf""#));
     let none = run(&["nowhere"]);
     assert!(!none.status.success() && String::from_utf8_lossy(&none.stderr).contains("no sheet"));
+}
+
+/// A file has what a view shows only where that view was open: what is asked for is cut first, or a page would show an empty frame.
+#[test]
+fn a_view_that_was_never_open_is_cut_before_it_is_written() {
+    let whole = shop().book().clone();
+    let mut never = whole.clone();
+    let of = |book: &Book, name: &str| book.sheets.iter().rposition(|s| s.head.name == name).unwrap();
+    let view = of(&whole, "Section A");
+    let sheet = &whole.sheets[view];
+    never.sheets[view].items.retain(|i| !section::is_cut(sheet, i));
+    assert!(never.sheets[view].items.len() < sheet.items.len());
+    let (page, view) = (whole.sheets[of(&whole, "Section")].id().0, sheet.id().0);
+    for args in
+        [["svg", "-", &page], ["pdf", "-", &page], ["dxf", "-", &page], ["dxf", "-", &view], ["items", "-", &view]]
+    {
+        let [want, got] = [&whole, &never].map(|book| crate::draft::run(&args, &book.to_json()));
+        assert!(want.status.success() && got.status.success(), "{}", String::from_utf8_lossy(&got.stderr));
+        assert!(
+            want.stdout == got.stdout && want.stderr == got.stderr,
+            "{args:?} {}",
+            String::from_utf8_lossy(&got.stderr)
+        );
+    }
+    let got = crate::draft::run(&["issue", "-", &page], &never.to_json());
+    assert!(got.status.success(), "{}", String::from_utf8_lossy(&got.stderr));
 }

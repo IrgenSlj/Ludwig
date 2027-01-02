@@ -15,6 +15,7 @@ mod show;
 
 use fail::{Done, Fail};
 use ludwig_book::dxf::{Dxf, dxf};
+use ludwig_book::edit::{Stamp, Views};
 use ludwig_book::inspect::{self, Missing};
 use ludwig_book::json;
 use ludwig_book::laser::{BEAM, laser};
@@ -81,7 +82,8 @@ fn report(name: &str, args: &[String]) -> Done<String> {
         }
         ("items", [path, sheet, offset @ ..]) if offset.len() <= 1 => {
             let offset = read_offset(offset)?;
-            inspect(&read(path)?, Query::Items { sheet: (*sheet).into(), offset })
+            let book = cut(read(path)?, &[SheetId((*sheet).into())]);
+            inspect(&book, Query::Items { sheet: (*sheet).into(), offset })
         }
         ("parts", [path, offset @ ..]) if offset.len() <= 1 => {
             let offset = read_offset(offset)?;
@@ -91,7 +93,10 @@ fn report(name: &str, args: &[String]) -> Done<String> {
             let offset = read_offset(offset)?;
             inspect(&read(path)?, Query::Layers { offset })
         }
-        ("item", [path, sheet, id]) => inspect(&read(path)?, Query::Item { sheet: (*sheet).into(), id: (*id).into() }),
+        ("item", [path, sheet, id]) => {
+            let book = cut(read(path)?, &[SheetId((*sheet).into())]);
+            inspect(&book, Query::Item { sheet: (*sheet).into(), id: (*id).into() })
+        }
         ("capabilities" | "normalize" | "sheets" | "items" | "parts" | "layers" | "item", _) => Err(Fail::usage(name)),
         _ => Err(help::unknown(name)),
     }
@@ -172,6 +177,8 @@ fn serve(args: &[String]) -> Done {
         _ => return Err(Fail::usage("serve")),
     };
     let book = read(path)?;
+    let all: Vec<SheetId> = book.sheets.iter().map(|sheet| sheet.id()).collect();
+    let book = cut(book, &all);
     serve_api(port, |url| eprintln!("{url}"), |req| route(&book, req))
         .map_err(|e| Fail::file(format!("draft serve: {e}")))
 }
@@ -194,10 +201,22 @@ fn route(book: &Book, req: &Request) -> Reply {
     Reply { status: 200, headers: vec![("Content-Type", "application/json".into())], body: body.into_bytes() }
 }
 
+/// The book with the views cut that show on these sheets: a file has what a view shows only where that view was open. Why one stays
+/// empty goes to standard error.
+fn cut(mut book: Book, sheets: &[SheetId]) -> Book {
+    let views = ludwig_book::sight::views(&book, sheets);
+    let done = book::follower().follow(&mut book, None, Views::These(&views, None), Stamp { nonce: 0, at_ms: 0 });
+    if let Some(why) = done.notice {
+        eprintln!("{why}");
+    }
+    book
+}
+
 /// The book and the live sheet that the writer `name` is asked for.
 fn asked(name: &str, args: &[String]) -> Done<(Book, SheetId)> {
     let [path, sheet] = args else { return Err(Fail::usage(name)) };
-    let (book, id) = (read(path)?, SheetId(sheet.clone()));
+    let id = SheetId(sheet.clone());
+    let book = cut(read(path)?, std::slice::from_ref(&id));
     match book.sheet(&id).filter(|s| !s.head.meta.deleted) {
         Some(_) => Ok((book, id)),
         None => Err(Fail::refused("no_sheet", format!("no live sheet {sheet:?}"))),
