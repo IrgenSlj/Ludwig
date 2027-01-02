@@ -317,9 +317,10 @@ pub enum Command {
     CopySketch {
         sheet: String,
     },
-    /// Add a layer and pick it.
+    /// Add a layer and pick it, in this system or that of the one picked before.
     NewLayer {
         name: String,
+        system: Option<String>,
     },
     /// Give layers another name, kind or look; show, fade, hide, lock or unlock them, or put them in a system.
     SetLayer {
@@ -835,7 +836,7 @@ impl Pad {
             Command::Title { sheet, title } => {
                 self.title_sheet(&sheet, title)?;
             }
-            Command::NewLayer { name } => self.new_layer(name)?,
+            Command::NewLayer { name, system } => self.new_layer(name, system)?,
             Command::SetLayer { layers, change } => self.set_layers(&layers, &change)?,
             Command::DeleteLayer { layers } => self.delete_layers(&layers)?,
             Command::Outline { part } => self.open_outline(part)?,

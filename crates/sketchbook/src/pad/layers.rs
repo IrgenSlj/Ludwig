@@ -45,6 +45,8 @@ pub struct LayersView {
     pub alone: bool,
     /// Whether they are those of the sketch in hand (2.7), and not the project's.
     pub sketch: bool,
+    /// The systems there are to put a layer in, as tabs over the list; a sketch has none.
+    pub systems: Vec<String>,
     /// That view, and whether it has its title; `None` for a copy, which has none.
     pub titled: Option<(ItemId, bool)>,
 }
@@ -381,13 +383,13 @@ impl Pad {
         found.cloned().ok_or_else(|| PadError::NoLayer(name.to_owned()))
     }
 
-    /// Makes a layer in the system of the picked one, or one of the sketch in hand, and picks it.
-    pub(super) fn new_layer(&mut self, name: String) -> Result<(), PadError> {
+    /// Makes a layer in this system or that of the picked one, or one of the sketch in hand, and picks it.
+    pub(super) fn new_layer(&mut self, name: String, system: Option<String>) -> Result<(), PadError> {
         let of = match self.whose() {
             Whose::Sketch(on) => Some(on.clone()),
             _ => None,
         };
-        let system = self.picked().filter(|_| of.is_none()).and_then(|l| l.def.system.clone());
+        let system = system.or_else(|| self.picked().and_then(|l| l.def.system.clone())).filter(|_| of.is_none());
         let def = LayerDef { system, of, ..LayerDef::new(name.trim().to_owned()) };
         self.free_name(&def.name, def.of.as_ref(), None)?;
         let id = self.ids.layer(&self.book);
@@ -503,6 +505,10 @@ impl Pad {
             sketch: matches!(whose, Whose::Sketch(_)),
             view: viewed.and_then(|v| self.book.sheet(&v.of)).map(|s| s.head.name.clone()),
             here: here.map(|s| s.head.name.clone()),
+            systems: match whose {
+                Whose::Project => self.book.systems().into_iter().map(str::to_owned).collect(),
+                _ => Vec::new(),
+            },
             titled: self.viewed().filter(|(_, v)| !v.copy).map(|(id, v)| (id, v.titled)),
         })
     }
@@ -559,6 +565,7 @@ impl ToJson for LayersView {
             .field_if(self.here.is_some(), "here", &self.here)
             .field_if(self.alone, "alone", &true)
             .field_if(self.sketch, "sketch", &true)
+            .field_if(!self.systems.is_empty(), "systems", &self.systems)
             .field_if(self.titled.is_some(), "titled", &self.titled.as_ref().map(|(_, on)| on))
             .field_if(self.titled.is_some(), "placed", &self.titled.as_ref().map(|(id, _)| &id.0))
             .field("kinds", &Kind::ALL)

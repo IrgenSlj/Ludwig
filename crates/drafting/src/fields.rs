@@ -26,8 +26,10 @@ pub(crate) const HIDDEN: Field = (
 );
 pub(crate) const FADED: Field =
     ("faded", r#"{"type":"boolean","description":"Drawn thin, as a guide; no hand takes it."}"#);
-pub(crate) const SYSTEM: Field =
-    ("system", r#"{"type":"string","description":"The system it is listed under, as Structure; empty for none."}"#);
+pub(crate) const SYSTEM: Field = (
+    "system",
+    r#"{"type":"string","description":"The system it is listed under: Structure, Facade, Interior, Services or one's own; empty for none. Without layer: hidden, faded and locked are for all its layers."}"#,
+);
 pub(crate) const LOCKED: Field =
     ("locked", r#"{"type":"boolean","description":"Shown, but nothing on it can change."}"#);
 pub(crate) const OTHERS: Field = (

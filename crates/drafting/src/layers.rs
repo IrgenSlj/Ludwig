@@ -3,6 +3,7 @@
 
 use crate::Command;
 use crate::fields;
+use ludwig_book::about::Role;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{self, Fields, Named, Value};
 use ludwig_book::layer::{Layer, LayerDef, LayerId, Own, leaving, mm};
@@ -40,6 +41,7 @@ pub(crate) const COMMAND: Command = Command::new(
 /// changes what is given of it, then lays the items on it in its look; `"layer": null` takes them off theirs.
 /// On a sketch they are the sketch's own (2.7), which hold marks and give them no look.
 /// `"others": "hide"` hides all but it, and `"show"` shows and unlocks them.
+/// `{"system", "hidden", "faded", "locked"}` without `layer` is for all the layers of that system, with `view` too.
 /// `{"layer", "view": id, "hidden"}` is for that view alone, or for the drawing whose id it is. `{"layer", "remove": true}` removes it, with what lies on it.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let read = || {
@@ -51,6 +53,9 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let (layer, items, view, remove, others, change) = read().map_err(|e: json::Error| e.to_string())?;
     let plain = change == Relayer::default() && others.is_none();
     let Some(name) = layer else {
+        if let (Some(system), true, false, true) = (&change.system, items.is_empty(), remove, others.is_none()) {
+            return whole(system.trim(), view, &change, cx);
+        }
         if items.is_empty() || view.is_some() || remove || !plain {
             return Err("`layer`: its name; null only takes `items` off their layers".into());
         }
@@ -61,7 +66,9 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     if view.is_some() || remove {
         let (id, def) = found.ok_or_else(|| format!("no layer is called {name}"))?;
         return match view {
-            Some(view) if !remove && items.is_empty() && others.is_none() => leave_out(id, &def, view, change, cx),
+            Some(view) if !remove && items.is_empty() && others.is_none() => {
+                leave_out(&[id], &def.name, view, change, cx)
+            }
             None if plain && items.is_empty() => {
                 let mut edits: Vec<Edit> =
                     cx.book.lying_on(&id).into_iter().map(|(sheet, id)| Edit::Delete { sheet, id }).collect();
@@ -148,30 +155,62 @@ fn lay(items: Vec<String>, layer: Option<&LayerId>, cx: &Cx) -> Vec<Edit> {
     items.map(|id| Edit::Lay { sheet: cx.sheet.clone(), id, layer: layer.cloned(), own: Own::default() }).collect()
 }
 
-fn leave_out(layer: LayerId, def: &LayerDef, view: String, change: Relayer, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+/// Shows, hides, fades, locks or unlocks every layer of a system: `{"system", "view", "hidden", "faded", "locked"}` without `layer`.
+fn whole(system: &str, view: Option<String>, change: &Relayer, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    let Relayer { hidden, faded, locked, .. } = *change;
+    let change = Relayer { hidden, faded, locked, system: None, ..change.clone() };
+    if change == Relayer::default() || change != (Relayer { hidden, faded, locked, ..Relayer::default() }) {
+        return Err("a `system` without `layer` takes `hidden`, `faded` and `locked`, for all of its layers".into());
+    }
+    let inside = |l: &&Layer| l.def.system.as_deref().is_some_and(|s| s.eq_ignore_ascii_case(system));
+    let of: Vec<&Layer> = cx.book.live_layers().filter(inside).collect();
+    let ids: Vec<LayerId> = of.iter().map(|l| l.id()).collect();
+    if ids.is_empty() {
+        return Err(format!("no layer is in {system}"));
+    }
+    if let Some(view) = view {
+        return leave_out(&ids, system, view, change, cx);
+    }
+    let set = |l: &&Layer| {
+        let def = change.clone().onto(&l.def);
+        (def != l.def).then(|| Edit::SetLayer { id: l.id(), def })
+    };
+    let mut edits: Vec<Edit> = of.iter().filter_map(set).collect();
+    let here = cx.drawn_on().without;
+    let without = leaving(here, &ids, false);
+    if hidden == Some(false) && without != here {
+        edits.push(Edit::HideLayers { sheet: cx.sheet.clone(), without });
+    }
+    let named: Vec<&str> = of.iter().map(|l| l.def.name.as_str()).collect();
+    cx.notes.push(format!("all of {system}: {}", named.join(", ")));
+    Ok(edits)
+}
+
+/// A view, or the drawing in hand, leaves these layers out, which are called so, or shows them.
+fn leave_out(layers: &[LayerId], name: &str, view: String, change: Relayer, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let out = change.hidden.ok_or("`hidden`: true leaves the layer out of the view, false shows it there")?;
     if change != (Relayer { hidden: Some(out), ..Relayer::default() }) {
         return Err("a view changes only whether it shows a layer".into());
     }
-    let one = std::slice::from_ref(&layer);
     if view == cx.sheet.0 {
         let here = cx.drawn_on().without;
-        if here.contains(&layer) == out {
+        let without = leaving(here, layers, out);
+        if without == here {
             return Ok(Vec::new());
         }
-        let edit = Edit::HideLayers { sheet: cx.sheet.clone(), without: leaving(here, one, out) };
-        cx.notes.push(format!("this drawing {} {}", if out { "hides" } else { "shows" }, def.name));
+        let edit = Edit::HideLayers { sheet: cx.sheet.clone(), without };
+        cx.notes.push(format!("this drawing {} {name}", if out { "hides" } else { "shows" }));
         return Ok(vec![edit]);
     }
     let id = ItemId(view);
     let Some(Body::View(v)) = cx.active().and_then(|s| s.item(&id)).map(|i| &i.body) else {
         return Err(format!("`view`: {} is no view on this sheet", id.0));
     };
-    if v.without.contains(&layer) == out {
+    let without = leaving(&v.without, layers, out);
+    if without == v.without {
         return Ok(Vec::new());
     }
-    let without = leaving(&v.without, one, out);
-    cx.notes.push(format!("the view {} {}", if out { "leaves out" } else { "shows" }, def.name));
+    cx.notes.push(format!("the view {} {name}", if out { "leaves out" } else { "shows" }));
     Ok(vec![Edit::LeaveOut { sheet: cx.sheet.clone(), id, without }])
 }
 
@@ -192,20 +231,26 @@ fn told(def: &LayerDef) -> String {
     format!("{}: {}", def.name, said.join(", "))
 }
 
-/// The layer of this name. One not there yet is made by `edits`.
-pub(crate) fn named_or_new(cx: &mut Cx, name: &str, edits: &mut Vec<Edit>) -> LayerId {
+/// The layer of this name. One not there yet is made by `edits`, in the system of what will lie on it.
+pub(crate) fn named_or_new(cx: &mut Cx, name: &str, role: Option<Role>, edits: &mut Vec<Edit>) -> LayerId {
     if let Some(layer) = cx.book.layer_named(name, None) {
         return layer.id();
     }
     let id = cx.ids.layer(cx.book);
-    edits.push(Edit::AddLayer { id: id.clone(), def: LayerDef::new(name.trim().to_owned()) });
+    let def = LayerDef { system: cx.book.system_for(role), ..LayerDef::new(name.trim().to_owned()) };
+    edits.push(Edit::AddLayer { id: id.clone(), def });
     id
 }
 
 /// The same for what is drawn on it, where something can be.
-pub(crate) fn to_draw_on(cx: &mut Cx, name: &str, edits: &mut Vec<Edit>) -> Result<LayerId, String> {
+pub(crate) fn to_draw_on(
+    cx: &mut Cx,
+    name: &str,
+    role: Option<Role>,
+    edits: &mut Vec<Edit>,
+) -> Result<LayerId, String> {
     match cx.book.layer_named(name, None).and_then(|layer| layer.closed(cx.drawn_on().without)) {
         Some(why) => Err(why),
-        None => Ok(named_or_new(cx, name, edits)),
+        None => Ok(named_or_new(cx, name, role, edits)),
     }
 }

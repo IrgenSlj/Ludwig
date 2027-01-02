@@ -287,7 +287,7 @@ impl FromJson for Command {
             Verb::CopySketch => Command::CopySketch { sheet: f.req("sheet")? },
             Verb::BesideSolids => Command::BesideSolids,
             Verb::Outline => Command::Outline { part: f.req("part")? },
-            Verb::NewLayer => Command::NewLayer { name: f.req("name")? },
+            Verb::NewLayer => Command::NewLayer { name: f.req("name")?, system: f.opt("system")? },
             Verb::SetLayer => Command::SetLayer { layers: layers(&f)?, change: Relayer::read(&f)? },
             Verb::DeleteLayer => Command::DeleteLayer { layers: layers(&f)? },
             Verb::ChooseOn => Command::ChooseOn { layers: layers(&f)? },

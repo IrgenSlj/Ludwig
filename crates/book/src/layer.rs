@@ -2,6 +2,7 @@
 //! item names its layer and is drawn with the layer's look, but for what is its own ([`Book::pen`]). A sketch has layers of
 //! its own (2.7): they show, hide and lock what lies on them and give it no look, as each mark has the pen it was drawn with.
 
+use crate::about::Role;
 pub use crate::ids::LayerId;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::media;
@@ -91,6 +92,19 @@ pub struct Layered {
 pub struct Ink {
     pub pen: Pen,
     pub layer: Option<LayerId>,
+}
+
+/// The systems that every project has from the start, also while nothing is in them (V368). A file says only what its layers are in.
+pub const SYSTEMS: [&str; 4] = ["Structure", "Facade", "Interior", "Services"];
+
+/// The system a part of this kind is of, where that is clear.
+fn system_of(role: Role) -> Option<&'static str> {
+    Some(match role {
+        Role::Wall | Role::Slab | Role::Roof | Role::Column | Role::Beam | Role::Stair => "Structure",
+        Role::Window => "Facade",
+        Role::Door | Role::Railing | Role::Covering | Role::Furniture => "Interior",
+        Role::Opening => return None,
+    })
 }
 
 /// What is left out of a list of hidden layers once these are hidden too, or shown.
@@ -263,6 +277,25 @@ impl Book {
     /// The live layers of the project, in the order they were made; a sketch's own are [`Book::layers_of`].
     pub fn live_layers(&self) -> impl Iterator<Item = &Layer> {
         self.layers.iter().filter(|l| !l.meta.deleted && l.def.of.is_none())
+    }
+
+    /// The systems of the project: those from the start, as the project writes them, then its own in the order they were made.
+    pub fn systems(&self) -> Vec<&str> {
+        let held = || self.live_layers().filter_map(|l| l.def.system.as_deref());
+        let like = |name: &'static str| held().find(|s| s.eq_ignore_ascii_case(name)).unwrap_or(name);
+        let mut all: Vec<&str> = SYSTEMS.map(like).to_vec();
+        for s in held() {
+            if !all.contains(&s) {
+                all.push(s);
+            }
+        }
+        all
+    }
+
+    /// The system that a layer made for a part of this kind goes in; a person can change it.
+    pub fn system_for(&self, role: Option<Role>) -> Option<String> {
+        let name = system_of(role?)?;
+        self.systems().into_iter().find(|s| s.eq_ignore_ascii_case(name)).map(str::to_owned)
     }
 
     /// The live layers that belong to `sketch`, in the order they were made.

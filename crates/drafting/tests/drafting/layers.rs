@@ -521,3 +521,47 @@ fn a_call_hides_a_layer_in_one_drawing_by_its_id() {
     layer(&mut r, r#"{"layer":"Other","others":"show"}"#).unwrap();
     assert!(r.sheet().head.without.is_empty());
 }
+
+#[test]
+fn a_system_is_hidden_and_shown_as_one_and_the_rest_stays() {
+    let mut r = listed();
+    for (name, system) in [("Walls", "Structure"), ("Panes", "facade"), ("Frames", "facade")] {
+        layer(&mut r, &format!(r#"{{"layer":"{name}","system":"{system}"}}"#)).unwrap();
+    }
+    assert_eq!(r.pad.book().systems(), ["Structure", "facade", "Interior", "Services"], "as the project writes them");
+    let was = r.pad.book().clone();
+    let seen = |r: &Rig| ["Walls", "Panes", "Frames"].map(|name| !def(r, name).hidden);
+    let said = layer(&mut r, r#"{"system":"Facade","hidden":true}"#).unwrap();
+    assert!(said.contains("all of Facade: Panes, Frames"), "{said}");
+    assert_eq!(seen(&r), [true, false, false]);
+    layer(&mut r, r#"{"system":"Facade","hidden":false}"#).unwrap();
+    assert!(r.pad.book().layers.iter().map(|l| &l.def).eq(was.layers.iter().map(|l| &l.def)));
+
+    let on = r.sheet().id().0;
+    layer(&mut r, &format!(r#"{{"system":"Facade","view":"{on}","hidden":true}}"#)).unwrap();
+    assert_eq!((seen(&r), r.sheet().head.without.len()), ([true; 3], 2), "in this drawing alone");
+    layer(&mut r, r#"{"system":"Facade","hidden":false}"#).unwrap();
+    assert!(r.sheet().head.without.is_empty());
+
+    assert!(layer(&mut r, r#"{"system":"Roof","hidden":true}"#).unwrap_err().contains("no layer is in Roof"));
+    assert!(layer(&mut r, r#"{"system":"Facade","weight":50}"#).unwrap_err().contains("without `layer` takes"));
+}
+
+#[test]
+fn a_layer_made_for_a_part_goes_in_the_system_of_what_it_is() {
+    let mut r = listed();
+    r.cmd(r#"{"do":"new_figure","name":"Room"}"#);
+    ask(&mut r, "rectangle", r#"{"corners":[[0,0],[2000,300]]}"#, None).unwrap();
+    let outline = r.sheet().live().last().unwrap().meta.id.clone();
+    ask(&mut r, "extrude", &format!(r#"{{"outline":"{outline}","depth":2700,"holes":[]}}"#), None).unwrap();
+    let part = r.pad.book().parts[0].id().0;
+    let mut lies = |said: &str, on: &str| {
+        ask(&mut r, "describe", &format!(r#"{{"part":"{part}",{said}"layer":"{on}"}}"#), None).unwrap();
+        def(&r, on).system.clone()
+    };
+    assert_eq!(lies("", "Loose"), None, "nobody said what it is");
+    assert_eq!(lies(r#""role":"window","#, "Glass").as_deref(), Some("Facade"));
+    assert_eq!(lies("", "More glass").as_deref(), Some("Facade"), "it is a window still");
+    assert_eq!(lies(r#""role":"furniture","#, "Loose"), None, "a layer that is there stays where a person has it");
+    assert_eq!(lies(r#""role":"opening","#, "Holes"), None);
+}

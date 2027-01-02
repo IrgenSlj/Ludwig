@@ -98,8 +98,8 @@ struct Asked {
 }
 
 impl Asked {
-    /// A layer that is not there yet is made by `edits`, and so is a material of the library.
-    fn read(f: &Fields, cx: &mut Cx, edits: &mut Vec<Edit>) -> Result<Self, String> {
+    /// A layer that is not there yet is made by `edits`, in the system of what the parts are, and so is a material of the library.
+    fn read(f: &Fields, of: &[&Part], cx: &mut Cx, edits: &mut Vec<Edit>) -> Result<Self, String> {
         let own = given::<String>;
         let read = || {
             let (role, material) = (given::<Role>(f, "role")?, own(f, "material")?);
@@ -116,7 +116,9 @@ impl Asked {
         };
         let known = |name: &String| named(cx.book, name).map(|level| (level.id(), level.def.name.clone()));
         let level = level.map(|name| name.as_ref().map(known).transpose()).transpose()?;
-        let layer = layer.map(|name| name.map(|name| (layers::named_or_new(cx, &name, edits), name.trim().to_owned())));
+        let is = role.unwrap_or_else(|| of.iter().find_map(|p| p.def.about.role));
+        let mut lies = |name: String| (layers::named_or_new(cx, &name, is, edits), name.trim().to_owned());
+        let layer = layer.map(|name| name.map(&mut lies));
         let mut made_of = |name: String| materials::given(&name, cx, edits);
         let material = material.map(|name| name.map(&mut made_of).transpose()).transpose()?;
         Ok(Self { name, number, role, material, layer, level, loose, colour, about })
@@ -212,7 +214,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     };
     let place = crate::solids::placed(&f, &of)?;
     let mut edits = Vec::new();
-    let asked = Asked::read(&f, cx, &mut edits)?;
+    let asked = Asked::read(&f, &of, cx, &mut edits)?;
     let (made, among) = (edits.len(), of.len());
     let mut said = Vec::new();
     for of in of {

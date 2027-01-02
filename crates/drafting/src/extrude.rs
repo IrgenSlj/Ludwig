@@ -548,7 +548,8 @@ pub(crate) fn called(
     };
     let mut edits = Vec::new();
     if let Some(name) = layer {
-        def.about.lay(name.map(|name| layers::to_draw_on(cx, &name, &mut edits)).transpose()?);
+        let role = def.role();
+        def.about.lay(name.map(|name| layers::to_draw_on(cx, &name, role, &mut edits)).transpose()?);
     }
     if let Some(holes) = pierced(cx, &def) {
         cx.notes.push(holes);

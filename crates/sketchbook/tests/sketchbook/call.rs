@@ -321,7 +321,7 @@ fn a_change_of_the_drawing_takes_a_proposal_away() {
     let mut r = rig();
     let p = proposed(&mut r);
     r.pad.take_scene();
-    r.pad.command(Command::NewLayer { name: "Walls".into() }).unwrap();
+    r.pad.command(Command::NewLayer { name: "Walls".into(), system: None }).unwrap();
     assert_eq!(sent(&mut r).1, 1);
     assert_eq!(r.pad.chrome().agent[0].stand, Stand::Gone);
     assert!(commit(&mut r, &p).0.starts_with(r#"{"refused":{"code":"stale""#));

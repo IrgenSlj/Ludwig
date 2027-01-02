@@ -205,6 +205,11 @@ impl Worn {
 }
 
 impl Definition {
+    /// What the part is in the building, wherever no place of it says otherwise.
+    pub fn role(&self) -> Option<Role> {
+        self.about.role
+    }
+
     /// Lays one of its places on `layer`. Without `one` the whole part goes by its outline again, wherever it stands.
     pub fn lay(&mut self, one: Option<PlaceId>, layer: Option<&LayerId>) {
         let ids: Vec<PlaceId> =
