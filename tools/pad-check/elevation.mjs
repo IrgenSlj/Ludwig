@@ -114,7 +114,8 @@ try {
   await new Promise((r) => setTimeout(r, 900)); // the book is kept 400 ms after a change
   await tab.open(url());
   await ready(tab);
-  check((await on(tab, lines, 'seen')) === before && before.length > 0, 'elevation: a reload has it');
+  check(before.length > 0, 'elevation: there are lines to keep');
+  await until(tab, lines, (now) => now === before, 'elevation: a reload has it', 'seen'); // drawn anew, as the file leaves its lines out
 } finally {
   await close();
 }
